@@ -25,15 +25,11 @@
     <MinVerDefaultPreReleaseIdentifiers>alpha.0</MinVerDefaultPreReleaseIdentifiers>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <DebugType>embedded</DebugType>
-    <Authors>Glenn Watson</Authors>
+    <Authors>Glenn Watson and Contributors</Authors>
     <Owners>glennawatson</Owners>
-    <Company>Glenn Watson</Company>
+    <Company>Glenn Watson and Contributors</Company>
     <Product>HyperCodecs</Product>
-    <CopyrightStartYear>2026</CopyrightStartYear>
-    <CopyrightCurrentYear>$([System.DateTime]::UtcNow.ToString("yyyy"))</CopyrightCurrentYear>
-    <CopyrightYearRange Condition="'$(CopyrightCurrentYear)' == '$(CopyrightStartYear)'">$(CopyrightStartYear)</CopyrightYearRange>
-    <CopyrightYearRange Condition="'$(CopyrightCurrentYear)' != '$(CopyrightStartYear)'">$(CopyrightStartYear)-$(CopyrightCurrentYear)</CopyrightYearRange>
-    <Copyright>Copyright (c) $(CopyrightYearRange) Glenn Watson</Copyright>
+    <Copyright>Copyright (c) Glenn Watson and Contributors</Copyright>
     <NeutralLanguage>en</NeutralLanguage>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
