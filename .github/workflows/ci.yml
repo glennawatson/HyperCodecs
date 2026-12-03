@@ -17,7 +17,7 @@ jobs:
       contents: read
       actions: write
       pull-requests: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@b02765590dd7de874cf7373dac27b8d411f288d5 # main
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -66,7 +66,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup .NET
-        uses: glennawatson/actions-common/.github/actions/dotnet-environment@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+        uses: glennawatson/actions-common/.github/actions/dotnet-environment@b02765590dd7de874cf7373dac27b8d411f288d5 # main
         with:
           src-folder: 'src'
           solution-file: HyperCodecs.slnx
@@ -76,11 +76,11 @@ jobs:
             11.x
             10.x
       - name: Build
-        uses: glennawatson/actions-common/.github/actions/dotnet-build@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+        uses: glennawatson/actions-common/.github/actions/dotnet-build@b02765590dd7de874cf7373dac27b8d411f288d5 # main
         with:
           solution-file: HyperCodecs.slnx
       - name: Test
-        uses: glennawatson/actions-common/.github/actions/dotnet-test@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+        uses: glennawatson/actions-common/.github/actions/dotnet-test@b02765590dd7de874cf7373dac27b8d411f288d5 # main
         with:
           solution-file: HyperCodecs.slnx
           test-projects: tests/**/*.csproj
