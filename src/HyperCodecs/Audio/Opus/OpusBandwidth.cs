@@ -1,0 +1,24 @@
+// Copyright (c) Glenn Watson and Contributors. All rights reserved.
+// Glenn Watson and Contributors licenses this file to you under the MIT license.
+// See LICENSE.md in the project root for full license information.
+
+namespace HyperCodecs.Opus;
+
+/// <summary>The audio bandwidth of an Opus frame.</summary>
+internal enum OpusBandwidth
+{
+    /// <summary>Up to 4 kHz.</summary>
+    Narrow = 0,
+
+    /// <summary>Up to 6 kHz.</summary>
+    Medium = 1,
+
+    /// <summary>Up to 8 kHz.</summary>
+    Wide = 2,
+
+    /// <summary>Up to 12 kHz.</summary>
+    SuperWide = 3,
+
+    /// <summary>Up to 20 kHz.</summary>
+    Full = 4,
+}

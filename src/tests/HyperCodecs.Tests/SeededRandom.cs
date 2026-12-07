@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 namespace HyperCodecs.Tests;
 
@@ -28,6 +28,9 @@ internal sealed class SeededRandom
     /// <summary>The final mixing shift.</summary>
     private const int ShiftThree = 31;
 
+    /// <summary>The number of possible byte values.</summary>
+    private const int ByteValues = byte.MaxValue + 1;
+
     /// <summary>The generator state.</summary>
     private ulong _state;
 
@@ -52,6 +55,16 @@ internal sealed class SeededRandom
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(limit, minimum);
         return minimum + Next(limit - minimum);
+    }
+
+    /// <summary>Fills a buffer with bytes from the deterministic sequence.</summary>
+    /// <param name="destination">The bytes to fill.</param>
+    internal void NextBytes(Span<byte> destination)
+    {
+        for (var index = 0; index < destination.Length; index++)
+        {
+            destination[index] = (byte)Next(ByteValues);
+        }
     }
 
     /// <summary>Steps the generator.</summary>

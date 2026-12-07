@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using HyperCodecs.H265;
 
@@ -44,7 +44,7 @@ public sealed class H265TransformTests
 
     /// <summary>The block sizes, and whether the DST is used: 4x4 DST, then each DCT size.</summary>
     /// <returns>The cases.</returns>
-    public static IEnumerable<Func<TransformCase>> Cases()
+    public static IEnumerable<Func<H265TransformTestsTransformCase>> Cases()
     {
         yield return static () => new(DstLog2, true, EightBits);
         yield return static () => new(DstLog2, false, EightBits);
@@ -59,7 +59,7 @@ public sealed class H265TransformTests
     /// <returns>A task.</returns>
     [Test]
     [MethodDataSource(nameof(Cases))]
-    public async Task InverseMatchesDirectEvaluation(TransformCase testCase)
+    public async Task InverseMatchesDirectEvaluation(H265TransformTestsTransformCase testCase)
     {
         var side = 1 << testCase.Log2Size;
         var random = new SeededRandom(Seed);
@@ -89,7 +89,7 @@ public sealed class H265TransformTests
     /// <param name="side">The block side.</param>
     /// <param name="testCase">The transform and bit depth.</param>
     /// <returns>The residual.</returns>
-    private static int[] Reference(int[] coefficients, int side, TransformCase testCase)
+    private static int[] Reference(int[] coefficients, int side, H265TransformTestsTransformCase testCase)
     {
         var matrix = testCase.Dst ? H265TransformMatrix.Dst() : H265TransformMatrix.Dct();
         var rowStride = testCase.Dst ? side : H265TransformMatrix.Side;
@@ -127,10 +127,4 @@ public sealed class H265TransformTests
 
         return result;
     }
-
-    /// <summary>One transform case.</summary>
-    /// <param name="Log2Size">The base 2 logarithm of the block side.</param>
-    /// <param name="Dst">Whether the block uses the DST.</param>
-    /// <param name="BitDepth">The bit depth of the samples.</param>
-    public readonly record struct TransformCase(int Log2Size, bool Dst, int BitDepth);
 }

@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using HyperCodecs.Bits;
 
@@ -69,6 +69,33 @@ public sealed class MsbBitReaderTests
 
         await Assert.That(mismatches).IsEqualTo(0);
         await Assert.That(reached).IsEqualTo(position);
+    }
+
+    /// <summary>Checks every wide read width at each possible offset within a refill window.</summary>
+    /// <returns>The pending assertion.</returns>
+    [Test]
+    public async Task ReadLong_UnalignedAcrossRefills_MatchesABitByBitReader()
+    {
+        const int WindowBits = 64;
+        var data = RandomData.Bytes(Seed, DataLength);
+        var mismatches = 0;
+        for (var offset = 0; offset < WindowBits; offset++)
+        {
+            for (var width = 0; width <= WindowBits; width++)
+            {
+                var reader = new MsbBitReader(data);
+                reader.Seek(offset);
+                var lowWidth = Math.Min(width, WidestRead);
+                var highWidth = width - lowWidth;
+                var expected = ((ulong)Naive(data, offset, highWidth) << lowWidth) | Naive(data, offset + highWidth, lowWidth);
+                if (reader.ReadLong(width) != expected || reader.BitPosition != offset + width)
+                {
+                    mismatches++;
+                }
+            }
+        }
+
+        await Assert.That(mismatches).IsEqualTo(0);
     }
 
     /// <summary>Verifies that peeking does not move the reader and agrees with reading.</summary>

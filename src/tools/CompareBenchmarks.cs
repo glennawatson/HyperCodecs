@@ -1,4 +1,5 @@
 #!/usr/bin/env -S dotnet run --file
+#:include CompareBenchmarksComparisonRun.cs
 #:property TargetFramework=net11.0
 #:property IsAotCompatible=false
 #:property PublishAot=false
@@ -6,10 +7,9 @@
 
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using HyperCodecs.Scripts;
-using ComparisonRun = HyperCodecs.Scripts.CompareBenchmarks.ComparisonRun;
 
 const string SingleIteration = "1";
 
@@ -88,12 +88,12 @@ try
     string[] cpu = ["--profiler", "EP"];
     foreach (var run in new[]
     {
-        new ComparisonRun(baseline, "baseline-alloc", allocation),
-        new ComparisonRun(root, "change-alloc", allocation),
-        new ComparisonRun(baseline, "baseline-cpu-1", cpu),
-        new ComparisonRun(root, "change-cpu-1", cpu),
-        new ComparisonRun(root, "change-cpu-2", cpu),
-        new ComparisonRun(baseline, "baseline-cpu-2", cpu),
+        new CompareBenchmarksComparisonRun(baseline, "baseline-alloc", allocation),
+        new CompareBenchmarksComparisonRun(root, "change-alloc", allocation),
+        new CompareBenchmarksComparisonRun(baseline, "baseline-cpu-1", cpu),
+        new CompareBenchmarksComparisonRun(root, "change-cpu-1", cpu),
+        new CompareBenchmarksComparisonRun(root, "change-cpu-2", cpu),
+        new CompareBenchmarksComparisonRun(baseline, "baseline-cpu-2", cpu),
     }
 
     )
@@ -218,18 +218,5 @@ static void CopyBenchmarks(string source, string destination)
         }
 
         CopyBenchmarks(directory, Path.Combine(destination, name));
-    }
-}
-
-namespace HyperCodecs.Scripts
-{
-    /// <summary>Holds the comparison run settings.</summary>
-    internal static class CompareBenchmarks
-    {
-        /// <summary>Runs the same workload in a checkout and records its evidence directory.</summary>
-        /// <param name="Root">The checkout.</param>
-        /// <param name="Name">The evidence directory name.</param>
-        /// <param name="Arguments">The measurement settings.</param>
-        internal sealed record ComparisonRun(string Root, string Name, string[] Arguments);
     }
 }

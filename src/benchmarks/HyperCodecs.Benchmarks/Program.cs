@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Diagnostics.Tracing;
 using System.Globalization;
@@ -30,12 +30,15 @@ public static class Program
     /// <summary>The argument that traces CPU samples from start-up, with the map that names source lines, instead of using BenchmarkDotNet's profiler.</summary>
     private const string CpuLinesArgument = "--cpu-lines";
 
+    /// <summary>The argument for timing without an allocation or CPU trace.</summary>
+    private const string TimingOnlyArgument = "--timing-only";
+
     /// <summary>
     /// Entry point; pass BenchmarkDotNet arguments such as <c>--filter *</c>. By default every benchmark process is
     /// traced from start-up for allocations, so the runtime samples every allocation with its stack; the trace is
     /// written next to the results as <c>alloc-{pid}.nettrace</c> and read by <c>src/tools/AllocationAudit.cs</c>.
     /// Passing <c>--profiler EP</c> instead traces CPU samples with BenchmarkDotNet's EventPipe profiler, read by
-    /// <c>src/tools/CpuAudit.cs</c>; allocations are not traced then, so they do not disturb the timing.
+    /// <c>src/tools/CpuAudit.cs</c>. Pass <c>--timing-only</c> to measure without a trace.
     /// </summary>
     /// <param name="args">The arguments; <c>--alloc</c> runs the allocation harness instead of BenchmarkDotNet.</param>
     /// <returns>The exit code: 0 for success.</returns>
@@ -48,23 +51,27 @@ public static class Program
     private static int RunBenchmarkDotNet(string[] args)
     {
         var cpuLines = Array.IndexOf(args, CpuLinesArgument) >= 0;
-        var benchmarkArguments = cpuLines ? args.Where(static argument => argument != CpuLinesArgument).ToArray() : args;
-        _ = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(benchmarkArguments, CreateConfig(benchmarkArguments, cpuLines));
+        var timingOnly = Array.IndexOf(args, TimingOnlyArgument) >= 0;
+        var benchmarkArguments = cpuLines || timingOnly
+            ? args.Where(static argument => argument is not (CpuLinesArgument or TimingOnlyArgument)).ToArray()
+            : args;
+        _ = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(benchmarkArguments, CreateConfig(benchmarkArguments, cpuLines, timingOnly));
         return 0;
     }
 
     /// <summary>Applies allocation tracing, or CPU tracing with source lines, to the runtime jobs unless a CPU profiler was requested.</summary>
     /// <param name="args">The arguments.</param>
     /// <param name="cpuLines">Whether to trace CPU samples from start-up instead of allocations.</param>
+    /// <param name="timingOnly">Whether to omit tracing for an unprofiled time measurement.</param>
     /// <returns>The configuration.</returns>
-    private static ManualConfig CreateConfig(string[] args, bool cpuLines)
+    private static ManualConfig CreateConfig(string[] args, bool cpuLines, bool timingOnly)
     {
         var config = ManualConfig.Create(DefaultConfig.Instance);
         if (cpuLines)
         {
             _ = config.AddJob(new Job().WithEnvironmentVariables(CpuTrace(ArtifactsPath(args))).AsMutator());
         }
-        else if (Array.IndexOf(args, "--profiler") < 0)
+        else if (!timingOnly && Array.IndexOf(args, "--profiler") < 0)
         {
             _ = config.AddJob(new Job().WithEnvironmentVariables(AllocationTrace(ArtifactsPath(args))).AsMutator());
         }

@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -48,9 +48,11 @@ public static class Nv12Planes
     /// <param name="colourStride">The distance between the starts of two rows of colour, in bytes.</param>
     /// <param name="frame">Receives the picture; its size says how much is copied.</param>
     /// <exception cref="ArgumentException">The memory is too short for the picture.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The target picture does not store byte samples.</exception>
     public static void Copy(ReadOnlySpan<byte> luma, int lumaStride, ReadOnlySpan<byte> colour, int colourStride, VideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.BitsPerSample, VideoFrame.ByteSampleBits, nameof(frame));
         var lumaNeeded = (lumaStride * (frame.Height - 1)) + frame.Width;
         var colourNeeded = (colourStride * (frame.ChromaHeight - 1)) + (frame.ChromaWidth * PairSize);
         if (lumaStride < frame.Width || colourStride < frame.ChromaWidth * PairSize || luma.Length < lumaNeeded || colour.Length < colourNeeded)

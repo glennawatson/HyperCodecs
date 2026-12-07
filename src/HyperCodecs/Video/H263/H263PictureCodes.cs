@@ -1,0 +1,89 @@
+// Copyright (c) Glenn Watson and Contributors. All rights reserved.
+// Glenn Watson and Contributors licenses this file to you under the MIT license.
+// See LICENSE.md in the project root for full license information.
+
+using HyperCodecs.Bits;
+
+namespace HyperCodecs.Video.H263;
+
+/// <summary>Defines baseline H.263 macroblock and motion codewords.</summary>
+internal static class H263PictureCodes
+{
+    /// <summary>The first Table 8 code with both four luma vectors and a quantizer change.</summary>
+    internal const int FourVectorsWithQuantizerOffset = 21;
+
+    /// <summary>The number of chroma blocks in a 4:2:0 macroblock.</summary>
+    internal const int ChromaBlocks = 2;
+
+    /// <summary>The mask over the chroma block flags in a macroblock codeword.</summary>
+    internal const int ChromaMask = (1 << ChromaBlocks) - 1;
+
+    /// <summary>The mask for all four luma blocks of one macroblock.</summary>
+    internal const int LumaMask = 0x0F;
+
+    /// <summary>Reads the intra macroblock mode and chroma pattern codes from Table 7.</summary>
+    internal static readonly PrefixCodeTable IntraBlocks = new(IntraBlockLengths, IntraBlockCodes);
+
+    /// <summary>Reads the predictive macroblock mode and chroma pattern codes from Table 8.</summary>
+    internal static readonly PrefixCodeTable PredictedBlocks = new(PredictedBlockLengths, PredictedBlockCodes);
+
+    /// <summary>Reads the intra luma pattern codes from Table 12.</summary>
+    internal static readonly PrefixCodeTable LumaPatterns = new(LumaPatternLengths, LumaPatternCodes);
+
+    /// <summary>Reads the motion differences ordered from minus 32 to plus 31 half-pixel units in Table 14.</summary>
+    internal static readonly PrefixCodeTable MotionDifferences = new(MotionDifferenceLengths, MotionDifferenceCodes);
+
+    /// <summary>Gets the lengths of the intra macroblock codes in Table 7.</summary>
+    internal static ReadOnlySpan<byte> IntraBlockLengths => [0x01, 0x03, 0x03, 0x03, 0x04, 0x06, 0x06, 0x06, 0x09];
+
+    /// <summary>Gets the right-aligned intra macroblock codes in Table 7.</summary>
+    internal static ReadOnlySpan<uint> IntraBlockCodes => [0x01, 0x01, 0x02, 0x03, 0x01, 0x01, 0x02, 0x03, 0x01];
+
+    /// <summary>Gets the lengths of the predictive macroblock codes in Table 8.</summary>
+    internal static ReadOnlySpan<byte> PredictedBlockLengths =>
+    [
+        0x01, 0x04, 0x04, 0x06, 0x03, 0x07, 0x07, 0x09, 0x03, 0x07, 0x07, 0x08, 0x05, 0x08, 0x08, 0x07,
+        0x06, 0x09, 0x09, 0x09, 0x09, 0x0B, 0x0D, 0x0D, 0x0D,
+    ];
+
+    /// <summary>Gets the predictive macroblock codes in Table 8.</summary>
+    internal static ReadOnlySpan<uint> PredictedBlockCodes =>
+    [
+        0x01, 0x03, 0x02, 0x05, 0x03, 0x07, 0x06, 0x05, 0x02, 0x05, 0x04, 0x05,
+        0x03, 0x04, 0x03, 0x03, 0x04, 0x04, 0x03, 0x02, 0x01, 0x02, 0x0C, 0x0E,
+        0x0F,
+    ];
+
+    /// <summary>Gets the lengths of the motion difference codes in Table 14.</summary>
+    internal static ReadOnlySpan<byte> MotionDifferenceLengths =>
+    [
+        0x0D, 0x0D, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B,
+        0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0A, 0x0A, 0x0A, 0x08, 0x08, 0x08, 0x07, 0x05, 0x04, 0x03,
+        0x01, 0x03, 0x04, 0x05, 0x07, 0x08, 0x08, 0x08, 0x0A, 0x0A, 0x0A, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B,
+        0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0D,
+    ];
+
+    /// <summary>Gets the motion difference codes in Table 14.</summary>
+    internal static ReadOnlySpan<uint> MotionDifferenceCodes =>
+    [
+        0x05, 0x07, 0x05, 0x07, 0x09, 0x0B, 0x0D, 0x0F, 0x09, 0x0B, 0x0D, 0x0F,
+        0x11, 0x13, 0x15, 0x17, 0x19, 0x1B, 0x1D, 0x1F, 0x21, 0x23, 0x13, 0x15,
+        0x17, 0x07, 0x09, 0x0B, 0x07, 0x03, 0x03, 0x03, 0x01, 0x02, 0x02, 0x02,
+        0x06, 0x0A, 0x08, 0x06, 0x16, 0x14, 0x12, 0x22, 0x20, 0x1E, 0x1C, 0x1A,
+        0x18, 0x16, 0x14, 0x12, 0x10, 0x0E, 0x0C, 0x0A, 0x08, 0x0E, 0x0C, 0x0A,
+        0x08, 0x06, 0x04, 0x06,
+    ];
+
+    /// <summary>Gets the lengths of the intra luma pattern codes in Table 12.</summary>
+    internal static ReadOnlySpan<byte> LumaPatternLengths =>
+    [
+        0x04, 0x05, 0x05, 0x04, 0x05, 0x04, 0x06, 0x04, 0x05, 0x06, 0x04, 0x04, 0x04, 0x04, 0x04, 0x02,
+    ];
+
+    /// <summary>Gets the right-aligned intra luma pattern codes in Table 12.</summary>
+    internal static ReadOnlySpan<uint> LumaPatternCodes =>
+    [
+        0x03, 0x05, 0x04, 0x09, 0x03, 0x07, 0x02, 0x0B,
+        0x02, 0x03, 0x05, 0x0A, 0x04, 0x08, 0x06, 0x03,
+    ];
+}

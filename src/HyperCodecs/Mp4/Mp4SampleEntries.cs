@@ -1,8 +1,9 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using HyperCodecs.Mjpeg;
 using HyperCodecs.Mp3;
 
 namespace HyperCodecs.Mp4;
@@ -205,26 +206,55 @@ internal static class Mp4SampleEntries
 
         var width = BinaryPrimitives.ReadUInt16BigEndian(data[(start + VideoWidthAt)..]);
         var height = BinaryPrimitives.ReadUInt16BigEndian(data[(start + VideoWidthAt + sizeof(ushort))..]);
-        var isAvc = entry.Type == Mp4Boxes.Type("avc1"u8) || entry.Type == Mp4Boxes.Type("avc3"u8);
-        var isHevc = entry.Type == Mp4Boxes.Type("hvc1"u8) || entry.Type == Mp4Boxes.Type("hev1"u8);
-        ReadOnlyMemory<byte> configuration = default;
-        if (isAvc && Mp4Boxes.TryFind(data, start + VideoBoxesAt, entry.End, Mp4Boxes.Type("avcC"u8), out var avcC))
+        if (entry.Type == Mp4Boxes.Type("mjp2"u8))
         {
-            configuration = data[avcC.Start..avcC.End].ToArray();
-        }
-        else if (isHevc && Mp4Boxes.TryFind(data, start + VideoBoxesAt, entry.End, Mp4Boxes.Type("hvcC"u8), out var hvcC))
-        {
-            configuration = data[hvcC.Start..hvcC.End].ToArray();
+            return new(index, MediaTrackKind.Video, MediaCodec.MotionJpeg2000, 0, 0, 0, width, height, data[(start + VideoBoxesAt)..entry.End].ToArray());
         }
 
-        var codec = MediaCodec.Unknown;
-        if (!configuration.IsEmpty)
+        var markerless = entry.Type == Mp4Boxes.Type("mjpb"u8);
+        if (markerless || entry.Type == Mp4Boxes.Type("mjpa"u8))
         {
-            codec = isAvc ? MediaCodec.H264 : MediaCodec.H265;
+            var fields = ReadVideoExtension(data, entry, "fiel"u8);
+            var quantisation = ReadVideoExtension(data, entry, "mjqt"u8);
+            var huffman = ReadVideoExtension(data, entry, "mjht"u8);
+            var configuration = MotionJpegFieldCoding.CreateConfiguration(fields, markerless, quantisation, huffman);
+            return new(index, MediaTrackKind.Video, MediaCodec.MotionJpeg, 0, 0, 0, width, height, configuration);
         }
 
-        return new(index, MediaTrackKind.Video, codec, 0, 0, 0, width, height, configuration);
+        var coding = VisualCodingOf(entry.Type);
+        if (coding.Type == 0)
+        {
+            return new(index, MediaTrackKind.Video, coding.Codec, 0, 0, 0, width, height, default);
+        }
+
+        Mp4Box box = default;
+        var configured = Mp4Boxes.TryFind(data, start + VideoBoxesAt, entry.End, coding.Type, out box) && box.Start < box.End;
+        ReadOnlyMemory<byte> settings = configured ? data[box.Start..box.End].ToArray() : default;
+        return new(index, MediaTrackKind.Video, configured ? coding.Codec : MediaCodec.Unknown, 0, 0, 0, width, height, settings);
     }
+
+    /// <summary>Finds a named extension within a visual sample entry.</summary>
+    /// <param name="data">The bytes of the movie box.</param>
+    /// <param name="entry">The visual sample entry.</param>
+    /// <param name="tag">The extension's four-byte atom type.</param>
+    /// <returns>The atom payload, or an empty span when absent.</returns>
+    private static ReadOnlySpan<byte> ReadVideoExtension(ReadOnlySpan<byte> data, Mp4Box entry, ReadOnlySpan<byte> tag) =>
+        Mp4Boxes.TryFind(data, entry.Start + VideoBoxesAt, entry.End, Mp4Boxes.Type(tag), out var box) ? data[box.Start..box.End] : [];
+
+    /// <summary>Maps a visual sample entry to its decoder and configuration box.</summary>
+    /// <param name="type">The sample entry's FourCC.</param>
+    /// <returns>The expected codec and configuration FourCC.</returns>
+    private static VisualCoding VisualCodingOf(uint type) => type switch
+    {
+        _ when type == Mp4Boxes.Type("avc1"u8) || type == Mp4Boxes.Type("avc3"u8) => new(MediaCodec.H264, Mp4Boxes.Type("avcC"u8)),
+        _ when type == Mp4Boxes.Type("hvc1"u8) || type == Mp4Boxes.Type("hev1"u8) => new(MediaCodec.H265, Mp4Boxes.Type("hvcC"u8)),
+        _ when type == Mp4Boxes.Type("av01"u8) => new(MediaCodec.Av1, Mp4Boxes.Type("av1C"u8)),
+        _ when type == Mp4Boxes.Type("vp08"u8) => new(MediaCodec.Vp8, Mp4Boxes.Type("vpcC"u8)),
+        _ when type == Mp4Boxes.Type("vp09"u8) => new(MediaCodec.Vp9, Mp4Boxes.Type("vpcC"u8)),
+        _ when type == Mp4Boxes.Type("s263"u8) => new(MediaCodec.H263, Mp4Boxes.Type("d263"u8)),
+        _ when type == Mp4Boxes.Type("jpeg"u8) => new(MediaCodec.MotionJpeg, 0),
+        _ => default,
+    };
 
     /// <summary>Reads the elementary stream descriptor of an MPEG-4 audio sample entry.</summary>
     /// <param name="data">The bytes of the movie box.</param>
@@ -365,4 +395,9 @@ internal static class Mp4SampleEntries
         var first = box.Start + Mp4Boxes.FullBoxSize + FlacBlockHeader;
         return first + FlacStreamInfoLength <= box.End ? data.Slice(first, FlacStreamInfoLength).ToArray() : default;
     }
+
+    /// <summary>The coding and configuration type assigned to an MP4 visual sample entry.</summary>
+    /// <param name="Codec">The video coding format.</param>
+    /// <param name="Type">The configuration box's FourCC.</param>
+    private readonly record struct VisualCoding(MediaCodec Codec, uint Type);
 }

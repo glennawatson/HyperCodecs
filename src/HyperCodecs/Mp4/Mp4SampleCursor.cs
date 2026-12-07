@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
 
@@ -67,7 +67,7 @@ internal ref struct Mp4SampleCursor
     private int _timeLeft;
 
     /// <summary>The duration of the samples of the time entry.</summary>
-    private int _delta;
+    private uint _duration;
 
     /// <summary>Initializes a new instance of the <see cref="Mp4SampleCursor"/> struct.</summary>
     /// <param name="data">The bytes of the movie box.</param>
@@ -90,12 +90,12 @@ internal ref struct Mp4SampleCursor
     /// <summary>Moves to the next sample.</summary>
     /// <param name="size">The sample's size, which moves the offset of the one after it.</param>
     /// <param name="offset">Receives the sample's file offset.</param>
-    /// <param name="delta">Receives the sample's duration in ticks.</param>
+    /// <param name="duration">Receives the sample's duration in ticks.</param>
     /// <returns><see langword="false"/> when the tables hold no more samples.</returns>
-    internal bool Next(int size, out long offset, out int delta)
+    internal bool Next(int size, out long offset, out uint duration)
     {
         offset = 0;
-        delta = _delta;
+        duration = _duration;
         while (_left == 0)
         {
             if (_chunk >= _chunkCount)
@@ -113,11 +113,11 @@ internal ref struct Mp4SampleCursor
         {
             var entry = _times + (_timeEntry * TimeSize);
             _timeLeft = BinaryPrimitives.ReadInt32BigEndian(_data[entry..]);
-            _delta = BinaryPrimitives.ReadInt32BigEndian(_data[(entry + sizeof(int))..]);
+            _duration = BinaryPrimitives.ReadUInt32BigEndian(_data[(entry + sizeof(int))..]);
             _timeEntry++;
         }
 
-        delta = _delta;
+        duration = _duration;
         _timeLeft = Math.Max(0, _timeLeft - 1);
         return true;
     }

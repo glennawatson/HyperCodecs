@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Diagnostics;
 
@@ -15,6 +15,21 @@ namespace HyperCodecs.Video;
 [DebuggerDisplay("YuvPlanes: {Width}x{Height}")]
 public readonly ref struct YuvPlanes(ReadOnlySpan<byte> y, ReadOnlySpan<byte> u, ReadOnlySpan<byte> v, int width, int height)
 {
+    /// <summary>Initializes a new instance of the <see cref="YuvPlanes"/> struct with the specified chroma layout.</summary>
+    /// <param name="y">The luma plane.</param>
+    /// <param name="u">The Cb plane.</param>
+    /// <param name="v">The Cr plane.</param>
+    /// <param name="width">The luma width.</param>
+    /// <param name="height">The luma height.</param>
+    /// <param name="horizontalShift">The horizontal chroma subsampling exponent.</param>
+    /// <param name="verticalShift">The vertical chroma subsampling exponent.</param>
+    internal YuvPlanes(ReadOnlySpan<byte> y, ReadOnlySpan<byte> u, ReadOnlySpan<byte> v, int width, int height, int horizontalShift, int verticalShift)
+        : this(y, u, v, width, height)
+    {
+        HorizontalShift = horizontalShift;
+        VerticalShift = verticalShift;
+    }
+
     /// <summary>Gets the luma plane.</summary>
     public ReadOnlySpan<byte> Y { get; } = y;
 
@@ -31,8 +46,14 @@ public readonly ref struct YuvPlanes(ReadOnlySpan<byte> y, ReadOnlySpan<byte> u,
     public int Height { get; } = height;
 
     /// <summary>Gets the width of the colour planes in samples.</summary>
-    public int ChromaWidth => (Width + 1) >> 1;
+    public int ChromaWidth => ((Width - 1) >> HorizontalShift) + 1;
 
     /// <summary>Gets the height of the colour planes in samples.</summary>
-    public int ChromaHeight => (Height + 1) >> 1;
+    public int ChromaHeight => ((Height - 1) >> VerticalShift) + 1;
+
+    /// <summary>Gets the horizontal chroma subsampling exponent.</summary>
+    internal int HorizontalShift { get; } = 1;
+
+    /// <summary>Gets the vertical chroma subsampling exponent.</summary>
+    internal int VerticalShift { get; } = 1;
 }

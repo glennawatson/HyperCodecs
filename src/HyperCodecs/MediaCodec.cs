@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 namespace HyperCodecs;
 
@@ -45,4 +45,31 @@ public enum MediaCodec
 
     /// <summary>H.265 pictures.</summary>
     H265 = 12,
+
+    /// <summary>FFV1 lossless video.</summary>
+    Ffv1 = 13,
+
+    /// <summary>VP8 pictures.</summary>
+    Vp8 = 14,
+
+    /// <summary>VP9 pictures.</summary>
+    Vp9 = 15,
+
+    /// <summary>AV1 pictures.</summary>
+    Av1 = 16,
+
+    /// <summary>Pictures carried as independent JPEG images.</summary>
+    MotionJpeg = 17,
+
+    /// <summary>Pictures carried as independent JPEG 2000 frames or fields.</summary>
+    MotionJpeg2000 = 18,
+
+    /// <summary>MPEG-1 video pictures.</summary>
+    Mpeg1Video = 19,
+
+    /// <summary>MPEG-2 video pictures (H.262).</summary>
+    Mpeg2Video = 20,
+
+    /// <summary>H.263 video pictures.</summary>
+    H263 = 21,
 }

@@ -1,0 +1,47 @@
+<Project>
+  <Target Name="SetImageTestAssetPaths">
+    <PropertyGroup>
+      <_ImageTestAssetVersion>v1</_ImageTestAssetVersion>
+      <_ImageTestAssetDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'image-fixtures', '$(_ImageTestAssetVersion)'))</_ImageTestAssetDirectory>
+      <_ImageTestAssetName>image-test-assets-$(_ImageTestAssetVersion).zip</_ImageTestAssetName>
+      <_ImageTestAssetArchive Condition="'$(ImageTestAssetArchive)' != ''">$(ImageTestAssetArchive)</_ImageTestAssetArchive>
+      <_ImageTestAssetArchive Condition="'$(_ImageTestAssetArchive)' == ''">$(_ImageTestAssetDirectory)$(_ImageTestAssetName)</_ImageTestAssetArchive>
+      <_ImageTestAssetManifest>$(MSBuildThisFileDirectory)ImageTestAssets.tsv</_ImageTestAssetManifest>
+      <_ImageTestAssetTool>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'tools', 'ImageTestAssets.cs'))</_ImageTestAssetTool>
+    </PropertyGroup>
+    <ReadLinesFromFile File="$(_ImageTestAssetManifest)">
+      <Output TaskParameter="Lines" ItemName="_ImageTestAssetEntry" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_ExpectedImageFixture Include="$(_ImageTestAssetDirectory)files/$([System.Text.RegularExpressions.Regex]::Match('%(_ImageTestAssetEntry.Identity)', '^[^\t]+').Value)"
+                             Condition="!$([System.String]::Copy('%(_ImageTestAssetEntry.Identity)').StartsWith('#'))" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="RestoreImageTestAssets"
+          DependsOnTargets="SetImageTestAssetPaths"
+          Inputs="$(MSBuildThisFileFullPath);$(_ImageTestAssetManifest);$(_ImageTestAssetTool);$(ImageTestAssetArchive)"
+          Outputs="$(_ImageTestAssetDirectory)verified;@(_ExpectedImageFixture)">
+    <DownloadFile Condition="'$(ImageTestAssetArchive)' == ''"
+                  SourceUrl="https://github.com/glennawatson/HyperCodecs/releases/download/TestAssets-$(_ImageTestAssetVersion)/$(_ImageTestAssetName)"
+                  DestinationFolder="$(_ImageTestAssetDirectory)"
+                  DestinationFileName="$(_ImageTestAssetName)"
+                  SkipUnchangedFiles="false"
+                  Retries="2" Timeout="30000" />
+    <!-- The file-based app cache also uses the source path, so each target gets its own entry point. -->
+    <Copy SourceFiles="$(_ImageTestAssetTool)" DestinationFiles="$(_ImageTestAssetDirectory)tool/ImageTestAssets.cs" />
+    <Exec Command="dotnet run --file &quot;$(_ImageTestAssetDirectory)tool/ImageTestAssets.cs&quot; --artifacts-path &quot;$(_ImageTestAssetDirectory)tool-build&quot; -- restore &quot;$(_ImageTestAssetManifest)&quot; &quot;$(_ImageTestAssetDirectory)files&quot; &quot;$(_ImageTestAssetArchive)&quot;" StandardOutputImportance="High" />
+    <Touch Files="$(_ImageTestAssetDirectory)verified" AlwaysCreate="true" />
+  </Target>
+
+  <Target Name="IncludeImageTestAssets"
+          BeforeTargets="AssignTargetPaths"
+          Condition="'$(IsCrossTargetingBuild)' != 'true' and '$(DesignTimeBuild)' != 'true'"
+          DependsOnTargets="RestoreImageTestAssets">
+    <ItemGroup>
+      <None Include="@(_ExpectedImageFixture)"
+            TargetPath="Fixtures/%(_ExpectedImageFixture.Filename)%(_ExpectedImageFixture.Extension)"
+            CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

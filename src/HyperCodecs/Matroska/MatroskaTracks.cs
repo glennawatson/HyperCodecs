@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
 using HyperCodecs.Opus;
@@ -56,10 +56,14 @@ internal static class MatroskaTracks
             }
 
             var fields = MatroskaTrackFields.Read(data, element);
-            if (fields.Type is PictureType or SoundType or SubtitleType)
+            if (fields.Type is not (PictureType or SoundType or SubtitleType))
             {
-                result.Add(new(fields.Number, Describe(fields, result.Count), fields.DefaultDuration / NanosecondsPerSecond, fields.CodecDelay / NanosecondsPerSecond));
+                continue;
             }
+
+            var identifier = Ebml.ReadIdentifier(data[fields.CodecId.Start..fields.CodecId.End]);
+            var track = Describe(fields, result.Count, identifier);
+            result.Add(new(fields.Number, track, fields.DefaultDuration / NanosecondsPerSecond, fields.CodecDelay / NanosecondsPerSecond));
         }
 
         return result;
@@ -68,12 +72,13 @@ internal static class MatroskaTracks
     /// <summary>Describes a track.</summary>
     /// <param name="fields">What the track entry says.</param>
     /// <param name="index">The track's number in the list.</param>
+    /// <param name="identifier">The encoded ASCII codec name.</param>
     /// <returns>The track.</returns>
-    private static MediaTrack Describe(MatroskaTrackFields fields, int index)
+    private static MediaTrack Describe(MatroskaTrackFields fields, int index, ReadOnlySpan<byte> identifier)
     {
         if (fields.Type == SoundType)
         {
-            var (codec, configuration) = DescribeSound(fields.CodecId, fields.Private.Span);
+            var (codec, configuration) = DescribeSound(identifier, fields.Private.Span);
             var rate = codec == MediaCodec.Opus ? OpusHead.OutputRate : (int)fields.Rate;
             var bits = codec is MediaCodec.Pcm or MediaCodec.PcmFloat ? fields.BitDepth : 0;
             return new(index, MediaTrackKind.Audio, codec, rate, fields.Channels, bits, 0, 0, configuration);
@@ -81,38 +86,49 @@ internal static class MatroskaTracks
 
         if (fields.Type == PictureType)
         {
-            var codec = MediaCodec.Unknown;
-            if (!fields.Private.IsEmpty)
-            {
-                codec = fields.CodecId switch
-                {
-                    "V_MPEG4/ISO/AVC" => MediaCodec.H264,
-                    "V_MPEGH/ISO/HEVC" => MediaCodec.H265,
-                    _ => MediaCodec.Unknown,
-                };
-            }
-
+            var codec = DescribePicture(identifier, !fields.Private.IsEmpty);
             return new(index, MediaTrackKind.Video, codec, 0, 0, 0, fields.Width, fields.Height, fields.Private);
         }
 
-        var isText = fields.CodecId is "S_TEXT/UTF8" or "S_TEXT/WEBVTT";
+        var isText = identifier.SequenceEqual("S_TEXT/UTF8"u8) || identifier.SequenceEqual("S_TEXT/WEBVTT"u8);
         return new(index, MediaTrackKind.Caption, isText ? MediaCodec.Text : MediaCodec.Unknown, 0, 0, 0, 0, 0, default);
     }
+
+    /// <summary>Recognizes picture codecs and keeps the configuration requirement of the codecs that use it.</summary>
+    /// <param name="identifier">The Matroska Codec ID.</param>
+    /// <param name="configured">Whether CodecPrivate is present.</param>
+    /// <returns>The track's coding.</returns>
+    private static MediaCodec DescribePicture(ReadOnlySpan<byte> identifier, bool configured) =>
+        identifier switch
+        {
+            _ when identifier.SequenceEqual("V_VP8"u8) => MediaCodec.Vp8,
+            _ when identifier.SequenceEqual("V_VP9"u8) => MediaCodec.Vp9,
+            _ when identifier.SequenceEqual("V_AV1"u8) => MediaCodec.Av1,
+            _ when identifier.SequenceEqual("V_MJPEG"u8) => MediaCodec.MotionJpeg,
+            _ when identifier.SequenceEqual("V_MPEG1"u8) => MediaCodec.Mpeg1Video,
+            _ when identifier.SequenceEqual("V_MPEG2"u8) => MediaCodec.Mpeg2Video,
+            _ when !configured => MediaCodec.Unknown,
+            _ when identifier.SequenceEqual("V_MPEG4/ISO/AVC"u8) => MediaCodec.H264,
+            _ when identifier.SequenceEqual("V_MPEGH/ISO/HEVC"u8) => MediaCodec.H265,
+            _ when identifier.SequenceEqual("V_FFV1"u8) => MediaCodec.Ffv1,
+            _ => MediaCodec.Unknown,
+        };
 
     /// <summary>Finds the coding of a sound track and the configuration its decoder takes.</summary>
     /// <param name="name">The codec name.</param>
     /// <param name="data">The codec private data.</param>
     /// <returns>The coding and its configuration.</returns>
-    private static CodecSetup DescribeSound(string name, ReadOnlySpan<byte> data) =>
+    private static CodecSetup DescribeSound(ReadOnlySpan<byte> name, ReadOnlySpan<byte> data) =>
         name switch
         {
-            "A_OPUS" when data.Length > OpusName.Length => new(MediaCodec.Opus, data.ToArray()),
-            "A_VORBIS" => BuildVorbis(data),
-            "A_AAC" when !data.IsEmpty => new(MediaCodec.Aac, PrefixSkip(data)),
-            "A_FLAC" when data.Length >= FlacMarkerAndHeader + FlacStreamInfo => new(MediaCodec.Flac, data.Slice(FlacMarkerAndHeader, FlacStreamInfo).ToArray()),
-            "A_MPEG/L3" => new(MediaCodec.Mp3, default),
-            "A_PCM/INT/LIT" => new(MediaCodec.Pcm, default),
-            "A_PCM/FLOAT/IEEE" => new(MediaCodec.PcmFloat, default),
+            _ when name.SequenceEqual(OpusName) && data.Length > OpusName.Length => new(MediaCodec.Opus, data.ToArray()),
+            _ when name.SequenceEqual("A_VORBIS"u8) => BuildVorbis(data),
+            _ when name.SequenceEqual("A_AAC"u8) && !data.IsEmpty => new(MediaCodec.Aac, PrefixSkip(data)),
+            _ when name.SequenceEqual("A_FLAC"u8) && data.Length >= FlacMarkerAndHeader + FlacStreamInfo =>
+                new(MediaCodec.Flac, data.Slice(FlacMarkerAndHeader, FlacStreamInfo).ToArray()),
+            _ when name.SequenceEqual("A_MPEG/L3"u8) => new(MediaCodec.Mp3, default),
+            _ when name.SequenceEqual("A_PCM/INT/LIT"u8) => new(MediaCodec.Pcm, default),
+            _ when name.SequenceEqual("A_PCM/FLOAT/IEEE"u8) => new(MediaCodec.PcmFloat, default),
             _ => new(MediaCodec.Unknown, default),
         };
 

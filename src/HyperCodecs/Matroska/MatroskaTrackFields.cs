@@ -1,13 +1,13 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Diagnostics;
 
 namespace HyperCodecs.Matroska;
 
 /// <summary>What a track entry says, collected while its elements are read and turned into a track afterwards.</summary>
-[DebuggerDisplay("MatroskaTrackFields: track {Number}, {CodecId}")]
+[DebuggerDisplay("MatroskaTrackFields: track {Number}, type {Type}")]
 internal sealed class MatroskaTrackFields
 {
     /// <summary>Gets or sets the track's number.</summary>
@@ -16,8 +16,8 @@ internal sealed class MatroskaTrackFields
     /// <summary>Gets or sets the track's kind: 1 for pictures, 2 for sound, 17 for subtitles.</summary>
     internal int Type { get; set; }
 
-    /// <summary>Gets or sets the codec name.</summary>
-    internal string CodecId { get; set; } = string.Empty;
+    /// <summary>Gets or sets the encoded codec identifier's location in the track data.</summary>
+    internal EbmlElement CodecId { get; set; }
 
     /// <summary>Gets or sets the bytes the track's decoder is set up with.</summary>
     internal ReadOnlyMemory<byte> Private { get; set; }
@@ -81,7 +81,7 @@ internal sealed class MatroskaTrackFields
 
             case MatroskaIds.CodecId:
             {
-                CodecId = Ebml.ReadString(content);
+                CodecId = element;
                 break;
             }
 

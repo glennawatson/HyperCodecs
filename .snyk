@@ -1,0 +1,6 @@
+version: v1.19.0
+# For a justified image compatibility exception, record the affected finding,
+# exact source location, and standards requirement here. Snyk Code findings
+# cannot be ignored individually by this file. Do not exclude codec files.
+ignore: {}
+patch: {}

@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -112,6 +112,26 @@ public sealed class PlaneResampler
         }
     }
 
+    /// <summary>Fuses bilinear resizing and conversion of a native-precision plane to preview bytes.</summary>
+    /// <param name="source">The validated source plane.</param>
+    /// <param name="target">Receives the target plane.</param>
+    /// <param name="shift">The low bits to drop after blending.</param>
+    internal void ResampleWide(ReadOnlySpan<ushort> source, Span<byte> target, int shift)
+    {
+        if (_sourceWidth == _targetWidth * WideHalfResampler.Factor && _sourceHeight == _targetHeight * WideHalfResampler.Factor)
+        {
+            WideHalfResampler.Resample(source, target[..(_targetWidth * _targetHeight)], _targetWidth, shift);
+            return;
+        }
+
+        for (var row = 0; row < _targetHeight; row++)
+        {
+            var top = source.Slice(_rowFirst[row] * _sourceWidth, _sourceWidth);
+            var bottom = source.Slice(_rowSecond[row] * _sourceWidth, _sourceWidth);
+            SampleWide(top, bottom, _rowWeight[row], target.Slice(row * _targetWidth, _targetWidth), shift);
+        }
+    }
+
     /// <summary>Works out which two source samples each target sample blends, and their weights, with the centres of the samples aligned.</summary>
     /// <param name="sourceSize">The samples in the source along the axis.</param>
     /// <param name="targetSize">The samples in the target along the axis.</param>
@@ -172,6 +192,27 @@ public sealed class PlaneResampler
         {
             var weight = _columnWeight[x];
             row[x] = (byte)(((_blended[_columnFirst[x]] * (WeightOne - weight)) + (_blended[_columnSecond[x]] * weight) + Rounding) >> BothStagesBits);
+        }
+    }
+
+    /// <summary>Blends only the source columns used by the output row.</summary>
+    /// <param name="top">The upper source row.</param>
+    /// <param name="bottom">The lower source row.</param>
+    /// <param name="weight">The lower row's weight.</param>
+    /// <param name="target">The destination row.</param>
+    /// <param name="shift">The low bits to drop after blending.</param>
+    private void SampleWide(ReadOnlySpan<ushort> top, ReadOnlySpan<ushort> bottom, int weight, Span<byte> target, int shift)
+    {
+        var upper = WeightOne - weight;
+        for (var column = 0; column < target.Length; column++)
+        {
+            var first = _columnFirst[column];
+            var second = _columnSecond[column];
+            var left = (uint)((top[first] * upper) + (bottom[first] * weight));
+            var right = (uint)((top[second] * upper) + (bottom[second] * weight));
+            var horizontal = (uint)_columnWeight[column];
+            var blended = (left * (WeightOne - horizontal)) + (right * horizontal) + Rounding;
+            target[column] = (byte)(blended >> (BothStagesBits + shift));
         }
     }
 }

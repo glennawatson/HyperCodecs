@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using HyperCodecs.Video;
 
@@ -41,14 +41,14 @@ public sealed class Nv12PlanesTests
 
     /// <summary>Gets the widths and heights tested.</summary>
     /// <returns>The sizes.</returns>
-    public static IEnumerable<Func<Size>> Sizes() => Widths.Select(static width => (Func<Size>)(() => new(width, width + HeightExtra)));
+    public static IEnumerable<Func<Nv12PlanesTestsSize>> Sizes() => Widths.Select(static width => (Func<Nv12PlanesTestsSize>)(() => new(width, width + HeightExtra)));
 
     /// <summary>One contiguous run of NV12 memory gives the same frame as the same rows in two runs.</summary>
     /// <param name="size">The size of the picture.</param>
     /// <returns>A task.</returns>
     [Test]
     [MethodDataSource(nameof(Sizes))]
-    public async Task ContiguousAndSeparatePlanesGiveTheSameFrame(Size size)
+    public async Task ContiguousAndSeparatePlanesGiveTheSameFrame(Nv12PlanesTestsSize size)
     {
         var (luma, colour, lumaStride, colourStride) = Build(size);
         var joined = new byte[luma.Length + colour.Length];
@@ -70,7 +70,7 @@ public sealed class Nv12PlanesTests
     /// <returns>A task.</returns>
     [Test]
     [MethodDataSource(nameof(Sizes))]
-    public async Task SamplesLandInTheirPlanes(Size size)
+    public async Task SamplesLandInTheirPlanes(Nv12PlanesTestsSize size)
     {
         var (luma, colour, lumaStride, colourStride) = Build(size);
         var frame = new VideoFrame(size.Width, size.Height, 0);
@@ -158,7 +158,7 @@ public sealed class Nv12PlanesTests
     /// <summary>Builds NV12 memory whose rows end in padding.</summary>
     /// <param name="size">The size of the picture.</param>
     /// <returns>The luma rows, the colour rows, and the stride of each.</returns>
-    private static Nv12Memory Build(Size size)
+    private static Nv12Memory Build(Nv12PlanesTestsSize size)
     {
         var chromaWidth = (size.Width + 1) / PairSize;
         var chromaHeight = (size.Height + 1) / PairSize;
@@ -187,11 +187,6 @@ public sealed class Nv12PlanesTests
 
         return new(luma, colour, lumaStride, colourStride);
     }
-
-    /// <summary>The size of a test picture.</summary>
-    /// <param name="Width">The width in pixels.</param>
-    /// <param name="Height">The height in pixels.</param>
-    public readonly record struct Size(int Width, int Height);
 
     /// <summary>NV12 memory in two runs.</summary>
     /// <param name="Luma">The luma rows.</param>

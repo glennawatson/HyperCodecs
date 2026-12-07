@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -50,11 +50,34 @@ internal static class YuvKernel128
         return x;
     }
 
+    /// <summary>Converts groups of pixels without duplicating chroma samples.</summary>
+    /// <param name="y">The luma samples.</param>
+    /// <param name="u">The Cb samples.</param>
+    /// <param name="v">The Cr samples.</param>
+    /// <param name="matrix">The conversion coefficients.</param>
+    /// <param name="pixels">The converted pixels.</param>
+    /// <returns>The number of pixels converted.</returns>
+    internal static int ConvertFullChroma(ReadOnlySpan<byte> y, ReadOnlySpan<byte> u, ReadOnlySpan<byte> v, in ColorMatrix matrix, Span<int> pixels)
+    {
+        var weights = YuvWeights128.From(matrix);
+        ref readonly var luma = ref MemoryMarshal.GetReference(y);
+        ref readonly var blue = ref MemoryMarshal.GetReference(u);
+        ref readonly var red = ref MemoryMarshal.GetReference(v);
+        ref var output = ref MemoryMarshal.GetReference(pixels);
+        var x = 0;
+        for (; x <= y.Length - HalfStep; x += HalfStep)
+        {
+            weights.Pixels(Colour(in luma, x), Colour(in blue, x), Colour(in red, x)).StoreUnsafe(ref output, (nuint)x);
+        }
+
+        return x;
+    }
+
     /// <summary>Reads four colour samples as 32 bit numbers.</summary>
     /// <param name="plane">The first sample of the colour plane.</param>
-    /// <param name="at">The index of the first sample to read.</param>
+    /// <param name="firstSampleIndex">The index of the first sample to read.</param>
     /// <returns>The samples, one in each lane.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<int> Colour(ref readonly byte plane, int at) =>
-        Vector128.WidenLower(Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<uint>(in Unsafe.Add(ref Unsafe.AsRef(in plane), at))).AsByte())).AsInt32();
+    private static Vector128<int> Colour(ref readonly byte plane, int firstSampleIndex) =>
+        Vector128.WidenLower(Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<uint>(in Unsafe.Add(ref Unsafe.AsRef(in plane), firstSampleIndex))).AsByte())).AsInt32();
 }
