@@ -24,6 +24,87 @@
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\tests\HyperCodecs.Tests\DngFixture.cs" Link="DngFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\VorbisFloorZeroInput.cs" Link="VorbisFloorZeroInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\FlacEncoderInput.cs" Link="FlacEncoderInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\FlacWideStereoInput.cs" Link="FlacWideStereoInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\FlacWideStereoInputFixture.cs" Link="FlacWideStereoInputFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\EmfFixture.cs" Link="EmfFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000MultiBlockInput.cs" Link="Jpeg2000MultiBlockInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000MultiBlockInputSample.cs" Link="Jpeg2000MultiBlockInputSample.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000IrreversibleInput.cs" Link="Jpeg2000IrreversibleInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000TileInput.cs" Link="Jpeg2000TileInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000TileInputSample.cs" Link="Jpeg2000TileInputSample.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000TilePartInput.cs" Link="Jpeg2000TilePartInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000TilePartInputLongSequence.cs" Link="Jpeg2000TilePartInputLongSequence.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000TilePartInputSample.cs" Link="Jpeg2000TilePartInputSample.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000TileDefaultInput.cs" Link="Jpeg2000TileDefaultInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000TileDefaultInputSample.cs" Link="Jpeg2000TileDefaultInputSample.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000ComponentInput.cs" Link="Jpeg2000ComponentInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000ComponentInputOptions.cs" Link="Jpeg2000ComponentInputOptions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000ComponentInputMarkerPositions.cs" Link="Jpeg2000ComponentInputMarkerPositions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000ComponentInputSample.cs" Link="Jpeg2000ComponentInputSample.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000SubsampledInput.cs" Link="Jpeg2000SubsampledInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000SubsampledInputOptions.cs" Link="Jpeg2000SubsampledInputOptions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000SubsampledInputComponentStyle.cs" Link="Jpeg2000SubsampledInputComponentStyle.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000SubsampledInputSampling.cs" Link="Jpeg2000SubsampledInputSampling.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000SubsampledInputProgressions.cs" Link="Jpeg2000SubsampledInputProgressions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PackedWaveletInput.cs" Link="Jpeg2000PackedWaveletInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2HalftoneInput.cs" Link="Jbig2HalftoneInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2HalftoneInputOptions.cs" Link="Jbig2HalftoneInputOptions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2HalftoneInputGrid.cs" Link="Jbig2HalftoneInputGrid.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2HalftoneFixture.cs" Link="Jbig2HalftoneFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2ExtendedTemplateInput.cs" Link="Jbig2ExtendedTemplateInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2ExtendedTemplateFixture.cs" Link="Jbig2ExtendedTemplateFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2HuffmanRefinementInput.cs" Link="Jbig2HuffmanRefinementInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2HuffmanRefinementInputOptions.cs" Link="Jbig2HuffmanRefinementInputOptions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2HuffmanRefinementFixture.cs" Link="Jbig2HuffmanRefinementFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2HuffmanAggregateInput.cs" Link="Jbig2HuffmanAggregateInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2HuffmanAggregateInputOptions.cs" Link="Jbig2HuffmanAggregateInputOptions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2DictionaryContextInput.cs" Link="Jbig2DictionaryContextInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2DictionaryContextInputDefinition.cs" Link="Jbig2DictionaryContextInputDefinition.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2DictionaryContextInputOptions.cs" Link="Jbig2DictionaryContextInputOptions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2DictionaryContextFixture.cs" Link="Jbig2DictionaryContextFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2ArithmeticDictionaryInput.cs" Link="Jbig2ArithmeticDictionaryInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2SizeSelectionInput.cs" Link="Jbig2SizeSelectionInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jbig2ApproximateInput.cs" Link="Jbig2ApproximateInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\CcittDamagedPageInput.cs" Link="CcittDamagedPageInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jp2OpacityInput.cs" Link="Jp2OpacityInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jp2PaletteInput.cs" Link="Jp2PaletteInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jp2IccInput.cs" Link="Jp2IccInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\IccAToBTestInput.cs" Link="IccAToBTestInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\IccLookupTestInput.cs" Link="IccLookupTestInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\IccOutputTestProfile.cs" Link="IccOutputTestProfile.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\IccRenderingTestProfile.cs" Link="IccRenderingTestProfile.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PrecinctInput.cs" Link="Jpeg2000PrecinctInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PrecinctInputSample.cs" Link="Jpeg2000PrecinctInputSample.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PacketMarkerInput.cs" Link="Jpeg2000PacketMarkerInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PacketMarkerInputSample.cs" Link="Jpeg2000PacketMarkerInputSample.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PackedHeaderInput.cs" Link="Jpeg2000PackedHeaderInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PackedHeaderInputPositions.cs" Link="Jpeg2000PackedHeaderInputPositions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PackedHeaderInputSample.cs" Link="Jpeg2000PackedHeaderInputSample.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PacketHeaderWriter.cs" Link="Jpeg2000PacketHeaderWriter.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000SingleBlockFixture.cs" Link="Jpeg2000SingleBlockFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000SingleBlockFixtureBlock.cs" Link="Jpeg2000SingleBlockFixtureBlock.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInput.cs" Link="Jpeg2000LayerInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInputOptions.cs" Link="Jpeg2000LayerInputOptions.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInputSample.cs" Link="Jpeg2000LayerInputSample.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInputInitialPass.cs" Link="Jpeg2000LayerInputInitialPass.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000HtLayerInput.cs" Link="Jpeg2000HtLayerInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000HtLayerInputLayer.cs" Link="Jpeg2000HtLayerInputLayer.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000HtLayerInputSegment.cs" Link="Jpeg2000HtLayerInputSegment.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000RegionInput.cs" Link="Jpeg2000RegionInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Vp8DecoderFixtures.cs" Link="Vp8DecoderFixtures.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Vp9DecoderFixtures.cs" Link="Vp9DecoderFixtures.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Av1DecoderFixtures.cs" Link="Av1DecoderFixtures.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\TiffYCbCrFixture.cs" Link="TiffYCbCrFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\TiffJpegFixtures.cs" Link="TiffJpegFixtures.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\SeededRandom.cs" Link="SeededRandom.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Fixtures\JpegXtTestImages.cs" Link="Fixtures\JpegXtTestImages.cs" />
+    <Using Include="HyperCodecs.Tests.SeededRandom" Alias="SeededRandom" />
+  </ItemGroup>
+
   <!-- Short files coded by each layer, which the decoding benchmarks decode. -->
   <ItemGroup>
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\opus-stereo-music.opus" Link="Fixtures\opus-stereo-music.opus" CopyToOutputDirectory="PreserveNewest" />
@@ -45,4 +126,6 @@
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\h264-*.mp4" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\h265-*.mp4" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Import Project="../../tests/ImageTestAssets.targets" />
 </Project>

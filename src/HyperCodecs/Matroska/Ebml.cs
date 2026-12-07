@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
 using System.Numerics;
@@ -143,12 +143,12 @@ internal static class Ebml
         _ => 0,
     };
 
-    /// <summary>Reads a string value, which ends at its first zero byte if it has one.</summary>
+    /// <summary>Reads an encoded EBML identifier up to its first padding zero.</summary>
     /// <param name="data">The element's content.</param>
-    /// <returns>The text.</returns>
-    internal static string ReadString(ReadOnlySpan<byte> data)
+    /// <returns>The identifier bytes.</returns>
+    internal static ReadOnlySpan<byte> ReadIdentifier(ReadOnlySpan<byte> data)
     {
         var end = data.IndexOf((byte)0);
-        return System.Text.Encoding.UTF8.GetString(end < 0 ? data : data[..end]);
+        return end < 0 ? data : data[..end];
     }
 }

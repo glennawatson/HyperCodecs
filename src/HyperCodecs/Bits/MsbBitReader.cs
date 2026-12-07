@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
 using System.Diagnostics;
@@ -100,12 +100,7 @@ public ref struct MsbBitReader
     /// <param name="count">The number of bits, from 0 to 32.</param>
     /// <returns>The number.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public uint Read(int count)
-    {
-        var value = Peek(count);
-        Skip(count);
-        return value;
-    }
+    public uint Read(int count) => (uint)ReadWindow(count);
 
     /// <summary>Reads bits as a two's complement number.</summary>
     /// <param name="count">The number of bits, from 1 to 32.</param>
@@ -127,9 +122,9 @@ public ref struct MsbBitReader
     /// <returns>The number.</returns>
     public ulong ReadLong(int count)
     {
-        if (count <= MostBits)
+        if (count <= TopUpBits)
         {
-            return Read(count);
+            return ReadWindow(count);
         }
 
         var high = Read(count - MostBits);
@@ -138,9 +133,113 @@ public ref struct MsbBitReader
 
     /// <summary>Reads a run of 0 bits that ends at a 1 bit, and consumes the 1.</summary>
     /// <returns>The number of 0 bits.</returns>
-    public int ReadUnary()
+    public int ReadUnary() => (int)ReadUnaryLong();
+
+    /// <summary>Skips to the next byte boundary.</summary>
+    public void Align()
     {
-        var zeros = 0;
+        var partial = (int)(BitPosition & (ByteBits - 1));
+        if (partial != 0)
+        {
+            Skip(ByteBits - partial);
+        }
+    }
+
+    /// <summary>Moves to a bit position.</summary>
+    /// <param name="bitPosition">The number of bits from the start of the data.</param>
+    public void Seek(long bitPosition)
+    {
+        var clamped = Math.Clamp(bitPosition, 0, (long)_data.Length * ByteBits);
+        _next = (int)(clamped >> ByteShift);
+        _window = 0;
+        _count = 0;
+        _virtual = 0;
+        Refill();
+        Skip((int)(clamped & (ByteBits - 1)));
+    }
+
+    /// <summary>Aligns to the next byte and consumes a bounded block without copying it.</summary>
+    /// <param name="length">The number of bytes to consume after alignment.</param>
+    /// <returns>The bytes at the aligned position.</returns>
+    /// <exception cref="InvalidDataException">The block length is negative or exceeds the input.</exception>
+    internal ReadOnlySpan<byte> ReadByteBlock(int length)
+    {
+        Align();
+        var bits = (long)length * ByteBits;
+        if (length < 0 || bits > BitsLeft)
+        {
+            throw new InvalidDataException("The coded byte block extends beyond its input.");
+        }
+
+        var position = BitPosition;
+        if (bits < WindowBits && bits <= _count)
+        {
+            _window <<= (int)bits;
+            _count -= (int)bits;
+        }
+        else
+        {
+            Seek(position + bits);
+        }
+
+        return _data.Slice((int)(position >> ByteShift), length);
+    }
+
+    /// <summary>Reads a unary zero run and its terminator, followed by a binary Rice remainder.</summary>
+    /// <param name="order">The number of remainder bits.</param>
+    /// <returns>The unsigned Rice symbol, which may exceed the caller's sample width.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ulong ReadRice(int order)
+    {
+        var zeros = BitOperations.LeadingZeroCount(_window);
+        var length = zeros + 1 + order;
+        if (length > _count || length == WindowBits)
+        {
+            return ((ulong)ReadUnaryLong() << order) | Read(order);
+        }
+
+        // The remainder follows the unary terminator and both fit in the current window.
+        var remainder = (_window >> (WindowBits - length)) & ((1UL << order) - 1);
+        _window <<= length;
+        _count -= length;
+        return ((ulong)zeros << order) | remainder;
+    }
+
+    /// <summary>Reads a bounded Rice code whose longest zero prefix switches to a fixed-width escape.</summary>
+    /// <param name="order">The regular binary suffix width.</param>
+    /// <param name="escapePrefix">The zero-prefix width reserved for escape.</param>
+    /// <param name="escapeWidth">The escaped value's binary width. Either suffix with the prefix must fit after one refill.</param>
+    /// <param name="escaped">Receives whether an escape prefix was present.</param>
+    /// <returns>The regular Rice code or the binary escape suffix.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal uint ReadRice(int order, int escapePrefix, int escapeWidth, out bool escaped)
+    {
+        if (_count < escapePrefix + Math.Max(order, escapeWidth))
+        {
+            Refill();
+        }
+
+        var zeros = BitOperations.LeadingZeroCount(_window);
+        escaped = zeros >= escapePrefix;
+        if (escaped)
+        {
+            _window <<= escapePrefix;
+            _count -= escapePrefix;
+            return Read(escapeWidth);
+        }
+
+        var bits = zeros + 1 + order;
+        var remainder = (_window >> (WindowBits - bits)) & ((1UL << order) - 1);
+        _window <<= bits;
+        _count -= bits;
+        return ((uint)zeros << order) | (uint)remainder;
+    }
+
+    /// <summary>Reads a unary prefix whose length may exceed the signed 32-bit range.</summary>
+    /// <returns>The number of zeros preceding and excluding the terminator.</returns>
+    internal long ReadUnaryLong()
+    {
+        var zeros = 0L;
         while (true)
         {
             if (_count == 0)
@@ -169,27 +268,21 @@ public ref struct MsbBitReader
         }
     }
 
-    /// <summary>Skips to the next byte boundary.</summary>
-    public void Align()
+    /// <summary>Reads up to the number of bits guaranteed by one refill.</summary>
+    /// <param name="count">The number of bits to consume.</param>
+    /// <returns>The bits in the low end of the result.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private ulong ReadWindow(int count)
     {
-        var partial = (int)(BitPosition & (ByteBits - 1));
-        if (partial != 0)
+        if (_count < count)
         {
-            Skip(ByteBits - partial);
+            Refill();
         }
-    }
 
-    /// <summary>Moves to a bit position.</summary>
-    /// <param name="bitPosition">The number of bits from the start of the data.</param>
-    public void Seek(long bitPosition)
-    {
-        var clamped = Math.Clamp(bitPosition, 0, (long)_data.Length * ByteBits);
-        _next = (int)(clamped >> ByteShift);
-        _window = 0;
-        _count = 0;
-        _virtual = 0;
-        Refill();
-        Skip((int)(clamped & (ByteBits - 1)));
+        var value = count == 0 ? 0 : _window >> (WindowBits - count);
+        _window <<= count;
+        _count -= count;
+        return value;
     }
 
     /// <summary>Tops the window up with whole bytes.</summary>

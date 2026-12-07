@@ -1,6 +1,6 @@
 # HyperCodecs
 
-Sound and video containers and decoders written in managed C# for .NET 10 and .NET 11. The `HyperCodecs` package loads no native library. Everything reads and writes spans, runs on Linux, Windows and macOS, and is safe to trim and compile ahead of time (Native AOT).
+Managed C# codecs for .NET 10 and .NET 11. Read, edit and write images, or decode and encode selected audio and video formats. The `HyperCodecs` package requires no native libraries and supports trimming and Native AOT on Linux, Windows and macOS.
 
 [![Build](https://github.com/glennawatson/HyperCodecs/actions/workflows/ci.yml/badge.svg)](https://github.com/glennawatson/HyperCodecs/actions/workflows/ci.yml)
 
@@ -12,15 +12,17 @@ dotnet add package HyperCodecs
 
 ## Supported formats
 
-| Kind | Formats |
+| What you can do | Formats |
 |---|---|
-| Containers | MP4 and M4A (including fragmented files), Matroska and WebM, Ogg, WAVE, FLAC files, raw ADTS AAC and MP3 |
-| Sound | AAC-LC, MP3, FLAC, Opus, Vorbis, PCM |
-| Video | H.264 (CAVLC and CABAC, intra, predicted and B pictures, deblocking), H.265 |
+| Containers | MP4 and M4A (including fragmented files), Matroska and WebM, Ogg, WAVE, RF64 and BW64 audio, FLAC files, raw ADTS AAC and MP3 |
+| Sound | AAC-LC, MP3, FLAC, Opus, Vorbis (Floors 0 and 1), PCM |
+| Encode audio | PCM and G.711 WAVE/RF64, native FLAC, mono DVI4 RTP payloads |
+| Decode video | H.264, H.265, H.263 and selected H.263+ modes, FFV1 v3 in Matroska, VP8, Motion JPEG including QuickTime A and B, Motion JPEG 2000, subsets of MPEG-1 and MPEG-2, and subsets of VP9 and AV1 |
+| Encode video | H.264 and H.265 lossless PCM pictures, H.263 and selected H.263+ modes, VP8 keyframes, FFV1, and ProRes 4:2:2 |
+| Raster images | PNG, JPEG, GIF, WebP, TIFF, BigTIFF, BMP, ICO, CUR, DDS, KTX 1 and 2, FITS, and other formats |
+| Vector images | Static SVG and SVGZ, plus subsets of EPS, EMF, EMF+, WMF and PICT |
 
-The standards each decoder follows are listed in [docs/standards](docs/standards/README.md).
-
-## Use
+## Decode audio and video
 
 Open a file, read its packets and give them to a decoder.
 
@@ -29,6 +31,11 @@ using HyperCodecs;
 
 using var container = MediaContainers.Open("song.m4a") ?? throw new InvalidDataException("Unsupported file.");
 var index = container.FindTrack(MediaTrackKind.Audio);
+if (index < 0)
+{
+    throw new InvalidDataException("The file has no audio track.");
+}
+
 using var decoder = AudioDecoders.Create(container.Tracks[index]) ?? throw new InvalidDataException("Unsupported codec.");
 
 var pcm = new PcmBuffer();
@@ -49,16 +56,233 @@ Video works the same way with `VideoDecoders.Create` and a `List<VideoFrame>` fo
 
 The managed H.264 and H.265 decoders use one thread by default. Set `VideoDecoder.MaxThreads` to let them decode several pictures at once, each picture waiting only for the rows of the pictures it refers to. Pictures are the same whatever the number, but each comes back a few calls to `Decode` later, so call `Flush` at the end of the stream. A decoder keeps its threads until it is disposed.
 
-## Sound output and hardware video
+The video encoders write selected profiles, not general-purpose transcodes. `H264PcmEncoder` and `H265PcmEncoder` write standalone Annex B pictures without inter-frame compression. Separate writers are available for Matroska, AVI, YUV4MPEG2 and AVC MPEG-TS.
 
-Two optional packages talk to the operating system. A missing library or device is reported and the managed decoders stay as the fallback.
+`MpegVideoIntraEncoder` writes progressive MPEG-1 or MPEG-2 elementary video from packed eight-bit sample planes. MPEG-1 uses 4:2:0. MPEG-2 supports 4:2:0 and 4:2:2. The encoder writes independent pictures. A single-picture sequence can be placed in a `V_MPEG1` or `V_MPEG2` Matroska block without private configuration data.
 
-```console
-dotnet add package HyperCodecs.Platform
-dotnet add package HyperCodecs.Platform.Linux
+`MediaContainers.Open` reads bare MPEG-1 and MPEG-2 video and the first supported video track in MPEG program streams (`.mpg` and `.vob`). The program stream reader does not expose audio, subtitles or DVD navigation data.
+
+`MediaContainers.Open` reads H.263 elementary streams and 3GP files. `H263Encoder.Encode` writes eight-bit 4:2:0 intra and half-pixel predicted pictures. It writes an intra picture first, or whenever you set `forceIntraPicture`. Pass `H263MotionMode.Unrestricted` for classic Annex D, or use `ExtendedBounded`, `ExtendedLimited`, or `ExtendedUnlimited` for H.263+ headers. The extended modes accept custom sizes, pixel aspect ratios, and a custom `H263PictureClock`. Use `forceIntraPicture` for an independent picture at a new size, or `EncodeResampled` for a predicted picture at a new size. `EncodeResampled` also accepts an explicit `H263ReferenceWarp` to select the offsets, precision, and border fill. The decoder applies both forms of Annex P reference resampling when reading P pictures. Read the visible size and `SampleAspectRatio` from each decoded `VideoFrame`. Use `H263IntraEncoder.Encode` for an all-intra sequence at a standard size. Other optional coding modes and picture types are not supported.
+
+Set `useModifiedQuantization: true` in the `H263Encoder` constructor with an extended motion mode to use Annex T. To vary the quantizer, pass one luma quantizer (1 through 31) per macroblock in row order to `Encode` or `EncodeResampledWithQuantizers`. Include partial macroblocks at the right and bottom. The decoder reads both Annex T update forms and extended coefficient levels in I and P pictures.
+
+For Annex I, use `H263Encoder.Create` with an extended motion mode in `H263EncoderOptions`. Set `IntraPrediction` to `ConstantCoefficient`, `FromAbove`, or `FromLeft` to select the predictor for intra pictures. The decoder also accepts streams that mix these predictors across macroblocks, including intra macroblocks in P pictures.
+
+Set `H263EncoderOptions.AdvancedPrediction` to `MacroblockVectors` or `BlockVectors` to use Annex F overlapped motion compensation in predicted pictures. `MacroblockVectors` searches one vector per macroblock. `BlockVectors` searches one per 8×8 luma block. Both work with classic and extended headers; the decoder accepts mixed one- and four-vector macroblocks.
+
+Set `H263EncoderOptions.UseDeblockingFilter` with an extended motion mode to use Annex J. The encoder and decoder filter both luma and chroma before retaining the picture as a reference. Annex J permits up to four motion vectors per macroblock without Annex F overlap; you can also enable both modes together.
+
+Set `H263EncoderOptions.Slices` to use Annex K. `MacroblocksPerSlice` limits the number of macroblocks per slice. A positive `ColumnsPerSlice` adds a width limit and makes the slices rectangular; zero makes them free-running. `UseArbitraryOrder` writes them in reverse address order. The decoder accepts both slice shapes in either sequential or arbitrary order.
+
+Set `H263EncoderOptions.UseAlternativeInterCodes` to use Annex S in H.263+ streams. The encoder uses the alternative coefficient table only when it saves bits and the decoder can distinguish it from the standard table. With Annex S enabled, both tables can occur in the same picture.
+
+Use `ThreeGpH263Writer.Write` in `HyperCodecs.Mp4` to put encoded pictures in a standalone 3GP file. Supply the actual H.263 profile and level, a track clock, and each picture's duration and sync flag. Profile 5 allows classic Annex D and `ExtendedLimited`; Annex X defines no profile for `ExtendedUnlimited`. The Boolean returned by `H263Encoder.Encode` is its sync flag. The writer puts the index before the media, does not seek, and accepts pictures that have the same decode and display order.
+
+`VideoDecoders` reads eight-bit grayscale and YCbCr JPEG pictures from Matroska `V_MJPEG` and QuickTime `jpeg`, `mjpa` and `mjpb` tracks, including interlaced fields. It returns full-range samples; use `ColorMatrix.Bt601Full` for JFIF frames. Encode each picture with `JpegEncoder` and pass the packets to `MatroskaVideoEncoder`, or use `QuickTimeMotionJpeg.WriteA` or `WriteB` to package baseline JPEGs as QuickTime video samples.
+
+For `mjp2` tracks, `VideoDecoders` reads progressive pictures and pairs of fields, including a shared codestream prefix. It preserves YCbCr samples through 16 bits and converts sRGB to full-range BT.601. `MotionJpeg2000.WriteSample` packages codestreams from `Jpeg2000Encoder` for an MJ2 sample entry. Embedded ICC profiles and shifted component origins in video are not supported.
+
+The managed FFV1 v3 decoder reads grayscale and YCbCr at 8 to 16 bits, including non-keyframes. Use `VideoFrame.BitsPerSample` to choose between `Y`/`U`/`V` for 8-bit pictures and `Y16`/`U16`/`V16` for higher precision. `ChromaWidth` and `ChromaHeight` give the stored chroma dimensions. `YuvConverter` and `VideoScaler` can preview either precision as 8-bit BGRA.
+
+The managed VP8 decoder reads keyframes and interframes at fixed coded dimensions. VP9 reads eight-bit lossless YCbCr keyframes in profiles 0 and 1 and can display stored reference pictures. It does not decode lossy or inter-coded VP9 pictures. AV1 is limited to selected 8-bit monochrome Main-profile pictures with one prediction block, including some skipped interframes.
+
+`Ffv1Encoder` writes grayscale and 4:4:4 keyframes. For 9 to 16 bits, set `Ffv1Format.BitsPerSample`, choose `Ffv1PixelFormat.Gray16` or `YCbCr444`, and call `EncodeHighPrecision` with `ushort` planes. The default is 8-bit range coding. `Ffv1Coding.GolombRice` is available at 8 bits only. RGB, alpha and earlier FFV1 versions are not supported.
+
+## Write audio
+
+Use `HyperCodecs.Audio.WaveEncoder.EncodePcm16(samples, sampleRate, channels, destination, cancellationToken)` to write normalized interleaved floats as 16-bit PCM. This clips values outside `[-1, 1]` and writes silence for NaN. For already packed little-endian PCM or G.711 bytes, use `WaveEncoder.Encode` with a `WaveEncodingFormat`. The stream overload takes a known frame count, works without seeking, and uses RF64 when the file outgrows RIFF's 32-bit size fields.
+
+For signed PCM16 input, use `G711Encoder.Encode` to produce A-law or mu-law bytes, or `WaveEncoder.EncodeG711` to write them directly into a WAVE file. `Dvi4Audio` encodes and decodes mono DVI4 payloads for RTP; it does not write a WAVE IMA ADPCM block.
+
+Use `HyperCodecs.Flac.FlacEncoder.Encode(samples, sampleRate, channels, bitsPerSample, destination, cancellationToken)` to write native FLAC to an `IBufferWriter<byte>`. Pass signed `int` samples in channel order, interleaved and right-aligned at the declared 4- to 32-bit depth. For example, 16-bit silence is `0` and the lowest sample is `-32768`.
+
+The writer selects constant, verbatim or fixed-predictor coding per block. It can decorrelate stereo at depths up to 31 bits and writes 32-bit stereo as independent channels. The reader also accepts decorrelated 32-bit stereo from other encoders. The writer commits complete frames one at a time, so cancellation can leave a valid frame prefix rather than a complete file.
+
+## Read, edit and save images
+
+```csharp
+using HyperCodecs.Images;
+
+var image = await ImageFiles.LoadAsync("original.png", cancellationToken);
+var rotated = ImageEdits.RotateClockwise(image, cancellationToken);
+await ImageFiles.SaveAsync("rotated.tiff", rotated, cancellationToken);
 ```
 
-`HyperCodecs.Platform` has one build for each target framework, and each build holds only that system's code. Linux has no target framework of its own, so it has its own package.
+Image files are detected by their contents on load, except for raw JBIG1 (`.jbg`, `.jbig`, or `.bie`). The destination extension selects the writer on save. Use `ImageEncoders.TryGetFormat` to check an extension, or `ImageEncoders.Encode` to write to your own buffer writer by extension or `ImageFileFormat`. Both methods accept character spans or UTF-8 extensions such as `".png"u8`.
+
+Use `ImageEdits.ReduceArea` to make previews by halving each side one or more times. It averages colour in linear light, weights it by alpha, and keeps partial blocks at the edges. The buffer overload also accepts premultiplied BGRA, grayscale, and coverage masks.
+
+Use `ImageEdits.ResizeBilinear` when you need exact dimensions. It interpolates the stored samples and weights straight RGBA colours by alpha to avoid fringes. The caller-buffer overload also accepts grayscale, RGBX and premultiplied BGRA.
+
+Use `ImageEdits.Downsample` to shrink a packed buffer to exact dimensions. It averages whole boxes first when both axes shrink by at least two. Use `ImageEdits.ReduceBox` and `GetBoxReducedSize` to do that first step separately with any positive box size. Box reduction averages stored samples, unlike the linear-light `ReduceArea`.
+
+Choose a format that can represent your samples. PNG, QOI, WebP lossless, JP2 and BigTIFF preserve straight RGBA8. GIF and XPM need binary transparency. The JPEG-LS writer requires opaque input. Managed AVIF writes opaque grayscale with up to eight luma values per coded tile. Larger or asymmetric images use a HEIF grid of 64-by-64 tiles. General AVIF colour and transparency are not supported. Baseline JPEG and RGB-only formats such as PPM discard alpha. `TiffImages.Encode` offers PackBits, LZW, Deflate and Zstandard. For BigTIFF Deflate, use `EncodeDeflate` with a buffer writer or `EncodeDeflateAsync` with a seekable output stream, both on `HyperCodecs.Images.Tiff.BigTiffEncoder`. `PngAnimationEncoder.Encode` writes full-canvas APNG frames with explicit delays. Pass `interlaced: true` to `PngEncoder.Encode` or `PngAnimationEncoder.Encode` for Adam7 progressive display. Camera RAW DNG, TIFF-FX and multipage DCX use their format-specific writers.
+
+Use `TiffImages.EncodeYCbCr(pixels, size, destination, subsampling, compression, cancellationToken)` to write a classic TIFF with centred, full-range YCbCr. It ignores alpha and supports uncompressed, LZW and Deflate strips. The dimensions must be divisible by the selected factors. For example, `TiffChromaSubsampling.HalfBoth` (4:2:0) requires an even width and height, while `Full` accepts any otherwise valid dimensions.
+
+Use `TiffImages.EncodeJpeg` to write a classic TIFF with baseline JPEG strips at quality 1 to 100. It accepts RGBA8, ignores alpha, and supports 4:4:4, 4:2:2 and 4:2:0 sampling, including odd dimensions. Use `TiffImages.EncodeJpegGray` for one byte per pixel. Both choose the strip height and write the JPEG tables once per image.
+
+Use `TiffImages.EncodeJpegTiles` or `EncodeJpegGrayTiles` to choose a tile size instead. Each tile dimension must be a multiple of 16 from 16 through 65,520. Pass only the visible pixels. The writer extends the last row and column inside edge tiles and keeps the original page dimensions.
+
+For BigTIFF, `BigTiffEncoder` provides `EncodeJpegAsync`, `EncodeJpegGrayAsync`, `EncodeJpegTilesAsync` and `EncodeJpegGrayTilesAsync`. These read packed pixels from a stream and write 64-bit segment offsets to a seekable output. Only multi-column tiles require seekable input. The writer buffers one segment at a time and leaves both streams open.
+
+For a PDF JBIG2 image, pass the embedded page segments, separate `JBIG2Globals` bytes, and the image dictionary dimensions to `Jbig2Images.DecodeEmbeddedBilevel`. It writes packed one-bit rows without expanding to RGBA. It reads generic regions with the extended adaptive template, arithmetic- or MMR-coded halftones with local or global pattern dictionaries, and Huffman text and dictionaries with refined or composite symbols. It also reads dictionaries that reuse bitmap contexts from earlier dictionaries. `EncodeEmbeddedBilevel` writes lossless page segments you can store under `/JBIG2Decode` without a globals stream. Both APIs use zero for black, one for white, and most-significant-bit-first rows with each row starting on a byte boundary.
+
+`Jbig2Images.EncodeArithmeticEmbeddedBilevel` writes the same packed samples using generic arithmetic coding with typical-line prediction instead of MMR. It does not need a globals stream.
+
+To share lossless JBIG2 symbols across PDF images, pass a `Jbig2BilevelPage` for each image to `Jbig2Images.EncodeSharedEmbeddedBilevel`. Use a separate writer for each page and another for the shared dictionary. When that dictionary writer receives bytes, store them in one PDF stream and point each image's `/DecodeParms /JBIG2Globals` at it. The encoder only merges identical symbols, so it preserves every visible bit.
+
+Use `Jbig2Images.EncodeSmallestEmbeddedBilevel` when size matters more than always sharing symbols. It compares independent MMR and arithmetic pages with text pages that share one dictionary. It counts the dictionary in the total and returns `true` only if it writes that dictionary. If it does, attach the same globals stream to every image in the batch.
+
+Use `Jbig2Images.EncodeApproximateEmbeddedBilevel` only when pixel changes are acceptable. It can merge glyphs of the same dimensions up to your per-glyph pixel difference limit. Even one changed pixel can alter a character. The result tells you whether to attach `JBIG2Globals` and whether any output page actually changed. A zero limit uses lossless size selection.
+
+For PDF `/CCITTFaxDecode` streams, use `CcittFax.EncodePdf` and `CcittFax.DecodePdf` with `CcittPdfFaxOptions`. These APIs work on packed one-bit rows and support Group 4, one-dimensional and mixed Group 3, PDF row framing, and either bit polarity. `DecodePdf` returns the number of rows written.
+
+Pass a buffer writer by `ref` to `EncodePdf` to write directly into a stack-backed or pooled buffer. Use `DecodePdfRaster` when the image dimensions differ from the encoded `/Columns` or `/Rows`. It clips excess samples and fills missing samples with white in the requested polarity.
+
+Set `CcittPdfFaxOptions.DamagedRowsBeforeError` to the PDF decoder parameter when reading Group 3 with `EndOfLine` enabled. The decoder resynchronizes at the next line marker and copies the previous intact row, or inserts white when there is no intact preceding row. The default is zero, which rejects damage instead of replacing rows.
+
+For PDF `/DCTDecode` streams, call `JpegPdfImages.GetInfo` to size the output buffer, then `JpegPdfImages.Decode` to fill it. It returns full-resolution eight-bit planes in component order and honors Adobe APP14 and the PDF `/ColorTransform` setting. Apply the PDF colour space and `/Decode` array separately.
+
+The default is strict. To recover physically truncated Huffman DCT images, pass `JpegPdfReadMode.Compatible` to both calls. This mode also accepts two-component DCT and reduces twelve-bit DCT samples to eight bits. It does not forgive invalid markers or tables.
+
+For PDF `/FlateDecode` or `/LZWDecode` image streams, pass the decompressed bytes and the `/DecodeParms` layout to `PdfPredictorRows.Decode`. It restores TIFF or PNG prediction in place and returns the length of the decoded prefix. Use `DecodeAvailable` to recover the bytes present in a truncated final row. Its optional recovery rules can treat unknown PNG tags as unfiltered rows or reconstruct packed TIFF padding; the defaults still reject unknown tags and leave padding bits alone. To write predicted rows, use `GetEncodedLength` to size the destination, call `Encode`, then compress the returned bytes. These methods do not handle compression or PDF stream framing.
+
+Use `TiffImages.DecodeBilevel` to read a one-bit grayscale TIFF or BigTIFF page directly into packed rows. Use `TiffImages.GetSize` and `size.BilevelByteCount` to size the buffer. The rows stay in file order, start at a byte boundary, and use one for white. The decoder normalizes the TIFF fill order and leaves unused low bits zero.
+
+For a seekable TIFF or BigTIFF stream, use `TiffStreams.DecodeBilevelAsync` to read the first page in the same packed layout. It reads strips or tiles as needed and leaves the stream open. Group 3 honors the TIFF end-of-line alignment flag. If a Group 4 end-of-block marker appears before the declared height, the decoder pads the rest of that strip or tile with CCITT white before applying TIFF polarity.
+
+Use `TiffImages.OpenRaster` to import a TIFF or BigTIFF page without expanding it to RGBA. Allocate `ByteCount` bytes and call `Decode`. The view reports `Format` and `RowBytes` for packed bilevel, Gray8, RGB24, or straight BGRA32 output. It supports grayscale, RGB, palette, and CMYK pages in stored row order. For JPEG-compressed, YCbCr, CIELAB, or mask pages, use `TiffImages.Decode`.
+
+Pass `TiffRasterConversion.Truncate` to `OpenRaster` to keep the high byte of unsigned 16-bit samples and discard fractions when converting CMYK inks or restoring straight colours. The overload without a conversion argument keeps the existing rounding behavior. Neither option applies an ICC profile.
+
+Use `TiffImages.OpenRasterSpan` if you have a span rather than memory. Keep the input unchanged while using the returned view.
+
+For the LZW compression step, `HyperCodecs.Compression.PdfLzw` reads and writes `/LZWDecode` data with either `/EarlyChange` setting. Use `GetMaximumEncodedLength` for one-pass encoding into a reusable buffer, or `GetEncodedLength` when you need the exact size. `Decode` returns the actual expanded size and uses your destination length as its output limit. `DecodeAvailable` appends the readable prefix to a caller-owned `ILzwDecodeBuffer` and reports whether an undefined code stopped decoding.
+
+For lossless multiresolution JPEG 2000, use `Jpeg2000Encoder.EncodeJp2(pixels, size, decompositionLevels, destination, cancellationToken)` from `HyperCodecs.Images.Jpeg2000`. Set `decompositionLevels` from 0 to 32. `EncodeCodestream` writes raw J2K and omits alpha. The extension-based writers still use zero decompositions.
+
+Pass `Jpeg2000EncodingOptions` instead of the level count to choose tile and precinct sizes or split the bitplanes into quality layers. `QuantizationStep = 0` keeps the reversible 5/3 transform. A positive step selects lossy 9/7 encoding. Set `Progression` to choose any of the five Part 1 orders. `CodeBlockSize` accepts power-of-two sides from 4 to 1024, with at most 4096 samples per block. `PacketMarkers` enables SOP, EPH, or both. Layers do not target a bitrate.
+
+For different lossy steps by band, set `SubbandQuantizationSteps` in QCD order: LL, then HL, LH and HH from coarsest to finest. The values use eight-bit sample units, as does `QuantizationStep`.
+
+Set `BlockStyle` to combine the Part 1 coding modes: bypass, context reset, termination at each pass, vertically causal contexts, predictable termination, and segmentation symbols. Leave it unset to use continuous arithmetic coding for one layer or reset and terminate each pass for multiple layers.
+
+Set `ColorTransform = true` to decorrelate the first three components using the reversible or irreversible transform that matches your wavelet. Those components must have the same bit depth and sampling grid. Opacity and other planes do not participate in the colour transform.
+
+For native `/JPXDecode` samples, use `Jpeg2000Decoder.GetComponentInfo` and `DecodeComponents` with a caller-owned `Span<int>`. The decoder keeps each component's bit depth and sign and writes planes in codestream order. Pass the same `reduction` to both calls to omit one or more of the finest wavelet resolutions. Native Part 1 decoding accepts up to 16,384 non-subsampled components of up to 24 bits within the supported coefficient range. This includes CMYK plus a separate opacity plane. This path does not apply palette, colour profile, or opacity mappings.
+
+For Part 1 samples through 38 bits, use `GetWidePlanarInfo` and `DecodeWidePlanar` with a `Span<long>`. These calls keep each component's sampling grid and support reversible 5/3, irreversible 9/7 and Maxshift. Use `EncodeWidePlanarCodestream`, `EncodeWidePlanarJp2` or `EncodeWidePlanarJpx` for matching planar input. Some valid 38-bit sample values need more coefficient bits than Part 1 can signal with a given transform and tiling. The lossless writer rejects those settings and samples rather than truncating them. The wide path does not decode HTJ2K or apply wrapper presentation metadata.
+
+For interleaved unsigned samples through 38 bits, use `EncodePackedCodestream`, `EncodePackedJp2` or `EncodePackedJpx`. Samples use big-endian byte order and occupy the fewest whole bytes that fit the declared precision. The writer reads each tile directly from the interleaved input.
+
+For subsampled JPEG 2000 components, use `GetPlanarInfo` and `DecodePlanar` instead. `GetPlanarInfo` gives each plane's size, origin, sample spacing, precision, and offset into the caller's sample buffer. The decoder leaves the planes at their native size so the caller can choose how to resample them. The planar methods support the same wavelet reduction and accept raw codestreams, JP2, and single-codestream JPX.
+
+JPEG 2000 decoding honours component-specific coding styles (COC), including different wavelets, precincts, code-blocks and decomposition counts within a tile. A codestream can contain up to 32 decomposition levels. The requested reduction cannot exceed the count on any tile-component.
+
+The decoder reads inline packet headers and headers packed in the main header (PPM) or tile-part headers (PPT), including interleaved tile-parts. It also reads progression-order changes (POC), which let the file change how it orders packets. Both features work with native sample and RGBA output.
+
+The managed decoder also accepts High-Throughput JPEG 2000 (HTJ2K) codestreams and JPH files. It supports placeholder passes, multiple HT coding sets per block, and both optional refinement passes, with reversible or irreversible transforms. It reconstructs the last nonempty set. Mixed code-block coding, HT regions of interest and HTJ2K encoding are not supported.
+
+To write byte rows from those planes, create `Jpeg2000SampleRows` with the file metadata, decoded layout and samples, and `PaletteSampleCount` slots of `long` scratch. Pass logical channel indices to `CopyRow` in the order your consumer needs. Use `CopyYccRowAsRgb` to convert sYCC or e-sYCC at native precision to packed sRGB8. Both methods can write a separate opacity row and undo premultiplication before rounding. Use `CopyChromaKeyMask` for the JPX colour key or `CopyIndexRow` to keep native indices for an external colour table.
+
+Use `Jpeg2000SampleRows.CreateWide` with 64-bit planes to apply those channel operations without narrowing samples first.
+
+Use `Jpeg2000Decoder.DecodePlanarTiles` when you can consume tiles independently. It calls your handler in raster order with each tile's absolute origin, component layouts, and native samples. Consume or copy the samples before the handler returns. It reuses one sample buffer sized for the largest tile instead of a full-image destination. A single-tile file still needs that whole tile in memory.
+
+Use `Jpeg2000Decoder.DecodePlanarRows` for large tiles, including single-tile PDF images. It reads compressed blocks as needed and delivers one borrowed native component row at a time, without storing a full tile of samples. Tiles arrive in raster order. Within each tile, callbacks follow the reduced reference-grid row and then the component number. Subsampled rows stay on their own grid. Consume or copy the samples before the handler returns.
+
+For a truncated embedded codestream, the `Jpeg2000PdfReadMode.Compatible` row overload keeps complete packets, including those before the cut in the final tile. It fills missing tiles with neutral samples and accepts a missing end marker or a short final JP2 or JPX codestream box. Strict decoding remains the default.
+
+To read only specific components, use the overload with `componentMask`. Bit zero selects component zero; for example, `1U << 3` reads only the fourth component. Callbacks keep the original component numbers. The decoder still reads every packet header and reconstructs any extra inputs required by the codestream's colour transform.
+
+Rows use the decoded sample grid by default. To apply component registration (CRG) and single-codestream JPX layer registration (CREG), call `WithRegistration` with the decode reduction and one `Jpeg2000ComponentRegistration` slot per native component. Size the output from the returned reader's `Size`, since layer registration can change the dimensions. `ImageDecoders.Decode` applies component registration for sYCC, e-sYCC and JPX layers with supported ICC profiles. It can also render simple grayscale and sRGB JPX layers. Chroma-key opacity and nonidentity layer registration require the native APIs. To write registration declarations, set `Jpeg2000EncodingOptions.ComponentRegistrations` or, for JPX, `Jpeg2000FileOptions.LayerRegistration`.
+
+For single-codestream JPX with an embedded ICC profile, `ImageDecoders.Decode` applies the highest-precedence supported colour declaration and writes straight sRGB plus opacity. It handles restricted grayscale and RGB profiles, and device lookup profiles with `mft1`, `mft2` or `mAB` tags, including CMYK. It does not reduce native channel precision to eight bits before applying the profile.
+
+For JPX e-sRGB or ROMM RGB, `ImageDecoders.Decode` converts the native colour codes to sRGB and clips colours outside the display gamut. To write native codes in either space, set `Jpeg2000FileOptions.ColorSpace` to `ExtendedSrgb` or `RommRgb` and use `EncodePackedJpx` or `EncodePlanarJpx`. The writer preserves the supplied codes; it does not convert sRGB pixels into those spaces.
+
+For PDF `/JPXDecode` data, call `Jpeg2000Decoder.GetFileMetadata` to inspect colour declarations, ICC profiles, palette and channel mappings, and opacity without decoding pixels. Pass the returned `Codestream` to `DecodePlanar` to reconstruct the native samples without scanning the wrapper again. The metadata borrows the input bytes and does not apply colour conversion or opacity.
+
+JPX codestream fragments in one contiguous run are read without copying. `ImageDecoders.GetSize` reads only the size marker from scattered local fragments. `ImageDecoders.Decode` assembles them in a temporary pooled buffer. For direct access to native samples, use `GetCodestreamScratchByteCount` and pass a buffer of that size to `GetFileMetadata`. Keep the buffer alive while using the returned codestream. External fragment references are not loaded.
+
+For JPX CIELab, pass `Jpeg2000ColorSpecification.CieLabParameters` and the logical Lab channels to `CopyLabRowAsRgb`. An enumerated declaration with no parameters uses the standard defaults. You can also recover straight colour and write opacity separately. For a colour-temperature declaration, supply the source XYZ white in `Jpeg2000CieLabLayout.ReferenceWhite`. Set `Jpeg2000FileOptions.ColorSpace` to `CieLab` and optionally supply `CieLabParameters` to write the declaration without changing the native samples.
+
+`Jpeg2000Encoder.EncodePlanarCodestream` writes native integer planes directly, including mixed precision, signed samples, and subsampling. It accepts up to 32 planes of 1–16 bits and can write lossless or lossy codestreams. Use `EncodePlanarJp2` or `EncodePlanarJpx` to declare colour, ICC profiles, and optional opacity. JPX supports CMYK and general ICC profiles; JP2 limits ICC to grayscale or RGB matrix profiles.
+
+The packed writers read each tile directly from interleaved input, without allocating an image-sized conversion buffer. `DecodePlanar` reads single-codestream JPX files as native samples without applying their colour or opacity declarations.
+
+For padded rows or non-RGBA PNG input, use `PngEncoder.Encode(pixels, size, stride, layout, interlaced, destination, cancellationToken)` from `HyperCodecs.Images.Png`. `PngInputLayout` supports grayscale, grayscale with alpha, RGB, straight RGBA, premultiplied BGRA, and BGRX. The encoder writes the matching PNG colour type without allocating a second raster.
+
+Use `PngEncoder.Encode16` to preserve native `ushort` grayscale, grayscale with alpha, RGB, or RGBA samples. Its stride is measured in samples, not bytes. `EncodeGrayscale` packs one byte per input pixel into 1, 2, 4, or 8 bits without rescaling. `EncodeIndexed` takes one byte per index and a straight RGBA8 palette and chooses the smallest legal index depth. All three writers accept padded rows and Adam7.
+
+Use `PngDecoder.OpenPacked` when you need the source samples or palette indices rather than RGBA. It gives you the original colour type, bit depth, palette and transparency data. Allocate `ByteCount` bytes and call `Decode`, or supply a stride larger than `RowBytes`. Sub-byte samples are high-bit first, and 16-bit samples are big-endian. This is useful when embedding packed samples in a PDF.
+
+Use `PngDecoder.OpenPackedSpan` if you have a span rather than memory. Keep the input unchanged while using the returned view.
+
+For a PNG import that needs display bytes, use the same packed view's `DecodeRaster` method. Allocate `RasterByteCount` bytes for consecutive rows or pass a stride of at least `RasterRowBytes`. `RasterFormat` tells you whether the result is packed one-is-white bilevel, Gray8, RGB24, or straight-alpha BGRA32. The decoder checks transparent colour keys against the original samples before taking the high byte of each 16-bit channel. Use `Decode` or `DecodeRgba16` if you need to preserve all 16 bits.
+
+Use `BmpImages.OpenIndexed` for an indexed BMP file, or `OpenIndexedDib` for a DIB without the file header. Allocate `ByteCount` bytes and call `Decode` for packed 1-, 4- or 8-bit indices in top-down row order, without BMP row alignment. This includes RLE4 and RLE8. Call `CopyPaletteRgb` with three bytes per palette entry. If `IsBlackAndWhite` is true, `DecodeBilevel` instead normalizes the indices so that one means white.
+
+`BmpImages.OpenRaster` is strict by default. Use `BmpRasterReadMode.Compatible` to import files with a missing or inaccurate file size or an index beyond a short palette. This mode bounds all reads to the actual input and maps missing entries to the last declared colour.
+
+Use `BmpImages.OpenRaster` or `OpenRasterDib` to write display pixels directly into a caller-owned buffer. Allocate `ByteCount` bytes and call `Decode`. `Format` reports one-is-white bilevel, RGB24, or straight BGRA32. The decoder ignores reserved bytes in BGRX pixels and uses only an explicit mask for alpha. Embedded JPEG or PNG payloads still use `BmpImages.Decode` or `DecodeDib`.
+
+Use `GifImages.OpenFirstImage` to import the first GIF image rather than play the animation. If `IsOpaque` is true, allocate `Rgb24ByteCount` bytes and call `DecodeRgb24`. Otherwise, allocate `Size.RgbaByteCount` bytes and call `DecodeBgra32` for straight-alpha pixels. Areas outside the first image rectangle stay transparent, and later GIF blocks are not read. Use `ImageFrames` for playback.
+
+Pass `GifFirstImageReadMode.PdfCompatible` to match HyperPDFLibrary's GIF import rules. It clips oversized frames to the screen, maps out-of-range indices to the last palette colour, and fills missing pixels from palette entry zero. The default still checks the image rectangle, indices and LZW end code.
+
+Use `PngDecoder.DecodeRgba16` to read a PNG into a caller-owned `Span<ushort>` without losing any of the stored sample bits. Read the dimensions with `ImageDecoders.GetSize` and use `size.RgbaSampleCount` for a packed buffer. The decoder expands lower sample depths to the full 16-bit range, preserves straight alpha, and accepts an optional row stride in samples through the strided overload. It decodes the default image of an APNG, not the animation.
+
+Before recompressing a JPEG, use `JpegQuality.TryEstimate(jpeg, out quality, cancellationToken)` from `HyperCodecs.Images.Jpeg`. It reads the primary quantisation table, not the pixels. JPEG does not store the original quality setting, so treat the result as an estimate, especially for custom tables.
+
+Use `DngImages.ReadUniqueCameraModel(encoded, cancellationToken)` to match a DNG camera model against a byte literal such as `"Camera Model"u8`. It returns a slice of the encoded file, without the terminating null or a string allocation. Use `DngImages.ReadMetadata` for the full metadata and a camera model string.
+
+For JPEG, `HyperCodecs.Images.Jpeg.JpegEncoder` accepts RGBA8 or RGBX8 through `Encode`, packed RGB through `EncodeRgb24`, and straight BGRA through `EncodeBgra32`, which composites over white. The color writers support quality 1 to 100 and 4:4:4, 4:2:2 or 4:2:0 chroma sampling. Use `EncodeGray` for one byte per pixel. The format registry writes baseline JPEG at quality 90 with 4:4:4 sampling.
+
+Use `EncodeCmyk32` for standalone Adobe CMYK JPEG or `EncodeYcck` to reduce chroma resolution while keeping black at full resolution. Both take four packed ink bytes per pixel in C, M, Y, K order, with 0 for no ink and 255 for full ink. The writer applies the file's required inversion. These APIs write standalone JPEG, not TIFF JPEG strips.
+
+Pass `new JpegEncodingOptions(quality, restartInterval)` instead of a quality integer to enable restart markers for any baseline input layout. The interval counts minimum coded units, not pixels or rows. Set it to 0 to omit restart markers.
+
+Set `OptimizeHuffman = true` on those options to build tables from the image. Set `Progressive = true` to send a low-detail preview first, followed by two bands of detail. Set `SuccessiveApproximationBits` to a nonzero value to send the low coefficient bits in separate refinement passes. The progressive writer keeps quantised blocks on the stack for small frames and rents buffers for larger frames. It works with fixed or optimized Huffman tables. The default is baseline encoding with fixed tables.
+
+For repeated decoding into a caller-owned buffer:
+
+```csharp
+var size = ImageDecoders.GetSize(encodedImage, cancellationToken);
+var rgba = new byte[size.RgbaByteCount];
+ImageDecoders.Decode(encodedImage, rgba, cancellationToken);
+```
+
+The output is packed RGBA8 with straight alpha and no automatic colour management. TIFF decodes the first page by default. Use `TiffImages` to select another page from memory. Use `TiffStreams.DecodeAsync` to read the first page of a seekable TIFF or BigTIFF without loading the whole file. It supports 8-bit grayscale, RGB, and YCbCr strips or tiles, including sequential JPEG (Compression 7). Use `SvgRenderer.Render` for SVG or SVGZ at a viewport size you choose. The SVG renderer supports dashed and dotted strokes from presentation attributes or inline styles.
+
+For explicit ICC conversion, pass the profile bytes to `IccProfile.Read` in `HyperCodecs.Images.Icc`. `IccMatrixTransform` handles RGB matrix and grayscale profiles. `IccLookupTransform` handles ICC v2 and v4 device-to-PCS lookup tags (`mft1`, `mft2`, and `mAB`), including CMYK profiles. Use `ToXyz` for one device colour or `TransformToRgb` for packed device bytes with no alpha or row padding. Both transforms borrow the profile bytes, which must remain unchanged while in use.
+
+Select `IccLookupIntent.AbsoluteColorimetric` to preserve the source media white. For other intents, pass a mapping from `IccPcsAdjustment.BlackPointCompensation` to either transform's `Read` overload. Supply both black luminances, or supply an ICC source profile and the known destination black luminance, such as zero for ideal sRGB. Absolute colorimetry ignores black-point compensation.
+
+To convert in the other direction, `IccOutputLookup` reads the destination profile's BToA lookup and writes normalized device components from one D50 XYZ colour or a whole row. It supports `mft1`, `mft2`, and `mBA` tags.
+
+For packed image rows, call `TransformToBgra` on either transform with an `IccPackedRow`. It accepts unsigned 1-, 2-, 4-, 8-, and 16-bit samples in high-bit-first order and preserves optional separate straight opacity. You can supply a start and end value per device component to invert or rescale samples before conversion. Express these endpoints in normalized ICC device units; the transform clips the mapped values to zero through one.
+
+`DdsImages` and `KtxImages` read individual texture mip levels, including BC1 through BC5 and all eight BC7 modes. Pass `DdsEncoding.Bc7` or `KtxTextureEncoding.Bc7` to write BC7 using mode 6. RGBA8 remains the default for KTX 1 and 2. KTX 2 reads zlib and Zstandard on both .NET targets. `KtxImages.EncodeVersion2Zstandard` writes RGBA8 or BC7 with Zstandard supercompression. TIFF reads Zstandard strips and tiles. `TiffImages.Encode`, `TiffImages.EncodeYCbCr`, and `BigTiffEncoder.EncodeZstandard` write Zstandard strips. Zstandard frames that require external dictionaries are not supported.
+
+`FitsImages` reads uncompressed and lossless GZIP_1/GZIP_2 image planes, RICE_1 and HCOMPRESS_1 for 8-, 16- and 32-bit integers, and PLIO_1 for nonnegative integer mask labels up to 16,777,215. It also reads quantized `float` and `double` tiles. `ReadRaw` restores the logical samples; `ReadPhysical` also applies the image's calibration. The general image API returns a grayscale preview.
+
+`EncodeTiledSamples` writes lossless tiles. `EncodeHCompressedSamples` accepts an absolute coefficient step for lossy integer HCOMPRESS. For floating-point images, `EncodeQuantizedSamples` accepts an absolute sample step and an optional subtractive dither seed. Tiles that cannot fit the requested grid use lossless gzip. Optional HCOMPRESS smoothing is not supported.
+
+Still-image loading returns the default image. Use `ImageFrames` to count frames, read delays or decode a composited GIF, PNG or WebP frame. APNG replay composites into the destination with row-sized scratch space, not a second frame buffer. `ImageFiles.LoadFrameAsync` loads a frame directly from a file.
+
+Use `PngAnimationEncoder.EncodeRectangles` with `PngAnimationRectangle` values to write smaller updates after a full-canvas first frame. Set `PngFrameBlend` to `Source` or `Over` and choose a `PngFrameDisposal` for each frame. To supply a separate still preview and start the animation with a smaller rectangle, use `EncodeWithDefaultImage`. The animation starts on a transparent canvas, not on the preview. Both methods can write Adam7.
+
+Use `GifAnimationEncoder.Encode` in `HyperCodecs.Images.Gif` to write animated GIFs. Pass `GifAnimationFrame` values with packed RGBA8 pixels, frame delays and, for smaller updates, canvas offsets and a disposal method. Each frame can use up to 256 colours including transparency. Delays round to 10 ms. Pass a repeat count of `0` to loop forever, or `null` to omit loop information. The encoder does not quantize colours or accept partial opacity.
+
+Use `WebpAnimationEncoder.Encode` in `HyperCodecs.Images.Webp` to write lossless RGBA8 animations to a seekable stream. `WebpAnimationFrame` supports full-canvas replacement, positioned rectangles, alpha blending and disposal to the background. Rectangle origins must be even. Delays are stored in milliseconds, and a loop count of zero repeats indefinitely.
+
+`SvgRenderer` draws static shapes, paths, gradients, clipping paths and base64-embedded PNG or JPEG images. It reads the XML forward without building a document tree. Local stylesheets support type, ID and class selectors, child and descendant combinators, and `!important`. The renderer does not render text or animation, execute scripts, or load external resources. The SVG writer embeds a lossless PNG that can be rendered back into pixels.
+
+## Sound output and hardware video
+
+Install [HyperCodecs.Platform](https://www.nuget.org/packages/HyperCodecs.Platform) for Windows, Apple devices or Android, or [HyperCodecs.Platform.Linux](https://www.nuget.org/packages/HyperCodecs.Platform.Linux) for Linux. The core package stays fully managed.
 
 | Package and target framework | Sound output (`IStreamingAudioOutput`) | Hardware video |
 |---|---|---|
@@ -69,6 +293,14 @@ dotnet add package HyperCodecs.Platform.Linux
 
 Hardware decoders cover H.264 and H.265. `PlatformVideoDecoders.Create` and `LinuxVideoDecoders.Create` use the hardware first for large pictures and the managed decoder first for small ones. The plain `net10.0` and `net11.0` builds of `HyperCodecs.Platform` have no system code.
 
+`PlatformAudioOutputs.Create` or `LinuxAudioOutputs.Create` selects a sound output. It accepts interleaved float PCM and reports latency so the player can sync audio and video. A missing sound device can make `Start` return `false`.
+
+On Windows, Apple platforms and Android 11 or later, `PlatformImageCodecs` can use the system's image readers and writers. Support varies by system and format; fall back to `ImageDecoders` or `ImageEncoders` when an operation returns `false`.
+
+## Get help or contribute
+
+Open a [GitHub issue](https://github.com/glennawatson/HyperCodecs/issues) for a bug or format request. See the [contributing guide](https://github.com/glennawatson/HyperCodecs/blob/main/CONTRIBUTING.md) for development, and the [security policy](https://github.com/glennawatson/HyperCodecs/blob/main/SECURITY.md) for private vulnerability reports.
+
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE.md](https://github.com/glennawatson/HyperCodecs/blob/main/LICENSE.md).

@@ -446,3 +446,9 @@ FodyWeavers.xsd
 /.idea
 /.vscode
 /.claude
+
+# Image test data is distributed as a separate release bundle.
+/src/tests/HyperCodecs.Tests/Fixtures/image-*
+/src/tests/HyperCodecs.Tests/Fixtures/ccitt-*
+/src/tests/HyperCodecs.Tests/Fixtures/jbig2-*
+/src/tests/HyperCodecs.Tests/Fixtures/.image-assets-*

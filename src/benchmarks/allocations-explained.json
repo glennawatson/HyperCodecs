@@ -21,5 +21,7 @@
   { "type": "", "frame": "HyperCodecs.Flac.FlacStreamInfo.Parse(", "reason": "Opening a FLAC file reads its stream information once." },
   { "type": "", "frame": "HyperCodecs.Containers.WaveContainer.", "reason": "Opening a WAVE file makes the container and its track." },
   { "type": "", "frame": "HyperCodecs.MediaTrack.<Clone>", "reason": "A container finishes a track description with a copy when the file is opened." },
-  { "type": "", "frame": "HyperCodecs.Benchmarks.", "reason": "The benchmark itself builds the path of the file it opens." }
+  { "type": "System.String", "frame": "HyperCodecs.Benchmarks.HyperCodecsAacDecodeBenchmarks.Open", "reason": "The benchmark builds the path of the file it opens." },
+  { "type": "System.String", "frame": "HyperCodecs.Benchmarks.HyperCodecsContainerBenchmarks.Open", "reason": "The benchmark builds the path of the file it opens." },
+  { "type": "System.String", "frame": "HyperCodecs.Benchmarks.HyperCodecsMatroskaBenchmarks.Open", "reason": "The benchmark builds the path of the file it opens." }
 ]

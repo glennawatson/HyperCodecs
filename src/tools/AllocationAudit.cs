@@ -1,4 +1,10 @@
 #!/usr/bin/env -S dotnet run --file
+#:include AllocationAuditJsonContext.cs
+#:include AllocationAuditTraceReader.cs
+#:include AllocationAuditBenchmarkAllocations.cs
+#:include AllocationAuditTypeAllocations.cs
+#:include AllocationAuditAllocationSite.cs
+#:include AllocationAuditExplainedAllocation.cs
 #:property TargetFramework=net11.0
 #:package Microsoft.Diagnostics.Tracing.TraceEvent
 #:property IsAotCompatible=false
@@ -6,7 +12,7 @@
 
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 // Reads the allocation traces the benchmarks write (alloc-{pid}.nettrace, traced from start-up so every allocation is
 // sampled with its stack) and reports what HyperCodecs allocates per operation of each measured benchmark. Fails on
@@ -14,13 +20,10 @@
 // allocations are deterministic, so memory gets no leeway. dotnet run --file src/tools/AuditAllocations.cs -- and
 // dotnet run --file src/tools/CompareBenchmarks.cs -- run it.
 // Usage: dotnet run --file src/tools/AllocationAudit.cs -- <traces> [explained.json] [--baseline <baseline traces>]
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Etlx;
-using Microsoft.Diagnostics.Tracing.Parsers.Clr;
 
 return HyperCodecs.Scripts.AllocationAudit.Run(args);
 
@@ -31,7 +34,7 @@ namespace HyperCodecs.Scripts
     /// workload. Only allocations made while BenchmarkDotNet runs its actual workload iterations count; set-up, warm-up
     /// and the harness are left out, and the operations those iterations ran turn the totals into bytes per operation.
     /// </summary>
-    internal static partial class AllocationAudit
+    internal static class AllocationAudit
     {
         /// <summary>The exit code when every allocation is explained and nothing grew.</summary>
         private const int Success = 0;
@@ -41,12 +44,6 @@ namespace HyperCodecs.Scripts
 
         /// <summary>The exit code for bad arguments.</summary>
         private const int Usage = 2;
-
-        /// <summary>The namespace prefix of the app code under audit.</summary>
-        private const string LibraryPrefix = "HyperCodecs.";
-
-        /// <summary>The benchmark entry point, which configures the measurement process rather than the workload.</summary>
-        private const string BenchmarkEntryPointPrefix = "HyperCodecs.Benchmarks.Program.";
 
         /// <summary>How far from a whole count of objects per operation a site may measure and still be that count.</summary>
         private const double WholeSlack = 0.1;
@@ -91,10 +88,10 @@ namespace HyperCodecs.Scripts
         /// <param name="explained">The expected allocations.</param>
         /// <returns>The benchmarks, by name.</returns>
         /// <exception cref="InvalidDataException">No measured benchmark windows were found.</exception>
-        private static List<BenchmarkAllocations> ReadAll(string path, List<ExplainedAllocation> explained)
+        private static List<AllocationAuditBenchmarkAllocations> ReadAll(string path, List<AllocationAuditExplainedAllocation> explained)
         {
             var traces = Directory.Exists(path) ? Directory.GetFiles(path, "*.nettrace", SearchOption.AllDirectories) : [path];
-            var result = new List<BenchmarkAllocations>(traces.Length);
+            var result = new List<AllocationAuditBenchmarkAllocations>(traces.Length);
             foreach (var trace in traces)
             {
                 result.AddRange(Audit(trace, explained));
@@ -112,17 +109,17 @@ namespace HyperCodecs.Scripts
         /// <summary>Loads the explained allocations.</summary>
         /// <param name="path">The JSON file.</param>
         /// <returns>The entries.</returns>
-        private static List<ExplainedAllocation> LoadExplained(string path)
+        private static List<AllocationAuditExplainedAllocation> LoadExplained(string path)
         {
             using var stream = File.OpenRead(path);
-            return JsonSerializer.Deserialize(stream, AuditJsonContext.Default.ListExplainedAllocation) ?? [];
+            return JsonSerializer.Deserialize(stream, AllocationAuditJsonContext.Default.ListAllocationAuditExplainedAllocation) ?? [];
         }
 
         /// <summary>Prints one benchmark's allocation sites.</summary>
         /// <param name="output">The report writer.</param>
         /// <param name="benchmark">The benchmark.</param>
         /// <returns>The number of unexplained sites.</returns>
-        private static int Report(TextWriter output, BenchmarkAllocations benchmark)
+        private static int Report(TextWriter output, AllocationAuditBenchmarkAllocations benchmark)
         {
             var summary = string.Create(
                 CultureInfo.InvariantCulture,
@@ -160,7 +157,7 @@ namespace HyperCodecs.Scripts
         /// <param name="baseline">The baseline benchmarks.</param>
         /// <param name="current">The benchmarks being checked.</param>
         /// <returns>The number of benchmarks and types that grew.</returns>
-        private static int Compare(TextWriter output, List<BenchmarkAllocations> baseline, List<BenchmarkAllocations> current)
+        private static int Compare(TextWriter output, List<AllocationAuditBenchmarkAllocations> baseline, List<AllocationAuditBenchmarkAllocations> current)
         {
             output.WriteLine("Compared with the baseline, type by type (no leeway beyond the trace's own resolution):");
             var grew = 0;
@@ -193,7 +190,7 @@ namespace HyperCodecs.Scripts
         /// <param name="before">The baseline benchmark.</param>
         /// <param name="now">The benchmark being checked.</param>
         /// <returns>The number of types that grew or are new.</returns>
-        private static int CompareTypes(List<string> output, BenchmarkAllocations before, BenchmarkAllocations now)
+        private static int CompareTypes(List<string> output, AllocationAuditBenchmarkAllocations before, AllocationAuditBenchmarkAllocations now)
         {
             var grew = 0;
             foreach (var type in now.Types)
@@ -217,7 +214,7 @@ namespace HyperCodecs.Scripts
         /// <param name="old">The baseline totals, or <see langword="null"/> when the baseline did not allocate the type.</param>
         /// <param name="now">The totals now.</param>
         /// <returns>Why it grew, or <see langword="null"/> when it did not.</returns>
-        private static string? Growth(TypeAllocations? old, TypeAllocations now)
+        private static string? Growth(AllocationAuditTypeAllocations? old, AllocationAuditTypeAllocations now)
         {
             if (old is null)
             {
@@ -247,18 +244,18 @@ namespace HyperCodecs.Scripts
         /// <param name="tracePath">The .nettrace file.</param>
         /// <param name="explained">The expected allocations.</param>
         /// <returns>The allocations of each benchmark the trace measured.</returns>
-        private static List<BenchmarkAllocations> Audit(string tracePath, List<ExplainedAllocation> explained)
+        private static List<AllocationAuditBenchmarkAllocations> Audit(string tracePath, List<AllocationAuditExplainedAllocation> explained)
         {
             var etlx = TraceLog.CreateFromEventPipeDataFile(tracePath);
             try
             {
                 using var log = new TraceLog(etlx);
                 var typeNames = new Dictionary<ulong, string>();
-                var readers = new List<TraceReader>();
-                var reader = new TraceReader(typeNames);
+                var readers = new List<AllocationAuditTraceReader>();
+                var reader = new AllocationAuditTraceReader(typeNames);
                 foreach (var data in log.Events)
                 {
-                    if (reader.Name is not null && TraceReader.StartsBenchmark(data))
+                    if (reader.Name is not null && AllocationAuditTraceReader.StartsBenchmark(data))
                     {
                         readers.Add(reader);
                         reader = new(typeNames);
@@ -268,7 +265,7 @@ namespace HyperCodecs.Scripts
                 }
 
                 readers.Add(reader);
-                var result = new List<BenchmarkAllocations>(readers.Count);
+                var result = new List<AllocationAuditBenchmarkAllocations>(readers.Count);
                 foreach (var finished in readers)
                 {
                     if (Summarise(finished, explained) is { } benchmark)
@@ -289,14 +286,14 @@ namespace HyperCodecs.Scripts
         /// <param name="reader">The reader that followed the benchmark.</param>
         /// <param name="explained">The expected allocations.</param>
         /// <returns>The benchmark's allocations, or <see langword="null"/> when it measured nothing.</returns>
-        private static BenchmarkAllocations? Summarise(TraceReader reader, List<ExplainedAllocation> explained)
+        private static AllocationAuditBenchmarkAllocations? Summarise(AllocationAuditTraceReader reader, List<AllocationAuditExplainedAllocation> explained)
         {
             if (reader.Name is null || reader.Operations == 0)
             {
                 return null;
             }
 
-            var sites = new List<AllocationSite>(reader.Sites.Count);
+            var sites = new List<AllocationAuditAllocationSite>(reader.Sites.Count);
             foreach (var ((type, frame), (count, bytes)) in reader.Sites)
             {
                 sites.Add(Site((type, frame), (double)count / reader.Operations, (double)bytes / reader.Operations, Explain(explained, type, frame)));
@@ -309,7 +306,7 @@ namespace HyperCodecs.Scripts
                 total += site.BytesPerOperation;
             }
 
-            var types = new List<TypeAllocations>(reader.Types.Count);
+            var types = new List<AllocationAuditTypeAllocations>(reader.Types.Count);
             foreach (var (type, (count, bytes, largest)) in reader.Types)
             {
                 types.Add(TypeTotal(type, (double)count / reader.Operations, (double)bytes / reader.Operations, (double)largest / reader.Operations));
@@ -330,7 +327,7 @@ namespace HyperCodecs.Scripts
         /// <param name="bytes">The measured bytes per operation.</param>
         /// <param name="explanation">The explanation, or <see langword="null"/>.</param>
         /// <returns>The site.</returns>
-        private static AllocationSite Site((string Type, string Frame) key, double objects, double bytes, ExplainedAllocation? explanation)
+        private static AllocationAuditAllocationSite Site((string Type, string Frame) key, double objects, double bytes, AllocationAuditExplainedAllocation? explanation)
         {
             var whole = Math.Round(objects);
             var isWhole = whole >= 1 && Math.Abs(objects - whole) <= WholeSlack;
@@ -345,7 +342,7 @@ namespace HyperCodecs.Scripts
         /// <param name="bytes">The measured bytes per operation.</param>
         /// <param name="resolution">The bytes per operation of the largest batch.</param>
         /// <returns>The totals.</returns>
-        private static TypeAllocations TypeTotal(string type, double objects, double bytes, double resolution)
+        private static AllocationAuditTypeAllocations TypeTotal(string type, double objects, double bytes, double resolution)
         {
             var whole = Math.Round(objects);
             var isWhole = whole >= 1 && Math.Abs(objects - whole) <= WholeSlack;
@@ -357,7 +354,7 @@ namespace HyperCodecs.Scripts
         /// <param name="type">The allocated type.</param>
         /// <param name="frame">The allocating method.</param>
         /// <returns>The explanation, or <see langword="null"/>.</returns>
-        private static ExplainedAllocation? Explain(List<ExplainedAllocation> explained, string type, string frame)
+        private static AllocationAuditExplainedAllocation? Explain(List<AllocationAuditExplainedAllocation> explained, string type, string frame)
         {
             foreach (var entry in explained)
             {
@@ -369,219 +366,5 @@ namespace HyperCodecs.Scripts
 
             return null;
         }
-
-        /// <summary>
-        /// Gets the innermost HyperCodecs method on a stack. A benchmark method counts too: library code inlined into it
-        /// allocates under its name, so leaving it out would hide that code's allocations.
-        /// </summary>
-        /// <param name="stack">The call stack, innermost first.</param>
-        /// <returns>The method, or <see langword="null"/> when only the harness and the runtime are on the stack.</returns>
-        private static TraceCodeAddress? LibraryFrame(TraceCallStack? stack)
-        {
-            for (var frame = stack; frame is not null; frame = frame.Caller)
-            {
-                var name = frame.CodeAddress.FullMethodName ?? string.Empty;
-                if (name.StartsWith(BenchmarkEntryPointPrefix, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (name.StartsWith(LibraryPrefix, StringComparison.Ordinal))
-                {
-                    return frame.CodeAddress;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>Source generated JSON for the explained allocations file.</summary>
-        [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
-        [JsonSerializable(typeof(List<ExplainedAllocation>))]
-        internal sealed partial class AuditJsonContext : JsonSerializerContext;
-
-        /// <summary>
-        /// Follows a trace in order: the benchmark's name, the measured windows its markers delimit (BenchmarkDotNet's
-        /// engine events, or the allocation harness's), type names, and the allocations sampled inside those windows.
-        /// </summary>
-        [DebuggerDisplay("TraceReader: {Name}, {Operations} operations")]
-        internal sealed class TraceReader
-        {
-            /// <summary>BenchmarkDotNet's engine event source.</summary>
-            private const string EngineSource = "BenchmarkDotNet.EngineEventSource";
-
-            /// <summary>The allocation harness's event source (src/benchmarks/HyperCodecs.Benchmarks/AllocationHarness).</summary>
-            private const string HarnessSource = "HyperCodecs.AllocationHarness";
-
-            /// <summary>BenchmarkDotNet's event starting a measured iteration.</summary>
-            private const string ActualStart = "WorkloadActual/Start";
-
-            /// <summary>BenchmarkDotNet's event ending a measured iteration.</summary>
-            private const string ActualStop = "WorkloadActual/Stop";
-
-            /// <summary>The event naming the benchmark; BenchmarkDotNet and the harness use the same name.</summary>
-            private const string BenchmarkStart = "Benchmark/Start";
-
-            /// <summary>The harness's event starting a measured window.</summary>
-            private const string WindowStart = "Window/Start";
-
-            /// <summary>The harness's event ending a measured window.</summary>
-            private const string WindowStop = "Window/Stop";
-
-            /// <summary>The type names by id, shared by every benchmark of a trace.</summary>
-            private readonly Dictionary<ulong, string> _typeNames;
-
-            /// <summary>Whether a measured iteration is running.</summary>
-            private bool _measuring;
-
-            /// <summary>Initializes a new instance of the <see cref="TraceReader"/> class.</summary>
-            /// <param name="typeNames">The type names by id, which later benchmarks of the same trace keep using.</param>
-            internal TraceReader(Dictionary<ulong, string> typeNames) => _typeNames = typeNames;
-
-            /// <summary>Gets the benchmark's full name, or <see langword="null"/> before it starts.</summary>
-            internal string? Name { get; private set; }
-
-            /// <summary>Gets the operations the measured iterations ran.</summary>
-            internal long Operations { get; private set; }
-
-            /// <summary>Gets the sampled allocations by type and innermost library method.</summary>
-            internal Dictionary<(string Type, string Frame), (long Count, long Bytes)> Sites { get; } = [];
-
-            /// <summary>Gets the sampled allocations by type, with the largest single batch the runtime reported.</summary>
-            internal Dictionary<string, (long Count, long Bytes, long LargestBatch)> Types { get; } = [];
-
-            /// <summary>Determines whether an event names the start of a benchmark.</summary>
-            /// <param name="data">The event.</param>
-            /// <returns><see langword="true"/> for the first event of a benchmark.</returns>
-            internal static bool StartsBenchmark(TraceEvent data) =>
-                data.ProviderName is EngineSource or HarnessSource && data.EventName == BenchmarkStart;
-
-            /// <summary>Reads one event.</summary>
-            /// <param name="data">The event.</param>
-            internal void Read(TraceEvent data)
-            {
-                switch (data)
-                {
-                    case GCBulkTypeTraceData bulk:
-                    {
-                        for (var i = 0; i < bulk.Count; i++)
-                        {
-                            var value = bulk.Values(i);
-                            _typeNames[value.TypeID] = value.TypeName;
-                        }
-
-                        return;
-                    }
-
-                    case GCSampledObjectAllocationTraceData sample when _measuring:
-                    {
-                        Record(_typeNames.GetValueOrDefault(sample.TypeID, $"type 0x{sample.TypeID:X}"), sample.CallStack(), sample.ObjectCountForTypeSample, sample.TotalSizeForTypeSample);
-                        return;
-                    }
-                }
-
-                if (data.ProviderName is EngineSource or HarnessSource)
-                {
-                    ReadEngine(data);
-                }
-            }
-
-            /// <summary>Follows the iteration or window events.</summary>
-            /// <param name="data">The engine or harness event.</param>
-            private void ReadEngine(TraceEvent data)
-            {
-                switch (data.EventName)
-                {
-                    case BenchmarkStart:
-                    {
-                        Name = data.PayloadByName("benchmarkName") as string;
-                        break;
-                    }
-
-                    case ActualStart:
-                    {
-                        _measuring = true;
-                        Operations += Convert.ToInt64(data.PayloadByName("totalOperations"), CultureInfo.InvariantCulture);
-                        break;
-                    }
-
-                    case WindowStart:
-                    {
-                        _measuring = true;
-                        break;
-                    }
-
-                    case ActualStop:
-                    {
-                        _measuring = false;
-                        break;
-                    }
-
-                    case WindowStop:
-                    {
-                        _measuring = false;
-                        Operations += Convert.ToInt64(data.PayloadByName("totalOperations"), CultureInfo.InvariantCulture);
-                        break;
-                    }
-                }
-            }
-
-            /// <summary>Adds a sample made by library code.</summary>
-            /// <param name="type">The allocated type.</param>
-            /// <param name="stack">The call stack.</param>
-            /// <param name="count">The objects the sample stands for.</param>
-            /// <param name="bytes">The bytes the sample stands for.</param>
-            private void Record(string type, TraceCallStack? stack, long count, long bytes)
-            {
-                if (LibraryFrame(stack) is not { } address)
-                {
-                    return;
-                }
-
-                var frame = address.FullMethodName ?? string.Empty;
-                var current = Sites.GetValueOrDefault((type, frame));
-                Sites[(type, frame)] = (current.Count + count, current.Bytes + bytes);
-                var total = Types.GetValueOrDefault(type);
-                Types[type] = (total.Count + count, total.Bytes + bytes, Math.Max(total.LargestBatch, bytes));
-            }
-        }
-
-        /// <summary>What one benchmark allocates per measured operation.</summary>
-        /// <param name="Name">The benchmark's full name.</param>
-        /// <param name="Operations">The operations the measured iterations ran.</param>
-        /// <param name="BytesPerOperation">The library bytes per operation.</param>
-        /// <param name="Sites">The allocation sites, largest first; batched samples make the split between sites indicative.</param>
-        /// <param name="Types">The allocations by type, largest first.</param>
-        [DebuggerDisplay("{Name}: {BytesPerOperation} B/op")]
-        internal sealed record BenchmarkAllocations(string Name, long Operations, double BytesPerOperation, List<AllocationSite> Sites, List<TypeAllocations> Types);
-
-        /// <summary>What one benchmark allocates of one type per operation.</summary>
-        /// <param name="Type">The allocated type.</param>
-        /// <param name="ObjectsPerOperation">The objects per operation; a whole count when <paramref name="IsWhole"/>.</param>
-        /// <param name="BytesPerOperation">The bytes per operation.</param>
-        /// <param name="ResolutionPerOperation">
-        /// The bytes per operation one batch of samples stands for: a batch reported across the start or end of the
-        /// measurement moves the total by at most this much, so differences within it are not measurable.
-        /// </param>
-        /// <param name="IsWhole">Whether the type is allocated a whole number of times every operation.</param>
-        [DebuggerDisplay("{Type}: {BytesPerOperation} B/op")]
-        internal sealed record TypeAllocations(string Type, double ObjectsPerOperation, double BytesPerOperation, double ResolutionPerOperation, bool IsWhole);
-
-        /// <summary>Allocations of one type made by one HyperCodecs method.</summary>
-        /// <param name="Type">The allocated type.</param>
-        /// <param name="Frame">The innermost HyperCodecs method on the stack.</param>
-        /// <param name="ObjectsPerOperation">The objects allocated per operation.</param>
-        /// <param name="BytesPerOperation">The bytes allocated per operation.</param>
-        /// <param name="IsWhole">Whether the site allocates a whole number of objects every operation.</param>
-        /// <param name="Explanation">The explanation, or <see langword="null"/> when unexplained.</param>
-        [DebuggerDisplay("{Type} {BytesPerOperation} B/op in {Frame}")]
-        internal sealed record AllocationSite(string Type, string Frame, double ObjectsPerOperation, double BytesPerOperation, bool IsWhole, ExplainedAllocation? Explanation);
-
-        /// <summary>An allocation that is expected, with the reason it is acceptable.</summary>
-        /// <param name="Type">The allocated type name, or a prefix of it.</param>
-        /// <param name="Frame">The HyperCodecs method that allocates, or a prefix of it.</param>
-        /// <param name="Reason">Why the allocation is acceptable.</param>
-        [DebuggerDisplay("{Type} in {Frame}")]
-        internal sealed record ExplainedAllocation(string Type, string Frame, string Reason);
     }
 }

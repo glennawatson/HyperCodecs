@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
 using System.Diagnostics;
@@ -271,7 +271,7 @@ internal sealed class OggContainer : MediaContainer
     /// <param name="offset">The file offset to start looking at.</param>
     /// <param name="header">Receives the page header.</param>
     /// <returns>Whether a page of the stream was found.</returns>
-    private bool TryFindPage(long offset, out OggPacketReader.PageHeader header)
+    private bool TryFindPage(long offset, out OggPacketReaderPageHeader header)
     {
         header = default;
         var at = offset;

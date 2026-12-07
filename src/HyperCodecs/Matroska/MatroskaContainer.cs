@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
 using System.Diagnostics;
@@ -249,9 +249,9 @@ internal sealed class MatroskaContainer : MediaContainer
                 continue;
             }
 
-            var type = Ebml.ReadString(content[element.Start..element.End]);
+            var type = Ebml.ReadIdentifier(content[element.Start..element.End]);
             after = header.End;
-            return type is "matroska" or "webm";
+            return type.SequenceEqual("matroska"u8) || type.SequenceEqual("webm"u8);
         }
 
         return false;

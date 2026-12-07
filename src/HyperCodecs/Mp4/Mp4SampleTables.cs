@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
 
@@ -55,7 +55,7 @@ internal static class Mp4SampleTables
         for (var sample = 0; sample < count; sample++)
         {
             var size = fixedSize != 0 ? fixedSize : BinaryPrimitives.ReadInt32BigEndian(data[(sizesAt + (sample * CountSize))..]);
-            if (!cursor.Next(size, out var offset, out var delta))
+            if (!cursor.Next(size, out var offset, out var sampleDuration))
             {
                 break;
             }
@@ -63,8 +63,8 @@ internal static class Mp4SampleTables
             var isKey = IsKey(data, keys, sample + 1, ref keyIndex);
             var offsetTicks = composition.Next();
             var seconds = timing.Seconds(decode);
-            samples.Add(offset, size, track, isKey, timing.Seconds(decode + offsetTicks), seconds, timing.Length(delta));
-            decode += delta;
+            samples.Add(offset, size, track, isKey, timing.Seconds(decode + offsetTicks), seconds, timing.Length(sampleDuration));
+            decode += sampleDuration;
         }
 
         return true;

@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using HyperCodecs.Matroska;
 
@@ -82,6 +82,22 @@ public sealed class MatroskaContainerTests
         await Assert.That(container.Tracks[SoundTrack].Codec).IsEqualTo(MediaCodec.Aac);
         await Assert.That(container.Tracks[TextTrack].Codec).IsEqualTo(MediaCodec.Text);
         await Assert.That(container.Duration.TotalSeconds).IsGreaterThan(MinimumDuration);
+    }
+
+    /// <summary>Recognizes an exact ASCII codec identifier with EBML zero padding, but not a longer name with the same prefix.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task CodecId_AcceptsPaddingButRequiresAnExactName()
+    {
+        ReadOnlySpan<byte> tracks =
+        [
+            0xAE, 0x95, 0xD7, 0x81, 0x01, 0x83, 0x81, 0x11, 0x86, 0x8D, .."S_TEXT/UTF8\0\0"u8,
+            0xAE, 0x94, 0xD7, 0x81, 0x02, 0x83, 0x81, 0x11, 0x86, 0x8C, .."S_TEXT/UTF8X"u8,
+        ];
+
+        var parsed = MatroskaTracks.Read(tracks, new(MatroskaIds.Tracks, 0, tracks.Length));
+        await Assert.That(parsed[0].Track.Codec).IsEqualTo(MediaCodec.Text);
+        await Assert.That(parsed[1].Track.Codec).IsEqualTo(MediaCodec.Unknown);
     }
 
     /// <summary>Checks that every picture of the mixed file is given and the sound and text come with them.</summary>

@@ -1,0 +1,11 @@
+// Copyright (c) Glenn Watson and Contributors. All rights reserved.
+// Glenn Watson and Contributors licenses this file to you under the MIT license.
+// See LICENSE.md in the project root for full license information.
+
+namespace HyperCodecs.H264;
+
+/// <summary>The thresholds that decide whether and how strongly an edge is filtered.</summary>
+/// <param name="Alpha">The largest step across the edge that is still filtered.</param>
+/// <param name="Beta">The largest step along either side of the edge that is still filtered.</param>
+/// <param name="IndexA">The index that selects the clipping value tC0.</param>
+internal readonly record struct H264EdgeLimits(int Alpha, int Beta, int IndexA);

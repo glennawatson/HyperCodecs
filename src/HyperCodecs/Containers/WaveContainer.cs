@@ -1,13 +1,13 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
 using System.Diagnostics;
 
 namespace HyperCodecs.Containers;
 
-/// <summary>A RIFF/WAVE file: one track of uncompressed, a-law or mu-law sound.</summary>
+/// <summary>A RIFF/WAVE, RF64 or BW64 file: one track of uncompressed, a-law or mu-law sound.</summary>
 [DebuggerDisplay("WaveContainer: {Tracks[0].Codec} {Tracks[0].SampleRate} Hz")]
 internal sealed class WaveContainer : MediaContainer
 {
@@ -16,54 +16,6 @@ internal sealed class WaveContainer : MediaContainer
 
     /// <summary>The length of the name of a chunk.</summary>
     private const int TagLength = 4;
-
-    /// <summary>The size of a chunk header: a four character name and a length.</summary>
-    private const int ChunkHeaderSize = 8;
-
-    /// <summary>The offset of the length in a chunk header.</summary>
-    private const int ChunkLengthOffset = 4;
-
-    /// <summary>The size of the header at the start of the file: RIFF, a length and WAVE.</summary>
-    private const int FileHeaderSize = 12;
-
-    /// <summary>The offset of the form name in the header at the start of the file.</summary>
-    private const int FormOffset = 8;
-
-    /// <summary>The smallest <c>fmt </c> chunk, up to and including the bits in each sample.</summary>
-    private const int MinimumFormatSize = 16;
-
-    /// <summary>The longest format chunk read from the stack; longer ones are read into an array.</summary>
-    private const int StackFormatLimit = 256;
-
-    /// <summary>The offset of the number of channels in the format chunk.</summary>
-    private const int ChannelsOffset = 2;
-
-    /// <summary>The offset of the sample rate in the format chunk.</summary>
-    private const int RateOffset = 4;
-
-    /// <summary>The offset of the bits in each sample in the format chunk.</summary>
-    private const int BitsOffset = 14;
-
-    /// <summary>The offset in an extensible format of the sub-format code.</summary>
-    private const int SubFormatOffset = 24;
-
-    /// <summary>The bits in a byte.</summary>
-    private const int BitsPerByte = 8;
-
-    /// <summary>The format code of uncompressed whole number sound.</summary>
-    private const int PcmFormat = 1;
-
-    /// <summary>The format code of floating point sound.</summary>
-    private const int FloatFormat = 3;
-
-    /// <summary>The format code of a-law sound.</summary>
-    private const int ALawFormat = 6;
-
-    /// <summary>The format code of mu-law sound.</summary>
-    private const int MuLawFormat = 7;
-
-    /// <summary>The format code that says the real code follows in an extension.</summary>
-    private const int ExtensibleFormat = 0xFFFE;
 
     /// <summary>The length a streaming writer leaves in a chunk when it does not know the length.</summary>
     private const uint UnknownLength = uint.MaxValue;
@@ -94,7 +46,7 @@ internal sealed class WaveContainer : MediaContainer
         Tracks = [track];
         _dataStart = dataStart;
         _frameCount = frameCount;
-        _frameSize = track.Channels * (track.BitsPerSample / BitsPerByte);
+        _frameSize = track.Channels * (track.BitsPerSample / WaveFileHeader.ByteBits);
         Duration = TimeSpan.FromSeconds((double)frameCount / track.SampleRate);
     }
 
@@ -149,14 +101,10 @@ internal sealed class WaveContainer : MediaContainer
     internal static WaveContainer? TryOpen(Stream stream)
     {
         var start = stream.Position;
-        Span<byte> header = stackalloc byte[FileHeaderSize];
-        if (stream.Read(header) != FileHeaderSize || !header[..TagLength].SequenceEqual("RIFF"u8) || !header[FormOffset..].SequenceEqual("WAVE"u8))
-        {
-            stream.Position = start;
-            return null;
-        }
-
-        var opened = Scan(stream);
+        Span<byte> header = stackalloc byte[WaveFileHeader.FileSize];
+        var opened = stream.ReadAtLeast(header, header.Length, false) == header.Length && header[WaveFileHeader.ChunkSize..].SequenceEqual("WAVE"u8)
+            ? ScanForm(stream, header)
+            : null;
         if (opened is null)
         {
             stream.Position = start;
@@ -174,113 +122,167 @@ internal sealed class WaveContainer : MediaContainer
         }
     }
 
+    /// <summary>Resolves the size fields for the file variant before finding the audio.</summary>
+    /// <param name="stream">The file after the initial form header.</param>
+    /// <param name="header">The initial form header.</param>
+    /// <returns>The WAVE container, if the form and track are recognized.</returns>
+    private static WaveContainer? ScanForm(Stream stream, ReadOnlySpan<byte> header)
+    {
+        var tag = header[..TagLength];
+        if (tag.SequenceEqual("RIFF"u8))
+        {
+            return Scan(stream, new(stream.Length, 0, 0, 0), false);
+        }
+
+        var length = BinaryPrimitives.ReadUInt32LittleEndian(header[WaveFileHeader.LengthOffset..]);
+        var extended = tag.SequenceEqual("RF64"u8) || tag.SequenceEqual("BW64"u8);
+        return extended && WaveExtendedSizes.TryRead(stream, length, out var sizes) ? Scan(stream, sizes, true) : null;
+    }
+
     /// <summary>Reads the chunks to find the format and the sound.</summary>
     /// <param name="stream">The file, just after the file header.</param>
+    /// <param name="sizes">The end of the form and any RF64 size overrides.</param>
+    /// <param name="extended">Whether the form uses RF64 sentinel lengths.</param>
     /// <returns>The container, or <see langword="null"/> when the file has no format and sound chunks or a format this library cannot read.</returns>
-    private static WaveContainer? Scan(Stream stream)
+    private static WaveContainer? Scan(Stream stream, in WaveRf64Sizes sizes, bool extended)
     {
         MediaTrack? track = null;
-        Span<byte> chunk = stackalloc byte[ChunkHeaderSize];
-        while (stream.Read(chunk) == ChunkHeaderSize)
+        Span<byte> chunk = stackalloc byte[WaveFileHeader.ChunkSize];
+        WaveExtendedSizesTableCursor cursor = default;
+        while (ReadChunkHeader(stream, sizes.End, chunk))
         {
-            var length = BinaryPrimitives.ReadUInt32LittleEndian(chunk[ChunkLengthOffset..]);
+            var length = BinaryPrimitives.ReadUInt32LittleEndian(chunk[WaveFileHeader.LengthOffset..]);
             var chunkName = chunk[..TagLength];
-            if (chunkName.SequenceEqual("fmt "u8))
+            if (chunkName.SequenceEqual("data"u8))
             {
-                track = ReadFormat(stream, length);
+                return track is null ? null : Open(stream, track, DataLength(length, sizes, extended), sizes.End);
             }
-            else if (chunkName.SequenceEqual("data"u8))
-            {
-                return track is null ? null : Open(stream, track, length);
-            }
-            else if (!Skip(stream, length))
+
+            var size = ChunkLength(stream, sizes, chunkName, length, extended, ref cursor);
+            if (size < 0 || size > sizes.End - stream.Position - (size & 1))
             {
                 return null;
+            }
+
+            if (chunkName.SequenceEqual("fmt "u8))
+            {
+                track = ReadFormat(stream, size);
+            }
+            else
+            {
+                stream.Position += size + (size & 1);
             }
         }
 
         return null;
     }
 
+    /// <summary>Reads a complete chunk header within the form.</summary>
+    /// <param name="stream">The input at the next chunk.</param>
+    /// <param name="end">The form's bounded end.</param>
+    /// <param name="chunk">Receives the chunk header.</param>
+    /// <returns>Whether the header was read.</returns>
+    private static bool ReadChunkHeader(Stream stream, long end, Span<byte> chunk) =>
+        end - stream.Position >= chunk.Length && stream.ReadAtLeast(chunk, chunk.Length, false) == chunk.Length;
+
+    /// <summary>Resolves the length of a non-data chunk from its header or the RF64 table.</summary>
+    /// <param name="stream">The input at the chunk payload.</param>
+    /// <param name="sizes">The RF64 size offsets.</param>
+    /// <param name="name">The chunk's FOURCC bytes.</param>
+    /// <param name="length">The chunk header's size.</param>
+    /// <param name="extended">Whether the file is RF64.</param>
+    /// <param name="cursor">The next RF64 table row.</param>
+    /// <returns>The payload size, or -1 if an extended size could not be read.</returns>
+    private static long ChunkLength(Stream stream, in WaveRf64Sizes sizes, ReadOnlySpan<byte> name, uint length, bool extended, ref WaveExtendedSizesTableCursor cursor) =>
+        extended && length == UnknownLength ? WaveExtendedSizes.ReadChunkSize(stream, sizes, BinaryPrimitives.ReadUInt32LittleEndian(name), ref cursor) : length;
+
     /// <summary>Makes the container once the sound chunk is found.</summary>
     /// <param name="stream">The file, at the start of the sound.</param>
     /// <param name="track">The sound track.</param>
-    /// <param name="length">The length of the sound chunk, or the value a streaming writer leaves.</param>
+    /// <param name="length">The length of the sound chunk, or -1 when unknown.</param>
+    /// <param name="end">The scan's end offset.</param>
     /// <returns>The container, or <see langword="null"/> when the track cannot be read.</returns>
-    private static WaveContainer? Open(Stream stream, MediaTrack track, uint length)
+    private static WaveContainer? Open(Stream stream, MediaTrack track, long length, long end)
     {
-        if (track.Codec == MediaCodec.Unknown || track.Channels <= 0 || track.SampleRate <= 0 || track.BitsPerSample < BitsPerByte || (track.BitsPerSample % BitsPerByte) != 0)
+        if (track.Codec == MediaCodec.Unknown || track.Channels <= 0 || track.SampleRate <= 0 || (track.BitsPerSample % WaveFileHeader.ByteBits) != 0)
+        {
+            return null;
+        }
+
+        var frame = track.Channels * (track.BitsPerSample / WaveFileHeader.ByteBits);
+        if (frame is <= 0 or > ushort.MaxValue)
         {
             return null;
         }
 
         var start = stream.Position;
-        var available = stream.Length - start;
-        var size = length is UnknownLength or 0 || length > available ? available : length;
-        var frame = track.Channels * (track.BitsPerSample / BitsPerByte);
-        return new(stream, track, start, size / frame);
+        var available = end - start;
+        var size = length < 0 ? available : Math.Min(length, available);
+        var frames = size / frame;
+        return (double)frames / track.SampleRate < TimeSpan.MaxValue.TotalSeconds ? new(stream, track, start, frames) : null;
     }
 
     /// <summary>Reads a format chunk.</summary>
     /// <param name="stream">The file, at the start of the chunk's content.</param>
     /// <param name="length">The length of the chunk.</param>
     /// <returns>The track, whose codec is <see cref="MediaCodec.Unknown"/> for a format this library cannot read; <see langword="null"/> when the chunk is too short.</returns>
-    private static MediaTrack? ReadFormat(Stream stream, uint length)
+    private static MediaTrack? ReadFormat(Stream stream, long length)
     {
-        if (length is < MinimumFormatSize or > ushort.MaxValue)
+        var end = stream.Position + length + (length & 1);
+        Span<byte> buffer = stackalloc byte[WaveFileHeader.ExtendedSize];
+        var format = buffer[..(int)Math.Min(length, buffer.Length)];
+        var read = stream.ReadAtLeast(format, format.Length, false);
+        stream.Position = end;
+        if (read != format.Length || read < WaveFileHeader.PcmSize)
         {
             return null;
         }
 
-        Span<byte> format = length <= StackFormatLimit ? stackalloc byte[(int)length] : new byte[length];
-        if (stream.Read(format) != format.Length)
-        {
-            return null;
-        }
-
-        if ((length & 1) != 0)
-        {
-            _ = stream.Seek(1, SeekOrigin.Current);
-        }
-
-        var code = BinaryPrimitives.ReadUInt16LittleEndian(format);
-        if (code == ExtensibleFormat && format.Length >= SubFormatOffset + ChannelsOffset)
-        {
-            code = BinaryPrimitives.ReadUInt16LittleEndian(format[SubFormatOffset..]);
-        }
-
-        var channels = BinaryPrimitives.ReadUInt16LittleEndian(format[ChannelsOffset..]);
-        var rate = (int)BinaryPrimitives.ReadUInt32LittleEndian(format[RateOffset..]);
-        var bits = BinaryPrimitives.ReadUInt16LittleEndian(format[BitsOffset..]);
-        return new(0, MediaTrackKind.Audio, CodecOf(code), rate, channels, bits, 0, 0, default);
+        var channels = BinaryPrimitives.ReadUInt16LittleEndian(format[WaveFileHeader.ChannelsOffset..]);
+        var rate = BinaryPrimitives.ReadInt32LittleEndian(format[WaveFileHeader.RateOffset..]);
+        var bits = BinaryPrimitives.ReadUInt16LittleEndian(format[WaveFileHeader.BitsOffset..]);
+        return new(0, MediaTrackKind.Audio, CodecOf(format), rate, channels, bits, 0, 0, default);
     }
 
     /// <summary>Gets the codec a format code stands for.</summary>
-    /// <param name="code">The format code.</param>
+    /// <param name="format">The supported prefix of the format body.</param>
     /// <returns>The codec.</returns>
-    private static MediaCodec CodecOf(int code) =>
-        code switch
-        {
-            PcmFormat => MediaCodec.Pcm,
-            FloatFormat => MediaCodec.PcmFloat,
-            ALawFormat => MediaCodec.ALaw,
-            MuLawFormat => MediaCodec.MuLaw,
-            _ => MediaCodec.Unknown,
-        };
-
-    /// <summary>Moves past the content of a chunk; chunks are padded to an even length.</summary>
-    /// <param name="stream">The file, at the start of the chunk's content.</param>
-    /// <param name="length">The length of the chunk.</param>
-    /// <returns><see langword="false"/> when the chunk runs past the end of the file.</returns>
-    private static bool Skip(Stream stream, uint length)
+    private static MediaCodec CodecOf(ReadOnlySpan<byte> format)
     {
-        var next = stream.Position + length + (length & 1);
-        if (next > stream.Length)
+        var code = BinaryPrimitives.ReadUInt16LittleEndian(format);
+        if (code == WaveFileHeader.ExtensibleTag)
         {
-            return false;
+            const int Suffix = WaveFileHeader.SubtypeOffset + sizeof(ushort);
+            if (format.Length < WaveFileHeader.ExtendedSize || !format[Suffix..].SequenceEqual(WaveFileHeader.SubtypeSuffix))
+            {
+                return MediaCodec.Unknown;
+            }
+
+            code = BinaryPrimitives.ReadUInt16LittleEndian(format[WaveFileHeader.SubtypeOffset..]);
         }
 
-        stream.Position = next;
-        return true;
+        return code switch
+        {
+            WaveFileHeader.PcmTag => MediaCodec.Pcm,
+            WaveFileHeader.FloatTag => MediaCodec.PcmFloat,
+            WaveFileHeader.ALawTag => MediaCodec.ALaw,
+            WaveFileHeader.MuLawTag => MediaCodec.MuLaw,
+            _ => MediaCodec.Unknown,
+        };
+    }
+
+    /// <summary>Resolves the RF64 data size or the legacy unknown-length convention.</summary>
+    /// <param name="size">The 32-bit data length.</param>
+    /// <param name="sizes">The RF64 size overrides.</param>
+    /// <param name="extended">Whether the file is RF64.</param>
+    /// <returns>The data length, or -1 when unknown.</returns>
+    private static long DataLength(uint size, in WaveRf64Sizes sizes, bool extended)
+    {
+        if (extended)
+        {
+            return size == UnknownLength ? sizes.Data : size;
+        }
+
+        return size is UnknownLength or 0 ? -1 : size;
     }
 }

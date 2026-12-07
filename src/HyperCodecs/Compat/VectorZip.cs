@@ -1,9 +1,12 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
+#if !NET11_0_OR_GREATER
+using System.Runtime.Intrinsics.X86;
+#endif
 
 namespace HyperCodecs.Compat;
 
@@ -108,7 +111,9 @@ internal static class VectorZip
 #if NET11_0_OR_GREATER
         Vector128.ZipLower(left.AsUInt32(), right.AsUInt32()).AsByte();
 #else
-        Vector128.Shuffle(left, Vector128.Create(LowerDoubleWordsLeft)) | Vector128.Shuffle(right, Vector128.Create(LowerDoubleWordsRight));
+        Sse2.IsSupported
+            ? Sse2.UnpackLow(left.AsUInt32(), right.AsUInt32()).AsByte()
+            : Vector128.Shuffle(left, Vector128.Create(LowerDoubleWordsLeft)) | Vector128.Shuffle(right, Vector128.Create(LowerDoubleWordsRight));
 #endif
 
     /// <summary>Interleaves the four byte units of the upper halves of two vectors.</summary>
@@ -120,6 +125,36 @@ internal static class VectorZip
 #if NET11_0_OR_GREATER
         Vector128.ZipUpper(left.AsUInt32(), right.AsUInt32()).AsByte();
 #else
-        Vector128.Shuffle(left, Vector128.Create(UpperDoubleWordsLeft)) | Vector128.Shuffle(right, Vector128.Create(UpperDoubleWordsRight));
+        Sse2.IsSupported
+            ? Sse2.UnpackHigh(left.AsUInt32(), right.AsUInt32()).AsByte()
+            : Vector128.Shuffle(left, Vector128.Create(UpperDoubleWordsLeft)) | Vector128.Shuffle(right, Vector128.Create(UpperDoubleWordsRight));
+#endif
+
+    /// <summary>Joins the low pairs of 32-bit lanes from two vectors.</summary>
+    /// <param name="left">The pair at the start of the result.</param>
+    /// <param name="right">The pair at the end of the result.</param>
+    /// <returns>The two low pairs in order.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<float> LowerPairs(Vector128<float> left, Vector128<float> right) =>
+#if NET11_0_OR_GREATER
+        Vector128.ZipLower(left.AsUInt64(), right.AsUInt64()).AsSingle();
+#else
+        Sse2.IsSupported
+            ? Sse2.UnpackLow(left.AsUInt64(), right.AsUInt64()).AsSingle()
+            : Vector128.Create(left.GetLower(), right.GetLower());
+#endif
+
+    /// <summary>Joins the high pairs of 32-bit lanes from two vectors.</summary>
+    /// <param name="left">The pair at the start of the result.</param>
+    /// <param name="right">The pair at the end of the result.</param>
+    /// <returns>The two high pairs in order.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<float> UpperPairs(Vector128<float> left, Vector128<float> right) =>
+#if NET11_0_OR_GREATER
+        Vector128.ZipUpper(left.AsUInt64(), right.AsUInt64()).AsSingle();
+#else
+        Sse2.IsSupported
+            ? Sse2.UnpackHigh(left.AsUInt64(), right.AsUInt64()).AsSingle()
+            : Vector128.Create(left.GetUpper(), right.GetUpper());
 #endif
 }

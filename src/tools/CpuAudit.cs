@@ -1,4 +1,7 @@
 #!/usr/bin/env -S dotnet run --file
+#:include CpuAuditSampleReader.cs
+#:include CpuAuditBenchmarkProfile.cs
+#:include CpuAuditMethodTime.cs
 #:property TargetFramework=net11.0
 #:package Microsoft.Diagnostics.Tracing.TraceEvent
 #:property IsAotCompatible=false
@@ -6,7 +9,7 @@
 
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 // Reads the CPU sample traces the benchmarks write when run with BenchmarkDotNet's "--profiler EP" and reports where
 // each measured operation spends its time. Given a baseline, it flags any benchmark, or any method taking a fair share
@@ -16,7 +19,6 @@
 // every pair, so drift or a spike that disturbed one run does not count. dotnet run --file src/tools/CompareBenchmarks.cs -- runs the
 // baseline and the change in the order A, B, B, A, so each pair ran side by side.
 // Usage: dotnet run --file src/tools/CpuAudit.cs -- <traces> [--baseline <baseline traces>] [--leeway <percent>]
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Microsoft.Diagnostics.Tracing;
@@ -32,6 +34,9 @@ namespace HyperCodecs.Scripts
     /// </summary>
     internal static class CpuAudit
     {
+        /// <summary>Nanoseconds in a microsecond.</summary>
+        internal const double NanosecondsPerMicrosecond = 1000;
+
         /// <summary>The exit code when nothing grew past the leeway.</summary>
         private const int Success = 0;
 
@@ -67,9 +72,6 @@ namespace HyperCodecs.Scripts
 
         /// <summary>A whole in percent.</summary>
         private const double Percent = 100;
-
-        /// <summary>Nanoseconds in a microsecond.</summary>
-        private const double NanosecondsPerMicrosecond = 1000;
 
         /// <summary>Entry point.</summary>
         /// <param name="args">The traces, and optionally the baseline and the leeway.</param>
@@ -116,19 +118,16 @@ namespace HyperCodecs.Scripts
         /// <summary>Reads the runs under one or more paths.</summary>
         /// <param name="paths">Trace files or folders, one per run, separated by commas.</param>
         /// <returns>Each run's benchmarks, in the order given.</returns>
-        private static List<List<BenchmarkProfile>> ReadRuns(string paths)
+        private static List<List<CpuAuditBenchmarkProfile>> ReadRuns(string paths)
         {
-            var runs = new List<List<BenchmarkProfile>>();
+            var runs = new List<List<CpuAuditBenchmarkProfile>>();
             foreach (var path in paths.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 var traces = Directory.Exists(path) ? Directory.GetFiles(path, "*.nettrace", SearchOption.AllDirectories) : [path];
-                var run = new List<BenchmarkProfile>(traces.Length);
+                var run = new List<CpuAuditBenchmarkProfile>(traces.Length);
                 foreach (var trace in traces)
                 {
-                    if (Read(trace) is { } benchmark)
-                    {
-                        run.Add(benchmark);
-                    }
+                    Read(trace, run);
                 }
 
                 run.Sort(static (a, b) => string.CompareOrdinal(a.Name, b.Name));
@@ -141,7 +140,7 @@ namespace HyperCodecs.Scripts
         /// <summary>Prints one benchmark's time per operation and its busiest methods.</summary>
         /// <param name="output">The report writer.</param>
         /// <param name="benchmark">The benchmark.</param>
-        private static void Report(TextWriter output, BenchmarkProfile benchmark)
+        private static void Report(TextWriter output, CpuAuditBenchmarkProfile benchmark)
         {
             output.WriteLine(string.Create(
                 CultureInfo.InvariantCulture,
@@ -155,7 +154,7 @@ namespace HyperCodecs.Scripts
         /// <summary>Prints the busiest methods of a list.</summary>
         /// <param name="output">The report writer.</param>
         /// <param name="methods">The methods, busiest first.</param>
-        private static void List(TextWriter output, List<MethodTime> methods)
+        private static void List(TextWriter output, List<CpuAuditMethodTime> methods)
         {
             var listed = 0;
             foreach (var method in methods)
@@ -181,7 +180,7 @@ namespace HyperCodecs.Scripts
         /// <param name="current">The runs being checked.</param>
         /// <param name="leeway">The leeway, in percent.</param>
         /// <returns>The number of timings that grew past the leeway in every pair.</returns>
-        private static int Compare(TextWriter output, List<List<BenchmarkProfile>> baseline, List<List<BenchmarkProfile>> current, double leeway)
+        private static int Compare(TextWriter output, List<List<CpuAuditBenchmarkProfile>> baseline, List<List<CpuAuditBenchmarkProfile>> current, double leeway)
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Compared with the baseline run by run ({leeway:0.#}% leeway, growth must show in every pair):"));
             var grew = 0;
@@ -217,9 +216,12 @@ namespace HyperCodecs.Scripts
         /// <param name="current">The runs being checked.</param>
         /// <param name="name">The benchmark.</param>
         /// <returns>The pairs where both runs measured the benchmark.</returns>
-        private static List<(BenchmarkProfile Before, BenchmarkProfile Now)> Pairs(List<List<BenchmarkProfile>> baseline, List<List<BenchmarkProfile>> current, string name)
+        private static List<(CpuAuditBenchmarkProfile Before, CpuAuditBenchmarkProfile Now)> Pairs(
+            List<List<CpuAuditBenchmarkProfile>> baseline,
+            List<List<CpuAuditBenchmarkProfile>> current,
+            string name)
         {
-            var pairs = new List<(BenchmarkProfile Before, BenchmarkProfile Now)>();
+            var pairs = new List<(CpuAuditBenchmarkProfile Before, CpuAuditBenchmarkProfile Now)>();
             for (var i = 0; i < Math.Min(baseline.Count, current.Count); i++)
             {
                 if (baseline[i].Find(b => b.Name == name) is { } before && current[i].Find(b => b.Name == name) is { } now)
@@ -241,7 +243,7 @@ namespace HyperCodecs.Scripts
         /// <param name="changes">The benchmark's own change in each pair, in percent.</param>
         /// <param name="leeway">The leeway, in percent.</param>
         /// <returns>The number of methods that grew.</returns>
-        private static int CompareMethods(TextWriter output, List<(BenchmarkProfile Before, BenchmarkProfile Now)> pairs, List<double> changes, double leeway)
+        private static int CompareMethods(TextWriter output, List<(CpuAuditBenchmarkProfile Before, CpuAuditBenchmarkProfile Now)> pairs, List<double> changes, double leeway)
         {
             var grew = 0;
             foreach (var method in pairs[0].Now.Methods)
@@ -283,7 +285,7 @@ namespace HyperCodecs.Scripts
         /// <param name="changes">The benchmark's own change in each pair, in percent.</param>
         /// <param name="leeway">The leeway, in percent.</param>
         /// <returns>Whether the baseline lacked it, and whether it grew out of proportion in every pair.</returns>
-        private static (bool IsNew, bool Grew) MethodGrowth(string name, List<(BenchmarkProfile Before, BenchmarkProfile Now)> pairs, List<double> changes, double leeway)
+        private static (bool IsNew, bool Grew) MethodGrowth(string name, List<(CpuAuditBenchmarkProfile Before, CpuAuditBenchmarkProfile Now)> pairs, List<double> changes, double leeway)
         {
             for (var i = 0; i < pairs.Count; i++)
             {
@@ -328,20 +330,26 @@ namespace HyperCodecs.Scripts
 
         /// <summary>Reads a trace's samples taken inside measured iterations.</summary>
         /// <param name="tracePath">The .nettrace file.</param>
-        /// <returns>The benchmark's profile, or <see langword="null"/> when the trace measured no benchmark.</returns>
-        private static BenchmarkProfile? Read(string tracePath)
+        /// <param name="profiles">The destination for the benchmarks measured in the trace.</param>
+        private static void Read(string tracePath, List<CpuAuditBenchmarkProfile> profiles)
         {
             var etlx = TraceLog.CreateFromEventPipeDataFile(tracePath);
             try
             {
                 using var log = new TraceLog(etlx);
-                var reader = new SampleReader();
+                CpuAuditSampleReader? reader = null;
                 foreach (var data in log.Events)
                 {
-                    reader.Read(data);
+                    if (data.ProviderName == CpuAuditSampleReader.EngineSource && data.EventName == "Benchmark/Start")
+                    {
+                        AddProfile(reader, profiles);
+                        reader = data.PayloadByName("benchmarkName") is string name ? new(name) : null;
+                    }
+
+                    reader?.Read(data);
                 }
 
-                return reader.Name is null || reader.Operations == 0 || reader.Samples == 0 ? null : Profile(reader);
+                AddProfile(reader, profiles);
             }
             finally
             {
@@ -349,19 +357,24 @@ namespace HyperCodecs.Scripts
             }
         }
 
-        /// <summary>Turns a benchmark's samples into time per operation, for the benchmark and each method.</summary>
-        /// <param name="reader">The benchmark's samples.</param>
-        /// <returns>The profile.</returns>
-        private static BenchmarkProfile Profile(SampleReader reader)
+        /// <summary>Records time per operation when the benchmark has measured calls and CPU samples.</summary>
+        /// <param name="reader">The benchmark's samples, or null outside any benchmark.</param>
+        /// <param name="profiles">The destination profiles.</param>
+        private static void AddProfile(CpuAuditSampleReader? reader, List<CpuAuditBenchmarkProfile> profiles)
         {
+            if (reader is not { Operations: > 0, Samples: > 0 })
+            {
+                return;
+            }
+
             var perOperation = reader.Nanoseconds / NanosecondsPerMicrosecond / reader.Operations;
-            return new(
-                reader.Name!,
+            profiles.Add(new(
+                reader.Name,
                 reader.Operations,
                 reader.Samples,
                 perOperation,
                 Times(reader.Inclusive, reader.Samples, perOperation),
-                Times(reader.Self, reader.Samples, perOperation));
+                Times(reader.Self, reader.Samples, perOperation)));
         }
 
         /// <summary>Turns sample counts into shares and time per operation, busiest first.</summary>
@@ -369,9 +382,9 @@ namespace HyperCodecs.Scripts
         /// <param name="samples">All the samples.</param>
         /// <param name="perOperation">The time per operation.</param>
         /// <returns>The methods.</returns>
-        private static List<MethodTime> Times(Dictionary<string, long> counts, long samples, double perOperation)
+        private static List<CpuAuditMethodTime> Times(Dictionary<string, long> counts, long samples, double perOperation)
         {
-            var methods = new List<MethodTime>(counts.Count);
+            var methods = new List<CpuAuditMethodTime>(counts.Count);
             foreach (var (name, count) in counts)
             {
                 var share = (double)count / samples;
@@ -381,153 +394,5 @@ namespace HyperCodecs.Scripts
             methods.Sort(static (a, b) => b.Share.CompareTo(a.Share));
             return methods;
         }
-
-        /// <summary>
-        /// Follows a trace in order: the benchmark's name, the measured iterations BenchmarkDotNet marks with its engine
-        /// events, and the CPU samples of the thread running the workload inside them.
-        /// </summary>
-        [DebuggerDisplay("SampleReader: {Name}, {Samples} samples")]
-        internal sealed class SampleReader
-        {
-            /// <summary>The engine's event source.</summary>
-            private const string EngineSource = "BenchmarkDotNet.EngineEventSource";
-
-            /// <summary>The sample profiler's provider.</summary>
-            private const string SampleProvider = "Microsoft-DotNETCore-SampleProfiler";
-
-            /// <summary>The frame BenchmarkDotNet runs the measured workload in.</summary>
-            private const string WorkloadMarker = "WorkloadAction";
-
-            /// <summary>The frames of the current sample inside the workload, innermost first.</summary>
-            private readonly List<string> _frames = [];
-
-            /// <summary>The frames already counted for the current sample, so recursion counts once.</summary>
-            private readonly HashSet<string> _seen = [];
-
-            /// <summary>When the current measured iteration started, or -1 outside one.</summary>
-            private double _started = -1;
-
-            /// <summary>Gets the benchmark's full name, or <see langword="null"/> before it starts.</summary>
-            internal string? Name { get; private set; }
-
-            /// <summary>Gets the operations the measured iterations ran.</summary>
-            internal long Operations { get; private set; }
-
-            /// <summary>Gets the time the measured iterations took, in nanoseconds.</summary>
-            internal double Nanoseconds { get; private set; }
-
-            /// <summary>Gets the workload samples taken in measured iterations.</summary>
-            internal long Samples { get; private set; }
-
-            /// <summary>Gets the samples each method was on the stack for.</summary>
-            internal Dictionary<string, long> Inclusive { get; } = [];
-
-            /// <summary>Gets the samples each method was the sampled frame for.</summary>
-            internal Dictionary<string, long> Self { get; } = [];
-
-            /// <summary>Reads one event.</summary>
-            /// <param name="data">The event.</param>
-            internal void Read(TraceEvent data)
-            {
-                if (data.ProviderName == EngineSource)
-                {
-                    ReadEngine(data);
-                    return;
-                }
-
-                if (_started >= 0 && data.ProviderName == SampleProvider)
-                {
-                    Record(data.CallStack());
-                }
-            }
-
-            /// <summary>Follows the engine's iteration events.</summary>
-            /// <param name="data">The engine event.</param>
-            private void ReadEngine(TraceEvent data)
-            {
-                switch (data.EventName)
-                {
-                    case "Benchmark/Start":
-                    {
-                        Name = data.PayloadByName("benchmarkName") as string;
-                        break;
-                    }
-
-                    case "WorkloadActual/Start":
-                    {
-                        _started = data.TimeStampRelativeMSec;
-                        Operations += Convert.ToInt64(data.PayloadByName("totalOperations"), CultureInfo.InvariantCulture);
-                        break;
-                    }
-
-                    case "WorkloadActual/Stop" when _started >= 0:
-                    {
-                        Nanoseconds += (data.TimeStampRelativeMSec - _started) * NanosecondsPerMicrosecond * NanosecondsPerMicrosecond;
-                        _started = -1;
-                        break;
-                    }
-                }
-            }
-
-            /// <summary>
-            /// Counts a sample of the workload thread: once for each method between the sampled frame and the workload
-            /// loop, so the harness above it and recursion are left out, and once as self time for the sampled frame.
-            /// </summary>
-            /// <param name="stack">The call stack, innermost first.</param>
-            private void Record(TraceCallStack? stack)
-            {
-                _frames.Clear();
-                var inWorkload = false;
-                for (var frame = stack; frame is not null; frame = frame.Caller)
-                {
-                    var name = frame.CodeAddress.FullMethodName is { Length: > 0 } method ? method : $"{frame.CodeAddress.ModuleName}!?";
-                    if (name.Contains(WorkloadMarker, StringComparison.Ordinal))
-                    {
-                        inWorkload = true;
-                        break;
-                    }
-
-                    _frames.Add(name);
-                }
-
-                if (!inWorkload)
-                {
-                    return;
-                }
-
-                Samples++;
-
-                if (_frames.Count > 0)
-                {
-                    Self[_frames[0]] = Self.GetValueOrDefault(_frames[0]) + 1;
-                }
-
-                _seen.Clear();
-                foreach (var name in _frames)
-                {
-                    if (_seen.Add(name))
-                    {
-                        Inclusive[name] = Inclusive.GetValueOrDefault(name) + 1;
-                    }
-                }
-            }
-        }
-
-        /// <summary>What one benchmark spends per measured operation.</summary>
-        /// <param name="Name">The benchmark's full name.</param>
-        /// <param name="Operations">The operations the measured iterations ran.</param>
-        /// <param name="Samples">The CPU samples taken in them.</param>
-        /// <param name="MicrosecondsPerOperation">The measured time per operation.</param>
-        /// <param name="Methods">Each method's share of the samples with its callees, busiest first.</param>
-        /// <param name="Self">Each method's share of the samples in its own code, busiest first.</param>
-        [DebuggerDisplay("{Name}: {MicrosecondsPerOperation} us/op")]
-        internal sealed record BenchmarkProfile(string Name, long Operations, long Samples, double MicrosecondsPerOperation, List<MethodTime> Methods, List<MethodTime> Self);
-
-        /// <summary>The time a method and its callees take per operation.</summary>
-        /// <param name="Name">The method.</param>
-        /// <param name="Share">Its share of the samples, in percent.</param>
-        /// <param name="MicrosecondsPerOperation">Its time per operation.</param>
-        [DebuggerDisplay("{Name}: {Share}%")]
-        internal sealed record MethodTime(string Name, double Share, double MicrosecondsPerOperation);
     }
 }

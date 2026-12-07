@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Diagnostics;
 
@@ -20,10 +20,10 @@ public sealed class VideoScaler
     private readonly byte[] _luma;
 
     /// <summary>The scaled Cb plane.</summary>
-    private readonly byte[] _blue;
+    private byte[] _blue;
 
     /// <summary>The scaled Cr plane.</summary>
-    private readonly byte[] _red;
+    private byte[] _red;
 
     /// <summary>Resizes the luma plane of pictures of the current source size, or <see langword="null"/> before the first picture.</summary>
     private PlaneResampler? _lumaResampler;
@@ -36,6 +36,12 @@ public sealed class VideoScaler
 
     /// <summary>The height of the pictures the resamplers were made for.</summary>
     private int _sourceHeight;
+
+    /// <summary>The source horizontal chroma shift used by the current resamplers.</summary>
+    private int _horizontalShift;
+
+    /// <summary>The source vertical chroma shift used by the current resamplers.</summary>
+    private int _verticalShift;
 
     /// <summary>Initializes a new instance of the <see cref="VideoScaler"/> class.</summary>
     /// <param name="width">The width of the converted pictures in pixels, at least 2.</param>
@@ -81,26 +87,53 @@ public sealed class VideoScaler
             return;
         }
 
-        Prepare(frame.Width, frame.Height);
-        _lumaResampler!.Resample(frame.Y, _luma);
-        _colourResampler!.Resample(frame.U, _blue);
-        _colourResampler.Resample(frame.V, _red);
-        YuvConverter.ToBgra(new YuvPlanes(_luma, _blue, _red, Width, Height), matrix, bgra);
+        Prepare(frame);
+        Resample(frame);
+        YuvConverter.ToBgra(new YuvPlanes(_luma, _blue, _red, Width, Height, _horizontalShift, _verticalShift), matrix, bgra);
+    }
+
+    /// <summary>Resizes the native planes into the reusable preview buffers.</summary>
+    /// <param name="frame">The source picture.</param>
+    private void Resample(VideoFrame frame)
+    {
+        if (frame.BitsPerSample <= VideoFrame.ByteSampleBits)
+        {
+            _lumaResampler!.Resample(frame.Y, _luma);
+            _colourResampler!.Resample(frame.U, _blue);
+            _colourResampler.Resample(frame.V, _red);
+            return;
+        }
+
+        var shift = frame.BitsPerSample - VideoFrame.ByteSampleBits;
+        _lumaResampler!.ResampleWide(frame.Y16, _luma, shift);
+        _colourResampler!.ResampleWide(frame.U16, _blue, shift);
+        _colourResampler.ResampleWide(frame.V16, _red, shift);
     }
 
     /// <summary>Makes the resamplers for a source size, unless they exist already.</summary>
-    /// <param name="sourceWidth">The width of the pictures.</param>
-    /// <param name="sourceHeight">The height of the pictures.</param>
-    private void Prepare(int sourceWidth, int sourceHeight)
+    /// <param name="frame">The source picture with its luma and chroma layout.</param>
+    private void Prepare(VideoFrame frame)
     {
-        if (_lumaResampler is not null && sourceWidth == _sourceWidth && sourceHeight == _sourceHeight)
+        if (_lumaResampler is not null && frame.Width == _sourceWidth && frame.Height == _sourceHeight
+            && frame.HorizontalChromaShift == _horizontalShift && frame.VerticalChromaShift == _verticalShift)
         {
             return;
         }
 
-        _sourceWidth = sourceWidth;
-        _sourceHeight = sourceHeight;
-        _lumaResampler = new(sourceWidth, sourceHeight, Width, Height);
-        _colourResampler = new((sourceWidth + 1) >> 1, (sourceHeight + 1) >> 1, ColourWidth, ColourHeight);
+        _sourceWidth = frame.Width;
+        _sourceHeight = frame.Height;
+        _horizontalShift = frame.HorizontalChromaShift;
+        _verticalShift = frame.VerticalChromaShift;
+        var chromaWidth = ((Width - 1) >> _horizontalShift) + 1;
+        var chromaHeight = ((Height - 1) >> _verticalShift) + 1;
+        var chromaLength = chromaWidth * chromaHeight;
+        if (_blue.Length < chromaLength)
+        {
+            _blue = new byte[chromaLength];
+            _red = new byte[chromaLength];
+        }
+
+        _lumaResampler = new(_sourceWidth, _sourceHeight, Width, Height);
+        _colourResampler = new(frame.ChromaWidth, frame.ChromaHeight, chromaWidth, chromaHeight);
     }
 }

@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
 using System.Diagnostics;
@@ -124,10 +124,29 @@ public ref struct LsbBitReader
         return ((ulong)Read(count - MostBits) << MostBits) | low;
     }
 
+    /// <summary>Skips any partial byte and returns consecutive bytes without copying.</summary>
+    /// <param name="count">The number of bytes to read.</param>
+    /// <returns>The requested bytes.</returns>
+    /// <exception cref="InvalidDataException">The byte range exceeds the input.</exception>
+    internal ReadOnlySpan<byte> ReadAligned(int count)
+    {
+        var start = (BitPosition + ByteBits - 1) >> ByteShift;
+        if (start > _data.Length - count)
+        {
+            throw new InvalidDataException("Truncated byte-aligned bit data.");
+        }
+
+        _next = (int)start + count;
+        _count = 0;
+        _window = 0;
+        _virtual = 0;
+        return _data.Slice((int)start, count);
+    }
+
     /// <summary>Tops the window up with whole bytes.</summary>
     private void Refill()
     {
-        if (_next + LoadBytes <= _data.Length)
+        if (_data.Length - _next >= LoadBytes)
         {
             // One unaligned read supplies the next 64 bits; they are placed above the bits already held, and the bits beyond the
             // counted ones repeat what the next refill loads, so overlapping them with OR changes nothing.

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Sound and video containers and codecs written in managed C#: no native library is loaded. Everything reads and writes spans and is safe to trim and compile ahead of time.</Description>
+    <Description>Managed C# codecs for audio and video decoding, image reading and writing, and selected video encoders. No native library is loaded. Safe to trim and compile ahead of time.</Description>
     <RootNamespace>HyperCodecs</RootNamespace>
   </PropertyGroup>
 
@@ -9,7 +9,7 @@
     <IsPackable>true</IsPackable>
     <PackageId>HyperCodecs</PackageId>
     <Title>HyperCodecs</Title>
-    <PackageTags>audio;video;codec;aac;flac;mp3;opus;vorbis;h264;h265;hevc;mp4;matroska;ogg;aot</PackageTags>
+    <PackageTags>audio;video;image;codec;aac;flac;mp3;opus;vorbis;h264;h265;hevc;mp4;matroska;ogg;png;jpeg;svg;tiff;aot</PackageTags>
     <!-- The PDB is embedded in the assembly (DebugType embedded), so there is no separate symbol package. -->
     <IncludeSymbols>false</IncludeSymbols>
     <EnablePackageValidation>true</EnablePackageValidation>
@@ -29,7 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)../../docs/hypercodecs/PACKAGE-README.md" Pack="true" PackagePath="README.md" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="README.md" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

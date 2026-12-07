@@ -1,8 +1,9 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using HyperCodecs.Containers;
 
 namespace HyperCodecs.Tests;
 
@@ -212,6 +213,89 @@ public sealed class WaveContainerTests
         await Assert.That(stream.Position).IsEqualTo(0);
     }
 
+    /// <summary>Returns only complete frames if the audio is truncated after the file has been opened.</summary>
+    /// <param name="frames">The frames left after truncating the stream.</param>
+    /// <returns>The pending assertions.</returns>
+    [Test]
+    [Arguments(0)]
+    [Arguments(1)]
+    public async Task ReadPacket_StreamShrinks_ReturnsOnlyWholeFrames(int frames)
+    {
+        var file = WaveFile.Build(Whole, 1, Rate, Sixteen, [0x41, 0x08, 0xBF, 0xF8]);
+        await using var stream = new MemoryStream(file);
+        using var wave = WaveContainer.TryOpen(stream)!;
+        stream.SetLength(stream.Position + (frames * sizeof(short)));
+        var packet = new MediaPacket();
+        await Assert.That(wave.ReadPacket(packet)).IsEqualTo(frames > 0);
+        if (frames > 0)
+        {
+            await Assert.That(packet.Length).IsEqualTo(frames * sizeof(short));
+        }
+
+        await Assert.That(wave.ReadPacket(packet)).IsFalse();
+    }
+
+    /// <summary>Rejects malformed or unsupported wave format fields before allocating packet storage.</summary>
+    /// <param name="format">The format code.</param>
+    /// <param name="channels">The interleaved channels.</param>
+    /// <param name="rate">The sample rate.</param>
+    /// <param name="bits">The storage bits per sample.</param>
+    /// <returns>The pending assertions.</returns>
+    [Test]
+    [Arguments(0, 1, Rate, Eight)]
+    [Arguments(Whole, 0, Rate, Eight)]
+    [Arguments(Whole, 1, 0, Eight)]
+    [Arguments(Whole, 1, Rate, 7)]
+    [Arguments(Whole, 1, Rate, 0)]
+    [Arguments(Whole, ushort.MaxValue, Rate, Sixteen)]
+    [Arguments(0xFFFE, 1, Rate, Sixteen)]
+    public async Task Open_InvalidFormat_ReturnsNull(int format, int channels, int rate, int bits)
+    {
+        await using var stream = new MemoryStream(WaveFile.Build(format, channels, rate, bits, [0]));
+        using var wave = WaveContainer.TryOpen(stream);
+        await Assert.That(wave).IsNull();
+    }
+
+    /// <summary>Rejects incomplete format and data chunks even when the form signature is valid.</summary>
+    /// <param name="prefix">The number of bytes available from a valid file.</param>
+    /// <param name="remaining">The missing bytes still reported by the stream.</param>
+    /// <returns>The pending assertions.</returns>
+    [Test]
+    [Arguments(12, 0)]
+    [Arguments(15, 8)]
+    [Arguments(24, 16)]
+    public async Task Open_TruncatedForm_ReturnsNull(int prefix, int remaining)
+    {
+        var file = WaveFile.Build(Whole, 1, Rate, Eight, [0]);
+        await using var stream = new DeclaredLengthStream(file[..prefix], prefix + remaining);
+        using var wave = WaveContainer.TryOpen(stream);
+        await Assert.That(wave).IsNull();
+    }
+
+    /// <summary>Rejects a data duration outside the API's time range without reading the audio.</summary>
+    /// <returns>The pending assertions.</returns>
+    [Test]
+    public async Task Open_DurationWouldOverflow_ReturnsNull()
+    {
+        var file = WaveFile.Build(Whole, 1, 1, Eight, [0], uint.MaxValue);
+        await using var stream = new DeclaredLengthStream(file, long.MaxValue);
+        using var wave = WaveContainer.TryOpen(stream);
+        await Assert.That(wave).IsNull();
+    }
+
+    /// <summary>Requires a format chunk before the sample data.</summary>
+    /// <returns>The pending assertion.</returns>
+    [Test]
+    public async Task Open_DataBeforeFormat_ReturnsNull()
+    {
+        const int FirstChunk = 12;
+        var file = WaveFile.Build(Whole, 1, Rate, Eight, [0]);
+        "data"u8.CopyTo(file.AsSpan(FirstChunk));
+        await using var stream = new MemoryStream(file);
+        using var wave = WaveContainer.TryOpen(stream);
+        await Assert.That(wave).IsNull();
+    }
+
     /// <summary>Decodes a whole file.</summary>
     /// <param name="file">The WAVE file.</param>
     /// <returns>All the samples.</returns>
@@ -228,5 +312,14 @@ public sealed class WaveContainerTests
         }
 
         return output.Samples.ToArray();
+    }
+
+    /// <summary>A stream whose declared length can differ from the stored bytes.</summary>
+    /// <param name="file">The available bytes.</param>
+    /// <param name="length">The length the stream reports to the parser.</param>
+    private sealed class DeclaredLengthStream(byte[] file, long length) : MemoryStream(file)
+    {
+        /// <inheritdoc />
+        public override long Length => length;
     }
 }

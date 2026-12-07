@@ -1,6 +1,6 @@
 // Copyright (c) Glenn Watson and Contributors. All rights reserved.
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
-// See the LICENSE file in the project root for full license information.
+// See LICENSE.md in the project root for full license information.
 
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -52,9 +52,10 @@ internal static class YuvKernel256
 
     /// <summary>Reads eight colour samples as 32 bit numbers.</summary>
     /// <param name="plane">The first sample of the colour plane.</param>
-    /// <param name="at">The index of the first sample to read.</param>
+    /// <param name="firstSampleIndex">The index of the first sample to read.</param>
     /// <returns>The samples, one in each lane.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector256<int> Colour(ref readonly byte plane, int at) =>
-        Vector256.WidenLower(Vector256.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(in Unsafe.Add(ref Unsafe.AsRef(in plane), at))).AsByte().ToVector256Unsafe())).AsInt32();
+    private static Vector256<int> Colour(ref readonly byte plane, int firstSampleIndex) =>
+        Vector256.WidenLower(Vector256.WidenLower(
+            Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(in Unsafe.Add(ref Unsafe.AsRef(in plane), firstSampleIndex))).AsByte().ToVector256Unsafe())).AsInt32();
 }

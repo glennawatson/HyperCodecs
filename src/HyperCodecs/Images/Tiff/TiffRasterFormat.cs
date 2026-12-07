@@ -1,0 +1,21 @@
+// Copyright (c) Glenn Watson and Contributors. All rights reserved.
+// Glenn Watson and Contributors licenses this file to you under the MIT license.
+// See LICENSE.md in the project root for full license information.
+
+namespace HyperCodecs.Images.Tiff;
+
+/// <summary>The packed output layout selected from a TIFF page's colour model and alpha declaration.</summary>
+public enum TiffRasterFormat
+{
+    /// <summary>Byte-aligned one-bit rows, most significant bit first, with one meaning white.</summary>
+    Bilevel1 = 0,
+
+    /// <summary>One byte per pixel, with zero meaning black.</summary>
+    Gray8 = 1,
+
+    /// <summary>Three consecutive red, green, and blue bytes per pixel.</summary>
+    Rgb24 = 2,
+
+    /// <summary>Four consecutive blue, green, red, and straight-alpha bytes per pixel.</summary>
+    Bgra32 = 3,
+}
