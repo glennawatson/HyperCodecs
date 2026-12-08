@@ -42,7 +42,7 @@ public class HyperCodecsSunRasterEncoderBenchmarks
     public void Setup()
     {
         _size = new(Width, Width / AspectRatio);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         var rowBytes = SunRasterHeader.GetRowBytes(_size.Width, SunRasterHeader.TrueColorDepth);
         _ = _output.GetSpan(SunRasterHeader.HeaderBytes + (rowBytes * _size.Height));
     }

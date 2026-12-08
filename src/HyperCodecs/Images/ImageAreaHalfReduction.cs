@@ -90,7 +90,7 @@ internal static class ImageAreaHalfReduction
 
             default:
             {
-                ImageAreaEncodedColor.ReduceRgbaPairs(top, bottom, output);
+                ImageAreaEncodedColor.ReduceRedGreenBlueAlphaPairs(top, bottom, output);
                 break;
             }
         }
@@ -103,9 +103,9 @@ internal static class ImageAreaHalfReduction
     /// <param name="filter">The sample arithmetic.</param>
     private static void ReduceEdge(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> output, ImageAreaFilter filter)
     {
-        if (filter == ImageAreaFilter.ByteRgba)
+        if (filter == ImageAreaFilter.ByteRedGreenBlueAlpha)
         {
-            ImageAreaEncodedColor.ReduceRgbaEdge(top, bottom, output);
+            ImageAreaEncodedColor.ReduceRedGreenBlueAlphaEdge(top, bottom, output);
             return;
         }
 

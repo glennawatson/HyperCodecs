@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Mp3;
 
@@ -42,10 +43,20 @@ internal sealed class Mp3Synthesis
     /// <param name="output">Receives the samples.</param>
     /// <param name="offset">The index of the first sample in the output.</param>
     /// <param name="stride">The distance between the samples of this channel in the output, which is the number of channels.</param>
-    internal void Run(ReadOnlySpan<float> slots, Span<float> output, int offset, int stride)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void Run(ReadOnlySpan<float> slots, Span<float> output, int offset, int stride) =>
+        Run(slots, Mp3Tables.SubbandSamples, output, offset, stride);
+
+    /// <summary>Turns any number of time steps of subband samples into sound.</summary>
+    /// <param name="slots">The subband samples: 32 for each time step.</param>
+    /// <param name="steps">The number of time steps.</param>
+    /// <param name="output">Receives 32 samples for each step.</param>
+    /// <param name="offset">The index of the first sample in the output.</param>
+    /// <param name="stride">The distance between the samples of this channel in the output, which is the number of channels.</param>
+    internal void Run(ReadOnlySpan<float> slots, int steps, Span<float> output, int offset, int stride)
     {
         Span<float> samples = stackalloc float[StepSamples];
-        for (var step = 0; step < Mp3Tables.SubbandSamples; step++)
+        for (var step = 0; step < steps; step++)
         {
             Push(slots.Slice(step * Mp3Tables.Subbands, Mp3Tables.Subbands));
             Window(samples);

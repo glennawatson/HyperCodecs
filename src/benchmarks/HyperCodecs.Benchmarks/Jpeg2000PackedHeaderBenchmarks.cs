@@ -31,10 +31,10 @@ public class Jpeg2000PackedHeaderBenchmarks
     /// <summary>Decodes headers carried in numbered PPM segments.</summary>
     /// <returns>The native planar image layout.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo DecodeMainPacking() => Jpeg2000Decoder.DecodePlanar(_main, _samples, CancellationToken.None);
+    public Jpeg2000PlanarInformation DecodeMainPacking() => Jpeg2000Decoder.DecodePlanar(_main, _samples, CancellationToken.None);
 
     /// <summary>Decodes headers carried in PPT segments that also cover later tile-parts.</summary>
     /// <returns>The native planar image layout.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo DecodeTilePacking() => Jpeg2000Decoder.DecodePlanar(_tile, _samples, CancellationToken.None);
+    public Jpeg2000PlanarInformation DecodeTilePacking() => Jpeg2000Decoder.DecodePlanar(_tile, _samples, CancellationToken.None);
 }

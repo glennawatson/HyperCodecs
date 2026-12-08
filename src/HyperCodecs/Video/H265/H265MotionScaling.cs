@@ -11,16 +11,16 @@ internal static class H265MotionScaling
     private const int ReciprocalBase = 16_384;
 
     /// <summary>The smallest distance after clipping.</summary>
-    private const int DistanceMin = -128;
+    private const int DistanceMinimum = -128;
 
     /// <summary>The largest distance after clipping.</summary>
-    private const int DistanceMax = 127;
+    private const int DistanceMaximum = 127;
 
     /// <summary>The smallest scale factor.</summary>
-    private const int FactorMin = -4_096;
+    private const int FactorMinimum = -4_096;
 
     /// <summary>The largest scale factor.</summary>
-    private const int FactorMax = 4_095;
+    private const int FactorMaximum = 4_095;
 
     /// <summary>The rounding term of the scale factor.</summary>
     private const int FactorRound = 32;
@@ -41,15 +41,15 @@ internal static class H265MotionScaling
     /// <returns>The scaled vector, or the vector itself when the distance it spans is zero.</returns>
     internal static MotionVector Scale(MotionVector vector, int distanceOfVector, int distanceWanted)
     {
-        var td = Math.Clamp(distanceOfVector, DistanceMin, DistanceMax);
-        if (td == 0)
+        var vectorDistance = Math.Clamp(distanceOfVector, DistanceMinimum, DistanceMaximum);
+        if (vectorDistance == 0)
         {
             return vector;
         }
 
-        var tb = Math.Clamp(distanceWanted, DistanceMin, DistanceMax);
-        var tx = (ReciprocalBase + (Math.Abs(td) >> 1)) / td;
-        var factor = Math.Clamp(((tb * tx) + FactorRound) >> FactorShift, FactorMin, FactorMax);
+        var wantedDistance = Math.Clamp(distanceWanted, DistanceMinimum, DistanceMaximum);
+        var reciprocal = (ReciprocalBase + (Math.Abs(vectorDistance) >> 1)) / vectorDistance;
+        var factor = Math.Clamp(((wantedDistance * reciprocal) + FactorRound) >> FactorShift, FactorMinimum, FactorMaximum);
         return new(ScaleComponent(vector.X, factor), ScaleComponent(vector.Y, factor));
     }
 

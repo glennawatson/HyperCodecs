@@ -1,0 +1,8 @@
+<Project>
+  <!-- The Apple SDK lists no devices for macOS or Mac Catalyst; the tests run on this Mac. -->
+  <Target Name="ComputeAvailableDevices" Returns="@(Devices)">
+    <ItemGroup>
+      <Devices Include="local" Description="This Mac" Type="Device" Status="Online" />
+    </ItemGroup>
+  </Target>
+</Project>

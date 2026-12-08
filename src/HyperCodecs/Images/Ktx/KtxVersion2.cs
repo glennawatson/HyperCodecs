@@ -19,7 +19,7 @@ internal static class KtxVersion2
     private const int HeaderLength = 80;
 
     /// <summary>The byte offset of the vk format field.</summary>
-    private const int VkFormatOffset = 12;
+    private const int VulkanFormatOffset = 12;
 
     /// <summary>The byte offset of the type size field.</summary>
     private const int TypeSizeOffset = 16;
@@ -86,7 +86,7 @@ internal static class KtxVersion2
     internal static KtxLayout Read(ReadOnlySpan<byte> source, KtxSubimage image, CancellationToken token)
     {
         var header = KtxBounds.Slice(source, 0, HeaderLength);
-        var format = KtxVkFormats.Resolve(BinaryPrimitives.ReadUInt32LittleEndian(header[VkFormatOffset..]));
+        var format = KtxVulkanFormats.Resolve(BinaryPrimitives.ReadUInt32LittleEndian(header[VulkanFormatOffset..]));
         var scheme = ReadScheme(header);
         var shape = ReadShape(header, format);
         var descriptorOffset = HeaderLength + (shape.Levels * LevelEntryLength);
@@ -99,7 +99,7 @@ internal static class KtxVersion2
         var levelsOffset = KtxBounds.Add(metadataOffset, metadata.Length);
         var payload = ReadLevels(source, levelsOffset, shape, format, scheme, new(image.Level, imageIndex), token);
         var size = shape.SizeAt(image.Level);
-        return new(shape.Info(Version), size, format, transform, format.RowStride(size.Width, false), payload, false);
+        return new(shape.Information(Version), size, format, transform, format.RowStride(size.Width, false), payload, false);
     }
 
     /// <summary>Writes one KTX 2 sRGB image.</summary>
@@ -179,7 +179,7 @@ internal static class KtxVersion2
     /// <param name="expandedLength">The byte count after inflation.</param>
     private static void WritePrefix(Span<byte> prefix, ImageSize size, bool bc7, KtxSupercompression scheme, uint storedLength, uint expandedLength)
     {
-        var format = bc7 ? KtxVkFormats.Bc7Srgb : KtxVkFormats.Rgba8Srgb;
+        var format = bc7 ? KtxVulkanFormats.Bc7Srgb : KtxVulkanFormats.RedGreenBlueAlpha8Srgb;
         var descriptorLength = GetDescriptorLength(bc7);
         var metadataOffset = OutputDescriptorOffset + descriptorLength;
         prefix.Clear();
@@ -206,7 +206,7 @@ internal static class KtxVersion2
     /// <summary>Gets the descriptor length for the selected texel layout.</summary>
     /// <param name="bc7">Whether the data is block-compressed.</param>
     /// <returns>The complete descriptor size.</returns>
-    private static int GetDescriptorLength(bool bc7) => bc7 ? KtxDataFormat.Bc7DescriptorLength : KtxDataFormat.RgbaDescriptorLength;
+    private static int GetDescriptorLength(bool bc7) => bc7 ? KtxDataFormat.Bc7DescriptorLength : KtxDataFormat.RedGreenBlueAlphaDescriptorLength;
 
     /// <summary>Reads the storage scheme and checks its global data requirements.</summary>
     /// <param name="header">The complete KTX 2 header.</param>
@@ -292,16 +292,16 @@ internal static class KtxVersion2
         return KtxBounds.Slice(source, expectedOffset, length);
     }
 
-    /// <summary>Validates the physical mip order and locates the requested image.</summary>
+    /// <summary>Validates the physical mipmap order and locates the requested image.</summary>
     /// <param name="source">The file bytes.</param>
     /// <param name="offset">The offset before the first level's alignment padding.</param>
     /// <param name="shape">The texture shape.</param>
     /// <param name="format">The texel format.</param>
     /// <param name="scheme">The storage scheme.</param>
-    /// <param name="selection">The requested mip level and subimage.</param>
+    /// <param name="selection">The requested mipmap level and subimage.</param>
     /// <param name="token">Cancels parsing.</param>
     /// <returns>The selected image location.</returns>
-    /// <exception cref="InvalidDataException">The mip payload does not match the file length.</exception>
+    /// <exception cref="InvalidDataException">The mipmap payload does not match the file length.</exception>
     private static KtxPayload ReadLevels(
         ReadOnlySpan<byte> source,
         int offset,
@@ -311,7 +311,7 @@ internal static class KtxVersion2
         KtxLevelSelection selection,
         CancellationToken token)
     {
-        var alignment = scheme == KtxSupercompression.None ? format.MipAlignment : 1;
+        var alignment = scheme == KtxSupercompression.None ? format.MipmapAlignment : 1;
         var result = default(KtxPayload);
         for (var level = shape.Levels - 1; level >= 0; level--)
         {
@@ -349,7 +349,7 @@ internal static class KtxVersion2
     /// <param name="expandedLength">The exact texel storage size when inflated.</param>
     /// <param name="scheme">The storage scheme.</param>
     /// <returns>The stored length of this level.</returns>
-    /// <exception cref="InvalidDataException">The mip offset or lengths do not match the texture layout.</exception>
+    /// <exception cref="InvalidDataException">The mipmap offset or lengths do not match the texture layout.</exception>
     private static int ReadEntry(ReadOnlySpan<byte> entry, int offset, int expandedLength, KtxSupercompression scheme)
     {
         var length = KtxBounds.Index(BinaryPrimitives.ReadUInt64LittleEndian(entry[sizeof(ulong)..]));
@@ -370,7 +370,7 @@ internal static class KtxVersion2
     /// <param name="descriptorLength">The length of the descriptor section.</param>
     private static void WriteHeader(Span<byte> header, ImageSize size, uint format, int descriptorLength)
     {
-        BinaryPrimitives.WriteUInt32LittleEndian(header[VkFormatOffset..], format);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[VulkanFormatOffset..], format);
         BinaryPrimitives.WriteUInt32LittleEndian(header[TypeSizeOffset..], 1);
         BinaryPrimitives.WriteUInt32LittleEndian(header[WidthOffset..], (uint)size.Width);
         BinaryPrimitives.WriteUInt32LittleEndian(header[HeightOffset..], (uint)size.Height);

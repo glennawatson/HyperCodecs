@@ -72,7 +72,7 @@ internal static class JpegXrHeader
     /// <returns>A bit reader over the header and subsequent packets.</returns>
     /// <exception cref="InvalidDataException">The codestream does not have a complete image signature.</exception>
     /// <exception cref="NotSupportedException">The codestream version is not supported.</exception>
-    internal static MsbBitReader Open(ReadOnlySpan<byte> source)
+    internal static MostSignificantBitReader Open(ReadOnlySpan<byte> source)
     {
         if (!Matches(source) || source.Length <= SignatureBytes)
         {
@@ -90,7 +90,7 @@ internal static class JpegXrHeader
     /// <summary>Reads dimensions and flags common to all versions of the supported codestream header.</summary>
     /// <param name="reader">The bits after the codestream signature and version byte.</param>
     /// <returns>The stored dimensions and coding flags.</returns>
-    internal static JpegXrImageHeader Read(ref MsbBitReader reader)
+    internal static JpegXrImageHeader Read(ref MostSignificantBitReader reader)
     {
         var flags = reader.Read(ShortDimensionBits);
         var format = reader.Read(HeaderFlagBits);
@@ -110,8 +110,8 @@ internal static class JpegXrHeader
     {
         const uint byteDepth = 1;
         const uint gray = 0;
-        const uint rgb = 7;
-        if (header.Depth != byteDepth || header.Colour is not (gray or rgb)
+        const uint redGreenBlue = 7;
+        if (header.Depth != byteDepth || header.Colour is not (gray or redGreenBlue)
             || (header.Flags & (OverlapMask | AlphaFlag)) != 0)
         {
             throw new NotSupportedException("JPEG XR decoding supports opaque 8-bit grayscale and RGB without overlap filtering.");
@@ -133,7 +133,7 @@ internal static class JpegXrHeader
     /// <param name="header">The dimensions and optional tiling and window flags.</param>
     /// <returns>The macroblock grid and crop offset.</returns>
     /// <exception cref="NotSupportedException">The image is split across several tiles.</exception>
-    internal static JpegXrWindow ReadWindow(ref MsbBitReader reader, JpegXrImageHeader header)
+    internal static JpegXrWindow ReadWindow(ref MostSignificantBitReader reader, JpegXrImageHeader header)
     {
         const int tileCountBits = 24;
         const int marginBits = 6;
@@ -159,7 +159,7 @@ internal static class JpegXrHeader
     /// <param name="bits">The width selected by the compact header flag.</param>
     /// <returns>The positive stored dimension in pixels.</returns>
     /// <exception cref="InvalidDataException">The field is truncated or the dimension is too large.</exception>
-    private static int ReadDimension(ref MsbBitReader reader, int bits)
+    private static int ReadDimension(ref MostSignificantBitReader reader, int bits)
     {
         var minusOne = reader.Read(bits);
         if (reader.IsOverrun || minusOne >= int.MaxValue)

@@ -24,13 +24,13 @@ internal sealed class AdtsContainer : MediaContainer
     private const int FrameSamples = 1024;
 
     /// <summary>The most frames listed, which keeps a damaged file from using all the memory.</summary>
-    private const int MaxFrames = 20_000_000;
+    private const int MaximumFrames = 20_000_000;
 
     /// <summary>The frames a file must hold in a row from its start to count as ADTS.</summary>
     private const int MinimumRun = 3;
 
     /// <summary>The bits of the part of an audio specific config after the object type, sample rate index and channels.</summary>
-    private const int ConfigTailBits = 3;
+    private const int ConfigurationTailBits = 3;
 
     /// <summary>The bits of a sample rate index in the audio specific config.</summary>
     private const int RateBits = 4;
@@ -117,7 +117,7 @@ internal sealed class AdtsContainer : MediaContainer
         var window = new FileWindow(stream);
         var offsets = new List<long>();
         var rates = AacBands.SampleRates;
-        if (!ListFrames(window, SkipTag(window, start), offsets)
+        if (!ListFrames(window, SkipTag(window, start), offsets, MaximumFrames)
             || offsets.Count < MinimumRun
             || !AdtsHeader.TryRead(window.Get(offsets[0], AdtsHeader.BaseSize), out var header)
             || header.RateIndex >= rates.Length
@@ -133,30 +133,50 @@ internal sealed class AdtsContainer : MediaContainer
         return new(stream, window, offsets, track);
     }
 
-    /// <inheritdoc/>
-    protected override void Dispose(bool disposing)
-    {
-        if (!disposing)
-        {
-            return;
-        }
-
-        _window.Release();
-        _stream.Dispose();
-    }
-
-    /// <summary>Builds the decoder's configuration: no samples to skip, then the two byte audio specific config.</summary>
+    /// <summary>Builds the decoder's configuration from an ADTS header: no samples to skip, then the two byte audio specific config.</summary>
     /// <param name="header">The first frame's header.</param>
     /// <returns>The configuration.</returns>
-    private static byte[] BuildConfiguration(AdtsHeader header)
+    internal static byte[] BuildConfiguration(AdtsHeader header)
     {
-        var bits = (header.ObjectType << (RateBits + ChannelBits + ConfigTailBits))
-            | (header.RateIndex << (ChannelBits + ConfigTailBits))
-            | (header.Channels << ConfigTailBits);
+        var bits = (header.ObjectType << (RateBits + ChannelBits + ConfigurationTailBits))
+            | (header.RateIndex << (ChannelBits + ConfigurationTailBits))
+            | (header.Channels << ConfigurationTailBits);
         var configuration = new byte[sizeof(int) + sizeof(ushort)];
         configuration[sizeof(int)] = (byte)(bits >> ByteBits);
         configuration[sizeof(int) + 1] = (byte)bits;
         return configuration;
+    }
+
+    /// <summary>Lists the frames from an offset.</summary>
+    /// <param name="window">The file.</param>
+    /// <param name="first">The offset of the first frame.</param>
+    /// <param name="offsets">Receives the offset of each frame.</param>
+    /// <param name="maximum">The most frames to list.</param>
+    /// <returns><see langword="true"/> when the file starts with a frame.</returns>
+    internal static bool ListFrames(FileWindow window, long first, List<long> offsets, int maximum)
+    {
+        var position = first;
+        AdtsHeader? firstHeader = null;
+        while (offsets.Count < maximum && AdtsHeader.TryRead(window.Get(position, AdtsHeader.BaseSize), out var header))
+        {
+            firstHeader ??= header;
+            if (header.RateIndex != firstHeader.Value.RateIndex || header.Channels != firstHeader.Value.Channels || position + header.FrameLength > window.Length)
+            {
+                break;
+            }
+
+            offsets.Add(position);
+            position += header.FrameLength;
+        }
+
+        return offsets.Count > 0;
+    }
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        _window.Release();
+        _stream.Dispose();
     }
 
     /// <summary>Skips an ID3 tag at the start of the file.</summary>
@@ -178,29 +198,5 @@ internal sealed class AdtsContainer : MediaContainer
         }
 
         return start + Id3Header + size;
-    }
-
-    /// <summary>Lists the frames from an offset.</summary>
-    /// <param name="window">The file.</param>
-    /// <param name="first">The offset of the first frame.</param>
-    /// <param name="offsets">Receives the offset of each frame.</param>
-    /// <returns><see langword="true"/> when the file starts with a frame.</returns>
-    private static bool ListFrames(FileWindow window, long first, List<long> offsets)
-    {
-        var position = first;
-        AdtsHeader? firstHeader = null;
-        while (offsets.Count < MaxFrames && AdtsHeader.TryRead(window.Get(position, AdtsHeader.BaseSize), out var header))
-        {
-            firstHeader ??= header;
-            if (header.RateIndex != firstHeader.Value.RateIndex || header.Channels != firstHeader.Value.Channels || position + header.FrameLength > window.Length)
-            {
-                break;
-            }
-
-            offsets.Add(position);
-            position += header.FrameLength;
-        }
-
-        return offsets.Count > 0;
     }
 }

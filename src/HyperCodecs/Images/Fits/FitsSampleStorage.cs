@@ -14,10 +14,10 @@ internal static class FitsSampleStorage
     internal const int BatchBytes = 32_768;
 
     /// <summary>Parses the BITPIX value.</summary>
-    /// <param name="bitpix">The signed sample width in bits.</param>
+    /// <param name="bitsPerPixel">The signed sample width in bits.</param>
     /// <returns>The exact FITS sample type.</returns>
     /// <exception cref="InvalidDataException">The BITPIX value is not defined by FITS.</exception>
-    internal static FitsSampleType Parse(long bitpix) => bitpix switch
+    internal static FitsSampleType Parse(long bitsPerPixel) => bitsPerPixel switch
     {
         (int)FitsSampleType.UnsignedByte => FitsSampleType.UnsignedByte,
         (int)FitsSampleType.Int16 => FitsSampleType.Int16,
@@ -78,14 +78,11 @@ internal static class FitsSampleStorage
     /// <param name="type">The stored sample type.</param>
     /// <param name="blank">An integer null marker.</param>
     /// <returns>Whether the marker fits the storage type.</returns>
-    internal static bool AllowsBlank(FitsSampleType type, long blank) => type switch
-    {
-        FitsSampleType.UnsignedByte => blank is >= byte.MinValue and <= byte.MaxValue,
-        FitsSampleType.Int16 => blank is >= short.MinValue and <= short.MaxValue,
-        FitsSampleType.Int32 => blank is >= int.MinValue and <= int.MaxValue,
-        FitsSampleType.Int64 => true,
-        _ => false,
-    };
+    internal static bool AllowsBlank(FitsSampleType type, long blank) =>
+        (type == FitsSampleType.UnsignedByte && blank is >= byte.MinValue and <= byte.MaxValue)
+        || (type == FitsSampleType.Int16 && blank is >= short.MinValue and <= short.MaxValue)
+        || (type == FitsSampleType.Int32 && blank is >= int.MinValue and <= int.MaxValue)
+        || type == FitsSampleType.Int64;
 
     /// <summary>Copies sample bits between native and FITS big-endian order.</summary>
     /// <param name="source">The source sample bytes.</param>
@@ -94,7 +91,7 @@ internal static class FitsSampleStorage
     internal static void Copy(ReadOnlySpan<byte> source, Span<byte> destination, int width)
     {
         // Bulk reversal uses SIMD without converting floating-point values, preserving NaN payloads.
-        if (!BitConverter.IsLittleEndian || width == sizeof(byte))
+        if (width == sizeof(byte))
         {
             source.CopyTo(destination);
             return;

@@ -51,14 +51,14 @@ internal static class CodedHuffmanTables
         var flags = source[0];
         var prefixWidth = ((flags >> 1) & WidthMask) + 1;
         var rangeWidth = ((flags >> RangeWidthShift) & WidthMask) + 1;
-        scoped var reader = new MsbBitReader(source[HeaderLength..]);
+        scoped var reader = new MostSignificantBitReader(source[HeaderLength..]);
         Span<HuffmanLine> inline = stackalloc HuffmanLine[InlineLines];
         scoped var lines = new DictionaryScratch<HuffmanLine>(inline);
         try
         {
             ReadNormalLines(ref reader, ref lines, low, high, prefixWidth, rangeWidth, cancellationToken);
-            lines.Add(new((byte)HuffmanTable.ReadBits(ref reader, prefixWidth), HuffmanTable.MaxRangeBits, (long)low - 1, HuffmanLineKind.LowerRange));
-            lines.Add(new((byte)HuffmanTable.ReadBits(ref reader, prefixWidth), HuffmanTable.MaxRangeBits, high));
+            lines.Add(new((byte)HuffmanTable.ReadBits(ref reader, prefixWidth), HuffmanTable.MaximumRangeBits, (long)low - 1, HuffmanLineKind.LowerRange));
+            lines.Add(new((byte)HuffmanTable.ReadBits(ref reader, prefixWidth), HuffmanTable.MaximumRangeBits, high));
             if ((flags & OutOfBandFlag) != 0)
             {
                 lines.Add(new((byte)HuffmanTable.ReadBits(ref reader, prefixWidth), 0, 0, HuffmanLineKind.OutOfBand));
@@ -82,7 +82,7 @@ internal static class CodedHuffmanTables
     /// <param name="cancellationToken">Cancels reading.</param>
     /// <exception cref="InvalidDataException">A line's range exceeds the format or the advertised high bound.</exception>
     private static void ReadNormalLines(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         scoped ref DictionaryScratch<HuffmanLine> lines,
         int low,
         int high,
@@ -96,7 +96,7 @@ internal static class CodedHuffmanTables
             cancellationToken.ThrowIfCancellationRequested();
             var prefix = (byte)HuffmanTable.ReadBits(ref reader, prefixWidth);
             var range = (byte)HuffmanTable.ReadBits(ref reader, rangeWidth);
-            if (range > HuffmanTable.MaxRangeBits)
+            if (range > HuffmanTable.MaximumRangeBits)
             {
                 throw new InvalidDataException("The JBIG2 coded Huffman range exceeds 32 bits.");
             }

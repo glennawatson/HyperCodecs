@@ -41,7 +41,7 @@ internal readonly ref struct Jpeg2000RowChannel
     private Jpeg2000RowChannel(
         Jpeg2000RowSampleStorage samples,
         ReadOnlySpan<long> palette,
-        Jpeg2000PlanarInfo layout,
+        Jpeg2000PlanarInformation layout,
         scoped in Jpeg2000ComponentPlane plane,
         Jpeg2000SamplePrecision precision,
         Jpeg2000RegistrationAxis registered)
@@ -97,7 +97,7 @@ internal readonly ref struct Jpeg2000RowChannel
     /// <param name="axes">The optional registered placement of the component.</param>
     /// <returns>The native sample route for the selected row.</returns>
     internal static Jpeg2000RowChannel Create(
-        Jpeg2000PlanarInfo layout,
+        Jpeg2000PlanarInformation layout,
         scoped in Jpeg2000ComponentPlane plane,
         Jpeg2000RowSampleStorage samples,
         ReadOnlySpan<long> palette,

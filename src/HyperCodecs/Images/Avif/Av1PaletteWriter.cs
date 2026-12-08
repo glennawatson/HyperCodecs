@@ -8,7 +8,7 @@ namespace HyperCodecs.Images.Avif;
 internal static class Av1PaletteWriter
 {
     /// <summary>The largest number of palette index symbols in one tile.</summary>
-    internal const int MaximumIndices = Av1Palette.MaxBlock * Av1Palette.MaxBlock;
+    internal const int MaximumIndices = Av1Palette.MaximumBlock * Av1Palette.MaximumBlock;
 
     /// <summary>A worst-case capacity for the complete arithmetic-coded tile.</summary>
     internal const int MaximumTileBytes = (((MaximumIndices + ControlSymbols) * MaximumSymbolBits) + ByteBits - 1) / ByteBits;
@@ -42,10 +42,10 @@ internal static class Av1PaletteWriter
         var context = Av1Palette.GetBlockContext(blockSize);
         symbols.WriteFirst(Av1StillBlock.UnsplitProbabilities[context], Av1StillBlock.PartitionAlphabets[context]);
         symbols.WriteBit(Av1StillBlock.ResidualProbability, 1); // skip
-        symbols.WriteFirst(Av1StillBlock.DcProbability, Av1StillBlock.IntraModes);
+        symbols.WriteFirst(Av1StillBlock.AverageProbability, Av1StillBlock.IntraModes);
         symbols.WriteBit(Av1Palette.PaletteAbsentProbabilities[context], 1);
         Av1Palette.WriteColors(ref symbols, context, colors);
-        if (colors.Length == Av1Palette.MinColors)
+        if (colors.Length == Av1Palette.MinimumColors)
         {
             WriteBinaryMap(ref symbols, map, paddedSize, cancellationToken);
         }
@@ -73,7 +73,7 @@ internal static class Av1PaletteWriter
             {
                 var row = diagonal - column;
                 var (preferred, context) = Av1Palette.GetIndexContext(map, size.Width, row, column);
-                symbols.WriteBit(Av1PaletteCdfs.BinaryIndex(context), map[(row * size.Width) + column] ^ preferred);
+                symbols.WriteBit(Av1PaletteCumulativeDistributions.BinaryIndex(context), map[(row * size.Width) + column] ^ preferred);
             }
         }
     }

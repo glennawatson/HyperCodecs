@@ -13,7 +13,7 @@ internal static class TiffStreamPixels
     /// <summary>Writes all the segment rectangles into the caller's packed raster.</summary>
     /// <param name="directory">The TIFF directory and input source.</param>
     /// <param name="layout">The page's validated streaming layout.</param>
-    /// <param name="destination">Space for the packed RGBA raster.</param>
+    /// <param name="destination">Space for the packed red-green-blue-alpha raster.</param>
     /// <param name="cancellationToken">Cancels segment reads and decoding.</param>
     /// <returns>The pending decode.</returns>
     /// <exception cref="InvalidDataException">The segment geometry exceeds a managed buffer.</exception>
@@ -80,7 +80,7 @@ internal static class TiffStreamPixels
     /// <param name="region">The visible destination rectangle.</param>
     /// <param name="inputStride">The stored, possibly padded row stride.</param>
     /// <param name="samples">The reusable decoded sample buffer.</param>
-    /// <param name="destination">The packed RGBA raster.</param>
+    /// <param name="destination">The packed red-green-blue-alpha raster.</param>
     /// <param name="cancellationToken">Cancels pixel conversion.</param>
     private static void WriteRows(
         in TiffStreamLayout layout,
@@ -103,14 +103,14 @@ internal static class TiffStreamPixels
                 TiffPredictor.ReverseBytes(row, channels);
             }
 
-            TiffStreamColor.ToRgba(row, destination.Slice(outputOffset, region.Width * ImageSize.PixelBytes), layout.Samples);
+            TiffStreamColor.ToRedGreenBlueAlpha(row, destination.Slice(outputOffset, region.Width * ImageSize.PixelBytes), layout.Samples);
             outputOffset += outputStride;
         }
     }
 
     /// <summary>The active buffers reused while streaming the page.</summary>
     /// <param name="Decoded">Decoded samples of the active segment.</param>
-    /// <param name="Destination">The caller's RGBA raster.</param>
+    /// <param name="Destination">The caller's red-green-blue-alpha raster.</param>
     /// <param name="Reader">The segment input state.</param>
     private readonly record struct DecodeBuffers(Memory<byte> Decoded, Memory<byte> Destination, TiffStreamSegmentReader Reader);
 

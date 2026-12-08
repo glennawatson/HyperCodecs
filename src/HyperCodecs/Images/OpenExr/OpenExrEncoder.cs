@@ -27,7 +27,7 @@ internal static class OpenExrEncoder
     internal static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         WriteImage(new(pixels, []), size, destination, cancellationToken);
     }
 
@@ -39,7 +39,7 @@ internal static class OpenExrEncoder
     internal static void Encode(ReadOnlySpan<float> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         WriteImage(new([], pixels), size, destination, cancellationToken);
     }
 
@@ -51,8 +51,8 @@ internal static class OpenExrEncoder
     private static void WriteImage(OpenExrEncoderInput source, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        const int MaxWidth = (int.MaxValue - ChunkHeaderBytes) / StoredPixelBytes;
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, MaxWidth, nameof(size));
+        const int MaximumWidth = (int.MaxValue - ChunkHeaderBytes) / StoredPixelBytes;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, MaximumWidth, nameof(size));
         var sampleCount = size.Width * ImageSize.PixelBytes;
         var scanlineBytes = size.Width * StoredPixelBytes;
         var chunkBytes = ChunkHeaderBytes + scanlineBytes;

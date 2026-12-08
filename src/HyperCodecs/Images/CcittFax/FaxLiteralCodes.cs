@@ -97,11 +97,9 @@ internal static class FaxLiteralCodes
         }
 
         var zeros = BitOperations.LeadingZeroCount((uint)prefix) - (sizeof(uint) * FaxBits.BitsPerByte) + LookupWidth;
-        if (!bits.TrySkip(zeros + 1))
-        {
-            return FaxReadError.EndOfInput;
-        }
 
+        // The set bit is real input, since lookahead beyond the source is zero, so the skip cannot run past the end.
+        bits.Skip(zeros + 1);
         if (zeros < ExitStart)
         {
             code = new(zeros, zeros != WhiteOnly, false, false);

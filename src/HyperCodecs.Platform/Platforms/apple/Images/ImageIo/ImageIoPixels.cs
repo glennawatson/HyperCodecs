@@ -20,7 +20,7 @@ internal static unsafe class ImageIoPixels
     internal const int BitsPerPixel = BytesPerPixel * ComponentBits;
 
     /// <summary>The RGB model from CGColorSpace.h.</summary>
-    internal const int RgbModel = 1;
+    internal const int RedGreenBlueModel = 1;
 
     /// <summary>The byte order for bytes in R, G, B, A order.</summary>
     internal const uint ByteOrderBig = 0x4000;
@@ -71,7 +71,7 @@ internal static unsafe class ImageIoPixels
     /// <param name="length">The byte count.</param>
     /// <returns>An owned data provider that must be released before the pointer is unpinned.</returns>
     internal static ImageIoObject WrapPinned(void* data, int length) =>
-        new(NativeMethods.CGDataProviderCreateWithData(null, data, (nuint)length, &ReleasePinned));
+        new(NativeMethods.CoreGraphicsDataProviderCreateWithData(null, data, (nuint)length, &ReleasePinned));
 
     /// <summary>Creates an sRGB color space for the public pixel contract.</summary>
     /// <returns>An owned color space, or zero.</returns>
@@ -85,7 +85,7 @@ internal static unsafe class ImageIoPixels
         try
         {
             return NativeLibrary.TryGetExport(framework, "kCGColorSpaceSRGB", out var symbol)
-                ? new(NativeMethods.CGColorSpaceCreateWithName(*(nint*)symbol))
+                ? new(NativeMethods.CoreGraphicsColorSpaceCreateWithName(*(nint*)symbol))
                 : default;
         }
         finally

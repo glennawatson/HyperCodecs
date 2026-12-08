@@ -45,7 +45,7 @@ public static class BigTiffEncoder
     public static void EncodeDeflate(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
         BigTiffCompressedStrips.Write(pixels, size, destination, TiffEncodingCompression.Deflate, cancellationToken);
     }
@@ -58,7 +58,7 @@ public static class BigTiffEncoder
     public static void EncodeZstandard(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
         BigTiffCompressedStrips.Write(pixels, size, destination, TiffEncodingCompression.Zstandard, cancellationToken);
     }
@@ -149,7 +149,7 @@ public static class BigTiffEncoder
     internal static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
         var layout = BigTiffStripLayout.Create(size);
         BigTiffDirectoryWriter.Write(destination.GetSpan(BigTiffDirectoryWriter.MetadataBytes), size, layout);

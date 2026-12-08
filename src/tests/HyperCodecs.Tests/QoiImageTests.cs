@@ -51,10 +51,10 @@ public sealed class QoiImageTests
     private const int ThirdFuzzShift = 5;
 
     /// <summary>The longest QOI chunk, a literal with its tag.</summary>
-    private const int MaxChunkLength = PixelBytes + 1;
+    private const int MaximumChunkLength = PixelBytes + 1;
 
     /// <summary>The longest QOI run.</summary>
-    private const int MaxRun = 62;
+    private const int MaximumRun = 62;
 
     /// <summary>The complete RGBA tag.</summary>
     private const byte LiteralTag = 0xFF;
@@ -74,13 +74,13 @@ public sealed class QoiImageTests
     [Test]
     [Arguments("image-qoi-rgb.qoi", 257, 193)]
     [Arguments("image-qoi-rgba.qoi", 16, 8)]
-    public async Task Decode_IndependentImage_MatchesRgbaHash(string name, int width, int height, CancellationToken cancellationToken)
+    public async Task Decode_IndependentImage_MatchesRedGreenBlueAlphaHash(string name, int width, int height, CancellationToken cancellationToken)
     {
         var fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
         var source = await File.ReadAllBytesAsync(fixture, cancellationToken);
         var expectedHash = await File.ReadAllTextAsync($"{fixture}.sha256", cancellationToken);
         var expected = new ImageSize(width, height);
-        var output = new byte[expected.RgbaByteCount];
+        var output = new byte[expected.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.GetSize(source, cancellationToken)).IsEqualTo(expected);
         await Assert.That(ImageDecoders.Decode(source, output, cancellationToken)).IsEqualTo(expected);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expectedHash.Trim());
@@ -139,7 +139,7 @@ public sealed class QoiImageTests
         const int Height = 2;
         var source = MakeImage(Width, Height, [0xFD]);
         var size = new ImageSize(Width, Height);
-        var actual = new byte[size.RgbaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
         byte[] expected = [0x00, 0x00, 0x00, 0xFF];
         _ = ImageDecoders.Decode(source, actual, cancellationToken);
         for (var offset = 0; offset < actual.Length; offset += PixelBytes)
@@ -162,7 +162,7 @@ public sealed class QoiImageTests
     }
 
     /// <summary>Rejects truncated headers, invalid channel metadata and dimensions that cannot fit in an RGBA span.</summary>
-    /// <param name="hex">The malformed header in hexadecimal.</param>
+    /// <param name="hexadecimal">The malformed header in hexadecimal.</param>
     /// <param name="cancellationToken">The test cancellation token.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -174,14 +174,14 @@ public sealed class QoiImageTests
     [Arguments("716F696600010000000100000400")]
     [Arguments("716F696600000001000000010200")]
     [Arguments("716F696600000001000000010402")]
-    public async Task GetSize_InvalidHeader_ThrowsInvalidDataException(string hex, CancellationToken cancellationToken)
+    public async Task GetSize_InvalidHeader_ThrowsInvalidDataException(string hexadecimal, CancellationToken cancellationToken)
     {
-        var source = Convert.FromHexString(hex);
+        var source = Convert.FromHexString(hexadecimal);
         await Assert.That(() => ImageDecoders.GetSize(source, cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects missing, truncated or excess chunks even when a valid end marker follows.</summary>
-    /// <param name="hex">The invalid sequence of chunks in hexadecimal.</param>
+    /// <param name="hexadecimal">The invalid sequence of chunks in hexadecimal.</param>
     /// <param name="cancellationToken">The test cancellation token.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -191,9 +191,9 @@ public sealed class QoiImageTests
     [Arguments("9D")]
     [Arguments("C1")]
     [Arguments("C0C0")]
-    public async Task Decode_InvalidChunks_ThrowsInvalidDataException(string hex, CancellationToken cancellationToken)
+    public async Task Decode_InvalidChunks_ThrowsInvalidDataException(string hexadecimal, CancellationToken cancellationToken)
     {
-        var source = MakeImage(1, 1, Convert.FromHexString(hex));
+        var source = MakeImage(1, 1, Convert.FromHexString(hexadecimal));
         await Assert.That(() => ImageDecoders.Decode(source, new byte[PixelBytes], cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -237,7 +237,7 @@ public sealed class QoiImageTests
     public async Task Decode_SeededRunsAndLiterals_MatchesPixels(CancellationToken cancellationToken)
     {
         var size = new ImageSize(FuzzWidth, FuzzHeight);
-        var expected = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         var actual = new byte[expected.Length + 1];
         var state = FuzzSeed;
         for (var test = 0; test < FuzzCount; test++)
@@ -259,16 +259,16 @@ public sealed class QoiImageTests
     [Test]
     public async Task Decode_SeededArbitraryChunks_StaysInsidePixelBuffer(CancellationToken cancellationToken)
     {
-        const int MaxPayload = FuzzWidth * FuzzHeight * MaxChunkLength;
+        const int MaximumPayload = FuzzWidth * FuzzHeight * MaximumChunkLength;
         var size = new ImageSize(FuzzWidth, FuzzHeight);
-        var pixels = new byte[size.RgbaByteCount + 1];
-        var chunks = new byte[MaxPayload];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount + 1];
+        var chunks = new byte[MaximumPayload];
         var state = FuzzSeed;
         var invalidCount = 0;
         for (var test = 0; test < FuzzCount; test++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var length = (int)(NextFuzzValue(ref state) % (MaxPayload + 1));
+            var length = (int)(NextFuzzValue(ref state) % (MaximumPayload + 1));
             var payload = chunks.AsSpan(0, length);
             FillFuzzBytes(payload, ref state);
             var source = MakeImage(FuzzWidth, FuzzHeight, payload);
@@ -308,7 +308,7 @@ public sealed class QoiImageTests
             }
 
             pixels = pixels[PixelBytes..];
-            var limit = (uint)Math.Min(MaxRun, pixels.Length / PixelBytes);
+            var limit = (uint)Math.Min(MaximumRun, pixels.Length / PixelBytes);
             var repeats = (int)(NextFuzzValue(ref state) % (limit + 1));
             pixels = RepeatFuzzPixel(chunks, pixels, pixel, repeats);
         }

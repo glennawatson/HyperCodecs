@@ -16,7 +16,7 @@ public class Jpeg2000WideComponentBenchmarks
     private int[] _output = [];
 
     /// <summary>A five-component, 16-bit JPX file with CMYK and opacity.</summary>
-    private byte[] _cmykWithOpacity = [];
+    private byte[] _cyanMagentaYellowBlackWithOpacity = [];
 
     /// <summary>A layered 32-component codestream with distinct sample grids.</summary>
     private byte[] _sampled = [];
@@ -28,32 +28,32 @@ public class Jpeg2000WideComponentBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _cmykWithOpacity = CreateCmykWithOpacity();
+        _cyanMagentaYellowBlackWithOpacity = CreateCyanMagentaYellowBlackWithOpacity();
         _sampled = CreateSampled();
         _planes = new Jpeg2000ComponentPlane[Jpeg2000Decoder.MaximumComponents];
-        var cmyk = Jpeg2000Decoder.GetPlanarInfo(_cmykWithOpacity, _planes, CancellationToken.None);
-        var sampled = Jpeg2000Decoder.GetPlanarInfo(_sampled, _planes, CancellationToken.None);
-        _output = new int[Math.Max(cmyk.SampleCount, sampled.SampleCount)];
+        var cyanMagentaYellowBlack = Jpeg2000Decoder.GetPlanarInformation(_cyanMagentaYellowBlackWithOpacity, _planes, CancellationToken.None);
+        var sampled = Jpeg2000Decoder.GetPlanarInformation(_sampled, _planes, CancellationToken.None);
+        _output = new int[Math.Max(cyanMagentaYellowBlack.SampleCount, sampled.SampleCount)];
     }
 
     /// <summary>Reads all 32 component descriptors without decoding.</summary>
     /// <returns>The image layout and total sample count.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo ReadSampledLayout() => Jpeg2000Decoder.GetPlanarInfo(_sampled, _planes, CancellationToken.None);
+    public Jpeg2000PlanarInformation ReadSampledLayout() => Jpeg2000Decoder.GetPlanarInformation(_sampled, _planes, CancellationToken.None);
 
     /// <summary>Decodes the CMYK inks and straight opacity at their native precision.</summary>
     /// <returns>The common dimensions and 16-bit sample count.</returns>
     [Benchmark]
-    public Jpeg2000ComponentInfo DecodeCmykWithOpacity() => Jpeg2000Decoder.DecodeComponents(_cmykWithOpacity, _output, CancellationToken.None);
+    public Jpeg2000ComponentInformation DecodeCyanMagentaYellowBlackWithOpacity() => Jpeg2000Decoder.DecodeComponents(_cyanMagentaYellowBlackWithOpacity, _output, CancellationToken.None);
 
     /// <summary>Decodes all 32 planes without upsampling.</summary>
     /// <returns>The reference-grid dimensions and native sample count.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo DecodeSampled() => Jpeg2000Decoder.DecodePlanar(_sampled, _output, CancellationToken.None);
+    public Jpeg2000PlanarInformation DecodeSampled() => Jpeg2000Decoder.DecodePlanar(_sampled, _output, CancellationToken.None);
 
     /// <summary>Creates the byte-first input typical of a native PDF image.</summary>
     /// <returns>The wrapped JPX file.</returns>
-    private static byte[] CreateCmykWithOpacity()
+    private static byte[] CreateCyanMagentaYellowBlackWithOpacity()
     {
         const int Width = 139;
         const int Height = 93;
@@ -69,7 +69,7 @@ public class Jpeg2000WideComponentBenchmarks
 
         var layout = new Jpeg2000PackedLayout(new(Width, Height), Channels, Jpeg2000SamplePrecision.WordBits);
         var options = Jpeg2000EncodingOptions.Default with { TileSize = new(Tile, Tile) };
-        var file = new Jpeg2000FileOptions(Jpeg2000ColorSpace.Cmyk, Jpeg2000AlphaAssociation.Straight, default);
+        var file = new Jpeg2000FileOptions(Jpeg2000ColorSpace.CyanMagentaYellowBlack, Jpeg2000AlphaAssociation.Straight, default);
         var writer = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePackedJpx(bytes, layout, options, file, writer, CancellationToken.None);
         return writer.WrittenSpan.ToArray();
@@ -86,9 +86,9 @@ public class Jpeg2000WideComponentBenchmarks
         const ushort Layers = 2;
         const byte Half = 2;
         const byte Quarter = 4;
-        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(Tile, Tile), Levels, Layers, Jpeg2000Progression.Pcrl, true, true);
+        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(Tile, Tile), Levels, Layers, Jpeg2000Progression.PositionComponentResolutionLayer, true, true);
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> pattern = [new(1, 1), new(Half, 1), new(Quarter, Half)];
-        Span<Jpeg2000SubsampledInputSampling> grids = stackalloc Jpeg2000SubsampledInputSampling[Jpeg2000Header.MaxNativeComponents];
+        Span<Jpeg2000SubsampledInputSampling> grids = stackalloc Jpeg2000SubsampledInputSampling[Jpeg2000Header.MaximumNativeComponents];
         for (var component = 0; component < grids.Length; component++)
         {
             grids[component] = pattern[component % pattern.Length];

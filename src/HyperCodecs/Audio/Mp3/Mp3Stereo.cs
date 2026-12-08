@@ -42,17 +42,17 @@ internal static class Mp3Stereo
 
     /// <summary>Applies the joint stereo of a frame to one granule.</summary>
     /// <param name="header">The frame header.</param>
-    /// <param name="info">The coding of the right channel, which says how the bands are split.</param>
+    /// <param name="information">The coding of the right channel, which says how the bands are split.</param>
     /// <param name="widths">The widths of the scale factor entries.</param>
     /// <param name="positions">The scale factors of the right channel, which are its intensity positions.</param>
     /// <param name="left">The left (or mid) channel's coefficients.</param>
     /// <param name="right">The right (or side) channel's coefficients.</param>
-    internal static void Process(in Mp3FrameHeader header, Mp3GranuleChannel info, ReadOnlySpan<byte> widths, Span<int> positions, Span<float> left, Span<float> right)
+    internal static void Process(in Mp3FrameHeader header, Mp3GranuleChannel information, ReadOnlySpan<byte> widths, Span<int> positions, Span<float> left, Span<float> right)
     {
         var midSide = (header.ModeExtension & MidSideBit) != 0;
         if ((header.ModeExtension & IntensityBit) != 0)
         {
-            ProcessIntensity(header, info, widths, positions, left, right);
+            ProcessIntensity(header, information, widths, positions, left, right);
         }
         else if (midSide)
         {
@@ -160,22 +160,22 @@ internal static class Mp3Stereo
 
     /// <summary>Applies intensity stereo, with mid and side coding for the bands that are not intensity coded when the frame has both.</summary>
     /// <param name="header">The frame header.</param>
-    /// <param name="info">The coding of the right channel.</param>
+    /// <param name="information">The coding of the right channel.</param>
     /// <param name="widths">The widths of the scale factor entries.</param>
     /// <param name="positions">The intensity positions.</param>
     /// <param name="left">The left channel's coefficients.</param>
     /// <param name="right">The right channel's coefficients.</param>
-    private static void ProcessIntensity(in Mp3FrameHeader header, Mp3GranuleChannel info, ReadOnlySpan<byte> widths, Span<int> positions, Span<float> left, Span<float> right)
+    private static void ProcessIntensity(in Mp3FrameHeader header, Mp3GranuleChannel information, ReadOnlySpan<byte> widths, Span<int> positions, Span<float> left, Span<float> right)
     {
         var midSide = (header.ModeExtension & MidSideBit) != 0;
         Span<int> topBand = stackalloc int[Windows];
         FindTopBands(widths, right, topBand);
-        if (!info.IsShort || info.MixedBlock)
+        if (!information.IsShort || information.MixedBlock)
         {
             topBand.Fill(Math.Max(Math.Max(topBand[0], topBand[1]), topBand[2]));
         }
 
-        SetLastPositions(header, info.IsShort ? Windows : 1, topBand, positions, widths.Length);
+        SetLastPositions(header, information.IsShort ? Windows : 1, topBand, positions, widths.Length);
         var limit = header.IsMpeg1 ? Mpeg1NoIntensity : Mpeg2NoIntensity;
         var line = 0;
         for (var entry = 0; entry < widths.Length; entry++)
@@ -184,7 +184,7 @@ internal static class Mp3Stereo
             var rightBand = right.Slice(line, widths[entry]);
             if (entry > topBand[entry % Windows] && positions[entry] < limit)
             {
-                ShareOut(header, positions[entry], info.ScalefacCompress & 1, midSide, leftBand, rightBand);
+                ShareOut(header, positions[entry], information.ScalefactorCompression & 1, midSide, leftBand, rightBand);
             }
             else if (midSide)
             {

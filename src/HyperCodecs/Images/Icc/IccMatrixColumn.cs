@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Icc;
 
-/// <summary>Combines one channel's tone response curve with its PCS colorant.</summary>
+/// <summary>Combines one channel's tone response curve with its profile connection space colorant.</summary>
 internal readonly ref struct IccMatrixColumn
 {
     /// <summary>Initializes a new instance of the <see cref="IccMatrixColumn"/> struct.</summary>

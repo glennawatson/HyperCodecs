@@ -11,6 +11,6 @@ namespace HyperCodecs.Images.Icc;
 /// <param name="MajorVersion">The major ICC profile version.</param>
 /// <param name="DeviceClass">The four-character device class signature as a big-endian integer.</param>
 /// <param name="ColorSpace">The four-character device color space signature as a big-endian integer.</param>
-/// <param name="ProfileConnectionSpace">The four-character PCS signature as a big-endian integer.</param>
+/// <param name="ProfileConnectionSpace">The four-character profile connection space signature as a big-endian integer.</param>
 [DebuggerDisplay("ICC v{MajorVersion}, {Length} bytes")]
 public readonly record struct IccProfileHeader(int Length, byte MajorVersion, uint DeviceClass, uint ColorSpace, uint ProfileConnectionSpace);

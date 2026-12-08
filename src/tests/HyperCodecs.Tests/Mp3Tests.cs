@@ -45,7 +45,7 @@ public sealed class Mp3Tests
         var reference = Decode($"{name}.reference.flac");
 
         await Assert.That(decoded.Count).IsEqualTo(reference.Count);
-        await Assert.That(MaxDifference(decoded.Samples, reference.Samples)).IsLessThanOrEqualTo(Tolerance);
+        await Assert.That(LargestDifference(decoded.Samples, reference.Samples)).IsLessThanOrEqualTo(Tolerance);
     }
 
     /// <summary>Checks the duration the container reports against the sound the file holds.</summary>
@@ -74,7 +74,7 @@ public sealed class Mp3Tests
         var whole = Decode(name);
 
         using var container = Open(name);
-        using var decoder = AudioDecoders.Create(container.Tracks[0])!;
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
         await Assert.That(container.Seek(TimeSpan.FromSeconds(SeekSeconds))).IsTrue();
         var pcm = new PcmBuffer();
         var packet = new MediaPacket();
@@ -114,7 +114,7 @@ public sealed class Mp3Tests
     private static PcmBuffer Decode(string name)
     {
         using var container = Open(name);
-        using var decoder = AudioDecoders.Create(container.Tracks[0])!;
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
         var packet = new MediaPacket();
         var pcm = new PcmBuffer();
         while (container.ReadPacket(packet))
@@ -132,7 +132,7 @@ public sealed class Mp3Tests
     /// <param name="decoded">The decoded sound.</param>
     /// <param name="reference">The reference.</param>
     /// <returns>The largest difference once the decoded sound is cut to what 16 bits hold.</returns>
-    private static float MaxDifference(ReadOnlySpan<float> decoded, ReadOnlySpan<float> reference)
+    private static float LargestDifference(ReadOnlySpan<float> decoded, ReadOnlySpan<float> reference)
     {
         var largest = 0F;
         for (var index = 0; index < decoded.Length && index < reference.Length; index++)

@@ -8,7 +8,7 @@ namespace HyperCodecs.H265;
 internal static class H265PcmParameterSets
 {
     /// <summary>The width of video parameter set IDs.</summary>
-    private const int VpsIdBits = 4;
+    private const int VideoParameterSetIdentifierBits = 4;
 
     /// <summary>The width of the temporal sublayer count minus one.</summary>
     private const int SubLayerBits = 3;
@@ -17,7 +17,7 @@ internal static class H265PcmParameterSets
     private const int LayerBits = 6;
 
     /// <summary>The width of the fixed reserved value in the VPS.</summary>
-    private const int VpsReservedBits = 16;
+    private const int VideoParameterSetReservedBits = 16;
 
     /// <summary>The paired base-layer flags and the paired absent VPS tail flags.</summary>
     private const int FlagPairBits = 2;
@@ -41,11 +41,11 @@ internal static class H265PcmParameterSets
     /// <param name="bits">The raw VPS header writer.</param>
     internal static void Video(ref H265PcmHeaderBits bits)
     {
-        bits.Fixed(0, VpsIdBits);
+        bits.Fixed(0, VideoParameterSetIdentifierBits);
         bits.Fixed(0b11, FlagPairBits);
         bits.Fixed(0, LayerBits + SubLayerBits);
         bits.Fixed(1, 1); // temporal_id_nesting_flag
-        bits.Fixed(ushort.MaxValue, VpsReservedBits);
+        bits.Fixed(ushort.MaxValue, VideoParameterSetReservedBits);
         ProfileTierLevel(ref bits);
         Ordering(ref bits);
         bits.Fixed(0, LayerBits); // vps_max_layer_id
@@ -59,7 +59,7 @@ internal static class H265PcmParameterSets
     /// <param name="layout">The coded dimensions and output cropping.</param>
     internal static void Sequence(ref H265PcmHeaderBits bits, H265PcmLayout layout)
     {
-        bits.Fixed(0, VpsIdBits + SubLayerBits);
+        bits.Fixed(0, VideoParameterSetIdentifierBits + SubLayerBits);
         bits.Fixed(1, 1); // temporal_id_nesting_flag
         ProfileTierLevel(ref bits);
         bits.Unsigned(0); // sps_seq_parameter_set_id
@@ -140,7 +140,7 @@ internal static class H265PcmParameterSets
     /// <param name="bits">The raw parameter-set header writer.</param>
     private static void BlockSizes(ref H265PcmHeaderBits bits)
     {
-        const int ScalingAmpSaoAndPcm = 0b0001;
+        const int ScalingAsymmetricMotionPartitionSampleAdaptiveOffsetAndPcm = 0b0001;
         const int CodingFlags = 4;
         bits.Unsigned(BlockSizeMinus3);
         bits.Unsigned(0); // log2_diff_max_min_luma_coding_block_size
@@ -148,7 +148,7 @@ internal static class H265PcmParameterSets
         bits.Unsigned(TransformLog2Difference);
         bits.Unsigned(0); // max_transform_hierarchy_depth_inter
         bits.Unsigned(0); // max_transform_hierarchy_depth_intra
-        bits.Fixed(ScalingAmpSaoAndPcm, CodingFlags);
+        bits.Fixed(ScalingAsymmetricMotionPartitionSampleAdaptiveOffsetAndPcm, CodingFlags);
         bits.Fixed(PcmDepthMinus1, PcmDepthBits);
         bits.Fixed(PcmDepthMinus1, PcmDepthBits);
         bits.Unsigned(BlockSizeMinus3);

@@ -10,10 +10,10 @@ namespace HyperCodecs.H265;
 internal static class H265ScanOrder
 {
     /// <summary>The largest block side the tables cover, as a power of two: blocks of 8.</summary>
-    private const int MaxLog2 = 3;
+    private const int MaximumLog2 = 3;
 
     /// <summary>The number of block sides the tables cover: 1, 2, 4 and 8.</summary>
-    private const int Sides = MaxLog2 + 1;
+    private const int Sides = MaximumLog2 + 1;
 
     /// <summary>The up-right diagonal scan of each block side, indexed by the base 2 logarithm of the side.</summary>
     private static readonly H265ScanPosition[][] DiagonalScans = BuildAll(BuildDiagonal);
@@ -92,9 +92,9 @@ internal static class H265ScanOrder
     private static H265ScanPosition[] BuildHorizontal(int side)
     {
         var scan = new H265ScanPosition[side * side];
-        for (var i = 0; i < scan.Length; i++)
+        for (var index = 0; index < scan.Length; index++)
         {
-            scan[i] = new((byte)(i % side), (byte)(i / side));
+            scan[index] = new((byte)(index % side), (byte)(index / side));
         }
 
         return scan;
@@ -106,9 +106,9 @@ internal static class H265ScanOrder
     private static H265ScanPosition[] BuildVertical(int side)
     {
         var scan = new H265ScanPosition[side * side];
-        for (var i = 0; i < scan.Length; i++)
+        for (var index = 0; index < scan.Length; index++)
         {
-            scan[i] = new((byte)(i / side), (byte)(i % side));
+            scan[index] = new((byte)(index / side), (byte)(index % side));
         }
 
         return scan;

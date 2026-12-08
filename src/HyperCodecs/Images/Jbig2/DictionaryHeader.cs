@@ -98,7 +98,7 @@ internal readonly record struct DictionaryHeader(int Exports, int Total, Refinem
         position = 0;
         var exports = BinaryPrimitives.ReadUInt32BigEndian(SegmentHeaders.Take(body, ref position, sizeof(uint)));
         var total = (long)imports + BinaryPrimitives.ReadUInt32BigEndian(SegmentHeaders.Take(body, ref position, sizeof(uint)));
-        if (total > Array.MaxLength || exports > total)
+        if (total > Jbig2Limits.MaximumDictionarySymbols || exports > total)
         {
             throw new InvalidDataException("The JBIG2 symbol dictionary declares inconsistent counts.");
         }

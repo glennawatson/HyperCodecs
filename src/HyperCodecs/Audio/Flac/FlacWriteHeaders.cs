@@ -19,7 +19,7 @@ internal static class FlacWriteHeaders
     private const int ShortBlockLimit = byte.MaxValue + 1;
 
     /// <summary>The fixed-block sync word with its strategy bit.</summary>
-    private const ushort FixedSync = 0xFFF8;
+    private const ushort FixedSynchronisation = 0xFFF8;
 
     /// <summary>The block code for an explicit one-byte size minus one.</summary>
     private const int ShortSizeCode = 6;
@@ -58,17 +58,17 @@ internal static class FlacWriteHeaders
     /// <param name="destination">The native file writer.</param>
     /// <param name="format">The declared PCM layout.</param>
     /// <param name="total">The number of samples per channel.</param>
-    internal static void WriteStreamInfo(IBufferWriter<byte> destination, FlacEncodingFormat format, int total)
+    internal static void WriteStreamInformation(IBufferWriter<byte> destination, FlacEncodingFormat format, int total)
     {
-        const int Length = PrefixBytes + FlacStreamInfo.Length;
+        const int Length = PrefixBytes + FlacStreamInformation.Length;
         var prefix = destination.GetSpan(Length)[..Length];
         prefix.Clear();
         "fLaC"u8.CopyTo(prefix);
         const uint LastBlock = 0x8000_0000;
-        BinaryPrimitives.WriteUInt32BigEndian(prefix[sizeof(uint)..], LastBlock | FlacStreamInfo.Length);
-        var streamInfo = prefix[PrefixBytes..];
-        BinaryPrimitives.WriteUInt16BigEndian(streamInfo, (ushort)format.BlockSize);
-        BinaryPrimitives.WriteUInt16BigEndian(streamInfo[sizeof(ushort)..], (ushort)format.BlockSize);
+        BinaryPrimitives.WriteUInt32BigEndian(prefix[sizeof(uint)..], LastBlock | FlacStreamInformation.Length);
+        var streamInformation = prefix[PrefixBytes..];
+        BinaryPrimitives.WriteUInt16BigEndian(streamInformation, (ushort)format.BlockSize);
+        BinaryPrimitives.WriteUInt16BigEndian(streamInformation[sizeof(ushort)..], (ushort)format.BlockSize);
         const int LayoutOffset = 10;
         const int TotalBits = 36;
         const int DepthBits = 5;
@@ -77,7 +77,7 @@ internal static class FlacWriteHeaders
             | ((ulong)(format.Channels - 1) << (TotalBits + DepthBits))
             | ((ulong)(format.BitsPerSample - 1) << TotalBits)
             | (uint)total;
-        BinaryPrimitives.WriteUInt64BigEndian(streamInfo[LayoutOffset..], layout);
+        BinaryPrimitives.WriteUInt64BigEndian(streamInformation[LayoutOffset..], layout);
         destination.Advance(Length);
     }
 
@@ -92,14 +92,14 @@ internal static class FlacWriteHeaders
     {
         var rateCode = GetRateCode(format.SampleRate);
         var sizeCode = GetBlockSizeCode(size);
-        BinaryPrimitives.WriteUInt16BigEndian(destination, FixedSync);
+        BinaryPrimitives.WriteUInt16BigEndian(destination, FixedSynchronisation);
         destination[HeaderCodesOffset] = (byte)((sizeCode << NibbleBits) | rateCode);
         var depth = FlacFrameHeader.GetSampleSizeCode(format.BitsPerSample);
         destination[HeaderCodesOffset + 1] = (byte)((assignment << NibbleBits) | (depth << 1));
         var position = sizeof(uint) + WriteNumber(destination[sizeof(uint)..], number);
         position += WriteBlockSize(destination[position..], sizeCode, size);
         position += WriteRate(destination[position..], rateCode, format.SampleRate);
-        destination[position] = Crc8.Compute(destination[..position]);
+        destination[position] = CyclicRedundancyCheck8.Compute(destination[..position]);
         return position + 1;
     }
 

@@ -27,33 +27,35 @@ internal static class DjvuBilevelPixels
     internal static void Pack(ReadOnlySpan<byte> pixels, Span<byte> destination, ImageSize size, CancellationToken cancellationToken)
     {
         var words = MemoryMarshal.Cast<byte, uint>(pixels);
-        var stride = DjvuMmr.GetStride(size.Width);
+        var stride = DjvuCcittGroupFour.GetStride(size.Width);
         for (var row = 0; row < size.Height; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            PackRow(words.Slice(row * size.Width, size.Width), destination.Slice(row * stride, stride));
+            PackRow(words.Slice(row * size.Width, size.Width), destination.Slice(row * stride, stride), Vector256.IsHardwareAccelerated, Vector128.IsHardwareAccelerated);
         }
     }
 
-    /// <summary>Packs eight-pixel groups and any incomplete final byte.</summary>
+    /// <summary>Packs eight-pixel groups and any incomplete final byte using the stated vector widths.</summary>
     /// <param name="pixels">The row's RGBA words.</param>
     /// <param name="destination">The packed row including padding.</param>
-    private static void PackRow(ReadOnlySpan<uint> pixels, Span<byte> destination)
+    /// <param name="wide">Whether eight-lane vectors may be used.</param>
+    /// <param name="narrow">Whether four-lane vectors may be used when eight lanes are not.</param>
+    internal static void PackRow(ReadOnlySpan<uint> pixels, Span<byte> destination, bool wide, bool narrow)
     {
-        var completeBytes = pixels.Length / DjvuMmr.PixelsPerByte;
+        var completeBytes = pixels.Length / DjvuCcittGroupFour.PixelsPerByte;
         var complete = destination[..completeBytes];
-        if (Vector256.IsHardwareAccelerated)
+        if (wide)
         {
             PackVector256(pixels, complete);
         }
         else
         {
-            PackNarrow(pixels, complete);
+            PackNarrow(pixels, complete, narrow);
         }
 
         if (completeBytes != destination.Length)
         {
-            destination[^1] = PackScalar(pixels[(completeBytes * DjvuMmr.PixelsPerByte)..]);
+            destination[^1] = PackScalar(pixels[(completeBytes * DjvuCcittGroupFour.PixelsPerByte)..]);
         }
     }
 
@@ -84,12 +86,13 @@ internal static class DjvuBilevelPixels
     /// <summary>Packs complete bytes on systems without eight-lane vectors.</summary>
     /// <param name="pixels">The row's RGBA words.</param>
     /// <param name="destination">The complete mask bytes before any scalar tail.</param>
-    private static void PackNarrow(ReadOnlySpan<uint> pixels, Span<byte> destination)
+    /// <param name="narrow">Whether four-lane vectors may be used.</param>
+    private static void PackNarrow(ReadOnlySpan<uint> pixels, Span<byte> destination, bool narrow)
     {
         for (var index = 0; index < destination.Length; index++)
         {
-            var block = pixels.Slice(index * DjvuMmr.PixelsPerByte, DjvuMmr.PixelsPerByte);
-            destination[index] = Vector128.IsHardwareAccelerated
+            var block = pixels.Slice(index * DjvuCcittGroupFour.PixelsPerByte, DjvuCcittGroupFour.PixelsPerByte);
+            destination[index] = narrow
                 ? PackVector(block)
                 : PackScalar(block);
         }
@@ -139,6 +142,6 @@ internal static class DjvuBilevelPixels
             mask = (mask << 1) | (pixel == uint.MaxValue ? 0 : 1);
         }
 
-        return (byte)(mask << (DjvuMmr.PixelsPerByte - pixels.Length));
+        return (byte)(mask << (DjvuCcittGroupFour.PixelsPerByte - pixels.Length));
     }
 }

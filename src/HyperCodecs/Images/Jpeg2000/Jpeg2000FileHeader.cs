@@ -28,7 +28,7 @@ internal static class Jpeg2000FileHeader
     private const uint ImageHeaderBox = 0x6A703268;
 
     /// <summary>The wire type of the image header payload.</summary>
-    private const uint ImageInfoBox = 0x69686472;
+    private const uint ImageInformationBox = 0x69686472;
 
     /// <summary>The wire type of the component bit-depth table.</summary>
     private const uint ComponentDepthBox = 0x62706363;
@@ -45,21 +45,35 @@ internal static class Jpeg2000FileHeader
     /// <summary>The wire type of the reader requirements box.</summary>
     private const uint RequirementsBox = 0x72726571;
 
+    /// <summary>The JPX reader feature required by chroma-key opacity.</summary>
+    private const ushort ChromaKeyFeature = 11;
+
     /// <summary>Writes the file and image headers after checking the colour declaration.</summary>
     /// <param name="destination">The file writer.</param>
     /// <param name="size">The reference-grid image size.</param>
     /// <param name="planes">The validated native component descriptors.</param>
     /// <param name="wrapper">The requested metadata and file format.</param>
+    /// <param name="reversible">Whether the sample codes are preserved by the codestream.</param>
     /// <param name="token">Cancels profile validation and writing.</param>
     internal static void Write(
         IBufferWriter<byte> destination,
         ImageSize size,
         ReadOnlySpan<Jpeg2000ComponentPlane> planes,
         in Jpeg2000FileHeaderWrapper wrapper,
+        bool reversible,
         CancellationToken token)
     {
         var registration = wrapper.Options.LayerRegistration;
         ValidateLayerRegistration(registration, wrapper.Jpx);
+        if (wrapper.HasNonlinearity)
+        {
+            foreach (ref readonly var plane in planes)
+            {
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(plane.Precision.Bits, Jpeg2000SamplePrecision.MaximumDeclaredBits, nameof(planes));
+            }
+        }
+
+        var keyLength = Jpeg2000ChromaKey.GetEncodedLength(wrapper, planes, reversible, token);
         var lab = wrapper.Options.CieLabParameters;
         if (lab.HasValue)
         {
@@ -73,9 +87,9 @@ internal static class Jpeg2000FileHeader
         var colorLength = ColorPrefix + Math.Max(profile.Length, sizeof(uint)) + (color.ExplicitParameters ? Jpeg2000CieLabWire.Length : 0);
         var length = checked(BoxPrefix + ContentSize(metadata, colorLength));
         destination.Write(Jpeg2000Image.Jp2Signature);
-        WriteFileType(destination, color, wrapper.Jpx, metadata.Opacity, registration is { IsIdentity: false });
+        WriteFileType(destination, color, wrapper, OpacityFeature(metadata.Opacity, keyLength != 0), registration is { IsIdentity: false });
         WriteBoxPrefix(destination, ImageHeaderBox, (uint)length);
-        WriteImageInfo(destination, size, metadata);
+        WriteImageInformation(destination, size, metadata);
         if (bits == byte.MaxValue)
         {
             WriteComponentDepths(destination, planes);
@@ -87,13 +101,82 @@ internal static class Jpeg2000FileHeader
             WriteChannelDefinitions(destination, metadata);
         }
 
-        if (registration is { } layer)
+        if (registration.HasValue || keyLength != 0)
         {
-            WriteLayerRegistration(destination, layer);
+            WriteLayer(destination, registration, wrapper.Options.ChromaKey.Span, planes, keyLength);
         }
 
         // The contiguous codestream is the final, top-level box (T.800 I.4).
         WriteBoxPrefix(destination, CodestreamBox, 0);
+    }
+
+    /// <summary>Maps ICC.1 device-colour signatures to component counts.</summary>
+    /// <param name="signature">The ICC device data space.</param>
+    /// <returns>The number of colour channels, or zero for an unsupported signature.</returns>
+    internal static int ProfileChannelCount(uint signature)
+    {
+        const uint Gray = 0x47524159;
+        const uint CyanMagentaYellowBlack = 0x434D594B;
+        const uint RedGreenBlue = 0x52474220;
+        const uint Xyz = 0x58595A20;
+        const uint Lab = 0x4C616220;
+        const uint Luv = 0x4C757620;
+        const uint LumaChroma = 0x59436272;
+        const uint Yxy = 0x59787920;
+        const uint HueSaturationValue = 0x48535620;
+        const uint HueLightnessSaturation = 0x484C5320;
+        const uint CyanMagentaYellow = 0x434D5920;
+        const uint ColorSuffix = 0x00434C52;
+        const uint SuffixMask = 0x00FFFFFF;
+        const int SignatureShift = 24;
+        const int InkChannels = 4;
+        return signature switch
+        {
+            Gray => 1,
+            CyanMagentaYellowBlack => InkChannels,
+            RedGreenBlue or Xyz or Lab or Luv or LumaChroma or Yxy or HueSaturationValue or HueLightnessSaturation or CyanMagentaYellow => Jpeg2000Header.ColorComponents,
+            _ when (signature & SuffixMask) == ColorSuffix => MultiInkChannels((byte)(signature >> SignatureShift)),
+            _ => 0,
+        };
+    }
+
+    /// <summary>Reads the hexadecimal count from an ICC nCLR signature.</summary>
+    /// <param name="digit">The first byte of the signature.</param>
+    /// <returns>The number of device components, or zero for a reserved value.</returns>
+    internal static int MultiInkChannels(byte digit)
+    {
+        const int HexadecimalTen = 10;
+        return digit switch
+        {
+            >= (byte)'2' and <= (byte)'9' => digit - '0',
+            >= (byte)'A' and <= (byte)'F' => digit - 'A' + HexadecimalTen,
+            _ => 0,
+        };
+    }
+
+    /// <summary>Writes the opacity key and registration in the same JPX layer header.</summary>
+    /// <param name="destination">The file writer.</param>
+    /// <param name="registration">The optional grid placement of codestream zero.</param>
+    /// <param name="key">The native colour codes, or empty when opacity does not use a key.</param>
+    /// <param name="planes">The declared source precisions.</param>
+    /// <param name="keyLength">The length of the OPCT payload, or zero when there is no key.</param>
+    private static void WriteLayer(IBufferWriter<byte> destination, Jpeg2000LayerRegistration? registration, ReadOnlySpan<long> key, ReadOnlySpan<Jpeg2000ComponentPlane> planes, int keyLength)
+    {
+        const uint LayerHeader = 0x6A706C68;
+        const uint OpacityBox = 0x6F706374;
+        var registrationBytes = registration.HasValue ? BoxPrefix + Jpeg2000LayerRegistrationBox.PayloadBytes : 0;
+        var opacityBytes = keyLength != 0 ? BoxPrefix + keyLength : 0;
+        WriteBoxPrefix(destination, LayerHeader, (uint)(BoxPrefix + registrationBytes + opacityBytes));
+        if (keyLength != 0)
+        {
+            Jpeg2000ChromaKey.Write(key, planes, GetBox(destination, OpacityBox, keyLength));
+            destination.Advance(opacityBytes);
+        }
+
+        if (registration is { } layer)
+        {
+            WriteLayerRegistration(destination, layer);
+        }
     }
 
     /// <summary>Checks that the requested layer registration is legal before writing file bytes.</summary>
@@ -108,17 +191,12 @@ internal static class Jpeg2000FileHeader
         }
     }
 
-    /// <summary>Writes one CREG entry for codestream zero inside its JPLH box (T.801 M.11.7.7).</summary>
+    /// <summary>Writes one CREG entry for codestream zero (T.801 M.11.7.7).</summary>
     /// <param name="destination">The file writer.</param>
     /// <param name="registration">The validated layer-grid transform.</param>
     private static void WriteLayerRegistration(IBufferWriter<byte> destination, Jpeg2000LayerRegistration registration)
     {
-        const uint LayerHeader = 0x6A706C68;
-        const uint CodestreamRegistration = 0x63726567;
-        const int Payload = (sizeof(ushort) * 3) + sizeof(uint);
-        const int LayerBoxes = 2;
-        WriteBoxPrefix(destination, LayerHeader, (BoxPrefix * LayerBoxes) + Payload);
-        var target = GetBox(destination, CodestreamRegistration, Payload);
+        var target = GetBox(destination, Jpeg2000LayerRegistrationBox.BoxType, Jpeg2000LayerRegistrationBox.PayloadBytes);
         BinaryPrimitives.WriteUInt16BigEndian(target, registration.GridX);
         BinaryPrimitives.WriteUInt16BigEndian(target[sizeof(ushort)..], registration.GridY);
         BinaryPrimitives.WriteUInt16BigEndian(target[sizeof(uint)..], 0);
@@ -126,7 +204,7 @@ internal static class Jpeg2000FileHeader
         target[^(sizeof(ushort) + 1)] = registration.StepY;
         target[^sizeof(ushort)] = registration.OffsetX;
         target[^1] = registration.OffsetY;
-        destination.Advance(BoxPrefix + Payload);
+        destination.Advance(BoxPrefix + Jpeg2000LayerRegistrationBox.PayloadBytes);
     }
 
     /// <summary>Checks the profile or enumerated colour space against the sampled components.</summary>
@@ -172,7 +250,7 @@ internal static class Jpeg2000FileHeader
             {
                 1 => Jpeg2000ColorSpace.Grayscale,
                 Jpeg2000Header.ColorComponents => Jpeg2000ColorSpace.Srgb,
-                InkChannels when jpx => Jpeg2000ColorSpace.Cmyk,
+                InkChannels when jpx => Jpeg2000ColorSpace.CyanMagentaYellowBlack,
                 _ => throw new ArgumentException("Specify an ICC profile for this number of JPEG 2000 components.", nameof(colors)),
             }
             : space;
@@ -180,9 +258,9 @@ internal static class Jpeg2000FileHeader
         {
             Jpeg2000ColorSpace.Grayscale => 1,
             Jpeg2000ColorSpace.Srgb or Jpeg2000ColorSpace.Sycc => Jpeg2000Header.ColorComponents,
-            Jpeg2000ColorSpace.CieLab or Jpeg2000ColorSpace.ExtendedSycc or Jpeg2000ColorSpace.ExtendedSrgb or Jpeg2000ColorSpace.RommRgb when jpx
+            Jpeg2000ColorSpace.CieLab or Jpeg2000ColorSpace.ExtendedSycc or Jpeg2000ColorSpace.ExtendedSrgb or Jpeg2000ColorSpace.RommRedGreenBlue when jpx
                 => Jpeg2000Header.ColorComponents,
-            Jpeg2000ColorSpace.Cmyk when jpx => InkChannels,
+            Jpeg2000ColorSpace.CyanMagentaYellowBlack when jpx => InkChannels,
             _ => throw new ArgumentOutOfRangeException(nameof(space), "This colour space is not defined for the requested JPEG 2000 format."),
         };
         ArgumentOutOfRangeException.ThrowIfNotEqual(colors.Length, count, nameof(colors));
@@ -195,7 +273,7 @@ internal static class Jpeg2000FileHeader
     /// <param name="space">The selected colour encoding.</param>
     private static void ValidateEnumerationPrecision(ReadOnlySpan<Jpeg2000ComponentPlane> colors, Jpeg2000ColorSpace space)
     {
-        if (space is Jpeg2000ColorSpace.CieLab or Jpeg2000ColorSpace.ExtendedSrgb or Jpeg2000ColorSpace.RommRgb)
+        if (space is Jpeg2000ColorSpace.CieLab or Jpeg2000ColorSpace.ExtendedSrgb or Jpeg2000ColorSpace.RommRedGreenBlue)
         {
             return;
         }
@@ -240,50 +318,6 @@ internal static class Jpeg2000FileHeader
         _ = IccMatrixTransform.Read(profile, token);
     }
 
-    /// <summary>Maps ICC.1 device-colour signatures to component counts.</summary>
-    /// <param name="signature">The ICC device data space.</param>
-    /// <returns>The number of colour channels, or zero for an unsupported signature.</returns>
-    private static int ProfileChannelCount(uint signature)
-    {
-        const uint Gray = 0x47524159;
-        const uint Cmyk = 0x434D594B;
-        const uint Rgb = 0x52474220;
-        const uint Xyz = 0x58595A20;
-        const uint Lab = 0x4C616220;
-        const uint Luv = 0x4C757620;
-        const uint Ycbcr = 0x59436272;
-        const uint Yxy = 0x59787920;
-        const uint Hsv = 0x48535620;
-        const uint Hls = 0x484C5320;
-        const uint Cmy = 0x434D5920;
-        const uint ColorSuffix = 0x00434C52;
-        const uint SuffixMask = 0x00FFFFFF;
-        const int SignatureShift = 24;
-        const int InkChannels = 4;
-        return signature switch
-        {
-            Gray => 1,
-            Cmyk => InkChannels,
-            Rgb or Xyz or Lab or Luv or Ycbcr or Yxy or Hsv or Hls or Cmy => Jpeg2000Header.ColorComponents,
-            _ when (signature & SuffixMask) == ColorSuffix => MultiInkChannels((byte)(signature >> SignatureShift)),
-            _ => 0,
-        };
-    }
-
-    /// <summary>Reads the hexadecimal count from an ICC nCLR signature.</summary>
-    /// <param name="digit">The first byte of the signature.</param>
-    /// <returns>The number of device components, or zero for a reserved value.</returns>
-    private static int MultiInkChannels(byte digit)
-    {
-        const int HexA = 10;
-        return digit switch
-        {
-            >= (byte)'2' and <= (byte)'9' => digit - '0',
-            >= (byte)'A' and <= (byte)'F' => digit - 'A' + HexA,
-            _ => 0,
-        };
-    }
-
     /// <summary>Returns the IHDR BPC value, including its signedness bit.</summary>
     /// <param name="planes">The native components in codestream order.</param>
     /// <returns>The common descriptor or 255 when BPCC is required.</returns>
@@ -315,32 +349,35 @@ internal static class Jpeg2000FileHeader
     /// <summary>Writes FTYP and the mandatory JPX reader requirements box where applicable (T.801 M.8 and M.11.1).</summary>
     /// <param name="destination">The file writer.</param>
     /// <param name="color">The resolved colour declaration.</param>
-    /// <param name="jpx">Whether to advertise JPX rather than JP2.</param>
-    /// <param name="opacity">The association of the final channel.</param>
+    /// <param name="wrapper">The target wrapper and codestream capabilities.</param>
+    /// <param name="opacityFeature">The declared opacity reader feature.</param>
     /// <param name="registered">Whether the layer needs nonidentity registration.</param>
-    private static void WriteFileType(IBufferWriter<byte> destination, Color color, bool jpx, Jpeg2000AlphaAssociation opacity, bool registered)
+    private static void WriteFileType(IBufferWriter<byte> destination, Color color, in Jpeg2000FileHeaderWrapper wrapper, ushort opacityFeature, bool registered)
     {
         ReadOnlySpan<byte> jp2 = [0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x6A, 0x70, 0x32, 0x20, 0, 0, 0, 0, 0x6A, 0x70, 0x32, 0x20];
-        if (!jpx)
+        ReadOnlySpan<byte> jph = [0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x6A, 0x70, 0x68, 0x20, 0, 0, 0, 0, 0x6A, 0x70, 0x68, 0x20];
+        if (!wrapper.Jpx)
         {
-            destination.Write(jp2);
+            destination.Write(wrapper.HighThroughput ? jph : jp2);
             return;
         }
 
         ReadOnlySpan<byte> extended = [0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x6A, 0x70, 0x78, 0x20, 0, 0, 0, 1, 0x6A, 0x70, 0x78, 0x20];
         ReadOnlySpan<byte> baseline = [0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x6A, 0x70, 0x78, 0x20, 0, 0, 0, 1, 0x6A, 0x70, 0x78, 0x20, 0x6A, 0x70, 0x78, 0x62];
-        destination.Write(registered || color.Space == Jpeg2000ColorSpace.Cmyk ? extended : baseline);
-        WriteRequirements(destination, color, opacity, registered);
+        destination.Write(registered || color.Space == Jpeg2000ColorSpace.CyanMagentaYellowBlack || opacityFeature == ChromaKeyFeature ? extended : baseline);
+        WriteRequirements(destination, color, opacityFeature, registered, wrapper.HasNonlinearity);
     }
 
-    /// <summary>Writes independent required features for a single, contiguous, noncomposited Part 1 image (T.801 Table M.14).</summary>
+    /// <summary>Writes independent required features for a single, contiguous, noncomposited image (T.801 Table M.14).</summary>
     /// <param name="destination">The file writer.</param>
     /// <param name="color">The declared colour feature.</param>
-    /// <param name="opacity">The declared opacity feature.</param>
+    /// <param name="opacityFeature">The declared opacity reader feature.</param>
     /// <param name="registered">Whether the layer needs scaling or translation within its grid.</param>
-    private static void WriteRequirements(IBufferWriter<byte> destination, Color color, Jpeg2000AlphaAssociation opacity, bool registered)
+    /// <param name="nonlinear">Whether decoding requires the Annex K extension.</param>
+    private static void WriteRequirements(IBufferWriter<byte> destination, Color color, ushort opacityFeature, bool registered, bool nonlinear)
     {
         const ushort PartOneCoding = 5;
+        const ushort BaselinePartTwoCoding = 72;
         const ushort Contiguous = 12;
         const ushort StandaloneLayer = 18;
         const ushort NoAnimation = 24;
@@ -351,7 +388,8 @@ internal static class Jpeg2000FileHeader
         const int FirstFeatureOffset = StandardCountOffset + sizeof(ushort);
         const int FixedBytes = FirstFeatureOffset + sizeof(ushort);
         const int EntryBytes = sizeof(ushort) + 1;
-        ReadOnlySpan<ushort> features = [PartOneCoding, Contiguous, StandaloneLayer, NoAnimation, registered ? InLayerScale : NoScale, OpacityFeature(opacity), ColorFeature(color)];
+        var codestreamFeature = nonlinear ? BaselinePartTwoCoding : PartOneCoding;
+        ReadOnlySpan<ushort> features = [codestreamFeature, Contiguous, StandaloneLayer, NoAnimation, registered ? InLayerScale : NoScale, opacityFeature, ColorFeature(color)];
         var length = FixedBytes + (features.Length * EntryBytes);
         var target = GetBox(destination, RequirementsBox, length);
         var mask = (byte)((1 << features.Length) - 1);
@@ -373,13 +411,14 @@ internal static class Jpeg2000FileHeader
 
     /// <summary>Chooses the T.801 reader feature for the requested opacity association.</summary>
     /// <param name="opacity">The opacity declaration.</param>
+    /// <param name="hasKey">Whether opacity is derived from a native colour code.</param>
     /// <returns>The corresponding T.801 Table M.14 identifier.</returns>
-    private static ushort OpacityFeature(Jpeg2000AlphaAssociation opacity)
+    private static ushort OpacityFeature(Jpeg2000AlphaAssociation opacity, bool hasKey)
     {
         const ushort NoOpacity = 8;
         const ushort Straight = 9;
         const ushort Premultiplied = 10;
-        return opacity switch
+        return hasKey ? ChromaKeyFeature : opacity switch
         {
             Jpeg2000AlphaAssociation.Straight => Straight,
             Jpeg2000AlphaAssociation.Premultiplied => Premultiplied,
@@ -395,35 +434,67 @@ internal static class Jpeg2000FileHeader
         const ushort AnyIcc = 44;
         const ushort Srgb = 45;
         const ushort Gray = 46;
-        const ushort Cmyk = 55;
+        const ushort CyanMagentaYellowBlack = 55;
         const ushort DefaultLab = 56;
         const ushort ExplicitLab = 57;
         const ushort ExtendedSrgb = 60;
-        const ushort RommRgb = 61;
+        const ushort RommRedGreenBlue = 61;
         const ushort Sycc = 70; // T.801 (2002) Corrigendum 3; retained for legacy JPX readers.
         const ushort ExtendedSycc = 71;
-        return color.Method == Jpeg2000ColorMethod.AnyIcc ? AnyIcc : color.Space switch
+        if (color.Method == Jpeg2000ColorMethod.AnyIcc)
         {
-            Jpeg2000ColorSpace.Grayscale => Gray,
-            Jpeg2000ColorSpace.Sycc => Sycc,
-            Jpeg2000ColorSpace.ExtendedSycc => ExtendedSycc,
-            Jpeg2000ColorSpace.ExtendedSrgb => ExtendedSrgb,
-            Jpeg2000ColorSpace.RommRgb => RommRgb,
-            Jpeg2000ColorSpace.Cmyk => Cmyk,
-            Jpeg2000ColorSpace.CieLab => color.ExplicitParameters ? ExplicitLab : DefaultLab,
-            _ => Srgb,
-        };
+            return AnyIcc;
+        }
+
+        // Only the validated spaces reach this point, so a chain of comparisons avoids a jump table slot for every undefined code between them.
+        var space = color.Space;
+        if (space == Jpeg2000ColorSpace.Grayscale)
+        {
+            return Gray;
+        }
+
+        if (space == Jpeg2000ColorSpace.Sycc)
+        {
+            return Sycc;
+        }
+
+        if (space == Jpeg2000ColorSpace.ExtendedSycc)
+        {
+            return ExtendedSycc;
+        }
+
+        if (space == Jpeg2000ColorSpace.ExtendedSrgb)
+        {
+            return ExtendedSrgb;
+        }
+
+        if (space == Jpeg2000ColorSpace.RommRedGreenBlue)
+        {
+            return RommRedGreenBlue;
+        }
+
+        if (space == Jpeg2000ColorSpace.CyanMagentaYellowBlack)
+        {
+            return CyanMagentaYellowBlack;
+        }
+
+        if (space == Jpeg2000ColorSpace.CieLab)
+        {
+            return color.ExplicitParameters ? ExplicitLab : DefaultLab;
+        }
+
+        return Srgb;
     }
 
     /// <summary>Writes the IHDR geometry and common precision (T.800 I.5.3.1).</summary>
     /// <param name="destination">The file writer.</param>
     /// <param name="size">The reference-grid dimensions.</param>
     /// <param name="header">The component count and precision.</param>
-    private static void WriteImageInfo(IBufferWriter<byte> destination, ImageSize size, in Header header)
+    private static void WriteImageInformation(IBufferWriter<byte> destination, ImageSize size, in Header header)
     {
         const byte Jpeg2000Compression = 7;
         const int PrecisionOffset = sizeof(uint) + sizeof(uint) + sizeof(ushort);
-        var target = GetBox(destination, ImageInfoBox, ImageHeaderBytes);
+        var target = GetBox(destination, ImageInformationBox, ImageHeaderBytes);
         BinaryPrimitives.WriteUInt32BigEndian(target, (uint)size.Height);
         BinaryPrimitives.WriteUInt32BigEndian(target[sizeof(uint)..], (uint)size.Width);
         BinaryPrimitives.WriteUInt16BigEndian(target[(sizeof(uint) + sizeof(uint))..], (ushort)header.Components);

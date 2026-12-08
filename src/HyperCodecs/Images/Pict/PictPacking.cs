@@ -4,14 +4,14 @@
 
 namespace HyperCodecs.Images.Pict;
 
-/// <summary>The row layout stored by a bitmap opcode.</summary>
+/// <summary>The row layout stored by a bitmap operation code.</summary>
 internal enum PictPacking
 {
     /// <summary>Uncompressed pixels with the original stride.</summary>
     Raw = 0,
 
     /// <summary>Uncompressed RGB triplets without padding bytes.</summary>
-    Rgb = 1,
+    RedGreenBlue = 1,
 
     /// <summary>PackBits where each sample is a byte.</summary>
     Bytes = 2,

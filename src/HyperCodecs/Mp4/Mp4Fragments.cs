@@ -57,7 +57,7 @@ internal static class Mp4Fragments
     /// <param name="tracks">The tracks of the movie.</param>
     /// <param name="nextDecode">The decode time in ticks at which each track's next sample starts; updated.</param>
     /// <param name="samples">Receives the samples.</param>
-    internal static void Add(ReadOnlySpan<byte> data, long moofOffset, List<Mp4TrackInfo> tracks, long[] nextDecode, Mp4SampleList samples)
+    internal static void Add(ReadOnlySpan<byte> data, long moofOffset, List<Mp4TrackInformation> tracks, long[] nextDecode, Mp4SampleList samples)
     {
         var position = 0;
         while (Mp4Boxes.Next(data, ref position, data.Length, out var box))
@@ -76,7 +76,7 @@ internal static class Mp4Fragments
     /// <param name="tracks">The tracks of the movie.</param>
     /// <param name="nextDecode">The next decode time of each track.</param>
     /// <param name="samples">Receives the samples.</param>
-    private static void AddTrack(ReadOnlySpan<byte> data, Mp4Box traf, long moofOffset, List<Mp4TrackInfo> tracks, long[] nextDecode, Mp4SampleList samples)
+    private static void AddTrack(ReadOnlySpan<byte> data, Mp4Box traf, long moofOffset, List<Mp4TrackInformation> tracks, long[] nextDecode, Mp4SampleList samples)
     {
         if (!Mp4Boxes.TryFind(data, traf.Start, traf.End, Mp4Boxes.Tfhd, out var tfhd) || !ReadHeader(data, tfhd, moofOffset, tracks, out var header))
         {
@@ -112,7 +112,7 @@ internal static class Mp4Fragments
     /// <param name="tracks">The tracks of the movie.</param>
     /// <param name="header">Receives the header.</param>
     /// <returns><see langword="true"/> when the header names a track this library reads.</returns>
-    private static bool ReadHeader(ReadOnlySpan<byte> data, Mp4Box box, long moofOffset, List<Mp4TrackInfo> tracks, out Mp4FragmentHeader header)
+    private static bool ReadHeader(ReadOnlySpan<byte> data, Mp4Box box, long moofOffset, List<Mp4TrackInformation> tracks, out Mp4FragmentHeader header)
     {
         header = default;
         if (box.End - box.Start < VersionFlagsSize + sizeof(int))
@@ -121,8 +121,8 @@ internal static class Mp4Fragments
         }
 
         var flags = BinaryPrimitives.ReadInt32BigEndian(data[box.Start..]) & FlagsMask;
-        var id = BinaryPrimitives.ReadInt32BigEndian(data[(box.Start + VersionFlagsSize)..]);
-        var index = IndexOfTrack(tracks, id);
+        var identifier = BinaryPrimitives.ReadInt32BigEndian(data[(box.Start + VersionFlagsSize)..]);
+        var index = IndexOfTrack(tracks, identifier);
         if (index < 0 || tracks[index].Track.Codec == MediaCodec.Unknown)
         {
             return false;
@@ -146,13 +146,13 @@ internal static class Mp4Fragments
 
     /// <summary>Finds a track by the id fragments name it by.</summary>
     /// <param name="tracks">The tracks.</param>
-    /// <param name="id">The id.</param>
+    /// <param name="identifier">The id.</param>
     /// <returns>The track's index, or -1.</returns>
-    private static int IndexOfTrack(List<Mp4TrackInfo> tracks, int id)
+    private static int IndexOfTrack(List<Mp4TrackInformation> tracks, int identifier)
     {
         for (var index = 0; index < tracks.Count; index++)
         {
-            if (tracks[index].TrackId == id)
+            if (tracks[index].TrackIdentifier == identifier)
             {
                 return index;
             }

@@ -23,7 +23,7 @@ public static class Ffv1Encoder
     private const int DefaultRangeCoder = 1;
 
     /// <summary>The code for the grayscale or YCbCr color space.</summary>
-    private const int YCbCrColorSpace = 0;
+    private const int LumaChromaColorSpace = 0;
 
     /// <summary>The number of one-run tables needed to select context zero for every difference.</summary>
     private const int Quantizers = 5;
@@ -68,17 +68,23 @@ public static class Ffv1Encoder
     /// <summary>Appends one YCbCr keyframe without changing the range, matrix, or precision of its samples.</summary>
     /// <param name="format">The stream format previously written by <see cref="WriteConfiguration"/>.</param>
     /// <param name="y">The luma plane, in top-down row order.</param>
-    /// <param name="cb">The blue-difference plane, with the same dimensions as the luma plane.</param>
-    /// <param name="cr">The red-difference plane, with the same dimensions as the luma plane.</param>
+    /// <param name="chromaBlue">The blue-difference plane, with the same dimensions as the luma plane.</param>
+    /// <param name="chromaRed">The red-difference plane, with the same dimensions as the luma plane.</param>
     /// <param name="destination">The writer receiving one coded packet without container framing.</param>
     /// <param name="cancellationToken">Cancels encoding; the writer may contain partial output.</param>
     /// <exception cref="ArgumentNullException">The destination is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The format is not YCbCr444, dimensions are unsupported, or a plane length is wrong.</exception>
-    public static void Encode(Ffv1Format format, ReadOnlySpan<byte> y, ReadOnlySpan<byte> cb, ReadOnlySpan<byte> cr, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    public static void Encode(
+        Ffv1Format format,
+        ReadOnlySpan<byte> y,
+        ReadOnlySpan<byte> chromaBlue,
+        ReadOnlySpan<byte> chromaRed,
+        IBufferWriter<byte> destination,
+        CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfNotEqual((int)format.PixelFormat, (int)Ffv1PixelFormat.YCbCr444, nameof(format));
+        ArgumentOutOfRangeException.ThrowIfNotEqual((int)format.PixelFormat, (int)Ffv1PixelFormat.LumaChroma444, nameof(format));
         ArgumentOutOfRangeException.ThrowIfNotEqual(format.BitsPerSample, VideoFrame.ByteSampleBits, nameof(format));
-        EncodeFrame(format, new(y, cb, cr), default, destination, cancellationToken);
+        EncodeFrame(format, new(y, chromaBlue, chromaRed), default, destination, cancellationToken);
     }
 
     /// <summary>Appends one high-precision grayscale keyframe without scaling or truncating its samples.</summary>
@@ -97,8 +103,8 @@ public static class Ffv1Encoder
     /// <summary>Appends one high-precision YCbCr keyframe without scaling or truncating its samples.</summary>
     /// <param name="format">The stream format previously written by <see cref="WriteConfiguration"/>.</param>
     /// <param name="y">The luma plane, in top-down row order.</param>
-    /// <param name="cb">The blue-difference plane, with the same dimensions as the luma plane.</param>
-    /// <param name="cr">The red-difference plane, with the same dimensions as the luma plane.</param>
+    /// <param name="chromaBlue">The blue-difference plane, with the same dimensions as the luma plane.</param>
+    /// <param name="chromaRed">The red-difference plane, with the same dimensions as the luma plane.</param>
     /// <param name="destination">The writer receiving one coded packet without container framing.</param>
     /// <param name="cancellationToken">Cancels encoding; the writer may contain partial output.</param>
     /// <exception cref="ArgumentNullException">The destination is null.</exception>
@@ -106,14 +112,14 @@ public static class Ffv1Encoder
     public static void EncodeHighPrecision(
         Ffv1Format format,
         ReadOnlySpan<ushort> y,
-        ReadOnlySpan<ushort> cb,
-        ReadOnlySpan<ushort> cr,
+        ReadOnlySpan<ushort> chromaBlue,
+        ReadOnlySpan<ushort> chromaRed,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfNotEqual((int)format.PixelFormat, (int)Ffv1PixelFormat.YCbCr444, nameof(format));
+        ArgumentOutOfRangeException.ThrowIfNotEqual((int)format.PixelFormat, (int)Ffv1PixelFormat.LumaChroma444, nameof(format));
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(format.BitsPerSample, VideoFrame.ByteSampleBits, nameof(format));
-        EncodeFrame(format, default, new(y, cb, cr), destination, cancellationToken);
+        EncodeFrame(format, default, new(y, chromaBlue, chromaRed), destination, cancellationToken);
     }
 
     /// <summary>Validates the input before visiting each independently coded slice.</summary>
@@ -127,11 +133,11 @@ public static class Ffv1Encoder
         ArgumentNullException.ThrowIfNull(destination);
         Ffv1SliceGrid.ValidateFormat(format);
         var planeSamples = format.Width * format.Height;
-        var chromaSamples = format.PixelFormat == Ffv1PixelFormat.YCbCr444 ? planeSamples : 0;
+        var chromaSamples = format.PixelFormat == Ffv1PixelFormat.LumaChroma444 ? planeSamples : 0;
         var highPrecision = format.BitsPerSample > VideoFrame.ByteSampleBits;
         ArgumentOutOfRangeException.ThrowIfNotEqual(highPrecision ? wide.Y.Length : planes.Y.Length, planeSamples, nameof(planes.Y));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(highPrecision ? wide.Cb.Length : planes.Cb.Length, chromaSamples, nameof(planes.Cb));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(highPrecision ? wide.Cr.Length : planes.Cr.Length, chromaSamples, nameof(planes.Cr));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(highPrecision ? wide.ChromaBlue.Length : planes.ChromaBlue.Length, chromaSamples, nameof(planes.ChromaBlue));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(highPrecision ? wide.ChromaRed.Length : planes.ChromaRed.Length, chromaSamples, nameof(planes.ChromaRed));
         cancellationToken.ThrowIfCancellationRequested();
         Ffv1WideEncoder.ValidatePrecision(wide, format.BitsPerSample);
 
@@ -163,9 +169,9 @@ public static class Ffv1Encoder
         coder.WriteInteger(states, Version, signed: false);
         coder.WriteInteger(states, MicroVersion, signed: false);
         coder.WriteInteger(states, format.Coding == Ffv1Coding.GolombRice ? 0 : DefaultRangeCoder, signed: false);
-        coder.WriteInteger(states, YCbCrColorSpace, signed: false);
+        coder.WriteInteger(states, LumaChromaColorSpace, signed: false);
         coder.WriteInteger(states, format.BitsPerSample, signed: false);
-        coder.WriteBit(ref states[0], format.PixelFormat == Ffv1PixelFormat.YCbCr444);
+        coder.WriteBit(ref states[0], format.PixelFormat == Ffv1PixelFormat.LumaChroma444);
         coder.WriteInteger(states, 0, signed: false); // Horizontal subsampling exponent.
         coder.WriteInteger(states, 0, signed: false); // Vertical subsampling exponent.
         coder.WriteBit(ref states[0], false); // No extra plane.

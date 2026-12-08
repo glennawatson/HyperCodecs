@@ -43,7 +43,7 @@ public class CursorEncoderBenchmarks
     {
         var size = new ImageSize(Width, Width - (Width & 1));
         _frame = new(size, size.Width - 1, size.Height - 1);
-        _pixels = new byte[size.RgbaByteCount];
+        _pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var pattern = Pattern;
         for (var offset = 0; offset < _pixels.Length; offset += pattern.Length)
         {

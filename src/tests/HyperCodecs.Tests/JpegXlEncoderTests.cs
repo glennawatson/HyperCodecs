@@ -61,7 +61,7 @@ public sealed class JpegXlEncoderTests
     {
         const int Seed = 7_083;
         var size = new ImageSize(width, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(pixels);
         await Assert.That(RoundTrips(size, pixels, cancellationToken)).IsTrue();
     }
@@ -73,7 +73,7 @@ public sealed class JpegXlEncoderTests
     {
         const int UnsupportedWidth = 1_025;
         var size = new ImageSize(UnsupportedWidth, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var output = new ArrayBufferWriter<byte>();
         await Assert.That(() => JpegXlEncoder.Encode(pixels, size, output, CancellationToken.None)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
@@ -103,7 +103,7 @@ public sealed class JpegXlEncoderTests
             Gen.Int[1, MaximumGeneratedSide],
             Gen.Int[1, MaximumGeneratedSide],
             static (width, height) => new ImageSize(width, height));
-        var samples = dimensions.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Image(size, pixels)));
+        var samples = dimensions.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Image(size, pixels)));
         samples.Sample(
             image =>
             {

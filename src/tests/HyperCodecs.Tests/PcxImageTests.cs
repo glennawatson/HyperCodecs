@@ -40,7 +40,7 @@ public sealed class PcxImageTests
     private const int StrideOffset = 66;
 
     /// <summary>The palette interpretation field offset.</summary>
-    private const int PaletteInfoOffset = 68;
+    private const int PaletteInformationOffset = 68;
 
     /// <summary>The version that supports truecolour.</summary>
     private const byte VgaVersion = 5;
@@ -81,7 +81,7 @@ public sealed class PcxImageTests
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = new ImageSize(width, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(ImageDecoders.GetSize(source, cancellationToken)).IsEqualTo(size);
         await Assert.That(ImageDecoders.Decode(source, pixels, cancellationToken)).IsEqualTo(size);
@@ -114,7 +114,7 @@ public sealed class PcxImageTests
     /// <param name="cancellationToken">Cancels image decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_UncompressedOffsetRgba_PreservesChannels(CancellationToken cancellationToken)
+    public async Task Decode_UncompressedOffsetRedGreenBlueAlpha_PreservesChannels(CancellationToken cancellationToken)
     {
         const byte Planes = 4;
         const ushort Left = 12;
@@ -134,7 +134,7 @@ public sealed class PcxImageTests
     [Test]
     public async Task Decode_RunCrossingPlaneBoundary_ExpandsEveryChannel(CancellationToken cancellationToken)
     {
-        var source = CreateImage(VgaVersion, ByteDepth, PcxHeader.RgbPlanes, 1, true, [0xC4, 0xCA, 0x47, 0]);
+        var source = CreateImage(VgaVersion, ByteDepth, PcxHeader.RedGreenBluePlanes, 1, true, [0xC4, 0xCA, 0x47, 0]);
         var pixels = new byte[ImageSize.PixelBytes];
         byte[] expected = [0xCA, 0xCA, 0x47, 0xFF];
 
@@ -150,9 +150,9 @@ public sealed class PcxImageTests
     {
         const int Height = 2;
         var size = new ImageSize(1, Height);
-        var source = CreateImage(VgaVersion, ByteDepth, PcxHeader.RgbPlanes, size, true, [0x20, 0x30, 0x40, 0x50, 0x60, 0x70]);
+        var source = CreateImage(VgaVersion, ByteDepth, PcxHeader.RedGreenBluePlanes, size, true, [0x20, 0x30, 0x40, 0x50, 0x60, 0x70]);
         BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(StrideOffset), 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         byte[] expected = [0x20, 0x30, 0x40, 0xFF, 0x50, 0x60, 0x70, 0xFF];
 
         await Assert.That(ImageDecoders.Decode(source, pixels, cancellationToken)).IsEqualTo(size);
@@ -167,7 +167,7 @@ public sealed class PcxImageTests
     {
         const ushort GrayPalette = 2;
         var source = CreateImage(VgaVersion, ByteDepth, 1, 1, true, [0xC2, 0xD7]);
-        BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(PaletteInfoOffset), GrayPalette);
+        BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(PaletteInformationOffset), GrayPalette);
         var pixels = new byte[ImageSize.PixelBytes];
         byte[] expected = [0xD7, 0xD7, 0xD7, 0xFF];
 
@@ -260,7 +260,7 @@ public sealed class PcxImageTests
     /// <param name="cancellationToken">Cancels test generation and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(PcxHeader.RgbPlanes)]
+    [Arguments(PcxHeader.RedGreenBluePlanes)]
     [Arguments(AlphaPlanes)]
     public async Task Decode_SeededColorPlanes_MatchesPackedPixels(int planes, CancellationToken cancellationToken)
     {
@@ -269,9 +269,9 @@ public sealed class PcxImageTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             var size = new ImageSize(1 + (sample % FuzzWidth), random.Next(1, FuzzHeight + 1));
-            var expected = new byte[size.RgbaByteCount];
+            var expected = new byte[size.RedGreenBlueAlphaByteCount];
             random.NextBytes(expected);
-            if (planes == PcxHeader.RgbPlanes)
+            if (planes == PcxHeader.RedGreenBluePlanes)
             {
                 SetOpaqueAlpha(expected);
             }
@@ -289,7 +289,7 @@ public sealed class PcxImageTests
     /// <param name="cancellationToken">Cancels test generation and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_SeededRlePayloads_RejectsInvalidData(CancellationToken cancellationToken)
+    public async Task Decode_SeededRunLengthPayloads_RejectsInvalidData(CancellationToken cancellationToken)
     {
         var random = new SeededRandom(FuzzSeed);
         var accepted = 0;
@@ -301,7 +301,7 @@ public sealed class PcxImageTests
             var payload = new byte[random.Next(1, FuzzWidth * FuzzHeight)];
             random.NextBytes(payload);
             var source = CreateImage(VgaVersion, 1, 1, size, true, payload);
-            var pixels = new byte[size.RgbaByteCount];
+            var pixels = new byte[size.RedGreenBlueAlphaByteCount];
             try
             {
                 var decoded = ImageDecoders.Decode(source, pixels, cancellationToken);
@@ -322,7 +322,7 @@ public sealed class PcxImageTests
     /// <param name="pixels">The expected packed RGBA pixels.</param>
     private static void SetOpaqueAlpha(Span<byte> pixels)
     {
-        for (var offset = PcxHeader.RgbPlanes; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = PcxHeader.RedGreenBluePlanes; offset < pixels.Length; offset += ImageSize.PixelBytes)
         {
             pixels[offset] = byte.MaxValue;
         }

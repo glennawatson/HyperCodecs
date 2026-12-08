@@ -123,7 +123,7 @@ internal static class Jbig2HalftoneInput
         return result;
     }
 
-    /// <summary>Writes the collective pattern bitmap in MMR or arithmetic form.</summary>
+    /// <summary>Writes the collective pattern bitmap in doubly modified read or arithmetic form.</summary>
     /// <param name="options">The pattern dimensions and coding.</param>
     /// <param name="token">Cancels bitmap encoding.</param>
     /// <returns>The dictionary payload.</returns>
@@ -145,7 +145,7 @@ internal static class Jbig2HalftoneInput
 
         var result = new ArrayBufferWriter<byte>();
         var header = result.GetSpan(HeaderSize)[..HeaderSize];
-        header[0] = options.Arithmetic ? (byte)(options.Template << 1) : SegmentPayloads.MmrFlag;
+        header[0] = options.Arithmetic ? (byte)(options.Template << 1) : SegmentPayloads.ModifiedModifiedReadFlag;
         header[1] = (byte)options.Pattern.Width;
         header[HeaderSize - sizeof(uint) - 1] = (byte)options.Pattern.Height;
         BinaryPrimitives.WriteUInt32BigEndian(header[^sizeof(uint)..], (uint)(options.Count - 1));
@@ -182,7 +182,7 @@ internal static class Jbig2HalftoneInput
         var header = output.GetSpan(HeaderLength)[..HeaderLength];
         header.Clear();
         WriteDimensions(header, options.Canvas);
-        var flags = options.Arithmetic ? options.Template << 1 : SegmentPayloads.MmrFlag;
+        var flags = options.Arithmetic ? options.Template << 1 : SegmentPayloads.ModifiedModifiedReadFlag;
         const byte SkipFlag = 0x08;
         const byte BlackFlag = 0x80;
         flags |= options.Operation << OperatorShift;
@@ -230,7 +230,7 @@ internal static class Jbig2HalftoneInput
         }
     }
 
-    /// <summary>Encodes all bitplanes into MMR blocks or one continuous MQ stream with a T.88 terminator.</summary>
+    /// <summary>Encodes all bitplanes into doubly modified read blocks or one continuous MQ stream with a T.88 terminator.</summary>
     /// <param name="output">The segment payload writer.</param>
     /// <param name="bitmaps">The coded values in bitmap order.</param>
     /// <param name="size">The geometry of one packed plane.</param>
@@ -256,7 +256,7 @@ internal static class Jbig2HalftoneInput
             return;
         }
 
-        Span<short> coordinates = stackalloc short[GenericTemplate.MaxPixels * sizeof(ushort)];
+        Span<short> coordinates = stackalloc short[GenericTemplate.MaximumPixels * sizeof(ushort)];
         var offsets = GenericTemplate.PrepareImplicit(coding.Template, coding.X, coding.Y, coordinates);
         var contexts = new byte[1 << (offsets.Length / sizeof(ushort))];
         const int TemporaryMarkerBytes = 3;
@@ -371,7 +371,7 @@ internal static class Jbig2HalftoneInput
     /// <param name="index">The pattern index.</param>
     private static void Paint(Span<byte> result, in Jbig2HalftoneInputOptions options, Point point, int index)
     {
-        const int Xnor = 3;
+        const int ExclusiveNor = 3;
         var stride = BilevelBitmap.GetStride(options.Canvas.Width);
         for (var y = 0; y < options.Pattern.Height; y++)
         {
@@ -395,8 +395,8 @@ internal static class Jbig2HalftoneInput
                 {
                     0 => current | source,
                     1 => current & source,
-                    PackedRegionRows.Xor => current ^ source,
-                    Xnor => 1 ^ current ^ source,
+                    PackedRegionRows.ExclusiveOr => current ^ source,
+                    ExclusiveNor => 1 ^ current ^ source,
                     _ => source,
                 };
                 BilevelBitmap.Write(result.Slice(row * stride, stride), column, value != 0);

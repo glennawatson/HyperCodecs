@@ -8,7 +8,7 @@ namespace HyperCodecs.Video.Vp9;
 internal static class Vp9IntraPrediction
 {
     /// <summary>DC mode index, used for unavailable neighbor modes.</summary>
-    internal const int Dc = 0;
+    internal const int Average = 0;
 
     /// <summary>The vertical mode index.</summary>
     private const int Vertical = 1;
@@ -68,9 +68,9 @@ internal static class Vp9IntraPrediction
         Span<byte> left = stackalloc byte[Side];
         var corner = ReadEdges(plane, stride, x, y, edges, top, left);
         var block = plane[((y * stride) + x)..];
-        if (mode == Dc)
+        if (mode == Average)
         {
-            FillDc(block, stride, edges, top[..Side], left);
+            FillAverage(block, stride, edges, top[..Side], left);
             return;
         }
 
@@ -78,9 +78,9 @@ internal static class Vp9IntraPrediction
         for (var row = 0; row < Side; row++)
         {
             var line = block.Slice(row * stride, Side);
-            for (var col = 0; col < Side; col++)
+            for (var column = 0; column < Side; column++)
             {
-                line[col] = Sample(samples, row, col, mode);
+                line[column] = Sample(samples, row, column, mode);
             }
         }
     }
@@ -127,7 +127,7 @@ internal static class Vp9IntraPrediction
     /// <param name="edges">The available edges in the tile.</param>
     /// <param name="top">The four top samples.</param>
     /// <param name="left">The four left samples.</param>
-    private static void FillDc(Span<byte> block, int stride, Vp9PredictionEdges edges, ReadOnlySpan<byte> top, ReadOnlySpan<byte> left)
+    private static void FillAverage(Span<byte> block, int stride, Vp9PredictionEdges edges, ReadOnlySpan<byte> top, ReadOnlySpan<byte> left)
     {
         var sum = 0;
         var count = 0;
@@ -158,21 +158,21 @@ internal static class Vp9IntraPrediction
     /// <summary>Predicts one non-DC sample.</summary>
     /// <param name="edges">The reconstructed predictor samples.</param>
     /// <param name="row">The transform row.</param>
-    /// <param name="col">The transform column.</param>
+    /// <param name="column">The transform column.</param>
     /// <param name="mode">The intra mode.</param>
     /// <returns>The predicted sample.</returns>
     /// <exception cref="InvalidDataException">The mode is not a VP9 intra predictor.</exception>
-    private static byte Sample(scoped Vp9IntraEdges edges, int row, int col, int mode) => mode switch
+    private static byte Sample(scoped Vp9IntraEdges edges, int row, int column, int mode) => mode switch
     {
-        Vertical => edges.Top[col],
+        Vertical => edges.Top[column],
         Horizontal => edges.Left[row],
-        DownLeft => Diagonal(edges.Top, row + col),
-        DownRight => Average3(edges.At(col - row - 1 - 1), edges.At(col - row - 1), edges.At(col - row)),
-        DownRightSteep => DiagonalSteep(edges, distance: row, offset: col),
-        DownRightShallow => DiagonalSteep(new(edges.Left, edges.Top, edges.Corner), distance: col, offset: row),
-        UpRightShallow => Shallow(edges.Left, row, col, Side - 1),
-        DownLeftSteep => Shallow(edges.Top, col, row, TopCount - 1),
-        TrueMotion => (byte)Math.Clamp(edges.Top[col] + edges.Left[row] - edges.Corner, 0, byte.MaxValue),
+        DownLeft => Diagonal(edges.Top, row + column),
+        DownRight => Average3(edges.At(column - row - 1 - 1), edges.At(column - row - 1), edges.At(column - row)),
+        DownRightSteep => DiagonalSteep(edges, distance: row, offset: column),
+        DownRightShallow => DiagonalSteep(new(edges.Left, edges.Top, edges.Corner), distance: column, offset: row),
+        UpRightShallow => Shallow(edges.Left, row, column, Side - 1),
+        DownLeftSteep => Shallow(edges.Top, column, row, TopCount - 1),
+        TrueMotion => (byte)Math.Clamp(edges.Top[column] + edges.Left[row] - edges.Corner, 0, byte.MaxValue),
         _ => throw new InvalidDataException("Invalid VP9 prediction mode."),
     };
 
@@ -192,9 +192,9 @@ internal static class Vp9IntraPrediction
     private static byte Shallow(ReadOnlySpan<byte> edge, int offset, int distance, int last)
     {
         var start = offset + (distance >> 1);
-        var a = edge[Math.Min(start, last)];
-        var b = edge[Math.Min(start + 1, last)];
-        return (distance & 1) == 0 ? Average2(a, b) : Average3(a, b, edge[Math.Min(start + 1 + 1, last)]);
+        var firstSample = edge[Math.Min(start, last)];
+        var secondSample = edge[Math.Min(start + 1, last)];
+        return (distance & 1) == 0 ? Average2(firstSample, secondSample) : Average3(firstSample, secondSample, edge[Math.Min(start + 1 + 1, last)]);
     }
 
     /// <summary>Predicts the 117-degree direction or its transpose.</summary>

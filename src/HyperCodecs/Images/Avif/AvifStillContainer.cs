@@ -120,14 +120,14 @@ internal static class AvifStillContainer
 
     /// <summary>Writes an unprotected item information entry.</summary>
     /// <param name="writer">The file writer.</param>
-    /// <param name="id">The item's 16-bit identifier.</param>
+    /// <param name="identifier">The item's 16-bit identifier.</param>
     /// <param name="type">The coded or derived item type.</param>
     /// <param name="hidden">Whether this item is not displayed independently.</param>
-    internal static void WriteItem(ref AvifBoxWriter writer, ushort id, ReadOnlySpan<byte> type, bool hidden)
+    internal static void WriteItem(ref AvifBoxWriter writer, ushort identifier, ReadOnlySpan<byte> type, bool hidden)
     {
         var entry = writer.Begin("infe"u8);
         writer.UInt32(ItemEntryVersion | (hidden ? 1U : 0U));
-        writer.UInt16(id);
+        writer.UInt16(identifier);
         writer.UInt16(0);
         writer.Write(type);
         writer.Byte(0);

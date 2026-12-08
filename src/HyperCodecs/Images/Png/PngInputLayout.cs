@@ -14,14 +14,14 @@ public enum PngInputLayout
     GrayAlpha8 = 1,
 
     /// <summary>Red, green, and blue.</summary>
-    Rgb24 = 2,
+    RedGreenBlue24 = 2,
 
     /// <summary>Red, green, blue, and straight alpha.</summary>
-    Rgba8 = 3,
+    RedGreenBlueAlpha8 = 3,
 
     /// <summary>Blue, green, red, and alpha, with the colour samples multiplied by alpha.</summary>
-    PremultipliedBgra8 = 4,
+    PremultipliedBlueGreenRedAlpha8 = 4,
 
     /// <summary>Blue, green, red, and an ignored byte, with no alpha in the output.</summary>
-    Bgrx8 = 5,
+    BlueGreenRedUnused8 = 5,
 }

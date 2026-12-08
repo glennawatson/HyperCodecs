@@ -32,19 +32,32 @@ internal static class H263MotionRows
     /// <param name="narrow">Whether to load eight samples, leaving the upper lanes zero.</param>
     /// <returns>The predicted samples.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static Vector128<byte> Predict(ReadOnlySpan<byte> reference, int offset, int halfColumn, int halfRow, bool roundsDown, bool narrow)
+    internal static Vector128<byte> Predict(ReadOnlySpan<byte> reference, int offset, int halfColumn, int halfRow, bool roundsDown, bool narrow) =>
+        Predict(reference, offset, halfColumn, halfRow, roundsDown, narrow, Sse2.IsSupported);
+
+    /// <summary>Gets the whole-pixel or bilinear prediction for an eight- or sixteen-sample row, choosing how samples are averaged.</summary>
+    /// <param name="reference">The packed reference plane.</param>
+    /// <param name="offset">The integer part of the first sample position.</param>
+    /// <param name="halfColumn">One for horizontal interpolation or zero.</param>
+    /// <param name="halfRow">The stride for vertical interpolation or zero.</param>
+    /// <param name="roundsDown">Whether to use the lower rounding offsets.</param>
+    /// <param name="narrow">Whether to load eight samples, leaving the upper lanes zero.</param>
+    /// <param name="useSse2">Whether to average with the SSE2 instruction instead of widening.</param>
+    /// <returns>The predicted samples.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<byte> Predict(ReadOnlySpan<byte> reference, int offset, int halfColumn, int halfRow, bool roundsDown, bool narrow, bool useSse2)
     {
         ref var start = ref MemoryMarshal.GetReference(reference);
         var upperLeft = Load(ref start, offset, narrow);
         if (halfColumn == 0)
         {
-            return halfRow == 0 ? upperLeft : Average(upperLeft, Load(ref start, offset + halfRow, narrow), roundsDown);
+            return halfRow == 0 ? upperLeft : Average(upperLeft, Load(ref start, offset + halfRow, narrow), roundsDown, useSse2);
         }
 
         var upperRight = Load(ref start, offset + halfColumn, narrow);
         if (halfRow == 0)
         {
-            return Average(upperLeft, upperRight, roundsDown);
+            return Average(upperLeft, upperRight, roundsDown, useSse2);
         }
 
         var lowerLeft = Load(ref start, offset + halfRow, narrow);
@@ -57,10 +70,18 @@ internal static class H263MotionRows
     /// <param name="prediction">The predicted samples, with unused lanes zero.</param>
     /// <returns>The row's absolute error.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int AbsoluteError(ReadOnlySpan<byte> source, Vector128<byte> prediction)
+    internal static int AbsoluteError(ReadOnlySpan<byte> source, Vector128<byte> prediction) => AbsoluteError(source, prediction, Sse2.IsSupported);
+
+    /// <summary>Sums the absolute differences against the predicted row, choosing how the differences are summed.</summary>
+    /// <param name="source">The eight or sixteen source samples.</param>
+    /// <param name="prediction">The predicted samples, with unused lanes zero.</param>
+    /// <param name="useSse2">Whether to sum with the SSE2 instruction instead of widening.</param>
+    /// <returns>The row's absolute error.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static int AbsoluteError(ReadOnlySpan<byte> source, Vector128<byte> prediction, bool useSse2)
     {
         var original = Load(ref MemoryMarshal.GetReference(source), 0, source.Length == Vector64<byte>.Count);
-        if (Sse2.IsSupported)
+        if (useSse2)
         {
             var sums = Sse2.SumAbsoluteDifferences(original, prediction).AsUInt64();
             return (int)(sums.ToScalar() + sums.GetElement(1));
@@ -83,11 +104,12 @@ internal static class H263MotionRows
     /// <param name="first">The first contributing samples.</param>
     /// <param name="second">The second contributing samples.</param>
     /// <param name="roundsDown">Whether to round down on odd sums.</param>
+    /// <param name="useSse2">Whether to average with the SSE2 instruction.</param>
     /// <returns>The rounded averages.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<byte> Average(Vector128<byte> first, Vector128<byte> second, bool roundsDown)
+    private static Vector128<byte> Average(Vector128<byte> first, Vector128<byte> second, bool roundsDown, bool useSse2)
     {
-        if (Sse2.IsSupported)
+        if (useSse2)
         {
             var roundedUp = Sse2.Average(first, second);
             return roundsDown ? roundedUp - ((first ^ second) & Vector128<byte>.One) : roundedUp;

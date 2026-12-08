@@ -84,7 +84,7 @@ internal static class ZstandardLiterals
     /// <exception cref="InvalidDataException">The supplied bytes do not include a complete header.</exception>
     private static ZstandardLiteralsLayout ReadLayout(ReadOnlySpan<byte> source)
     {
-        var bits = new LsbBitReader(source);
+        var bits = new LeastSignificantBitReader(source);
         var mode = (int)bits.Read(ModeBits);
         var format = (int)bits.Peek(ModeBits);
         var layout = mode <= RunLength ? ReadPlainLayout(ref bits, mode, format) : ReadHuffmanLayout(ref bits, mode, format);
@@ -96,7 +96,7 @@ internal static class ZstandardLiterals
     /// <param name="mode">The selected uncompressed or run-length mode.</param>
     /// <param name="format">The available bits describing the size width.</param>
     /// <returns>The packed and expanded sizes.</returns>
-    private static ZstandardLiteralsLayout ReadPlainLayout(scoped ref LsbBitReader bits, int mode, int format)
+    private static ZstandardLiteralsLayout ReadPlainLayout(scoped ref LeastSignificantBitReader bits, int mode, int format)
     {
         const int ShortBits = 5;
         const int MediumBits = 12;
@@ -119,7 +119,7 @@ internal static class ZstandardLiterals
     /// <param name="mode">Whether a new Huffman tree is present.</param>
     /// <param name="format">The stream-count and width selector.</param>
     /// <returns>The packed and expanded sizes and stream count.</returns>
-    private static ZstandardLiteralsLayout ReadHuffmanLayout(scoped ref LsbBitReader bits, int mode, int format)
+    private static ZstandardLiteralsLayout ReadHuffmanLayout(scoped ref LeastSignificantBitReader bits, int mode, int format)
     {
         bits.Skip(ModeBits);
         var extensionBytes = Math.Max(0, format - 1);

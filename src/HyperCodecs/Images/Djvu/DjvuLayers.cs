@@ -13,10 +13,10 @@ namespace HyperCodecs.Images.Djvu;
 internal readonly record struct DjvuLayers(DjvuChunk Background, DjvuChunk Foreground, DjvuChunk Mask)
 {
     /// <summary>The INFO chunk identifier.</summary>
-    private const uint Info = 0x494E464F;
+    private const uint Information = 0x494E464F;
 
     /// <summary>The full INFO record length in DjVu version 3.</summary>
-    private const int InfoLength = 10;
+    private const int InformationLength = 10;
 
     /// <summary>The BGjp chunk identifier.</summary>
     private const uint BackgroundJpeg = 0x42476A70;
@@ -25,7 +25,7 @@ internal readonly record struct DjvuLayers(DjvuChunk Background, DjvuChunk Foreg
     private const uint ForegroundJpeg = 0x46476A70;
 
     /// <summary>The Smmr chunk identifier.</summary>
-    private const uint Mmr = 0x536D6D72;
+    private const uint CcittGroupFour = 0x536D6D72;
 
     /// <summary>The BG44 wavelet background chunk identifier.</summary>
     private const uint BackgroundWavelet = 0x42473434;
@@ -34,10 +34,10 @@ internal readonly record struct DjvuLayers(DjvuChunk Background, DjvuChunk Foreg
     private const uint ForegroundWavelet = 0x46473434;
 
     /// <summary>The Sjbz symbol-coded mask chunk identifier.</summary>
-    private const uint Jb2Mask = 0x536A627A;
+    private const uint Jbig2Mask = 0x536A627A;
 
     /// <summary>The FGbz symbol palette chunk identifier.</summary>
-    private const uint Jb2Palette = 0x4647627A;
+    private const uint Jbig2Palette = 0x4647627A;
 
     /// <summary>The INCL shared component reference chunk identifier.</summary>
     private const uint Include = 0x494E434C;
@@ -47,15 +47,15 @@ internal readonly record struct DjvuLayers(DjvuChunk Background, DjvuChunk Foreg
     /// <param name="page">The selected page form.</param>
     /// <returns>The stored dimensions and the child chunk offset.</returns>
     /// <exception cref="InvalidDataException">The first chunk lacks a complete INFO header or declares a zero dimension.</exception>
-    internal static DjvuPageInfo ReadInfo(ReadOnlySpan<byte> source, DjvuChunk page)
+    internal static DjvuPageInformation ReadInformation(ReadOnlySpan<byte> source, DjvuChunk page)
     {
-        var info = DjvuChunk.Read(source, page.Offset + sizeof(uint));
-        if (info.Id != Info || info.Length < InfoLength)
+        var information = DjvuChunk.Read(source, page.Offset + sizeof(uint));
+        if (information.Identifier != Information || information.Length < InformationLength)
         {
             throw new InvalidDataException("The first chunk of a DjVu page must contain a complete INFO header.");
         }
 
-        var payload = source[info.Offset..];
+        var payload = source[information.Offset..];
         var width = BinaryPrimitives.ReadUInt16BigEndian(payload);
         var height = BinaryPrimitives.ReadUInt16BigEndian(payload[sizeof(ushort)..]);
         if (width == 0 || height == 0)
@@ -63,7 +63,7 @@ internal readonly record struct DjvuLayers(DjvuChunk Background, DjvuChunk Foreg
             throw new InvalidDataException("The DjVu page dimensions are zero.");
         }
 
-        return new(new(width, height), info.GetNextOffset(source));
+        return new(new(width, height), information.GetNextOffset(source));
     }
 
     /// <summary>Finds the raster contributions without reading annotations or text.</summary>
@@ -102,15 +102,15 @@ internal readonly record struct DjvuLayers(DjvuChunk Background, DjvuChunk Foreg
     /// <exception cref="InvalidDataException">The chunk duplicates INFO or contains an empty or duplicated raster layer.</exception>
     /// <exception cref="NotSupportedException">The chunk uses unsupported raster coding or references a shared component.</exception>
     private DjvuLayers Add(DjvuChunk chunk) =>
-        chunk.Id switch
+        chunk.Identifier switch
         {
             BackgroundJpeg => this with { Background = ReadUnique(Background, chunk) },
             ForegroundJpeg => this with { Foreground = ReadUnique(Foreground, chunk) },
-            Mmr => this with { Mask = ReadUnique(Mask, chunk) },
+            CcittGroupFour => this with { Mask = ReadUnique(Mask, chunk) },
             BackgroundWavelet or ForegroundWavelet => throw new NotSupportedException("DjVu IW44 colour layers are not supported."),
-            Jb2Mask or Jb2Palette => throw new NotSupportedException("DjVu JB2 symbol masks and palettes are not supported."),
+            Jbig2Mask or Jbig2Palette => throw new NotSupportedException("DjVu JB2 symbol masks and palettes are not supported."),
             Include => throw new NotSupportedException("DjVu shared components are not supported for raster decoding."),
-            Info => throw new InvalidDataException("A DjVu page cannot contain a second INFO chunk."),
+            Information => throw new InvalidDataException("A DjVu page cannot contain a second INFO chunk."),
             _ => this,
         };
 

@@ -20,10 +20,10 @@ public class HyperCodecsBmpBenchmarks
     private const int Height = 193;
 
     /// <summary>The stored byte width of an aligned row.</summary>
-    private const int RowStride = (((Width * BmpBgrRows.BgrBytes) + sizeof(uint) - 1) / sizeof(uint)) * sizeof(uint);
+    private const int RowStride = (((Width * BmpBlueGreenRedRows.BlueGreenRedBytes) + sizeof(uint) - 1) / sizeof(uint)) * sizeof(uint);
 
     /// <summary>The BMP header followed by the information header.</summary>
-    private const int PixelOffset = BmpFileHeader.Length + BmpHeader.InfoLength;
+    private const int PixelOffset = BmpFileHeader.Length + BmpHeader.InformationLength;
 
     /// <summary>The byte offset of the pixel pointer in a BMP header.</summary>
     private const int PixelPointer = 10;
@@ -54,11 +54,11 @@ public class HyperCodecsBmpBenchmarks
         BinaryPrimitives.WriteInt32LittleEndian(_source.AsSpan(sizeof(ushort)), _source.Length);
         BinaryPrimitives.WriteInt32LittleEndian(_source.AsSpan(PixelPointer), PixelOffset);
         var dib = _source.AsSpan(BmpFileHeader.Length);
-        BinaryPrimitives.WriteInt32LittleEndian(dib, BmpHeader.InfoLength);
+        BinaryPrimitives.WriteInt32LittleEndian(dib, BmpHeader.InformationLength);
         BinaryPrimitives.WriteInt32LittleEndian(dib[sizeof(uint)..], Width);
         BinaryPrimitives.WriteInt32LittleEndian(dib[HeightField..], Height);
         BinaryPrimitives.WriteUInt16LittleEndian(dib[PlanesField..], 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(dib[DepthField..], BmpHeader.BgrDepth);
+        BinaryPrimitives.WriteUInt16LittleEndian(dib[DepthField..], BmpHeader.BlueGreenRedDepth);
         for (var index = PixelOffset; index < _source.Length; index++)
         {
             _source[index] = unchecked((byte)index);
@@ -79,7 +79,7 @@ public class HyperCodecsBmpBenchmarks
     /// <summary>Writes compact RGB without expanding the padded 24-bit source to RGBA.</summary>
     /// <returns>The first red sample.</returns>
     [Benchmark]
-    public byte DecodeImportRgb24()
+    public byte DecodeImportRedGreenBlue24()
     {
         BmpImages.OpenRaster(_source, CancellationToken.None).Decode(_pixels, CancellationToken.None);
         return _pixels[0];
@@ -88,7 +88,7 @@ public class HyperCodecsBmpBenchmarks
     /// <summary>Permutes the masked byte channels into straight BGRA without staging a raster.</summary>
     /// <returns>The first blue sample.</returns>
     [Benchmark]
-    public byte DecodeImportBgra32()
+    public byte DecodeImportBlueGreenRedAlpha32()
     {
         BmpImages.OpenRaster(_masked, CancellationToken.None).Decode(_pixels, CancellationToken.None);
         return _pixels[0];
@@ -99,7 +99,7 @@ public class HyperCodecsBmpBenchmarks
     [Benchmark]
     public byte DecodeBmpRowScalar()
     {
-        BmpBgrRows.Decode(_source.AsSpan(PixelOffset, RowStride), _pixels.AsSpan(0, Width * ImageSize.PixelBytes), BmpBgrRows.BgrBytes, vectorize: false);
+        BmpBlueGreenRedRows.Decode(_source.AsSpan(PixelOffset, RowStride), _pixels.AsSpan(0, Width * ImageSize.PixelBytes), BmpBlueGreenRedRows.BlueGreenRedBytes, vectorize: false);
         return _pixels[0];
     }
 
@@ -108,7 +108,11 @@ public class HyperCodecsBmpBenchmarks
     [Benchmark]
     public byte DecodeBmpRowVector()
     {
-        BmpBgrRows.Decode(_source.AsSpan(PixelOffset, RowStride), _pixels.AsSpan(0, Width * ImageSize.PixelBytes), BmpBgrRows.BgrBytes, BmpBgrRows.IsShuffleAccelerated);
+        BmpBlueGreenRedRows.Decode(
+            _source.AsSpan(PixelOffset, RowStride),
+            _pixels.AsSpan(0, Width * ImageSize.PixelBytes),
+            BmpBlueGreenRedRows.BlueGreenRedBytes,
+            BmpBlueGreenRedRows.IsShuffleAccelerated);
         return _pixels[0];
     }
 
@@ -116,7 +120,7 @@ public class HyperCodecsBmpBenchmarks
     /// <returns>The owned file bytes.</returns>
     private byte[] SetupMasked()
     {
-        const int MaskOffset = BmpFileHeader.Length + BmpHeader.InfoLength;
+        const int MaskOffset = BmpFileHeader.Length + BmpHeader.InformationLength;
         const uint RedMask = 0x000000FF;
         const uint BlueMask = 0x00FF0000;
         var writer = new ArrayBufferWriter<byte>();

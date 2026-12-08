@@ -50,7 +50,7 @@ internal static class H264InterStrength
     {
         var self = new H264EdgeBlocks(address, CodedMask(picture, address), H264MotionCompare.IsUniform(picture, address));
         H264EdgeBlocks? left = filtered.Left ? Neighbour(picture, address - 1) : null;
-        H264EdgeBlocks? top = filtered.Top ? Neighbour(picture, address - picture.MbWidth) : null;
+        H264EdgeBlocks? top = filtered.Top ? Neighbour(picture, address - picture.MacroblockWidth) : null;
         Span<H264BlockMotion> own = stackalloc H264BlockMotion[Blocks];
         Span<H264BlockMotion> across = stackalloc H264BlockMotion[NeighbourBlocks];
         GatherOwn(picture, self, own);
@@ -74,7 +74,7 @@ internal static class H264InterStrength
     /// <returns>One bit for each block, row after row.</returns>
     private static int CodedMask(H264Picture picture, int address)
     {
-        var counts = picture.Counts.AsSpan(address * H264Picture.CountsPerMb, Blocks);
+        var counts = picture.Counts.AsSpan(address * H264Picture.CountsPerMacroblock, Blocks);
         if (!picture.Transform8x8[address])
         {
             var mask = 0;
@@ -104,7 +104,7 @@ internal static class H264InterStrength
     /// <param name="address">The neighbouring macroblock.</param>
     /// <returns>Its address and coefficient flags; an intra macroblock has flags of -1.</returns>
     private static H264EdgeBlocks Neighbour(H264Picture picture, int address) =>
-        picture.Kinds[address] == H264MbKind.Inter ? new(address, CodedMask(picture, address), false) : new(address, -1, false);
+        picture.Kinds[address] == H264MacroblockKind.Inter ? new(address, CodedMask(picture, address), false) : new(address, -1, false);
 
     /// <summary>Reads the motion of the 16 blocks of the macroblock; when they all move alike only the first is read.</summary>
     /// <param name="picture">The frame.</param>

@@ -19,7 +19,7 @@ public class PngNativeDecodeBenchmarks
     private const int Height = 129;
 
     /// <summary>The RGB sample count.</summary>
-    private const int Rgb = 3;
+    private const int RedGreenBlue = 3;
 
     /// <summary>The number of palette entries, forcing eight-bit indices with a bounded range.</summary>
     private const int PaletteEntries = 129;
@@ -28,7 +28,7 @@ public class PngNativeDecodeBenchmarks
     private static readonly ImageSize Size = new(Width, Height);
 
     /// <summary>The caller-owned packed destination reused by all methods.</summary>
-    private readonly byte[] _destination = new byte[Width * Height * Rgb * sizeof(ushort)];
+    private readonly byte[] _destination = new byte[Width * Height * RedGreenBlue * sizeof(ushort)];
 
     /// <summary>The generated bilevel image.</summary>
     private ReadOnlyMemory<byte> _bilevel;
@@ -37,10 +37,10 @@ public class PngNativeDecodeBenchmarks
     private ReadOnlyMemory<byte> _indexed;
 
     /// <summary>The generated sixteen-bit RGB image.</summary>
-    private ReadOnlyMemory<byte> _rgb16;
+    private ReadOnlyMemory<byte> _redGreenBlue16;
 
     /// <summary>The generated eight-bit RGBA image.</summary>
-    private ReadOnlyMemory<byte> _rgba8;
+    private ReadOnlyMemory<byte> _redGreenBlueAlpha8;
 
     /// <summary>Gets or sets whether the test inputs use Adam7.</summary>
     [Params(false, true)]
@@ -52,9 +52,9 @@ public class PngNativeDecodeBenchmarks
     {
         const int Pattern = 23;
         var pixels = new byte[Width * Height];
-        for (var i = 0; i < pixels.Length; i++)
+        for (var index = 0; index < pixels.Length; index++)
         {
-            pixels[i] = (byte)((i / Pattern) & 1);
+            pixels[index] = (byte)((index / Pattern) & 1);
         }
 
         var writer = new ArrayBufferWriter<byte>();
@@ -63,40 +63,40 @@ public class PngNativeDecodeBenchmarks
         writer.Clear();
 
         var palette = new byte[PaletteEntries * ImageSize.PixelBytes];
-        for (var i = 0; i < PaletteEntries; i++)
+        for (var index = 0; index < PaletteEntries; index++)
         {
-            var color = palette.AsSpan(i * ImageSize.PixelBytes, ImageSize.PixelBytes);
-            color[..Rgb].Fill((byte)i);
+            var color = palette.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            color[..RedGreenBlue].Fill((byte)index);
             color[^1] = byte.MaxValue;
         }
 
-        for (var i = 0; i < pixels.Length; i++)
+        for (var index = 0; index < pixels.Length; index++)
         {
-            pixels[i] = (byte)((i / Pattern) % PaletteEntries);
+            pixels[index] = (byte)((index / Pattern) % PaletteEntries);
         }
 
         PngEncoder.EncodeIndexed(pixels, Size, Width, palette, Interlaced, writer, CancellationToken.None);
         _indexed = writer.WrittenSpan.ToArray();
         writer.Clear();
 
-        var words = new ushort[pixels.Length * Rgb];
-        for (var i = 0; i < words.Length; i++)
+        var words = new ushort[pixels.Length * RedGreenBlue];
+        for (var index = 0; index < words.Length; index++)
         {
-            words[i] = unchecked((ushort)(i * Pattern));
+            words[index] = unchecked((ushort)(index * Pattern));
         }
 
-        PngEncoder.Encode16(words, Size, Width * Rgb, Png16BitLayout.Rgb, Interlaced, writer, CancellationToken.None);
-        _rgb16 = writer.WrittenSpan.ToArray();
+        PngEncoder.Encode16(words, Size, Width * RedGreenBlue, Png16BitLayout.RedGreenBlue, Interlaced, writer, CancellationToken.None);
+        _redGreenBlue16 = writer.WrittenSpan.ToArray();
         writer.Clear();
 
-        var rgba = new byte[Size.RgbaByteCount];
-        for (var index = 0; index < rgba.Length; index++)
+        var redGreenBlueAlpha = new byte[Size.RedGreenBlueAlphaByteCount];
+        for (var index = 0; index < redGreenBlueAlpha.Length; index++)
         {
-            rgba[index] = (byte)(index * Pattern);
+            redGreenBlueAlpha[index] = (byte)(index * Pattern);
         }
 
-        PngEncoder.Encode(rgba, Size, Interlaced, writer, CancellationToken.None);
-        _rgba8 = writer.WrittenMemory;
+        PngEncoder.Encode(redGreenBlueAlpha, Size, Interlaced, writer, CancellationToken.None);
+        _redGreenBlueAlpha8 = writer.WrittenMemory;
     }
 
     /// <summary>Restores packed one-bit grayscale rows.</summary>
@@ -112,7 +112,7 @@ public class PngNativeDecodeBenchmarks
     /// <summary>Restores RGB channels in big-endian word order.</summary>
     /// <returns>The first byte of the last row.</returns>
     [Benchmark]
-    public byte DecodeRgb16() => Decode(_rgb16);
+    public byte DecodeRedGreenBlue16() => Decode(_redGreenBlue16);
 
     /// <summary>Expands opaque palette entries directly into RGB24.</summary>
     /// <returns>The first byte of the last row.</returns>
@@ -122,7 +122,7 @@ public class PngNativeDecodeBenchmarks
     /// <summary>Writes straight BGRA bytes without staging an RGBA image.</summary>
     /// <returns>The first byte of the last row.</returns>
     [Benchmark]
-    public byte DecodeRasterBgra8() => DecodeRaster(_rgba8.Span);
+    public byte DecodeRasterBlueGreenRedAlpha8() => DecodeRaster(_redGreenBlueAlpha8.Span);
 
     /// <summary>Opens the file and reconstructs the packed raster in the reused buffer.</summary>
     /// <param name="source">The encoded PNG.</param>

@@ -169,7 +169,7 @@ public sealed class CcittGroup4EncoderTests
         var writer = new ArrayBufferWriter<byte>();
         CcittGroup4Encoder.Encode(pixels, size, writer, cancellationToken);
         var decoded = new byte[pixels.Length];
-        var consumed = CcittFax.DecodeMmr(writer.WrittenSpan, decoded, size, requireEndOfBlock: true, cancellationToken);
+        var consumed = CcittFax.DecodeModifiedModifiedRead(writer.WrittenSpan, decoded, size, requireEndOfBlock: true, cancellationToken);
         var expected = pixels.AsSpan().ToArray();
         ClearPadding(expected, size);
         await Assert.That(consumed).IsEqualTo(writer.WrittenCount);

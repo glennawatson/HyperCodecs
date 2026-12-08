@@ -19,7 +19,7 @@ internal static class MotionJpegSourceFields
     internal static MotionJpegSourceField Read(ReadOnlySpan<byte> source, bool markerless, CancellationToken token)
     {
         var header = JpegHeader.Read(source, sizeOnly: false, token);
-        if (header.Process != JpegMarker.StartOfFrame0 || header.Color is not (JpegColor.Gray or JpegColor.YCbCr))
+        if (header.Process != JpegMarker.StartOfFrame0 || header.Color is not (JpegColor.Gray or JpegColor.LumaChroma))
         {
             throw new NotSupportedException("QuickTime Motion JPEG writing requires baseline grayscale or YCbCr JPEG input.");
         }
@@ -28,7 +28,9 @@ internal static class MotionJpegSourceFields
         var huffman = default(TableLocation);
         Range frame = default;
         var remaining = source[sizeof(ushort)..];
-        while (!remaining.IsEmpty)
+
+        // JpegHeader.Read has already walked these segments up to the scan, so the loop always ends at the scan marker.
+        while (true)
         {
             token.ThrowIfCancellationRequested();
             var marker = JpegHeader.ReadMarker(ref remaining);
@@ -69,8 +71,6 @@ internal static class MotionJpegSourceFields
                 }
             }
         }
-
-        throw new InvalidDataException("The source JPEG is missing its scan.");
     }
 
     /// <summary>Checks the table and scan layout before writing the container.</summary>
@@ -82,7 +82,7 @@ internal static class MotionJpegSourceFields
     private static void ValidateTables(TableLocation quantisation, TableLocation huffman, ReadOnlySpan<byte> scan, int components)
     {
         const int MaximumPayload = ushort.MaxValue - sizeof(ushort);
-        _ = JpegDctSpectral.Read(scan, components, progressive: false);
+        _ = JpegDiscreteCosineTransformSpectral.Read(scan, components, progressive: false);
         if (scan[0] != components || quantisation.Length is <= 0 or > MaximumPayload || huffman.Length is <= 0 or > MaximumPayload)
         {
             throw new InvalidDataException("Motion JPEG needs one complete scan with its own quantisation and Huffman tables.");

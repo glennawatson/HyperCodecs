@@ -18,16 +18,16 @@ internal sealed class CeltDecoder
     internal const int Overlap = 120;
 
     /// <summary>The samples of the longest frame, 20 ms at 48 kHz.</summary>
-    internal const int MaxFrameSize = 960;
+    internal const int MaximumFrameSize = 960;
 
     /// <summary>The number of times a frame can be halved: from 20 ms to 2.5 ms.</summary>
-    internal const int MaxShift = 3;
+    internal const int MaximumShift = 3;
 
     /// <summary>The samples of output a channel keeps, which the comb filter reads back through.</summary>
     internal const int HistorySize = 2048;
 
     /// <summary>The most bytes a frame may have.</summary>
-    internal const int MaxFrameBytes = 1275;
+    internal const int MaximumFrameBytes = 1275;
 
     /// <summary>The logarithm of the probability of the silence flag.</summary>
     private const int SilenceOdds = 15;
@@ -45,7 +45,7 @@ internal sealed class CeltDecoder
     private const int FirstBit = 1;
 
     /// <summary>The most channels.</summary>
-    private const int MaxChannels = 2;
+    private const int MaximumChannels = 2;
 
     /// <summary>The fractional bits of the bit counts.</summary>
     private const int FractionBits = CeltAllocation.FractionBits;
@@ -81,22 +81,22 @@ internal sealed class CeltDecoder
     private readonly CeltSynthesisWorkspace _workspace = new();
 
     /// <summary>The inverse transform.</summary>
-    private readonly CeltMdct _mdct = new();
+    private readonly CeltModifiedDiscreteCosineTransform _modifiedDiscreteCosineTransform = new();
 
     /// <summary>The normalised shapes of the bands of both channels.</summary>
-    private readonly float[] _shapes = new float[MaxChannels * MaxFrameSize];
+    private readonly float[] _shapes = new float[MaximumChannels * MaximumFrameSize];
 
     /// <summary>The spectrum of both channels.</summary>
-    private readonly float[] _spectrum = new float[MaxChannels * MaxFrameSize];
+    private readonly float[] _spectrum = new float[MaximumChannels * MaximumFrameSize];
 
     /// <summary>The amplitude of each band of both channels.</summary>
-    private readonly float[] _amplitudes = new float[MaxChannels * CeltEnergy.Bands];
+    private readonly float[] _amplitudes = new float[MaximumChannels * CeltEnergy.Bands];
 
     /// <summary>The collapse mask of each band of both channels.</summary>
-    private readonly byte[] _masks = new byte[MaxChannels * CeltEnergy.Bands];
+    private readonly byte[] _masks = new byte[MaximumChannels * CeltEnergy.Bands];
 
     /// <summary>The memory of the de-emphasis filter of each channel.</summary>
-    private readonly float[] _deemphasis = new float[MaxChannels];
+    private readonly float[] _deemphasis = new float[MaximumChannels];
 
     /// <summary>The comb filter that follows the frame decoded last.</summary>
     private CeltPostFilterSettings _postFilter;
@@ -148,11 +148,11 @@ internal sealed class CeltDecoder
     /// <param name="samples">The samples of each channel the frame holds: 120, 240, 480 or 960.</param>
     /// <param name="streamChannels">The channels the frame was coded with.</param>
     /// <param name="pcm">Receives the samples, the channels interleaved.</param>
-    /// <returns>The samples of each channel decoded, or a negative number when the frame is not valid.</returns>
-    internal int Decode(ReadOnlySpan<byte> data, int samples, int streamChannels, Span<float> pcm)
+    /// <exception cref="InvalidDataException">The frame size or length is not one a CELT frame can have.</exception>
+    internal void Decode(ReadOnlySpan<byte> data, int samples, int streamChannels, Span<float> pcm)
     {
         var decoder = new OpusRangeDecoder(data);
-        return Decode(ref decoder, data.Length, samples, streamChannels, pcm);
+        Decode(ref decoder, data.Length, samples, streamChannels, pcm);
     }
 
     /// <summary>Decodes one frame from a range decoder that may already have been used by another layer.</summary>
@@ -161,19 +161,19 @@ internal sealed class CeltDecoder
     /// <param name="samples">The samples of each channel the frame holds: 120, 240, 480 or 960.</param>
     /// <param name="streamChannels">The channels the frame was coded with.</param>
     /// <param name="pcm">Receives the samples, the channels interleaved.</param>
-    /// <returns>The samples of each channel decoded, or a negative number when the frame is not valid.</returns>
-    internal int Decode(ref OpusRangeDecoder decoder, int length, int samples, int streamChannels, Span<float> pcm)
+    /// <exception cref="InvalidDataException">The frame size or length is not one a CELT frame can have.</exception>
+    internal void Decode(ref OpusRangeDecoder decoder, int length, int samples, int streamChannels, Span<float> pcm)
     {
         var frameSize = GetFrameSize(samples);
-        if (frameSize < 0 || length > MaxFrameBytes || pcm.Length < samples * _channels)
+        if (frameSize < 0 || length > MaximumFrameBytes || pcm.Length < samples * _channels)
         {
-            return -1;
+            throw new InvalidDataException("The Opus frame is not valid.");
         }
 
         if (length <= 1)
         {
             pcm[..(samples * _channels)].Clear();
-            return samples;
+            return;
         }
 
         PrepareFrame(frameSize, streamChannels, samples);
@@ -181,7 +181,6 @@ internal sealed class CeltDecoder
         DecodeBands(ref decoder, length, samples, flags);
         Synthesize(flags, samples, pcm);
         _seed = decoder.Range;
-        return samples;
     }
 
     /// <summary>Works out the log2 of a frame's size in units of 2.5 ms.</summary>
@@ -189,7 +188,7 @@ internal sealed class CeltDecoder
     /// <returns>0 to 3, or -1 if the size is not one a CELT frame can have.</returns>
     private static int GetFrameSize(int samples)
     {
-        for (var frameSize = 0; frameSize <= MaxShift; frameSize++)
+        for (var frameSize = 0; frameSize <= MaximumShift; frameSize++)
         {
             if (ShortBlockSize << frameSize == samples)
             {
@@ -248,7 +247,7 @@ internal sealed class CeltDecoder
         var postFilter = default(CeltPostFilterSettings);
         if (Start == 0 && tell + PostFilterBits <= totalBits)
         {
-            postFilter = CeltSideInfo.ReadPostFilter(ref decoder, totalBits);
+            postFilter = CeltSideInformation.ReadPostFilter(ref decoder, totalBits);
             tell = decoder.Tell();
         }
 
@@ -272,11 +271,11 @@ internal sealed class CeltDecoder
     {
         var frame = _frame;
         CeltEnergy.ReadCoarse(ref decoder, _energy.Current, frame, flags.Intra);
-        CeltSideInfo.ReadTimeFrequency(ref decoder, frame, flags.Transient);
-        var spread = CeltSideInfo.ReadSpread(ref decoder, length * BitsPerByte);
+        CeltSideInformation.ReadTimeFrequency(ref decoder, frame, flags.Transient);
+        var spread = CeltSideInformation.ReadSpread(ref decoder, length * BitsPerByte);
         var reserve = ReadAllocation(ref decoder, length, flags.Transient);
         CeltEnergy.ReadFine(ref decoder, _energy.Current, frame);
-        var second = frame.Channels == MaxChannels ? _shapes.AsSpan(samples, samples) : default;
+        var second = frame.Channels == MaximumChannels ? _shapes.AsSpan(samples, samples) : default;
         var reader = new CeltBandReader(decoder, frame, spread, _seed);
         reader.ReadAll(_shapes.AsSpan(0, samples), second, _masks, ((length * BitsPerByte) << FractionBits) - reserve, flags.Transient);
         decoder = reader.Decoder;
@@ -298,7 +297,7 @@ internal sealed class CeltDecoder
         var frame = _frame;
         CeltAllocation.InitializeCaps(frame);
         var frameBits = (length * BitsPerByte) << FractionBits;
-        frame.Trim = CeltSideInfo.ReadAllocationRequests(ref decoder, frame, frameBits);
+        frame.Trim = CeltSideInformation.ReadAllocationRequests(ref decoder, frame, frameBits);
         var bits = frameBits - decoder.TellFractional() - 1;
         var reserve = transient && frame.FrameSize >= AntiCollapseFrameSize && bits >= (frame.FrameSize + AntiCollapseFrameSize) << FractionBits ? AntiCollapseBits : 0;
         frame.TotalBits = bits - reserve;
@@ -326,7 +325,7 @@ internal sealed class CeltDecoder
         {
             var history = _history[channel];
             history.AsSpan(samples, HistorySize - samples).CopyTo(history);
-            CeltSynthesis.Inverse(_mdct, _workspace, _spectrum.AsSpan(channel * samples, samples), flags.Transient, history);
+            CeltSynthesis.Inverse(_modifiedDiscreteCosineTransform, _workspace, _spectrum.AsSpan(channel * samples, samples), flags.Transient, history);
         }
 
         ApplyPostFilter(flags.PostFilter, samples);
@@ -342,15 +341,15 @@ internal sealed class CeltDecoder
     /// <param name="samples">The samples of each channel the frame holds.</param>
     private void MixChannels(int streamChannels, int samples)
     {
-        if (_channels == MaxChannels && streamChannels == 1)
+        if (_channels == MaximumChannels && streamChannels == 1)
         {
             _spectrum.AsSpan(0, samples).CopyTo(_spectrum.AsSpan(samples, samples));
         }
-        else if (_channels == 1 && streamChannels == MaxChannels)
+        else if (_channels == 1 && streamChannels == MaximumChannels)
         {
-            for (var i = 0; i < samples; i++)
+            for (var sampleIndex = 0; sampleIndex < samples; sampleIndex++)
             {
-                _spectrum[i] = Half * (_spectrum[i] + _spectrum[samples + i]);
+                _spectrum[sampleIndex] = Half * (_spectrum[sampleIndex] + _spectrum[samples + sampleIndex]);
             }
         }
     }
@@ -394,9 +393,9 @@ internal sealed class CeltDecoder
 
         if (transient)
         {
-            for (var i = 0; i < current.Length; i++)
+            for (var currentIndex = 0; currentIndex < current.Length; currentIndex++)
             {
-                energy.Previous[i] = Math.Min(energy.Previous[i], current[i]);
+                energy.Previous[currentIndex] = Math.Min(energy.Previous[currentIndex], current[currentIndex]);
             }
         }
         else
@@ -404,9 +403,9 @@ internal sealed class CeltDecoder
             energy.Previous.CopyTo(energy.BeforePrevious, 0);
             current.CopyTo(energy.Previous, 0);
             var rise = BackgroundRise * (1 << frame.FrameSize);
-            for (var i = 0; i < current.Length; i++)
+            for (var currentIndex = 0; currentIndex < current.Length; currentIndex++)
             {
-                energy.Background[i] = Math.Min(energy.Background[i] + rise, current[i]);
+                energy.Background[currentIndex] = Math.Min(energy.Background[currentIndex] + rise, current[currentIndex]);
             }
         }
 
@@ -417,7 +416,7 @@ internal sealed class CeltDecoder
     private void ClearUnusedBands()
     {
         var energy = _energy;
-        for (var channel = 0; channel < MaxChannels; channel++)
+        for (var channel = 0; channel < MaximumChannels; channel++)
         {
             for (var band = 0; band < CeltEnergy.Bands; band++)
             {

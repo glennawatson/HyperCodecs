@@ -35,9 +35,9 @@ public sealed class GifEncoderTests
     public async Task EncodeIndexed_CodeWidthBoundary_PacksExactBits(int width, string expectedTail, CancellationToken cancellationToken)
     {
         ReadOnlySpan<byte> indices = [0, 1, 0x02, 0x03];
-        ReadOnlySpan<byte> rgb = [0, 0, 0, 0xFF, 0, 0, 0, 0xFF, 0, 0, 0, 0xFF];
+        ReadOnlySpan<byte> redGreenBlue = [0, 0, 0, 0xFF, 0, 0, 0, 0xFF, 0, 0, 0, 0xFF];
         var output = new ArrayBufferWriter<byte>();
-        GifEncoder.EncodeIndexed(indices[..width], rgb, -1, new(width, 1), output, cancellationToken);
+        GifEncoder.EncodeIndexed(indices[..width], redGreenBlue, -1, new(width, 1), output, cancellationToken);
 
         var tail = Convert.FromHexString(expectedTail);
         await Assert.That(output.WrittenSpan.EndsWith(tail)).IsTrue();
@@ -56,7 +56,7 @@ public sealed class GifEncoderTests
         var size = new ImageSize(Width, 1);
         var output = new ArrayBufferWriter<byte>();
         GifEncoder.Encode(pixels, size, output, cancellationToken);
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(output.WrittenSpan[ControlOffset..].StartsWith<byte>([0x21, 0xF9, 0x04, 1, 0, 0, 1, 0])).IsTrue();
         await Assert.That(GifImage.Decode(output.WrittenMemory, decoded, cancellationToken)).IsEqualTo(size);
@@ -74,15 +74,15 @@ public sealed class GifEncoderTests
         var size = new ImageSize(Width, Height);
         var indices = new byte[Width * Height];
         new SeededRandom(0x474946).NextBytes(indices);
-        var rgb = new byte[GifColours.EntryBytes * GifColours.MaxColours];
-        for (var index = 0; index < GifColours.MaxColours; index++)
+        var redGreenBlue = new byte[GifColours.EntryBytes * GifColours.MaximumColours];
+        for (var index = 0; index < GifColours.MaximumColours; index++)
         {
-            rgb[index * GifColours.EntryBytes] = (byte)index;
+            redGreenBlue[index * GifColours.EntryBytes] = (byte)index;
         }
 
         var output = new ArrayBufferWriter<byte>();
-        GifEncoder.EncodeIndexed(indices, rgb, -1, size, output, cancellationToken);
-        var decoded = new byte[size.RgbaByteCount];
+        GifEncoder.EncodeIndexed(indices, redGreenBlue, -1, size, output, cancellationToken);
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(GifImage.Decode(output.WrittenMemory, decoded, cancellationToken)).IsEqualTo(size);
         await Assert.That(MatchesRedPalette(indices, decoded)).IsTrue();
     }
@@ -93,14 +93,14 @@ public sealed class GifEncoderTests
     [Test]
     public async Task Encode_WouldRequireQuantization_RejectsBeforeWriting(CancellationToken cancellationToken)
     {
-        const int Width = GifColours.MaxColours + 1;
+        const int Width = GifColours.MaximumColours + 1;
         var size = new ImageSize(Width, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < Width; index++)
         {
             var offset = index * ImageSize.PixelBytes;
             pixels[offset] = (byte)index;
-            pixels[offset + 1] = (byte)(index / GifColours.MaxColours);
+            pixels[offset + 1] = (byte)(index / GifColours.MaximumColours);
             pixels[offset + ImageSize.PixelBytes - 1] = byte.MaxValue;
         }
 

@@ -32,7 +32,7 @@ internal static class BilinearImageResize
 
         ArgumentOutOfRangeException.ThrowIfEqual(pixels.Overlaps(destination), true, nameof(destination));
         Span<BilinearSample> workspace = stackalloc BilinearSample[TileColumns];
-        var grid = new RasterGrid(source, size, BytesPerPixel(layout), layout == ImageResampleLayout.Rgba8);
+        var grid = new RasterGrid(source, size, BytesPerPixel(layout), layout == ImageResampleLayout.RedGreenBlueAlpha8);
         for (var x = 0; x < size.Width;)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -66,7 +66,7 @@ internal static class BilinearImageResize
     /// <exception cref="ArgumentOutOfRangeException">The sample layout is not defined.</exception>
     private static int BytesPerPixel(ImageResampleLayout layout)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)layout, (uint)ImageResampleLayout.PremultipliedBgra8, nameof(layout));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)layout, (uint)ImageResampleLayout.PremultipliedBlueGreenRedAlpha8, nameof(layout));
         return layout == ImageResampleLayout.Gray8 ? 1 : ImageSize.PixelBytes;
     }
 

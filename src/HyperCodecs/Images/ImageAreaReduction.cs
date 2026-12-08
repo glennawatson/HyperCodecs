@@ -37,7 +37,7 @@ internal static class ImageAreaReduction
         }
 
         ArgumentOutOfRangeException.ThrowIfEqual(source.Overlaps(destination), true, nameof(destination));
-        if (plan.Step == ImageAreaHalfReduction.Step && plan.Filter is ImageAreaFilter.ByteGray or ImageAreaFilter.BytePacked or ImageAreaFilter.ByteRgba)
+        if (plan.Step == ImageAreaHalfReduction.Step && plan.Filter is ImageAreaFilter.ByteGray or ImageAreaFilter.BytePacked or ImageAreaFilter.ByteRedGreenBlueAlpha)
         {
             ImageAreaHalfReduction.Run(source, destination, plan, cancellationToken);
             return;
@@ -90,9 +90,9 @@ internal static class ImageAreaReduction
                 break;
             }
 
-            case ImageAreaFilter.BytePacked or ImageAreaFilter.ByteRgba:
+            case ImageAreaFilter.BytePacked or ImageAreaFilter.ByteRedGreenBlueAlpha:
             {
-                ImageAreaEncodedColor.Reduce(source, output, block, filter == ImageAreaFilter.ByteRgba, cancellationToken);
+                ImageAreaEncodedColor.Reduce(source, output, block, filter == ImageAreaFilter.ByteRedGreenBlueAlpha, cancellationToken);
                 break;
             }
 

@@ -28,7 +28,7 @@ internal static class DngFixture
     private const ushort Long = 4;
 
     /// <summary>The TIFF-EP color filter photometric code.</summary>
-    private const ushort Cfa = 32_803;
+    private const ushort ColorFilterArray = 32_803;
 
     /// <summary>The TIFF byte field code.</summary>
     private const ushort Byte = 1;
@@ -67,13 +67,13 @@ internal static class DngFixture
     private const ushort StripByteCountsTag = 279;
 
     /// <summary>The tag for the child directory pointer.</summary>
-    private const ushort SubIfdsTag = 330;
+    private const ushort SubImageFileDirectoriesTag = 330;
 
     /// <summary>The tag for the color filter repeat dimensions.</summary>
-    private const ushort CfaRepeatTag = 33_421;
+    private const ushort ColorFilterArrayRepeatTag = 33_421;
 
     /// <summary>The tag for the color filter plane indices.</summary>
-    private const ushort CfaPatternTag = 33_422;
+    private const ushort ColorFilterArrayPatternTag = 33_422;
 
     /// <summary>The tag for the DNG specification version.</summary>
     private const ushort VersionTag = 50_706;
@@ -106,7 +106,7 @@ internal static class DngFixture
         0x03, 0xFF, 0xD9
     ];
 
-    /// <summary>Builds a 12-bit CFA image and a rendered RGB preview.</summary>
+    /// <summary>Builds a 12-bit colour filter array image and a rendered red-green-blue preview.</summary>
     /// <param name="littleEndian">Whether TIFF integers are stored little-endian.</param>
     /// <param name="bigTiff">Whether offsets are 64-bit.</param>
     /// <param name="losslessJpeg">Whether to encode the raw strip with lossless JPEG.</param>
@@ -122,7 +122,7 @@ internal static class DngFixture
             losslessJpeg ? LosslessRaw : PackedRaw);
     }
 
-    /// <summary>Builds a large byte-aligned CFA image for repeated decoder measurements.</summary>
+    /// <summary>Builds a large byte-aligned colour filter array image for repeated decoder measurements.</summary>
     /// <param name="width">The number of columns.</param>
     /// <param name="height">The number of rows.</param>
     /// <returns>The encoded Digital Negative fixture.</returns>
@@ -143,21 +143,21 @@ internal static class DngFixture
     /// <param name="bigTiff">Whether to use 64-bit TIFF offsets.</param>
     /// <param name="compression">The compression code for the raw strip.</param>
     /// <param name="raw">The encoded raw strip.</param>
-    /// <returns>A complete DNG with an RGB thumbnail and a CFA raw image.</returns>
+    /// <returns>A complete DNG with a red-green-blue thumbnail and a colour filter array raw image.</returns>
     private static byte[] Build(WidthHeightDepth image, bool littleEndian, bool bigTiff, ushort compression, ReadOnlySpan<byte> raw)
     {
         var layout = new FixtureLayout(littleEndian, bigTiff);
         const int CameraBytes = 10;
         const int AreaBytes = 4 * sizeof(ushort);
-        var rawIfd = layout.HeaderBytes + layout.DirectoryBytes(RootFields);
-        var previewOffset = rawIfd + layout.DirectoryBytes(RawFields);
+        var rawImageFileDirectory = layout.HeaderBytes + layout.DirectoryBytes(RootFields);
+        var previewOffset = rawImageFileDirectory + layout.DirectoryBytes(RawFields);
         var cameraOffset = previewOffset + PreviewByteCount;
         var areaOffset = cameraOffset + CameraBytes;
         var rawOffset = areaOffset + AreaBytes;
         var encoded = new byte[rawOffset + raw.Length];
         layout.WriteHeader(encoded);
-        WriteRoot(encoded, layout, rawIfd, previewOffset, cameraOffset);
-        WriteRaw(encoded, layout, image, compression, new(rawIfd, rawOffset, raw.Length, areaOffset));
+        WriteRoot(encoded, layout, rawImageFileDirectory, previewOffset, cameraOffset);
+        WriteRaw(encoded, layout, image, compression, new(rawImageFileDirectory, rawOffset, raw.Length, areaOffset));
         ReadOnlySpan<byte> preview = [0x10, 0x20, 0x30, 0x40, 0x50, 0x60];
         preview.CopyTo(encoded.AsSpan(previewOffset));
         "Test DNG!\0"u8.CopyTo(encoded.AsSpan(cameraOffset));
@@ -169,14 +169,14 @@ internal static class DngFixture
     /// <summary>Writes the thumbnail fields, including the raw directory pointer.</summary>
     /// <param name="encoded">The fixture under construction.</param>
     /// <param name="layout">The TIFF byte order and integer widths.</param>
-    /// <param name="rawIfd">The file offset of the raw directory.</param>
+    /// <param name="rawImageFileDirectory">The file offset of the raw directory.</param>
     /// <param name="previewOffset">The file offset of the thumbnail pixels.</param>
     /// <param name="cameraOffset">The file offset of the camera identifier.</param>
-    private static void WriteRoot(byte[] encoded, FixtureLayout layout, int rawIfd, int previewOffset, int cameraOffset)
+    private static void WriteRoot(byte[] encoded, FixtureLayout layout, int rawImageFileDirectory, int previewOffset, int cameraOffset)
     {
         const ushort PreviewWidth = 2;
-        const ushort RgbPhotometric = 2;
-        const ushort RgbChannels = 3;
+        const ushort RedGreenBluePhotometric = 2;
+        const ushort RedGreenBlueChannels = 3;
         const ushort Orientation = 6;
         const ushort Ascii = 2;
         const byte VersionMinor = 6;
@@ -187,17 +187,17 @@ internal static class DngFixture
         layout.WriteScalar(ref entry, HeightTag, Short, 1);
         layout.WriteScalar(ref entry, BitsPerSampleTag, Short, ByteDepth);
         layout.WriteScalar(ref entry, CompressionTag, Short, 1);
-        layout.WriteScalar(ref entry, PhotometricTag, Short, RgbPhotometric);
+        layout.WriteScalar(ref entry, PhotometricTag, Short, RedGreenBluePhotometric);
         layout.WriteScalar(ref entry, StripOffsetsTag, Long, (uint)previewOffset);
         layout.WriteScalar(ref entry, OrientationTag, Short, Orientation);
-        layout.WriteScalar(ref entry, SamplesPerPixelTag, Short, RgbChannels);
+        layout.WriteScalar(ref entry, SamplesPerPixelTag, Short, RedGreenBlueChannels);
         layout.WriteScalar(ref entry, StripByteCountsTag, Long, PreviewByteCount);
-        layout.WriteScalar(ref entry, SubIfdsTag, layout.IfdType, (uint)rawIfd);
+        layout.WriteScalar(ref entry, SubImageFileDirectoriesTag, layout.ImageFileDirectoryType, (uint)rawImageFileDirectory);
         layout.WriteBytes(ref entry, VersionTag, Byte, sizeof(uint), [1, VersionMinor, 0, 0]);
         layout.WriteOffset(ref entry, CameraModelTag, Ascii, CameraBytes, (uint)cameraOffset);
     }
 
-    /// <summary>Writes CFA raw directory fields and the stored active boundaries.</summary>
+    /// <summary>Writes colour filter array raw directory fields and the stored active boundaries.</summary>
     /// <param name="encoded">The fixture under construction.</param>
     /// <param name="layout">The TIFF byte order and integer widths.</param>
     /// <param name="image">The stored raw dimensions and sample precision.</param>
@@ -214,7 +214,7 @@ internal static class DngFixture
         layout.WriteScalar(ref entry, HeightTag, Long, (uint)image.Height);
         layout.WriteScalar(ref entry, BitsPerSampleTag, Short, (uint)image.Depth);
         layout.WriteScalar(ref entry, CompressionTag, Short, compression);
-        layout.WriteScalar(ref entry, PhotometricTag, Short, Cfa);
+        layout.WriteScalar(ref entry, PhotometricTag, Short, ColorFilterArray);
         layout.WriteScalar(ref entry, StripOffsetsTag, layout.SizeType, (uint)locations.Strip);
         layout.WriteScalar(ref entry, SamplesPerPixelTag, Short, 1);
         layout.WriteScalar(ref entry, RowsPerStripTag, Long, (uint)image.Height);
@@ -222,8 +222,8 @@ internal static class DngFixture
         Span<byte> repeats = stackalloc byte[sizeof(uint)];
         layout.Write16(repeats, BayerRepeat);
         layout.Write16(repeats[sizeof(ushort)..], BayerRepeat);
-        layout.WriteBytes(ref entry, CfaRepeatTag, Short, RepeatDimensions, repeats);
-        layout.WriteBytes(ref entry, CfaPatternTag, Byte, sizeof(uint), [0, 1, 1, BluePlane]);
+        layout.WriteBytes(ref entry, ColorFilterArrayRepeatTag, Short, RepeatDimensions, repeats);
+        layout.WriteBytes(ref entry, ColorFilterArrayPatternTag, Byte, sizeof(uint), [0, 1, 1, BluePlane]);
         WriteActiveField(layout, ref entry, image, locations.ActiveArea);
     }
 
@@ -290,10 +290,10 @@ internal static class DngFixture
         private const int BigEntry = 20;
 
         /// <summary>The classic TIFF directory pointer field code.</summary>
-        private const ushort ClassicIfd = 13;
+        private const ushort ClassicImageFileDirectory = 13;
 
         /// <summary>The BigTIFF directory pointer field code.</summary>
-        private const ushort BigIfd = 18;
+        private const ushort BigImageFileDirectory = 18;
 
         /// <summary>The BigTIFF unsigned long field code.</summary>
         private const ushort BigLong = 16;
@@ -305,7 +305,7 @@ internal static class DngFixture
         internal ushort SizeType => BigTiff ? BigLong : Long;
 
         /// <summary>Gets the directory pointer field code.</summary>
-        internal ushort IfdType => BigTiff ? BigIfd : ClassicIfd;
+        internal ushort ImageFileDirectoryType => BigTiff ? BigImageFileDirectory : ClassicImageFileDirectory;
 
         /// <summary>Gets the width of the offset slots.</summary>
         private int OffsetBytes => BigTiff ? sizeof(ulong) : sizeof(uint);
@@ -357,7 +357,7 @@ internal static class DngFixture
             var size = type switch
             {
                 Short => sizeof(ushort),
-                BigLong or BigIfd => sizeof(ulong),
+                BigLong or BigImageFileDirectory => sizeof(ulong),
                 _ => sizeof(uint)
             };
             WriteNumber(slot, size, value);

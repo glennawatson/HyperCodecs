@@ -35,7 +35,7 @@ public class Jpeg2000WidePlanarBenchmarks
     private readonly long[] _decoded = new long[Area];
 
     /// <summary>The reusable packed display output.</summary>
-    private readonly byte[] _rgba = new byte[Area * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Area * ImageSize.PixelBytes];
 
     /// <summary>The writer reused across encode iterations.</summary>
     private readonly ArrayBufferWriter<byte> _output = new();
@@ -89,7 +89,7 @@ public class Jpeg2000WidePlanarBenchmarks
         _encoded = _output.WrittenMemory.ToArray();
         _ = EncodePacked();
         _ = Decode();
-        _ = DecodeRgba();
+        _ = DecodeRedGreenBlueAlpha();
     }
 
     /// <summary>Encodes the native planar raster into a codestream.</summary>
@@ -120,5 +120,5 @@ public class Jpeg2000WidePlanarBenchmarks
     /// <summary>Decodes and normalizes the wide native samples for display.</summary>
     /// <returns>The raster dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodeRgba() => ImageDecoders.Decode(_encoded, _rgba, CancellationToken.None);
+    public ImageSize DecodeRedGreenBlueAlpha() => ImageDecoders.Decode(_encoded, _redGreenBlueAlpha, CancellationToken.None);
 }

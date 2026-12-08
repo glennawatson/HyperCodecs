@@ -33,7 +33,7 @@ internal static class H263GroupHeader
     /// <param name="quantizer">The quantizer, updated when the header is present.</param>
     /// <returns>Whether a group header was consumed.</returns>
     /// <exception cref="InvalidDataException">A group header is malformed or names another group.</exception>
-    internal static bool TryRead(scoped ref MsbBitReader bits, int groupNumber, ref int quantizer)
+    internal static bool TryRead(scoped ref MostSignificantBitReader bits, int groupNumber, ref int quantizer)
     {
         var marker = bits;
         if (marker.Peek(GroupStartBits) != 1 && (!TrySkipAlignment(ref marker) || marker.Peek(GroupStartBits) != 1))
@@ -57,7 +57,7 @@ internal static class H263GroupHeader
     /// <param name="bits">The reader at the start of the quantizer field.</param>
     /// <returns>The decoded quantizer.</returns>
     /// <exception cref="InvalidDataException">The field is zero or truncated.</exception>
-    internal static int ReadQuantizer(scoped ref MsbBitReader bits)
+    internal static int ReadQuantizer(scoped ref MostSignificantBitReader bits)
     {
         var quantizer = (int)bits.Read(QuantizerBits);
         return quantizer != 0 && !bits.IsOverrun ? quantizer : throw new InvalidDataException("Invalid H.263 quantizer.");
@@ -66,5 +66,5 @@ internal static class H263GroupHeader
     /// <summary>Consumes the zero fill before the next byte-aligned marker.</summary>
     /// <param name="bits">The reader before any zero fill.</param>
     /// <returns>Whether the alignment bits are all zero.</returns>
-    internal static bool TrySkipAlignment(scoped ref MsbBitReader bits) => bits.Read((int)(-bits.BitPosition & ByteBitMask)) == 0;
+    internal static bool TrySkipAlignment(scoped ref MostSignificantBitReader bits) => bits.Read((int)(-bits.BitPosition & ByteBitMask)) == 0;
 }

@@ -13,7 +13,7 @@ internal static class Vp8Coefficients
     /// <summary>The number of coefficients in one block.</summary>
     internal const int BlockSize = Edge * Edge;
 
-    /// <summary>The token plane for luma blocks sharing a Walsh block of DC coefficients.</summary>
+    /// <summary>The token plane for luma blocks sharing a Walsh block of average coefficients.</summary>
     internal const int LumaWithWalsh = 0;
 
     /// <summary>The token plane for the Walsh transform.</summary>
@@ -67,7 +67,7 @@ internal static class Vp8Coefficients
     /// <param name="output">The coefficient block in raster order.</param>
     /// <returns>The last nonzero scan position plus one, or zero for an empty block.</returns>
     internal static int Read(
-        scoped ref Vp8Bool bits,
+        scoped ref Vp8Boolean bits,
         scoped ReadOnlySpan<byte> probabilities,
         Vp8CoefficientCoding coding,
         int context,
@@ -133,7 +133,7 @@ internal static class Vp8Coefficients
     /// <param name="bits">The coefficient partition decoder.</param>
     /// <param name="token">The coefficient token.</param>
     /// <returns>The positive magnitude.</returns>
-    private static int Magnitude(scoped ref Vp8Bool bits, int token)
+    private static int Magnitude(scoped ref Vp8Boolean bits, int token)
     {
         if (token < FirstCategory)
         {

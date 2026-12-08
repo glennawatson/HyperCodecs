@@ -23,26 +23,26 @@ internal static class H265Deblocking
     /// above changes, so filtering the rows from the top down gives what filtering every vertical edge and then every horizontal edge does.
     /// </summary>
     /// <param name="context">The slice context.</param>
-    /// <param name="ctbRow">The row of coding tree blocks.</param>
-    internal static void FilterRow(H265SliceContext context, int ctbRow)
+    /// <param name="codingTreeBlockRow">The row of coding tree blocks.</param>
+    internal static void FilterRow(H265SliceContext context, int codingTreeBlockRow)
     {
         var picture = context.Picture;
-        var rowBlocks = 1 << (context.Layout.CtbLog2 - H265Picture.GridLog2);
-        var first = ctbRow * rowBlocks;
+        var rowBlocks = 1 << (context.Layout.CodingTreeBlockLog2 - H265Picture.GridLog2);
+        var first = codingTreeBlockRow * rowBlocks;
         var end = Math.Min(first + rowBlocks, picture.GridHeight);
-        for (var by = first; by < end; by++)
+        for (var blockY = first; blockY < end; blockY++)
         {
-            for (var bx = EdgeSpacing; bx < picture.GridWidth; bx += EdgeSpacing)
+            for (var blockX = EdgeSpacing; blockX < picture.GridWidth; blockX += EdgeSpacing)
             {
-                FilterEdge(context, bx, by, true);
+                FilterEdge(context, blockX, blockY, true);
             }
         }
 
-        for (var by = Math.Max(first, EdgeSpacing); by < end; by += EdgeSpacing)
+        for (var blockY = Math.Max(first, EdgeSpacing); blockY < end; blockY += EdgeSpacing)
         {
-            for (var bx = 0; bx < picture.GridWidth; bx++)
+            for (var blockX = 0; blockX < picture.GridWidth; blockX++)
             {
-                FilterEdge(context, bx, by, false);
+                FilterEdge(context, blockX, blockY, false);
             }
         }
     }
@@ -66,23 +66,23 @@ internal static class H265Deblocking
 
         var x = followingBlockColumn << H265Picture.GridLog2;
         var y = followingBlockRow << H265Picture.GridLog2;
-        var ctbQ = CtbAt(context.Layout, x, y);
-        var ctbP = vertical ? CtbAt(context.Layout, x - 1, y) : CtbAt(context.Layout, x, y - 1);
-        var header = picture.HeaderOfCtb[ctbQ];
-        if (header is null || header.Deblocking.Disabled || !CrossingAllowed(context, header, ctbP, ctbQ))
+        var followingCodingTreeBlock = CodingTreeBlockAt(context.Layout, x, y);
+        var precedingCodingTreeBlock = vertical ? CodingTreeBlockAt(context.Layout, x - 1, y) : CodingTreeBlockAt(context.Layout, x, y - 1);
+        var header = picture.HeaderOfCodingTreeBlock[followingCodingTreeBlock];
+        if (header is null || header.Deblocking.Disabled || !CrossingAllowed(context, header, precedingCodingTreeBlock, followingCodingTreeBlock))
         {
             return;
         }
 
-        var refsP = picture.SliceRefs[picture.RefsIndexOfCtb[ctbP]];
-        var refsQ = picture.SliceRefs[picture.RefsIndexOfCtb[ctbQ]];
-        var strength = H265BoundaryStrength.Of(picture, precedingBlockIndex, followingBlockIndex, refsP, refsQ, (picture.Flags[followingBlockIndex] & transformBit) != 0);
+        var precedingReferences = picture.SliceReferences[picture.ReferencesIndexOfCodingTreeBlock[precedingCodingTreeBlock]];
+        var followingReferences = picture.SliceReferences[picture.ReferencesIndexOfCodingTreeBlock[followingCodingTreeBlock]];
+        var strength = H265BoundaryStrength.Of(picture, precedingBlockIndex, followingBlockIndex, precedingReferences, followingReferences, (picture.Flags[followingBlockIndex] & transformBit) != 0);
         if (strength == 0)
         {
             return;
         }
 
-        var edge = new H265EdgeInfo(x, y, precedingBlockIndex, followingBlockIndex, vertical, strength);
+        var edge = new H265EdgeInformation(x, y, precedingBlockIndex, followingBlockIndex, vertical, strength);
         FilterLumaEdge(context, header, edge);
         FilterChromaEdges(context, header, edge);
     }
@@ -92,52 +92,53 @@ internal static class H265Deblocking
     /// <param name="x">The column.</param>
     /// <param name="y">The row.</param>
     /// <returns>The raster scan address.</returns>
-    private static int CtbAt(H265PictureLayout layout, int x, int y) =>
-        ((y >> layout.CtbLog2) * layout.WidthInCtbs) + (x >> layout.CtbLog2);
+    private static int CodingTreeBlockAt(H265PictureLayout layout, int x, int y) =>
+        ((y >> layout.CodingTreeBlockLog2) * layout.WidthInCodingTreeBlocks) + (x >> layout.CodingTreeBlockLog2);
 
     /// <summary>Tells whether an edge between two coding tree blocks may be filtered given the slice and tile settings.</summary>
     /// <param name="context">The slice context.</param>
     /// <param name="header">The header of the slice that holds the Q block.</param>
-    /// <param name="ctbP">The coding tree block holding the P side.</param>
-    /// <param name="ctbQ">The coding tree block holding the Q side.</param>
+    /// <param name="precedingCodingTreeBlock">The coding tree block holding the P side.</param>
+    /// <param name="followingCodingTreeBlock">The coding tree block holding the Q side.</param>
     /// <returns><see langword="true"/> when the edge may be filtered.</returns>
-    private static bool CrossingAllowed(H265SliceContext context, H265SliceHeader header, int ctbP, int ctbQ)
+    private static bool CrossingAllowed(H265SliceContext context, H265SliceHeader header, int precedingCodingTreeBlock, int followingCodingTreeBlock)
     {
-        if (ctbP == ctbQ)
+        if (precedingCodingTreeBlock == followingCodingTreeBlock)
         {
             return true;
         }
 
         var picture = context.Picture;
-        if (picture.SliceOfCtb[ctbP] < 0)
+        if (picture.SliceOfCodingTreeBlock[precedingCodingTreeBlock] < 0)
         {
             return false;
         }
 
-        if (picture.SliceOfCtb[ctbP] != picture.SliceOfCtb[ctbQ] && !header.Deblocking.LoopFilterAcrossSlices)
+        if (picture.SliceOfCodingTreeBlock[precedingCodingTreeBlock] != picture.SliceOfCodingTreeBlock[followingCodingTreeBlock] && !header.Deblocking.LoopFilterAcrossSlices)
         {
             return false;
         }
 
-        return context.Layout.TileIdByRs[ctbP] == context.Layout.TileIdByRs[ctbQ] || context.Pps.Tiles.LoopFilterAcrossTiles;
+        return context.Layout.TileIdentifierByRasterScan[precedingCodingTreeBlock] == context.Layout.TileIdentifierByRasterScan[followingCodingTreeBlock]
+            || context.PictureParameterSet.Tiles.LoopFilterAcrossTiles;
     }
 
     /// <summary>Filters the luma samples along an edge segment.</summary>
     /// <param name="context">The slice context.</param>
     /// <param name="header">The header of the slice that holds the Q block.</param>
     /// <param name="edge">The edge segment.</param>
-    private static void FilterLumaEdge(H265SliceContext context, H265SliceHeader header, H265EdgeInfo edge)
+    private static void FilterLumaEdge(H265SliceContext context, H265SliceHeader header, H265EdgeInformation edge)
     {
         var picture = context.Picture;
-        var average = (picture.QpY[edge.IndexP] + picture.QpY[edge.IndexQ] + 1) >> 1;
+        var average = (picture.QuantiserLuma[edge.PrecedingIndex] + picture.QuantiserLuma[edge.FollowingIndex] + 1) >> 1;
         var parameters = new H265EdgeParameters(
             edge.Strength,
             average,
-            header.Deblocking.TcOffsetDiv2,
-            header.Deblocking.BetaOffsetDiv2,
-            context.Sps.BitDepthLuma,
-            (picture.Flags[edge.IndexP] & H265Picture.BypassFlag) != 0,
-            (picture.Flags[edge.IndexQ] & H265Picture.BypassFlag) != 0);
+            header.Deblocking.ClippingThresholdOffsetDividedBy2,
+            header.Deblocking.BetaOffsetDividedBy2,
+            context.SequenceParameterSet.BitDepthLuma,
+            (picture.Flags[edge.PrecedingIndex] & H265Picture.BypassFlag) != 0,
+            (picture.Flags[edge.FollowingIndex] & H265Picture.BypassFlag) != 0);
         var stride = picture.Width;
         var segment = new H265EdgeSegment(picture.Luma, (edge.Y * stride) + edge.X, edge.Vertical ? 1 : stride, edge.Vertical ? stride : 1);
         H265EdgeFilter.FilterLuma(segment, parameters);
@@ -147,25 +148,25 @@ internal static class H265Deblocking
     /// <param name="context">The slice context.</param>
     /// <param name="header">The header of the slice that holds the Q block.</param>
     /// <param name="edge">The edge segment.</param>
-    private static void FilterChromaEdges(H265SliceContext context, H265SliceHeader header, H265EdgeInfo edge)
+    private static void FilterChromaEdges(H265SliceContext context, H265SliceHeader header, H265EdgeInformation edge)
     {
         if (!context.HasChroma || edge.Strength != H265BoundaryStrength.Intra)
         {
             return;
         }
 
-        var sequenceParameterSet = context.Sps;
-        var chromaX = edge.X / sequenceParameterSet.SubWidthC;
-        var chromaY = edge.Y / sequenceParameterSet.SubHeightC;
+        var sequenceParameterSet = context.SequenceParameterSet;
+        var chromaX = edge.X / sequenceParameterSet.SubWidthChroma;
+        var chromaY = edge.Y / sequenceParameterSet.SubHeightChroma;
         if ((edge.Vertical ? chromaX : chromaY) % ChromaGrid != 0)
         {
             return;
         }
 
-        var q0 = (chromaY * context.Picture.ChromaWidth) + chromaX;
-        for (var component = H265Component.Cb; component <= H265Component.Cr; component++)
+        var followingIndex = (chromaY * context.Picture.ChromaWidth) + chromaX;
+        for (var component = H265Component.ChromaBlue; component <= H265Component.ChromaRed; component++)
         {
-            FilterChromaPlane(context, header, edge, component, q0);
+            FilterChromaPlane(context, header, edge, component, followingIndex);
         }
     }
 
@@ -175,22 +176,22 @@ internal static class H265Deblocking
     /// <param name="edge">The edge segment.</param>
     /// <param name="component">The chroma component, 1 or 2.</param>
     /// <param name="edgeSampleIndex">The index of the first Q sample in the chroma plane.</param>
-    private static void FilterChromaPlane(H265SliceContext context, H265SliceHeader header, H265EdgeInfo edge, int component, int edgeSampleIndex)
+    private static void FilterChromaPlane(H265SliceContext context, H265SliceHeader header, H265EdgeInformation edge, int component, int edgeSampleIndex)
     {
-        var sequenceParameterSet = context.Sps;
+        var sequenceParameterSet = context.SequenceParameterSet;
         var picture = context.Picture;
-        var average = (picture.QpY[edge.IndexP] + picture.QpY[edge.IndexQ] + 1) >> 1;
-        var offset = component == H265Component.Cb ? context.Pps.Quant.CbQpOffset : context.Pps.Quant.CrQpOffset;
+        var average = (picture.QuantiserLuma[edge.PrecedingIndex] + picture.QuantiserLuma[edge.FollowingIndex] + 1) >> 1;
+        var offset = component == H265Component.ChromaBlue ? context.PictureParameterSet.Quantization.ChromaBlueQuantiserOffset : context.PictureParameterSet.Quantization.ChromaRedQuantiserOffset;
         var parameters = new H265EdgeParameters(
             edge.Strength,
             H265Dequantizer.MapChroma(sequenceParameterSet.ChromaArrayType, average + offset),
-            header.Deblocking.TcOffsetDiv2,
-            header.Deblocking.BetaOffsetDiv2,
+            header.Deblocking.ClippingThresholdOffsetDividedBy2,
+            header.Deblocking.BetaOffsetDividedBy2,
             sequenceParameterSet.BitDepthChroma,
-            (picture.Flags[edge.IndexP] & H265Picture.BypassFlag) != 0,
-            (picture.Flags[edge.IndexQ] & H265Picture.BypassFlag) != 0);
+            (picture.Flags[edge.PrecedingIndex] & H265Picture.BypassFlag) != 0,
+            (picture.Flags[edge.FollowingIndex] & H265Picture.BypassFlag) != 0);
         var stride = picture.ChromaWidth;
         var segment = new H265EdgeSegment(picture.PlaneOf(component), edgeSampleIndex, edge.Vertical ? 1 : stride, edge.Vertical ? stride : 1);
-        H265EdgeFilter.FilterChroma(segment, BlockSize / (edge.Vertical ? sequenceParameterSet.SubHeightC : sequenceParameterSet.SubWidthC), parameters);
+        H265EdgeFilter.FilterChroma(segment, BlockSize / (edge.Vertical ? sequenceParameterSet.SubHeightChroma : sequenceParameterSet.SubWidthChroma), parameters);
     }
 }

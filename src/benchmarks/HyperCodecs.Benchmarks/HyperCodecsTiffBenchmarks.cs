@@ -50,7 +50,7 @@ public class HyperCodecsTiffBenchmarks
     /// <summary>Reads the number of bytes needed for RGBA8.</summary>
     /// <param name="data">The encoded fixture.</param>
     /// <returns>The output byte length.</returns>
-    private static int PixelBytes(byte[] data) => TiffImages.GetSize(data, 0, CancellationToken.None).RgbaByteCount;
+    private static int PixelBytes(byte[] data) => TiffImages.GetSize(data, 0, CancellationToken.None).RedGreenBlueAlphaByteCount;
 
     /// <summary>Loads a fixture alongside the benchmark executable.</summary>
     /// <param name="name">The fixture file name.</param>

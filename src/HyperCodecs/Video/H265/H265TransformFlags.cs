@@ -7,4 +7,4 @@ namespace HyperCodecs.H265;
 /// <summary>The coded block flags of a transform unit.</summary>
 /// <param name="Luma">Whether the luma block has coefficients.</param>
 /// <param name="Chroma">The flags of the chroma blocks that belong to the unit; for 4x4 luma units of subsampled video these are the parent's flags.</param>
-internal readonly record struct H265TransformFlags(bool Luma, H265ChromaCbf Chroma);
+internal readonly record struct H265TransformFlags(bool Luma, H265ChromaCodedBlockFlag Chroma);

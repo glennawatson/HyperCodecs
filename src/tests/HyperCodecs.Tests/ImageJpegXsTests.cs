@@ -38,14 +38,14 @@ public sealed class ImageJpegXsTests
     [Test]
     [Arguments(LosslessFile)]
     [Arguments(LossyFile)]
-    public async Task Decode_ReferenceCodestream_MatchesRgbaChecksum(string name, CancellationToken cancellationToken)
+    public async Task Decode_ReferenceCodestream_MatchesRedGreenBlueAlphaChecksum(string name, CancellationToken cancellationToken)
     {
         var path = GetPath(name);
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var hash = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
         await Assert.That(size).IsEqualTo(new(Width, Height));
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(source, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(hash.Trim());
     }
@@ -57,7 +57,7 @@ public sealed class ImageJpegXsTests
     public async Task Decode_TruncatedEndMarker_ThrowsInvalidData(CancellationToken cancellationToken)
     {
         var source = await File.ReadAllBytesAsync(GetPath(LosslessFile), cancellationToken);
-        var output = new byte[new ImageSize(Width, Height).RgbaByteCount];
+        var output = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source.AsMemory(0, source.Length - 1), output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -71,7 +71,7 @@ public sealed class ImageJpegXsTests
         source[TransformOffset] = 0;
         var size = ImageDecoders.GetSize(source, cancellationToken);
         await Assert.That(size).IsEqualTo(new(Width, Height));
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, output, cancellationToken)).Throws<NotSupportedException>();
     }
 
@@ -85,7 +85,7 @@ public sealed class ImageJpegXsTests
     public async Task Decode_DeterministicMutations_ContainFailures(string name, CancellationToken cancellationToken)
     {
         var source = await File.ReadAllBytesAsync(GetPath(name), cancellationToken);
-        var output = new byte[new ImageSize(Width, Height).RgbaByteCount];
+        var output = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
         var state = MutationSeed;
         for (var attempt = 0; attempt < MutationCount; attempt++)
         {
@@ -98,7 +98,7 @@ public sealed class ImageJpegXsTests
             source[position] = saved;
             if (decoded is { } size)
             {
-                await Assert.That(size.RgbaByteCount).IsLessThanOrEqualTo(output.Length);
+                await Assert.That(size.RedGreenBlueAlphaByteCount).IsLessThanOrEqualTo(output.Length);
             }
         }
     }
@@ -113,7 +113,7 @@ public sealed class ImageJpegXsTests
         try
         {
             var size = ImageDecoders.GetSize(source, cancellationToken);
-            return size.RgbaByteCount > output.Length ? null : ImageDecoders.Decode(source, output, cancellationToken);
+            return size.RedGreenBlueAlphaByteCount > output.Length ? null : ImageDecoders.Decode(source, output, cancellationToken);
         }
         catch (InvalidDataException)
         {

@@ -79,7 +79,7 @@ internal sealed class VorbisFloor
     /// <param name="bookCount">The number of codebooks, which codebook numbers must be below.</param>
     /// <returns>The floor.</returns>
     /// <exception cref="InvalidDataException">The floor is damaged.</exception>
-    internal static VorbisFloor Read(ref LsbBitReader reader, int bookCount)
+    internal static VorbisFloor Read(ref LeastSignificantBitReader reader, int bookCount)
     {
         var partitions = (int)reader.Read(PartitionBits);
         var classes = new int[partitions];
@@ -100,9 +100,9 @@ internal sealed class VorbisFloor
             subclasses[index] = (int)reader.Read(SubclassBits);
             masterbooks[index] = subclasses[index] == 0 ? -1 : (int)reader.Read(BookBits);
             books[index] = new int[1 << subclasses[index]];
-            for (var sub = 0; sub < books[index].Length; sub++)
+            for (var subIndex = 0; subIndex < books[index].Length; subIndex++)
             {
-                books[index][sub] = (int)reader.Read(BookBits) - 1;
+                books[index][subIndex] = (int)reader.Read(BookBits) - 1;
             }
         }
 
@@ -134,7 +134,7 @@ internal sealed class VorbisFloor
     /// <param name="curve">Receives the curve as heights from 0 to 255, one for each spectrum line.</param>
     /// <param name="scratch">Working room for the heights of the points.</param>
     /// <returns><see langword="false"/> when the channel has no floor in this packet.</returns>
-    internal bool Decode(ref LsbBitReader reader, VorbisCodebook[] books, int count, Span<int> curve, VorbisFloorScratch scratch)
+    internal bool Decode(ref LeastSignificantBitReader reader, VorbisCodebook[] books, int count, Span<int> curve, VorbisFloorScratch scratch)
     {
         if (!reader.ReadBit())
         {
@@ -143,8 +143,8 @@ internal sealed class VorbisFloor
 
         var range = Range;
         var heights = scratch.Heights;
-        heights[0] = (int)reader.Read(VorbisCodebook.Ilog(range - 1));
-        heights[1] = (int)reader.Read(VorbisCodebook.Ilog(range - 1));
+        heights[0] = (int)reader.Read(VorbisCodebook.IntegerLogarithm(range - 1));
+        heights[1] = (int)reader.Read(VorbisCodebook.IntegerLogarithm(range - 1));
         if (!ReadPartitions(ref reader, books, heights))
         {
             return false;
@@ -161,7 +161,7 @@ internal sealed class VorbisFloor
     /// <param name="dimensions">The points in each class.</param>
     /// <param name="rangeBits">The bits of a position.</param>
     /// <returns>The positions, starting with 0 and the end of the range.</returns>
-    private static int[] ReadPositions(ref LsbBitReader reader, int[] classes, int[] dimensions, int rangeBits)
+    private static int[] ReadPositions(ref LeastSignificantBitReader reader, int[] classes, int[] dimensions, int rangeBits)
     {
         var positions = new List<int> { 0, 1 << rangeBits };
         foreach (var partitionClass in classes)
@@ -234,7 +234,7 @@ internal sealed class VorbisFloor
     /// <param name="books">The codebooks of the stream.</param>
     /// <param name="heights">Receives the heights of the points.</param>
     /// <returns><see langword="false"/> when the packet runs out or names an entry the book does not have.</returns>
-    private bool ReadPartitions(ref LsbBitReader reader, VorbisCodebook[] books, Span<int> heights)
+    private bool ReadPartitions(ref LeastSignificantBitReader reader, VorbisCodebook[] books, Span<int> heights)
     {
         var offset = FirstValues;
         foreach (var partitionClass in PartitionClasses)

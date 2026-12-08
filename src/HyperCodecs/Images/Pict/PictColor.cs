@@ -2,7 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace HyperCodecs.Images.Pict;
 
@@ -16,7 +18,7 @@ internal static class PictColor
     internal const uint White = 0xFFFFFFFF;
 
     /// <summary>Selects the color channels without changing alpha.</summary>
-    internal const uint RgbMask = 0x00FFFFFF;
+    internal const uint RedGreenBlueMask = 0x00FFFFFF;
 
     /// <summary>The position of a green sample in a little-endian RGBA word.</summary>
     private const int GreenShift = 8;
@@ -56,11 +58,17 @@ internal static class PictColor
     internal static uint Pack(byte red, byte green, byte blue, byte alpha) =>
         red | ((uint)green << GreenShift) | ((uint)blue << BlueShift) | ((uint)alpha << AlphaShift);
 
+    /// <summary>Converts a little-endian RGBA word to the byte order of memory on this host.</summary>
+    /// <param name="color">The color in little-endian byte order.</param>
+    /// <returns>The word whose bytes in memory are red, green, blue and alpha.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static uint ToNative(uint color) => BinaryPrimitives.ReadUInt32LittleEndian(MemoryMarshal.AsBytes(new ReadOnlySpan<uint>(in color)));
+
     /// <summary>Expands a direct-color QuickDraw word without using its unused high bit.</summary>
     /// <param name="pixel">The packed RGB555 pixel.</param>
     /// <returns>The opaque color.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static uint FromRgb555(ushort pixel) =>
+    internal static uint FromRedGreenBlue555(ushort pixel) =>
         Pack(Expand(pixel >> (ComponentBits * ExpandLow)), Expand(pixel >> ComponentBits), Expand(pixel));
 
     /// <summary>Converts one of the eight original QuickDraw system colors.</summary>

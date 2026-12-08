@@ -10,7 +10,7 @@ namespace HyperCodecs.Video.Vp9;
 internal readonly ref struct Vp9NeighborContext(Span<byte> storage, int cells)
 {
     /// <summary>The index of the Cr plane.</summary>
-    internal const int CrPlane = 2;
+    internal const int ChromaRedPlane = 2;
 
     /// <summary>The number of chroma planes.</summary>
     internal const int ChromaPlanes = 2;

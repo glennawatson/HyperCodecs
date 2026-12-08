@@ -21,10 +21,10 @@ internal readonly record struct H265PcmLayout(int CodedWidth, int CodedHeight, i
     internal const int ChromaFactor = 2;
 
     /// <summary>A multiple of the block side below the Level 4.1 axis limit from Annex A.4.1.</summary>
-    private const int MaxSide = 4_096;
+    private const int MaximumSide = 4_096;
 
     /// <summary>The Level 4.1 limit on padded luma samples per picture.</summary>
-    private const int MaxSamples = 2_228_224;
+    private const int MaximumSamples = 2_228_224;
 
     /// <summary>The mask of the bits below the next whole coding block.</summary>
     private const int BlockMask = BlockSide - 1;
@@ -37,12 +37,12 @@ internal readonly record struct H265PcmLayout(int CodedWidth, int CodedHeight, i
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frame.Width, nameof(frame));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frame.Height, nameof(frame));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Width, MaxSide, nameof(frame));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Height, MaxSide, nameof(frame));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Width, MaximumSide, nameof(frame));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Height, MaximumSide, nameof(frame));
         ArgumentOutOfRangeException.ThrowIfNotEqual((frame.Width | frame.Height) & 1, 0, nameof(frame));
         var width = (frame.Width + BlockMask) & ~BlockMask;
         var height = (frame.Height + BlockMask) & ~BlockMask;
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(width * height, MaxSamples, nameof(frame));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(width * height, MaximumSamples, nameof(frame));
         return new(width, height, (width - frame.Width) / ChromaFactor, (height - frame.Height) / ChromaFactor);
     }
 }

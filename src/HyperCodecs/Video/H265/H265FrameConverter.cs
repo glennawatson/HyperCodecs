@@ -22,7 +22,7 @@ internal static class H265FrameConverter
     /// <summary>Gets the size of the shown picture.</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <returns>The width and height in luma samples.</returns>
-    internal static BlockRect ShownSize(H265Sps sequenceParameterSet) =>
+    internal static BlockRect ShownSize(H265SequenceParameterSet sequenceParameterSet) =>
         new(
             sequenceParameterSet.Crop.Left,
             sequenceParameterSet.Crop.Top,
@@ -34,7 +34,7 @@ internal static class H265FrameConverter
     /// <param name="sequenceParameterSet">The sequence parameter set the picture was decoded with.</param>
     /// <param name="frame">The frame to fill, of the shown size; every sample is written.</param>
     /// <returns>The frame.</returns>
-    internal static VideoFrame Convert(H265Picture picture, H265Sps sequenceParameterSet, VideoFrame frame)
+    internal static VideoFrame Convert(H265Picture picture, H265SequenceParameterSet sequenceParameterSet, VideoFrame frame)
     {
         var shown = ShownSize(sequenceParameterSet);
         var luma = new H265ConvertPlane(picture.Luma, picture.Width, shown, 1, 1, frame.Y, sequenceParameterSet.BitDepthLuma);
@@ -46,12 +46,19 @@ internal static class H265FrameConverter
             return frame;
         }
 
-        var subW = sequenceParameterSet.SubWidthC;
-        var subH = sequenceParameterSet.SubHeightC;
-        var area = new BlockRect(shown.X / subW, shown.Y / subH, frame.ChromaWidth, frame.ChromaHeight);
-        var blue = new H265ConvertPlane(picture.Cb, picture.ChromaWidth, area, OutputSubsampling / subW, OutputSubsampling / subH, frame.U, sequenceParameterSet.BitDepthChroma);
+        var horizontalSubsampling = sequenceParameterSet.SubWidthChroma;
+        var verticalSubsampling = sequenceParameterSet.SubHeightChroma;
+        var area = new BlockRect(shown.X / horizontalSubsampling, shown.Y / verticalSubsampling, frame.ChromaWidth, frame.ChromaHeight);
+        var blue = new H265ConvertPlane(
+            picture.ChromaBlue,
+            picture.ChromaWidth,
+            area,
+            OutputSubsampling / horizontalSubsampling,
+            OutputSubsampling / verticalSubsampling,
+            frame.U,
+            sequenceParameterSet.BitDepthChroma);
         CopyRows(blue);
-        CopyRows(blue with { Plane = picture.Cr, Target = frame.V });
+        CopyRows(blue with { Plane = picture.ChromaRed, Target = frame.V });
         return frame;
     }
 

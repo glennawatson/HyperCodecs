@@ -6,16 +6,16 @@ using System.Buffers.Binary;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Constructs an original ICC CMYK lookup with independent affine colour axes.</summary>
+/// <summary>Constructs an original ICC cyan-magenta-yellow-black lookup with independent affine colour axes.</summary>
 internal static class IccLookupTestInput
 {
-    /// <summary>The number of CMYK inputs.</summary>
+    /// <summary>The number of cyan-magenta-yellow-black inputs.</summary>
     internal const int Channels = 4;
 
     /// <summary>The byte offset of the first tag.</summary>
     internal const int TagOffset = 144;
 
-    /// <summary>The number of PCS outputs.</summary>
+    /// <summary>The number of profile connection space outputs.</summary>
     internal const int Outputs = 3;
 
     /// <summary>The offset of the input channel count in a tag.</summary>
@@ -24,7 +24,7 @@ internal static class IccLookupTestInput
     /// <summary>The offset of the output channel count in a tag.</summary>
     private const int OutputOffset = InputOffset + 1;
 
-    /// <summary>The offset of the CLUT length per axis.</summary>
+    /// <summary>The offset of the colour lookup table length per axis.</summary>
     private const int GridOffset = OutputOffset + 1;
 
     /// <summary>The length of the legacy 8-bit tag header.</summary>
@@ -55,7 +55,7 @@ internal static class IccLookupTestInput
     /// <summary>Wraps space for one original A2B0 payload in an ICC v4 profile.</summary>
     /// <param name="length">The length of the tag, excluding profile alignment padding.</param>
     /// <param name="device">The four-byte device colour space signature.</param>
-    /// <param name="lab">Whether the PCS is Lab.</param>
+    /// <param name="lab">Whether the profile connection space is Lab.</param>
     /// <returns>The profile with an empty payload.</returns>
     internal static byte[] CreateProfile(int length, ReadOnlySpan<byte> device, bool lab)
     {
@@ -154,9 +154,9 @@ internal static class IccLookupTestInput
     {
         if (bytes == 1)
         {
-            for (var i = 0; i < output.Length; i++)
+            for (var index = 0; index < output.Length; index++)
             {
-                output[i] = (byte)i;
+                output[index] = (byte)index;
             }
 
             return;

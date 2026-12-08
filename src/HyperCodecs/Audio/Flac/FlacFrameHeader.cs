@@ -36,13 +36,13 @@ internal readonly record struct FlacFrameHeader(
     internal const int MaximumLength = 16;
 
     /// <summary>The first sync byte.</summary>
-    private const byte SyncFirst = 0xFF;
+    private const byte SynchronisationFirst = 0xFF;
 
     /// <summary>The mask of the second sync byte without the blocking strategy bit.</summary>
-    private const int SyncMask = 0xFE;
+    private const int SynchronisationMask = 0xFE;
 
     /// <summary>The second sync byte without the blocking strategy bit.</summary>
-    private const int SyncSecond = 0xF8;
+    private const int SynchronisationSecond = 0xF8;
 
     /// <summary>The bytes before the frame or sample number: the sync, the codes and the channel and size codes.</summary>
     private const int FixedFieldsLength = 4;
@@ -119,20 +119,11 @@ internal readonly record struct FlacFrameHeader(
     /// <summary>The number bits of a continuation byte.</summary>
     private const int PayloadBits = 6;
 
-    /// <summary>The block size of code 1.</summary>
-    private const int FirstBlockSize = 192;
+    /// <summary>The mask that keeps the four bits of a block size code.</summary>
+    private const int CodeMask = 0xF;
 
-    /// <summary>The block size that codes 2 to 5 double from.</summary>
-    private const int MediumBlockSize = 576;
-
-    /// <summary>The block size that codes 8 to 15 double from.</summary>
-    private const int LargeBlockSize = 256;
-
-    /// <summary>The first block size code of the doubling run from 576.</summary>
-    private const int MediumFirst = 2;
-
-    /// <summary>The first block size code of the doubling run from 256.</summary>
-    private const int LargeFirst = 8;
+    /// <summary>The block size of each code; 0 for the reserved code and for the codes that say the size follows.</summary>
+    private static readonly int[] BlockSizes = [0, 192, 576, 1_152, 2_304, 4_608, 0, 0, 256, 512, 1_024, 2_048, 4_096, 8_192, 16_384, 32_768];
 
     /// <summary>The sample rates of codes 1 to 11.</summary>
     private static readonly int[] FixedRates = [0, 88_200, 176_400, 192_000, 8_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 96_000];
@@ -154,10 +145,10 @@ internal readonly record struct FlacFrameHeader(
 
     /// <summary>Reads a header.</summary>
     /// <param name="data">The bytes from the start of the frame; at least <see cref="MinimumLength"/>.</param>
-    /// <param name="info">The stream information, for the fields a header leaves to it.</param>
+    /// <param name="information">The stream information, for the fields a header leaves to it.</param>
     /// <param name="header">Receives the header.</param>
     /// <returns><see langword="true"/> when the bytes are a valid header whose check matches.</returns>
-    internal static bool TryParse(ReadOnlySpan<byte> data, FlacStreamInfo info, out FlacFrameHeader header)
+    internal static bool TryParse(ReadOnlySpan<byte> data, FlacStreamInformation information, out FlacFrameHeader header)
     {
         header = default;
         if (!ReadCodes(data, out var codes))
@@ -168,17 +159,17 @@ internal readonly record struct FlacFrameHeader(
         var position = FixedFieldsLength;
         if (!ReadNumber(data, ref position, out var number)
             || !ReadBlockSize(data, codes.BlockCode, ref position, out var blockSize)
-            || !ReadRate(data, codes.RateCode, info, ref position, out var rate))
+            || !ReadRate(data, codes.RateCode, information, ref position, out var rate))
         {
             return false;
         }
 
-        if (position >= data.Length || Crc8.Compute(data[..(position + 1)]) != 0)
+        if (position >= data.Length || CyclicRedundancyCheck8.Compute(data[..(position + 1)]) != 0)
         {
             return false;
         }
 
-        var bits = SampleSizes[codes.SizeCode] == 0 ? info.BitsPerSample : SampleSizes[codes.SizeCode];
+        var bits = SampleSizes[codes.SizeCode] == 0 ? information.BitsPerSample : SampleSizes[codes.SizeCode];
         var channels = codes.Assignment <= LastIndependent ? codes.Assignment + 1 : Two;
         header = new(blockSize, rate, codes.Assignment, channels, bits, (data[1] & 1) != 0, number, position + 1);
         return true;
@@ -196,7 +187,7 @@ internal readonly record struct FlacFrameHeader(
     private static bool ReadCodes(ReadOnlySpan<byte> data, out HeaderCodes codes)
     {
         codes = default;
-        if (data.Length < MinimumLength || data[0] != SyncFirst || (data[1] & SyncMask) != SyncSecond)
+        if (data.Length < MinimumLength || data[0] != SynchronisationFirst || (data[1] & SynchronisationMask) != SynchronisationSecond)
         {
             return false;
         }
@@ -268,25 +259,19 @@ internal readonly record struct FlacFrameHeader(
     /// <summary>Gets the block size a code stands for when the size does not follow.</summary>
     /// <param name="code">The block size code.</param>
     /// <returns>The block size, or 0 when the code means the size follows.</returns>
-    private static int BlockSizeOf(int code) =>
-        code switch
-        {
-            1 => FirstBlockSize,
-            >= MediumFirst and < BlockSizeEightBits => MediumBlockSize << (code - MediumFirst),
-            >= LargeFirst => LargeBlockSize << (code - LargeFirst),
-            _ => 0,
-        };
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int BlockSizeOf(int code) => BlockSizes[code & CodeMask];
 
     /// <summary>Works out the sample rate from its code and the bytes after the block size.</summary>
     /// <param name="data">The header bytes.</param>
     /// <param name="code">The sample rate code.</param>
-    /// <param name="info">The stream information, which a code of 0 refers to.</param>
+    /// <param name="information">The stream information, which a code of 0 refers to.</param>
     /// <param name="position">Where the extra bytes start; moved past them.</param>
     /// <param name="rate">Receives the sample rate.</param>
     /// <returns><see langword="false"/> when the header is cut off.</returns>
-    private static bool ReadRate(ReadOnlySpan<byte> data, int code, FlacStreamInfo info, ref int position, out int rate)
+    private static bool ReadRate(ReadOnlySpan<byte> data, int code, FlacStreamInformation information, ref int position, out int rate)
     {
-        rate = RateOf(code, info);
+        rate = RateOf(code, information);
         if (code == RateKilohertz && position < data.Length)
         {
             rate = data[position] * Thousand;
@@ -304,13 +289,13 @@ internal readonly record struct FlacFrameHeader(
 
     /// <summary>Gets the sample rate a code stands for when the rate does not follow.</summary>
     /// <param name="code">The sample rate code.</param>
-    /// <param name="info">The stream information, which a code of 0 refers to.</param>
+    /// <param name="information">The stream information, which a code of 0 refers to.</param>
     /// <returns>The rate, or 0 when the code means the rate follows.</returns>
-    private static int RateOf(int code, FlacStreamInfo info)
+    private static int RateOf(int code, FlacStreamInformation information)
     {
         if (code == 0)
         {
-            return info.SampleRate;
+            return information.SampleRate;
         }
 
         return code < FixedRates.Length ? FixedRates[code] : 0;

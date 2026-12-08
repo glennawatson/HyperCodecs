@@ -20,7 +20,7 @@ public class XpmBenchmarks
     private const int SymbolStep = 2;
 
     /// <summary>The reusable destination for packed RGBA pixels.</summary>
-    private readonly byte[] _pixels = new byte[new ImageSize(Width, Height).RgbaByteCount];
+    private readonly byte[] _pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
 
     /// <summary>The XPM2 input with a single color per row.</summary>
     private byte[] _solid = [];

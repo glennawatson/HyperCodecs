@@ -28,11 +28,11 @@ internal static class SvgCurves
     {
         for (var i = 1; i < CurveSegments; i++)
         {
-            var t = (float)i / CurveSegments;
-            var a = Vector2.Lerp(start, first, t);
-            var b = Vector2.Lerp(first, second, t);
-            var c = Vector2.Lerp(second, end, t);
-            points.Add(Vector2.Lerp(Vector2.Lerp(a, b, t), Vector2.Lerp(b, c, t), t));
+            var fraction = (float)i / CurveSegments;
+            var startToFirst = Vector2.Lerp(start, first, fraction);
+            var firstToSecond = Vector2.Lerp(first, second, fraction);
+            var secondToEnd = Vector2.Lerp(second, end, fraction);
+            points.Add(Vector2.Lerp(Vector2.Lerp(startToFirst, firstToSecond, fraction), Vector2.Lerp(firstToSecond, secondToEnd, fraction), fraction));
         }
 
         points.Add(end);
@@ -47,8 +47,8 @@ internal static class SvgCurves
     {
         for (var i = 1; i < CurveSegments; i++)
         {
-            var t = (float)i / CurveSegments;
-            points.Add(Vector2.Lerp(Vector2.Lerp(start, control, t), Vector2.Lerp(control, end, t), t));
+            var fraction = (float)i / CurveSegments;
+            points.Add(Vector2.Lerp(Vector2.Lerp(start, control, fraction), Vector2.Lerp(control, end, fraction), fraction));
         }
 
         points.Add(end);

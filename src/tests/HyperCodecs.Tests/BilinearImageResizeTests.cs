@@ -18,7 +18,7 @@ public sealed class BilinearImageResizeTests
     {
         const int SourceWidth = 2;
         const int TargetWidth = 4;
-        var source = RgbaImage.CopyFrom(new(SourceWidth, 1), Convert.FromHexString("FF0000FF0000FF00"), cancellationToken);
+        var source = RedGreenBlueAlphaImage.CopyFrom(new(SourceWidth, 1), Convert.FromHexString("FF0000FF0000FF00"), cancellationToken);
         var resized = ImageEdits.ResizeBilinear(source, new(TargetWidth, 1), cancellationToken);
         await Assert.That(Convert.ToHexString(resized.Pixels.Span)).IsEqualTo("FF0000FFFF0000BFFF00004000000000");
         await Assert.That(ReferenceEquals(ImageEdits.ResizeBilinear(source, source.Size, cancellationToken), source)).IsTrue();
@@ -91,9 +91,9 @@ public sealed class BilinearImageResizeTests
     /// <param name="cancellationToken">Cancels generation and resampling.</param>
     [Test]
     [Arguments(ImageResampleLayout.Gray8)]
-    [Arguments(ImageResampleLayout.Rgbx8)]
-    [Arguments(ImageResampleLayout.PremultipliedBgra8)]
-    [Arguments(ImageResampleLayout.Rgba8)]
+    [Arguments(ImageResampleLayout.RedGreenBlueUnused8)]
+    [Arguments(ImageResampleLayout.PremultipliedBlueGreenRedAlpha8)]
+    [Arguments(ImageResampleLayout.RedGreenBlueAlpha8)]
     public void Resize_GeneratedRasters_MatchesReference(ImageResampleLayout layout, CancellationToken cancellationToken)
     {
         const int WidthLimit = 273;
@@ -125,7 +125,7 @@ public sealed class BilinearImageResizeTests
         for (var y = 0; y < sample.Target.Height; y++)
         {
             var row = output.AsSpan(y * sample.Target.Width * channels, sample.Target.Width * channels);
-            if (!CheckRow(input, row, y, sample, layout == ImageResampleLayout.Rgba8, channels))
+            if (!CheckRow(input, row, y, sample, layout == ImageResampleLayout.RedGreenBlueAlpha8, channels))
             {
                 return false;
             }

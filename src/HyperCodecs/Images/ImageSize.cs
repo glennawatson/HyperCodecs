@@ -35,11 +35,11 @@ public readonly record struct ImageSize(int Width, int Height)
 
     /// <summary>Gets the buffer length for packed RGBA8 pixels.</summary>
     /// <exception cref="InvalidDataException">The dimensions do not fit in one output span.</exception>
-    public int RgbaByteCount => RgbaSampleCount;
+    public int RedGreenBlueAlphaByteCount => RedGreenBlueAlphaSampleCount;
 
     /// <summary>Gets the number of channel samples for packed RGBA pixels.</summary>
     /// <exception cref="InvalidDataException">The dimensions do not fit in one output span.</exception>
-    public int RgbaSampleCount
+    public int RedGreenBlueAlphaSampleCount
     {
         get
         {

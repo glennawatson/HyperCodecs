@@ -15,9 +15,9 @@ public sealed class FaxScanLineTests
     [Test]
     public void WriteSamples_GeneratedRuns_OverwriteEveryBit(CancellationToken cancellationToken)
     {
-        const int MaxWidth = 513;
+        const int MaximumWidth = 513;
         const int Iterations = 256;
-        Gen.SelectMany(Gen.Int[1, MaxWidth], static width => Gen.Byte.Array[width]).Sample(
+        Gen.SelectMany(Gen.Int[1, MaximumWidth], static width => Gen.Byte.Array[width]).Sample(
             source => MatchesReference(source, false, cancellationToken) && MatchesReference(source, true, cancellationToken),
             iter: Iterations,
             threads: 1);

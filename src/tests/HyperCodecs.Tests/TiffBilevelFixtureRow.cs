@@ -8,5 +8,5 @@ namespace HyperCodecs.Tests;
 /// <param name="X">The column of the first pixel.</param>
 /// <param name="Y">The row in the full raster.</param>
 /// <param name="WhiteIsZero">Whether white is written as zero.</param>
-/// <param name="LsbFirst">Whether samples start in the low bit.</param>
-internal readonly record struct TiffBilevelFixtureRow(int X, int Y, bool WhiteIsZero, bool LsbFirst);
+/// <param name="LeastSignificantBitFirst">Whether samples start in the low bit.</param>
+internal readonly record struct TiffBilevelFixtureRow(int X, int Y, bool WhiteIsZero, bool LeastSignificantBitFirst);

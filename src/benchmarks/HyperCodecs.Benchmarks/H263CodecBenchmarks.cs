@@ -35,7 +35,7 @@ public class H263CodecBenchmarks
     private const uint PictureTicks = 1_001;
 
     /// <summary>The number of pictures in the muxing workload.</summary>
-    private const int MuxSampleCount = 48;
+    private const int MultiplexedSampleCount = 48;
 
     /// <summary>The configured level for the QCIF muxing workload.</summary>
     private const byte QcifLevel = 30;
@@ -154,7 +154,7 @@ public class H263CodecBenchmarks
     {
         _encoded.ResetWrittenCount();
         _writeShifted = !_writeShifted;
-        _ = _motionEncoder!.Encode(_writeShifted ? _shifted! : _frames[0], forceIntraPicture: false, _encoded, CancellationToken.None);
+        _ = Required.Value(_motionEncoder).Encode(_writeShifted ? Required.Value(_shifted) : _frames[0], forceIntraPicture: false, _encoded, CancellationToken.None);
         return _encoded.WrittenCount;
     }
 
@@ -165,7 +165,7 @@ public class H263CodecBenchmarks
     {
         _encoded.ResetWrittenCount();
         _writeUnrestrictedShifted = !_writeUnrestrictedShifted;
-        _ = _unrestrictedEncoder!.Encode(_writeUnrestrictedShifted ? _shifted! : _frames[0], forceIntraPicture: false, _encoded, CancellationToken.None);
+        _ = Required.Value(_unrestrictedEncoder).Encode(_writeUnrestrictedShifted ? Required.Value(_shifted) : _frames[0], forceIntraPicture: false, _encoded, CancellationToken.None);
         return _encoded.WrittenCount;
     }
 
@@ -176,7 +176,7 @@ public class H263CodecBenchmarks
     {
         _encoded.ResetWrittenCount();
         _writeExtendedShifted = !_writeExtendedShifted;
-        _ = _extendedEncoder!.Encode(_writeExtendedShifted ? _shifted! : _frames[0], forceIntraPicture: false, _encoded, CancellationToken.None);
+        _ = Required.Value(_extendedEncoder).Encode(_writeExtendedShifted ? Required.Value(_shifted) : _frames[0], forceIntraPicture: false, _encoded, CancellationToken.None);
         return _encoded.WrittenCount;
     }
 
@@ -186,7 +186,7 @@ public class H263CodecBenchmarks
     public int EncodePredictedSkips()
     {
         _encoded.ResetWrittenCount();
-        _ = _skipEncoder!.Encode(_flat!, forceIntraPicture: false, _encoded, CancellationToken.None);
+        _ = Required.Value(_skipEncoder).Encode(Required.Value(_flat), forceIntraPicture: false, _encoded, CancellationToken.None);
         return _encoded.WrittenCount;
     }
 
@@ -217,7 +217,7 @@ public class H263CodecBenchmarks
     {
         using var input = new MemoryStream(_file, writable: false);
         using var container = MediaContainers.Open(input);
-        return container!.Duration;
+        return Required.Value(container).Duration;
     }
 
     /// <summary>Muxes a short H.263 track with constant picture durations into a warmed output buffer.</summary>
@@ -267,7 +267,7 @@ public class H263CodecBenchmarks
         var format = H263Format.FromCode(formatCode);
         var capacity = H263ExtendedHeader.HeaderBytes + (format.Rows * format.Columns);
         var bytes = packet.Begin(0, capacity, 1, 1, false);
-        var writer = new MsbBitWriter(bytes);
+        var writer = new MostSignificantBitWriter(bytes);
         H263PictureHeader.Write(ref writer, H263SourceFormat.FromCode(formatCode), new(1, default), Quantizer, predictive: true, motion);
         var halfPixelMacroblock = motion.UsesExtendedVectors ? ExtendedHalfPixelMacroblock : HalfPixelMacroblock;
         for (var row = 0; row < format.Rows; row++)
@@ -290,9 +290,9 @@ public class H263CodecBenchmarks
         const int KeyInterval = 8;
         _threeGpTrack = new(width, Height, MediaClock, 0, Height == QcifHeight ? QcifLevel : FourCifLevel);
         var predictedBytes = _predicted.Data.ToArray();
-        _constantTiming = new H263ThreeGpSample[MuxSampleCount];
-        _variableTiming = new H263ThreeGpSample[MuxSampleCount];
-        for (var index = 0; index < MuxSampleCount; index++)
+        _constantTiming = new H263ThreeGpSample[MultiplexedSampleCount];
+        _variableTiming = new H263ThreeGpSample[MultiplexedSampleCount];
+        for (var index = 0; index < MultiplexedSampleCount; index++)
         {
             var isKey = index % KeyInterval == 0;
             var sample = new H263ThreeGpSample(isKey ? _file : predictedBytes, PictureTicks, isKey);
@@ -353,7 +353,7 @@ public class H263CodecBenchmarks
     /// <returns>The luma sample count.</returns>
     private int Decode(MediaPacket packet)
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(packet, _decoded);
         var frame = _decoded[0];
         _decoded.Clear();

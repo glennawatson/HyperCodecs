@@ -19,7 +19,7 @@ internal static class DdsBlockChannelEncoder
         for (var index = 0; index < DdsBlockDecoder.Pixels; index++)
         {
             var sample = pixels[(index * ImageSize.PixelBytes) + (ImageSize.PixelBytes - 1)];
-            var nibble = (uint)(((sample * DdsBlockDecoder.NibbleMax) + rounding) / byte.MaxValue);
+            var nibble = (uint)(((sample * DdsBlockDecoder.NibbleMaximum) + rounding) / byte.MaxValue);
             alpha |= (ulong)nibble << (index * DdsBlockDecoder.NibbleBits);
         }
 

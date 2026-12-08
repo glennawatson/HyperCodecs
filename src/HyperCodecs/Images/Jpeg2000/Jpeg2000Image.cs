@@ -23,16 +23,15 @@ internal static class Jpeg2000Image
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool Matches(ReadOnlySpan<byte> source) => source.StartsWith(CodestreamSignature) || source.StartsWith(Jp2Signature);
 
-    /// <summary>Reads the dimensions from the codestream SIZ marker.</summary>
+    /// <summary>Reads the packed image dimensions from SIZ and any JPX layer registration.</summary>
     /// <param name="source">The input bytes.</param>
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <returns>The image dimensions.</returns>
     internal static ImageSize GetSize(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
     {
-        var file = Jp2Boxes.ReadImageBoxes(source, retainHeaders: false, cancellationToken);
-        return file.Fragments.ByteCount == 0
-            ? Jpeg2000Header.ReadSize(file.Codestream).Size
-            : Jpeg2000Fragments.ReadImageLayout(source, file.Fragments, cancellationToken).Size;
+        var file = Jp2Boxes.ReadImageBoxes(source, retainHeaders: true, cancellationToken);
+        var layout = ReadLayout(source, in file, cancellationToken);
+        return GetOutputSize(in file, layout.Size, cancellationToken);
     }
 
     /// <summary>Decodes a grayscale or RGB image into packed RGBA8.</summary>
@@ -45,25 +44,25 @@ internal static class Jpeg2000Image
     internal static ImageSize Decode(ReadOnlyMemory<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         var file = Jp2Boxes.ReadImageBoxes(source.Span, retainHeaders: true, cancellationToken);
-        if (file.Fragments.ByteCount != 0)
-        {
-            return DecodeScattered(source.Span, file, destination, cancellationToken);
-        }
-
-        var layout = Jpeg2000Header.ReadSize(file.Codestream);
-        var length = layout.Size.RgbaByteCount;
+        var layout = ReadLayout(source.Span, in file, cancellationToken);
+        var size = GetOutputSize(in file, layout.Size, cancellationToken);
+        var length = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
         var raster = destination[..length];
-        if (file.IsJpx)
+        if (file.Fragments.ByteCount != 0)
         {
-            DecodeJpx(Jpeg2000MetadataReader.ReadPresentation(in file, cancellationToken), layout, raster, cancellationToken);
+            DecodeScattered(source.Span, file, layout, raster, cancellationToken);
+        }
+        else if (file.IsJpx)
+        {
+            DecodeJpxFile(in file, layout, raster, cancellationToken);
         }
         else
         {
             DecodeJp2(in file, layout, raster, cancellationToken);
         }
 
-        return layout.Size;
+        return size;
     }
 
     /// <summary>Reconstructs component planes without palette, ICC or alpha interpretation.</summary>
@@ -78,27 +77,66 @@ internal static class Jpeg2000Image
         DecodeTiles(codestream, new(layout, main, default, default) { ComponentTables = componentTables }, output, token);
     }
 
+    /// <summary>Reads the raw SIZ geometry even when the marker crosses a fragment boundary.</summary>
+    /// <param name="source">The encoded image.</param>
+    /// <param name="file">The codestream location or fragment list.</param>
+    /// <param name="token">Cancels reading the codestream prefix.</param>
+    /// <returns>The native image layout.</returns>
+    private static Jpeg2000HeaderLayout ReadLayout(ReadOnlySpan<byte> source, scoped in Jpeg2000FileBoxes file, CancellationToken token) =>
+        file.Fragments.ByteCount == 0 ? Jpeg2000Header.ReadSize(file.Codestream) : Jpeg2000Fragments.ReadImageLayout(source, file.Fragments, token);
+
+    /// <summary>Uses the presentation grid for a registered JPX layer and the native dimensions otherwise.</summary>
+    /// <param name="file">The original file and its layer metadata.</param>
+    /// <param name="nativeSize">The dimensions from SIZ.</param>
+    /// <param name="token">Cancels resolving a layer registration.</param>
+    /// <returns>The dimensions of the RGBA raster.</returns>
+    private static ImageSize GetOutputSize(scoped in Jpeg2000FileBoxes file, ImageSize nativeSize, CancellationToken token) =>
+        Jpeg2000LayerRegistrationBox.ReadFromHeader(in file, token) is { IsIdentity: false } layer
+            ? Jpeg2000PresentationGrid.GetLayerSize(nativeSize, layer, 1)
+            : nativeSize;
+
     /// <summary>Assembles scattered JPX data only while the packed decoder needs the raw codestream.</summary>
     /// <param name="source">The original JPX file containing the fragment ranges.</param>
     /// <param name="file">The JPX presentation boxes and validated fragment list.</param>
-    /// <param name="destination">The caller-owned packed output.</param>
+    /// <param name="layout">The native layout read from the assembled size marker.</param>
+    /// <param name="raster">The exact output sized on the presentation grid.</param>
     /// <param name="token">Cancels assembly and decoding.</param>
-    /// <returns>The decoded image dimensions.</returns>
-    private static ImageSize DecodeScattered(ReadOnlySpan<byte> source, Jpeg2000FileBoxes file, Span<byte> destination, CancellationToken token)
+    private static void DecodeScattered(ReadOnlySpan<byte> source, Jpeg2000FileBoxes file, in Jpeg2000HeaderLayout layout, Span<byte> raster, CancellationToken token)
     {
-        var layout = Jpeg2000Fragments.ReadImageLayout(source, file.Fragments, token);
-        var length = layout.Size.RgbaByteCount;
-        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
         var buffer = ArrayPool<byte>.Shared.Rent(file.Fragments.ByteCount);
         try
         {
             file = file with { Codestream = Jpeg2000Fragments.Copy(source, file.Fragments, buffer, token) };
-            DecodeJpx(Jpeg2000MetadataReader.ReadPresentation(in file, token), layout, destination[..length], token);
-            return layout.Size;
+            DecodeJpxFile(in file, layout, raster, token);
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>Resolves any scattered presentation boxes before rendering the JPX layer.</summary>
+    /// <param name="file">The assembled codestream and original wrapper.</param>
+    /// <param name="layout">The validated source dimensions and component count.</param>
+    /// <param name="raster">The exact packed destination.</param>
+    /// <param name="token">Cancels discovery, assembly and decoding.</param>
+    private static void DecodeJpxFile(scoped in Jpeg2000FileBoxes file, in Jpeg2000HeaderLayout layout, Span<byte> raster, CancellationToken token)
+    {
+        var bytes = Jpeg2000MetadataReader.GetPresentationScratchByteCount(in file, token);
+        if (bytes == 0)
+        {
+            DecodeJpx(Jpeg2000MetadataReader.ReadPresentation(in file, token), layout, raster, token);
+            return;
+        }
+
+        var scratch = ArrayPool<byte>.Shared.Rent(bytes);
+        try
+        {
+            DecodeJpx(Jpeg2000MetadataReader.ReadPresentation(in file, scratch.AsSpan(0, bytes), token), layout, raster, token);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(scratch);
         }
     }
 
@@ -110,16 +148,16 @@ internal static class Jpeg2000Image
     private static void DecodeJp2(scoped in Jpeg2000FileBoxes file, in Jpeg2000HeaderLayout layout, Span<byte> raster, CancellationToken token)
     {
         var channels = Jp2Boxes.ReadRasterChannels(in file, token, out var palette, out var profile);
-        channels = ResolveChannels(channels, layout.Components);
         var codestream = file.Codestream;
-        if (!layout.IsFullPrecision || channels.ColorSpace == Jpeg2000ColorSpace.Sycc)
+        if (!layout.IsFullPrecision || layout.HasNonlinearity || layout.HasDecorrelation || channels.ColorSpace == Jpeg2000ColorSpace.Sycc)
         {
             var metadata = Jpeg2000MetadataReader.ReadPresentation(in file, token);
-            Jpeg2000NativeRaster.Decode(metadata, new(channels, profile, raster), Jpeg2000Header.NeedsWideSamples(codestream, layout), token);
+            channels = ResolveChannels(channels, metadata.Components);
+            Jpeg2000NativeRaster.Decode(metadata, new(channels, profile, raster), Jpeg2000Header.NeedsWideSamples(codestream, layout, token), token);
             return;
         }
 
-        DecodePacked(codestream, layout, channels, palette, profile, raster, token);
+        DecodePacked(codestream, layout, ResolveChannels(channels, layout.Components), palette, profile, raster, token);
     }
 
     /// <summary>Decodes the selected JPX presentation without narrowing the input to an ICC profile.</summary>
@@ -137,11 +175,11 @@ internal static class Jpeg2000Image
             colors = space == Jpeg2000ColorSpace.Grayscale ? 1 : Jpeg2000Header.ColorComponents;
         }
 
-        Span<byte> storage = stackalloc byte[IccLookupClut.MaxChannels];
+        Span<byte> storage = stackalloc byte[IccLookupColorLookupTable.MaximumChannels];
         var deviceChannels = storage[..colors];
-        var channels = ResolveChannels(Jpeg2000JpxColor.Read(in metadata, space, deviceChannels, token), layout.Components);
+        var channels = ResolveChannels(Jpeg2000JpxColor.Read(in metadata, space, deviceChannels, token), metadata.Components);
         var codestream = metadata.Codestream;
-        if (layout.IsFullPrecision && layout.Components <= Jpeg2000Header.MaxComponents && space is Jpeg2000ColorSpace.Srgb or Jpeg2000ColorSpace.Grayscale)
+        if (space is Jpeg2000ColorSpace.Srgb or Jpeg2000ColorSpace.Grayscale && CanDecodeDirectJpx(in metadata, layout, token))
         {
             DecodePacked(codestream, layout, channels, metadata.Palette, default, raster, token);
             return;
@@ -153,7 +191,24 @@ internal static class Jpeg2000Image
             Lookup = lookup,
             DeviceChannels = deviceChannels,
         };
-        Jpeg2000NativeRaster.Decode(metadata, output, Jpeg2000Header.NeedsWideSamples(codestream, layout), token);
+        Jpeg2000NativeRaster.Decode(metadata, output, Jpeg2000Header.NeedsWideSamples(codestream, layout, token), token);
+    }
+
+    /// <summary>Checks whether the tile renderer can write directly into the unregistered RGBA grid.</summary>
+    /// <param name="metadata">The resolved file presentation.</param>
+    /// <param name="layout">The validated sample depth and geometry.</param>
+    /// <param name="token">Cancels reading component offsets.</param>
+    /// <returns>Whether separate native planes are unnecessary.</returns>
+    private static bool CanDecodeDirectJpx(scoped in Jpeg2000FileMetadata metadata, in Jpeg2000HeaderLayout layout, CancellationToken token)
+    {
+        if (!layout.IsFullPrecision || layout.HasNonlinearity || layout.HasDecorrelation || layout.Components > Jpeg2000Header.MaximumComponents || metadata.ChromaKeyValues != 0
+            || metadata.Registration is { IsIdentity: false })
+        {
+            return false;
+        }
+
+        Span<Jpeg2000ComponentRegistration> offsets = stackalloc Jpeg2000ComponentRegistration[Jpeg2000Header.MaximumComponents];
+        return !metadata.CopyComponentRegistrations(offsets, token) || !offsets[..metadata.Components].ContainsAnyExcept(default(Jpeg2000ComponentRegistration));
     }
 
     /// <summary>Decodes byte-aligned colour directly into the output, with optional restricted JP2 ICC.</summary>
@@ -217,7 +272,7 @@ internal static class Jpeg2000Image
         bool hasProfile,
         CancellationToken token)
     {
-        Span<Jpeg2000SamplePrecision> precisionStorage = stackalloc Jpeg2000SamplePrecision[Jpeg2000Header.MaxComponents];
+        Span<Jpeg2000SamplePrecision> precisionStorage = stackalloc Jpeg2000SamplePrecision[Jpeg2000Header.MaximumComponents];
         var precisions = precisionStorage[..layout.Components];
         Jpeg2000Header.ReadFullResolutionPrecisions(source, precisions);
         if (hasProfile)
@@ -226,8 +281,8 @@ internal static class Jpeg2000Image
             channels = DeviceColors(channels, true);
         }
 
-        Span<Jp2PaletteRoute> routes = stackalloc Jp2PaletteRoute[Jpeg2000Header.MaxComponents];
-        Span<uint> entries = stackalloc uint[Jpeg2000Header.MaxComponents * Jp2PaletteBoxes.MaxEntries];
+        Span<Jp2PaletteRoute> routes = stackalloc Jp2PaletteRoute[Jpeg2000Header.MaximumComponents];
+        Span<uint> entries = stackalloc uint[Jpeg2000Header.MaximumComponents * Jp2PaletteBoxes.MaximumEntries];
         var palette = Jp2Palette.Compile(boxes, channels, precisions, routes[..layout.Components], entries[..(layout.Components * boxes.EntryCount)], token);
         var main = Jpeg2000Header.ReadMainHeader(source, layout, true, token);
         DecodeTiles(source, new(layout, main, channels, palette), new(destination, layout.Size.Width), token);
@@ -276,7 +331,7 @@ internal static class Jpeg2000Image
             }
         }
 
-        var workspace = ArrayPool<int>.Shared.Rent(WorkspaceSize(grid.MaxTileSize, image.Layout.Components, destination));
+        var workspace = ArrayPool<int>.Shared.Rent(WorkspaceSize(grid.MaximumTileSize, image.Layout.Components, destination));
         try
         {
             DecodeTileGrid(source, image, workspace, destination, token);
@@ -423,7 +478,7 @@ internal static class Jpeg2000Image
         internal Jp2Palette Palette { get; } = palette;
 
         /// <summary>Gets whether the inverse RGB transform is valid for this mapping.</summary>
-        internal bool SupportsTransform => Palette.IsEmpty ? Channels.IsRgbOrder : Palette.SupportsTransform;
+        internal bool SupportsTransform => Palette.IsEmpty ? Channels.IsRedGreenBlueOrder : Palette.SupportsTransform;
     }
 
     /// <summary>Locates a tile and its optional header settings.</summary>

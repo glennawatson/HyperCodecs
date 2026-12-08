@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Jpeg;
 
-/// <summary>Writes T.81 H.1.2.2 modulo differences with one original canonical DC table.</summary>
+/// <summary>Writes T.81 H.1.2.2 modulo differences with one original canonical average table.</summary>
 internal static class JpegLosslessEncoderDifferences
 {
     /// <summary>The Huffman symbol for a residual of magnitude 32768.</summary>

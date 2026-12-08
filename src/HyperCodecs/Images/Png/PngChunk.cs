@@ -47,7 +47,7 @@ internal readonly record struct PngChunk(uint Type, int Offset, int Length)
     /// <summary>Gets a value indicating whether decoders can skip the chunk if they do not recognise its type.</summary>
     internal bool IsAncillary => (Type & AncillaryBit) != 0 && HasOnlyLetters(Type);
 
-    /// <summary>Validates the chunk layout and CRC defined by PNG (2003) sections 5.3–5.5, then advances past it.</summary>
+    /// <summary>Validates the chunk layout and cyclic redundancy check defined by PNG (2003) sections 5.3–5.5, then advances past it.</summary>
     /// <param name="source">The encoded file.</param>
     /// <param name="position">The current chunk boundary.</param>
     /// <param name="cancellationToken">Cancels chunk validation.</param>
@@ -69,7 +69,7 @@ internal readonly record struct PngChunk(uint Type, int Offset, int Length)
 
         var type = BinaryPrimitives.ReadUInt32BigEndian(remaining[sizeof(uint)..]);
         var check = BinaryPrimitives.ReadUInt32BigEndian(remaining[(DataOffset + length)..]);
-        if (check != Crc32.Compute(remaining.Slice(sizeof(uint), sizeof(uint) + length), cancellationToken))
+        if (check != CyclicRedundancyCheck32.Compute(remaining.Slice(sizeof(uint), sizeof(uint) + length), cancellationToken))
         {
             throw new InvalidDataException("Invalid PNG chunk checksum.");
         }
@@ -79,7 +79,7 @@ internal readonly record struct PngChunk(uint Type, int Offset, int Length)
         return chunk;
     }
 
-    /// <summary>Revisits a chunk whose framing and CRC have been checked.</summary>
+    /// <summary>Revisits a chunk whose framing and cyclic redundancy check have been checked.</summary>
     /// <param name="source">The validated PNG input.</param>
     /// <param name="position">The current chunk boundary, advanced past the chunk.</param>
     /// <param name="cancellationToken">Cancels the chunk traversal.</param>

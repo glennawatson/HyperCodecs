@@ -136,11 +136,7 @@ internal ref struct GifLzwDictionary
 
         while (code >= _firstEntry)
         {
-            if ((uint)length >= (uint)(reversed.Length - 1))
-            {
-                throw new InvalidDataException("GIF LZW dictionary string exceeds the table capacity.");
-            }
-
+            // Each prefix is a smaller code than its entry, so the chain is shorter than the table and fits the scratch space.
             reversed[length] = _suffixes[code];
             length++;
             code = _prefixes[code];

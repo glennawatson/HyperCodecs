@@ -11,22 +11,22 @@ namespace HyperCodecs.H265;
 internal sealed class H265WeightList
 {
     /// <summary>The most pictures in a reference list.</summary>
-    internal const int MaxPictures = 16;
+    internal const int MaximumPictures = 16;
 
     /// <summary>The chroma components that have weights.</summary>
     internal const int ChromaComponents = 2;
 
     /// <summary>Gets the luma weight of each reference picture.</summary>
-    internal int[] LumaWeight { get; } = new int[MaxPictures];
+    internal int[] LumaWeight { get; } = new int[MaximumPictures];
 
     /// <summary>Gets the luma offset of each reference picture.</summary>
-    internal int[] LumaOffset { get; } = new int[MaxPictures];
+    internal int[] LumaOffset { get; } = new int[MaximumPictures];
 
     /// <summary>Gets the Cb then Cr weight of each reference picture.</summary>
-    internal int[] ChromaWeight { get; } = new int[MaxPictures * ChromaComponents];
+    internal int[] ChromaWeight { get; } = new int[MaximumPictures * ChromaComponents];
 
     /// <summary>Gets the Cb then Cr offset of each reference picture.</summary>
-    internal int[] ChromaOffset { get; } = new int[MaxPictures * ChromaComponents];
+    internal int[] ChromaOffset { get; } = new int[MaximumPictures * ChromaComponents];
 
     /// <summary>Gets the pictures in the list.</summary>
     internal int Count { get; private set; }

@@ -14,16 +14,16 @@ internal enum KtxChannels
     RedGreen = 2,
 
     /// <summary>Red, green, and blue.</summary>
-    Rgb = 3,
+    RedGreenBlue = 3,
 
     /// <summary>Blue, green, and red.</summary>
-    Bgr = 4,
+    BlueGreenRed = 4,
 
     /// <summary>Red, green, blue, and alpha.</summary>
-    Rgba = 5,
+    RedGreenBlueAlpha = 5,
 
     /// <summary>Blue, green, red, and alpha.</summary>
-    Bgra = 6,
+    BlueGreenRedAlpha = 6,
 
     /// <summary>Alpha only.</summary>
     Alpha = 7,

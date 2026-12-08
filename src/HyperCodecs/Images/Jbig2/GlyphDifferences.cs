@@ -71,13 +71,13 @@ internal static class GlyphDifferences
         return count;
     }
 
-    /// <summary>Counts mismatches sixteen packed bytes at a time on Arm.</summary>
+    /// <summary>Counts mismatches sixteen packed bytes at a time, using the Arm population count when it exists.</summary>
     /// <param name="left">The remaining original bytes.</param>
     /// <param name="right">The remaining candidate bytes.</param>
     /// <param name="limit">The largest accepted distance.</param>
     /// <param name="cancellationToken">Cancels comparison.</param>
     /// <returns>The distance for the consumed vectors.</returns>
-    private static int CountArm(ref ReadOnlySpan<byte> left, ref ReadOnlySpan<byte> right, int limit, CancellationToken cancellationToken)
+    internal static int CountArm(ref ReadOnlySpan<byte> left, ref ReadOnlySpan<byte> right, int limit, CancellationToken cancellationToken)
     {
         var count = 0;
         var lanes = Vector128<byte>.Count;
@@ -85,7 +85,9 @@ internal static class GlyphDifferences
         {
             cancellationToken.ThrowIfCancellationRequested();
             var difference = Vector128.Create(left) ^ Vector128.Create(right);
-            count += Vector128.Sum(AdvSimd.PopCount(difference));
+            count += AdvSimd.IsSupported
+                ? Vector128.Sum(AdvSimd.PopCount(difference))
+                : BitOperations.PopCount(difference.AsUInt64().GetElement(0)) + BitOperations.PopCount(difference.AsUInt64().GetElement(1));
             left = left[lanes..];
             right = right[lanes..];
         }

@@ -13,7 +13,7 @@ public static class ImageFiles
     /// <param name="path">The encoded raster's path.</param>
     /// <param name="cancellationToken">Cancels reading and decoding.</param>
     /// <returns>The decoded RGBA8 raster.</returns>
-    public static async ValueTask<RgbaImage> LoadAsync(string path, CancellationToken cancellationToken)
+    public static async ValueTask<RedGreenBlueAlphaImage> LoadAsync(string path, CancellationToken cancellationToken)
     {
         var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
         var extension = Path.GetExtension(path.AsSpan());
@@ -21,7 +21,7 @@ public static class ImageFiles
             || extension.Equals(".bie", StringComparison.OrdinalIgnoreCase))
         {
             var size = JbigImages.GetSize(bytes, cancellationToken);
-            var pixels = GC.AllocateUninitializedArray<byte>(size.RgbaByteCount);
+            var pixels = GC.AllocateUninitializedArray<byte>(size.RedGreenBlueAlphaByteCount);
             _ = JbigImages.Decode(bytes, pixels, cancellationToken);
             return new(size, pixels);
         }
@@ -36,7 +36,7 @@ public static class ImageFiles
     /// <returns>The entire RGBA8 display canvas before disposal of the selected frame.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The frame index is out of range.</exception>
     /// <exception cref="NotSupportedException">The file is neither GIF nor PNG.</exception>
-    public static async ValueTask<RgbaImage> LoadFrameAsync(string path, int frameIndex, CancellationToken cancellationToken)
+    public static async ValueTask<RedGreenBlueAlphaImage> LoadFrameAsync(string path, int frameIndex, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
         var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
@@ -48,9 +48,9 @@ public static class ImageFiles
     /// <param name="viewport">The rendered dimensions.</param>
     /// <param name="cancellationToken">Cancels reading and rendering.</param>
     /// <returns>The rendered RGBA8 raster.</returns>
-    public static async ValueTask<RgbaImage> LoadSvgAsync(string path, ImageSize viewport, CancellationToken cancellationToken)
+    public static async ValueTask<RedGreenBlueAlphaImage> LoadSvgAsync(string path, ImageSize viewport, CancellationToken cancellationToken)
     {
-        var length = viewport.RgbaByteCount;
+        var length = viewport.RedGreenBlueAlphaByteCount;
         var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
         var pixels = GC.AllocateUninitializedArray<byte>(length);
         SvgRenderer.Render(bytes, viewport, pixels, cancellationToken);
@@ -64,7 +64,7 @@ public static class ImageFiles
     /// <returns>A task that completes when the file has been replaced.</returns>
     /// <exception cref="ArgumentNullException">The image is null.</exception>
     /// <exception cref="NotSupportedException">No encoder supports the destination extension.</exception>
-    public static async ValueTask SaveAsync(string path, RgbaImage image, CancellationToken cancellationToken)
+    public static async ValueTask SaveAsync(string path, RedGreenBlueAlphaImage image, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(image);
@@ -75,8 +75,7 @@ public static class ImageFiles
         }
 
         var destination = Path.GetFullPath(path);
-        var directory = Path.GetDirectoryName(destination)!;
-        var temporary = Path.Combine(directory, Path.GetRandomFileName());
+        var temporary = Path.Join(Path.GetDirectoryName(destination.AsSpan()), Path.GetRandomFileName());
         var output = new ArrayBufferWriter<byte>();
         ImageEncoders.Encode(format, image.Pixels.Span, image.Size, output, cancellationToken);
         var created = false;

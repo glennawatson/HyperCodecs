@@ -44,9 +44,9 @@ internal static class BilinearColor256
             ref readonly var left = ref columns[offset];
             ref readonly var right = ref columns[offset + 1];
             var horizontal = Vector256.Create(Vector128.Create(left.Weight), Vector128.Create(right.Weight));
-            var first = BilinearVectors.Lerp(Load(top[left.First], top[right.First], straightAlpha), Load(top[left.Second], top[right.Second], straightAlpha), horizontal);
-            var second = BilinearVectors.Lerp(Load(bottom[left.First], bottom[right.First], straightAlpha), Load(bottom[left.Second], bottom[right.Second], straightAlpha), horizontal);
-            var samples = BilinearVectors.Lerp(first, second, rowWeight);
+            var first = BilinearVectors.LinearInterpolation(Load(top[left.First], top[right.First], straightAlpha), Load(top[left.Second], top[right.Second], straightAlpha), horizontal);
+            var second = BilinearVectors.LinearInterpolation(Load(bottom[left.First], bottom[right.First], straightAlpha), Load(bottom[left.Second], bottom[right.Second], straightAlpha), horizontal);
+            var samples = BilinearVectors.LinearInterpolation(first, second, rowWeight);
             destination[index] = Pack(straightAlpha ? Unweight(samples) : samples);
             offset += Pair;
         }

@@ -56,14 +56,14 @@ public sealed class VorbisFloorZeroTests
     /// <returns>The pending assertions.</returns>
     /// <exception cref="InvalidDataException">The synthetic setup does not declare Floor 0.</exception>
     [Test]
-    public async Task Decode_TruncatedLspCodewords_ReportsUnused()
+    public async Task Decode_TruncatedLineSpectralPairCodewords_ReportsUnused()
     {
         var setup = VorbisSetup.Parse(VorbisFloorZeroInput.Identification, VorbisFloorZeroInput.Setup);
-        var floor = setup.Floors[0].Lsp ?? throw new InvalidDataException("No Floor 0 in the synthetic setup.");
+        var floor = setup.Floors[0].LineSpectralPair ?? throw new InvalidDataException("No Floor 0 in the synthetic setup.");
         const byte PartialPacket = 0x08;
-        var reader = new LsbBitReader([PartialPacket]);
+        var reader = new LeastSignificantBitReader([PartialPacket]);
         var gains = new float[OverlapSamples];
-        var presence = VorbisLspFloors.Decode(ref reader, floor, setup.Codebooks, OverlapSamples, gains);
+        var presence = VorbisLineSpectralPairFloors.Decode(ref reader, floor, setup.Codebooks, OverlapSamples, gains);
         await Assert.That(presence).IsEqualTo(VorbisFloorPresence.Absent);
         await Assert.That(gains.AsSpan().IndexOfAnyExcept(0F)).IsEqualTo(-1);
     }
@@ -107,9 +107,9 @@ public sealed class VorbisFloorZeroTests
     {
         const double TwiceCosineAtZero = 2D;
         Span<double> angles = [0D];
-        var bands = new VorbisLspBand[frequencyCount];
+        var bands = new VorbisLineSpectralPairBand[frequencyCount];
         bands.AsSpan().Fill(new(1, TwiceCosineAtZero));
-        var finite = VorbisLspResponse.Evaluate(angles, bands, 1, 1, new float[frequencyCount]);
+        var finite = VorbisLineSpectralPairResponse.Evaluate(angles, bands, 1, 1, new float[frequencyCount]);
         await Assert.That(finite).IsFalse();
     }
 
@@ -118,11 +118,11 @@ public sealed class VorbisFloorZeroTests
     /// <param name="rate">The low byte of the sample rate.</param>
     /// <param name="barkSize">The low byte of the Bark map size.</param>
     /// <returns>The parsed configuration if accepted.</returns>
-    private static VorbisLspFloor ReadConfiguration(byte order, byte rate, byte barkSize)
+    private static VorbisLineSpectralPairFloor ReadConfiguration(byte order, byte rate, byte barkSize)
     {
         // The following fields are all zero, including the reference to the missing book zero.
-        var reader = new LsbBitReader([order, rate, 0, barkSize, 0, 0, 0, 0, 0]);
-        return VorbisLspFloors.Read(ref reader, [], OverlapSamples, OverlapSamples);
+        var reader = new LeastSignificantBitReader([order, rate, 0, barkSize, 0, 0, 0, 0, 0]);
+        return VorbisLineSpectralPairFloors.Read(ref reader, [], OverlapSamples, OverlapSamples);
     }
 
     /// <summary>Checks a randomized nonzero amplitude followed by the reserved book selector.</summary>

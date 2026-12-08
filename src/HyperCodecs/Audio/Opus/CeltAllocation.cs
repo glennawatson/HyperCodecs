@@ -67,7 +67,7 @@ internal static class CeltAllocation
     private const int ThirdFine = 3;
 
     /// <summary>Gets the cost in eighths of a bit of coding which of a number of bands is the first intensity stereo band.</summary>
-    private static ReadOnlySpan<byte> Log2Fraction =>
+    private static ReadOnlySpan<byte> Logarithm2Fraction =>
     [
         0x00, 0x08, 0x0D, 0x10, 0x13, 0x15, 0x17, 0x18, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x20, 0x21, 0x22, 0x22, 0x23, 0x24, 0x24, 0x25, 0x25,
     ];
@@ -100,7 +100,7 @@ internal static class CeltAllocation
         var low = 0;
         var high = (int)cache[0];
         bits--;
-        for (var i = 0; i < PulseSearchSteps; i++)
+        for (var index = 0; index < PulseSearchSteps; index++)
         {
             var middle = (low + high + 1) >> 1;
             if (cache[middle] >= bits)
@@ -144,7 +144,7 @@ internal static class CeltAllocation
         var dualStereoReservation = 0;
         if (channels == StereoChannels)
         {
-            intensityReservation = Log2Fraction[frame.End - frame.Start];
+            intensityReservation = Logarithm2Fraction[frame.End - frame.Start];
             if (intensityReservation > total)
             {
                 intensityReservation = 0;
@@ -285,18 +285,18 @@ internal static class CeltAllocation
     {
         var floor = frame.Channels << FractionBits;
         var total = reserved.Total;
-        var lo = 0;
-        var hi = 1 << InterpolationSteps;
+        var low = 0;
+        var high = 1 << InterpolationSteps;
         for (var step = 0; step < InterpolationSteps; step++)
         {
-            var middle = (lo + hi) >> 1;
+            var middle = (low + high) >> 1;
             if (SumAt(frame, middle, floor) > total)
             {
-                hi = middle;
+                high = middle;
             }
             else
             {
-                lo = middle;
+                low = middle;
             }
         }
 
@@ -304,7 +304,7 @@ internal static class CeltAllocation
         var done = false;
         for (var band = frame.End - 1; band >= frame.Start; band--)
         {
-            var amount = frame.LowerBits[band] + ((lo * frame.UpperBits[band]) >> InterpolationSteps);
+            var amount = frame.LowerBits[band] + ((low * frame.UpperBits[band]) >> InterpolationSteps);
             if (amount < frame.Thresholds[band] && !done)
             {
                 amount = amount >= floor ? floor : 0;
@@ -395,7 +395,7 @@ internal static class CeltAllocation
             skip.Sum -= bits[band] + skip.IntensityReservation;
             if (skip.IntensityReservation > 0)
             {
-                skip.IntensityReservation = Log2Fraction[band - frame.Start];
+                skip.IntensityReservation = Logarithm2Fraction[band - frame.Start];
             }
 
             skip.Sum += skip.IntensityReservation;
@@ -475,7 +475,7 @@ internal static class CeltAllocation
     private static int GiveExtraFineBits(CeltFrame frame, int band, int excess, int balance)
     {
         var channels = frame.Channels;
-        var extraFine = Math.Min(excess >> ((channels > 1 ? 1 : 0) + FractionBits), CeltEnergy.MaxFineBits - frame.FineBits[band]);
+        var extraFine = Math.Min(excess >> ((channels > 1 ? 1 : 0) + FractionBits), CeltEnergy.MaximumFineBits - frame.FineBits[band]);
         frame.FineBits[band] += extraFine;
         var extraBits = (extraFine * channels) << FractionBits;
         frame.FinePriority[band] = extraBits >= excess - balance ? 1 : 0;
@@ -508,7 +508,7 @@ internal static class CeltAllocation
         bits[band] -= excess;
         var intensityBand = channels == StereoChannels && size > TwoEntries && !frame.DualStereo && band < frame.Intensity;
         var degrees = (channels * size) + (intensityBand ? 1 : 0);
-        var scaled = degrees * (CeltTables.BandLogSizes[band] + (frame.FrameSize << FractionBits));
+        var scaled = degrees * (CeltTables.BandLogarithmSizes[band] + (frame.FrameSize << FractionBits));
         var offset = FineBitsOffset(bits[band], scaled, degrees, size);
         var fine = Math.Max(0, (bits[band] + offset + (degrees << (FractionBits - 1))) / (degrees << FractionBits));
         if (channels * fine > bits[band] >> FractionBits)
@@ -516,7 +516,7 @@ internal static class CeltAllocation
             fine = bits[band] >> (channels > 1 ? 1 : 0) >> FractionBits;
         }
 
-        fine = Math.Min(fine, CeltEnergy.MaxFineBits);
+        fine = Math.Min(fine, CeltEnergy.MaximumFineBits);
         frame.FineBits[band] = fine;
         frame.FinePriority[band] = fine * (degrees << FractionBits) >= bits[band] + offset ? 1 : 0;
         bits[band] -= (channels * fine) << FractionBits;

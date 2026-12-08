@@ -40,13 +40,13 @@ internal static class ProResTestFrameReader
     private const int LumaLengthPosition = 2;
 
     /// <summary>The byte offset of blue chroma data length in each slice header.</summary>
-    private const int CbLengthPosition = 4;
+    private const int ChromaBlueLengthPosition = 4;
 
     /// <summary>The last exponent-free quantization index.</summary>
     private const int DirectScaleLimit = 128;
 
     /// <summary>The scale increment of indices in the high range.</summary>
-    private const int ExpScaleStep = 4;
+    private const int ExponentScaleStep = 4;
 
     /// <summary>Reconstructs the display area from SMPTE RDD 36 picture, slice and component structures.</summary>
     /// <param name="frame">The exact coded frame supplied by the test.</param>
@@ -120,7 +120,7 @@ internal static class ProResTestFrameReader
             var length = BinaryPrimitives.ReadUInt16BigEndian(table);
             var encoded = slices[..length];
             var index = encoded[1];
-            var scale = index <= DirectScaleLimit ? index : DirectScaleLimit + ((index - DirectScaleLimit) * ExpScaleStep);
+            var scale = index <= DirectScaleLimit ? index : DirectScaleLimit + ((index - DirectScaleLimit) * ExponentScaleStep);
             RenderSlice(encoded, target, new(column, row, desiredWidth, scale));
             table = table[sizeof(ushort)..];
             slices = slices[length..];
@@ -135,11 +135,11 @@ internal static class ProResTestFrameReader
     {
         const int LumaBlockColumns = 2;
         var lumaLength = BinaryPrimitives.ReadUInt16BigEndian(encoded[LumaLengthPosition..]);
-        var blueLength = BinaryPrimitives.ReadUInt16BigEndian(encoded[CbLengthPosition..]);
+        var blueLength = BinaryPrimitives.ReadUInt16BigEndian(encoded[ChromaBlueLengthPosition..]);
         var data = encoded[(encoded[0] >> HeaderShift)..];
         var chromaWidth = (frame.Width + 1) >> 1;
-        ProResTestInverseDct.Render(data[..lumaLength], slice, LumaBlockColumns, frame.Width, frame.Luma);
-        ProResTestInverseDct.Render(data.Slice(lumaLength, blueLength), slice, 1, chromaWidth, frame.Cb);
-        ProResTestInverseDct.Render(data[(lumaLength + blueLength)..], slice, 1, chromaWidth, frame.Cr);
+        ProResTestInverseDiscreteCosineTransform.Render(data[..lumaLength], slice, LumaBlockColumns, frame.Width, frame.Luma);
+        ProResTestInverseDiscreteCosineTransform.Render(data.Slice(lumaLength, blueLength), slice, 1, chromaWidth, frame.ChromaBlue);
+        ProResTestInverseDiscreteCosineTransform.Render(data[(lumaLength + blueLength)..], slice, 1, chromaWidth, frame.ChromaRed);
     }
 }

@@ -9,10 +9,10 @@ using System.Runtime.InteropServices;
 
 namespace HyperCodecs.Images.Icc;
 
-/// <summary>Serializes ICC v2.2 RGB matrix profiles with a separate tone curve for each channel.</summary>
+/// <summary>Serializes ICC v2.2 red-green-blue matrix profiles with a separate tone curve for each channel.</summary>
 public static class IccProfileEncoder
 {
-    /// <summary>The tag count of an ICC v2 RGB display matrix profile.</summary>
+    /// <summary>The tag count of an ICC v2 red-green-blue display matrix profile.</summary>
     private const int TagCount = 9;
 
     /// <summary>The three matrix columns and the media white point.</summary>
@@ -59,33 +59,28 @@ public static class IccProfileEncoder
     /// <param name="cancellationToken">Cancels length calculation.</param>
     /// <returns>The length including tag padding.</returns>
     /// <exception cref="ArgumentException">The description is empty or the profile would not fit in a single buffer.</exception>
-    public static int GetEncodedSize(IccRgbDisplayProfile profile, CancellationToken cancellationToken)
+    public static int GetEncodedSize(IccRedGreenBlueDisplayProfile profile, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentException.ThrowIfNullOrEmpty(profile.Description);
         ArgumentNullException.ThrowIfNull(profile.Copyright);
 
-        var length = FixedProfileBytes
+        return ToBufferLength(
+            FixedProfileBytes
             + MeasureTag(IccProfileWriteElements.DescriptionOverhead + (long)profile.Description.Length)
             + MeasureTag(IccProfileWriteElements.TerminatorBytes + (long)profile.Copyright.Length)
             + MeasureCurve(profile.Red.Curve.Length)
             + MeasureCurve(profile.Green.Curve.Length)
-            + MeasureCurve(profile.Blue.Curve.Length);
-        if (length > int.MaxValue)
-        {
-            throw new ArgumentException("The ICC profile is too large to encode into a single buffer.", nameof(profile));
-        }
-
-        return (int)length;
+            + MeasureCurve(profile.Blue.Curve.Length));
     }
 
     /// <summary>Writes one complete profile and advances the destination only after successful encoding.</summary>
-    /// <param name="profile">The RGB display, media white point, and transfer functions.</param>
+    /// <param name="profile">The red-green-blue display, media white point, and transfer functions.</param>
     /// <param name="destination">Receives the standalone profile and must not share storage with the curve inputs.</param>
     /// <param name="cancellationToken">Cancels writing before the profile is committed.</param>
     /// <exception cref="ArgumentException">The profile is too large, contains invalid text, or has an invalid XYZ value or gamma.</exception>
-    public static void Encode(IccRgbDisplayProfile profile, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    public static void Encode(IccRedGreenBlueDisplayProfile profile, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
         var length = GetEncodedSize(profile, cancellationToken);
@@ -95,6 +90,13 @@ public static class IccProfileEncoder
         cancellationToken.ThrowIfCancellationRequested();
         destination.Advance(length);
     }
+
+    /// <summary>Narrows a profile length to the size of a single buffer.</summary>
+    /// <param name="length">The calculated profile length.</param>
+    /// <returns>The length as an integer.</returns>
+    /// <exception cref="ArgumentException">The profile would not fit in a single buffer.</exception>
+    internal static int ToBufferLength(long length) =>
+        length <= int.MaxValue ? (int)length : throw new ArgumentException("The ICC profile is too large to encode into a single buffer.", "profile");
 
     /// <summary>Measures an aligned tag including its type signature and reserved word.</summary>
     /// <param name="payloadLength">The unpadded length after the type header.</param>
@@ -110,7 +112,7 @@ public static class IccProfileEncoder
     private static long MeasureCurve(int count) =>
         MeasureTag(IccProfileWriteElements.CurveCountBytes + (sizeof(ushort) * (long)count));
 
-    /// <summary>Writes a standalone RGB display profile header with a D50 XYZ connection space.</summary>
+    /// <summary>Writes a standalone red-green-blue display profile header with a D50 XYZ connection space.</summary>
     /// <param name="output">The complete output buffer.</param>
     /// <param name="created">The creation timestamp fields.</param>
     private static void WriteHeader(Span<byte> output, DateTimeOffset created)
@@ -147,7 +149,7 @@ public static class IccProfileEncoder
     /// <param name="output">The complete output buffer.</param>
     /// <param name="profile">The values for the required tags.</param>
     /// <param name="cancellationToken">Cancels description or curve writing.</param>
-    private static void WriteTags(Span<byte> output, IccRgbDisplayProfile profile, CancellationToken cancellationToken)
+    private static void WriteTags(Span<byte> output, IccRedGreenBlueDisplayProfile profile, CancellationToken cancellationToken)
     {
         IccProfileTagWriter tags = new(output, TagCount);
         var description = tags.Append("desc"u8, "desc"u8, IccProfileWriteElements.DescriptionOverhead + profile.Description.Length);
@@ -170,7 +172,7 @@ public static class IccProfileEncoder
         scoped ref IccProfileTagWriter tags,
         scoped ReadOnlySpan<byte> colorantSignature,
         scoped ReadOnlySpan<byte> curveSignature,
-        in IccRgbDisplayChannel channel,
+        in IccRedGreenBlueDisplayChannel channel,
         CancellationToken cancellationToken)
     {
         var (colorant, curve) = channel;

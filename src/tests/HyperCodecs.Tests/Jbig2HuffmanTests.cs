@@ -19,7 +19,7 @@ public sealed class Jbig2HuffmanTests
     /// <summary>The height of the synthetic text page in pixels.</summary>
     private const int Height = 2;
 
-    /// <summary>The number of RGBA bytes per pixel.</summary>
+    /// <summary>The number of red-green-blue-alpha bytes per pixel.</summary>
     private const int PixelBytes = 4;
 
     /// <summary>The number of generated numeric suffixes checked by the property.</summary>
@@ -67,10 +67,23 @@ public sealed class Jbig2HuffmanTests
     {
         var source = BuildPage(customHeight);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = Jbig2Images.DecodeEmbedded(source, 1, output, cancellationToken);
         await Assert.That(decoded).IsEqualTo(size);
         await Assert.That(output.AsSpan().SequenceEqual(ExpectedPixels(size))).IsTrue();
+    }
+
+    /// <summary>Checks a Huffman text region whose default pixel is black.</summary>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DecodeEmbeddedBilevel_BlackDefaultTextRegion_FillsTheRegionBlack(CancellationToken cancellationToken)
+    {
+        var black = TextRegion.Replace("0011000000000002", "0211000000000002", StringComparison.Ordinal);
+        var page = Convert.FromHexString(WhitePage + StandardDictionary + black);
+        var output = new byte[Height];
+        await Assert.That(Jbig2Images.DecodeEmbeddedBilevel(page, [], 1, output, cancellationToken)).IsEqualTo(new(Width, Height));
+        await Assert.That(output).IsEquivalentTo(new byte[Height]);
     }
 
     /// <summary>Checks a global dictionary's reference to a global custom Huffman table.</summary>
@@ -103,22 +116,22 @@ public sealed class Jbig2HuffmanTests
             + "0D50";
         var source = Convert.FromHexString(WhitePage + firstTable + StandardDictionary + customText);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(Jbig2Images.DecodeEmbedded(source, 1, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(output.AsSpan().SequenceEqual(ExpectedPixels(size))).IsTrue();
     }
 
-    /// <summary>Checks that a known-length white MMR collective bitmap needs no end-of-block marker.</summary>
+    /// <summary>Checks that a known-length white doubly modified read collective bitmap needs no end-of-block marker.</summary>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_HuffmanDictionaryWithMmrCollectiveBitmap_PlacesWhiteSymbols(CancellationToken cancellationToken)
+    public async Task Decode_HuffmanDictionaryWithModifiedModifiedReadCollectiveBitmap_PlacesWhiteSymbols(CancellationToken cancellationToken)
     {
         // C0 encodes two all-white rows as two vertical-zero codes and byte padding.
-        const string mmrDictionary = "000000030001010000001000010000000200000002B3F080C00080";
-        var source = Convert.FromHexString(WhitePage + mmrDictionary + TextRegion);
+        const string modifiedModifiedReadDictionary = "000000030001010000001000010000000200000002B3F080C00080";
+        var source = Convert.FromHexString(WhitePage + modifiedModifiedReadDictionary + TextRegion);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(Jbig2Images.DecodeEmbedded(source, 1, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(output.AsSpan().IndexOfAnyExcept(byte.MaxValue)).IsEqualTo(-1);
     }
@@ -139,17 +152,17 @@ public sealed class Jbig2HuffmanTests
         const int AppendBytes = 3;
         const int RepeatedRegion = 6;
         const int PositionBits = 11;
-        const int IdBits = 2;
+        const int IdentifierBits = 2;
         const int DeltaBits = 5;
         const uint DeltaTwo = 0b11010;
         const uint LastSymbol = 0b11;
         Span<byte> encoded = stackalloc byte[AppendBytes];
-        var writer = new MsbBitWriter(encoded);
+        var writer = new MostSignificantBitWriter(encoded);
         writer.Write(0, PositionBits);
-        writer.Write(0, IdBits);
+        writer.Write(0, IdentifierBits);
         writer.Write(DeltaTwo, DeltaBits);
-        writer.Write(LastSymbol, IdBits);
-        writer.Write(1, IdBits);
+        writer.Write(LastSymbol, IdentifierBits);
+        writer.Write(1, IdentifierBits);
         _ = writer.Complete();
         byte[] firstRegion = [.. Convert.FromHexString(TwoDictionariesText), .. writer.WrittenSpan];
         var repeat = firstRegion.ToArray();
@@ -173,7 +186,7 @@ public sealed class Jbig2HuffmanTests
         const int BufferSize = 32;
         const byte BlackSample = 0x80;
         Span<byte> encoded = stackalloc byte[BufferSize];
-        var writer = new MsbBitWriter(encoded);
+        var writer = new MostSignificantBitWriter(encoded);
         WriteRunTable(ref writer, 1, LongRunCode);
 
         writer.Write(0, 1);
@@ -216,7 +229,7 @@ public sealed class Jbig2HuffmanTests
         const int RepeatBits = 2;
         const int ZeroBits = 3;
         Span<byte> encoded = stackalloc byte[BufferSize];
-        var writer = new MsbBitWriter(encoded);
+        var writer = new MostSignificantBitWriter(encoded);
         const int RunBits = 4;
         for (var run = 0; run <= LongRunCode; run++)
         {
@@ -229,16 +242,16 @@ public sealed class Jbig2HuffmanTests
         writer.Write(sizeof(ushort), RepeatBits);
         writer.Write(0, ZeroBits);
         _ = writer.Complete();
-        var reader = new MsbBitReader(writer.WrittenSpan);
+        var reader = new MostSignificantBitReader(writer.WrittenSpan);
         Span<int> counts = stackalloc int[HuffmanSymbolCodes.LengthSlots];
         Span<int> codes = stackalloc int[SymbolCount];
         var assigned = HuffmanSymbolCodes.Read(ref reader, counts, codes, token);
         const int Last = AssignedCount - 1;
         var count = counts[LiteralLength];
-        var lastId = codes[Last];
+        var lastIdentifier = codes[Last];
         await Assert.That(assigned).IsEqualTo(AssignedCount);
         await Assert.That(count).IsEqualTo(AssignedCount);
-        await Assert.That(lastId).IsEqualTo(Last);
+        await Assert.That(lastIdentifier).IsEqualTo(Last);
     }
 
     /// <summary>Rejects a repeat without a preceding length and a zero run that exceeds the symbol count.</summary>
@@ -253,7 +266,7 @@ public sealed class Jbig2HuffmanTests
         const int BufferSize = 24;
         const int RunAndSuffixBits = 4;
         var encoded = new byte[BufferSize];
-        var writer = new MsbBitWriter(encoded);
+        var writer = new MostSignificantBitWriter(encoded);
         WriteRunTable(ref writer, run, -1);
         writer.Write(0, RunAndSuffixBits);
         var length = writer.Complete();
@@ -271,9 +284,9 @@ public sealed class Jbig2HuffmanTests
         var table = CodedHuffmanTables.Rent(encoded, cancellationToken);
         try
         {
-            var normal = new MsbBitReader([0x10]);
-            var lower = new MsbBitReader([0x80, 0, 0, 0, 0]);
-            var escape = new MsbBitReader([0xC0]);
+            var normal = new MostSignificantBitReader([0x10]);
+            var lower = new MostSignificantBitReader([0x80, 0, 0, 0, 0]);
+            var escape = new MostSignificantBitReader([0xC0]);
             var first = table.Read(ref normal);
             var second = table.Read(ref normal);
             var third = table.Read(ref lower);
@@ -319,7 +332,7 @@ public sealed class Jbig2HuffmanTests
     public async Task ReadRequired_InvalidPrefixOrSuffix_RejectsTheField(string hex, CancellationToken token)
     {
         var encoded = Convert.FromHexString(hex);
-        var table = HuffmanTable.Create([new(1, HuffmanTable.MaxRangeBits, int.MaxValue)], token);
+        var table = HuffmanTable.Create([new(1, HuffmanTable.MaximumRangeBits, int.MaxValue)], token);
         await Assert.That(() => ReadField(table, encoded)).Throws<InvalidDataException>();
     }
 
@@ -332,7 +345,7 @@ public sealed class Jbig2HuffmanTests
         var table = HuffmanTable.Create([new(1, 0, 0), new(LongPrefix, 0, 1)], cancellationToken);
         var bytes = new byte[LongPrefixBytes];
         bytes[0] = 0x80;
-        var reader = new MsbBitReader(bytes);
+        var reader = new MostSignificantBitReader(bytes);
         var value = table.ReadRequired(ref reader);
         var consumed = reader.BitPosition;
         await Assert.That(value).IsEqualTo(1);
@@ -361,7 +374,7 @@ public sealed class Jbig2HuffmanTests
     /// <returns>The count of assigned symbols.</returns>
     private static int DecodeOneSymbolLength(ReadOnlySpan<byte> data, CancellationToken token)
     {
-        var reader = new MsbBitReader(data);
+        var reader = new MostSignificantBitReader(data);
         Span<int> counts = stackalloc int[HuffmanSymbolCodes.LengthSlots];
         Span<int> ordered = stackalloc int[1];
         return HuffmanSymbolCodes.Read(ref reader, counts, ordered, token);
@@ -373,7 +386,7 @@ public sealed class Jbig2HuffmanTests
     /// <returns>The signed value.</returns>
     private static int ReadField(in HuffmanTable table, ReadOnlySpan<byte> payload)
     {
-        var reader = new MsbBitReader(payload);
+        var reader = new MostSignificantBitReader(payload);
         return table.ReadRequired(ref reader);
     }
 
@@ -381,7 +394,7 @@ public sealed class Jbig2HuffmanTests
     /// <param name="writer">The destination at the start of the table.</param>
     /// <param name="first">The first code to assign.</param>
     /// <param name="second">The second code to assign, or minus one.</param>
-    private static void WriteRunTable(scoped ref MsbBitWriter writer, int first, int second)
+    private static void WriteRunTable(scoped ref MostSignificantBitWriter writer, int first, int second)
     {
         const int RunBits = 4;
         for (var run = 0; run <= LongRunCode; run++)
@@ -408,7 +421,7 @@ public sealed class Jbig2HuffmanTests
     {
         const int FirstRowSecondMark = 4;
         const int SecondRowSecondMark = 3;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(byte.MaxValue);
         MarkBlack(pixels, 0);
         MarkBlack(pixels, FirstRowSecondMark);
@@ -417,7 +430,7 @@ public sealed class Jbig2HuffmanTests
         return pixels;
     }
 
-    /// <summary>Sets the RGB channels of one pixel to black without changing its alpha.</summary>
+    /// <summary>Sets the red-green-blue channels of one pixel to black without changing its alpha.</summary>
     /// <param name="pixels">The expected output.</param>
     /// <param name="pixel">The zero-based pixel index.</param>
     private static void MarkBlack(Span<byte> pixels, int pixel) => pixels.Slice(pixel * PixelBytes, PixelBytes - 1).Clear();
@@ -445,8 +458,8 @@ public sealed class Jbig2HuffmanTests
         };
         Span<byte> bytes = stackalloc byte[sizeof(uint)];
         BinaryPrimitives.WriteUInt32BigEndian(bytes, word.Bits << (WordBits - word.Length));
-        var reader = new MsbBitReader(bytes);
-        return StandardHuffmanTables.A.ReadRequired(ref reader) == value && reader.BitPosition == word.Length;
+        var reader = new MostSignificantBitReader(bytes);
+        return StandardHuffmanTables.TableB1.ReadRequired(ref reader) == value && reader.BitPosition == word.Length;
     }
 
     /// <summary>One generated Huffman prefix and suffix.</summary>

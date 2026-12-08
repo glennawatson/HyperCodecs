@@ -32,10 +32,10 @@ public sealed class TiffPredictorTests
     [Test]
     public void ReverseBytes_InterleavedGeneratedRows_RestoresEveryByte(CancellationToken cancellationToken)
     {
-        const int MaxLength = 263;
+        const int MaximumLength = 263;
         const int Iterations = 256;
-        Gen.SelectMany(Gen.Int[1, MaxLength], static length => Gen.Byte.Array[length]).Sample(
-            row => RoundTrip(row, TiffRgb8.Components, cancellationToken) && RoundTrip(row, ImageSize.PixelBytes, cancellationToken),
+        Gen.SelectMany(Gen.Int[1, MaximumLength], static length => Gen.Byte.Array[length]).Sample(
+            row => RoundTrip(row, TiffRedGreenBlue8.Components, cancellationToken) && RoundTrip(row, ImageSize.PixelBytes, cancellationToken),
             iter: Iterations,
             threads: 1);
     }

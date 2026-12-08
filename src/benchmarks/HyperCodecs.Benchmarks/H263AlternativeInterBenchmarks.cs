@@ -100,7 +100,7 @@ public class H263AlternativeInterBenchmarks
     /// <summary>Fills the first luma block of each macroblock with wide residual levels in zigzag order.</summary>
     private void FillPattern()
     {
-        const int BlockSide = JpegDctOrder.Side;
+        const int BlockSide = JpegDiscreteCosineTransformOrder.Side;
         const int LumaDenseCoefficient = 195;
         const int LumaFinalCoefficient = 105;
         const double ConstantWeight = 0.7071067811865476D;
@@ -151,7 +151,7 @@ public class H263AlternativeInterBenchmarks
     /// <param name="packet">The selected picture.</param>
     private void DecodeAndRecycle(MediaPacket packet)
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(packet, _decoded);
         decoder.Recycle(_decoded[0]);
         _decoded.Clear();

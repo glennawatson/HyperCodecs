@@ -64,18 +64,18 @@ public sealed class Jpeg2000FileMetadataTests
             && metadata.GetChannelPrecision(1) == new Jpeg2000SamplePrecision(Jpeg2000SamplePrecision.WordBits, false)
             && metadata.Components == 1 && metadata.Channels == Jpeg2000Header.ColorComponents
             && metadata.PaletteColumns == PaletteColumns && metadata.PaletteEntries == TwoEntries;
-        var rgb = IsJp2Srgb(metadata, token);
+        var redGreenBlue = IsJp2Srgb(metadata, token);
         await Assert.That(signed).IsTrue();
         await Assert.That(unsigned).IsTrue();
         await Assert.That(matches).IsTrue();
-        await Assert.That(rgb).IsTrue();
+        await Assert.That(redGreenBlue).IsTrue();
     }
 
     /// <summary>Reads the exact CMYK and straight opacity associations from the JPX writer.</summary>
     /// <param name="token">Cancels encoding and metadata parsing.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task GetFileMetadata_PackedCmykJpx_PreservesOpacityAssociation(CancellationToken token)
+    public async Task GetFileMetadata_PackedCyanMagentaYellowBlackJpx_PreservesOpacityAssociation(CancellationToken token)
     {
         const int Channels = 5;
         var size = new ImageSize(1, 1);
@@ -84,12 +84,12 @@ public sealed class Jpeg2000FileMetadataTests
             [0, 1, 0x02, 0x03, 0x04],
             new(size, Channels, Jpeg2000SamplePrecision.ByteBits),
             Jpeg2000EncodingOptions.Default,
-            new(Jpeg2000ColorSpace.Cmyk, Jpeg2000AlphaAssociation.Straight, default),
+            new(Jpeg2000ColorSpace.CyanMagentaYellowBlack, Jpeg2000AlphaAssociation.Straight, default),
             destination,
             token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(destination.WrittenSpan, token);
         var colors = metadata.GetColorSpecifications(token);
-        var declaration = colors.MoveNext() && colors.Current.EnumeratedColorSpace == (uint)Jpeg2000ColorSpace.Cmyk;
+        var declaration = colors.MoveNext() && colors.Current.EnumeratedColorSpace == (uint)Jpeg2000ColorSpace.CyanMagentaYellowBlack;
         var opacity = metadata.GetChannelDefinition(Channels - 1);
         var associations = metadata.IsJpx && metadata.Channels == Channels && metadata.ChannelDefinitions == Channels
             && opacity == new Jpeg2000ChannelDefinition(Channels - 1, Jpeg2000ChannelKind.Opacity, 0);
@@ -215,7 +215,7 @@ public sealed class Jpeg2000FileMetadataTests
         var depth = new Jpeg2000SamplePrecision(Jpeg2000SamplePrecision.ByteBits, false);
         var raw = JpxMetadataInput.Codestream([depth, depth, depth, depth], token);
         var shared = new ArrayBufferWriter<byte>();
-        Jp2OpacityInput.WriteBox(shared, "cdef"u8, Jp2PaletteInput.StraightRgba);
+        Jp2OpacityInput.WriteBox(shared, "cdef"u8, Jp2PaletteInput.StraightRedGreenBlueAlpha);
         Jp2OpacityInput.WriteBox(shared, "colr"u8, [1, 0, 1, 0, 0, 0, (byte)Jpeg2000ColorSpace.Srgb]);
         var colors = new ArrayBufferWriter<byte>();
         Jp2OpacityInput.WriteBox(colors, "colr"u8, [0xFF, 0, 1, 0]);

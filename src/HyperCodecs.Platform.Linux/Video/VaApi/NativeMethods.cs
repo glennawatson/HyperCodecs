@@ -62,19 +62,19 @@ internal static unsafe partial class NativeMethods
     /// <param name="entrypoint">The entry point.</param>
     /// <param name="attributes">The attributes.</param>
     /// <param name="count">The number of attributes.</param>
-    /// <param name="config">Receives the configuration.</param>
+    /// <param name="configuration">Receives the configuration.</param>
     /// <returns>A VAStatus.</returns>
     [LibraryImport(Library, EntryPoint = "vaCreateConfig")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int CreateConfig(nint display, int profile, int entrypoint, ConfigAttribute* attributes, int count, uint* config);
+    internal static partial int CreateConfiguration(nint display, int profile, int entrypoint, ConfigurationAttribute* attributes, int count, uint* configuration);
 
     /// <summary>Native <c>vaDestroyConfig</c>.</summary>
     /// <param name="display">The display.</param>
-    /// <param name="config">The configuration.</param>
+    /// <param name="configuration">The configuration.</param>
     /// <returns>A VAStatus.</returns>
     [LibraryImport(Library, EntryPoint = "vaDestroyConfig")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int DestroyConfig(nint display, uint config);
+    internal static partial int DestroyConfiguration(nint display, uint configuration);
 
     /// <summary>Native <c>vaCreateSurfaces</c>.</summary>
     /// <param name="display">The display.</param>
@@ -101,7 +101,7 @@ internal static unsafe partial class NativeMethods
 
     /// <summary>Native <c>vaCreateContext</c>.</summary>
     /// <param name="display">The display.</param>
-    /// <param name="config">The configuration.</param>
+    /// <param name="configuration">The configuration.</param>
     /// <param name="width">The width in pixels.</param>
     /// <param name="height">The height in pixels.</param>
     /// <param name="flags">The flags; 0 for decoding.</param>
@@ -111,7 +111,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>A VAStatus.</returns>
     [LibraryImport(Library, EntryPoint = "vaCreateContext")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int CreateContext(nint display, uint config, int width, int height, int flags, uint* targets, int count, uint* context);
+    internal static partial int CreateContext(nint display, uint configuration, int width, int height, int flags, uint* targets, int count, uint* context);
 
     /// <summary>Native <c>vaDestroyContext</c>.</summary>
     /// <param name="display">The display.</param>
@@ -175,7 +175,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>A VAStatus.</returns>
     [LibraryImport(Library, EntryPoint = "vaSyncSurface")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int SyncSurface(nint display, uint surface);
+    internal static partial int SynchronisationSurface(nint display, uint surface);
 
     /// <summary>Native <c>vaDeriveImage</c>.</summary>
     /// <param name="display">The display.</param>

@@ -29,12 +29,19 @@ public sealed class Jpeg2000PlanarTileTests
         const int Side = 35;
         const int Half = 2;
         const int Quarter = 4;
-        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(Side, Side), 1, Half, Jpeg2000Progression.Lrcp, true, true) { QuantizationStep = quantization };
+        var shape = new Jpeg2000SubsampledInputOptions(
+            new(Width, Height),
+            new(Side, Side),
+            1,
+            Half,
+            Jpeg2000Progression.LayerResolutionComponentPosition,
+            true,
+            true) { QuantizationStep = quantization };
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> sampling = [new(1, 1), new(Half, 1), new(Quarter, Half)];
         Jpeg2000ProgressionVolumesVolume[] volumes =
         [
-            new(0, shape.Levels + 1, 0, sampling.Length, 1, Jpeg2000Progression.Pcrl),
-            new(0, shape.Levels + 1, 0, sampling.Length, shape.Layers, Jpeg2000Progression.Rlcp),
+            new(0, shape.Levels + 1, 0, sampling.Length, 1, Jpeg2000Progression.PositionComponentResolutionLayer),
+            new(0, shape.Levels + 1, 0, sampling.Length, shape.Layers, Jpeg2000Progression.ResolutionLayerComponentPosition),
         ];
         var source = Jpeg2000SubsampledInput.Build(shape, sampling, null, new(volumes, true), token);
 
@@ -106,11 +113,58 @@ public sealed class Jpeg2000PlanarTileTests
         image.Write(raw.WrittenSpan[..main.FirstTile]);
         image.Write<byte>([0xFF, 0x53, 0, 0x09, 0, 0, Depths, 0x04, 0x04, 0, 1]);
         image.Write(raw.WrittenSpan[main.FirstTile..]);
-        var raster = new byte[size.RgbaByteCount];
+        var raster = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = ImageDecoders.Decode(image.WrittenMemory, raster, token);
 
         await Assert.That(decoded).IsEqualTo(size);
         await Assert.That(IsOpaqueMidpoint(raster)).IsTrue();
+    }
+
+    /// <summary>Checks that tile-part headers carrying progression changes still deliver the same tiles as full-image decoding.</summary>
+    /// <param name="token">Cancels generation and decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DecodePlanarTiles_TileHeaderOverrides_MatchesFullImage(CancellationToken token)
+    {
+        const int Width = 21;
+        const int Height = 17;
+        const int TileWidth = 11;
+        const int TileHeight = 9;
+        const ushort Layers = 3;
+        const int Spacing = 2;
+        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(TileWidth, TileHeight), 1, Layers, Jpeg2000Progression.LayerResolutionComponentPosition, false, true);
+        Jpeg2000ProgressionVolumesVolume[] volumes = [new(0, Layers, 0, Layers, Layers, Jpeg2000Progression.ComponentPositionResolutionLayer)];
+        var source = Jpeg2000SubsampledInput.Build(shape, [new(1, 1), new(Spacing, 1), new(1, Spacing)], null, new(volumes, true), token);
+
+        await Assert.That(MatchesFullImage(source, token)).IsTrue();
+    }
+
+    /// <summary>Checks that a tile-part header marker that overrides the main header still delivers the same tiles.</summary>
+    /// <param name="token">Cancels generation and decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DecodePlanarTiles_TileHeaderRegionMarker_MatchesFullImage(CancellationToken token)
+    {
+        const ushort RegionOfInterest = 0xFF5E;
+        var source = Jpeg2000HeaderInput.AddTile(Jpeg2000HeaderInput.Baseline(token), RegionOfInterest, 0, 0, 0);
+
+        await Assert.That(MatchesFullImage(source, token)).IsTrue();
+    }
+
+    /// <summary>Checks that decoding with neither a tile nor a row consumer reads every tile and delivers nothing.</summary>
+    /// <param name="token">Cancels generation and decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Decode_NoConsumers_DiscardsTheTiles(CancellationToken token)
+    {
+        const int Side = 16;
+        const int TileSide = 8;
+        var size = new ImageSize(Side, Side);
+        var writer = new ArrayBufferWriter<byte>();
+        var options = Jpeg2000EncodingOptions.Default with { TileSize = new(TileSide, TileSide) };
+        Jpeg2000Encoder.EncodeCodestream(new byte[size.RedGreenBlueAlphaByteCount], size, options, writer, token);
+
+        await Assert.That(DiscardTiles(writer.WrittenSpan.ToArray(), token)).IsEqualTo(0);
     }
 
     /// <summary>Checks clipped and empty tile bounds under reduction across generated tile sizes.</summary>
@@ -118,14 +172,14 @@ public sealed class Jpeg2000PlanarTileTests
     [Test]
     public void DecodePlanarTiles_GeneratedTileSizes_MatchesFullImage(CancellationToken token)
     {
-        const int MaxSide = 17;
-        const int MaxTile = 9;
+        const int MaximumSide = 17;
+        const int MaximumTile = 9;
         const int Iterations = 48;
         var shapes = Gen.Select(
-            Gen.Int[1, MaxTile],
-            Gen.Int[1, MaxSide],
-            Gen.Int[1, MaxSide],
-            static (tile, width, height) => new Jpeg2000SubsampledInputOptions(new(width, height), new(tile, tile), 1, 1, Jpeg2000Progression.Lrcp, false, false));
+            Gen.Int[1, MaximumTile],
+            Gen.Int[1, MaximumSide],
+            Gen.Int[1, MaximumSide],
+            static (tile, width, height) => new Jpeg2000SubsampledInputOptions(new(width, height), new(tile, tile), 1, 1, Jpeg2000Progression.LayerResolutionComponentPosition, false, false));
         shapes.Sample(
             shape =>
             {
@@ -182,13 +236,39 @@ public sealed class Jpeg2000PlanarTileTests
     /// <returns>Whether the layouts and every output sample match.</returns>
     private static bool MatchesImage(ReadOnlySpan<byte> source, int reduction, CancellationToken token)
     {
-        Span<Jpeg2000ComponentPlane> descriptors = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
-        var info = Jpeg2000Decoder.GetPlanarInfo(source, descriptors, reduction, token);
-        var expected = new int[info.SampleCount];
-        var actual = new int[info.SampleCount];
+        Span<Jpeg2000ComponentPlane> descriptors = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        var information = Jpeg2000Decoder.GetPlanarInformation(source, descriptors, reduction, token);
+        var expected = new int[information.SampleCount];
+        var actual = new int[information.SampleCount];
         actual.AsSpan().Fill(-1);
         _ = Jpeg2000Decoder.DecodePlanar(source, expected, reduction, token);
         return Stitch(source, actual, reduction, token) && actual.AsSpan().SequenceEqual(expected);
+    }
+
+    /// <summary>Decodes every tile without a consumer.</summary>
+    /// <param name="source">The codestream.</param>
+    /// <param name="token">Cancels decoding.</param>
+    /// <returns>The state value, which no consumer changes.</returns>
+    private static int DiscardTiles(byte[] source, CancellationToken token)
+    {
+        var state = 0;
+        Jpeg2000PlanarTilesSink<int> sink = new(null, null, 0);
+        Jpeg2000PlanarTiles.Decode(source, Jpeg2000Header.ReadSize(source), 0, sink, ref state, token);
+        return state;
+    }
+
+    /// <summary>Compares stitched tiles with the full-image decode of the same codestream.</summary>
+    /// <param name="source">The codestream.</param>
+    /// <param name="token">Cancels decoding.</param>
+    /// <returns>Whether both decodes produce identical samples.</returns>
+    private static bool MatchesFullImage(byte[] source, CancellationToken token)
+    {
+        var descriptors = new Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        var information = Jpeg2000Decoder.GetPlanarInformation(source, descriptors, token);
+        var expected = new int[information.SampleCount];
+        var actual = new int[information.SampleCount];
+        _ = Jpeg2000Decoder.DecodePlanar(source, expected, token);
+        return Stitch(source, actual, 0, token) && actual.AsSpan().SequenceEqual(expected);
     }
 
     /// <summary>Writes tiles into the corresponding locations in a full native raster.</summary>
@@ -199,8 +279,8 @@ public sealed class Jpeg2000PlanarTileTests
     /// <returns>Whether all tiles were delivered in raster order with the expected geometry.</returns>
     private static bool Stitch(ReadOnlySpan<byte> source, Span<int> destination, int reduction, CancellationToken token)
     {
-        Span<Jpeg2000ComponentPlane> descriptors = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(source, descriptors, reduction, token);
+        Span<Jpeg2000ComponentPlane> descriptors = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        var layout = Jpeg2000Decoder.GetPlanarInformation(source, descriptors, reduction, token);
         var state = new TileStitcher(destination, descriptors[..layout.Components]);
         var size = Jpeg2000Decoder.DecodePlanarTiles(source, reduction, CopyTile, ref state, token);
         return size == layout.Size && state.NextTile > 0;

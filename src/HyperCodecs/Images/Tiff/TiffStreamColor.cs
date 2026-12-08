@@ -6,17 +6,17 @@ using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.Tiff;
 
-/// <summary>Converts stored TIFF byte samples to straight-alpha RGBA.</summary>
+/// <summary>Converts stored TIFF byte samples to straight-alpha red-green-blue-alpha.</summary>
 internal static class TiffStreamColor
 {
-    /// <summary>The width of a packed RGB sample.</summary>
-    private const int RgbBytes = 3;
+    /// <summary>The width of a packed red-green-blue sample.</summary>
+    private const int RedGreenBlueBytes = 3;
 
-    /// <summary>Four RGB pixels consume 12 bytes of an overlapping vector load.</summary>
-    private const int VectorRgbBytes = RgbBytes * ImageSize.PixelBytes;
+    /// <summary>Four red-green-blue pixels consume 12 bytes of an overlapping vector load.</summary>
+    private const int VectorRedGreenBlueBytes = RedGreenBlueBytes * ImageSize.PixelBytes;
 
     /// <summary>The shuffle that inserts zeroes in place of each alpha value.</summary>
-    private static readonly Vector128<byte> RgbToRgba = Vector128.Create(
+    private static readonly Vector128<byte> RedGreenBlueToRedGreenBlueAlpha = Vector128.Create(
         (byte)0x00,
         0x01,
         0x02,
@@ -53,15 +53,15 @@ internal static class TiffStreamColor
         0x00,
         0xFF);
 
-    /// <summary>Writes the pixel row as packed straight-alpha RGBA.</summary>
+    /// <summary>Writes the pixel row as packed straight-alpha red-green-blue-alpha.</summary>
     /// <param name="source">The stored row samples.</param>
-    /// <param name="destination">The output row in RGBA order.</param>
+    /// <param name="destination">The output row in red-green-blue-alpha order.</param>
     /// <param name="layout">The stored channel meanings.</param>
-    internal static void ToRgba(ReadOnlySpan<byte> source, Span<byte> destination, TiffStreamSamples layout)
+    internal static void ToRedGreenBlueAlpha(ReadOnlySpan<byte> source, Span<byte> destination, TiffStreamSamples layout)
     {
-        if (layout.Channels == RgbBytes)
+        if (layout.Channels == RedGreenBlueBytes)
         {
-            ExpandRgb(source, destination);
+            ExpandRedGreenBlue(source, destination);
         }
         else if (layout.Channels == ImageSize.PixelBytes && !layout.AssociatedAlpha)
         {
@@ -73,34 +73,34 @@ internal static class TiffStreamColor
         }
     }
 
-    /// <summary>Expands complete RGB pixels using SIMD where available, then handles the scalar tail.</summary>
-    /// <param name="source">A sequence of complete RGB triples.</param>
-    /// <param name="destination">The RGBA row with room for all triples.</param>
-    private static void ExpandRgb(ReadOnlySpan<byte> source, Span<byte> destination)
+    /// <summary>Expands complete red-green-blue pixels using SIMD where available, then handles the scalar tail.</summary>
+    /// <param name="source">A sequence of complete red-green-blue triples.</param>
+    /// <param name="destination">The red-green-blue-alpha row with room for all triples.</param>
+    private static void ExpandRedGreenBlue(ReadOnlySpan<byte> source, Span<byte> destination)
     {
         if (Vector128.IsHardwareAccelerated)
         {
             while (source.Length >= Vector128<byte>.Count)
             {
-                var rgb = Vector128.Create(source[..Vector128<byte>.Count]);
-                (Vector128.Shuffle(rgb, RgbToRgba) | OpaqueAlpha).CopyTo(destination);
-                source = source[VectorRgbBytes..];
+                var redGreenBlue = Vector128.Create(source[..Vector128<byte>.Count]);
+                (Vector128.Shuffle(redGreenBlue, RedGreenBlueToRedGreenBlueAlpha) | OpaqueAlpha).CopyTo(destination);
+                source = source[VectorRedGreenBlueBytes..];
                 destination = destination[Vector128<byte>.Count..];
             }
         }
 
         while (!source.IsEmpty)
         {
-            source[..RgbBytes].CopyTo(destination);
-            destination[RgbBytes] = byte.MaxValue;
-            source = source[RgbBytes..];
+            source[..RedGreenBlueBytes].CopyTo(destination);
+            destination[RedGreenBlueBytes] = byte.MaxValue;
+            source = source[RedGreenBlueBytes..];
             destination = destination[ImageSize.PixelBytes..];
         }
     }
 
     /// <summary>Expands grayscale or removes alpha premultiplication.</summary>
     /// <param name="source">The stored row.</param>
-    /// <param name="destination">The RGBA row.</param>
+    /// <param name="destination">The red-green-blue-alpha row.</param>
     /// <param name="layout">The grayscale or associated-alpha layout.</param>
     private static void ExpandSamples(ReadOnlySpan<byte> source, Span<byte> destination, TiffStreamSamples layout)
     {
@@ -108,21 +108,21 @@ internal static class TiffStreamColor
         while (!source.IsEmpty)
         {
             var alpha = hasAlpha ? source[layout.ColorChannels] : byte.MaxValue;
-            var rgba = destination[..ImageSize.PixelBytes];
+            var redGreenBlueAlpha = destination[..ImageSize.PixelBytes];
             if (layout.ColorChannels == 1)
             {
                 var level = StraightSample(source[0], alpha, layout.AssociatedAlpha);
-                rgba[..RgbBytes].Fill(layout.InvertGray ? (byte)(byte.MaxValue - level) : level);
+                redGreenBlueAlpha[..RedGreenBlueBytes].Fill(layout.InvertGray ? (byte)(byte.MaxValue - level) : level);
             }
             else
             {
-                for (var channel = 0; channel < RgbBytes; channel++)
+                for (var channel = 0; channel < RedGreenBlueBytes; channel++)
                 {
-                    rgba[channel] = StraightSample(source[channel], alpha, layout.AssociatedAlpha);
+                    redGreenBlueAlpha[channel] = StraightSample(source[channel], alpha, layout.AssociatedAlpha);
                 }
             }
 
-            rgba[RgbBytes] = alpha;
+            redGreenBlueAlpha[RedGreenBlueBytes] = alpha;
             source = source[layout.Channels..];
             destination = destination[ImageSize.PixelBytes..];
         }

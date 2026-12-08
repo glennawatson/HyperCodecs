@@ -9,7 +9,7 @@ using HyperCodecs.Images.Jbig2;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Exercises T.88 pattern resources and halftone regions through the PDF and RGBA entry points.</summary>
+/// <summary>Exercises T.88 pattern resources and halftone regions through the PDF and red-green-blue-alpha entry points.</summary>
 public sealed class Jbig2HalftoneTests
 {
     /// <summary>Gets an intentionally rotated, partly clipped pattern grid.</summary>
@@ -62,35 +62,35 @@ public sealed class Jbig2HalftoneTests
     [Arguments((byte)2)]
     [Arguments((byte)3)]
     [Arguments((byte)4)]
-    public async Task Decode_Mmr_ClipsOverlappingPatternsWithEachOperator(byte operation, CancellationToken token)
+    public async Task Decode_ModifiedModifiedRead_ClipsOverlappingPatternsWithEachOperator(byte operation, CancellationToken token)
     {
         var options = Rotated with { Operation = operation, RegionType = SegmentPayloads.ImmediateHalftone };
         var fixture = Jbig2HalftoneInput.Build(options, token);
         var expected = Jbig2HalftoneInput.Reference(options, token);
         var packed = new byte[expected.Length];
-        var rgba = new byte[options.Canvas.RgbaByteCount];
+        var redGreenBlueAlpha = new byte[options.Canvas.RedGreenBlueAlphaByteCount];
         _ = Jbig2Images.DecodeEmbeddedBilevel(fixture.Page, [], 1, packed, token);
-        _ = Jbig2Images.DecodeEmbedded(fixture.Page, 1, rgba, token);
+        _ = Jbig2Images.DecodeEmbedded(fixture.Page, 1, redGreenBlueAlpha, token);
         await Assert.That(MatchesPdf(expected, packed, options.Canvas)).IsTrue();
-        await Assert.That(MatchesRgba(expected, rgba, options.Canvas)).IsTrue();
+        await Assert.That(MatchesRedGreenBlueAlpha(expected, redGreenBlueAlpha, options.Canvas)).IsTrue();
     }
 
-    /// <summary>Checks that a required MMR plane marker is read without inspecting its unused bits.</summary>
+    /// <summary>Checks that a required doubly modified read plane marker is read without inspecting its unused bits.</summary>
     /// <param name="token">Cancels decoding.</param>
     /// <returns>The padding and end marker assertions.</returns>
     [Test]
-    public async Task DecodeMmr_ConcatenatedPlanes_IgnoresPaddingButRequiresMarkers(CancellationToken token)
+    public async Task DecodeModifiedModifiedRead_ConcatenatedPlanes_IgnoresPaddingButRequiresMarkers(CancellationToken token)
     {
         // Each block is one white pixel (V(0)), two 12-bit EOFB codes, and seven unused bits.
         byte[] source = [0x80, 0x08, 0x00, 0xFF, 0x80, 0x08, 0x00, 0x81];
         var planes = new byte[source.Length / sizeof(uint)];
-        HalftonePlanes.DecodeMmr(source, new(1, 1), planes, 1, token);
+        HalftonePlanes.DecodeModifiedModifiedRead(source, new(1, 1), planes, 1, token);
         await Assert.That(planes.AsSpan().SequenceEqual(new byte[planes.Length])).IsTrue();
 
         source[^1] = 0;
-        await Assert.That(() => HalftonePlanes.DecodeMmr(source, new(1, 1), planes, 1, token)).Throws<InvalidDataException>();
+        await Assert.That(() => HalftonePlanes.DecodeModifiedModifiedRead(source, new(1, 1), planes, 1, token)).Throws<InvalidDataException>();
         source[^1] = 0x81;
-        await Assert.That(() => HalftonePlanes.DecodeMmr(source, new(1, 1), planes.AsSpan(0, 1), 1, token)).Throws<InvalidDataException>();
+        await Assert.That(() => HalftonePlanes.DecodeModifiedModifiedRead(source, new(1, 1), planes.AsSpan(0, 1), 1, token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Checks the arithmetic dictionary when its implicit left offset is wider than a signed byte.</summary>
@@ -167,6 +167,8 @@ public sealed class Jbig2HalftoneTests
     /// <returns>The invalid grid assertions.</returns>
     [Test]
     [Arguments(1, (byte)0x79)]
+    [Arguments(1, (byte)0x03)]
+    [Arguments(1, (byte)0x09)]
     [Arguments(0, (byte)1)]
     [Arguments(int.MaxValue, (byte)1)]
     [Arguments(-1, (byte)1)]
@@ -192,6 +194,27 @@ public sealed class Jbig2HalftoneTests
 
         var actual = new byte[BilevelBitmap.GetLength(options.Canvas)];
         await Assert.That(() => Jbig2Images.DecodeEmbeddedBilevel(fixture.Page.AsSpan(0, payloadLength), fixture.Globals, 1, actual, token)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Rejects a halftone grid whose height is zero or beyond the signed range.</summary>
+    /// <param name="gridHeight">The replacement grid height.</param>
+    /// <param name="token">Cancels decoding.</param>
+    /// <returns>The invalid grid assertion.</returns>
+    [Test]
+    [Arguments(0)]
+    [Arguments(-1)]
+    public async Task Decode_InvalidHalftoneGridHeight_RejectsPayload(int gridHeight, CancellationToken token)
+    {
+        var options = Rotated with { Globals = true };
+        var fixture = Jbig2HalftoneInput.Build(options, token);
+        var reader = new Jbig2SegmentReader(fixture.Page, true, token);
+        _ = reader.TryRead(out _, token);
+        _ = reader.TryRead(out var region, token);
+        var grid = region.DataOffset + SegmentPayloads.GenericHeaderLength;
+        BinaryPrimitives.WriteInt32BigEndian(fixture.Page.AsSpan(grid + sizeof(uint)), gridHeight);
+
+        var actual = new byte[BilevelBitmap.GetLength(options.Canvas)];
+        await Assert.That(() => Jbig2Images.DecodeEmbeddedBilevel(fixture.Page, fixture.Globals, 1, actual, token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Checks valid zero-bit grayscale images and malformed segment control fields.</summary>
@@ -279,12 +302,12 @@ public sealed class Jbig2HalftoneTests
         return true;
     }
 
-    /// <summary>Checks the RGBA result against the expected packed black-one page.</summary>
+    /// <summary>Checks the red-green-blue-alpha result against the expected packed black-one page.</summary>
     /// <param name="packed">The expected single-bit samples.</param>
-    /// <param name="rgba">The decoded RGBA pixels.</param>
+    /// <param name="redGreenBlueAlpha">The decoded red-green-blue-alpha pixels.</param>
     /// <param name="size">The visible image dimensions.</param>
     /// <returns>Whether each pixel has its expected colour and opacity.</returns>
-    private static bool MatchesRgba(ReadOnlySpan<byte> packed, ReadOnlySpan<byte> rgba, ImageSize size)
+    private static bool MatchesRedGreenBlueAlpha(ReadOnlySpan<byte> packed, ReadOnlySpan<byte> redGreenBlueAlpha, ImageSize size)
     {
         var stride = BilevelBitmap.GetStride(size.Width);
         for (var y = 0; y < size.Height; y++)
@@ -292,7 +315,7 @@ public sealed class Jbig2HalftoneTests
             for (var x = 0; x < size.Width; x++)
             {
                 var shade = BilevelBitmap.Get(packed, stride, x, y) == 0 ? byte.MaxValue : (byte)0;
-                var pixel = rgba.Slice(((y * size.Width) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes);
+                var pixel = redGreenBlueAlpha.Slice(((y * size.Width) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes);
                 if (!pixel.SequenceEqual([shade, shade, shade, byte.MaxValue]))
                 {
                     return false;

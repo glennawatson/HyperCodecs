@@ -46,7 +46,7 @@ public class CcittPdfFaxBenchmarks
 
     /// <summary>Gets or sets the PDF coding scheme.</summary>
     [Params(-1, 0, 2)]
-    public int K { get; set; }
+    public int EncodingScheme { get; set; }
 
     /// <summary>Gets or sets whether the encoded lines are aligned.</summary>
     [Params(false, true)]
@@ -56,7 +56,7 @@ public class CcittPdfFaxBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _options = new(new(Width, Height), K, K >= 0, Aligned, true, false);
+        _options = new(new(Width, Height), EncodingScheme, EncodingScheme >= 0, Aligned, true, false);
         var stride = _options.Layout.RowBytes;
         var band = stride / Bands;
         _pixels = new byte[_options.PackedByteCount];

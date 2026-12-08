@@ -18,22 +18,29 @@ internal static class H265InterpolationWide
     internal static int Lanes => Vector<short>.Count;
 
     /// <summary>Gets a value indicating whether the processor has vectors wider than 128 bits.</summary>
-    internal static bool IsAvailable => Vector.IsHardwareAccelerated && Vector<short>.Count > Vector128<short>.Count;
+    internal static bool IsHardwareAccelerated => IsWide(Vector.IsHardwareAccelerated, Vector<short>.Count);
+
+    /// <summary>Tells whether vectors are wider than 128 bits.</summary>
+    /// <param name="accelerated">Whether the processor accelerates vectors.</param>
+    /// <param name="lanes">The 16 bit values in the widest vector.</param>
+    /// <returns>Whether the wide routines apply.</returns>
+    internal static bool IsWide(bool accelerated, int lanes) => accelerated && lanes > Vector128<short>.Count;
 
     /// <summary>Repeats each tap of a filter in every lane of a wide vector.</summary>
     /// <param name="taps">The taps, each in every lane of a 128 bit vector.</param>
     /// <param name="store">Room for at least as many vectors as taps.</param>
+    /// <param name="wide">Whether the processor has wide vectors.</param>
     /// <returns>The wide taps, or nothing when the processor has no wide vectors.</returns>
-    internal static ReadOnlySpan<Vector<short>> ShortTaps(ReadOnlySpan<Vector128<short>> taps, Span<Vector<short>> store)
+    internal static ReadOnlySpan<Vector<short>> ShortTaps(ReadOnlySpan<Vector128<short>> taps, Span<Vector<short>> store, bool wide)
     {
-        if (!IsAvailable)
+        if (!wide)
         {
             return default;
         }
 
-        for (var k = 0; k < taps.Length; k++)
+        for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
         {
-            store[k] = new(taps[k].GetElement(0));
+            store[tapIndex] = new(taps[tapIndex].GetElement(0));
         }
 
         return store[..taps.Length];
@@ -42,17 +49,18 @@ internal static class H265InterpolationWide
     /// <summary>Repeats each tap of a filter in every lane of a wide vector of 32 bit values.</summary>
     /// <param name="taps">The taps, each in every lane of a 128 bit vector.</param>
     /// <param name="store">Room for at least as many vectors as taps.</param>
+    /// <param name="wide">Whether the processor has wide vectors.</param>
     /// <returns>The wide taps, or nothing when the processor has no wide vectors.</returns>
-    internal static ReadOnlySpan<Vector<int>> IntTaps(ReadOnlySpan<Vector128<short>> taps, Span<Vector<int>> store)
+    internal static ReadOnlySpan<Vector<int>> IntTaps(ReadOnlySpan<Vector128<short>> taps, Span<Vector<int>> store, bool wide)
     {
-        if (!IsAvailable)
+        if (!wide)
         {
             return default;
         }
 
-        for (var k = 0; k < taps.Length; k++)
+        for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
         {
-            store[k] = new(taps[k].GetElement(0));
+            store[tapIndex] = new(taps[tapIndex].GetElement(0));
         }
 
         return store[..taps.Length];
@@ -78,9 +86,9 @@ internal static class H265InterpolationWide
         for (; x + lanes <= width; x += lanes)
         {
             var sum = Vector<short>.Zero;
-            for (var k = 0; k < taps.Length; k++)
+            for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
             {
-                sum += Vector.AsVectorInt16(Vector.LoadUnsafe(ref origin, (nuint)(index + x + (k * step)))) * taps[k];
+                sum += Vector.AsVectorInt16(Vector.LoadUnsafe(ref origin, (nuint)(index + x + (tapIndex * step)))) * taps[tapIndex];
             }
 
             Vector.StoreUnsafe(sum, ref target, (nuint)x);
@@ -111,11 +119,11 @@ internal static class H265InterpolationWide
         {
             var low = Vector<int>.Zero;
             var high = Vector<int>.Zero;
-            for (var k = 0; k < taps.Length; k++)
+            for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
             {
-                Vector.Widen(Vector.LoadUnsafe(ref origin, (nuint)(index + x + (k * step))), out var lower, out var upper);
-                low += lower * taps[k];
-                high += upper * taps[k];
+                Vector.Widen(Vector.LoadUnsafe(ref origin, (nuint)(index + x + (tapIndex * step))), out var lower, out var upper);
+                low += lower * taps[tapIndex];
+                high += upper * taps[tapIndex];
             }
 
             Vector.StoreUnsafe(Vector.Narrow(Vector.ShiftRightArithmetic(low, shift), Vector.ShiftRightArithmetic(high, shift)), ref target, (nuint)x);

@@ -17,7 +17,7 @@ public sealed class PdfPredictorRowsTests
     private const int FourBits = 4;
 
     /// <summary>The number of RGB components per pixel.</summary>
-    private const int Rgb = 3;
+    private const int RedGreenBlue = 3;
 
     /// <summary>Checks TIFF modular arithmetic, component interleaving and padding.</summary>
     /// <param name="columns">The number of pixels.</param>
@@ -29,9 +29,9 @@ public sealed class PdfPredictorRowsTests
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(5, 1, 1, "B5", "ED")]
-    [Arguments(2, Rgb, TwoBits, "6CDB", "6F6B")]
-    [Arguments(Rgb, 1, FourBits, "F025", "F125")]
-    [Arguments(2, Rgb, PdfPredictorLayout.ByteBits, "FA10FF001100", "FA10FF060101")]
+    [Arguments(2, RedGreenBlue, TwoBits, "6CDB", "6F6B")]
+    [Arguments(RedGreenBlue, 1, FourBits, "F025", "F125")]
+    [Arguments(2, RedGreenBlue, PdfPredictorLayout.ByteBits, "FA10FF001100", "FA10FF060101")]
     [Arguments(2, TwoBits, PdfPredictorLayout.WordBits, "FFFF800600027FFF", "FFFF80060003FFF9")]
     public Task Tiff_KnownSampleBytes_MatchWireFormat(int columns, int colors, int bits, string samples, string wire, CancellationToken token) =>
         AssertWire(new(PdfImagePredictor.TiffHorizontal, columns, colors, bits), samples, wire, token);
@@ -64,23 +64,23 @@ public sealed class PdfPredictorRowsTests
     /// <param name="bits">The bits per component.</param>
     /// <param name="token">Cancels prediction or reconstruction.</param>
     [Test]
-    [Arguments(PdfImagePredictor.TiffHorizontal, Rgb, 1)]
-    [Arguments(PdfImagePredictor.TiffHorizontal, Rgb, TwoBits)]
+    [Arguments(PdfImagePredictor.TiffHorizontal, RedGreenBlue, 1)]
+    [Arguments(PdfImagePredictor.TiffHorizontal, RedGreenBlue, TwoBits)]
     [Arguments(PdfImagePredictor.TiffHorizontal, 1, FourBits)]
-    [Arguments(PdfImagePredictor.TiffHorizontal, Rgb, FourBits)]
-    [Arguments(PdfImagePredictor.TiffHorizontal, Rgb, PdfPredictorLayout.ByteBits)]
-    [Arguments(PdfImagePredictor.TiffHorizontal, Rgb, PdfPredictorLayout.WordBits)]
-    [Arguments(PdfImagePredictor.PngOptimum, Rgb, 1)]
-    [Arguments(PdfImagePredictor.PngAverage, Rgb, PdfPredictorLayout.ByteBits)]
-    [Arguments(PdfImagePredictor.PngPaeth, Rgb, PdfPredictorLayout.ByteBits)]
-    [Arguments(PdfImagePredictor.PngPaeth, Rgb, PdfPredictorLayout.WordBits)]
+    [Arguments(PdfImagePredictor.TiffHorizontal, RedGreenBlue, FourBits)]
+    [Arguments(PdfImagePredictor.TiffHorizontal, RedGreenBlue, PdfPredictorLayout.ByteBits)]
+    [Arguments(PdfImagePredictor.TiffHorizontal, RedGreenBlue, PdfPredictorLayout.WordBits)]
+    [Arguments(PdfImagePredictor.PngOptimum, RedGreenBlue, 1)]
+    [Arguments(PdfImagePredictor.PngAverage, RedGreenBlue, PdfPredictorLayout.ByteBits)]
+    [Arguments(PdfImagePredictor.PngPaeth, RedGreenBlue, PdfPredictorLayout.ByteBits)]
+    [Arguments(PdfImagePredictor.PngPaeth, RedGreenBlue, PdfPredictorLayout.WordBits)]
     public void RoundTrip_GeneratedRows_PreservesOriginalSamples(PdfImagePredictor predictor, int colors, int bits, CancellationToken token)
     {
         const int Columns = 51;
         const int Cases = 160;
         const int ByteBits = PdfPredictorLayout.ByteBits;
         var options = new PdfPredictorOptions(predictor, Columns, colors, bits);
-        var samples = (((Columns * colors * bits) + ByteBits - 1) / ByteBits) * Rgb;
+        var samples = (((Columns * colors * bits) + ByteBits - 1) / ByteBits) * RedGreenBlue;
         Gen.Byte.Array[samples].Sample(bytes => RoundTrip(bytes, options, token), iter: Cases, threads: 1);
     }
 
@@ -109,7 +109,7 @@ public sealed class PdfPredictorRowsTests
     [Arguments("000A141E0B182504", "0A141E0B1825")]
     public async Task DecodeAvailable_PartialPngRow_RestoresPresentBytes(string wire, string samples, CancellationToken token)
     {
-        var options = new PdfPredictorOptions(PdfImagePredictor.PngOptimum, TwoBits, Rgb, PdfPredictorLayout.ByteBits);
+        var options = new PdfPredictorOptions(PdfImagePredictor.PngOptimum, TwoBits, RedGreenBlue, PdfPredictorLayout.ByteBits);
         var data = Convert.FromHexString(wire);
         var length = PdfPredictorRows.DecodeAvailable(data, options, token);
         await Assert.That(data.AsSpan(0, length).SequenceEqual(Convert.FromHexString(samples))).IsTrue();
@@ -147,7 +147,7 @@ public sealed class PdfPredictorRowsTests
     [Test]
     public async Task DecodeAvailable_TiffPadding_ReconstructsOnlyWhenRequested(CancellationToken token)
     {
-        var options = new PdfPredictorOptions(PdfImagePredictor.TiffHorizontal, Rgb, 1, FourBits);
+        var options = new PdfPredictorOptions(PdfImagePredictor.TiffHorizontal, RedGreenBlue, 1, FourBits);
         byte[] strict = [0x12, 0x34];
         byte[] recovered = [0x12, 0x34];
         _ = PdfPredictorRows.DecodeAvailable(strict, options, token);
@@ -174,7 +174,7 @@ public sealed class PdfPredictorRowsTests
         const int Columns = 2051;
         const int Rows = 3;
         const int Seed = 7919;
-        var options = new PdfPredictorOptions(predictor, Columns, Rgb, bits);
+        var options = new PdfPredictorOptions(predictor, Columns, RedGreenBlue, bits);
         var layout = PdfPredictorLayout.Create(options);
         var samples = new byte[layout.RowBytes * Rows];
         new SeededRandom(Seed).NextBytes(samples);
@@ -194,19 +194,19 @@ public sealed class PdfPredictorRowsTests
         const int Columns = 37;
         const int FlatRunBytes = 17;
         const int Rows = 2;
-        const int RowBytes = Columns * Rgb;
-        var options = new PdfPredictorOptions(PdfImagePredictor.PngPaeth, Columns, Rgb, PdfPredictorLayout.ByteBits);
+        const int RowBytes = Columns * RedGreenBlue;
+        var options = new PdfPredictorOptions(PdfImagePredictor.PngPaeth, Columns, RedGreenBlue, PdfPredictorLayout.ByteBits);
         var original = new byte[RowBytes * Rows];
-        for (var i = 0; i < RowBytes; i++)
+        for (var index = 0; index < RowBytes; index++)
         {
-            original[i] = (byte)((i % Rgb) + (i / FlatRunBytes));
-            original[RowBytes + i] = unchecked((byte)(i * Rgb));
+            original[index] = (byte)((index % RedGreenBlue) + (index / FlatRunBytes));
+            original[RowBytes + index] = unchecked((byte)(index * RedGreenBlue));
         }
 
         var encoded = new byte[PdfPredictorRows.GetEncodedLength(original.Length, options)];
         var written = PdfPredictorRows.Encode(original, encoded, options, token);
-        var length = PdfPredictorRows.DecodeAvailable(encoded.AsSpan(0, written - Rgb), options, token);
-        await Assert.That(length).IsEqualTo(original.Length - Rgb);
+        var length = PdfPredictorRows.DecodeAvailable(encoded.AsSpan(0, written - RedGreenBlue), options, token);
+        await Assert.That(length).IsEqualTo(original.Length - RedGreenBlue);
         await Assert.That(encoded.AsSpan(0, length).SequenceEqual(original.AsSpan(0, length))).IsTrue();
     }
 
@@ -251,7 +251,7 @@ public sealed class PdfPredictorRowsTests
         await Assert.That(() => PdfPredictorRows.GetEncodedLength(0, png with { Columns = int.MaxValue, Colors = int.MaxValue })).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => PdfPredictorRows.GetEncodedLength(int.MaxValue, png)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => PdfPredictorRows.GetEncodedLength(1, png with { Columns = TwoBits })).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => PdfPredictorRows.GetEncodedLength(0, png with { BitsPerComponent = Rgb })).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => PdfPredictorRows.GetEncodedLength(0, png with { BitsPerComponent = RedGreenBlue })).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => PdfPredictorRows.GetEncodedLength(0, png with { Predictor = PdfImagePredictor.Unspecified })).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => PdfPredictorRows.Encode([1], [0], png, token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => PdfPredictorRows.Encode(shared.AsSpan(0, 1), shared, png, token)).Throws<ArgumentOutOfRangeException>();

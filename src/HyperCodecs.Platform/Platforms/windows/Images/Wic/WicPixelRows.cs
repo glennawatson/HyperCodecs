@@ -17,11 +17,11 @@ internal static class WicPixelRows
     private const int Alpha = sizeof(uint) - 1;
 
     /// <summary>Gets the shuffle that selects BGR and discards alpha.</summary>
-    private static ReadOnlySpan<byte> BgrLanes =>
+    private static ReadOnlySpan<byte> BlueGreenRedLanes =>
         [0x02, 0x01, 0x00, 0x06, 0x05, 0x04, 0x0A, 0x09, 0x08, 0x0E, 0x0D, 0x0C, 0xFF, 0xFF, 0xFF, 0xFF];
 
     /// <summary>Gets the shuffle that selects BGRA and preserves straight alpha.</summary>
-    private static ReadOnlySpan<byte> BgraLanes =>
+    private static ReadOnlySpan<byte> BlueGreenRedAlphaLanes =>
         [0x02, 0x01, 0x00, 0x03, 0x06, 0x05, 0x04, 0x07, 0x0A, 0x09, 0x08, 0x0B, 0x0E, 0x0D, 0x0C, 0x0F];
 
     /// <summary>Changes channel order, retaining the opacity byte only for BGRA.</summary>
@@ -35,7 +35,7 @@ internal static class WicPixelRows
         {
             var vectorLength = Vector128<byte>.Count;
             var written = (vectorLength / sizeof(uint)) * bytesPerPixel;
-            var mask = Vector128.Create(keepAlpha ? BgraLanes : BgrLanes);
+            var mask = Vector128.Create(keepAlpha ? BlueGreenRedAlphaLanes : BlueGreenRedLanes);
             while (source.Length >= vectorLength && destination.Length >= vectorLength)
             {
                 var value = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));

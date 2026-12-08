@@ -12,7 +12,7 @@ namespace HyperCodecs;
 public abstract class VideoDecoder : IDisposable
 {
     /// <summary>The most pictures kept for reuse.</summary>
-    private const int MaxSpare = 8;
+    private const int MaximumSpare = 8;
 
     /// <summary>The pictures handed back to <see cref="Recycle"/> and not yet reused.</summary>
     private readonly List<VideoFrame> _spare = [];
@@ -39,7 +39,7 @@ public abstract class VideoDecoder : IDisposable
     /// back the rest. A damaged picture reports its error when the picture would have been given back, not when its packet is decoded.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>
-    public int MaxThreads
+    public int MaximumThreads
     {
         get;
         set
@@ -98,7 +98,7 @@ public abstract class VideoDecoder : IDisposable
     /// <param name="frame">The picture to reuse.</param>
     private protected void RecycleFrame(VideoFrame frame)
     {
-        if (_spare.Count < MaxSpare)
+        if (_spare.Count < MaximumSpare)
         {
             _spare.Add(frame);
         }
@@ -129,7 +129,7 @@ public abstract class VideoDecoder : IDisposable
             return frame;
         }
 
-        if (_spare.Count == MaxSpare)
+        if (_spare.Count == MaximumSpare)
         {
             _spare.RemoveAt(0);
         }

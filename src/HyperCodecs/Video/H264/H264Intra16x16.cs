@@ -43,8 +43,14 @@ internal static class H264Intra16x16
     /// <param name="stride">The bytes in a row.</param>
     /// <param name="mode">The prediction mode.</param>
     /// <param name="neighbours">Which neighbours may be used.</param>
+    /// <exception cref="InvalidDataException">The mode reads samples that are not available.</exception>
     internal static void Predict(byte[] plane, int offset, int stride, int mode, H264Neighbours neighbours)
     {
+        if (mode != NeighbourAverage)
+        {
+            H264IntraBlocks.RequireNeighbours(mode, Vertical, Horizontal, neighbours);
+        }
+
         switch (mode)
         {
             case Vertical:

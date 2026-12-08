@@ -19,7 +19,7 @@ public sealed class Jbig2SizeSelectionTests
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>The encoding choice and pixel equality assertions.</returns>
     [Test]
-    public async Task EncodeSmallestEmbeddedBilevel_MixedBatch_UsesTextAndIndependentMmr(CancellationToken token)
+    public async Task EncodeSmallestEmbeddedBilevel_MixedBatch_UsesTextAndIndependentModifiedModifiedRead(CancellationToken token)
     {
         const int TextWidth = 321;
         const int TextHeight = 171;
@@ -91,7 +91,7 @@ public sealed class Jbig2SizeSelectionTests
         await Assert.That(DecodedEquals(page, globals, pixels, size, token)).IsTrue();
     }
 
-    /// <summary>Checks that a textured page selects arithmetic coding when MMR and shared coding cost more.</summary>
+    /// <summary>Checks that a textured page selects arithmetic coding when doubly modified read and shared coding cost more.</summary>
     /// <param name="token">Cancels encoding or decoding.</param>
     /// <returns>The chosen bytes and decoded pixels.</returns>
     [Test]
@@ -103,14 +103,14 @@ public sealed class Jbig2SizeSelectionTests
         var pixels = new byte[BilevelBitmap.GetLength(size)];
         new SeededRandom(Width).NextBytes(pixels);
         ArrayBufferWriter<byte> arithmetic = new();
-        ArrayBufferWriter<byte> mmr = new();
+        ArrayBufferWriter<byte> modifiedModifiedRead = new();
         ArrayBufferWriter<byte> globals = new();
         ArrayBufferWriter<byte> result = new();
         Jbig2Images.EncodeArithmeticEmbeddedBilevel(pixels, size, arithmetic, token);
-        Jbig2Images.EncodeEmbeddedBilevel(pixels, size, mmr, token);
+        Jbig2Images.EncodeEmbeddedBilevel(pixels, size, modifiedModifiedRead, token);
         var shares = Jbig2Images.EncodeSmallestEmbeddedBilevel([new(pixels, size, result)], globals, token);
 
-        await Assert.That(arithmetic.WrittenCount).IsLessThan(mmr.WrittenCount);
+        await Assert.That(arithmetic.WrittenCount).IsLessThan(modifiedModifiedRead.WrittenCount);
         await Assert.That(shares).IsFalse();
         await Assert.That(result.WrittenCount).IsEqualTo(arithmetic.WrittenCount);
         await Assert.That(RegionType(result, token)).IsEqualTo(SegmentPayloads.LosslessGeneric);
@@ -173,10 +173,10 @@ public sealed class Jbig2SizeSelectionTests
 
         ArrayBufferWriter<byte> writer = new();
         Jbig2Images.EncodeEmbeddedBilevel(pixels, size, writer, token);
-        var mmr = writer.WrittenCount;
+        var modifiedModifiedRead = writer.WrittenCount;
         writer.ResetWrittenCount();
         Jbig2Images.EncodeArithmeticEmbeddedBilevel(pixels, size, writer, token);
-        return Math.Min(mmr, writer.WrittenCount);
+        return Math.Min(modifiedModifiedRead, writer.WrittenCount);
     }
 
     /// <summary>Decodes a selected page with the batch's globals and compares only visible pixels.</summary>

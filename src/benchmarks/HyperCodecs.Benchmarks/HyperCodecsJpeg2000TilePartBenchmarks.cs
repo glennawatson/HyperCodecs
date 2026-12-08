@@ -42,7 +42,7 @@ public class HyperCodecsJpeg2000TilePartBenchmarks
     {
         var original = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", Fixture));
         _encoded = BuildInput(original, Layout);
-        _pixels = new byte[ImageDecoders.GetSize(_encoded, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_encoded, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes an image whose tile-parts use the selected layout.</summary>

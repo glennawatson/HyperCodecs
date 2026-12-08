@@ -32,9 +32,9 @@ internal static class IccRenderingTestProfile
     /// <summary>Gets the XYZ tristimulus values of the chosen media white.</summary>
     internal static IccXyz MediaWhite => new(EncodedX / FixedOne, EncodedY / FixedOne, EncodedZ / FixedOne);
 
-    /// <summary>Creates a CMYK profile with a white tag and one supported device transform.</summary>
-    /// <param name="staged">Whether to use the v4 multi-stage transform instead of a legacy LUT.</param>
-    /// <param name="lab">Whether to encode the LUT's PCS as Lab.</param>
+    /// <summary>Creates a cyan-magenta-yellow-black profile with a white tag and one supported device transform.</summary>
+    /// <param name="staged">Whether to use the v4 multi-stage transform instead of a legacy lookup table.</param>
+    /// <param name="lab">Whether to encode the lookup table's profile connection space as Lab.</param>
     /// <param name="relative">Whether to place the transform in A2B1 instead of A2B0.</param>
     /// <returns>The original ICC profile.</returns>
     internal static byte[] CreateLookup(bool staged, bool lab, bool relative)
@@ -58,19 +58,19 @@ internal static class IccRenderingTestProfile
         return output;
     }
 
-    /// <summary>Encodes an RGB matrix profile with a coloured white point and identity curves.</summary>
+    /// <summary>Encodes a red-green-blue matrix profile with a coloured white point and identity curves.</summary>
     /// <param name="token">Cancels encoding.</param>
     /// <returns>The original ICC profile.</returns>
     internal static byte[] CreateMatrix(CancellationToken token)
     {
-        IccRgbDisplayProfile profile = new(
+        IccRedGreenBlueDisplayProfile profile = new(
             "Rendering test",
             string.Empty,
             DateTimeOffset.UnixEpoch,
             MediaWhite,
-            new(new(IccLookupPcs.WhiteX, 0, 0), ReadOnlyMemory<ushort>.Empty),
+            new(new(IccLookupProfileConnectionSpace.WhiteX, 0, 0), ReadOnlyMemory<ushort>.Empty),
             new(new(0, 1, 0), ReadOnlyMemory<ushort>.Empty),
-            new(new(0, 0, IccLookupPcs.WhiteZ), ReadOnlyMemory<ushort>.Empty));
+            new(new(0, 0, IccLookupProfileConnectionSpace.WhiteZ), ReadOnlyMemory<ushort>.Empty));
         var writer = new ArrayBufferWriter<byte>();
         IccProfileEncoder.Encode(profile, writer, token);
         return writer.WrittenSpan.ToArray();

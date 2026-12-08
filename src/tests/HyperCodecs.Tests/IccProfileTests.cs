@@ -19,8 +19,8 @@ public class IccProfileTests
     /// <summary>The CC0 grayscale profile with the sRGB response.</summary>
     private const string GrayV4 = "image-icc-sgrey-v4.icc";
 
-    /// <summary>The RGB device color space signature.</summary>
-    private const uint RgbSignature = 0x52474220;
+    /// <summary>The red-green-blue device color space signature.</summary>
+    private const uint RedGreenBlueSignature = 0x52474220;
 
     /// <summary>The red tone response tag signature.</summary>
     private const uint RedCurveSignature = 0x72545243;
@@ -31,8 +31,8 @@ public class IccProfileTests
     /// <summary>The maximum difference from the published D50-adapted sRGB coordinates.</summary>
     private const double SrgbTolerance = 0.0002;
 
-    /// <summary>The size of one RGB pixel in bytes.</summary>
-    private const int RgbChannels = 3;
+    /// <summary>The size of one red-green-blue pixel in bytes.</summary>
+    private const int RedGreenBlueChannels = 3;
 
     /// <summary>The first ICC tag signature offset.</summary>
     private const int FirstTagSignature = 132;
@@ -86,22 +86,22 @@ public class IccProfileTests
         var actualType = BinaryPrimitives.ReadUInt32BigEndian(red);
         var sameBytes = red.SequenceEqual(green);
         var signatures = new uint[profile.TagCount];
-        for (var i = 0; i < signatures.Length; i++)
+        for (var index = 0; index < signatures.Length; index++)
         {
-            signatures[i] = profile.GetTagSignature(i);
+            signatures[index] = profile.GetTagSignature(index);
         }
 
         var missing = profile.GetTag(0, cancellationToken).IsEmpty;
         await Assert.That(header.Length).IsEqualTo(bytes.Length);
         await Assert.That((int)header.MajorVersion).IsEqualTo(majorVersion);
-        await Assert.That(header.ColorSpace).IsEqualTo(RgbSignature);
+        await Assert.That(header.ColorSpace).IsEqualTo(RedGreenBlueSignature);
         await Assert.That(actualType).IsEqualTo(curveType);
         await Assert.That(sameBytes).IsTrue();
         await Assert.That(signatures).Contains(RedCurveSignature);
         await Assert.That(missing).IsTrue();
     }
 
-    /// <summary>Checks the RGB matrix and both forms of tone response curve.</summary>
+    /// <summary>Checks the red-green-blue matrix and both forms of tone response curve.</summary>
     /// <param name="fixture">The independently authored profile.</param>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>The asynchronous assertions.</returns>
@@ -124,7 +124,7 @@ public class IccProfileTests
             colors,
             cancellationToken);
 
-        await Assert.That(channels).IsEqualTo(RgbChannels);
+        await Assert.That(channels).IsEqualTo(RedGreenBlueChannels);
         await CheckColorAsync(colors[0], SrgbRed);
         await CheckColorAsync(colors[1], SrgbGreen);
         await CheckColorAsync(colors[BlueIndex], SrgbBlue);
@@ -213,7 +213,7 @@ public class IccProfileTests
         await Assert.That(() => IccProfile.Read(bytes, cancellationToken).TagCount).Throws<InvalidDataException>();
     }
 
-    /// <summary>Checks that an incomplete RGB sample does not write outside the destination.</summary>
+    /// <summary>Checks that an incomplete red-green-blue sample does not write outside the destination.</summary>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>The asynchronous assertions.</returns>
     [Test]
@@ -234,14 +234,14 @@ public class IccProfileTests
         await Assert.That(() => IccProfile.Read([], canceled.Token).TagCount).Throws<OperationCanceledException>();
     }
 
-    /// <summary>Checks that the accelerated and scalar RGB matrix paths agree for signed colorants.</summary>
+    /// <summary>Checks that the accelerated and scalar red-green-blue matrix paths agree for signed colorants.</summary>
     /// <returns>The asynchronous assertion.</returns>
     [Test]
     public async Task Multiply_SignedColorants_MatchesScalarFallback()
     {
         const double Half = 0.5;
         const double Quarter = 0.25;
-        IccRgbMatrix matrix = new(new(1, 0, -Half), new(-Quarter, 1, 0), new(Half, Quarter, 1));
+        IccRedGreenBlueMatrix matrix = new(new(1, 0, -Half), new(-Quarter, 1, 0), new(Half, Quarter, 1));
         var expected = matrix.MultiplyScalar(Quarter, Half, 1);
         var actual = matrix.Multiply(Quarter, Half, 1);
         await Assert.That(actual).IsEqualTo(expected);

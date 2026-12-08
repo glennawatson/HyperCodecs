@@ -8,19 +8,19 @@ namespace HyperCodecs.H265;
 internal static class H265CodingUnits
 {
     /// <summary>The smallest coding block that may be divided into four intra blocks of 4x4.</summary>
-    private const int MinIntraSplitLog2 = 3;
+    private const int MinimumIntraSplitLog2 = 3;
 
     /// <summary>The context increment of the third bin of part_mode.</summary>
     private const int PartModeThirdBin = 2;
 
     /// <summary>The context increment of the bin of part_mode that tells whether an asymmetric partition follows.</summary>
-    private const int PartModeAmpBin = 3;
+    private const int PartModeAsymmetricMotionPartitionBin = 3;
 
     /// <summary>The luma prediction blocks of a coding unit divided into four.</summary>
     private const int NxNParts = 4;
 
     /// <summary>The largest value of the most probable mode index.</summary>
-    private const int MpmIndexMax = 2;
+    private const int MostProbableModeIndexMaximum = 2;
 
     /// <summary>The bits of the remaining intra mode.</summary>
     private const int RemainingModeBits = 5;
@@ -31,18 +31,18 @@ internal static class H265CodingUnits
     /// <summary>Reads a coding unit.</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="context">The slice context.</param>
-    /// <param name="x0">The column of the unit's top-left luma sample.</param>
-    /// <param name="y0">The row of the unit's top-left luma sample.</param>
-    /// <param name="log2CbSize">The base 2 logarithm of the unit's side.</param>
+    /// <param name="originX">The column of the unit's top-left luma sample.</param>
+    /// <param name="originY">The row of the unit's top-left luma sample.</param>
+    /// <param name="log2CodingBlockSize">The base 2 logarithm of the unit's side.</param>
     /// <param name="depth">The quadtree depth.</param>
-    internal static void Decode(ref CabacEngine engine, H265SliceContext context, int x0, int y0, int log2CbSize, int depth)
+    internal static void Decode(ref CabacEngine engine, H265SliceContext context, int originX, int originY, int log2CodingBlockSize, int depth)
     {
-        var bypass = context.Pps.Flags.TransquantBypass && engine.DecodeDecision(H265CabacContexts.TransquantBypass) == 1;
-        var skip = context.Header.SliceType != H265SliceType.I && ReadSkipFlag(ref engine, context, x0, y0);
+        var bypass = context.PictureParameterSet.Flags.TransformQuantizationBypass && engine.DecodeDecision(H265CabacContexts.TransformQuantizationBypass) == 1;
+        var skip = context.Header.SliceType != H265SliceType.I && ReadSkipFlag(ref engine, context, originX, originY);
         var intra = !skip && (context.Header.SliceType == H265SliceType.I || engine.DecodeDecision(H265CabacContexts.IntraInterPredictionMode) == 1);
-        var partMode = skip ? H265PartMode.Part2Nx2N : ReadPartMode(ref engine, context, intra, log2CbSize);
-        context.QpY = H265QuantGroup.Combine(context);
-        var unit = new H265CodingUnit(x0, y0, log2CbSize, intra, partMode, bypass, MaxTrafoDepth(context, intra, partMode));
+        var partMode = skip ? H265PartMode.Part2Nx2N : ReadPartMode(ref engine, context, intra, log2CodingBlockSize);
+        context.QuantiserLuma = H265QuantizationGroup.Combine(context);
+        var unit = new H265CodingUnit(originX, originY, log2CodingBlockSize, intra, partMode, bypass, MaximumTransformTreeDepth(context, intra, partMode));
         H265CodingGrid.Mark(context, unit, depth, skip);
         if (skip)
         {
@@ -69,51 +69,51 @@ internal static class H265CodingUnits
     /// <param name="intra">Whether the unit is intra predicted.</param>
     /// <param name="partMode">The partitioning.</param>
     /// <returns>The depth.</returns>
-    private static int MaxTrafoDepth(H265SliceContext context, bool intra, int partMode)
+    private static int MaximumTransformTreeDepth(H265SliceContext context, bool intra, int partMode)
     {
         if (!intra)
         {
-            return context.Sps.Blocks.MaxDepthInter;
+            return context.SequenceParameterSet.Blocks.MaximumDepthInter;
         }
 
-        return context.Sps.Blocks.MaxDepthIntra + (partMode == H265PartMode.NxN ? 1 : 0);
+        return context.SequenceParameterSet.Blocks.MaximumDepthIntra + (partMode == H265PartMode.NxN ? 1 : 0);
     }
 
     /// <summary>Reads cu_skip_flag, whose context depends on whether the left and upper units were skipped.</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="context">The slice context.</param>
-    /// <param name="x0">The column of the unit.</param>
-    /// <param name="y0">The row of the unit.</param>
+    /// <param name="originX">The column of the unit.</param>
+    /// <param name="originY">The row of the unit.</param>
     /// <returns>The flag.</returns>
-    private static bool ReadSkipFlag(ref CabacEngine engine, H265SliceContext context, int x0, int y0)
+    private static bool ReadSkipFlag(ref CabacEngine engine, H265SliceContext context, int originX, int originY)
     {
         var picture = context.Picture;
         var increment = 0;
-        if (H265Availability.IsAvailable(context, x0, y0, x0 - 1, y0) && (picture.Flags[picture.GridIndex(x0 - 1, y0)] & H265Picture.SkipFlag) != 0)
+        if (H265Availability.IsAvailable(context, originX, originY, originX - 1, originY) && (picture.Flags[picture.GridIndex(originX - 1, originY)] & H265Picture.SkipFlag) != 0)
         {
             increment++;
         }
 
-        if (H265Availability.IsAvailable(context, x0, y0, x0, y0 - 1) && (picture.Flags[picture.GridIndex(x0, y0 - 1)] & H265Picture.SkipFlag) != 0)
+        if (H265Availability.IsAvailable(context, originX, originY, originX, originY - 1) && (picture.Flags[picture.GridIndex(originX, originY - 1)] & H265Picture.SkipFlag) != 0)
         {
             increment++;
         }
 
-        return engine.DecodeDecision(H265CabacContexts.CuSkip + increment) == 1;
+        return engine.DecodeDecision(H265CabacContexts.CodingUnitSkip + increment) == 1;
     }
 
     /// <summary>Reads part_mode (Table 9-45).</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="context">The slice context.</param>
     /// <param name="intra">Whether the unit is intra predicted.</param>
-    /// <param name="log2CbSize">The base 2 logarithm of the unit's side.</param>
+    /// <param name="log2CodingBlockSize">The base 2 logarithm of the unit's side.</param>
     /// <returns>The partitioning.</returns>
-    private static int ReadPartMode(ref CabacEngine engine, H265SliceContext context, bool intra, int log2CbSize)
+    private static int ReadPartMode(ref CabacEngine engine, H265SliceContext context, bool intra, int log2CodingBlockSize)
     {
-        var minCb = context.Sps.Blocks.MinCbLog2;
+        var minimumCodingBlock = context.SequenceParameterSet.Blocks.MinimumCodingBlockLog2;
         if (intra)
         {
-            if (log2CbSize != minCb)
+            if (log2CodingBlockSize != minimumCodingBlock)
             {
                 return H265PartMode.Part2Nx2N;
             }
@@ -126,21 +126,21 @@ internal static class H265CodingUnits
             return H265PartMode.Part2Nx2N;
         }
 
-        return log2CbSize == minCb ? ReadMinSizePartMode(ref engine, log2CbSize) : ReadLargePartMode(ref engine, context);
+        return log2CodingBlockSize == minimumCodingBlock ? ReadMinimumSizePartMode(ref engine, log2CodingBlockSize) : ReadLargePartMode(ref engine, context);
     }
 
     /// <summary>Reads the rest of part_mode of an inter unit of the smallest size.</summary>
     /// <param name="engine">The arithmetic decoder.</param>
-    /// <param name="log2CbSize">The base 2 logarithm of the unit's side.</param>
+    /// <param name="log2CodingBlockSize">The base 2 logarithm of the unit's side.</param>
     /// <returns>The partitioning.</returns>
-    private static int ReadMinSizePartMode(ref CabacEngine engine, int log2CbSize)
+    private static int ReadMinimumSizePartMode(ref CabacEngine engine, int log2CodingBlockSize)
     {
         if (engine.DecodeDecision(H265CabacContexts.PartMode + 1) == 1)
         {
             return H265PartMode.Part2NxN;
         }
 
-        if (log2CbSize == MinIntraSplitLog2)
+        if (log2CodingBlockSize == MinimumIntraSplitLog2)
         {
             return H265PartMode.PartNx2N;
         }
@@ -155,12 +155,12 @@ internal static class H265CodingUnits
     private static int ReadLargePartMode(ref CabacEngine engine, H265SliceContext context)
     {
         var horizontal = engine.DecodeDecision(H265CabacContexts.PartMode + 1) == 1;
-        if (!context.Sps.Tools.AmpEnabled)
+        if (!context.SequenceParameterSet.Tools.AsymmetricMotionPartitionEnabled)
         {
             return horizontal ? H265PartMode.Part2NxN : H265PartMode.PartNx2N;
         }
 
-        if (engine.DecodeDecision(H265CabacContexts.PartMode + PartModeAmpBin) == 1)
+        if (engine.DecodeDecision(H265CabacContexts.PartMode + PartModeAsymmetricMotionPartitionBin) == 1)
         {
             return horizontal ? H265PartMode.Part2NxN : H265PartMode.PartNx2N;
         }
@@ -190,18 +190,18 @@ internal static class H265CodingUnits
         var parts = unit.PartMode == H265PartMode.NxN ? NxNParts : 1;
         var size = 1 << unit.Log2Size;
         var step = parts == 1 ? size : size >> 1;
-        Span<bool> mpmFlags = stackalloc bool[NxNParts];
-        for (var i = 0; i < parts; i++)
+        Span<bool> mostProbableModeFlags = stackalloc bool[NxNParts];
+        for (var index = 0; index < parts; index++)
         {
-            mpmFlags[i] = engine.DecodeDecision(H265CabacContexts.PrevIntraLumaPred) == 1;
+            mostProbableModeFlags[index] = engine.DecodeDecision(H265CabacContexts.PreviousIntraLumaPrediction) == 1;
         }
 
-        for (var i = 0; i < parts; i++)
+        for (var outerIndex = 0; outerIndex < parts; outerIndex++)
         {
-            var x = unit.X + ((i & 1) * step);
-            var y = unit.Y + ((i >> 1) * step);
-            var value = mpmFlags[i] ? H265Bins.ReadTruncatedUnaryBypass(ref engine, MpmIndexMax) : H265Bins.ReadBypass(ref engine, RemainingModeBits);
-            var mode = H265IntraModes.DeriveLuma(context, x, y, mpmFlags[i], value);
+            var x = unit.X + ((outerIndex & 1) * step);
+            var y = unit.Y + ((outerIndex >> 1) * step);
+            var value = mostProbableModeFlags[outerIndex] ? H265Bins.ReadTruncatedUnaryBypass(ref engine, MostProbableModeIndexMaximum) : H265Bins.ReadBypass(ref engine, RemainingModeBits);
+            var mode = H265IntraModes.DeriveLuma(context, x, y, mostProbableModeFlags[outerIndex], value);
             H265CodingGrid.SetIntraMode(context, x, y, step, mode);
         }
 
@@ -217,7 +217,7 @@ internal static class H265CodingUnits
     /// <param name="step">The side of a luma prediction block.</param>
     private static void ReadChromaModes(ref CabacEngine engine, H265SliceContext context, H265CodingUnit unit, int parts, int step)
     {
-        var chromaType = context.Sps.ChromaArrayType;
+        var chromaType = context.SequenceParameterSet.ChromaArrayType;
         if (chromaType == ChromaSampling.Monochrome)
         {
             return;
@@ -225,16 +225,16 @@ internal static class H265CodingUnits
 
         var count = chromaType == ChromaSampling.Yuv444 ? parts : 1;
         var picture = context.Picture;
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
             var syntax = H265IntraModes.DerivedFromLuma;
-            if (engine.DecodeDecision(H265CabacContexts.IntraChromaPredMode) == 1)
+            if (engine.DecodeDecision(H265CabacContexts.IntraChromaPredictionMode) == 1)
             {
                 syntax = H265Bins.ReadBypass(ref engine, ChromaModeBits);
             }
 
-            var luma = picture.IntraMode[picture.GridIndex(unit.X + ((i & 1) * step), unit.Y + ((i >> 1) * step))];
-            context.ChromaModes[i] = H265IntraModes.DeriveChroma(chromaType, syntax, luma);
+            var luma = picture.IntraMode[picture.GridIndex(unit.X + ((index & 1) * step), unit.Y + ((index >> 1) * step))];
+            context.ChromaModes[index] = H265IntraModes.DeriveChroma(chromaType, syntax, luma);
         }
     }
 }

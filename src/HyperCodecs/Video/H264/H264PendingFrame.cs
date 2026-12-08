@@ -5,6 +5,6 @@
 namespace HyperCodecs.H264;
 
 /// <summary>A decoded frame waiting to be output.</summary>
-/// <param name="Poc">The frame's picture order count.</param>
+/// <param name="PictureOrderCount">The frame's picture order count.</param>
 /// <param name="Frame">The frame.</param>
-internal readonly record struct H264PendingFrame(int Poc, VideoFrame Frame);
+internal readonly record struct H264PendingFrame(int PictureOrderCount, VideoFrame Frame);

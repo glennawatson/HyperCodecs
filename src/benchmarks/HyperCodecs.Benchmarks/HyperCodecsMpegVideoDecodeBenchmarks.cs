@@ -154,7 +154,7 @@ public class HyperCodecsMpegVideoDecodeBenchmarks
         const uint LumaBlocks = 0x9A9A9A9A;
         const int LumaBits = 32;
         const uint ChromaBlocks = 0x22;
-        var bits = new MsbBitWriter(destination);
+        var bits = new MostSignificantBitWriter(destination);
         bits.Write(ScaleFour, SliceHeaderBits);
         for (var column = 0; column < columns; column++)
         {
@@ -175,7 +175,7 @@ public class HyperCodecsMpegVideoDecodeBenchmarks
     /// <summary>Writes a zero-motion prediction and one signed coefficient in each luminance block.</summary>
     /// <param name="bits">The benchmark slice writer.</param>
     /// <param name="negative">Whether the coefficient is negative.</param>
-    private static void WritePrediction(scoped ref MsbBitWriter bits, bool negative)
+    private static void WritePrediction(scoped ref MostSignificantBitWriter bits, bool negative)
     {
         const uint AddressModeVectorsAndMask = 0x7F;
         const int PredictionHeaderBits = 7;
@@ -191,7 +191,7 @@ public class HyperCodecsMpegVideoDecodeBenchmarks
     /// <returns>One reconstructed luminance sample.</returns>
     private byte Decode(MediaPacket packet)
     {
-        _decoder!.Decode(packet, _output);
+        Required.Value(_decoder).Decode(packet, _output);
         var frame = _output[0];
         var sample = frame.Y[0];
         _decoder.Recycle(frame);

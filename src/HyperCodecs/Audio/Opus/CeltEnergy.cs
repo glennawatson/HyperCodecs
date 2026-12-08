@@ -14,7 +14,7 @@ internal static class CeltEnergy
     internal const int Bands = 21;
 
     /// <summary>The most fine energy bits a band takes.</summary>
-    internal const int MaxFineBits = 8;
+    internal const int MaximumFineBits = 8;
 
     /// <summary>The lowest energy a band is predicted from, in steps of 6 dB.</summary>
     private const float PredictionFloor = -9F;
@@ -68,10 +68,10 @@ internal static class CeltEnergy
     private const float MeanStep = 0.0625F;
 
     /// <summary>The base of the logarithm the energies are in.</summary>
-    private const float LogBase = 2F;
+    private const float LogarithmBase = 2F;
 
     /// <summary>The largest exponent turned into an amplitude, which keeps it finite.</summary>
-    private const float MaxExponent = 32F;
+    private const float MaximumExponent = 32F;
 
     /// <summary>Gets the mean energy of each band in sixteenths of a step of 6 dB, which the coded energy is relative to.</summary>
     internal static ReadOnlySpan<byte> MeanSixteenths =>
@@ -147,7 +147,7 @@ internal static class CeltEnergy
         {
             for (var band = frame.Start; band < frame.End && bitsLeft >= channels; band++)
             {
-                if (frame.FineBits[band] >= MaxFineBits || frame.FinePriority[band] != round)
+                if (frame.FineBits[band] >= MaximumFineBits || frame.FinePriority[band] != round)
                 {
                     continue;
                 }
@@ -173,8 +173,8 @@ internal static class CeltEnergy
             for (var band = 0; band < Bands; band++)
             {
                 var at = band + (channel * Bands);
-                var exponent = Math.Min(MaxExponent, energies[at] + (MeanSixteenths[band] * MeanStep));
-                amplitudes[at] = band < frame.Start || band >= frame.End ? 0F : MathF.Pow(LogBase, exponent);
+                var exponent = Math.Min(MaximumExponent, energies[at] + (MeanSixteenths[band] * MeanStep));
+                amplitudes[at] = band < frame.Start || band >= frame.End ? 0F : MathF.Pow(LogarithmBase, exponent);
             }
         }
     }
@@ -195,7 +195,7 @@ internal static class CeltEnergy
 
         if (bitsAvailable >= SmallBits)
         {
-            var symbol = decoder.ReadSymbol(CeltTables.SmallEnergyIcdf, SmallBits);
+            var symbol = decoder.ReadSymbol(CeltTables.SmallEnergyProbabilityTable, SmallBits);
             return (symbol >> 1) ^ -(symbol & 1);
         }
 

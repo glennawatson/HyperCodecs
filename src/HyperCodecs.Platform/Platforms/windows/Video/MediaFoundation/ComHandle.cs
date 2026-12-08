@@ -11,12 +11,6 @@ namespace HyperCodecs.Platform.Video.MediaFoundation;
 [DebuggerDisplay("ComHandle: {handle}")]
 internal sealed unsafe class ComHandle : SafeHandleZeroOrMinusOneIsInvalid
 {
-    /// <summary>Initializes a new instance of the <see cref="ComHandle"/> class that owns nothing.</summary>
-    internal ComHandle()
-        : base(true)
-    {
-    }
-
     /// <summary>Initializes a new instance of the <see cref="ComHandle"/> class that owns a reference.</summary>
     /// <param name="instance">The COM object, whose reference the handle takes over.</param>
     internal ComHandle(void* instance)

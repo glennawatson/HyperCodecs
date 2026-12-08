@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Buffers;
 using HyperCodecs.Bits;
 
 namespace HyperCodecs.Video.H263;
@@ -17,7 +18,7 @@ internal static class H263PictureRows
     /// <param name="history">The reusable Annex I workspace, or null when disabled.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
     internal static void Read(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         in H263PictureHeader header,
         VideoFrame destination,
         VideoFrame? reference,
@@ -52,8 +53,9 @@ internal static class H263PictureRows
     /// <param name="quantizer">The running luma quantizer.</param>
     /// <param name="options">The current picture coding modes.</param>
     /// <param name="history">The reusable Annex I coefficient prediction history.</param>
+    /// <exception cref="InvalidOperationException">The picture uses Annex I intra prediction but no history was given.</exception>
     internal static void ReadResidual(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         VideoFrame destination,
         H263MacroblockPosition position,
         H263Macroblock macroblock,
@@ -63,11 +65,12 @@ internal static class H263PictureRows
     {
         if (macroblock.IntraPrediction != H263IntraPrediction.Disabled)
         {
-            H263AdvancedIntraBlocks.Read(ref bits, destination, position, macroblock, quantizer, options.UsesModifiedQuantization, history!);
+            var intraHistory = history ?? throw new InvalidOperationException("Annex I intra prediction needs the coefficient history.");
+            H263AdvancedIntraBlocks.Read(ref bits, destination, position, macroblock, quantizer, options.UsesModifiedQuantization, intraHistory);
             return;
         }
 
-        H263ResidualBlocks.Read(ref bits, destination, position, macroblock, quantizer, options.UsesModifiedQuantization, options.UsesAlternativeInterCodes);
+        H263ResidualBlocks.Read(ref bits, destination, position, macroblock, quantizer, options);
     }
 
     /// <summary>Reads a picture with at most one vector per macroblock in raster order.</summary>
@@ -75,11 +78,59 @@ internal static class H263PictureRows
     /// <param name="picture">The coding options and reconstruction surfaces.</param>
     /// <param name="map">The optional deblocking quantizers.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
-    private static void ReadRaster(scoped ref MsbBitReader bits, in H263PictureReconstruction picture, scoped H263DeblockingMap map, CancellationToken cancellationToken)
+    /// <exception cref="InvalidDataException">The picture is truncated, or an H.263 picture has unrelated bits after it.</exception>
+    private static void ReadRaster(scoped ref MostSignificantBitReader bits, in H263PictureReconstruction picture, scoped H263DeblockingMap map, CancellationToken cancellationToken)
     {
         var header = picture.Header;
-        Span<H263MotionVector> above = stackalloc H263MotionVector[H263Format.MaximumColumns];
-        above = above[..header.Format.Columns];
+        var columns = header.Format.Columns;
+
+        // Only Sorenson Spark pictures can be wider than H.263's 2048 samples; they borrow their vector row instead of using the stack.
+        var rented = columns > H263Format.MaximumColumns ? ArrayPool<H263MotionVector>.Shared.Rent(columns) : null;
+        try
+        {
+            var above = rented is null ? stackalloc H263MotionVector[H263Format.MaximumColumns] : rented.AsSpan();
+            ReadRasterRows(ref bits, picture, above[..columns], map, cancellationToken);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<H263MotionVector>.Shared.Return(rented);
+            }
+        }
+
+        VerifyEnd(ref bits, header, cancellationToken);
+    }
+
+    /// <summary>Checks what follows the last macroblock.</summary>
+    /// <param name="bits">The packet reader after the last macroblock.</param>
+    /// <param name="header">The picture header.</param>
+    /// <param name="cancellationToken">Cancels while reading terminal stuffing.</param>
+    /// <exception cref="InvalidDataException">The picture is truncated, or an H.263 picture has unrelated bits after it.</exception>
+    private static void VerifyEnd(scoped ref MostSignificantBitReader bits, in H263PictureHeader header, CancellationToken cancellationToken)
+    {
+        // Flash Video packets often carry padding after the last macroblock, and the SWF specification does not restrict it.
+        // Every codeword checks for a truncated packet as it is read, so nothing is left to check for a Sorenson Spark picture.
+        if (header.Options.SorensonVersion == H263SorensonVersion.None)
+        {
+            H263PictureHeader.VerifyEnd(ref bits, header.IsPredictive, cancellationToken);
+        }
+    }
+
+    /// <summary>Reads every macroblock row of a picture with at most one vector per macroblock.</summary>
+    /// <param name="bits">The picture reader after its header.</param>
+    /// <param name="picture">The coding options and reconstruction surfaces.</param>
+    /// <param name="above">The previous row's vectors, one per column.</param>
+    /// <param name="map">The optional deblocking quantizers.</param>
+    /// <param name="cancellationToken">Cancels between macroblocks.</param>
+    private static void ReadRasterRows(
+        scoped ref MostSignificantBitReader bits,
+        in H263PictureReconstruction picture,
+        scoped Span<H263MotionVector> above,
+        scoped H263DeblockingMap map,
+        CancellationToken cancellationToken)
+    {
+        var header = picture.Header;
         var quantizer = header.Quantizer;
         picture.History?.StartPicture(above.Length);
         for (var row = 0; row < header.Format.Rows; row++)
@@ -88,30 +139,42 @@ internal static class H263PictureRows
             var rowHeader = new RowHeader(row, group, header.Motion, header.Options, picture.History);
             ReadRow(ref bits, picture, above, rowHeader, ref quantizer, map, cancellationToken);
         }
-
-        H263PictureHeader.VerifyEnd(ref bits, header.IsPredictive, cancellationToken);
     }
 
-    /// <summary>Reads a picture with Annex F or J vector rules in raster order.</summary>
+    /// <summary>Reads a picture with Annex F, Annex J or Sorenson Spark four-vector rules in raster order.</summary>
     /// <param name="bits">The picture reader after its header.</param>
     /// <param name="picture">The coding options and reconstruction surfaces.</param>
     /// <param name="map">The optional deblocking quantizers.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
-    private static void ReadAdvanced(scoped ref MsbBitReader bits, in H263PictureReconstruction picture, scoped H263DeblockingMap map, CancellationToken cancellationToken)
+    /// <exception cref="InvalidDataException">The picture is truncated, or an H.263 picture has unrelated bits after it.</exception>
+    private static void ReadAdvanced(scoped ref MostSignificantBitReader bits, in H263PictureReconstruction picture, scoped H263DeblockingMap map, CancellationToken cancellationToken)
     {
         var header = picture.Header;
-        Span<H263MotionFieldEntry> above = stackalloc H263MotionFieldEntry[H263Format.MaximumColumns];
-        above = above[..header.Format.Columns];
-        Span<int> coefficients = header.Motion.UsesAdvancedPrediction ? stackalloc int[H263ResidualBlocks.DeferredStorage] : [];
-        var workspace = new AdvancedRowWorkspace(above, coefficients, map);
-        var quantizer = header.Quantizer;
-        picture.History?.StartPicture(above.Length);
-        for (var row = 0; row < header.Format.Rows; row++)
+        var columns = header.Format.Columns;
+
+        // Only Sorenson Spark pictures can be wider than H.263's 2048 samples; they borrow their motion row instead of using the stack.
+        var rented = columns > H263Format.MaximumColumns ? ArrayPool<H263MotionFieldEntry>.Shared.Rent(columns) : null;
+        try
         {
-            ReadAdvancedRow(ref bits, row, picture, ref quantizer, workspace, cancellationToken);
+            var above = rented is null ? stackalloc H263MotionFieldEntry[H263Format.MaximumColumns] : rented.AsSpan();
+            Span<int> coefficients = header.Motion.UsesAdvancedPrediction ? stackalloc int[H263ResidualBlocks.DeferredStorage] : [];
+            var workspace = new AdvancedRowWorkspace(above[..columns], coefficients, map);
+            var quantizer = header.Quantizer;
+            picture.History?.StartPicture(columns);
+            for (var row = 0; row < header.Format.Rows; row++)
+            {
+                ReadAdvancedRow(ref bits, row, picture, ref quantizer, workspace, cancellationToken);
+            }
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<H263MotionFieldEntry>.Shared.Return(rented);
+            }
         }
 
-        H263PictureHeader.VerifyEnd(ref bits, header.IsPredictive, cancellationToken);
+        VerifyEnd(ref bits, header, cancellationToken);
     }
 
     /// <summary>Decodes one row with Annex F or J vector rules and retains its vectors.</summary>
@@ -122,7 +185,7 @@ internal static class H263PictureRows
     /// <param name="workspace">The previous motion row, optional deferred residual, and quantizer map.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
     private static void ReadAdvancedRow(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         int rowNumber,
         in H263PictureReconstruction picture,
         ref int quantizer,
@@ -182,7 +245,7 @@ internal static class H263PictureRows
     /// <param name="map">The optional deblocking quantizers.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
     private static void ReadRow(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         in H263PictureReconstruction picture,
         scoped Span<H263MotionVector> above,
         in RowHeader row,
@@ -230,7 +293,7 @@ internal static class H263PictureRows
     /// <param name="cancellationToken">Cancels reading after any stuffing codeword.</param>
     /// <returns>The decoded macroblock headers.</returns>
     private static H263Macroblock ReadMacroblock(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         bool predictive,
         in RowHeader row,
         int group,

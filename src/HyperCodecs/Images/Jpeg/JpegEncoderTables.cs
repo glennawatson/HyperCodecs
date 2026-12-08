@@ -20,12 +20,12 @@ internal static class JpegEncoderTables
     internal const int DefaultQuality = 90;
 
     /// <summary>The number of steps across both quantisation tables.</summary>
-    internal const int QuantisationLength = TablePairs * JpegDctOrder.Coefficients;
+    internal const int QuantisationLength = TablePairs * JpegDiscreteCosineTransformOrder.Coefficients;
 
-    /// <summary>The size of a DC or AC symbol alphabet.</summary>
+    /// <summary>The size of a average or detail symbol alphabet.</summary>
     internal const int Alphabet = 256;
 
-    /// <summary>The number of entries across all DC and AC tables.</summary>
+    /// <summary>The number of entries across all average and detail tables.</summary>
     internal const int HuffmanEntries = (TablePairs + TablePairs) * Alphabet;
 
     /// <summary>Annex K quantisation steps scaled to 20% and clamped to at least one.</summary>
@@ -43,7 +43,7 @@ internal static class JpegEncoderTables
     /// <summary>Gets the default reciprocal quantisation steps in coefficient order.</summary>
     internal static ReadOnlySpan<float> QuantisationFactors => Reciprocals;
 
-    /// <summary>Gets the fixed baseline Huffman codes in DC, then AC table order.</summary>
+    /// <summary>Gets the fixed baseline Huffman codes in average, then detail table order.</summary>
     internal static ReadOnlySpan<uint> HuffmanCodes => Codes;
 
     /// <summary>Gets the luma and chroma sample tables in row-major order (T.81 Annex K.1).</summary>
@@ -67,24 +67,24 @@ internal static class JpegEncoderTables
         0x63, 0x63, 0x63, 0x63, 0x63, 0x63, 0x63, 0x63,
     ];
 
-    /// <summary>Gets the luminance DC definition, including its DHT selector (T.81 K.3.3.1).</summary>
-    private static ReadOnlySpan<byte> LumaDc =>
+    /// <summary>Gets the luminance average definition, including its DHT selector (T.81 K.3.3.1).</summary>
+    private static ReadOnlySpan<byte> LumaAverage =>
     [
         0x00,
         0x00, 0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B,
     ];
 
-    /// <summary>Gets the chrominance DC definition (T.81 K.3.3.1).</summary>
-    private static ReadOnlySpan<byte> ChromaDc =>
+    /// <summary>Gets the chrominance average definition (T.81 K.3.3.1).</summary>
+    private static ReadOnlySpan<byte> ChromaAverage =>
     [
         0x01,
         0x00, 0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B,
     ];
 
-    /// <summary>Gets the luminance AC definition (T.81 K.3.3.2).</summary>
-    private static ReadOnlySpan<byte> LumaAc =>
+    /// <summary>Gets the luminance detail definition (T.81 K.3.3.2).</summary>
+    private static ReadOnlySpan<byte> LumaDetail =>
     [
         0x10,
         0x00, 0x02, 0x01, 0x03, 0x03, 0x02, 0x04, 0x03, 0x05, 0x05, 0x04, 0x04, 0x00, 0x00, 0x01, 0x7D,
@@ -101,8 +101,8 @@ internal static class JpegEncoderTables
         0xF9, 0xFA,
     ];
 
-    /// <summary>Gets the chrominance AC definition (T.81 K.3.3.2).</summary>
-    private static ReadOnlySpan<byte> ChromaAc =>
+    /// <summary>Gets the chrominance detail definition (T.81 K.3.3.2).</summary>
+    private static ReadOnlySpan<byte> ChromaDetail =>
     [
         0x11,
         0x00, 0x02, 0x01, 0x02, 0x04, 0x04, 0x03, 0x04, 0x07, 0x05, 0x04, 0x04, 0x00, 0x01, 0x02, 0x77,
@@ -122,8 +122,8 @@ internal static class JpegEncoderTables
     /// <summary>Gets the total payload length of the selected DHT definitions.</summary>
     /// <param name="grayscale">Whether to omit the chrominance tables.</param>
     /// <returns>The size of the payload in bytes.</returns>
-    internal static int HuffmanPayloadLength(bool grayscale) => LumaDc.Length + LumaAc.Length
-        + (grayscale ? 0 : ChromaDc.Length + ChromaAc.Length);
+    internal static int HuffmanPayloadLength(bool grayscale) => LumaAverage.Length + LumaDetail.Length
+        + (grayscale ? 0 : ChromaAverage.Length + ChromaDetail.Length);
 
     /// <summary>Scales the Annex K.1 examples and builds their reciprocals once per image.</summary>
     /// <param name="quality">Quality on a scale from 1 to 100.</param>
@@ -135,18 +135,18 @@ internal static class JpegEncoderTables
         FillReciprocals(steps, factors);
     }
 
-    /// <summary>Gets the DC or AC definition for writing to a DHT marker segment.</summary>
-    /// <param name="table">The zero-based table index, with DC tables before AC tables.</param>
+    /// <summary>Gets the average or detail definition for writing to a DHT marker segment.</summary>
+    /// <param name="table">The zero-based table index, with average tables before detail tables.</param>
     /// <returns>The DHT selector, counts and symbols.</returns>
     internal static ReadOnlySpan<byte> HuffmanDefinition(int table)
     {
-        const int LumaAcIndex = TablePairs;
+        const int LumaDetailIndex = TablePairs;
         return table switch
         {
-            0 => LumaDc,
-            1 => ChromaDc,
-            LumaAcIndex => LumaAc,
-            _ => ChromaAc,
+            0 => LumaAverage,
+            1 => ChromaAverage,
+            LumaDetailIndex => LumaDetail,
+            _ => ChromaDetail,
         };
     }
 

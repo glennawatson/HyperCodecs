@@ -24,7 +24,7 @@ public sealed class Jpeg2000SampleRowsTests
         const int Width = 35;
         const int Height = 2;
         var size = new ImageSize(Width, Height);
-        var packed = new byte[size.RgbaSampleCount];
+        var packed = new byte[size.RedGreenBlueAlphaSampleCount];
         for (var index = 0; index < packed.Length; index++)
         {
             packed[index] = (byte)SequenceSample(index);
@@ -40,7 +40,7 @@ public sealed class Jpeg2000SampleRowsTests
             token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(encoded.WrittenSpan, token);
         var planes = new Jpeg2000ComponentPlane[ImageSize.PixelBytes];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         var samples = new int[layout.SampleCount];
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, samples, [], token);
@@ -58,7 +58,7 @@ public sealed class Jpeg2000SampleRowsTests
         var file = Jp2PaletteInput.Wrap(raw, true, JpxMetadataInput.WidePalette, JpxMetadataInput.MixedMapping, []);
         var metadata = Jpeg2000Decoder.GetFileMetadata(file, token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         const int PaletteValues = 4;
         Span<long> palette = stackalloc long[PaletteValues + 1];
         palette[^1] = long.MaxValue;
@@ -93,7 +93,7 @@ public sealed class Jpeg2000SampleRowsTests
         var raw = Encode(size, native, planes, token);
         var file = Jp2PaletteInput.Wrap(raw, true, JpxMetadataInput.WidePalette, JpxMetadataInput.MixedMapping, []);
         var metadata = Jpeg2000Decoder.GetFileMetadata(file, token);
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, native, token);
         const int PaletteValues = 4;
         Span<long> palette = stackalloc long[PaletteValues];
@@ -117,7 +117,7 @@ public sealed class Jpeg2000SampleRowsTests
         int[] native = [1, 1, 0, precision.Maximum, 0x02, 0, 0x02, 1];
         var raw = Encode(size, native, planes, token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(raw, token);
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, native, token);
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, native, [], token);
         Span<byte> color = stackalloc byte[Width];
@@ -142,7 +142,7 @@ public sealed class Jpeg2000SampleRowsTests
         int[] native = [colorDepth.Midpoint, colorDepth.Maximum, 1, Middle, Middle, 0];
         var raw = Encode(size, native, planes, token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(raw, token);
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, native, token);
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, native, [], token);
         Span<byte> color = stackalloc byte[Width];
@@ -166,7 +166,7 @@ public sealed class Jpeg2000SampleRowsTests
         var raw = Encode(size, native, planes, token);
         var file = JpxMetadataInput.WrapOpacity(raw, [0x02, 1, 0, 0, 1]);
         var metadata = Jpeg2000Decoder.GetFileMetadata(file, token);
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, native, token);
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, native, [], token);
         Span<byte> color = stackalloc byte[Width];
@@ -184,14 +184,14 @@ public sealed class Jpeg2000SampleRowsTests
     [Test]
     public async Task CopyRow_GeneratedNativeGrids_MatchesReferenceIndexing(CancellationToken token)
     {
-        const int MaxWidth = 65;
-        const int MaxPhase = 7;
+        const int MaximumWidth = 65;
+        const int MaximumPhase = 7;
         const int Cases = 256;
         var input = JpxMetadataInput.Codestream([new(Jpeg2000SamplePrecision.ByteBits, true)], token);
         var grids = Gen.Select(
-            Gen.Int[1, MaxWidth],
-            Gen.Int[0, MaxPhase],
-            Gen.Int[1, MaxPhase],
+            Gen.Int[1, MaximumWidth],
+            Gen.Int[0, MaximumPhase],
+            Gen.Int[1, MaximumPhase],
             Gen.Bool,
             static (width, left, step, empty) => new RowGrid(width, left, step, empty));
         grids.Sample(grid => MatchesGrid(input, grid, token), iter: Cases, threads: 1);

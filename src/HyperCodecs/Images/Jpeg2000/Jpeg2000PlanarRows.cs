@@ -28,7 +28,7 @@ internal static class Jpeg2000PlanarRows
         CancellationToken token)
         where TState : allows ref struct
     {
-        Span<Jpeg2000SampledTileComponent> storage = stackalloc Jpeg2000SampledTileComponent[Jpeg2000Header.MaxNativeComponents];
+        Span<Jpeg2000SampledTileComponent> storage = stackalloc Jpeg2000SampledTileComponent[Jpeg2000Header.MaximumNativeComponents];
         using var componentStorage = new Jpeg2000LayerBuffer<Jpeg2000SampledTileComponent>(storage);
         var components = componentStorage.Scratch(input.Plan.Components);
         var extent = Jpeg2000SampledTile.Prepare(input.Source, input.Settings, input.Plan, input.Planes, components, packets.HasProgressionChanges, contiguous: false);
@@ -75,6 +75,14 @@ internal static class Jpeg2000PlanarRows
         CancellationToken token)
         where TState : allows ref struct => DeliverEmpty(new(input, default, 0, default), handler, ref state, token);
 
+    /// <summary>Bounds the aggregate workspace before narrowing its sample count.</summary>
+    /// <param name="capacity">The number of requested slots.</param>
+    /// <returns>The validated count.</returns>
+    /// <exception cref="InvalidDataException">The requested workspace cannot fit in a managed array.</exception>
+    internal static int CheckedSize(long capacity) => capacity <= Array.MaxLength
+        ? (int)capacity
+        : throw new InvalidDataException("The JPEG 2000 row workspace is too large.");
+
     /// <summary>Rents reusable coefficient and wavelet caches and delivers the rows in reference-grid order.</summary>
     /// <typeparam name="TState">The caller's row context.</typeparam>
     /// <param name="geometry">The component and band layout.</param>
@@ -109,7 +117,7 @@ internal static class Jpeg2000PlanarRows
             var count = ResolutionCount(geometry);
             layouts = ArrayPool<Jpeg2000WaveletRowsResolution>.Shared.Rent(count);
             var wavelets = layouts.AsSpan(0, count);
-            Span<Channel> channels = stackalloc Channel[Jpeg2000Header.MaxNativeComponents];
+            Span<Channel> channels = stackalloc Channel[Jpeg2000Header.MaximumNativeComponents];
             using var channelStorage = new Jpeg2000LayerBuffer<Channel>(channels);
             var active = channelStorage.Scratch(geometry.Components.Length);
             var capacity = Prepare(geometry, wavelets, active, coefficientCount);
@@ -146,7 +154,7 @@ internal static class Jpeg2000PlanarRows
     private static void DeliverEmpty<TState>(scoped TileGeometry geometry, Jpeg2000PlanarRowHandler<TState> handler, scoped ref TState state, CancellationToken token)
         where TState : allows ref struct
     {
-        Span<Channel> partitions = stackalloc Channel[Jpeg2000Header.MaxNativeComponents];
+        Span<Channel> partitions = stackalloc Channel[Jpeg2000Header.MaximumNativeComponents];
         var planes = geometry.Input.Planes;
         using var partitionsStorage = new Jpeg2000LayerBuffer<Channel>(partitions);
         var channels = partitionsStorage.Scratch(planes.Length);
@@ -168,7 +176,9 @@ internal static class Jpeg2000PlanarRows
                 var channel = selected.Current;
                 var plane = planes[channel];
                 var width = plane.Size.Width;
-                Jpeg2000ComponentPixels.FillPlane(new(width, 1), plane.Precision, samples.Slice(channels[channel].SampleOffset, width), width, token);
+                var row = samples.Slice(channels[channel].SampleOffset, width);
+                Jpeg2000ComponentPixels.FillPlane(new(width, 1), plane.Precision, row, width, token);
+                _ = geometry.Input.Nonlinearity.Apply(channel, plane, row, token);
             }
 
             var working = new Synthesis(geometry, default, new(default, channels, samples, default, default));
@@ -237,14 +247,6 @@ internal static class Jpeg2000PlanarRows
     private static Jpeg2000WaveletRowsCapacity Measure(in Jpeg2000SampledTileComponent component, Span<Jpeg2000WaveletRowsResolution> layout) => component.Coding.Irreversible
         ? Jpeg2000WaveletRows.Prepare<float>(component.ReducedBounds, layout)
         : Jpeg2000WaveletRows.Prepare<int>(component.ReducedBounds, layout);
-
-    /// <summary>Bounds the aggregate workspace before narrowing its sample count.</summary>
-    /// <param name="capacity">The number of requested slots.</param>
-    /// <returns>The validated count.</returns>
-    /// <exception cref="InvalidDataException">The requested workspace cannot fit in a managed array.</exception>
-    private static int CheckedSize(long capacity) => capacity <= Array.MaxLength
-        ? (int)capacity
-        : throw new InvalidDataException("The JPEG 2000 row workspace is too large.");
 
     /// <summary>Schedules the subsampled rows and emits transformed components in codestream order.</summary>
     /// <typeparam name="TState">The caller's row state.</typeparam>
@@ -323,7 +325,8 @@ internal static class Jpeg2000PlanarRows
             }
         }
 
-        handler(new(input.Tile, channel, row, plane, output), ref state, token);
+        var descriptor = input.Nonlinearity.Apply(channel, plane, working.Store.Entries.IsEmpty ? [] : output, token);
+        handler(new(input.Tile, channel, row, descriptor, output), ref state, token);
     }
 
     /// <summary>Inverts the first three components' Annex G colour transform one row at a time.</summary>
@@ -359,7 +362,10 @@ internal static class Jpeg2000PlanarRows
         {
             var channel = BitOperations.TrailingZeroCount(remaining);
             token.ThrowIfCancellationRequested();
-            handler(new(working.Geometry.Input.Tile, channel, row, working.Geometry.Input.Planes[channel], output.Slice(channel * width, width)), ref state, token);
+            var input = working.Geometry.Input;
+            var samples = output.Slice(channel * width, width);
+            var descriptor = input.Nonlinearity.Apply(channel, input.Planes[channel], samples, token);
+            handler(new(input.Tile, channel, row, descriptor, samples), ref state, token);
         }
     }
 

@@ -14,13 +14,13 @@ internal static class Vp8Macroblock
     private const int ChromaBlocks = Vp8Modes.BlocksPerEdge >> 1;
 
     /// <summary>The first predictor for chroma U.</summary>
-    private const int UContext = Vp8Modes.BlocksPerEdge;
+    private const int ChromaBlueContext = Vp8Modes.BlocksPerEdge;
 
     /// <summary>The first predictor for chroma V.</summary>
-    private const int VContext = UContext + ChromaBlocks;
+    private const int ChromaRedContext = ChromaBlueContext + ChromaBlocks;
 
     /// <summary>The predictor for the luma Walsh block.</summary>
-    private const int WalshContext = VContext + ChromaBlocks;
+    private const int WalshContext = ChromaRedContext + ChromaBlocks;
 
     /// <summary>Reads the current macroblock and reconstructs all three planes.</summary>
     /// <param name="control">The control partition decoder.</param>
@@ -32,15 +32,15 @@ internal static class Vp8Macroblock
     /// <param name="luma">The current luma block location.</param>
     /// <returns>The macroblock's loop-filter mode and subblock edge flag.</returns>
     internal static Vp8LoopFilterBlock Decode(
-        scoped ref Vp8Bool control,
-        scoped ref Vp8Bool residue,
+        scoped ref Vp8Boolean control,
+        scoped ref Vp8Boolean residue,
         in Vp8KeyHeader frame,
         scoped ReadOnlySpan<byte> probabilities,
         scoped Vp8Planes planes,
         scoped Vp8NeighborState neighbors,
         Vp8Block luma)
     {
-        var skip = frame.SkipProbability >= 0 && control.Read(frame.SkipProbability) != 0;
+        var skip = ReadSkip(ref control, frame.SkipProbability);
         var lumaMode = Vp8Modes.ReadLuma(ref control, neighbors.TopModes, neighbors.LeftModes, neighbors.Subblocks);
         var chromaMode = Vp8Modes.ReadChroma(ref control);
         var quantization = frame.Quantization;
@@ -49,42 +49,48 @@ internal static class Vp8Macroblock
         Span<short> walshCoefficients = stackalloc short[Vp8Coefficients.BlockSize];
         if (withWalsh)
         {
-            Vp8IntraPrediction.Predict(planes.Y, luma, lumaMode);
+            Vp8IntraPrediction.Predict(planes.Luma, luma, lumaMode);
             nonzero = ReadWalsh(ref residue, probabilities, quantization, neighbors, walshCoefficients, skip);
         }
 
         var lumaCoding = new Vp8CoefficientCoding(withWalsh ? Vp8Coefficients.LumaWithWalsh : Vp8Coefficients.Luma, quantization.LumaConstantCoefficient, quantization.LumaRemainingCoefficients);
         var lumaPlane = new Vp8ResidualRegion(
-            planes.Y,
+            planes.Luma,
             luma,
             lumaCoding,
-            neighbors.TopCoefficients[..UContext],
-            neighbors.LeftCoefficients[..UContext],
+            neighbors.TopCoefficients[..ChromaBlueContext],
+            neighbors.LeftCoefficients[..ChromaBlueContext],
             withWalsh ? walshCoefficients : [],
             withWalsh ? [] : neighbors.Subblocks);
         nonzero |= Vp8Residual.Decode(ref residue, probabilities, lumaPlane, skip);
 
         var chroma = new Vp8Block(luma.X >> 1, luma.Y >> 1, luma.Edge >> 1, planes.ChromaStride);
         var chromaCoding = new Vp8CoefficientCoding(Vp8Coefficients.Chroma, quantization.ChromaConstantCoefficient, quantization.ChromaRemainingCoefficients);
-        var u = ChromaRegion(planes.U, chroma, chromaCoding, neighbors, UContext);
-        var v = ChromaRegion(planes.V, chroma, chromaCoding, neighbors, VContext);
-        Vp8IntraPrediction.Predict(u.Pixels, chroma, chromaMode);
-        nonzero |= Vp8Residual.Decode(ref residue, probabilities, u, skip);
-        Vp8IntraPrediction.Predict(v.Pixels, chroma, chromaMode);
-        nonzero |= Vp8Residual.Decode(ref residue, probabilities, v, skip);
+        var chromaBlue = ChromaRegion(planes.ChromaBlue, chroma, chromaCoding, neighbors, ChromaBlueContext);
+        var chromaRed = ChromaRegion(planes.ChromaRed, chroma, chromaCoding, neighbors, ChromaRedContext);
+        Vp8IntraPrediction.Predict(chromaBlue.Pixels, chroma, chromaMode);
+        nonzero |= Vp8Residual.Decode(ref residue, probabilities, chromaBlue, skip);
+        Vp8IntraPrediction.Predict(chromaRed.Pixels, chroma, chromaMode);
+        nonzero |= Vp8Residual.Decode(ref residue, probabilities, chromaRed, skip);
         return new(!withWalsh, !withWalsh || nonzero);
     }
 
-    /// <summary>Decodes and inverts the Walsh transform for sixteen luma DC coefficients.</summary>
+    /// <summary>Reads the per-macroblock skip flag when the frame codes one.</summary>
+    /// <param name="control">The control partition decoder.</param>
+    /// <param name="probability">The skip probability, or a negative value when no flag is coded.</param>
+    /// <returns>Whether the macroblock has no coefficients.</returns>
+    internal static bool ReadSkip(scoped ref Vp8Boolean control, int probability) => probability >= 0 && control.Read(probability) != 0;
+
+    /// <summary>Decodes and inverts the Walsh transform for sixteen luma average coefficients.</summary>
     /// <param name="bits">The residual partition decoder.</param>
     /// <param name="probabilities">The frame coefficient probabilities.</param>
     /// <param name="quantization">The frame's quantizers.</param>
     /// <param name="neighbors">The nonzero coefficient context.</param>
-    /// <param name="walshCoefficients">The luma DC block to fill.</param>
+    /// <param name="walshCoefficients">The luma average block to fill.</param>
     /// <param name="skip">Whether the macroblock has coefficients.</param>
     /// <returns>Whether the Walsh block has a nonzero coded coefficient.</returns>
     internal static bool ReadWalsh(
-        scoped ref Vp8Bool bits,
+        scoped ref Vp8Boolean bits,
         scoped ReadOnlySpan<byte> probabilities,
         Vp8Quantization quantization,
         scoped Vp8NeighborState neighbors,

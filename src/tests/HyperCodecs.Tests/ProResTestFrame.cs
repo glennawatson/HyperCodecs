@@ -8,6 +8,6 @@ namespace HyperCodecs.Tests;
 /// <param name="Width">The displayed luma width.</param>
 /// <param name="Height">The displayed frame height.</param>
 /// <param name="Luma">The reconstructed luma plane.</param>
-/// <param name="Cb">The reconstructed blue chroma plane.</param>
-/// <param name="Cr">The reconstructed red chroma plane.</param>
-internal sealed record ProResTestFrame(int Width, int Height, ushort[] Luma, ushort[] Cb, ushort[] Cr);
+/// <param name="ChromaBlue">The reconstructed blue chroma plane.</param>
+/// <param name="ChromaRed">The reconstructed red chroma plane.</param>
+internal sealed record ProResTestFrame(int Width, int Height, ushort[] Luma, ushort[] ChromaBlue, ushort[] ChromaRed);

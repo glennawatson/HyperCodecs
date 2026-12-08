@@ -29,7 +29,7 @@ public sealed class MotionJpeg2000Tests
     /// <param name="token">Cancels construction and decoding.</param>
     /// <returns>The native video precision and complete plane assertions.</returns>
     [Test]
-    public async Task Decode_ProgressiveYcc_PreservesTenBitSamples(CancellationToken token)
+    public async Task Decode_ProgressiveLumaChroma_PreservesTenBitSamples(CancellationToken token)
     {
         const int Precision = 10;
         const int ChromaSpacing = 2;
@@ -37,7 +37,7 @@ public sealed class MotionJpeg2000Tests
         const int ChromaWidth = (Width + 1) / ChromaSpacing;
         const int ChromaHeight = (Height + 1) / ChromaSpacing;
         const int ChromaCount = ChromaWidth * ChromaHeight;
-        const int EndOfCb = LumaCount + ChromaCount;
+        const int EndOfChromaBlue = LumaCount + ChromaCount;
         const int TileSide = 8;
         var size = new ImageSize(Width, Height);
         var chroma = new ImageSize(ChromaWidth, ChromaHeight);
@@ -52,7 +52,7 @@ public sealed class MotionJpeg2000Tests
         [
             new(size, 0, 0, 0, 1, 1, depth),
             new(chroma, LumaCount, 0, 0, ChromaSpacing, ChromaSpacing, depth),
-            new(chroma, EndOfCb, 0, 0, ChromaSpacing, ChromaSpacing, depth),
+            new(chroma, EndOfChromaBlue, 0, 0, ChromaSpacing, ChromaSpacing, depth),
         ];
         var codestream = new ArrayBufferWriter<byte>();
         var options = Jpeg2000EncodingOptions.Default with { TileSize = new(TileSide, TileSide) };
@@ -65,7 +65,7 @@ public sealed class MotionJpeg2000Tests
         await Assert.That(frame.ChromaHeight).IsEqualTo(ChromaHeight);
         await Assert.That(EqualsSamples(frame.Y16, samples.AsSpan(0, LumaCount))).IsTrue();
         await Assert.That(EqualsSamples(frame.U16, samples.AsSpan(LumaCount, ChromaCount))).IsTrue();
-        await Assert.That(EqualsSamples(frame.V16, samples.AsSpan(EndOfCb))).IsTrue();
+        await Assert.That(EqualsSamples(frame.V16, samples.AsSpan(EndOfChromaBlue))).IsTrue();
     }
 
     /// <summary>Checks odd absolute origins across multiple tiles and the first chroma sampling interval on both axes.</summary>
@@ -78,19 +78,19 @@ public sealed class MotionJpeg2000Tests
         const int TileSize = 8;
         const int LumaCount = Width * Height;
         var size = new ImageSize(Width, Height);
-        var layout = new Jpeg2000SubsampledInputOptions(size, new(TileSize, TileSize), 1, 1, Jpeg2000Progression.Lrcp, true, true);
+        var layout = new Jpeg2000SubsampledInputOptions(size, new(TileSize, TileSize), 1, 1, Jpeg2000Progression.LayerResolutionComponentPosition, true, true);
         var codestream = Jpeg2000SubsampledInput.Build(layout, [new(1, 1), new(ChromaSpacing, ChromaSpacing), new(ChromaSpacing, ChromaSpacing)], token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[ColorComponents];
-        var info = Jpeg2000Decoder.GetPlanarInfo(codestream, planes, token);
-        var samples = new int[info.SampleCount];
+        var information = Jpeg2000Decoder.GetPlanarInformation(codestream, planes, token);
+        var samples = new int[information.SampleCount];
         _ = Jpeg2000Decoder.DecodePlanar(codestream, samples, token);
         var encoded = new ArrayBufferWriter<byte>();
         MotionJpeg2000.WriteSample(codestream, [], encoded, token);
         var frame = Decode(encoded.WrittenSpan, default);
         var expected = new byte[LumaCount];
-        ExpandChromaReference(samples, planes[1], info, expected);
+        ExpandChromaReference(samples, planes[1], information, expected);
         var matchesBlue = frame.U.AsSpan().SequenceEqual(expected);
-        ExpandChromaReference(samples, planes[ColorComponents - 1], info, expected);
+        ExpandChromaReference(samples, planes[ColorComponents - 1], information, expected);
         var matchesRed = frame.V.AsSpan().SequenceEqual(expected);
         await Assert.That(frame.ChromaWidth).IsEqualTo(Width);
         await Assert.That(frame.ChromaHeight).IsEqualTo(Height);
@@ -163,16 +163,16 @@ public sealed class MotionJpeg2000Tests
     /// <summary>Samples a chroma lattice at each visible reference-grid position.</summary>
     /// <param name="samples">The native component planes.</param>
     /// <param name="plane">The selected chroma lattice.</param>
-    /// <param name="info">The visible luma extent and origin.</param>
+    /// <param name="information">The visible luma extent and origin.</param>
     /// <param name="output">Receives one sample per visible pixel.</param>
-    private static void ExpandChromaReference(ReadOnlySpan<int> samples, in Jpeg2000ComponentPlane plane, Jpeg2000PlanarInfo info, Span<byte> output)
+    private static void ExpandChromaReference(ReadOnlySpan<int> samples, in Jpeg2000ComponentPlane plane, Jpeg2000PlanarInformation information, Span<byte> output)
     {
         for (var y = 0; y < Height; y++)
         {
-            var row = Math.Clamp((int)((info.Top + y) / plane.VerticalSampling) - (int)plane.Top, 0, plane.Size.Height - 1);
+            var row = Math.Clamp((int)((information.Top + y) / plane.VerticalSampling) - (int)plane.Top, 0, plane.Size.Height - 1);
             for (var x = 0; x < Width; x++)
             {
-                var column = Math.Clamp((int)((info.Left + x) / plane.HorizontalSampling) - (int)plane.Left, 0, plane.Size.Width - 1);
+                var column = Math.Clamp((int)((information.Left + x) / plane.HorizontalSampling) - (int)plane.Left, 0, plane.Size.Width - 1);
                 output[(y * Width) + x] = (byte)samples[plane.SampleOffset + (row * plane.Size.Width) + column];
             }
         }

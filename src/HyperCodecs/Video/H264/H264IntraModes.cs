@@ -8,7 +8,7 @@ namespace HyperCodecs.H264;
 internal static class H264IntraModes
 {
     /// <summary>The prediction mode a block takes when no neighbour gives one.</summary>
-    internal const int DcMode = 2;
+    internal const int AverageMode = 2;
 
     /// <summary>The 8x8 blocks in a macroblock.</summary>
     internal const int Blocks8x8 = 4;
@@ -24,7 +24,7 @@ internal static class H264IntraModes
     /// <param name="macroblock">The macroblock being decoded.</param>
     /// <param name="block">The block, in coding order: a 4x4 block, or an 8x8 block when the macroblock uses the 8x8 transform.</param>
     /// <param name="mode">The mode.</param>
-    internal static void Store(H264Picture picture, H264CurrentMb macroblock, int block, int mode)
+    internal static void Store(H264Picture picture, H264CurrentMacroblock macroblock, int block, int mode)
     {
         macroblock.Modes[block] = mode;
         var origin = macroblock.Address * H264Layout.LumaBlocks;
@@ -50,20 +50,20 @@ internal static class H264IntraModes
     /// <param name="macroblock">The macroblock being decoded.</param>
     /// <param name="coded">The block, in coding order: a 4x4 block, or an 8x8 block when the macroblock uses the 8x8 transform.</param>
     /// <returns>The predicted mode.</returns>
-    internal static int Predict(H264Picture picture, H264CurrentMb macroblock, int coded)
+    internal static int Predict(H264Picture picture, H264CurrentMacroblock macroblock, int coded)
     {
         var block = macroblock.Transform8x8 ? coded * BlocksPerGroup : coded;
         int column = H264Tables.BlockColumn[block];
         int row = H264Tables.BlockRow[block];
         var left = column != 0
-            ? new H264BlockRef(macroblock.Address, row, column - 1, true)
-            : new H264BlockRef(macroblock.Address - 1, row, H264Layout.LastBlock, macroblock.Neighbours.Left);
+            ? new H264BlockReference(macroblock.Address, row, column - 1, true)
+            : new H264BlockReference(macroblock.Address - 1, row, H264Layout.LastBlock, macroblock.Neighbours.Left);
         var top = row != 0
-            ? new H264BlockRef(macroblock.Address, row - 1, column, true)
-            : new H264BlockRef(macroblock.Address - picture.MbWidth, H264Layout.LastBlock, column, macroblock.Neighbours.Top);
+            ? new H264BlockReference(macroblock.Address, row - 1, column, true)
+            : new H264BlockReference(macroblock.Address - picture.MacroblockWidth, H264Layout.LastBlock, column, macroblock.Neighbours.Top);
         var leftMode = ModeOf(picture, macroblock, left);
         var topMode = ModeOf(picture, macroblock, top);
-        return leftMode < 0 || topMode < 0 ? DcMode : Math.Min(leftMode, topMode);
+        return leftMode < 0 || topMode < 0 ? AverageMode : Math.Min(leftMode, topMode);
     }
 
     /// <summary>Gets the mode of a neighbouring 4x4 block.</summary>
@@ -71,14 +71,14 @@ internal static class H264IntraModes
     /// <param name="macroblock">The macroblock being decoded.</param>
     /// <param name="block">The block.</param>
     /// <returns>The mode, or -1 when the block is not available so that DC is predicted.</returns>
-    private static int ModeOf(H264Picture picture, H264CurrentMb macroblock, H264BlockRef block)
+    private static int ModeOf(H264Picture picture, H264CurrentMacroblock macroblock, H264BlockReference block)
     {
         if (!block.Available)
         {
             return -1;
         }
 
-        var notIntra4x4 = block.Address != macroblock.Address && picture.Kinds[block.Address] != H264MbKind.Intra4x4;
-        return notIntra4x4 ? DcMode : picture.IntraModes[(block.Address * H264Layout.LumaBlocks) + (block.Row * H264Layout.BlocksPerRow) + block.Column];
+        var notIntra4x4 = block.Address != macroblock.Address && picture.Kinds[block.Address] != H264MacroblockKind.Intra4x4;
+        return notIntra4x4 ? AverageMode : picture.IntraModes[(block.Address * H264Layout.LumaBlocks) + (block.Row * H264Layout.BlocksPerRow) + block.Column];
     }
 }

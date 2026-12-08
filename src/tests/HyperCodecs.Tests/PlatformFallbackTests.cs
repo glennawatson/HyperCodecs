@@ -38,9 +38,9 @@ public sealed class PlatformFallbackTests
 
         await Assert.That(platform.Count).IsGreaterThan(0);
         await Assert.That(platform.Count).IsEqualTo(managed.Count);
-        for (var i = 0; i < managed.Count; i++)
+        for (var managedIndex = 0; managedIndex < managed.Count; managedIndex++)
         {
-            await Assert.That(platform[i]).IsEquivalentTo(managed[i]);
+            await Assert.That(platform[managedIndex]).IsEquivalentTo(managed[managedIndex]);
         }
     }
 
@@ -71,7 +71,7 @@ public sealed class PlatformFallbackTests
         await Assert.That(output).IsNotNull();
         var samples = new float[ChunkSamples * Channels];
 
-        var written = output!.Write(samples, CancellationToken.None);
+        var written = Required.Value(output).Write(samples, CancellationToken.None);
         var started = output.Start(SampleRate, Channels);
 
         await Assert.That(written).IsFalse();

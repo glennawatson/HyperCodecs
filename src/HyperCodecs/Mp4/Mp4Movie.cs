@@ -19,7 +19,7 @@ internal static class Mp4Movie
     private const int LongTimes = 20;
 
     /// <summary>The bytes of the track id and a reserved field in a track header.</summary>
-    private const int TrackIdSize = 8;
+    private const int TrackIdentifierSize = 8;
 
     /// <summary>The movie time scale that stands in when a header does not give one.</summary>
     private const double DefaultScale = 1000;
@@ -41,7 +41,7 @@ internal static class Mp4Movie
     /// <param name="samples">Receives the samples of the tracks' sample tables.</param>
     /// <param name="tracks">Receives the tracks.</param>
     /// <returns>The length of the movie in seconds, or 0 when the header does not say.</returns>
-    internal static double Read(ReadOnlySpan<byte> data, Mp4SampleList samples, List<Mp4TrackInfo> tracks)
+    internal static double Read(ReadOnlySpan<byte> data, Mp4SampleList samples, List<Mp4TrackInformation> tracks)
     {
         var movieScale = DefaultScale;
         var movieSeconds = 0.0;
@@ -114,7 +114,7 @@ internal static class Mp4Movie
     /// <param name="movieScale">The time scale of the movie.</param>
     /// <param name="samples">Receives the samples.</param>
     /// <param name="tracks">Receives the track.</param>
-    private static void ReadTrack(ReadOnlySpan<byte> data, Mp4Box track, double movieScale, Mp4SampleList samples, List<Mp4TrackInfo> tracks)
+    private static void ReadTrack(ReadOnlySpan<byte> data, Mp4Box track, double movieScale, Mp4SampleList samples, List<Mp4TrackInformation> tracks)
     {
         if (!TryFindBoxes(data, track, out var boxes))
         {
@@ -130,7 +130,7 @@ internal static class Mp4Movie
 
         // The MP3 decoder finds the sound to drop at the start from the packet times, so its times stay on the media's own timeline.
         var timing = new Mp4Timing(mediaScale > 0 ? mediaScale : DefaultScale, media.Codec == MediaCodec.Mp3 ? 0 : edit.Shift);
-        tracks.Add(new(media, ReadTrackId(data, boxes.Header), timing, 0, 0, 0));
+        tracks.Add(new(media, ReadTrackIdentifier(data, boxes.Header), timing, 0, 0, 0));
         if (media.Codec != MediaCodec.Unknown)
         {
             _ = Mp4SampleTables.Add(data, boxes.Table, index, timing, samples);
@@ -141,10 +141,10 @@ internal static class Mp4Movie
     /// <param name="data">The bytes.</param>
     /// <param name="box">The track header box.</param>
     /// <returns>The id.</returns>
-    private static int ReadTrackId(ReadOnlySpan<byte> data, Mp4Box box)
+    private static int ReadTrackIdentifier(ReadOnlySpan<byte> data, Mp4Box box)
     {
         var skip = data[box.Start] == 0 ? ShortTimes : LongTimes;
-        return box.End - box.Start >= skip + TrackIdSize ? BinaryPrimitives.ReadInt32BigEndian(data[(box.Start + skip)..]) : 0;
+        return box.End - box.Start >= skip + TrackIdentifierSize ? BinaryPrimitives.ReadInt32BigEndian(data[(box.Start + skip)..]) : 0;
     }
 
     /// <summary>Reads the edits of a track: how long it starts late and where in the media it starts.</summary>
@@ -194,7 +194,7 @@ internal static class Mp4Movie
     /// <summary>Reads the default sample values the movie extends box gives each track.</summary>
     /// <param name="data">The bytes.</param>
     /// <param name="tracks">The tracks, whose defaults are filled.</param>
-    private static void ReadDefaults(ReadOnlySpan<byte> data, List<Mp4TrackInfo> tracks)
+    private static void ReadDefaults(ReadOnlySpan<byte> data, List<Mp4TrackInformation> tracks)
     {
         if (!Mp4Boxes.TryFind(data, 0, data.Length, Mp4Boxes.Mvex, out var extends))
         {
@@ -215,13 +215,13 @@ internal static class Mp4Movie
     /// <param name="data">The bytes.</param>
     /// <param name="box">The track extends box.</param>
     /// <param name="tracks">The tracks.</param>
-    private static void ApplyDefaults(ReadOnlySpan<byte> data, Mp4Box box, List<Mp4TrackInfo> tracks)
+    private static void ApplyDefaults(ReadOnlySpan<byte> data, Mp4Box box, List<Mp4TrackInformation> tracks)
     {
-        var id = BinaryPrimitives.ReadInt32BigEndian(data[(box.Start + Mp4Boxes.FullBoxSize)..]);
+        var identifier = BinaryPrimitives.ReadInt32BigEndian(data[(box.Start + Mp4Boxes.FullBoxSize)..]);
         var at = box.Start + Mp4Boxes.FullBoxSize + TwoInts;
         for (var index = 0; index < tracks.Count; index++)
         {
-            if (tracks[index].TrackId == id)
+            if (tracks[index].TrackIdentifier == identifier)
             {
                 tracks[index] = tracks[index] with
                 {

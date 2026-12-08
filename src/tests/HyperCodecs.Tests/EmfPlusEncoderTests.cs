@@ -105,7 +105,7 @@ public sealed class EmfPlusEncoderTests
         var writer = new ArrayBufferWriter<byte>();
         EmfPlusEncoder.Encode(ExamplePixels, new(ExampleSide, ExampleSide), writer, cancellationToken);
         var viewport = new ImageSize(DoubleSide, DoubleSide);
-        var bitmap = new byte[viewport.RgbaByteCount];
+        var bitmap = new byte[viewport.RedGreenBlueAlphaByteCount];
         EmfPlusRenderer.Render(writer.WrittenSpan, viewport, bitmap, cancellationToken);
 
         ReadOnlySpan<uint> expected =
@@ -122,9 +122,9 @@ public sealed class EmfPlusEncoderTests
     /// <param name="cancellationToken">Cancels processing generated inputs.</param>
     /// <returns>A task representing the asynchronous property check.</returns>
     [Test]
-    public Task Encode_GeneratedPixels_PreservesEveryRgbaByte(CancellationToken cancellationToken) =>
+    public Task Encode_GeneratedPixels_PreservesEveryRedGreenBlueAlphaByte(CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Select(Gen.Byte.Array[size.RgbaByteCount], pixels => new RasterSample(size, pixels)))
+            .SelectMany(static size => Gen.Select(Gen.Byte.Array[size.RedGreenBlueAlphaByteCount], pixels => new RasterSample(size, pixels)))
             .SampleAsync(sample => AssertRoundTripAsync(sample, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);
 
     /// <summary>Checks that cancellation before writing does not modify the destination.</summary>

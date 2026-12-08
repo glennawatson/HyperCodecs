@@ -5,9 +5,9 @@
 namespace HyperCodecs.Images.Xbm;
 
 /// <summary>The XBM header and initializer layout.</summary>
-/// <param name="Info">The dimensions and optional hotspot coordinates.</param>
+/// <param name="Information">The dimensions and optional hotspot coordinates.</param>
 /// <param name="UnitBits">The number of bits per initializer unit.</param>
-internal readonly record struct XbmHeader(XbmImageInfo Info, int UnitBits)
+internal readonly record struct XbmHeader(XbmImageInformation Information, int UnitBits)
 {
     /// <summary>The number of bits stored in an X11 initializer.</summary>
     private const int X11UnitBits = 8;
@@ -55,9 +55,9 @@ internal readonly record struct XbmHeader(XbmImageInfo Info, int UnitBits)
             fields.Set(name[^suffixLength..], reader.ReadInteger());
         }
 
-        var info = fields.GetInfo();
+        var information = fields.GetInformation();
         var unitBits = ReadDeclaration(ref reader, stem);
-        return new(info, unitBits);
+        return new(information, unitBits);
     }
 
     /// <summary>Returns the length of an XBM field suffix.</summary>

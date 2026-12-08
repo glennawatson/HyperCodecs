@@ -130,6 +130,30 @@ public sealed class PdfLzwTests
         await Assert.That(() => PdfLzw.Decode(StandardEncoding, output.AsSpan(0, 1), 1, token)).Throws<InvalidDataException>();
     }
 
+    /// <summary>Rejects a literal code that has no room left in the output.</summary>
+    /// <param name="token">Cancels decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Decode_LiteralPastTheOutput_ThrowsInvalidData(CancellationToken token)
+    {
+        var output = new byte[1];
+
+        await Assert.That(() => PdfLzw.Decode(BuildCodes(LzwCode.Clear, 'A', 'B', LzwCode.End), output, 1, token)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Rejects a missing writer or buffer before any work.</summary>
+    /// <param name="token">Cancels decoding or encoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task NullDestination_ThrowsArgumentNull(CancellationToken token)
+    {
+        var writer = TestArguments.Null<ArrayBufferWriter<byte>>();
+        var buffer = TestArguments.Null<ReadableBuffer>();
+
+        await Assert.That(() => PdfLzw.EncodeTo([], ref writer, 1, token)).Throws<ArgumentNullException>();
+        await Assert.That(() => PdfLzw.DecodeAvailable([], ref buffer, 1, token)).Throws<ArgumentNullException>();
+    }
+
     /// <summary>Checks recovery when control codes are absent or an undefined code ends otherwise readable data.</summary>
     /// <param name="token">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -190,7 +214,7 @@ public sealed class PdfLzwTests
         const int SecondWide = (1 << TenBits) - LzwCode.End;
         const int ThirdWide = (1 << ElevenBits) - LzwCode.End;
         var destination = new byte[PdfLzw.GetMaximumEncodedLength(samples.Length)];
-        var writer = new MsbBitWriter(destination);
+        var writer = new MostSignificantBitWriter(destination);
         writer.Write(LzwCode.Clear, NineBits);
         for (var index = 0; index <= samples.Length; index++)
         {
@@ -213,7 +237,7 @@ public sealed class PdfLzwTests
     private static byte[] BuildCodes(params ReadOnlySpan<int> codes)
     {
         Span<byte> output = stackalloc byte[LzwCode.ByteBits];
-        var writer = new MsbBitWriter(output);
+        var writer = new MostSignificantBitWriter(output);
         foreach (var code in codes)
         {
             writer.Write((uint)code, NineBits);

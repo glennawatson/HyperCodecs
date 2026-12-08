@@ -47,7 +47,7 @@ internal sealed class WaveContainer : MediaContainer
         _dataStart = dataStart;
         _frameCount = frameCount;
         _frameSize = track.Channels * (track.BitsPerSample / WaveFileHeader.ByteBits);
-        Duration = TimeSpan.FromSeconds((double)frameCount / track.SampleRate);
+        Duration = ContainerDuration.FromSeconds((double)frameCount / track.SampleRate);
     }
 
     /// <inheritdoc/>
@@ -241,34 +241,8 @@ internal sealed class WaveContainer : MediaContainer
         var channels = BinaryPrimitives.ReadUInt16LittleEndian(format[WaveFileHeader.ChannelsOffset..]);
         var rate = BinaryPrimitives.ReadInt32LittleEndian(format[WaveFileHeader.RateOffset..]);
         var bits = BinaryPrimitives.ReadUInt16LittleEndian(format[WaveFileHeader.BitsOffset..]);
-        return new(0, MediaTrackKind.Audio, CodecOf(format), rate, channels, bits, 0, 0, default);
-    }
-
-    /// <summary>Gets the codec a format code stands for.</summary>
-    /// <param name="format">The supported prefix of the format body.</param>
-    /// <returns>The codec.</returns>
-    private static MediaCodec CodecOf(ReadOnlySpan<byte> format)
-    {
-        var code = BinaryPrimitives.ReadUInt16LittleEndian(format);
-        if (code == WaveFileHeader.ExtensibleTag)
-        {
-            const int Suffix = WaveFileHeader.SubtypeOffset + sizeof(ushort);
-            if (format.Length < WaveFileHeader.ExtendedSize || !format[Suffix..].SequenceEqual(WaveFileHeader.SubtypeSuffix))
-            {
-                return MediaCodec.Unknown;
-            }
-
-            code = BinaryPrimitives.ReadUInt16LittleEndian(format[WaveFileHeader.SubtypeOffset..]);
-        }
-
-        return code switch
-        {
-            WaveFileHeader.PcmTag => MediaCodec.Pcm,
-            WaveFileHeader.FloatTag => MediaCodec.PcmFloat,
-            WaveFileHeader.ALawTag => MediaCodec.ALaw,
-            WaveFileHeader.MuLawTag => MediaCodec.MuLaw,
-            _ => MediaCodec.Unknown,
-        };
+        var codec = WaveFileHeader.UncompressedCodecOf(WaveFileHeader.FormatTagOf(format));
+        return new(0, MediaTrackKind.Audio, codec, rate, channels, bits, 0, 0, default);
     }
 
     /// <summary>Resolves the RF64 data size or the legacy unknown-length convention.</summary>

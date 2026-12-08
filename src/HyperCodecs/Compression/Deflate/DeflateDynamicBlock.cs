@@ -10,10 +10,10 @@ namespace HyperCodecs.Compression.Deflate;
 internal static class DeflateDynamicBlock
 {
     /// <summary>The largest valid literal/length alphabet, including end of block.</summary>
-    private const int MaxLiterals = 286;
+    private const int MaximumLiterals = 286;
 
     /// <summary>The largest declared distance alphabet, including reserved symbols.</summary>
-    private const int MaxDistances = 32;
+    private const int MaximumDistances = 32;
 
     /// <summary>The width of the direct lookup for dynamic literal/length codes.</summary>
     private const int LiteralLookupBits = 9;
@@ -31,10 +31,10 @@ internal static class DeflateDynamicBlock
     private const int LengthCountBits = 4;
 
     /// <summary>The smallest literal alphabet, ending at the end-of-block code.</summary>
-    private const int MinLiterals = 257;
+    private const int MinimumLiterals = 257;
 
     /// <summary>The smallest code-length alphabet declared in a block.</summary>
-    private const int MinLengthSymbols = 4;
+    private const int MinimumLengthSymbols = 4;
 
     /// <summary>The number of possible code-length symbols including repeat codes.</summary>
     private const int LengthSymbols = 19;
@@ -58,11 +58,11 @@ internal static class DeflateDynamicBlock
     /// <param name="window">The maximum permitted distance.</param>
     /// <param name="token">Cancels decoding.</param>
     /// <exception cref="InvalidDataException">The dynamic table is malformed or omits the end-of-block symbol.</exception>
-    internal static void Decode(scoped ref LsbBitReader reader, scoped Span<byte> destination, ref int position, int window, CancellationToken token)
+    internal static void Decode(scoped ref LeastSignificantBitReader reader, scoped Span<byte> destination, ref int position, int window, CancellationToken token)
     {
-        var literals = MinLiterals + (int)reader.Read(AlphabetCountBits);
+        var literals = MinimumLiterals + (int)reader.Read(AlphabetCountBits);
         var distances = 1 + (int)reader.Read(AlphabetCountBits);
-        Span<byte> lengths = stackalloc byte[MaxLiterals + MaxDistances];
+        Span<byte> lengths = stackalloc byte[MaximumLiterals + MaximumDistances];
         ReadLengths(ref reader, lengths[..ValidateCount(literals, distances)]);
         if (lengths[DeflateBlocks.EndOfBlock] == 0)
         {
@@ -71,7 +71,7 @@ internal static class DeflateDynamicBlock
 
         Span<ushort> literalLookup = stackalloc ushort[1 << LiteralLookupBits];
         Span<ushort> distanceLookup = stackalloc ushort[1 << DistanceLookupBits];
-        Span<ushort> symbols = stackalloc ushort[MaxLiterals + MaxDistances];
+        Span<ushort> symbols = stackalloc ushort[MaximumLiterals + MaximumDistances];
         Span<DeflateCodeRange> ranges = stackalloc DeflateCodeRange[DeflateHuffman.RangeCount + DeflateHuffman.RangeCount];
         var literalRanges = ranges[..DeflateHuffman.RangeCount];
         var distanceRanges = ranges[DeflateHuffman.RangeCount..];
@@ -94,7 +94,7 @@ internal static class DeflateDynamicBlock
     /// <param name="distances">The declared distance symbol count.</param>
     /// <returns>The total number of code lengths to read.</returns>
     /// <exception cref="InvalidDataException">HLIT declares a reserved literal count.</exception>
-    private static int ValidateCount(int literals, int distances) => literals <= MaxLiterals
+    private static int ValidateCount(int literals, int distances) => literals <= MaximumLiterals
         ? literals + distances
         : throw new InvalidDataException("Invalid Deflate literal alphabet count.");
 
@@ -102,12 +102,12 @@ internal static class DeflateDynamicBlock
     /// <param name="reader">The reader positioned at HCLEN.</param>
     /// <param name="lengths">The combined literal/length and distance code lengths to fill.</param>
     /// <exception cref="InvalidDataException">The dynamic header is truncated.</exception>
-    private static void ReadLengths(scoped ref LsbBitReader reader, scoped Span<byte> lengths)
+    private static void ReadLengths(scoped ref LeastSignificantBitReader reader, scoped Span<byte> lengths)
     {
         var order = LengthOrder;
         Span<byte> codeLengths = stackalloc byte[LengthSymbols];
         codeLengths.Clear();
-        var lengthCount = (int)reader.Read(LengthCountBits) + MinLengthSymbols;
+        var lengthCount = (int)reader.Read(LengthCountBits) + MinimumLengthSymbols;
         for (var index = 0; index < lengthCount; index++)
         {
             codeLengths[order[index]] = (byte)reader.Read(LengthWidth);
@@ -145,7 +145,7 @@ internal static class DeflateDynamicBlock
     /// <param name="symbol">The repeat code.</param>
     /// <returns>The number of lengths written.</returns>
     /// <exception cref="InvalidDataException">The repeat starts without a previous code or exceeds the alphabet.</exception>
-    private static int ReadRepeat(scoped ref LsbBitReader reader, scoped Span<byte> lengths, int position, int symbol)
+    private static int ReadRepeat(scoped ref LeastSignificantBitReader reader, scoped Span<byte> lengths, int position, int symbol)
     {
         const int ShortRepeat = 3;
         const int LongRepeat = 11;

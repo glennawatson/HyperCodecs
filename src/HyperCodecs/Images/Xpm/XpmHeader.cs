@@ -23,7 +23,7 @@ internal readonly record struct XpmHeader(ImageSize Size, int ColorCount, int Sy
     internal static XpmHeader Read(ReadOnlySpan<byte> values, int sourceLength)
     {
         var size = new ImageSize(XpmWords.Number(XpmWords.Take(ref values)), XpmWords.Number(XpmWords.Take(ref values)));
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         var colors = XpmWords.Number(XpmWords.Take(ref values));
         var symbolLength = XpmWords.Number(XpmWords.Take(ref values));
         if (!FitsSource(size, colors, symbolLength, sourceLength))

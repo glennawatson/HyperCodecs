@@ -12,10 +12,10 @@ namespace HyperCodecs.Tests;
 public sealed class KtxBc7Tests
 {
     /// <summary>The offset of the OpenGL internal format field in a KTX 1 header.</summary>
-    private const int GlStorageOffset = 28;
+    private const int OpenGlStorageOffset = 28;
 
     /// <summary>The offset of the Vulkan format field in a KTX 2 header.</summary>
-    private const int VkStorageOffset = 12;
+    private const int VulkanStorageOffset = 12;
 
     /// <summary>The first level index byte in a KTX 2 file.</summary>
     private const int LevelOffset = 80;
@@ -42,29 +42,29 @@ public sealed class KtxBc7Tests
     {
         ImageSize expectedSize = new(0x5, 0x3);
         ReadOnlySpan<byte> color = [0x21, 0x43, 0x65, 0x87];
-        var rgba = new byte[expectedSize.RgbaByteCount];
-        for (var offset = 0; offset < rgba.Length; offset += ImageSize.PixelBytes)
+        var redGreenBlueAlpha = new byte[expectedSize.RedGreenBlueAlphaByteCount];
+        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += ImageSize.PixelBytes)
         {
-            color.CopyTo(rgba.AsSpan(offset));
+            color.CopyTo(redGreenBlueAlpha.AsSpan(offset));
         }
 
         var writer = new ArrayBufferWriter<byte>();
         if (version2)
         {
-            KtxImages.EncodeVersion2(rgba, expectedSize, KtxTextureEncoding.Bc7, writer, cancellationToken);
+            KtxImages.EncodeVersion2(redGreenBlueAlpha, expectedSize, KtxTextureEncoding.Bc7, writer, cancellationToken);
             await AssertVersion2Header(writer.WrittenMemory);
         }
         else
         {
-            KtxImages.EncodeVersion1(rgba, expectedSize, KtxTextureEncoding.Bc7, writer, cancellationToken);
-            const uint GlBc7Srgb = 0x8E8D;
-            await Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(writer.WrittenSpan[GlStorageOffset..])).IsEqualTo(GlBc7Srgb);
+            KtxImages.EncodeVersion1(redGreenBlueAlpha, expectedSize, KtxTextureEncoding.Bc7, writer, cancellationToken);
+            const uint OpenGlBc7Srgb = 0x8E8D;
+            await Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(writer.WrittenSpan[OpenGlStorageOffset..])).IsEqualTo(OpenGlBc7Srgb);
         }
 
-        var decoded = new byte[rgba.Length];
+        var decoded = new byte[redGreenBlueAlpha.Length];
         var size = KtxImages.Decode(writer.WrittenSpan, decoded, cancellationToken);
         await Assert.That(size).IsEqualTo(expectedSize);
-        await Assert.That(decoded.AsSpan().SequenceEqual(rgba)).IsTrue();
+        await Assert.That(decoded.AsSpan().SequenceEqual(redGreenBlueAlpha)).IsTrue();
     }
 
     /// <summary>Checks that reversed vertical orientation still reverses logical rows across BC7 block boundaries.</summary>
@@ -77,15 +77,15 @@ public sealed class KtxBc7Tests
         const int Height = 5;
         const int RowBytes = Width * ImageSize.PixelBytes;
         var size = new ImageSize(Width, Height);
-        var rgba = new byte[size.RgbaByteCount];
-        rgba.AsSpan().Fill(byte.MaxValue);
-        rgba.AsSpan(0, RowBytes * (Height - 1)).Clear();
+        var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
+        redGreenBlueAlpha.AsSpan().Fill(byte.MaxValue);
+        redGreenBlueAlpha.AsSpan(0, RowBytes * (Height - 1)).Clear();
         var writer = new ArrayBufferWriter<byte>();
-        KtxImages.EncodeVersion1(rgba, size, KtxTextureEncoding.Bc7, writer, cancellationToken);
+        KtxImages.EncodeVersion1(redGreenBlueAlpha, size, KtxTextureEncoding.Bc7, writer, cancellationToken);
         var file = writer.WrittenSpan.ToArray();
         var orientation = file.AsSpan().IndexOf("T=d"u8);
         file[orientation + "T="u8.Length] = (byte)'u';
-        var decoded = new byte[rgba.Length];
+        var decoded = new byte[redGreenBlueAlpha.Length];
         _ = KtxImages.Decode(file, decoded, cancellationToken);
         await Assert.That(decoded.AsSpan(0, RowBytes).ContainsAnyExcept(byte.MaxValue)).IsFalse();
         await Assert.That(decoded.AsSpan(RowBytes).ContainsAnyExcept((byte)0)).IsFalse();
@@ -96,16 +96,16 @@ public sealed class KtxBc7Tests
     /// <returns>The assertion task.</returns>
     private static async Task AssertVersion2Header(ReadOnlyMemory<byte> file)
     {
-        const uint VkBc7Srgb = 146;
+        const uint VulkanBc7Srgb = 146;
         const int DescriptorOffset = 104;
         const ulong PayloadOffset = 176;
         const ulong PayloadLength = 32;
         var bytes = file.Span;
-        var format = BinaryPrimitives.ReadUInt32LittleEndian(bytes[VkStorageOffset..]);
+        var format = BinaryPrimitives.ReadUInt32LittleEndian(bytes[VulkanStorageOffset..]);
         var position = BinaryPrimitives.ReadUInt64LittleEndian(bytes[LevelOffset..]);
         var length = BinaryPrimitives.ReadUInt64LittleEndian(bytes[(LevelOffset + sizeof(ulong))..]);
         var matchingDescriptor = bytes.Slice(DescriptorOffset, ExpectedDescriptor.Length).SequenceEqual(ExpectedDescriptor);
-        await Assert.That(format).IsEqualTo(VkBc7Srgb);
+        await Assert.That(format).IsEqualTo(VulkanBc7Srgb);
         await Assert.That(position).IsEqualTo(PayloadOffset);
         await Assert.That(length).IsEqualTo(PayloadLength);
         await Assert.That(matchingDescriptor).IsTrue();

@@ -53,8 +53,8 @@ internal static class XbmInteger
     /// <returns>The numeric base.</returns>
     private static uint GetRadix(ref ReadOnlySpan<byte> token)
     {
-        const int HexPrefixLength = 2;
-        if (token.Length < HexPrefixLength || token[0] != (byte)'0')
+        const int HexadecimalPrefixLength = 2;
+        if (token.Length < HexadecimalPrefixLength || token[0] != (byte)'0')
         {
             return Decimal;
         }
@@ -64,7 +64,7 @@ internal static class XbmInteger
             return Octal;
         }
 
-        token = token[HexPrefixLength..];
+        token = token[HexadecimalPrefixLength..];
         return Hexadecimal;
     }
 
@@ -79,7 +79,7 @@ internal static class XbmInteger
             return decimalDigit;
         }
 
-        var hexDigit = (uint)((value | Lowercase) - (byte)'a');
-        return hexDigit < Hexadecimal - Decimal ? hexDigit + Decimal : uint.MaxValue;
+        var hexadecimalDigit = (uint)((value | Lowercase) - (byte)'a');
+        return hexadecimalDigit < Hexadecimal - Decimal ? hexadecimalDigit + Decimal : uint.MaxValue;
     }
 }

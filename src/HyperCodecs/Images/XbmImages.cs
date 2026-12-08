@@ -16,11 +16,11 @@ public static class XbmImages
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <returns>The dimensions and hotspot coordinates.</returns>
     /// <exception cref="InvalidDataException">The XBM declarations are invalid.</exception>
-    public static XbmImageInfo GetInfo(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
+    public static XbmImageInformation GetInformation(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var reader = new XbmReader(source, cancellationToken);
-        return XbmHeader.Read(ref reader).Info;
+        return XbmHeader.Read(ref reader).Information;
     }
 
     /// <summary>Writes packed, top-down RGBA8 pixels with set bits black and clear bits white.</summary>
@@ -31,12 +31,12 @@ public static class XbmImages
     /// <exception cref="InvalidDataException">The bitmap is invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The output buffer is too small.</exception>
     /// <exception cref="ArgumentException">The output buffer overlaps the input.</exception>
-    public static XbmImageInfo Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
+    public static XbmImageInformation Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var reader = new XbmReader(source, cancellationToken);
-        var (info, unitBits) = XbmHeader.Read(ref reader);
-        var byteCount = info.Size.RgbaByteCount;
+        var (information, unitBits) = XbmHeader.Read(ref reader);
+        var byteCount = information.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
         if (source.Overlaps(destination[..byteCount]))
         {
@@ -44,10 +44,10 @@ public static class XbmImages
         }
 
         var pixels = MemoryMarshal.Cast<byte, uint>(destination[..byteCount]);
-        for (var row = 0; row < pixels.Length; row += info.Size.Width)
+        for (var row = 0; row < pixels.Length; row += information.Size.Width)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            DecodeRow(ref reader, pixels.Slice(row, info.Size.Width), unitBits);
+            DecodeRow(ref reader, pixels.Slice(row, information.Size.Width), unitBits);
         }
 
         while (!reader.TryConsume((byte)'}'))
@@ -57,7 +57,7 @@ public static class XbmImages
 
         _ = reader.TryConsume((byte)';');
         reader.RequireEnd();
-        return info;
+        return information;
     }
 
     /// <summary>Checks whether the source starts with an XBM metadata declaration.</summary>

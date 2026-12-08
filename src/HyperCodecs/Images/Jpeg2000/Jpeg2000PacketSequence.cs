@@ -39,7 +39,7 @@ internal ref struct Jpeg2000PacketSequence(Jpeg2000PacketMarkers markers)
     internal readonly Jpeg2000PacketMarkers Markers { get; } = markers;
 
     /// <summary>Gets whether each packet header ends with EPH.</summary>
-    internal readonly bool RequiresEph => (Markers & Jpeg2000PacketMarkers.EndHeader) != 0;
+    internal readonly bool RequiresEndOfPacketHeader => (Markers & Jpeg2000PacketMarkers.EndHeader) != 0;
 
     /// <summary>Consumes the optional SOP and advances the sequence even if the packet has no marker.</summary>
     /// <param name="source">The packet including any leading marker.</param>

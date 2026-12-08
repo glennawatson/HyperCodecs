@@ -67,7 +67,7 @@ internal static class H263AdvancedIntraCodes
     /// <summary>Reads a macroblock's intra prediction mode from Table I.1.</summary>
     /// <param name="bits">The reader at INTRA_MODE.</param>
     /// <returns>The prediction mode for all six blocks.</returns>
-    internal static H263IntraPrediction ReadPrediction(scoped ref MsbBitReader bits)
+    internal static H263IntraPrediction ReadPrediction(scoped ref MostSignificantBitReader bits)
     {
         if (!bits.ReadBit())
         {
@@ -80,7 +80,7 @@ internal static class H263AdvancedIntraCodes
     /// <summary>Signals the prediction for an advanced intra macroblock.</summary>
     /// <param name="writer">The writer at INTRA_MODE.</param>
     /// <param name="prediction">The prediction mode for all six blocks.</param>
-    internal static void WritePrediction(scoped ref MsbBitWriter writer, H263IntraPrediction prediction)
+    internal static void WritePrediction(scoped ref MostSignificantBitWriter writer, H263IntraPrediction prediction)
     {
         if (prediction == H263IntraPrediction.ConstantCoefficient)
         {
@@ -98,7 +98,7 @@ internal static class H263AdvancedIntraCodes
     {
         H263IntraPrediction.FromAbove => HorizontalScan,
         H263IntraPrediction.FromLeft => VerticalScan,
-        _ => JpegDctOrder.Zigzag,
+        _ => JpegDiscreteCosineTransformOrder.Zigzag,
     };
 
     /// <summary>Finds the assigned Table I.2 code for an event.</summary>

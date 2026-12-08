@@ -37,7 +37,7 @@ internal static class JpegLsEncoder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height, nameof(size));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, (int)ushort.MaxValue, nameof(size));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, (int)ushort.MaxValue, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         ArgumentOutOfRangeException.ThrowIfNegative((int)interleave, nameof(interleave));
         ArgumentOutOfRangeException.ThrowIfGreaterThan((int)interleave, (int)JpegLsInterleave.Sample, nameof(interleave));
         cancellationToken.ThrowIfCancellationRequested();

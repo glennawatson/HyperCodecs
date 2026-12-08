@@ -37,7 +37,7 @@ public class Jpeg2000RegistrationBenchmarks
     private readonly Jpeg2000ComponentPlane[] _planes = new Jpeg2000ComponentPlane[1];
 
     /// <summary>The layout shared by the input codestreams.</summary>
-    private Jpeg2000PlanarInfo _layout;
+    private Jpeg2000PlanarInformation _layout;
 
     /// <summary>The source with a CRG shift and no layer registration.</summary>
     private byte[] _shifted = [];
@@ -64,7 +64,7 @@ public class Jpeg2000RegistrationBenchmarks
         _shifted = Encode(size, new(ThreeQuarters, ThreeQuarters), null);
         _expanded = Encode(size, default, new(1, 1, DoubleRate, 1, 0, 0));
         _reduced = Encode(size, new(ThreeQuarters, 0), new(LayerDivisor, 1, DoubleRate, 1, 1, 0));
-        _layout = Jpeg2000Decoder.GetPlanarInfo(_shifted, _planes, CancellationToken.None);
+        _layout = Jpeg2000Decoder.GetPlanarInformation(_shifted, _planes, CancellationToken.None);
     }
 
     /// <summary>Reads CRG from an already identified codestream into caller-owned storage.</summary>

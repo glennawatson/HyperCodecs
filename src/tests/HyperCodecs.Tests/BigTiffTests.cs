@@ -34,7 +34,7 @@ public sealed class BigTiffTests
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllLinesAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(source, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expected[0]);
 
@@ -44,6 +44,20 @@ public sealed class BigTiffTests
         output.AsSpan().Clear();
         await Assert.That(await TiffStreams.DecodeAsync(stream, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expected[0]);
+    }
+
+    /// <summary>Rejects a destination that overlaps the encoded TIFF.</summary>
+    /// <param name="cancellationToken">Cancels reads and decoding.</param>
+    /// <returns>The asynchronous test.</returns>
+    [Test]
+    public async Task Decode_DestinationOverlapsSource_Throws(CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, FixtureDirectory, StrippedImage);
+        var fixture = await File.ReadAllBytesAsync(path, cancellationToken);
+        var size = ImageDecoders.GetSize(fixture, cancellationToken);
+        var shared = new byte[size.RedGreenBlueAlphaByteCount + fixture.Length];
+        fixture.CopyTo(shared, 0);
+        await Assert.That(() => TiffImages.Decode(shared, 0, shared.AsSpan(0, size.RedGreenBlueAlphaByteCount), cancellationToken)).Throws<ArgumentException>();
     }
 
     /// <summary>Follows the 64-bit directory link to a second page with a different size.</summary>
@@ -60,12 +74,12 @@ public sealed class BigTiffTests
         await Assert.That(TiffImages.GetPageCount(source, cancellationToken)).IsEqualTo(PageCount);
         await Assert.That(() => TiffImages.GetSize(source, PageCount, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         var size = TiffImages.GetSize(source, LaterPage, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(TiffImages.Decode(source, LaterPage, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expected[LaterPage]);
     }
 
-    /// <summary>Checks packed opaque RGB from both endian formats and a later directory.</summary>
+    /// <summary>Checks packed opaque red-green-blue from both endian formats and a later directory.</summary>
     /// <param name="fileName">The libtiff fixture.</param>
     /// <param name="page">The zero-based page number.</param>
     /// <param name="cancellationToken">Cancels reads and decoding.</param>
@@ -73,20 +87,20 @@ public sealed class BigTiffTests
     [Test]
     [Arguments(StrippedImage, 0)]
     [Arguments(TiledImage, 1)]
-    public async Task OpenRaster_LibTiffRgbPages_MatchReference(string fileName, int page, CancellationToken cancellationToken)
+    public async Task OpenRaster_LibTiffRedGreenBluePages_MatchReference(string fileName, int page, CancellationToken cancellationToken)
     {
         var path = Path.Combine(AppContext.BaseDirectory, FixtureDirectory, fileName);
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllLinesAsync($"{path}.sha256", cancellationToken);
         var raster = TiffImages.OpenRaster(source, page, cancellationToken);
         var format = raster.Format;
-        var rgb = new byte[raster.ByteCount];
-        var rgba = new byte[raster.Size.RgbaByteCount];
-        raster.Decode(rgb, cancellationToken);
-        TiffRgb8.Expand(rgb, rgba);
+        var redGreenBlue = new byte[raster.ByteCount];
+        var redGreenBlueAlpha = new byte[raster.Size.RedGreenBlueAlphaByteCount];
+        raster.Decode(redGreenBlue, cancellationToken);
+        TiffRedGreenBlue8.Expand(redGreenBlue, redGreenBlueAlpha);
 
-        await Assert.That(format).IsEqualTo(TiffRasterFormat.Rgb24);
-        await Assert.That(Convert.ToHexString(SHA256.HashData(rgba))).IsEqualTo(expected[page]);
+        await Assert.That(format).IsEqualTo(TiffRasterFormat.RedGreenBlue24);
+        await Assert.That(Convert.ToHexString(SHA256.HashData(redGreenBlueAlpha))).IsEqualTo(expected[page]);
     }
 
     /// <summary>Rejects nonstandard offset sizes and reserved values in the BigTIFF header.</summary>
@@ -112,21 +126,21 @@ public sealed class BigTiffTests
     {
         var size = new ImageSize(1, 1);
         await using var source = new SparseBigTiffStream();
-        var rgba = new byte[size.RgbaByteCount];
-        await Assert.That(await TiffStreams.DecodeAsync(source, rgba, cancellationToken)).IsEqualTo(size);
-        await Assert.That(Convert.ToHexString(rgba)).IsEqualTo("298CD3FF");
+        var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
+        await Assert.That(await TiffStreams.DecodeAsync(source, redGreenBlueAlpha, cancellationToken)).IsEqualTo(size);
+        await Assert.That(Convert.ToHexString(redGreenBlueAlpha)).IsEqualTo("298CD3FF");
     }
 
-    /// <summary>Reads padded YCbCr samples and inline sample widths beyond the classic offset limit.</summary>
+    /// <summary>Reads padded luma-chroma samples and inline sample widths beyond the classic offset limit.</summary>
     /// <param name="cancellationToken">Cancels the seekable read.</param>
     /// <returns>The sparse page's pixel check.</returns>
     [Test]
-    public async Task DecodeAsync_SparseYCbCrUsesDefaultSubsampling(CancellationToken cancellationToken)
+    public async Task DecodeAsync_SparseLumaChromaUsesDefaultSubsampling(CancellationToken cancellationToken)
     {
         await using var source = new SparseBigTiffStream(subsampled: true);
-        var rgba = new byte[ImageSize.PixelBytes];
-        await Assert.That(await TiffStreams.DecodeAsync(source, rgba, cancellationToken)).IsEqualTo(new(1, 1));
-        await Assert.That(Convert.ToHexString(rgba)).IsEqualTo("646464FF");
+        var redGreenBlueAlpha = new byte[ImageSize.PixelBytes];
+        await Assert.That(await TiffStreams.DecodeAsync(source, redGreenBlueAlpha, cancellationToken)).IsEqualTo(new(1, 1));
+        await Assert.That(Convert.ToHexString(redGreenBlueAlpha)).IsEqualTo("646464FF");
     }
 
     /// <summary>Checks that truncated or mutated BigTIFF tables stay within the supplied input.</summary>

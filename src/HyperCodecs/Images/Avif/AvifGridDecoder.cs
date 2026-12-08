@@ -30,7 +30,7 @@ internal static class AvifGridDecoder
             throw new InvalidDataException("The AVIF grid descriptor and primary item dimensions differ.");
         }
 
-        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, size.RgbaByteCount, nameof(destination));
+        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, size.RedGreenBlueAlphaByteCount, nameof(destination));
         AvifGridCell[]? rented = null;
         Span<AvifGridCell> cells = layout.Count <= StackCellCount
             ? stackalloc AvifGridCell[StackCellCount]
@@ -82,19 +82,19 @@ internal static class AvifGridDecoder
 
     /// <summary>Validates that every coded tile has the same untransformed dimensions.</summary>
     /// <param name="source">The encoded AVIF file.</param>
-    /// <param name="cells">The grid references sorted by item ID.</param>
+    /// <param name="cells">The grid references sorted by item identifier.</param>
     /// <param name="cancellationToken">Cancels tile validation.</param>
     /// <returns>The common tile dimensions.</returns>
     /// <exception cref="InvalidDataException">Tiles differ in size or are missing coded data.</exception>
     private static ImageSize ReadTileSize(ReadOnlySpan<byte> source, Span<AvifGridCell> cells, CancellationToken cancellationToken)
     {
         var tile = default(ImageSize);
-        uint previousId = 0;
+        uint previousIdentifier = 0;
         var location = default(AvifItemLocation);
         foreach (ref var cell in cells)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (cell.Id == previousId)
+            if (cell.Identifier == previousIdentifier)
             {
                 cell.Location = location;
                 continue;
@@ -107,13 +107,13 @@ internal static class AvifGridDecoder
 
             var spatial = cell.Spatial;
             var size = AvifProperties.ReadSelectedSize(source, in spatial, untransformedOnly: true);
-            if (previousId != 0 && size != tile)
+            if (previousIdentifier != 0 && size != tile)
             {
                 throw new InvalidDataException("The AVIF grid uses different tile dimensions.");
             }
 
             tile = size;
-            previousId = cell.Id;
+            previousIdentifier = cell.Identifier;
             location = cell.Location;
         }
 

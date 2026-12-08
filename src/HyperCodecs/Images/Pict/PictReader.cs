@@ -14,7 +14,7 @@ internal ref struct PictReader
     private const int ByteBits = 8;
 
     /// <summary>The region size when its bounds fully describe its coverage.</summary>
-    private const int ClipRectSize = 10;
+    private const int ClipRectangleSize = 10;
 
     /// <summary>The input for this record or picture.</summary>
     private readonly ReadOnlySpan<byte> _source;
@@ -80,10 +80,10 @@ internal ref struct PictReader
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ulong ReadPattern() => BinaryPrimitives.ReadUInt64BigEndian(Read(sizeof(ulong)));
 
-    /// <summary>Reads the next opcode at the alignment required by its version.</summary>
-    /// <param name="wordAligned">Whether the picture uses version 2 opcodes.</param>
-    /// <returns>The opcode value.</returns>
-    internal ushort ReadOpcode(bool wordAligned)
+    /// <summary>Reads the next operation code at the alignment required by its version.</summary>
+    /// <param name="wordAligned">Whether the picture uses version 2 operation codes.</param>
+    /// <returns>The operation code value.</returns>
+    internal ushort ReadOperationCode(bool wordAligned)
     {
         if (!wordAligned)
         {
@@ -97,7 +97,7 @@ internal ref struct PictReader
     /// <summary>Reads a rectangle with signed coordinates.</summary>
     /// <returns>The four QuickDraw edges.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal PictRect ReadRect() => new((short)ReadWord(), (short)ReadWord(), (short)ReadWord(), (short)ReadWord());
+    internal PictRectangle ReadRectangle() => new((short)ReadWord(), (short)ReadWord(), (short)ReadWord(), (short)ReadWord());
 
     /// <summary>Reads a point in QuickDraw's vertical, horizontal order.</summary>
     /// <returns>The signed coordinates.</returns>
@@ -108,18 +108,18 @@ internal ref struct PictReader
     /// <returns>The full rectangle covered by the region.</returns>
     /// <exception cref="InvalidDataException">The region length is invalid.</exception>
     /// <exception cref="NotSupportedException">The region contains nonrectangular runs.</exception>
-    internal PictRect ReadRectRegion()
+    internal PictRectangle ReadRectangleRegion()
     {
         var size = ReadWord();
-        if (size < ClipRectSize || (size & 1) != 0)
+        if (size < ClipRectangleSize || (size & 1) != 0)
         {
             throw new InvalidDataException("Invalid PICT region length.");
         }
 
-        var bounds = ReadRect();
-        if (size != ClipRectSize)
+        var bounds = ReadRectangle();
+        if (size != ClipRectangleSize)
         {
-            Skip(size - ClipRectSize);
+            Skip(size - ClipRectangleSize);
             throw new NotSupportedException("Nonrectangular PICT regions are not supported.");
         }
 
@@ -129,5 +129,5 @@ internal ref struct PictReader
     /// <summary>Reduces three QuickDraw color words to opaque RGB.</summary>
     /// <returns>The color as a packed RGBA word.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal uint ReadRgb() => PictColor.Pack((byte)(ReadWord() >> ByteBits), (byte)(ReadWord() >> ByteBits), (byte)(ReadWord() >> ByteBits));
+    internal uint ReadRedGreenBlue() => PictColor.Pack((byte)(ReadWord() >> ByteBits), (byte)(ReadWord() >> ByteBits), (byte)(ReadWord() >> ByteBits));
 }

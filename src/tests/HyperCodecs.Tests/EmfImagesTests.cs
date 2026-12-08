@@ -31,7 +31,7 @@ public sealed class EmfImagesTests
     {
         var source = EmfFixture.Create();
         var size = EmfImages.GetSize(source, cancellationToken);
-        var actual = new byte[size.RgbaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
         actual.AsSpan().Fill(byte.MaxValue);
         var decoded = EmfImages.Decode(source, actual, cancellationToken);
         await Assert.That(size).IsEqualTo(EmfFixture.Size);
@@ -47,16 +47,16 @@ public sealed class EmfImagesTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task Decode_EmbeddedDib_ProducesOpaqueTopDownRgba(bool topDown, CancellationToken cancellationToken)
+    public async Task Decode_EmbeddedDib_ProducesOpaqueTopDownRedGreenBlueAlpha(bool topDown, CancellationToken cancellationToken)
     {
-        const int DibWidth = 17;
-        const int DibHeight = 7;
-        var size = new ImageSize(DibWidth, DibHeight);
-        var source = EmfFixture.CreateDib(size, topDown);
-        var output = new byte[size.RgbaByteCount];
+        const int DeviceIndependentBitmapWidth = 17;
+        const int DeviceIndependentBitmapHeight = 7;
+        var size = new ImageSize(DeviceIndependentBitmapWidth, DeviceIndependentBitmapHeight);
+        var source = EmfFixture.CreateDeviceIndependentBitmap(size, topDown);
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = EmfImages.Decode(source, output, cancellationToken);
         await Assert.That(decoded).IsEqualTo(size);
-        var expected = ExpectedDib(size);
+        var expected = ExpectedDeviceIndependentBitmap(size);
         await Assert.That(output.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 
@@ -69,7 +69,7 @@ public sealed class EmfImagesTests
         const int RecordPrefixLength = 8;
         var source = EmfFixture.Create();
         BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(HeaderBytes + sizeof(uint)), RecordPrefixLength);
-        var destination = new byte[EmfFixture.Size.RgbaByteCount];
+        var destination = new byte[EmfFixture.Size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => EmfImages.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -81,7 +81,7 @@ public sealed class EmfImagesTests
     {
         var source = EmfFixture.Create();
         source[^1] = 1;
-        var destination = new byte[EmfFixture.Size.RgbaByteCount];
+        var destination = new byte[EmfFixture.Size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => EmfImages.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -91,11 +91,11 @@ public sealed class EmfImagesTests
     [Test]
     public async Task Decode_DibDataOutsideRecord_ThrowsInvalidDataException(CancellationToken cancellationToken)
     {
-        const int DibBitsOffset = 56;
+        const int DeviceIndependentBitmapBitsOffset = 56;
         var size = EmfFixture.Size;
-        var source = EmfFixture.CreateDib(size, topDown: false);
-        BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(HeaderBytes + DibBitsOffset), source.Length - HeaderBytes);
-        var destination = new byte[size.RgbaByteCount];
+        var source = EmfFixture.CreateDeviceIndependentBitmap(size, topDown: false);
+        BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(HeaderBytes + DeviceIndependentBitmapBitsOffset), source.Length - HeaderBytes);
+        var destination = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => EmfImages.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -105,7 +105,7 @@ public sealed class EmfImagesTests
     public async Task Decode_Cancelled_ThrowsOperationCanceledException()
     {
         var source = EmfFixture.Create();
-        var destination = new byte[EmfFixture.Size.RgbaByteCount];
+        var destination = new byte[EmfFixture.Size.RedGreenBlueAlphaByteCount];
         var cancelled = new CancellationToken(canceled: true);
         await Assert.That(() => EmfImages.Decode(source, destination, cancelled)).Throws<OperationCanceledException>();
     }
@@ -117,7 +117,7 @@ public sealed class EmfImagesTests
     public async Task Decode_TruncatedFile_ThrowsInvalidDataException(CancellationToken cancellationToken)
     {
         var source = EmfFixture.Create();
-        var destination = new byte[EmfFixture.Size.RgbaByteCount];
+        var destination = new byte[EmfFixture.Size.RedGreenBlueAlphaByteCount];
         for (var length = 0; length < source.Length; length++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -126,19 +126,19 @@ public sealed class EmfImagesTests
     }
 
     /// <summary>Checks that bounded single-bit mutations either replay or fail with the documented format exceptions.</summary>
-    /// <param name="dib">Whether to mutate a bitmap transfer instead of a vector drawing.</param>
+    /// <param name="deviceIndependentBitmap">Whether to mutate a bitmap transfer instead of a vector drawing.</param>
     /// <param name="cancellationToken">Cancels the mutation loop.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task Decode_MutatedRecords_RemainBounded(bool dib, CancellationToken cancellationToken)
+    public async Task Decode_MutatedRecords_RemainBounded(bool deviceIndependentBitmap, CancellationToken cancellationToken)
     {
         const int BitsPerByte = 8;
         var size = new ImageSize(0x11, 0x07);
-        var source = dib ? EmfFixture.CreateDib(size, topDown: false) : EmfFixture.Create();
+        var source = deviceIndependentBitmap ? EmfFixture.CreateDeviceIndependentBitmap(size, topDown: false) : EmfFixture.Create();
         var random = new SeededRandom(MutationSeed);
-        var guard = new byte[EmfFixture.Size.RgbaByteCount + sizeof(uint)];
+        var guard = new byte[EmfFixture.Size.RedGreenBlueAlphaByteCount + sizeof(uint)];
         ReadOnlySpan<byte> expectedGuard = [0xFF, 0xFF, 0xFF, 0xFF];
         var length = guard.Length - sizeof(uint);
         guard.AsSpan(length).Fill(byte.MaxValue);
@@ -165,7 +165,7 @@ public sealed class EmfImagesTests
         try
         {
             var size = EmfImages.GetSize(source, token);
-            if (size.RgbaByteCount <= maximumBytes)
+            if (size.RedGreenBlueAlphaByteCount <= maximumBytes)
             {
                 _ = EmfImages.Decode(source, destination, token);
             }
@@ -189,7 +189,7 @@ public sealed class EmfImagesTests
         ReadOnlySpan<byte> blue = [0x19, 0x42, 0xA7, 0xFF];
         ReadOnlySpan<byte> green = [0x51, 0xCC, 0x6C, 0xFF];
         ReadOnlySpan<byte> red = [0xD3, 0x41, 0x1D, 0xFF];
-        var expected = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         FillRectangle(expected, size.Width, new(0x14, 0x0A, 0x78, 0x50), blue);
         FillRectangle(expected, size.Width, new(0x20, 0x24, 0x58, 0x3B), green);
         FillRectangle(expected, size.Width, new(0, LineY, LineEnd, LineY + 1), black);
@@ -201,11 +201,11 @@ public sealed class EmfImagesTests
     /// <summary>Constructs canonical opaque RGBA without consulting the input stride or row order.</summary>
     /// <param name="size">The exact reference dimensions.</param>
     /// <returns>The expected packed pixels.</returns>
-    private static byte[] ExpectedDib(ImageSize size)
+    private static byte[] ExpectedDeviceIndependentBitmap(ImageSize size)
     {
         const int Blue = 2;
         const int Alpha = 3;
-        var expected = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         for (var y = 0; y < size.Height; y++)
         {
             for (var x = 0; x < size.Width; x++)
@@ -213,7 +213,7 @@ public sealed class EmfImagesTests
                 var offset = ((y * size.Width) + x) * PixelBytes;
                 expected[offset] = (byte)x;
                 expected[offset + 1] = (byte)y;
-                expected[offset + Blue] = EmfFixture.DibBlue;
+                expected[offset + Blue] = EmfFixture.DeviceIndependentBitmapBlue;
                 expected[offset + Alpha] = byte.MaxValue;
             }
         }

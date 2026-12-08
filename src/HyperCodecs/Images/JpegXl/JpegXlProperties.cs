@@ -13,18 +13,10 @@ internal static class JpegXlProperties
     /// <param name="previousChannels">The descriptors of the preceding channels.</param>
     /// <param name="samples">The values of the channels decoded so far.</param>
     /// <returns>The signed property value.</returns>
-    internal static int Read(JpegXlProperty property, in JpegXlSample sample, ReadOnlySpan<JpegXlChannel> previousChannels, ReadOnlySpan<int> samples) =>
-        (int)property <= (int)JpegXlProperty.PreviousGradientError
-            ? ReadPosition(property, in sample)
-            : ReadDifference(property, in sample, previousChannels, samples);
-
-    /// <summary>Reads one of the position or neighbouring value properties.</summary>
-    /// <param name="property">The coded property.</param>
-    /// <param name="sample">The current sample and neighbours.</param>
-    /// <returns>The signed property value.</returns>
-    private static int ReadPosition(JpegXlProperty property, in JpegXlSample sample) => property switch
+    internal static int Read(JpegXlProperty property, in JpegXlSample sample, ReadOnlySpan<JpegXlChannel> previousChannels, ReadOnlySpan<int> samples) => property switch
     {
         JpegXlProperty.Channel => sample.Channel,
+        JpegXlProperty.Stream => 0,
         JpegXlProperty.Row => sample.Y,
         JpegXlProperty.Column => sample.X,
         JpegXlProperty.TopMagnitude => Math.Abs(sample.Neighbours.Top),
@@ -32,17 +24,6 @@ internal static class JpegXlProperties
         JpegXlProperty.Top => sample.Neighbours.Top,
         JpegXlProperty.Left => sample.Neighbours.Left,
         JpegXlProperty.PreviousGradientError => sample.Neighbours.Left - sample.PreviousGradient,
-        _ => 0,
-    };
-
-    /// <summary>Reads one of the remaining spatial or cross-channel properties.</summary>
-    /// <param name="property">The coded property.</param>
-    /// <param name="sample">The current sample and neighbours.</param>
-    /// <param name="previousChannels">The descriptors of the preceding channels.</param>
-    /// <param name="samples">The values of the channels decoded so far.</param>
-    /// <returns>The signed property value.</returns>
-    private static int ReadDifference(JpegXlProperty property, in JpegXlSample sample, ReadOnlySpan<JpegXlChannel> previousChannels, ReadOnlySpan<int> samples) => property switch
-    {
         JpegXlProperty.Gradient => sample.Neighbours.Gradient,
         JpegXlProperty.LeftToDiagonal => sample.Neighbours.Left - sample.Neighbours.TopLeft,
         JpegXlProperty.DiagonalToTop => sample.Neighbours.TopLeft - sample.Neighbours.Top,

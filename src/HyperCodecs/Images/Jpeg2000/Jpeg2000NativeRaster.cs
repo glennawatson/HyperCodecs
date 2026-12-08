@@ -44,13 +44,13 @@ internal static class Jpeg2000NativeRaster
     /// <param name="token">Cancels reconstruction and conversion.</param>
     private static void DecodeNarrow(Jpeg2000FileMetadata metadata, Span<long> palette, Jpeg2000NativeRasterOutput output, CancellationToken token)
     {
-        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         var samples = ArrayPool<int>.Shared.Rent(layout.SampleCount);
         try
         {
             _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
-            Write(Jpeg2000SampleRows.Create(metadata, layout, planes, samples, palette, token), output, metadata.IsJpx, token);
+            Write(Jpeg2000SampleRows.Create(metadata, layout, planes, samples, palette, token), output, in metadata, token);
         }
         finally
         {
@@ -65,13 +65,13 @@ internal static class Jpeg2000NativeRaster
     /// <param name="token">Cancels reconstruction and conversion.</param>
     private static void DecodeWide(Jpeg2000FileMetadata metadata, Span<long> palette, Jpeg2000NativeRasterOutput output, CancellationToken token)
     {
-        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
-        var layout = Jpeg2000Decoder.GetWidePlanarInfo(metadata.Codestream, planes, token);
+        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        var layout = Jpeg2000Decoder.GetWidePlanarInformation(metadata.Codestream, planes, token);
         var samples = ArrayPool<long>.Shared.Rent(layout.SampleCount);
         try
         {
             _ = Jpeg2000Decoder.DecodeWidePlanar(metadata.Codestream, samples, token);
-            Write(Jpeg2000SampleRows.CreateWide(metadata, layout, planes, samples, palette, token), output, metadata.IsJpx, token);
+            Write(Jpeg2000SampleRows.CreateWide(metadata, layout, planes, samples, palette, token), output, in metadata, token);
         }
         finally
         {
@@ -82,17 +82,50 @@ internal static class Jpeg2000NativeRaster
     /// <summary>Resolves the colour presentation and writes the final RGBA bytes.</summary>
     /// <param name="samples">The component reader on the output grid.</param>
     /// <param name="output">The channel routing, profile and packed destination.</param>
+    /// <param name="metadata">The resolved file presentation and any native opacity key.</param>
+    /// <param name="token">Cancels colour conversion.</param>
+    private static void Write(Jpeg2000SampleRows samples, Jpeg2000NativeRasterOutput output, scoped in Jpeg2000FileMetadata metadata, CancellationToken token)
+    {
+        Span<Jpeg2000ComponentRegistration> registration = stackalloc Jpeg2000ComponentRegistration[Jpeg2000Header.MaximumNativeComponents];
+        var rows = samples.WithRegistration(0, registration, token);
+        WriteColors(rows, output, metadata.IsJpx, token);
+        if (metadata.ChromaKeyValues != 0)
+        {
+            WriteChromaKey(rows, in metadata, output.Destination, token);
+        }
+    }
+
+    /// <summary>Sets the packed alpha lane from matches in the original mapped channels.</summary>
+    /// <param name="rows">The native rows on the same grid as the rendered colours.</param>
+    /// <param name="metadata">The file containing the opacity key.</param>
+    /// <param name="destination">The straight RGBA output.</param>
+    /// <param name="token">Cancels applying the mask.</param>
+    private static void WriteChromaKey(scoped Jpeg2000SampleRows rows, scoped in Jpeg2000FileMetadata metadata, Span<byte> destination, CancellationToken token)
+    {
+        const int Alpha = ImageSize.PixelBytes - 1;
+        Span<long> storage = stackalloc long[byte.MaxValue];
+        var key = storage[..metadata.ChromaKeyValues];
+        metadata.CopyChromaKey(key, token);
+        var rowBytes = rows.Size.Width * ImageSize.PixelBytes;
+        for (var row = 0; row < rows.Size.Height; row++)
+        {
+            token.ThrowIfCancellationRequested();
+            Jpeg2000RowWriter.WriteKey(rows, row, key, destination.Slice(row * rowBytes, rowBytes)[Alpha..], ImageSize.PixelBytes, token);
+        }
+    }
+
+    /// <summary>Renders the selected colour space and any explicit opacity plane.</summary>
+    /// <param name="rows">The registered native rows.</param>
+    /// <param name="output">The selected transform and packed destination.</param>
     /// <param name="jpx">Whether ICC samples use the JPX device range.</param>
     /// <param name="token">Cancels colour conversion.</param>
-    private static void Write(Jpeg2000SampleRows samples, Jpeg2000NativeRasterOutput output, bool jpx, CancellationToken token)
+    private static void WriteColors(scoped Jpeg2000SampleRows rows, scoped Jpeg2000NativeRasterOutput output, bool jpx, CancellationToken token)
     {
-        Span<Jpeg2000ComponentRegistration> registration = stackalloc Jpeg2000ComponentRegistration[Jpeg2000Header.MaxNativeComponents];
-        var rows = samples.WithRegistration(0, registration, token);
         var channels = output.Channels;
         var destination = output.Destination;
         if (channels.ColorSpace is Jpeg2000ColorSpace.Sycc or Jpeg2000ColorSpace.ExtendedSycc)
         {
-            Jpeg2000YccRaster.Write(rows, channels, destination, token);
+            Jpeg2000LumaChromaRaster.Write(rows, channels, destination, token);
             return;
         }
 
@@ -114,9 +147,9 @@ internal static class Jpeg2000NativeRaster
             return;
         }
 
-        if (channels.ColorSpace is Jpeg2000ColorSpace.ExtendedSrgb or Jpeg2000ColorSpace.RommRgb)
+        if (channels.ColorSpace is Jpeg2000ColorSpace.ExtendedSrgb or Jpeg2000ColorSpace.RommRedGreenBlue)
         {
-            Jpeg2000ExtendedRgbRaster.Write(rows, channels, destination, token);
+            Jpeg2000ExtendedRedGreenBlueRaster.Write(rows, channels, destination, token);
             return;
         }
 
@@ -157,9 +190,16 @@ internal static class Jpeg2000NativeRaster
     /// <param name="token">Cancels sample conversion.</param>
     private static void WriteRow(Jpeg2000SampleRows rows, int y, Jp2Channels channels, Span<byte> destination, CancellationToken token)
     {
-        const int Blue = PackedRgbSamples.PixelBytes - 1;
+        const int Blue = PackedRedGreenBlueSamples.PixelBytes - 1;
+        var red = rows.GetChannel(channels.Red, y);
+        if (channels.Opacity == 0 && channels.Red == channels.Green && channels.Red == channels.Blue && red.IsRegistered)
+        {
+            Jpeg2000RowWriter.WriteRegisteredGrayRedGreenBlueAlpha(red, destination, token);
+            return;
+        }
+
         var opacity = channels.Opacity == 0 ? default : rows.GetChannel(channels.Opacity - 1, y);
-        WriteColour(rows.GetChannel(channels.Red, y), opacity, channels.Premultiplied, destination, token);
+        WriteColour(red, opacity, channels.Premultiplied, destination, token);
         WriteColour(rows.GetChannel(channels.Green, y), opacity, channels.Premultiplied, destination[1..], token);
         WriteColour(rows.GetChannel(channels.Blue, y), opacity, channels.Premultiplied, destination[Blue..], token);
         WriteOpacity(opacity, channels.Opacity != 0, destination, rows.Size.Width, token);

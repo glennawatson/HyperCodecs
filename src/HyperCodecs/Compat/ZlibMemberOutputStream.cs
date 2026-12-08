@@ -53,7 +53,24 @@ internal sealed class ZlibMemberOutputStream(IBufferWriter<byte> destination) : 
     public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
 
     /// <inheritdoc/>
-    public override void Write(ReadOnlySpan<byte> buffer) => destination.Write(buffer);
+    /// <exception cref="InvalidOperationException">The writer gives no room for the compressed output.</exception>
+    public override void Write(ReadOnlySpan<byte> buffer)
+    {
+        // Copied here rather than through BuffersExtensions.Write so a full writer fails as it does on .NET 11.
+        while (!buffer.IsEmpty)
+        {
+            var span = destination.GetSpan(1);
+            if (span.IsEmpty)
+            {
+                throw new InvalidOperationException("The output writer has no room for the compressed data.");
+            }
+
+            var count = Math.Min(span.Length, buffer.Length);
+            buffer[..count].CopyTo(span);
+            destination.Advance(count);
+            buffer = buffer[count..];
+        }
+    }
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)

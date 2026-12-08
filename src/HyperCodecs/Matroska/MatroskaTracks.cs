@@ -35,7 +35,7 @@ internal static class MatroskaTracks
     private const int FlacMarkerAndHeader = 8;
 
     /// <summary>The bytes of a FLAC stream information block.</summary>
-    private const int FlacStreamInfo = 34;
+    private const int FlacStreamInformation = 34;
 
     /// <summary>Gets the name of the Opus codec.</summary>
     private static ReadOnlySpan<byte> OpusName => "A_OPUS"u8;
@@ -50,7 +50,7 @@ internal static class MatroskaTracks
         var position = tracks.Start;
         while (Ebml.Next(data, ref position, tracks.End, out var element))
         {
-            if (element.Id != MatroskaIds.TrackEntry)
+            if (element.Identifier != MatroskaIdentifiers.TrackEntry)
             {
                 continue;
             }
@@ -61,7 +61,7 @@ internal static class MatroskaTracks
                 continue;
             }
 
-            var identifier = Ebml.ReadIdentifier(data[fields.CodecId.Start..fields.CodecId.End]);
+            var identifier = Ebml.ReadIdentifier(data[fields.CodecIdentifier.Start..fields.CodecIdentifier.End]);
             var track = Describe(fields, result.Count, identifier);
             result.Add(new(fields.Number, track, fields.DefaultDuration / NanosecondsPerSecond, fields.CodecDelay / NanosecondsPerSecond));
         }
@@ -107,6 +107,7 @@ internal static class MatroskaTracks
             _ when identifier.SequenceEqual("V_MJPEG"u8) => MediaCodec.MotionJpeg,
             _ when identifier.SequenceEqual("V_MPEG1"u8) => MediaCodec.Mpeg1Video,
             _ when identifier.SequenceEqual("V_MPEG2"u8) => MediaCodec.Mpeg2Video,
+            _ when identifier.SequenceEqual("V_MPEG4/ISO/SP"u8) || identifier.SequenceEqual("V_MPEG4/ISO/ASP"u8) || identifier.SequenceEqual("V_MPEG4/ISO/AP"u8) => MediaCodec.Mpeg4Visual,
             _ when !configured => MediaCodec.Unknown,
             _ when identifier.SequenceEqual("V_MPEG4/ISO/AVC"u8) => MediaCodec.H264,
             _ when identifier.SequenceEqual("V_MPEGH/ISO/HEVC"u8) => MediaCodec.H265,
@@ -124,21 +125,22 @@ internal static class MatroskaTracks
             _ when name.SequenceEqual(OpusName) && data.Length > OpusName.Length => new(MediaCodec.Opus, data.ToArray()),
             _ when name.SequenceEqual("A_VORBIS"u8) => BuildVorbis(data),
             _ when name.SequenceEqual("A_AAC"u8) && !data.IsEmpty => new(MediaCodec.Aac, PrefixSkip(data)),
-            _ when name.SequenceEqual("A_FLAC"u8) && data.Length >= FlacMarkerAndHeader + FlacStreamInfo =>
-                new(MediaCodec.Flac, data.Slice(FlacMarkerAndHeader, FlacStreamInfo).ToArray()),
+            _ when name.SequenceEqual("A_FLAC"u8) && data.Length >= FlacMarkerAndHeader + FlacStreamInformation =>
+                new(MediaCodec.Flac, data.Slice(FlacMarkerAndHeader, FlacStreamInformation).ToArray()),
             _ when name.SequenceEqual("A_MPEG/L3"u8) => new(MediaCodec.Mp3, default),
+            _ when name.SequenceEqual("A_MPEG/L2"u8) || name.SequenceEqual("A_MPEG/L1"u8) => new(MediaCodec.Mp2, default),
             _ when name.SequenceEqual("A_PCM/INT/LIT"u8) => new(MediaCodec.Pcm, default),
             _ when name.SequenceEqual("A_PCM/FLOAT/IEEE"u8) => new(MediaCodec.PcmFloat, default),
             _ => new(MediaCodec.Unknown, default),
         };
 
     /// <summary>Puts the zero count of samples to skip in front of an audio specific config.</summary>
-    /// <param name="config">The audio specific config.</param>
+    /// <param name="configuration">The audio specific config.</param>
     /// <returns>The configuration the AAC decoder takes.</returns>
-    private static byte[] PrefixSkip(ReadOnlySpan<byte> config)
+    private static byte[] PrefixSkip(ReadOnlySpan<byte> configuration)
     {
-        var result = new byte[sizeof(int) + config.Length];
-        config.CopyTo(result.AsSpan(sizeof(int)));
+        var result = new byte[sizeof(int) + configuration.Length];
+        configuration.CopyTo(result.AsSpan(sizeof(int)));
         return result;
     }
 

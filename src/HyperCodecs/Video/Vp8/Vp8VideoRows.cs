@@ -24,7 +24,7 @@ internal static class Vp8VideoRows
     /// <param name="work">The borrowed reconstruction state for the frame.</param>
     /// <param name="cancellationToken">Cancels processing between macroblock rows.</param>
     internal static void Decode(
-        scoped ref Vp8Bool control,
+        scoped ref Vp8Boolean control,
         scoped ref Vp8TokenPartitions partitions,
         scoped Vp8VideoFrameWork work,
         CancellationToken cancellationToken)
@@ -47,8 +47,8 @@ internal static class Vp8VideoRows
     /// <param name="y">The vertical sample position.</param>
     /// <param name="first">The raster index of the first macroblock of the row.</param>
     private static void DecodeRow(
-        scoped ref Vp8Bool control,
-        scoped ref Vp8Bool tokens,
+        scoped ref Vp8Boolean control,
+        scoped ref Vp8Boolean tokens,
         scoped Vp8VideoFrameWork work,
         int y,
         int first)

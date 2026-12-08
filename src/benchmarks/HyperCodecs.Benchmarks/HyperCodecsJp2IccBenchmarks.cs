@@ -34,8 +34,8 @@ public class HyperCodecsJp2IccBenchmarks
     public void Setup()
     {
         var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
-        _ordinary = File.ReadAllBytes(Path.Combine(fixtures, Gray ? Jp2IccInput.Gray : Jp2IccInput.Rgb));
-        var profile = File.ReadAllBytes(Path.Combine(fixtures, Gray ? Jp2IccInput.GrayProfile : Jp2IccInput.RgbProfile));
+        _ordinary = File.ReadAllBytes(Path.Combine(fixtures, Gray ? Jp2IccInput.Gray : Jp2IccInput.RedGreenBlue));
+        var profile = File.ReadAllBytes(Path.Combine(fixtures, Gray ? Jp2IccInput.GrayProfile : Jp2IccInput.RedGreenBlueProfile));
         if (Gray)
         {
             Jp2IccInput.UseLinearGray(profile);
@@ -47,7 +47,7 @@ public class HyperCodecsJp2IccBenchmarks
 
         _profiled = Jp2IccInput.Embed(_ordinary, profile, CancellationToken.None);
         var size = ImageDecoders.GetSize(_ordinary, CancellationToken.None);
-        _pixels = new byte[size.RgbaByteCount];
+        _pixels = new byte[size.RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(_ordinary, _pixels, CancellationToken.None);
         _native = EncodeNative(size, profile);
     }
@@ -73,7 +73,7 @@ public class HyperCodecsJp2IccBenchmarks
     /// <returns>The complete 16-bit JP2 fixture.</returns>
     private byte[] EncodeNative(ImageSize size, byte[] profile)
     {
-        var components = Gray ? 1 : PackedRgbSamples.PixelBytes;
+        var components = Gray ? 1 : PackedRedGreenBlueSamples.PixelBytes;
         var packed = new byte[size.Width * size.Height * components * sizeof(ushort)];
         var output = 0;
         for (var pixel = 0; pixel < _pixels.Length; pixel += ImageSize.PixelBytes)

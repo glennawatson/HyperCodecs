@@ -205,8 +205,10 @@ internal readonly ref struct EmfSurface
     /// <returns>The packed opaque output pixel.</returns>
     private static uint OpaquePixel(uint color)
     {
-        var value = (color & EmfObject.White) | Opaque;
-        return BitConverter.IsLittleEndian ? value : BinaryPrimitives.ReverseEndianness(value);
+        // The red, green, blue, alpha bytes are stored in little-endian order and then read in native order.
+        Span<byte> bytes = stackalloc byte[sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, (color & EmfObject.White) | Opaque);
+        return MemoryMarshal.Read<uint>(bytes);
     }
 
     /// <summary>Rasterizes the polygon rows that overlap the clipping rectangle.</summary>
@@ -251,23 +253,23 @@ internal readonly ref struct EmfSurface
             return;
         }
 
-        var dx = end.X - start.X;
-        var dy = end.Y - start.Y;
-        var length = double.Hypot(dx, dy);
+        var deltaX = end.X - start.X;
+        var deltaY = end.Y - start.Y;
+        var length = double.Hypot(deltaX, deltaY);
         if (length is 0)
         {
             return;
         }
 
         var halfWidth = penWidth * PixelCenter;
-        var nx = -dy / length * halfWidth;
-        var ny = dx / length * halfWidth;
+        var normalX = -deltaY / length * halfWidth;
+        var normalY = deltaX / length * halfWidth;
         Span<EmfPoint> outline =
         [
-            new(start.X + nx, start.Y + ny),
-            new(end.X + nx, end.Y + ny),
-            new(end.X - nx, end.Y - ny),
-            new(start.X - nx, start.Y - ny),
+            new(start.X + normalX, start.Y + normalY),
+            new(end.X + normalX, end.Y + normalY),
+            new(end.X - normalX, end.Y - normalY),
+            new(start.X - normalX, start.Y - normalY),
         ];
         Fill(outline, clip, color, winding: false);
     }

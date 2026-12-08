@@ -39,18 +39,18 @@ internal static class CeltAntiCollapse
     {
         var edges = CeltTables.BandEdges;
         var channels = frame.Channels;
-        var lm = frame.FrameSize;
+        var frameSizeIndex = frame.FrameSize;
         for (var band = frame.Start; band < frame.End; band++)
         {
             var entries = edges[band + 1] - edges[band];
-            var depth = (1 + frame.Pulses[band]) / (entries << lm);
-            var thresh = NoiseHalf * float.Exp2(-DepthSlope * depth);
-            var scale = 1F / MathF.Sqrt(entries << lm);
+            var depth = (1 + frame.Pulses[band]) / (entries << frameSizeIndex);
+            var threshold = NoiseHalf * float.Exp2(-DepthSlope * depth);
+            var scale = 1F / MathF.Sqrt(entries << frameSizeIndex);
             for (var channel = 0; channel < channels; channel++)
             {
-                var level = Math.Min(thresh, GetNoiseLevel(frame, energy, band, channel)) * scale;
-                var at = (channel * size) + (edges[band] << lm);
-                seed = FillCollapsed(spectrum.Slice(at, entries << lm), masks[(band * channels) + channel], entries, level, seed);
+                var level = Math.Min(threshold, GetNoiseLevel(frame, energy, band, channel)) * scale;
+                var at = (channel * size) + (edges[band] << frameSizeIndex);
+                seed = FillCollapsed(spectrum.Slice(at, entries << frameSizeIndex), masks[(band * channels) + channel], entries, level, seed);
             }
         }
     }
@@ -88,17 +88,17 @@ internal static class CeltAntiCollapse
     {
         var blocks = band.Length / entries;
         var changed = false;
-        for (var k = 0; k < blocks; k++)
+        for (var blockIndex = 0; blockIndex < blocks; blockIndex++)
         {
-            if ((mask & (1 << k)) != 0)
+            if ((mask & (1 << blockIndex)) != 0)
             {
                 continue;
             }
 
-            for (var j = 0; j < entries; j++)
+            for (var entryIndex = 0; entryIndex < entries; entryIndex++)
             {
                 seed = CeltBandMath.NextRandom(seed);
-                band[(j * blocks) + k] = (seed & SignBit) != 0 ? level : -level;
+                band[(entryIndex * blocks) + blockIndex] = (seed & SignBit) != 0 ? level : -level;
             }
 
             changed = true;
@@ -106,7 +106,7 @@ internal static class CeltAntiCollapse
 
         if (changed)
         {
-            CeltPvq.Renormalise(band, 1F);
+            CeltPyramidVectorQuantiser.Renormalise(band, 1F);
         }
 
         return seed;

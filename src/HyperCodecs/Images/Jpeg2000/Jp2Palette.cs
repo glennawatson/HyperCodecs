@@ -86,7 +86,7 @@ internal readonly ref struct Jp2Palette
         var green = AddChannel(boxes, channels.Green, GreenBit, routes, entries, channels.Premultiplied, token);
         var blue = AddChannel(boxes, channels.Blue, BlueBit, routes, entries, channels.Premultiplied, token);
         var alpha = AddOpacity(boxes, channels, routes, entries, token);
-        return new(routes, entries, boxes.EntryCount, alpha, channels.Premultiplied, IsCanonicalRgb(red, green, blue, precisions));
+        return new(routes, entries, boxes.EntryCount, alpha, channels.Premultiplied, IsCanonicalRedGreenBlue(red, green, blue, precisions));
     }
 
     /// <summary>Requires exact byte samples where the packed raster will subsequently enter an ICC tone curve.</summary>
@@ -126,7 +126,7 @@ internal readonly ref struct Jp2Palette
     /// <param name="blue">The blue source.</param>
     /// <param name="precisions">The per-component sample ranges.</param>
     /// <returns>Whether the transform can reconstruct these channels directly.</returns>
-    private static bool IsCanonicalRgb(Jpeg2000ChannelMapping red, Jpeg2000ChannelMapping green, Jpeg2000ChannelMapping blue, ReadOnlySpan<Jpeg2000SamplePrecision> precisions) =>
+    private static bool IsCanonicalRedGreenBlue(Jpeg2000ChannelMapping red, Jpeg2000ChannelMapping green, Jpeg2000ChannelMapping blue, ReadOnlySpan<Jpeg2000SamplePrecision> precisions) =>
         red == new Jpeg2000ChannelMapping(0, -1) && green == new Jpeg2000ChannelMapping(1, -1)
         && blue == new Jpeg2000ChannelMapping(Jpeg2000Header.ColorComponents - 1, -1)
         && precisions[..Jpeg2000Header.ColorComponents].IndexOfAnyExcept(new Jpeg2000SamplePrecision(Jpeg2000SamplePrecision.ByteBits, false)) < 0;

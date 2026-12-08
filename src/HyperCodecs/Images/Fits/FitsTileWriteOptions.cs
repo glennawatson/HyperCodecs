@@ -6,7 +6,7 @@ namespace HyperCodecs.Images.Fits;
 
 /// <summary>The selected tiled image encoding and whether it starts a FITS file.</summary>
 /// <param name="Compression">The primary tile codec.</param>
-/// <param name="WithPrimary">Whether to start with an empty primary HDU.</param>
+/// <param name="WithPrimary">Whether to start with an empty primary header data unit.</param>
 /// <param name="HCompressScale">The absolute HCOMPRESS quantization step.</param>
 /// <param name="Quantization">The optional floating-point compression settings.</param>
 internal readonly record struct FitsTileWriteOptions(FitsTileCompression Compression, bool WithPrimary, int HCompressScale, FitsQuantizedEncodingOptions? Quantization);

@@ -112,11 +112,11 @@ internal static class AviHeaders
 
     /// <summary>Writes a RIFF chunk's FourCC and payload length.</summary>
     /// <param name="header">The output at the chunk boundary.</param>
-    /// <param name="id">The chunk's FourCC.</param>
+    /// <param name="identifier">The chunk's FourCC.</param>
     /// <param name="length">The payload size without the chunk header.</param>
-    internal static void WriteChunkHeader(Span<byte> header, ReadOnlySpan<byte> id, uint length)
+    internal static void WriteChunkHeader(Span<byte> header, ReadOnlySpan<byte> identifier, uint length)
     {
-        id.CopyTo(header);
+        identifier.CopyTo(header);
         BinaryPrimitives.WriteUInt32LittleEndian(header[sizeof(uint)..], length);
     }
 

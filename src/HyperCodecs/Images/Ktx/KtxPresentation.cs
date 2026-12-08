@@ -40,7 +40,7 @@ internal static class KtxPresentation
             Unpremultiply(row);
         }
 
-        if (transform.Swizzle != KtxTransform.Rgba)
+        if (transform.Swizzle != KtxTransform.RedGreenBlueAlpha)
         {
             Swizzle(row, transform.Swizzle);
         }
@@ -81,9 +81,9 @@ internal static class KtxPresentation
             }
             else if (alpha != byte.MaxValue)
             {
-                row[offset] = (byte)PackedRgbaSamples.Unpremultiply(row[offset], alpha);
-                row[offset + 1] = (byte)PackedRgbaSamples.Unpremultiply(row[offset + 1], alpha);
-                row[offset + Blue] = (byte)PackedRgbaSamples.Unpremultiply(row[offset + Blue], alpha);
+                row[offset] = (byte)PackedRedGreenBlueAlphaSamples.Unpremultiply(row[offset], alpha);
+                row[offset + 1] = (byte)PackedRedGreenBlueAlphaSamples.Unpremultiply(row[offset + 1], alpha);
+                row[offset + Blue] = (byte)PackedRedGreenBlueAlphaSamples.Unpremultiply(row[offset + Blue], alpha);
             }
         }
     }
@@ -135,13 +135,11 @@ internal static class KtxPresentation
         uint indices = 0;
         for (var shift = 0; shift < sizeof(uint) * BitsPerByte; shift += BitsPerByte)
         {
-            var code = (byte)(selectors >> shift) switch
+            var channel = "rgba01"u8.IndexOf((byte)(selectors >> shift));
+            var code = channel switch
             {
-                (byte)'r' => 0,
-                (byte)'g' => BitsPerByte,
-                (byte)'b' => Blue * BitsPerByte,
-                (byte)'a' => Alpha * BitsPerByte,
-                (byte)'0' => byte.MaxValue,
+                < ImageSize.PixelBytes => channel * BitsPerByte,
+                ImageSize.PixelBytes => byte.MaxValue,
                 _ => byte.MaxValue - 1,
             };
             indices |= (uint)code << shift;

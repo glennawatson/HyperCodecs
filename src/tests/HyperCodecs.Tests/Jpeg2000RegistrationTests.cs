@@ -32,7 +32,7 @@ public sealed class Jpeg2000RegistrationTests
         Span<Jpeg2000ComponentRegistration> workspace = [default, new(ushort.MaxValue, ushort.MaxValue)];
         var found = metadata.CopyComponentRegistrations(workspace, token) && workspace[0] == offset && workspace[^1].Horizontal == ushort.MaxValue;
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         Span<int> decoded = stackalloc int[Width * Height];
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, decoded, token);
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, decoded, [], token);
@@ -43,23 +43,128 @@ public sealed class Jpeg2000RegistrationTests
         await Assert.That(found && nativeMatches && row.SequenceEqual<byte>([0x11, 0x11, 0x22, 0x33, 0x44])).IsTrue();
     }
 
-    /// <summary>Checks registered extents, fractional translations, edge extension and exact ties.</summary>
+    /// <summary>Checks registered extents, fractional translations, edge extension and exact ties in native and packed output.</summary>
     /// <param name="token">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     public async Task WithRegistration_GeneratedLayerAndComponentPlacement_MatchesSampleCentreSearch(CancellationToken token)
     {
         const int Cases = 128;
-        const byte MaxTerm = 7;
+        const byte MaximumTerm = 7;
         var axes = Gen.Select(
-            Gen.Byte[1, MaxTerm],
-            Gen.Byte[1, MaxTerm],
-            Gen.Byte[0, MaxTerm],
+            Gen.Byte[1, MaximumTerm],
+            Gen.Byte[1, MaximumTerm],
+            Gen.Byte[0, MaximumTerm],
             Gen.UShort,
             static (grid, step, offset, phase) => new Axis(grid, step, (byte)(offset % grid), phase));
         Gen.Select(axes, axes, static (horizontal, vertical) => new Grid(horizontal, vertical))
             .Sample(grid => MatchesReference(grid, token), iter: Cases, threads: 1);
         await Assert.That(token.IsCancellationRequested).IsFalse();
+    }
+
+    /// <summary>Reads a scattered registration and size marker and renders the scaled image.</summary>
+    /// <param name="scattered">Whether the referenced registration and codestream cross media boxes.</param>
+    /// <param name="token">Cancels encoding and parsing.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Load_ReferencedLayerRegistration_UsesRenderedDimensions(bool scattered, CancellationToken token)
+    {
+        const int Width = 2;
+        const int NativeLength = Width * ImageSize.PixelBytes;
+        const byte Left = 17;
+        const byte Right = 65;
+        var raw = new ArrayBufferWriter<byte>();
+        Jpeg2000Encoder.EncodePackedCodestream([Left, Right], new(new(Width, 1), 1, Jpeg2000SamplePrecision.ByteBits), Jpeg2000EncodingOptions.Default, raw, token);
+        var source = JpxReferenceInput.WrapRegistered(raw.WrittenSpan, new(1, 1, Width, 1, 0, 0), scattered);
+        var image = ImageDecoders.Load(source, token);
+        var size = new ImageSize(Width + Width, 1);
+
+        await Assert.That(image.Size).IsEqualTo(size);
+        await Assert.That(image.Pixels.Span.SequenceEqual([
+            Left, Left, Left, byte.MaxValue, Left, Left, Left, byte.MaxValue,
+            Right, Right, Right, byte.MaxValue, Right, Right, Right, byte.MaxValue])).IsTrue();
+        await Assert.That(() => ImageDecoders.Decode(source, new byte[NativeLength], token)).Throws<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Decodes a JPX file whose component registrations are all the identity.</summary>
+    /// <param name="token">Cancels encoding and decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Load_IdentityComponentRegistrations_DecodesDirectly(CancellationToken token)
+    {
+        const byte Value = 0x42;
+        var options = Jpeg2000EncodingOptions.Default with { ComponentRegistrations = new Jpeg2000ComponentRegistration[] { default } };
+        var raw = new ArrayBufferWriter<byte>();
+        Jpeg2000Encoder.EncodePackedCodestream([Value], new(new(1, 1), 1, Jpeg2000SamplePrecision.ByteBits), options, raw, token);
+        var defaults = new ArrayBufferWriter<byte>();
+        Jp2OpacityInput.WriteBox(defaults, "colr"u8, [1, 0, 1, 0, 0, 0, (byte)Jpeg2000ColorSpace.Grayscale]);
+
+        var image = ImageDecoders.Load(JpxMetadataInput.Wrap(raw.WrittenSpan, defaults.WrittenSpan, [], []), token);
+
+        await Assert.That(image.Pixels.Span.SequenceEqual([Value, Value, Value, byte.MaxValue])).IsTrue();
+    }
+
+    /// <summary>Rejects a registration box whose grid is empty.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Read_EmptyGrid_RejectsData() =>
+        await Assert.That(static () => Jpeg2000LayerRegistrationBox.Read(new byte[Jpeg2000LayerRegistrationBox.PayloadBytes])).Throws<InvalidDataException>();
+
+    /// <summary>Rejects a referenced registration whose fragments do not total the fixed payload size.</summary>
+    /// <param name="length">The referenced payload length.</param>
+    /// <param name="message">Text the error message contains.</param>
+    /// <param name="token">Cancels encoding and parsing.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(1, "single available codestream")]
+    [Arguments(Jpeg2000LayerRegistrationBox.PayloadBytes + 1, "invalid length")]
+    public async Task Load_ReferencedRegistrationWrongLength_RejectsData(int length, string message, CancellationToken token)
+    {
+        var raw = new ArrayBufferWriter<byte>();
+        Jpeg2000Encoder.EncodePackedCodestream([1], new(new(1, 1), 1, Jpeg2000SamplePrecision.ByteBits), Jpeg2000EncodingOptions.Default, raw, token);
+        var source = JpxReferenceInput.WrapRegistrationPayload(raw.WrittenSpan, new byte[length], true);
+
+        await Assert.That(() => ImageDecoders.Load(source, token)).Throws<InvalidDataException>().WithMessageContaining(message);
+    }
+
+    /// <summary>Applies one layer transform to 16-bit colour and its native chroma key.</summary>
+    /// <param name="token">Cancels encoding and rendering.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Load_RegisteredChromaKey_MovesOpacityWithColor(CancellationToken token)
+    {
+        const int NativeWidth = 2;
+        const int RegisteredWidth = 5;
+        const byte Scale = 4;
+        const byte Gray = 128;
+        var registration = new Jpeg2000LayerRegistration(NativeWidth, 1, Scale, 1, 1, 0);
+        var file = new Jpeg2000FileOptions(Jpeg2000ColorSpace.Grayscale, default, default) { LayerRegistration = registration, ChromaKey = new[] { 0L } };
+        var encoded = new ArrayBufferWriter<byte>();
+        var layout = new Jpeg2000PackedLayout(new(NativeWidth, 1), 1, Jpeg2000SamplePrecision.WordBits);
+        Jpeg2000Encoder.EncodePackedJpx([0, 0, Gray, 0], layout, Jpeg2000EncodingOptions.Default, file, encoded, token);
+
+        var image = ImageDecoders.Load(encoded.WrittenMemory, token);
+        await Assert.That(image.Size).IsEqualTo(new(RegisteredWidth, 1));
+        await Assert.That(image.Pixels.Span.SequenceEqual<byte>([
+            0, 0, 0, 0, 0, 0, 0, 0,
+            Gray, Gray, Gray, byte.MaxValue, Gray, Gray, Gray, byte.MaxValue, Gray, Gray, Gray, byte.MaxValue])).IsTrue();
+    }
+
+    /// <summary>Rejects an ambiguous layer size before allocating or decoding a raster.</summary>
+    /// <param name="token">Cancels encoding and reading.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task GetSize_DuplicateLayerRegistration_RejectsData(CancellationToken token)
+    {
+        var raw = JpxMetadataInput.Codestream([new(Jpeg2000SamplePrecision.ByteBits, false)], token);
+        var layer = new ArrayBufferWriter<byte>();
+        ReadOnlySpan<byte> registration = [0, 1, 0, 1, 0, 0, 1, 1, 0, 0];
+        Jp2OpacityInput.WriteBox(layer, "creg"u8, registration);
+        Jp2OpacityInput.WriteBox(layer, "creg"u8, registration);
+        var encoded = JpxMetadataInput.Wrap(raw, [], [], layer.WrittenSpan);
+        await Assert.That(() => ImageDecoders.GetSize(encoded, token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Compares regular registered rows including full SIMD blocks, a scalar tail and an untouched output guard.</summary>
@@ -84,7 +189,7 @@ public sealed class Jpeg2000RegistrationTests
         var source = EncodeGray(new(Width, 1), samples, [doubleWidth ? default : new(ThreeQuarters, 0)], layer, token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(source, token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
         Span<Jpeg2000ComponentRegistration> offsets = stackalloc Jpeg2000ComponentRegistration[1];
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, samples, [], token).WithRegistration(0, offsets, token);
@@ -99,6 +204,58 @@ public sealed class Jpeg2000RegistrationTests
         }
 
         await Assert.That(matches).IsTrue();
+    }
+
+    /// <summary>Writes a registered gray channel at the four-byte stride used inside a packed pixel.</summary>
+    /// <param name="token">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task WriteSingle_RegisteredChannelAtPixelStride_WritesEveryNativeCodeInOrder(CancellationToken token)
+    {
+        const int Width = 8;
+        Span<int> samples = stackalloc int[Width];
+        for (var x = 0; x < samples.Length; x++)
+        {
+            samples[x] = x + 1;
+        }
+
+        var source = EncodeGray(new(Width, 1), samples, [new(ThreeQuarters, 0)], null, token);
+        var metadata = Jpeg2000Decoder.GetFileMetadata(source, token);
+        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
+        _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
+        Span<Jpeg2000ComponentRegistration> offsets = stackalloc Jpeg2000ComponentRegistration[1];
+        var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, samples, [], token).WithRegistration(0, offsets, token);
+        Span<byte> pixels = stackalloc byte[Width * ImageSize.PixelBytes];
+        Jpeg2000RowWriter.WriteSingle(rows.GetChannel(0, 0), pixels, ImageSize.PixelBytes, token);
+        var matches = true;
+        for (var x = 0; x < Width; x++)
+        {
+            matches &= pixels[x * ImageSize.PixelBytes] == Math.Max(1, x);
+        }
+
+        await Assert.That(matches).IsTrue();
+    }
+
+    /// <summary>Rejects pair alignment for an unregistered component sampled every third column.</summary>
+    /// <param name="token">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task IsAlignedPair_ThirdColumnSampling_IsFalse(CancellationToken token)
+    {
+        const int Width = 2;
+        const int Sampling = 3;
+        var size = new ImageSize(Width, 1);
+        Span<Jpeg2000ComponentPlane> encoded = [new(new(1, 1), 0, 0, 0, Sampling, 1, new(Jpeg2000SamplePrecision.ByteBits, false))];
+        var output = new ArrayBufferWriter<byte>();
+        Jpeg2000Encoder.EncodePlanarCodestream([0x40], size, encoded, Jpeg2000EncodingOptions.Default, output, token);
+        var metadata = Jpeg2000Decoder.GetFileMetadata(output.WrittenSpan.ToArray(), token);
+        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
+        Span<int> samples = stackalloc int[1];
+        _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
+        var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, samples, [], token);
+        await Assert.That(rows.GetChannel(0, 0).IsAlignedPair(Width)).IsFalse();
     }
 
     /// <summary>Checks that missing and zero registration retain the same samples and output dimensions.</summary>
@@ -117,7 +274,7 @@ public sealed class Jpeg2000RegistrationTests
         Span<Jpeg2000ComponentRegistration> workspace = [new(ThreeQuarters, ThreeQuarters), new(1, 1)];
         var copied = metadata.CopyComponentRegistrations(workspace, token) == includeMarker && workspace[0] == default && workspace[1] == new Jpeg2000ComponentRegistration(1, 1);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         Span<int> samples = stackalloc int[Width];
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, samples, [], token).WithRegistration(0, workspace, token);
@@ -139,7 +296,7 @@ public sealed class Jpeg2000RegistrationTests
         var source = EncodeGray(size, [0, 0x20, 0x40, 0x60, 0, 0x20, 0x40, 0x60], [new(ThreeQuarters, 0)], null, 1, token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(source, token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, 1, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, 1, token);
         Span<int> samples = stackalloc int[ReducedWidth];
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, 1, token);
         Span<Jpeg2000ComponentRegistration> offsets = stackalloc Jpeg2000ComponentRegistration[1];
@@ -244,10 +401,34 @@ public sealed class Jpeg2000RegistrationTests
         var options = Jpeg2000EncodingOptions.Default with { ComponentRegistrations = new Jpeg2000ComponentRegistration[] { new(ThreeQuarters, 0), default, default } };
         var declaration = new Jpeg2000FileOptions(Jpeg2000ColorSpace.Sycc, Jpeg2000AlphaAssociation.None, default);
         Jpeg2000Encoder.EncodePackedJp2(packed, new(size, Jpeg2000Header.ColorComponents, Jpeg2000SamplePrecision.ByteBits), options, declaration, file, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var actual = ImageDecoders.Decode(file.WrittenMemory, output, token);
         ReadOnlySpan<byte> expected = [0x11, 0x11, 0x11, byte.MaxValue, 0x11, 0x11, 0x11, byte.MaxValue, 0x22, 0x22, 0x22, byte.MaxValue];
         await Assert.That(actual == size && output.AsSpan().SequenceEqual(expected)).IsTrue();
+    }
+
+    /// <summary>Places one registered colour channel of an sRGB JP2 independently of the others.</summary>
+    /// <param name="token">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Decode_RegisteredRedGreenBlueJp2_KeepsUnregisteredChannels(CancellationToken token)
+    {
+        const int Width = 3;
+        const byte Green = 0x44;
+        const byte Blue = 0x55;
+        var size = new ImageSize(Width, 1);
+        byte[] packed = [0x11, Green, Blue, 0x22, Green, Blue, 0x33, Green, Blue];
+        var file = new ArrayBufferWriter<byte>();
+        var options = Jpeg2000EncodingOptions.Default with { ComponentRegistrations = new Jpeg2000ComponentRegistration[] { new(ThreeQuarters, 0), default, default } };
+        var declaration = new Jpeg2000FileOptions(Jpeg2000ColorSpace.Srgb, Jpeg2000AlphaAssociation.None, default);
+        Jpeg2000Encoder.EncodePackedJp2(packed, new(size, Jpeg2000Header.ColorComponents, Jpeg2000SamplePrecision.ByteBits), options, declaration, file, token);
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
+
+        var actual = ImageDecoders.Decode(file.WrittenMemory, output, token);
+
+        await Assert.That(actual).IsEqualTo(size);
+        await Assert.That(output[1]).IsEqualTo(Green);
+        await Assert.That(output[ImageSize.PixelBytes + 1]).IsEqualTo(Green);
     }
 
     /// <summary>Writes the exact native image with optional CRG and CREG markers.</summary>
@@ -299,13 +480,55 @@ public sealed class Jpeg2000RegistrationTests
         var source = EncodeGray(new(Width, Height), [0, 1, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B], [new(horizontal.Component, vertical.Component)], registration, token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(source, token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         Span<int> samples = stackalloc int[Width * Height];
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
         Span<Jpeg2000ComponentRegistration> offsets = stackalloc Jpeg2000ComponentRegistration[1];
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, samples, [], token).WithRegistration(0, offsets, token);
         var expected = new ImageSize(horizontal.Extent(Width), vertical.Extent(Height));
-        return metadata.Registration == registration && rows.Size == expected && RowsMatch(rows, grid, Width, Height, token);
+        return metadata.Registration == registration && rows.Size == expected && RowsMatch(rows, grid, Width, Height, token)
+            && PackedMatches(source, expected, new(Width, Height), grid, token);
+    }
+
+    /// <summary>Checks the public dimensions, nearest-sample RGBA bytes, and unused tail.</summary>
+    /// <param name="source">The generated JPX file.</param>
+    /// <param name="expected">The outward-rounded layer dimensions.</param>
+    /// <param name="native">The unregistered source dimensions.</param>
+    /// <param name="grid">The independent axis model.</param>
+    /// <param name="token">Cancels rendering.</param>
+    /// <returns>Whether the registered packed image matches the reference.</returns>
+    private static bool PackedMatches(byte[] source, ImageSize expected, ImageSize native, Grid grid, CancellationToken token)
+    {
+        const byte Guard = 0xA5;
+        var pixels = new byte[expected.RedGreenBlueAlphaByteCount + 1];
+        pixels[^1] = Guard;
+        return ImageDecoders.GetSize(source, token) == expected && ImageDecoders.Decode(source, pixels, token) == expected
+            && pixels[^1] == Guard && PackedPixelsMatch(pixels, expected, native, grid);
+    }
+
+    /// <summary>Compares each packed pixel against a brute-force search of the original sample centres.</summary>
+    /// <param name="pixels">The packed RGBA layer.</param>
+    /// <param name="size">The rendered layer dimensions.</param>
+    /// <param name="native">The unregistered image dimensions.</param>
+    /// <param name="grid">The independent axis model.</param>
+    /// <returns>Whether all rendered samples match.</returns>
+    private static bool PackedPixelsMatch(ReadOnlySpan<byte> pixels, ImageSize size, ImageSize native, Grid grid)
+    {
+        for (var y = 0; y < size.Height; y++)
+        {
+            var rowOffset = grid.Vertical.FindNearest(y, native.Height) * native.Width;
+            for (var x = 0; x < size.Width; x++)
+            {
+                var expected = (byte)(rowOffset + grid.Horizontal.FindNearest(x, native.Width));
+                var offset = ((y * size.Width) + x) * ImageSize.PixelBytes;
+                if (!pixels.Slice(offset, ImageSize.PixelBytes).SequenceEqual([expected, expected, expected, byte.MaxValue]))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Checks every destination column on each generated row.</summary>
@@ -351,7 +574,7 @@ public sealed class Jpeg2000RegistrationTests
     {
         var metadata = Jpeg2000Decoder.GetFileMetadata(source, token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, planes, 1, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, 1, token);
         var samples = new int[layout.SampleCount];
         Span<Jpeg2000ComponentRegistration> offsets = stackalloc Jpeg2000ComponentRegistration[1];
         _ = Jpeg2000SampleRows.Create(metadata, layout, planes, samples, [], token).WithRegistration(0, offsets, token);

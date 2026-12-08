@@ -17,7 +17,7 @@ internal readonly record struct Jp2Channels(int Components, byte Red, byte Green
     internal Jpeg2000ColorSpace ColorSpace { get; init; }
 
     /// <summary>Gets whether the colour components have the order required by Annex G.</summary>
-    internal bool IsRgbOrder => Red == 0 && Green == 1 && Blue == Jpeg2000Header.ColorComponents - 1;
+    internal bool IsRedGreenBlueOrder => Red == 0 && Green == 1 && Blue == Jpeg2000Header.ColorComponents - 1;
 
     /// <summary>Gets whether one component supplies all three output colours.</summary>
     internal bool IsGray => Red == Green && Green == Blue;
@@ -26,7 +26,7 @@ internal readonly record struct Jp2Channels(int Components, byte Red, byte Green
     internal bool IsDefault => Opacity == 0 && IsCanonicalOrder;
 
     /// <summary>Gets whether all components are the required colours in their usual order.</summary>
-    private bool IsCanonicalOrder => Components == 1 || (Components == Jpeg2000Header.ColorComponents && IsRgbOrder);
+    private bool IsCanonicalOrder => Components == 1 || (Components == Jpeg2000Header.ColorComponents && IsRedGreenBlueOrder);
 
     /// <summary>Creates the implicit channel order for opaque colour data.</summary>
     /// <param name="colors">The positive number of device colour channels.</param>

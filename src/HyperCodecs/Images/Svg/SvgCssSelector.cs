@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Svg;
 
-/// <summary>A type, ID and class selector with optional child or descendant relations.</summary>
+/// <summary>A type, identifier and class selector with optional child or descendant relations.</summary>
 /// <param name="Parts">The compounds in document order, from ancestors to the element.</param>
 /// <param name="Specificity">The specificity to use in the author cascade.</param>
 internal sealed record SvgCssSelector(SvgCssSelectorPart[] Parts, SvgCssSpecificity Specificity)

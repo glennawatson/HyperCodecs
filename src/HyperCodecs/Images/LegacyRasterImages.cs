@@ -209,7 +209,7 @@ internal static class LegacyRasterImages
 
         if (OpenExrHeader.Matches(bytes))
         {
-            return OpenExrImage.DecodeRgba8(source, destination, cancellationToken);
+            return OpenExrImage.DecodeRedGreenBlueAlpha8(source, destination, cancellationToken);
         }
 
         return JpegXrImage.Matches(bytes) ? JpegXrImage.Decode(bytes, destination, cancellationToken) : null;
@@ -309,7 +309,7 @@ internal static class LegacyRasterImages
 
         if (XbmImages.Matches(source, cancellationToken))
         {
-            return XbmImages.GetInfo(source, cancellationToken).Size;
+            return XbmImages.GetInformation(source, cancellationToken).Size;
         }
 
         if (XpmImage.Matches(source))
@@ -364,7 +364,7 @@ internal static class LegacyRasterImages
         if (WmfImage.IsMatch(bytes))
         {
             var size = WmfImage.ReadSize(bytes, cancellationToken);
-            WmfImage.RenderRgba32(bytes, size.Width, size.Height, destination, cancellationToken);
+            WmfImage.RenderRedGreenBlueAlpha32(bytes, size.Width, size.Height, destination, cancellationToken);
             return size;
         }
 

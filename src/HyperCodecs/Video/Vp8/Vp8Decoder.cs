@@ -84,11 +84,7 @@ internal sealed class Vp8Decoder : VideoDecoder
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (!disposing || _disposed)
-        {
-            return;
-        }
-
+        // The class has no finalizer, so this only runs from Dispose(). Releasing twice is harmless.
         _disposed = true;
         _picture.Release();
     }
@@ -121,7 +117,7 @@ internal sealed class Vp8Decoder : VideoDecoder
     /// <param name="cancellationToken">Cancels processing between macroblock rows.</param>
     private void Reconstruct(ReadOnlySpan<byte> data, in Vp8VideoTag tag, int slot, CancellationToken cancellationToken)
     {
-        var control = new Vp8Bool(data.Slice(tag.Prefix, tag.ControlBytes));
+        var control = new Vp8Boolean(data.Slice(tag.Prefix, tag.ControlBytes));
         Span<byte> frameProbabilities = stackalloc byte[Vp8VideoEntropy.Size];
         _picture.Probabilities.CopyTo(frameProbabilities);
         var entropy = new Vp8VideoEntropy(frameProbabilities);
@@ -152,9 +148,9 @@ internal sealed class Vp8Decoder : VideoDecoder
     {
         var frame = RentFrame(Width, Height, time);
         var planes = _picture.Planes(slot);
-        Crop(planes.Y, planes.LumaStride, frame.Y, Width);
-        Crop(planes.U, planes.ChromaStride, frame.U, frame.ChromaWidth);
-        Crop(planes.V, planes.ChromaStride, frame.V, frame.ChromaWidth);
+        Crop(planes.Luma, planes.LumaStride, frame.Y, Width);
+        Crop(planes.ChromaBlue, planes.ChromaStride, frame.U, frame.ChromaWidth);
+        Crop(planes.ChromaRed, planes.ChromaStride, frame.V, frame.ChromaWidth);
         output.Add(frame);
     }
 }

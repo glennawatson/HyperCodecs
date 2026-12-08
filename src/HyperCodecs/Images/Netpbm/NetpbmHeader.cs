@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace HyperCodecs.Images.Netpbm;
 
 /// <summary>Reads classic Portable Anymap and PAM headers.</summary>
@@ -9,6 +11,17 @@ internal static class NetpbmHeader
 {
     /// <summary>The length of the opening format identifier.</summary>
     private const int MagicLength = sizeof(ushort);
+
+    /// <summary>The raster storage of P1 through P6, in format order.</summary>
+    private static readonly NetpbmRasterKind[] ClassicKinds =
+    [
+        NetpbmRasterKind.PlainBitmap,
+        NetpbmRasterKind.PlainSamples,
+        NetpbmRasterKind.PlainSamples,
+        NetpbmRasterKind.PackedBitmap,
+        NetpbmRasterKind.RawSamples,
+        NetpbmRasterKind.RawSamples,
+    ];
 
     /// <summary>Checks the format identifier without parsing the header.</summary>
     /// <param name="source">The proposed Netpbm stream.</param>
@@ -52,20 +65,15 @@ internal static class NetpbmHeader
         }
 
         NetpbmTokens.SkipRasterSeparator(ref source);
-        var rgb = magic is (byte)'3' or (byte)'6';
-        var depth = rgb ? NetpbmLayout.RgbDepth : NetpbmLayout.GrayDepth;
-        var tuple = rgb ? NetpbmTuple.Rgb : NetpbmTuple.Gray;
+        var redGreenBlue = magic is (byte)'3' or (byte)'6';
+        var depth = redGreenBlue ? NetpbmLayout.RedGreenBlueDepth : NetpbmLayout.GrayDepth;
+        var tuple = redGreenBlue ? NetpbmTuple.RedGreenBlue : NetpbmTuple.Gray;
         return new(new(width, height), depth, maximum, ClassicKind(magic), tuple);
     }
 
     /// <summary>Distinguishes compact raw rasters from ASCII rasters.</summary>
     /// <param name="magic">The format number as ASCII.</param>
     /// <returns>The storage kind.</returns>
-    private static NetpbmRasterKind ClassicKind(byte magic) => magic switch
-    {
-        (byte)'1' => NetpbmRasterKind.PlainBitmap,
-        (byte)'4' => NetpbmRasterKind.PackedBitmap,
-        (byte)'5' or (byte)'6' => NetpbmRasterKind.RawSamples,
-        _ => NetpbmRasterKind.PlainSamples,
-    };
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static NetpbmRasterKind ClassicKind(byte magic) => ClassicKinds[magic - (byte)'1'];
 }

@@ -19,7 +19,7 @@ internal static class HuffmanSymbolAggregates
     /// <param name="contexts">The mutable refinement statistics, or empty to start with local zeroed statistics.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     internal static void Decode(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         in DictionaryHeader header,
         in HuffmanDictionaryTables tables,
         scoped ref DictionaryScratch<SymbolBitmap> symbols,
@@ -44,12 +44,12 @@ internal static class HuffmanSymbolAggregates
         var height = 0;
 
         // Section 6.5.8.2.3 sizes identifiers for the whole dictionary, not the current symbol list.
-        var idBits = BitOperations.Log2((uint)(header.Total - 1)) + 1;
+        var identifierBits = BitOperations.Log2((uint)(header.Total - 1)) + 1;
         while (symbols.Count < header.Total)
         {
             cancellationToken.ThrowIfCancellationRequested();
             height = TextArithmetic.ValidateCoordinate((long)height + tables.Height.ReadRequired(ref reader));
-            DecodeClass(ref reader, new(height, header.Total, idBits, refinement), tables, contexts, ref symbols, ref storage, cancellationToken);
+            DecodeClass(ref reader, new(height, header.Total, identifierBits, refinement), tables, contexts, ref symbols, ref storage, cancellationToken);
         }
     }
 
@@ -63,7 +63,7 @@ internal static class HuffmanSymbolAggregates
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <exception cref="InvalidDataException">The height class is empty, exceeds the symbol count or contains an empty aggregate.</exception>
     private static void DecodeClass(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         HeightClass settings,
         in HuffmanDictionaryTables tables,
         scoped Span<byte> contexts,
@@ -91,7 +91,7 @@ internal static class HuffmanSymbolAggregates
 
             var symbol = instances == 1
                 ? DecodeSingle(ref reader, size, settings, symbols.Values, contexts, cancellationToken)
-                : DecodeComposition(ref reader, TextSettings.ForAggregate(size, instances, settings.Refinement), settings.IdBits, symbols.Values, contexts, cancellationToken);
+                : DecodeComposition(ref reader, TextSettings.ForAggregate(size, instances, settings.Refinement), settings.IdentifierBits, symbols.Values, contexts, cancellationToken);
             storage.Own(symbol);
             symbols.Add(symbol);
         }
@@ -111,31 +111,31 @@ internal static class HuffmanSymbolAggregates
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The refined symbol and its rental.</returns>
     private static SymbolBitmap DecodeSingle(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         ImageSize size,
         HeightClass settings,
         scoped ReadOnlySpan<SymbolBitmap> symbols,
         scoped Span<byte> contexts,
         CancellationToken cancellationToken)
     {
-        var original = HuffmanTextRegions.ReadFixedSymbol(ref reader, symbols, settings.IdBits);
-        var x = StandardHuffmanTables.O.ReadRequired(ref reader);
-        var y = StandardHuffmanTables.O.ReadRequired(ref reader);
-        return HuffmanTextRegions.DecodeRefinement(ref reader, StandardHuffmanTables.A, original, new(size, original.Size, x, y), settings.Refinement, contexts, cancellationToken);
+        var original = HuffmanTextRegions.ReadFixedSymbol(ref reader, symbols, settings.IdentifierBits);
+        var x = StandardHuffmanTables.TableB15.ReadRequired(ref reader);
+        var y = StandardHuffmanTables.TableB15.ReadRequired(ref reader);
+        return HuffmanTextRegions.DecodeRefinement(ref reader, StandardHuffmanTables.TableB1, original, new(size, original.Size, x, y), settings.Refinement, contexts, cancellationToken);
     }
 
     /// <summary>Composes multiple symbol instances into one dictionary bitmap.</summary>
     /// <param name="reader">The Huffman stream at the first strip coordinate.</param>
     /// <param name="settings">The aggregate text layout.</param>
-    /// <param name="idBits">The dictionary-wide identifier width.</param>
+    /// <param name="identifierBits">The dictionary-wide identifier width.</param>
     /// <param name="symbols">The symbols available so far.</param>
     /// <param name="contexts">The shared refinement contexts.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The composed symbol and its rental.</returns>
     private static SymbolBitmap DecodeComposition(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         in TextSettings settings,
-        int idBits,
+        int identifierBits,
         scoped ReadOnlySpan<SymbolBitmap> symbols,
         scoped Span<byte> contexts,
         CancellationToken cancellationToken)
@@ -143,7 +143,7 @@ internal static class HuffmanSymbolAggregates
         var bitmap = SymbolBitmap.Rent(settings.Size);
         try
         {
-            HuffmanTextRegions.DecodeAggregate(ref reader, settings, symbols, idBits, bitmap.Pixels, contexts, cancellationToken);
+            HuffmanTextRegions.DecodeAggregate(ref reader, settings, symbols, identifierBits, bitmap.Pixels, contexts, cancellationToken);
             return bitmap;
         }
         catch
@@ -156,7 +156,7 @@ internal static class HuffmanSymbolAggregates
     /// <summary>The fields shared by all aggregate symbols in the current height class.</summary>
     /// <param name="Height">The symbol height in pixels.</param>
     /// <param name="Total">The final number of imported and new symbols.</param>
-    /// <param name="IdBits">The dictionary-wide identifier width.</param>
+    /// <param name="IdentifierBits">The dictionary-wide identifier width.</param>
     /// <param name="Refinement">The refinement template.</param>
-    private readonly record struct HeightClass(int Height, int Total, int IdBits, RefinementSettings Refinement);
+    private readonly record struct HeightClass(int Height, int Total, int IdentifierBits, RefinementSettings Refinement);
 }

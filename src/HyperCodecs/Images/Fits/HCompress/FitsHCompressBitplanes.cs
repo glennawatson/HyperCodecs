@@ -20,7 +20,7 @@ internal static class FitsHCompressBitplanes
     /// <param name="source">The bitstream after the tile header.</param>
     /// <param name="coefficients">The zeroed coefficient plane.</param>
     /// <param name="quadrants">The four coefficient rectangles.</param>
-    /// <param name="header">The bitplane counts and signed DC coefficient.</param>
+    /// <param name="header">The bitplane counts and signed average coefficient.</param>
     /// <param name="scratch">Temporary storage for the largest group grid.</param>
     /// <param name="token">Cancels coefficient decoding.</param>
     /// <exception cref="InvalidDataException">The magnitude or sign streams do not end as expected.</exception>
@@ -32,14 +32,14 @@ internal static class FitsHCompressBitplanes
         Span<byte> scratch,
         CancellationToken token)
     {
-        var reader = new MsbBitReader(source);
+        var reader = new MostSignificantBitReader(source);
         ReadQuadrant(ref reader, coefficients, quadrants[0], header.LowPlanes, scratch, token);
         ReadQuadrant(ref reader, coefficients, quadrants[1], header.EdgePlanes, scratch, token);
         ReadQuadrant(ref reader, coefficients, quadrants[Vertical], header.EdgePlanes, scratch, token);
         ReadQuadrant(ref reader, coefficients, quadrants[^1], header.DiagonalPlanes, scratch, token);
         if (reader.Read(FitsHCompressMasks.Bits) != 0 || reader.IsOverrun || coefficients[0] != 0)
         {
-            throw new InvalidDataException("The FITS HCOMPRESS magnitude terminator or DC position is invalid.");
+            throw new InvalidDataException("The FITS HCOMPRESS magnitude terminator or average position is invalid.");
         }
 
         reader.Align();
@@ -53,9 +53,9 @@ internal static class FitsHCompressBitplanes
     }
 
     /// <summary>Finds the three independent bitplane counts of the transformed magnitudes.</summary>
-    /// <param name="magnitudes">The coefficient magnitudes with the DC slot cleared.</param>
+    /// <param name="magnitudes">The coefficient magnitudes with the average slot cleared.</param>
     /// <param name="quadrants">The four coefficient rectangles.</param>
-    /// <param name="constantCoefficient">The separately stored DC value.</param>
+    /// <param name="constantCoefficient">The separately stored average value.</param>
     /// <param name="scale">The absolute coefficient quantization step.</param>
     /// <returns>The prefix describing this tile.</returns>
     internal static FitsHCompressHeader GetHeader(ReadOnlySpan<long> magnitudes, ReadOnlySpan<FitsHCompressQuadrant> quadrants, long constantCoefficient, int scale) =>
@@ -98,7 +98,7 @@ internal static class FitsHCompressBitplanes
         Span<byte> target,
         CancellationToken token)
     {
-        var writer = new MsbBitWriter(target);
+        var writer = new MostSignificantBitWriter(target);
         WriteQuadrant(ref writer, magnitudes, quadrants[0], header.LowPlanes, scratch, token);
         WriteQuadrant(ref writer, magnitudes, quadrants[1], header.EdgePlanes, scratch, token);
         WriteQuadrant(ref writer, magnitudes, quadrants[Vertical], header.EdgePlanes, scratch, token);
@@ -116,7 +116,7 @@ internal static class FitsHCompressBitplanes
     /// <param name="scratch">The temporary leaf grid.</param>
     /// <param name="token">Cancels reading.</param>
     private static void ReadQuadrant(
-        ref MsbBitReader reader,
+        ref MostSignificantBitReader reader,
         Span<long> coefficients,
         FitsHCompressQuadrant area,
         int planes,
@@ -144,9 +144,9 @@ internal static class FitsHCompressBitplanes
 
     /// <summary>Applies one sign bit for each nonzero magnitude.</summary>
     /// <param name="reader">The byte-aligned sign stream.</param>
-    /// <param name="coefficients">The magnitudes, excluding the DC slot.</param>
+    /// <param name="coefficients">The magnitudes, excluding the average slot.</param>
     /// <param name="token">Cancels the sign scan.</param>
-    private static void ReadSigns(ref MsbBitReader reader, Span<long> coefficients, CancellationToken token)
+    private static void ReadSigns(ref MostSignificantBitReader reader, Span<long> coefficients, CancellationToken token)
     {
         const int Chunk = 4096;
         while (!coefficients.IsEmpty)
@@ -201,7 +201,7 @@ internal static class FitsHCompressBitplanes
     /// <param name="scratch">Room to pack the leaves and their ancestors.</param>
     /// <param name="token">Cancels encoding.</param>
     private static void WriteQuadrant(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         scoped ReadOnlySpan<long> magnitudes,
         FitsHCompressQuadrant area,
         int planes,
@@ -224,14 +224,14 @@ internal static class FitsHCompressBitplanes
     }
 
     /// <summary>Writes one bit per nonzero coefficient in raster order.</summary>
-    /// <param name="coefficients">The signed transform values, excluding the DC slot.</param>
+    /// <param name="coefficients">The signed transform values, excluding the average slot.</param>
     /// <param name="target">The output starting on a byte boundary.</param>
     /// <param name="token">Cancels writing signs.</param>
     /// <returns>The number of sign bytes.</returns>
     private static int WriteSigns(ReadOnlySpan<long> coefficients, Span<byte> target, CancellationToken token)
     {
         const int Chunk = 4096;
-        var writer = new MsbBitWriter(target);
+        var writer = new MostSignificantBitWriter(target);
         while (!coefficients.IsEmpty)
         {
             token.ThrowIfCancellationRequested();

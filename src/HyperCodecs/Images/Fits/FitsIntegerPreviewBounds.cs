@@ -33,8 +33,8 @@ internal static class FitsIntegerPreviewBounds
         where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
     {
         const int BatchCount = 1024;
-        var min = T.MaxValue;
-        var max = T.MinValue;
+        var minimum = T.MaxValue;
+        var maximum = T.MinValue;
         var width = Unsafe.SizeOf<T>();
         Span<T> scratch = stackalloc T[BatchCount];
         while (!source.IsEmpty)
@@ -42,20 +42,13 @@ internal static class FitsIntegerPreviewBounds
             token.ThrowIfCancellationRequested();
             var count = Math.Min(source.Length / width, BatchCount);
             var bytes = source[..(count * width)];
-            if (BitConverter.IsLittleEndian)
-            {
-                var native = scratch[..count];
-                FitsSampleStorage.Copy(bytes, MemoryMarshal.AsBytes(native), width);
-                SpanIntegerExtrema.Include(native, ref min, ref max);
-            }
-            else
-            {
-                SpanIntegerExtrema.Include(MemoryMarshal.Cast<byte, T>(bytes), ref min, ref max);
-            }
+            var native = scratch[..count];
+            FitsSampleStorage.Copy(bytes, MemoryMarshal.AsBytes(native), width);
+            SpanIntegerExtrema.Include(native, ref minimum, ref maximum);
 
             source = source[bytes.Length..];
         }
 
-        return new(double.CreateChecked(min), double.CreateChecked(max));
+        return new(double.CreateChecked(minimum), double.CreateChecked(maximum));
     }
 }

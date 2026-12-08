@@ -52,7 +52,7 @@ public class Av1DecoderBenchmarks
     [Benchmark]
     public int DecodeFrame()
     {
-        _decoder!.Decode(_packet, _frames, CancellationToken.None);
+        Required.Value(_decoder).Decode(_packet, _frames, CancellationToken.None);
         var frame = _frames[0];
         _frames.Clear();
         _decoder.Recycle(frame);

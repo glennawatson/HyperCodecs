@@ -14,7 +14,7 @@ namespace HyperCodecs.Video.Av1;
 /// <param name="Refresh">Mask of refreshed reference slots.</param>
 /// <param name="Invalidate">Mask of slots whose signalled hints invalidate them.</param>
 /// <param name="OrderHint">The coded frame order hint.</param>
-/// <param name="DefaultCdf">Whether reference slots retain the default non-coefficient CDFs.</param>
+/// <param name="DefaultCumulativeDistributionFunction">Whether reference slots retain the default non-coefficient CDFs.</param>
 internal readonly record struct Av1VideoFrameHeader(
     Av1FramePicture Picture,
     Av1StillFrame Tile,
@@ -23,4 +23,4 @@ internal readonly record struct Av1VideoFrameHeader(
     int Refresh,
     int Invalidate,
     int OrderHint,
-    bool DefaultCdf);
+    bool DefaultCumulativeDistributionFunction);

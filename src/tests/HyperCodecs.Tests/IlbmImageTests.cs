@@ -18,10 +18,10 @@ public sealed class IlbmImageTests
     private const int IndexedHeight = 193;
 
     /// <summary>The deep RGB fixture width, including one pixel beyond a plane word.</summary>
-    private const int RgbWidth = 17;
+    private const int RedGreenBlueWidth = 17;
 
     /// <summary>The deep RGB fixture height.</summary>
-    private const int RgbHeight = 2;
+    private const int RedGreenBlueHeight = 2;
 
     /// <summary>The pixel width of the one-word plane test cases.</summary>
     private const int SmallWidth = 2;
@@ -40,14 +40,14 @@ public sealed class IlbmImageTests
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments("image-ilbm-indexed.lbm", IndexedWidth, IndexedHeight)]
-    [Arguments("image-ilbm-rgb.lbm", RgbWidth, RgbHeight)]
+    [Arguments("image-ilbm-rgb.lbm", RedGreenBlueWidth, RedGreenBlueHeight)]
     public async Task Decode_NetpbmFixture_MatchesExpectedPixels(string name, int width, int height, CancellationToken cancellationToken)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = ImageDecoders.Decode(source, output, cancellationToken);
         await Assert.That(size).IsEqualTo(new(width, height));
         await Assert.That(decoded).IsEqualTo(size);
@@ -138,7 +138,7 @@ public sealed class IlbmImageTests
         const int Alpha = ImageSize.PixelBytes - 1;
         byte[] header = [0, Width, 0, Width, 0, 0, 0, 0, 1, 0x03, 0, 0, 0, 0, 1, 1, 0, Width, 0, Width];
         byte[] body = [0x00, 0, 0x70, 0, 0x50, 0, 0x70, 0, 0x00, 0];
-        var output = new byte[new ImageSize(Width, Width).RgbaByteCount];
+        var output = new byte[new ImageSize(Width, Width).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(CreateIlbm(header, [], [], body), output, CancellationToken.None);
         await Assert.That(output[Alpha]).IsEqualTo((byte)0);
         await Assert.That(output[(((Center * Width) + Center) * ImageSize.PixelBytes) + Alpha]).IsEqualTo(Opaque);
@@ -152,7 +152,7 @@ public sealed class IlbmImageTests
     {
         byte[] header = [0, SmallWidth, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, SmallWidth, 0, 1];
         var source = CreateIlbm(header, [], [], [0xFE, 0xFF]);
-        var output = new byte[new ImageSize(SmallWidth, 1).RgbaByteCount];
+        var output = new byte[new ImageSize(SmallWidth, 1).RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, output, CancellationToken.None)).Throws<InvalidDataException>();
     }
 
@@ -179,7 +179,7 @@ public sealed class IlbmImageTests
         const int Seed = 829;
         byte[] header = [0, SmallWidth, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, SmallWidth, 0, 1];
         var random = new SeededRandom(Seed);
-        var output = new byte[new ImageSize(SmallWidth, 1).RgbaByteCount];
+        var output = new byte[new ImageSize(SmallWidth, 1).RedGreenBlueAlphaByteCount];
         var body = new byte[BodyLength];
         for (var trial = 0; trial < Trials; trial++)
         {

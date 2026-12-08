@@ -2,7 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using CoreFoundation = HyperCodecs.Platform.Video.VideoToolbox.NativeMethods;
+using VideoToolboxNativeMethods = HyperCodecs.Platform.Video.VideoToolbox.NativeMethods;
 
 namespace HyperCodecs.Platform.Images.ImageIo;
 
@@ -18,7 +18,7 @@ internal readonly ref struct ImageIoObject(nint handle)
     {
         if (Handle != 0)
         {
-            CoreFoundation.CFRelease((void*)Handle);
+            VideoToolboxNativeMethods.CoreFoundationRelease((void*)Handle);
         }
     }
 }

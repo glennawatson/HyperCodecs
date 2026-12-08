@@ -6,7 +6,7 @@ using System.Buffers.Binary;
 
 namespace HyperCodecs.Images.Psd;
 
-/// <summary>Converts Photoshop samples to packed straight-alpha RGBA.</summary>
+/// <summary>Converts Photoshop samples to packed straight-alpha red-green-blue-alpha.</summary>
 internal static class PsdPixels
 {
     /// <summary>The complete indexed colour data size.</summary>
@@ -53,7 +53,7 @@ internal static class PsdPixels
         }
     }
 
-    /// <summary>Writes one straight-alpha RGBA pixel.</summary>
+    /// <summary>Writes one straight-alpha red-green-blue-alpha pixel.</summary>
     /// <param name="destination">The four output pixel bytes.</param>
     /// <param name="red">The red sample.</param>
     /// <param name="green">The green sample.</param>
@@ -87,9 +87,9 @@ internal static class PsdPixels
                 break;
             }
 
-            case PsdColor.Rgb when composite.Header.Depth == PsdHeader.ByteDepth && !composite.HasAlpha:
+            case PsdColor.RedGreenBlue when composite.Header.Depth == PsdHeader.ByteDepth && !composite.HasAlpha:
             {
-                PlanarRgba8.Write(row.First, row.Second, row.Third, [], destination);
+                PlanarRedGreenBlueAlpha8.Write(row.First, row.Second, row.Third, [], destination);
                 break;
             }
 
@@ -115,7 +115,7 @@ internal static class PsdPixels
         }
     }
 
-    /// <summary>Looks up the RGB value and optional transparent index.</summary>
+    /// <summary>Looks up the red-green-blue value and optional transparent index.</summary>
     /// <param name="source">The palette indices for the row.</param>
     /// <param name="destination">The packed output row.</param>
     /// <param name="palette">The three palette planes.</param>

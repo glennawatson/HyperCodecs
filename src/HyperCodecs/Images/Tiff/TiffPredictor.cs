@@ -67,7 +67,7 @@ internal static class TiffPredictor
     /// <param name="stride">Samples between consecutive pixels in the same channel.</param>
     internal static void ReverseBytes(Span<byte> row, int stride)
     {
-        var start = stride is TiffRgb8.Components or ImageSize.PixelBytes && row.Length - stride >= Vector128<byte>.Count && Vector128.IsHardwareAccelerated
+        var start = stride is TiffRedGreenBlue8.Components or ImageSize.PixelBytes && row.Length - stride >= Vector128<byte>.Count && Vector128.IsHardwareAccelerated
             ? TiffColorBytePrediction.Reverse(row, stride)
             : stride;
         for (var index = start; index < row.Length; index++)
@@ -83,8 +83,8 @@ internal static class TiffPredictor
     internal static void ReverseShorts(Span<ushort> row, int stride, bool littleEndian)
     {
         var swap = littleEndian != BitConverter.IsLittleEndian;
-        var start = stride == TiffRgbWordPrediction.Channels && Vector128.IsHardwareAccelerated
-            ? TiffRgbWordPrediction.Reverse(row, swap)
+        var start = stride == TiffRedGreenBlueWordPrediction.Channels && Vector128.IsHardwareAccelerated
+            ? TiffRedGreenBlueWordPrediction.Reverse(row, swap)
             : stride;
         for (var index = start; index < row.Length; index++)
         {

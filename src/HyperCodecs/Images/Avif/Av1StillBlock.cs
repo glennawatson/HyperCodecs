@@ -2,20 +2,19 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace HyperCodecs.Images.Avif;
 
-/// <summary>Decodes a monochrome AV1 tile containing one square DC or palette block with no residual.</summary>
+/// <summary>Decodes a monochrome AV1 tile containing one square average or palette block with no residual.</summary>
 internal static class Av1StillBlock
 {
     /// <summary>The number of distinct luma intra modes.</summary>
     internal const int IntraModes = 13;
 
-    /// <summary>The probability of DC mode when neither neighbour is present.</summary>
-    internal const int DcProbability = 15_588;
+    /// <summary>The probability of average mode when neither neighbour is present.</summary>
+    internal const int AverageProbability = 15_588;
 
     /// <summary>The probability of a coded residual when neither neighbour is present.</summary>
     internal const int ResidualProbability = 31_671;
@@ -23,7 +22,7 @@ internal static class Av1StillBlock
     /// <summary>Defines the padded frame grid for AV1 mode information.</summary>
     private const int GridAlignment = 8;
 
-    /// <summary>The default 8-bit DC prediction without above or left neighbours.</summary>
+    /// <summary>The default 8-bit average prediction without above or left neighbours.</summary>
     private const int LumaMidpoint = 128;
 
     /// <summary>The lowest nominal luma sample in limited range.</summary>
@@ -66,20 +65,20 @@ internal static class Av1StillBlock
     /// <param name="layout">The coded layout and clipped output tile.</param>
     /// <param name="destination">The packed RGBA output or native luma buffer.</param>
     /// <param name="cancellationToken">Cancels tile decode or output conversion.</param>
-    /// <exception cref="NotSupportedException">The tile uses more than one block or a non-DC luma mode.</exception>
+    /// <exception cref="NotSupportedException">The tile uses more than one block or a non-average luma mode.</exception>
     internal static void Decode(ReadOnlySpan<byte> tile, in Av1TileDecode layout, Span<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var frame = layout.Frame;
-        var symbols = new Av1SymbolReader(tile, frame.UpdateCdf);
+        var symbols = new Av1SymbolReader(tile, frame.UpdateCumulativeDistribution);
         var block = new Av1PredictionBlock(ReadPartition(ref symbols, layout.Padded), symbols.ReadBit(ResidualProbability) != 0);
-        if (!symbols.TryReadFirst(DcProbability, IntraModes))
+        if (!symbols.TryReadFirst(AverageProbability, IntraModes))
         {
             throw new NotSupportedException("AVIF decoding supports only DC or palette AV1 intra prediction.");
         }
 
-        Span<byte> palette = stackalloc byte[Av1Palette.MaxColors];
-        var colors = frame.ScreenTools && block.Size <= Av1Palette.MaxBlock ? Av1Palette.ReadColors(ref symbols, block.Size, palette) : 0;
+        Span<byte> palette = stackalloc byte[Av1Palette.MaximumColors];
+        var colors = frame.ScreenTools && block.Size <= Av1Palette.MaximumBlock ? Av1Palette.ReadColors(ref symbols, block.Size, palette) : 0;
         if (colors != 0)
         {
             DecodePalette(ref symbols, in layout, block, palette[..colors], destination, cancellationToken);
@@ -99,12 +98,34 @@ internal static class Av1StillBlock
         }
     }
 
-    /// <summary>Consumes the optional filter-intra flag of eligible non-palette DC blocks.</summary>
+    /// <summary>Fills the visible tile without touching neighbouring pixels.</summary>
+    /// <typeparam name="T">The native luma or packed RGBA sample type.</typeparam>
+    /// <param name="output">The packed output samples.</param>
+    /// <param name="target">The visible dimensions and canvas stride.</param>
+    /// <param name="pixel">The packed uniform value.</param>
+    /// <param name="cancellationToken">Cancels between rows.</param>
+    internal static void FillUniform<T>(Span<T> output, Av1RasterTarget target, T pixel, CancellationToken cancellationToken)
+        where T : unmanaged
+    {
+        if (target.Stride == target.Visible.Width)
+        {
+            output.Fill(pixel);
+            return;
+        }
+
+        for (var row = 0; row < target.Visible.Height; row++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            output.Slice(row * target.Stride, target.Visible.Width).Fill(pixel);
+        }
+    }
+
+    /// <summary>Consumes the optional filter-intra flag of eligible non-palette average blocks.</summary>
     /// <param name="symbols">The arithmetic bit reader.</param>
     /// <param name="size">The square prediction block size.</param>
     /// <param name="enabled">True when the sequence allows filter-intra.</param>
     /// <exception cref="NotSupportedException">The block uses recursive intra prediction.</exception>
-    private static void CheckFilterIntra(ref Av1SymbolReader symbols, int size, bool enabled)
+    internal static void CheckFilterIntra(ref Av1SymbolReader symbols, int size, bool enabled)
     {
         const int MaximumFilterSize = 32;
 
@@ -155,8 +176,8 @@ internal static class Av1StillBlock
         CancellationToken cancellationToken)
     {
         var paddedSize = layout.Padded;
-        Span<byte> map = stackalloc byte[Av1Palette.MaxBlock * Av1Palette.MaxBlock];
-        var binary = palette.Length == Av1Palette.MinColors;
+        Span<byte> map = stackalloc byte[Av1Palette.MaximumBlock * Av1Palette.MaximumBlock];
+        var binary = palette.Length == Av1Palette.MinimumColors;
         if (binary)
         {
             Av1Palette.ReadBinaryMap(ref symbols, map, paddedSize.Width, paddedSize.Height, cancellationToken);
@@ -174,14 +195,14 @@ internal static class Av1StillBlock
             return;
         }
 
-        Span<uint> colors = stackalloc uint[Av1Palette.MaxColors];
+        Span<uint> colors = stackalloc uint[Av1Palette.MaximumColors];
         for (var index = 0; index < palette.Length; index++)
         {
             colors[index] = Pack(palette[index], layout.FullRange);
         }
 
         colors[palette.Length..].Clear();
-        WritePalette(map, paddedSize.Width, layout.Target, binary ? colors[..Av1Palette.MinColors] : colors, destination, cancellationToken);
+        WritePalette(map, paddedSize.Width, layout.Target, binary ? colors[..Av1Palette.MinimumColors] : colors, destination, cancellationToken);
     }
 
     /// <summary>Expands validated palette indices into the visible pixel rows.</summary>
@@ -203,28 +224,6 @@ internal static class Av1StillBlock
         }
     }
 
-    /// <summary>Fills the visible tile without touching neighbouring pixels.</summary>
-    /// <typeparam name="T">The native luma or packed RGBA sample type.</typeparam>
-    /// <param name="output">The packed output samples.</param>
-    /// <param name="target">The visible dimensions and canvas stride.</param>
-    /// <param name="pixel">The packed uniform value.</param>
-    /// <param name="cancellationToken">Cancels between rows.</param>
-    private static void FillUniform<T>(Span<T> output, Av1RasterTarget target, T pixel, CancellationToken cancellationToken)
-        where T : unmanaged
-    {
-        if (target.Stride == target.Visible.Width)
-        {
-            output.Fill(pixel);
-            return;
-        }
-
-        for (var row = 0; row < target.Visible.Height; row++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            output.Slice(row * target.Stride, target.Visible.Width).Fill(pixel);
-        }
-    }
-
     /// <summary>Converts a luma sample to a machine-endian packed RGBA word.</summary>
     /// <param name="luma">The decoded luma sample.</param>
     /// <param name="fullRange">True if the sample already uses the full byte range.</param>
@@ -232,7 +231,7 @@ internal static class Av1StillBlock
     private static uint Pack(int luma, bool fullRange)
     {
         var value = fullRange ? luma : Math.Clamp((((luma - LimitedBlack) * byte.MaxValue) + (LimitedRange / sizeof(ushort))) / LimitedRange, 0, byte.MaxValue);
-        var rgba = OpaqueAlpha | ((uint)value << BlueShift) | ((uint)value << GreenShift) | (uint)value;
-        return BitConverter.IsLittleEndian ? rgba : BinaryPrimitives.ReverseEndianness(rgba);
+        var redGreenBlueAlpha = OpaqueAlpha | ((uint)value << BlueShift) | ((uint)value << GreenShift) | (uint)value;
+        return NativeWords.Reorder(redGreenBlueAlpha);
     }
 }

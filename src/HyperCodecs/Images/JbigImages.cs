@@ -31,7 +31,7 @@ public static class JbigImages
     {
         var header = JbigHeader.Read(source, out var dataOffset, cancellationToken);
         var size = header.Size;
-        var outputLength = size.RgbaByteCount;
+        var outputLength = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, outputLength, nameof(destination));
 
         var samples = ArrayPool<byte>.Shared.Rent(size.Width * size.Height);

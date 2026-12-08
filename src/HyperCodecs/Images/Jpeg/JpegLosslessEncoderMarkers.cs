@@ -46,7 +46,7 @@ internal static class JpegLosslessEncoderMarkers
         destination.Write(definition);
 
         // RGB sample values are preserved directly, so this is not labelled as a YCbCr JFIF stream.
-        var identifiers = encoding.Components == JpegLosslessEncoding.RgbComponents ? "RGB"u8 : RawIdentifiers[..encoding.Components];
+        var identifiers = encoding.Components == JpegLosslessEncoding.RedGreenBlueComponents ? "RGB"u8 : RawIdentifiers[..encoding.Components];
         WriteFrame(destination, encoding, identifiers);
         WriteScan(destination, identifiers);
     }
@@ -75,7 +75,7 @@ internal static class JpegLosslessEncoderMarkers
         destination.Write(frame);
     }
 
-    /// <summary>Writes the shared DC table selector, gradient predictor and zero point transform.</summary>
+    /// <summary>Writes the shared average table selector, gradient predictor and zero point transform.</summary>
     /// <param name="destination">The marker output.</param>
     /// <param name="identifiers">The components in frame order.</param>
     private static void WriteScan(IBufferWriter<byte> destination, ReadOnlySpan<byte> identifiers)

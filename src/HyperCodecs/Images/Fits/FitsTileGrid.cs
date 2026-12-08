@@ -34,12 +34,12 @@ internal readonly record struct FitsTileGrid(int Width, int Height, int FirstRow
         var first = 0;
         var slice = 0;
         var depth = 1;
-        for (var i = PlaneAxes; i < axes.Length; i++)
+        for (var axisIndex = PlaneAxes; axisIndex < axes.Length; axisIndex++)
         {
-            var extent = axes[i];
+            var extent = axes[axisIndex];
             var index = plane % extent;
             plane /= extent;
-            var size = Math.Max(1, tiles[i]);
+            var size = Math.Max(1, tiles[axisIndex]);
             var tile = index / size;
             var nextStride = Product(rowStride, Count(extent, size), rows);
             first += tile * rowStride;

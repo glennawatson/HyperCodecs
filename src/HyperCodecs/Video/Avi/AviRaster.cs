@@ -22,7 +22,7 @@ internal static class AviRaster
     private const int UnusedOffset = ImageSize.PixelBytes - 1;
 
     /// <summary>Swaps red and blue and clears the unused byte in four packed pixels.</summary>
-    private static readonly Vector128<byte> BgrxOrder =
+    private static readonly Vector128<byte> BlueGreenRedUnusedOrder =
         Vector128.Create((byte)0x02, 0x01, 0x00, 0xFF, 0x06, 0x05, 0x04, 0xFF, 0x0A, 0x09, 0x08, 0xFF, 0x0E, 0x0D, 0x0C, 0xFF);
 
     /// <summary>Appends a stream-zero uncompressed frame, including its chunk header.</summary>
@@ -48,7 +48,7 @@ internal static class AviRaster
     /// <param name="source">The packed RGBA8 samples.</param>
     /// <param name="destination">The exact-length packed BGRX output.</param>
     /// <param name="vectorize">Whether byte-level SIMD is available.</param>
-    internal static void CopyBgrx(ReadOnlySpan<byte> source, Span<byte> destination, bool vectorize)
+    internal static void CopyBlueGreenRedUnused(ReadOnlySpan<byte> source, Span<byte> destination, bool vectorize)
     {
         // Microsoft Uncompressed RGB Video Subtypes, RGB32: the fourth byte is unused.
         var offset = vectorize ? CopyVectors(source, destination) : 0;
@@ -71,7 +71,7 @@ internal static class AviRaster
         {
             cancellationToken.ThrowIfCancellationRequested();
             var bytes = Math.Min(source.Length, BytesPerBlock);
-            CopyBgrx(source[..bytes], destination.GetSpan(bytes)[..bytes], Vector128.IsHardwareAccelerated);
+            CopyBlueGreenRedUnused(source[..bytes], destination.GetSpan(bytes)[..bytes], Vector128.IsHardwareAccelerated);
             destination.Advance(bytes);
             source = source[bytes..];
         }
@@ -89,7 +89,7 @@ internal static class AviRaster
         for (; offset <= source.Length - Vector128<byte>.Count; offset += Vector128<byte>.Count)
         {
             var pixels = Vector128.LoadUnsafe(ref from, (nuint)offset);
-            Vector128.Shuffle(pixels, BgrxOrder).StoreUnsafe(ref to, (nuint)offset);
+            Vector128.Shuffle(pixels, BlueGreenRedUnusedOrder).StoreUnsafe(ref to, (nuint)offset);
         }
 
         return offset;

@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- macOS and Mac Catalyst run on this Mac; iOS and tvOS on the simulator named by APPLE_SIMULATOR_UDID. Otherwise compile-only (see Directory.Build.targets). -->
+  <PropertyGroup>
+    <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOsPlatform('OSX'))">net10.0-macos;net11.0-macos;net10.0-maccatalyst;net11.0-maccatalyst;net10.0-ios;net11.0-ios;net10.0-tvos;net11.0-tvos</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <ApplicationId>com.glennawatson.hypercodecs.platform.apple.tests</ApplicationId>
+    <!-- Each Apple SDK asks for the exact Xcode it was built with, and one build selects one Xcode. These tests use no API newer than either SDK. -->
+    <ValidateXcodeVersion>false</ValidateXcodeVersion>
+    <!-- dotnet test talks to the app over its command line and a pipe, which launching through 'open' loses. -->
+    <RunWithOpen>false</RunWithOpen>
+    <!-- Hardened runtime signs with Apple's timestamp server, which fails when the runner's clock drifts. -->
+    <UseHardenedRuntime>false</UseHardenedRuntime>
+    <_HyperCodecsTestPlatform>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</_HyperCodecsTestPlatform>
+  </PropertyGroup>
+
+  <!-- UIKit platforms start through UIApplication.Main in AppleTestProgram, not the testing platform's generated entry point. -->
+  <PropertyGroup Condition="'$(_HyperCodecsTestPlatform)' == 'ios' or '$(_HyperCodecsTestPlatform)' == 'tvos' or '$(_HyperCodecsTestPlatform)' == 'maccatalyst'">
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+    <!-- A test app is not shipped, and trimming it reports the trim warnings of TUnit and the testing platform. -->
+    <MtouchLink>None</MtouchLink>  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Not private: app bundles drop private package assemblies. -->
+    <PackageReference Include="CsCheck" />
+    <!-- Directory.Build.props adds TUnit to a test project, and the demotion in Directory.Build.targets removes it again. -->
+    <PackageReference Include="TUnit" Condition="'$(IsTestProject)' != 'true'" />
+    <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
+    <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Simulator logs show ANSI colour codes as text. -->
+    <RuntimeEnvironmentVariable Include="NO_COLOR" Value="1" />
+    <!-- Needs the testing platform's generated registration, which exists only for a test run. -->
+    <Compile Remove="AppleTestProgram.cs;AppleTestAppDelegate.cs;AppleTestSceneDelegate.cs;AppleTestOutputReporter.cs" Condition="'$(IsTestProject)' != 'true'" />
+    <!-- iOS and Mac Catalyst warn without a supported orientation. -->
+    <PartialAppManifest Include="UIKit.Info.plist" Condition="'$(_HyperCodecsTestPlatform)' == 'ios' or '$(_HyperCodecsTestPlatform)' == 'maccatalyst'" />
+    <!-- UIKit apps built with SDK 27 must use the scene lifecycle. -->
+    <PartialAppManifest Include="UIKitScene.Info.plist" Condition="'$(_HyperCodecsTestPlatform)' == 'ios' or '$(_HyperCodecsTestPlatform)' == 'tvos' or '$(_HyperCodecsTestPlatform)' == 'maccatalyst'" />
+  </ItemGroup>
+</Project>

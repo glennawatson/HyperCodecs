@@ -29,31 +29,32 @@ internal static class Vp9LosslessTransform
             Transform(values, row * Side, 1, RowBits);
         }
 
-        TransformColumns(values);
+        TransformColumns(values, Vector128.IsHardwareAccelerated);
         for (var row = 0; row < Side; row++)
         {
             var residual = values.Slice(row * Side, Side);
             var line = target.Slice(row * stride, Side);
-            for (var col = 0; col < Side; col++)
+            for (var column = 0; column < Side; column++)
             {
-                line[col] = (byte)Math.Clamp(line[col] + residual[col], 0, byte.MaxValue);
+                line[column] = (byte)Math.Clamp(line[column] + residual[column], 0, byte.MaxValue);
             }
         }
     }
 
-    /// <summary>Applies the same inverse butterfly to all four columns.</summary>
+    /// <summary>Applies the same inverse butterfly to all four columns, with vector lanes where they are hardware accelerated.</summary>
     /// <param name="values">The row transformed residuals.</param>
-    private static void TransformColumns(Span<int> values)
+    /// <param name="vector">Whether to use one vector lane per column instead of scalar code.</param>
+    internal static void TransformColumns(Span<int> values, bool vector)
     {
-        if (Vector128.IsHardwareAccelerated)
+        if (vector)
         {
             TransformColumnsVector(values);
             return;
         }
 
-        for (var col = 0; col < Side; col++)
+        for (var column = 0; column < Side; column++)
         {
-            Transform(values, col, Side, 0);
+            Transform(values, column, Side, 0);
         }
     }
 
@@ -61,19 +62,19 @@ internal static class Vp9LosslessTransform
     /// <param name="values">The row transformed residuals.</param>
     private static void TransformColumnsVector(Span<int> values)
     {
-        var a = Vector128.LoadUnsafe(ref values[0]);
-        var c = Vector128.LoadUnsafe(ref values[Side]);
-        var d = Vector128.LoadUnsafe(ref values[Third * Side]);
-        var b = Vector128.LoadUnsafe(ref values[(Side - 1) * Side]);
-        a += c;
-        d -= b;
-        var e = (a - d) >> 1;
-        b = e - b;
-        c = e - c;
-        (a - b).StoreUnsafe(ref values[0]);
-        b.StoreUnsafe(ref values[Side]);
-        c.StoreUnsafe(ref values[Third * Side]);
-        (d + c).StoreUnsafe(ref values[(Side - 1) * Side]);
+        var firstValue = Vector128.LoadUnsafe(ref values[0]);
+        var secondValue = Vector128.LoadUnsafe(ref values[Side]);
+        var thirdValue = Vector128.LoadUnsafe(ref values[Third * Side]);
+        var fourthValue = Vector128.LoadUnsafe(ref values[(Side - 1) * Side]);
+        firstValue += secondValue;
+        thirdValue -= fourthValue;
+        var halfDifference = (firstValue - thirdValue) >> 1;
+        fourthValue = halfDifference - fourthValue;
+        secondValue = halfDifference - secondValue;
+        (firstValue - fourthValue).StoreUnsafe(ref values[0]);
+        fourthValue.StoreUnsafe(ref values[Side]);
+        secondValue.StoreUnsafe(ref values[Third * Side]);
+        (thirdValue + secondValue).StoreUnsafe(ref values[(Side - 1) * Side]);
     }
 
     /// <summary>Applies the reversible lifting steps to four strided values.</summary>
@@ -86,18 +87,18 @@ internal static class Vp9LosslessTransform
         var second = offset + step;
         var third = offset + (Third * step);
         var fourth = offset + ((Side - 1) * step);
-        var a = values[offset] >> shift;
-        var c = values[second] >> shift;
-        var d = values[third] >> shift;
-        var b = values[fourth] >> shift;
-        a += c;
-        d -= b;
-        var e = (a - d) >> 1;
-        b = e - b;
-        c = e - c;
-        values[offset] = a - b;
-        values[second] = b;
-        values[third] = c;
-        values[fourth] = d + c;
+        var firstValue = values[offset] >> shift;
+        var secondValue = values[second] >> shift;
+        var thirdValue = values[third] >> shift;
+        var fourthValue = values[fourth] >> shift;
+        firstValue += secondValue;
+        thirdValue -= fourthValue;
+        var halfDifference = (firstValue - thirdValue) >> 1;
+        fourthValue = halfDifference - fourthValue;
+        secondValue = halfDifference - secondValue;
+        values[offset] = firstValue - fourthValue;
+        values[second] = fourthValue;
+        values[third] = secondValue;
+        values[fourth] = thirdValue + secondValue;
     }
 }

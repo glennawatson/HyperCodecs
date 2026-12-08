@@ -100,7 +100,7 @@ internal static class FlacFixedEncoding
     private static FlacResidualStatistics MeasureVectors(ReadOnlySpan<int> samples, int order, int wasted, ref int index)
     {
         var sum = Vector<ulong>.Zero;
-        var max = Vector<uint>.Zero;
+        var maximumFolded = Vector<uint>.Zero;
         var width = Vector<int>.Count;
         for (; index <= samples.Length - width; index += width)
         {
@@ -108,13 +108,13 @@ internal static class FlacFixedEncoding
             var folded = Vector.AsVectorUInt32((residual << 1) ^ (residual >> SignShift));
             Vector.Widen(folded, out var low, out var high);
             sum += low + high;
-            max = Vector.Max(max, folded);
+            maximumFolded = Vector.Max(maximumFolded, folded);
         }
 
         uint maximum = 0;
         for (var lane = 0; lane < width; lane++)
         {
-            maximum = Math.Max(maximum, max[lane]);
+            maximum = Math.Max(maximum, maximumFolded[lane]);
         }
 
         return new((long)Vector.Sum(sum), maximum);

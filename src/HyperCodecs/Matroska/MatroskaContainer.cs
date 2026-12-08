@@ -17,16 +17,16 @@ namespace HyperCodecs.Matroska;
 internal sealed class MatroskaContainer : MediaContainer
 {
     /// <summary>The bytes of an element header at most: a four byte ID and an eight byte size.</summary>
-    private const int MaxHeader = 12;
+    private const int MaximumHeader = 12;
 
     /// <summary>The bytes at the start of a block read to find its header and the lengths of its laced frames.</summary>
     private const int BlockHead = 4_096;
 
     /// <summary>The most bytes of a small top level element, such as the tracks, that are read.</summary>
-    private const int MaxSmallElement = 16 << 20;
+    private const int MaximumSmallElement = 16 << 20;
 
-    /// <summary>The seconds before a seek target that sound decoding starts at, so a codec that needs earlier sound has it.</summary>
-    private const double PreRoll = 0.1;
+    /// <summary>The most bytes of an unsigned number element that count.</summary>
+    private const int UnsignedBytes = sizeof(ulong);
 
     /// <summary>The file.</summary>
     private readonly Stream _stream;
@@ -42,12 +42,6 @@ internal sealed class MatroskaContainer : MediaContainer
 
     /// <summary>The seconds added to the times of each track's frames.</summary>
     private readonly double[] _timeShift;
-
-    /// <summary>For each track, the last place found while seeking where decoding can start.</summary>
-    private readonly MatroskaStart[] _best;
-
-    /// <summary>For each track, whether seeking has met a frame after its target.</summary>
-    private readonly bool[] _passed;
 
     /// <summary>The seconds in a timestamp unit.</summary>
     private readonly double _scale;
@@ -70,9 +64,6 @@ internal sealed class MatroskaContainer : MediaContainer
     /// <summary>The start time of the cluster being read, in seconds.</summary>
     private double _clusterSeconds;
 
-    /// <summary>The file offset of the element that gave the pending frames.</summary>
-    private long _blockPosition;
-
     /// <summary>The index of the next pending frame to give out.</summary>
     private int _nextFrame;
 
@@ -92,8 +83,6 @@ internal sealed class MatroskaContainer : MediaContainer
         _position = _segmentStart;
         _tracks = new MediaTrack[_entries.Count];
         _timeShift = new double[_entries.Count];
-        _best = new MatroskaStart[_entries.Count];
-        _passed = new bool[_entries.Count];
         for (var index = 0; index < _tracks.Length; index++)
         {
             _tracks[index] = _entries[index].Track;
@@ -104,7 +93,7 @@ internal sealed class MatroskaContainer : MediaContainer
             ApplyDelay(index);
         }
 
-        Duration = TimeSpan.FromSeconds(layout.Seconds);
+        Duration = ContainerDuration.FromSeconds(layout.Seconds);
     }
 
     /// <inheritdoc/>
@@ -152,10 +141,8 @@ internal sealed class MatroskaContainer : MediaContainer
             }
         }
 
+        // Decoding starts at the cluster, whose own timestamp is read again before its first block.
         Restart(_clusters[chosen].Offset);
-        var start = FindStart(target);
-        Restart(start.Position);
-        _clusterSeconds = start.ClusterSeconds;
         return true;
     }
 
@@ -172,7 +159,7 @@ internal sealed class MatroskaContainer : MediaContainer
             var layout = ReadLayout(window, start);
             opened = layout is null ? null : new MatroskaContainer(stream, window, layout);
         }
-        catch (Exception exception) when (exception is ArgumentException or IndexOutOfRangeException or InvalidDataException)
+        catch (InvalidDataException)
         {
             opened = null;
         }
@@ -189,11 +176,7 @@ internal sealed class MatroskaContainer : MediaContainer
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (!disposing)
-        {
-            return;
-        }
-
+        // Only Dispose() calls this, and no finalizer does, so the stream is always released here.
         _window.Release();
         _stream.Dispose();
     }
@@ -204,7 +187,7 @@ internal sealed class MatroskaContainer : MediaContainer
     /// <returns>What was read, or <see langword="null"/> when the file is not Matroska or has no track this reader lists.</returns>
     private static MatroskaLayout? ReadLayout(FileWindow window, long start)
     {
-        if (!TryReadHeader(window, start, out var after) || !TryReadElement(window, after, out var segment) || segment.Id != MatroskaIds.Segment)
+        if (!TryReadHeader(window, start, out var after) || !TryReadElement(window, after, out var segment) || segment.Identifier != MatroskaIdentifiers.Segment)
         {
             return null;
         }
@@ -234,17 +217,17 @@ internal sealed class MatroskaContainer : MediaContainer
     private static bool TryReadHeader(FileWindow window, long start, out long after)
     {
         after = 0;
-        if (!TryReadElement(window, start, out var header) || header.Id != MatroskaIds.Header || header.End == Ebml.UnknownSize)
+        if (!TryReadElement(window, start, out var header) || header.Identifier != MatroskaIdentifiers.Header || header.End == Ebml.UnknownSize)
         {
             return false;
         }
 
-        var bytes = window.Get(header.PayloadStart, (int)Math.Min(header.End - header.PayloadStart, MaxSmallElement));
+        var bytes = window.Get(header.PayloadStart, (int)Math.Min(header.End - header.PayloadStart, MaximumSmallElement));
         var content = bytes[..(int)Math.Min(bytes.Length, header.End - header.PayloadStart)];
         var position = 0;
         while (Ebml.Next(content, ref position, content.Length, out var element))
         {
-            if (element.Id != MatroskaIds.DocType)
+            if (element.Identifier != MatroskaIdentifiers.DocType)
             {
                 continue;
             }
@@ -265,21 +248,21 @@ internal sealed class MatroskaContainer : MediaContainer
     private static bool TryReadElement(FileWindow window, long offset, out MatroskaHeader element)
     {
         element = default;
-        var bytes = window.Get(offset, MaxHeader);
-        var id = Ebml.ReadId(bytes, out var idLength);
-        if (id == 0)
+        var bytes = window.Get(offset, MaximumHeader);
+        var identifier = Ebml.ReadIdentifier(bytes, out var identifierLength);
+        if (identifier == 0)
         {
             return false;
         }
 
-        var size = Ebml.ReadNumber(bytes[idLength..], out var sizeLength);
+        var size = Ebml.ReadNumber(bytes[identifierLength..], out var sizeLength);
         if (size == Ebml.InvalidNumber)
         {
             return false;
         }
 
-        var payload = offset + idLength + sizeLength;
-        element = new(id, offset, payload, size == Ebml.UnknownSize ? Ebml.UnknownSize : payload + size);
+        var payload = offset + identifierLength + sizeLength;
+        element = new(identifier, offset, payload, size == Ebml.UnknownSize ? Ebml.UnknownSize : payload + size);
         return true;
     }
 
@@ -290,82 +273,6 @@ internal sealed class MatroskaContainer : MediaContainer
         _pending.Clear();
         _nextFrame = 0;
         _position = offset;
-    }
-
-    /// <summary>Reads on from the cluster the position is in and finds where decoding of every track can start to reach a time.</summary>
-    /// <param name="target">The time in seconds.</param>
-    /// <returns>The earliest place a track needs to start from, with the start time of the cluster it is in.</returns>
-    private MatroskaStart FindStart(double target)
-    {
-        var best = _best;
-        var passed = _passed;
-        Array.Fill(best, new(-1, 0));
-        Array.Clear(passed);
-        var first = new MatroskaStart(_position, _clusterSeconds);
-        while (ReadNextBlock())
-        {
-            foreach (var frame in _pending)
-            {
-                NoteFrame(frame, target, best, passed);
-            }
-
-            _pending.Clear();
-            if (AllPassed(passed))
-            {
-                break;
-            }
-        }
-
-        var chosen = first;
-        foreach (var candidate in best)
-        {
-            chosen = candidate.Position >= 0 && candidate.Position < chosen.Position ? candidate : chosen;
-        }
-
-        return chosen.Position == first.Position ? first : chosen;
-    }
-
-    /// <summary>Notes a frame met while finding where to start.</summary>
-    /// <param name="frame">The frame.</param>
-    /// <param name="target">The seek target in seconds.</param>
-    /// <param name="best">For each track, the last place decoding could start at or before the target.</param>
-    /// <param name="passed">For each track, whether a frame after the target was met.</param>
-    private void NoteFrame(in MatroskaFrame frame, double target, MatroskaStart[] best, bool[] passed)
-    {
-        var track = _tracks[frame.Track];
-        if (track.Kind == MediaTrackKind.Caption || track.Codec == MediaCodec.Unknown)
-        {
-            passed[frame.Track] = true;
-            return;
-        }
-
-        var wanted = track.Kind == MediaTrackKind.Audio ? target - PreRoll : target;
-        if (frame.Time > wanted)
-        {
-            passed[frame.Track] = true;
-            return;
-        }
-
-        if (track.Kind != MediaTrackKind.Video || frame.IsKey)
-        {
-            best[frame.Track] = new(_blockPosition, _clusterSeconds);
-        }
-    }
-
-    /// <summary>Tells whether every track has had a frame after the seek target.</summary>
-    /// <param name="passed">For each track, whether a frame after the target was met.</param>
-    /// <returns><see langword="true"/> when every track has.</returns>
-    private bool AllPassed(bool[] passed)
-    {
-        for (var index = 0; index < passed.Length; index++)
-        {
-            if (!passed[index] && _tracks[index].Kind != MediaTrackKind.Caption && _tracks[index].Codec != MediaCodec.Unknown)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>Sets up a sound track for the delay its codec needs before the first sound, which the track says in nanoseconds.</summary>
@@ -423,30 +330,28 @@ internal sealed class MatroskaContainer : MediaContainer
     /// <returns><see langword="false"/> when the element cannot be passed.</returns>
     private bool HandleElement(in MatroskaHeader element)
     {
-        switch (element.Id)
+        switch (element.Identifier)
         {
-            case MatroskaIds.Cluster:
+            case MatroskaIdentifiers.Cluster:
             {
                 _position = element.PayloadStart;
                 return true;
             }
 
-            case MatroskaIds.ClusterTimestamp:
+            case MatroskaIdentifiers.ClusterTimestamp:
             {
                 _clusterSeconds = ReadUnsigned(element.PayloadStart, element.End) * _scale;
                 break;
             }
 
-            case MatroskaIds.SimpleBlock:
+            case MatroskaIdentifiers.SimpleBlock:
             {
-                _blockPosition = element.Offset;
                 SplitBlock(element.PayloadStart, element.End - element.PayloadStart, new(_clusterSeconds, _scale, 0, false), true);
                 break;
             }
 
-            case MatroskaIds.BlockGroup:
+            case MatroskaIdentifiers.BlockGroup:
             {
-                _blockPosition = element.Offset;
                 ReadGroup(element);
                 break;
             }
@@ -465,10 +370,17 @@ internal sealed class MatroskaContainer : MediaContainer
     /// <param name="start">The file offset of the content.</param>
     /// <param name="end">The file offset after the content.</param>
     /// <returns>The number.</returns>
+    /// <exception cref="InvalidDataException">The element has no known size or the file ends inside it.</exception>
     private double ReadUnsigned(long start, long end)
     {
-        var length = (int)(end - start);
-        return Ebml.ReadUnsigned(_window.Get(start, length)[..length]);
+        var length = end == Ebml.UnknownSize ? -1 : (int)Math.Min(end - start, UnsignedBytes);
+        var data = length < 0 ? default : _window.Get(start, length);
+        if (length < 0 || data.Length < length)
+        {
+            throw new InvalidDataException("A Matroska number element is truncated or has no size.");
+        }
+
+        return Ebml.ReadUnsigned(data[..length]);
     }
 
     /// <summary>Reads a block group: its block, how long it lasts and whether it is a key block.</summary>
@@ -482,22 +394,22 @@ internal sealed class MatroskaContainer : MediaContainer
         var isKey = true;
         while (position < group.End && TryReadElement(_window, position, out var child) && child.End != Ebml.UnknownSize)
         {
-            switch (child.Id)
+            switch (child.Identifier)
             {
-                case MatroskaIds.Block:
+                case MatroskaIdentifiers.Block:
                 {
                     blockOffset = child.PayloadStart;
                     blockLength = child.End - child.PayloadStart;
                     break;
                 }
 
-                case MatroskaIds.BlockDuration:
+                case MatroskaIdentifiers.BlockDuration:
                 {
                     duration = ReadUnsigned(child.PayloadStart, child.End) * _scale;
                     break;
                 }
 
-                case MatroskaIds.ReferenceBlock:
+                case MatroskaIdentifiers.ReferenceBlock:
                 {
                     isKey = false;
                     break;
@@ -518,8 +430,14 @@ internal sealed class MatroskaContainer : MediaContainer
     /// <param name="length">The length of the content.</param>
     /// <param name="timing">What the surroundings say about the block.</param>
     /// <param name="isSimple">Whether the block is a simple block.</param>
+    /// <exception cref="InvalidDataException">The block has no known size.</exception>
     private void SplitBlock(long offset, long length, in MatroskaBlockTiming timing, bool isSimple)
     {
+        if (length < 0)
+        {
+            throw new InvalidDataException("A Matroska block has no size.");
+        }
+
         var head = _window.Get(offset, (int)Math.Min(length, BlockHead));
         _ = MatroskaBlocks.Split(head[..(int)Math.Min(head.Length, length)], offset, length, in timing, _entries, _pending, isSimple);
     }

@@ -5,8 +5,8 @@
 namespace HyperCodecs.Images.Fits;
 
 /// <summary>The exact byte extent and metadata of one plane.</summary>
-/// <param name="Info">The selected array metadata.</param>
+/// <param name="Information">The selected array metadata.</param>
 /// <param name="Offset">The plane's offset in the file.</param>
 /// <param name="Length">The byte length of the plane.</param>
 /// <param name="Tiles">The tiled storage description, or null for contiguous samples.</param>
-internal readonly record struct FitsLayout(FitsImageInfo Info, int Offset, int Length, FitsTileLayout? Tiles);
+internal readonly record struct FitsLayout(FitsImageInformation Information, int Offset, int Length, FitsTileLayout? Tiles);

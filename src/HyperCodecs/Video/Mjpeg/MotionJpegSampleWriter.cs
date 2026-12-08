@@ -13,7 +13,7 @@ namespace HyperCodecs.Mjpeg;
 internal static class MotionJpegSampleWriter
 {
     /// <summary>The full APP1 payload size and its JPEG marker and length.</summary>
-    private const int App1Bytes = 44;
+    private const int Application1Bytes = 44;
 
     /// <summary>The size of the markerless header rounded up to sixteen bytes.</summary>
     private const int MarkerlessBytes = 48;
@@ -90,7 +90,7 @@ internal static class MotionJpegSampleWriter
     private static int Length(ReadOnlySpan<byte> source, in MotionJpegSourceField field, bool markerless) => markerless
         ? checked(MarkerlessBytes + (sizeof(ushort) + field.QuantisationBytes) + (sizeof(ushort) + field.HuffmanBytes)
             + source[field.Frame].Length + source[field.Scan].Length + source[field.Entropy].Length - field.StuffingBytes)
-        : checked(source.Length + App1Bytes);
+        : checked(source.Length + Application1Bytes);
 
     /// <summary>Rounds a field length up to a sixteen-byte boundary.</summary>
     /// <param name="length">The unpadded field size.</param>
@@ -111,7 +111,7 @@ internal static class MotionJpegSampleWriter
         var padded = target.Length;
         target[length..].Clear();
         target = target[..length];
-        var header = markerless ? target[..MarkerlessBytes] : target.Slice(sizeof(ushort) + sizeof(uint), App1Bytes - sizeof(uint));
+        var header = markerless ? target[..MarkerlessBytes] : target.Slice(sizeof(ushort) + sizeof(uint), Application1Bytes - sizeof(uint));
         header.Clear();
         "mjpg"u8.CopyTo(header[sizeof(uint)..]);
         WriteWord(header, LengthWord, length);
@@ -123,7 +123,7 @@ internal static class MotionJpegSampleWriter
         }
         else
         {
-            WriteApp1(source, field, target, header);
+            WriteApplication1(source, field, target, header);
         }
     }
 
@@ -132,18 +132,18 @@ internal static class MotionJpegSampleWriter
     /// <param name="field">The segment offsets in the original JPEG.</param>
     /// <param name="target">The encoded field.</param>
     /// <param name="header">The location for QuickTime's APP1 header words.</param>
-    private static void WriteApp1(ReadOnlySpan<byte> source, in MotionJpegSourceField field, Span<byte> target, Span<byte> header)
+    private static void WriteApplication1(ReadOnlySpan<byte> source, in MotionJpegSourceField field, Span<byte> target, Span<byte> header)
     {
-        const int OffsetToMarker = App1Bytes - sizeof(ushort);
+        const int OffsetToMarker = Application1Bytes - sizeof(ushort);
         ReadOnlySpan<byte> markers = [byte.MaxValue, (byte)JpegMarker.StartOfImage, byte.MaxValue, (byte)JpegMarker.Application1];
         markers.CopyTo(target);
-        BinaryPrimitives.WriteUInt16BigEndian(target[markers.Length..], App1Bytes - sizeof(ushort));
+        BinaryPrimitives.WriteUInt16BigEndian(target[markers.Length..], Application1Bytes - sizeof(ushort));
         WriteWord(header, QuantisationWord, field.QuantisationAt + OffsetToMarker);
         WriteWord(header, HuffmanWord, field.HuffmanAt + OffsetToMarker);
         WriteWord(header, FrameWord, field.Frame.Start.Value + OffsetToMarker);
         WriteWord(header, ScanWord, field.Scan.Start.Value + OffsetToMarker);
-        WriteWord(header, DataWord, field.Entropy.Start.Value + App1Bytes);
-        source[sizeof(ushort)..].CopyTo(target[(App1Bytes + sizeof(ushort))..]);
+        WriteWord(header, DataWord, field.Entropy.Start.Value + Application1Bytes);
+        source[sizeof(ushort)..].CopyTo(target[(Application1Bytes + sizeof(ushort))..]);
     }
 
     /// <summary>Writes markerless tables and headers followed by the unstuffed scan.</summary>

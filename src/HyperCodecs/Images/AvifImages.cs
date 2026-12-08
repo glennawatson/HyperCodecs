@@ -19,7 +19,7 @@ public static class AvifImages
     public static ImageSize GetSize(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
     {
         var metadata = AvifPrimaryItem.GetMetadata(source, cancellationToken);
-        var primaryItem = AvifPrimaryItem.ReadId(source, metadata, cancellationToken);
+        var primaryItem = AvifPrimaryItem.ReadIdentifier(source, metadata, cancellationToken);
         return AvifProperties.ReadSize(source, metadata, primaryItem, untransformedOnly: false, cancellationToken);
     }
 
@@ -66,7 +66,7 @@ public static class AvifImages
     internal static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         var metadata = AvifPrimaryItem.GetMetadata(source, cancellationToken);
-        var primary = AvifPrimaryItem.ReadId(source, metadata, cancellationToken);
+        var primary = AvifPrimaryItem.ReadIdentifier(source, metadata, cancellationToken);
         var type = AvifPrimaryItem.ReadType(source, metadata, primary, cancellationToken);
         if (type is not (AvifPrimaryItem.Av1 or AvifPrimaryItem.Grid))
         {
@@ -140,7 +140,7 @@ public static class AvifImages
     private static AvifItemLocation FindPrimaryAv1(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
     {
         var metadata = AvifPrimaryItem.GetMetadata(source, cancellationToken);
-        var primaryItem = AvifPrimaryItem.ReadId(source, metadata, cancellationToken);
+        var primaryItem = AvifPrimaryItem.ReadIdentifier(source, metadata, cancellationToken);
         AvifPrimaryItem.RequireAv1(source, metadata, primaryItem, cancellationToken);
         return AvifItemLocations.Find(source, metadata, primaryItem, cancellationToken);
     }

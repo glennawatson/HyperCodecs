@@ -36,11 +36,11 @@ internal static class KtxTexelRows
     private const uint Opaque = 0xFF000000;
 
     /// <summary>The SIMD shuffle indices for RGB input.</summary>
-    private static readonly Vector128<byte> RgbIndices =
+    private static readonly Vector128<byte> RedGreenBlueIndices =
         Vector128.Create((byte)0x00, 0x01, 0x02, 0xFF, 0x03, 0x04, 0x05, 0xFF, 0x06, 0x07, 0x08, 0xFF, 0x09, 0x0A, 0x0B, 0xFF);
 
     /// <summary>The SIMD shuffle indices for BGR input.</summary>
-    private static readonly Vector128<byte> BgrIndices =
+    private static readonly Vector128<byte> BlueGreenRedIndices =
         Vector128.Create((byte)0x02, 0x01, 0x00, 0xFF, 0x05, 0x04, 0x03, 0xFF, 0x08, 0x07, 0x06, 0xFF, 0x0B, 0x0A, 0x09, 0xFF);
 
     /// <summary>The lanes set for opaque alpha in a packed output row.</summary>
@@ -54,7 +54,7 @@ internal static class KtxTexelRows
     /// <param name="bigEndian">Whether multibyte samples are big-endian.</param>
     internal static void Convert(ReadOnlySpan<byte> source, Span<byte> destination, KtxPixelFormat format, bool bigEndian)
     {
-        if (format.IsRgba8)
+        if (format.IsRedGreenBlueAlpha8)
         {
             source[..destination.Length].CopyTo(destination);
             return;
@@ -66,10 +66,10 @@ internal static class KtxTexelRows
         for (var pixel = consumed; pixel < pixelCount; pixel++)
         {
             var texel = source[(pixel * format.TexelBytes)..];
-            var rgba = format.ComponentBytes == 0
+            var redGreenBlueAlpha = format.ComponentBytes == 0
                 ? Unpack(ReadUInt16(texel, bigEndian), format.PackedFields)
                 : ReadComponents(texel, format, bigEndian);
-            BinaryPrimitives.WriteUInt32LittleEndian(destination[(pixel * ImageSize.PixelBytes)..], rgba);
+            BinaryPrimitives.WriteUInt32LittleEndian(destination[(pixel * ImageSize.PixelBytes)..], redGreenBlueAlpha);
         }
     }
 
@@ -82,9 +82,9 @@ internal static class KtxTexelRows
         ? 0
         : format.Channels switch
         {
-            KtxChannels.Rgb => ShuffleVectors(source, destination, RgbIndices, OpaqueMask, format.TexelBytes),
-            KtxChannels.Bgr => ShuffleVectors(source, destination, BgrIndices, OpaqueMask, format.TexelBytes),
-            KtxChannels.Bgra => ShuffleVectors(source, destination, PackedRgbaSamples.RedBlueSwap, default, format.TexelBytes),
+            KtxChannels.RedGreenBlue => ShuffleVectors(source, destination, RedGreenBlueIndices, OpaqueMask, format.TexelBytes),
+            KtxChannels.BlueGreenRed => ShuffleVectors(source, destination, BlueGreenRedIndices, OpaqueMask, format.TexelBytes),
+            KtxChannels.BlueGreenRedAlpha => ShuffleVectors(source, destination, PackedRedGreenBlueAlphaSamples.RedBlueSwap, default, format.TexelBytes),
             _ => 0,
         };
 
@@ -127,15 +127,32 @@ internal static class KtxTexelRows
     {
         var step = format.ComponentBytes;
         var first = ReadComponent(source, step, bigEndian);
-        return format.Channels switch
+        var channels = format.Channels;
+
+        // An if chain keeps every outcome reachable; a switch over this enum adds an out-of-range test that no valid format can take.
+        if (channels == KtxChannels.Red)
         {
-            KtxChannels.Red => Opaque | first,
-            KtxChannels.RedGreen => Opaque | first | (ReadComponent(source[step..], step, bigEndian) << BitsPerByte),
-            KtxChannels.Alpha => first << (Alpha * BitsPerByte),
-            KtxChannels.Luminance => Opaque | Pack(first, first, first),
-            KtxChannels.LuminanceAlpha => Pack(first, first, first) | (ReadComponent(source[step..], step, bigEndian) << (Alpha * BitsPerByte)),
-            _ => ReadRgb(source, format, first, bigEndian),
-        };
+            return Opaque | first;
+        }
+
+        if (channels == KtxChannels.RedGreen)
+        {
+            return Opaque | first | (ReadComponent(source[step..], step, bigEndian) << BitsPerByte);
+        }
+
+        if (channels == KtxChannels.Alpha)
+        {
+            return first << (Alpha * BitsPerByte);
+        }
+
+        if (channels == KtxChannels.Luminance)
+        {
+            return Opaque | Pack(first, first, first);
+        }
+
+        return channels == KtxChannels.LuminanceAlpha
+            ? Pack(first, first, first) | (ReadComponent(source[step..], step, bigEndian) << (Alpha * BitsPerByte))
+            : ReadRedGreenBlue(source, format, first, bigEndian);
     }
 
     /// <summary>Reads RGB or BGR components with optional alpha.</summary>
@@ -144,15 +161,15 @@ internal static class KtxTexelRows
     /// <param name="first">The reduced first color component.</param>
     /// <param name="bigEndian">Whether words are big-endian.</param>
     /// <returns>The packed RGBA8 pixel.</returns>
-    private static uint ReadRgb(ReadOnlySpan<byte> source, KtxPixelFormat format, uint first, bool bigEndian)
+    private static uint ReadRedGreenBlue(ReadOnlySpan<byte> source, KtxPixelFormat format, uint first, bool bigEndian)
     {
         var step = format.ComponentBytes;
         var green = ReadComponent(source[step..], step, bigEndian);
         var third = ReadComponent(source[(Blue * step)..], step, bigEndian);
-        var alpha = format.Channels is KtxChannels.Rgba or KtxChannels.Bgra
+        var alpha = format.Channels is KtxChannels.RedGreenBlueAlpha or KtxChannels.BlueGreenRedAlpha
             ? ReadComponent(source[(Alpha * step)..], step, bigEndian) << (Alpha * BitsPerByte)
             : Opaque;
-        return alpha | (format.Channels is KtxChannels.Bgr or KtxChannels.Bgra ? Pack(third, green, first) : Pack(first, green, third));
+        return alpha | (format.Channels is KtxChannels.BlueGreenRed or KtxChannels.BlueGreenRedAlpha ? Pack(third, green, first) : Pack(first, green, third));
     }
 
     /// <summary>Combines three color components into the lower three bytes of an RGBA word.</summary>

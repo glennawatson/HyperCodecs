@@ -15,6 +15,12 @@ public sealed class H263SliceTests
     /// <summary>The visible side of a three-by-three macroblock picture.</summary>
     private const int PictureSide = 48;
 
+    /// <summary>The width of the largest custom picture.</summary>
+    private const int LargestWidth = 2_048;
+
+    /// <summary>The height of the largest custom picture.</summary>
+    private const int LargestHeight = 1_152;
+
     /// <summary>The final macroblock in a three-by-three macroblock picture.</summary>
     private const int LastAddress = 8;
 
@@ -109,6 +115,60 @@ public sealed class H263SliceTests
         await Assert.That(decoded.Y.AsSpan().ContainsAnyExcept(Neutral)).IsFalse();
     }
 
+    /// <summary>Checks that a stuffing code before each macroblock of a slice is skipped.</summary>
+    /// <param name="cancellationToken">Cancels decoding the packet.</param>
+    /// <returns>The decoded frame check.</returns>
+    [Test]
+    public async Task Decode_StuffingBeforeEachMacroblock_IsSkipped(CancellationToken cancellationToken)
+    {
+        const int Width = H263Format.MacroblockSide + H263Format.MacroblockSide;
+        const int Height = H263Format.MacroblockSide;
+        using var decoder = CreateDecoder(Width, Height);
+        var data = MakeStuffedPicture(Width, Height);
+        await Assert.That(Decode(decoder, data, cancellationToken).Width).IsEqualTo(Width);
+    }
+
+    /// <summary>Checks that a stuffing code before a skipped macroblock of an advanced prediction slice is skipped, and that a slice with no macroblock is refused.</summary>
+    /// <param name="cancellationToken">Cancels decoding the packets.</param>
+    /// <returns>The decoded frame and refusal checks.</returns>
+    [Test]
+    public async Task Decode_AdvancedSlices_SkipStuffingAndRefuseEmptySlices(CancellationToken cancellationToken)
+    {
+        const int Width = H263Format.MacroblockSide + H263Format.MacroblockSide;
+        const int Height = H263Format.MacroblockSide;
+        using var decoder = CreateDecoder(Width, Height);
+        var flat = new VideoFrame(Width, Height, 0);
+        var intra = new ArrayBufferWriter<byte>();
+        _ = new H263Encoder(Width, Height, Quantizer, H263MotionMode.ExtendedBounded).Encode(flat, true, intra, cancellationToken);
+        _ = Decode(decoder, intra.WrittenSpan, cancellationToken);
+        await Assert.That(Decode(decoder, MakeAdvancedPicture(Width, Height, stuffed: true), cancellationToken).Width).IsEqualTo(Width);
+        await Assert.That(() => Decode(decoder, MakeAdvancedPicture(Width, Height, stuffed: false), cancellationToken)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Checks that the slice header of the largest picture has a wider address field than a small picture.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Write_LargestPicture_UsesTheWidestAddressField()
+    {
+        var small = SliceHeaderBytes(H263Format.MacroblockSide + H263Format.MacroblockSide, H263Format.MacroblockSide);
+        var large = SliceHeaderBytes(LargestWidth, LargestHeight);
+        await Assert.That(large).IsGreaterThan(small);
+    }
+
+    /// <summary>Writes the first slice header of a picture and counts its bytes.</summary>
+    /// <param name="width">The picture width.</param>
+    /// <param name="height">The picture height.</param>
+    /// <returns>The bytes of the header.</returns>
+    private static int SliceHeaderBytes(int width, int height)
+    {
+        const int BufferBytes = 32;
+        Span<byte> bytes = stackalloc byte[BufferBytes];
+        var writer = new MostSignificantBitWriter(bytes);
+        var source = H263CustomFormat.ForEncoding(width, height, default, H263MotionMode.ExtendedBounded);
+        H263SliceHeaders.Write(ref writer, source.Geometry, new(0, 0, Quantizer), first: true, 0);
+        return writer.Complete();
+    }
+
     /// <summary>Makes distinct constant luma macroblocks with uniform chroma.</summary>
     /// <returns>The source picture.</returns>
     private static VideoFrame MakePicture()
@@ -137,7 +197,7 @@ public sealed class H263SliceTests
     private static int ReadFirstAddress(ReadOnlySpan<byte> bytes, CancellationToken cancellationToken)
     {
         const int AddressBits = 6;
-        var reader = new MsbBitReader(bytes);
+        var reader = new MostSignificantBitReader(bytes);
         _ = H263PictureHeader.Read(ref reader, default, cancellationToken);
         reader.Skip(1);
         return (int)reader.Read(AddressBits);
@@ -153,7 +213,7 @@ public sealed class H263SliceTests
     {
         const int BufferBytes = 64;
         Span<byte> bytes = stackalloc byte[BufferBytes];
-        var writer = new MsbBitWriter(bytes);
+        var writer = new MostSignificantBitWriter(bytes);
         var source = H263CustomFormat.ForEncoding(width, height, default, H263MotionMode.ExtendedBounded);
         var coding = new H263PictureCoding(new(H263MotionMode.ExtendedBounded, false), default, false) { Slices = new(1, firstSliceColumns, true) };
         H263PictureHeader.WriteWithCoding(ref writer, source, default, Quantizer, predictive: false, coding);
@@ -164,9 +224,59 @@ public sealed class H263SliceTests
         return bytes[..writer.Complete()].ToArray();
     }
 
+    /// <summary>Writes two one-macroblock slices that each start with a stuffing code.</summary>
+    /// <param name="width">The picture width.</param>
+    /// <param name="height">The picture height.</param>
+    /// <returns>The picture bytes.</returns>
+    private static byte[] MakeStuffedPicture(int width, int height)
+    {
+        const int BufferBytes = 64;
+        const uint StuffingCode = 1;
+        const int StuffingBits = 9;
+        Span<byte> bytes = stackalloc byte[BufferBytes];
+        var writer = new MostSignificantBitWriter(bytes);
+        var source = H263CustomFormat.ForEncoding(width, height, default, H263MotionMode.ExtendedBounded);
+        var coding = new H263PictureCoding(new(H263MotionMode.ExtendedBounded, false), default, false) { Slices = new(1, 0, true) };
+        H263PictureHeader.WriteWithCoding(ref writer, source, default, Quantizer, predictive: false, coding);
+        H263SliceHeaders.Write(ref writer, source.Geometry, new(0, 0, Quantizer), first: true, 0);
+        writer.Write(StuffingCode, StuffingBits);
+        WriteFlatMacroblock(ref writer);
+        H263SliceHeaders.Write(ref writer, source.Geometry, new(1, 0, Quantizer), first: false, 0);
+        writer.Write(StuffingCode, StuffingBits);
+        WriteFlatMacroblock(ref writer);
+        return bytes[..writer.Complete()].ToArray();
+    }
+
+    /// <summary>Writes a predicted picture with advanced prediction and two one-macroblock slices of skipped macroblocks.</summary>
+    /// <param name="width">The picture width.</param>
+    /// <param name="height">The picture height.</param>
+    /// <param name="stuffed">Whether each slice starts with a stuffing code; otherwise the first slice holds no macroblock.</param>
+    /// <returns>The picture bytes.</returns>
+    private static byte[] MakeAdvancedPicture(int width, int height, bool stuffed)
+    {
+        const int BufferBytes = 64;
+        const uint StuffedSkip = 1;
+        const int StuffedSkipBits = 10;
+        Span<byte> bytes = stackalloc byte[BufferBytes];
+        var writer = new MostSignificantBitWriter(bytes);
+        var source = H263CustomFormat.ForEncoding(width, height, default, H263MotionMode.ExtendedBounded);
+        var coding = new H263PictureCoding(new(H263MotionMode.ExtendedBounded, false) { UsesAdvancedPrediction = true }, default, false) { Slices = new(1, 0, true) };
+        H263PictureHeader.WriteWithCoding(ref writer, source, new(1, default), Quantizer, predictive: true, coding);
+        H263SliceHeaders.Write(ref writer, source.Geometry, new(0, 0, Quantizer), first: true, 0);
+        if (stuffed)
+        {
+            writer.Write(StuffedSkip, StuffedSkipBits);
+            writer.Write(1, 1);
+        }
+
+        H263SliceHeaders.Write(ref writer, source.Geometry, new(1, 0, Quantizer), first: false, 0);
+        writer.Write(1, 1);
+        return bytes[..writer.Complete()].ToArray();
+    }
+
     /// <summary>Writes an intra macroblock with six neutral constant coefficients.</summary>
     /// <param name="writer">The picture bit writer.</param>
-    private static void WriteFlatMacroblock(scoped ref MsbBitWriter writer)
+    private static void WriteFlatMacroblock(scoped ref MostSignificantBitWriter writer)
     {
         const uint EmptyLumaPattern = 0b0011;
         const int LumaPatternBits = 4;

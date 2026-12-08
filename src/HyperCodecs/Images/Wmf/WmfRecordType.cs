@@ -80,7 +80,7 @@ internal enum WmfRecordType
     SelectObject = 0x2D,
 
     /// <summary>Copies a packed device-independent bitmap to a destination rectangle.</summary>
-    StretchDib = 0x43,
+    StretchDeviceIndependentBitmap = 0x43,
 
     /// <summary>Deletes a graphics object.</summary>
     DeleteObject = 0xF0,

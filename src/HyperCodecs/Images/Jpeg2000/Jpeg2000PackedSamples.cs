@@ -64,25 +64,38 @@ internal static class Jpeg2000PackedSamples
         }
     }
 
-    /// <summary>Loads four- or five-byte samples and applies the unsigned level shift without narrowing.</summary>
+    /// <summary>Loads packed samples into wide coefficient storage and applies the unsigned level shift.</summary>
     /// <param name="source">The packed source window for a single tile row.</param>
     /// <param name="packing">The component's byte position, stride and precision.</param>
     /// <param name="target">The level-shifted coefficients.</param>
     private static void ReadWideRow(ReadOnlySpan<byte> source, in Packing packing, Span<long> target)
     {
-        const int LowBits = sizeof(uint) * Jpeg2000SamplePrecision.ByteBits;
-        var extra = packing.SampleBytes - sizeof(uint);
         var midpoint = 1L << (packing.Precision.Bits - 1);
         var maximum = (1L << packing.Precision.Bits) - 1;
         var offset = packing.Offset;
         for (var index = 0; index < target.Length; index++)
         {
-            var high = extra == 0 ? 0L : (long)source[offset] << LowBits;
-            var sample = high | BinaryPrimitives.ReadUInt32BigEndian(source[(offset + extra)..]);
+            var sample = ReadWideSample(source[offset..], packing.SampleBytes);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(sample, maximum, SamplesArgument);
             target[index] = sample - midpoint;
             offset += packing.PixelBytes;
         }
+    }
+
+    /// <summary>Reads a tightly packed source sample, including narrow sources for wide forward transforms.</summary>
+    /// <param name="source">The bytes starting at the sample.</param>
+    /// <param name="bytes">The width of each source sample.</param>
+    /// <returns>The unsigned value without narrowing.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static long ReadWideSample(ReadOnlySpan<byte> source, int bytes)
+    {
+        const int LowBits = sizeof(uint) * Jpeg2000SamplePrecision.ByteBits;
+        return bytes switch
+        {
+            < sizeof(uint) => ReadSample(source, bytes),
+            sizeof(uint) => BinaryPrimitives.ReadUInt32BigEndian(source),
+            _ => ((long)source[0] << LowBits) | BinaryPrimitives.ReadUInt32BigEndian(source[1..]),
+        };
     }
 
     /// <summary>Decodes each sample in its original precision without a raster staging buffer.</summary>
@@ -91,8 +104,8 @@ internal static class Jpeg2000PackedSamples
     /// <param name="target">The level-shifted tile row.</param>
     private static void ReadRow(ReadOnlySpan<byte> source, in Packing packing, Span<int> target)
     {
-        const int MaxVectorizedStride = 8;
-        var index = BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated && packing.PixelBytes <= MaxVectorizedStride
+        const int MaximumVectorizedStride = 8;
+        var index = BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated && packing.PixelBytes <= MaximumVectorizedStride
             ? ReadVectors(source, packing, target)
             : 0;
         var maximum = packing.Precision.Maximum;

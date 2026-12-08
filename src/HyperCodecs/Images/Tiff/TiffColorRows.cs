@@ -10,22 +10,22 @@ internal static class TiffColorRows
     /// <summary>The second non-red channel of a color pixel.</summary>
     private const int Blue = 2;
 
-    /// <summary>The black channel of a CMYK pixel.</summary>
+    /// <summary>The black channel of a cyan-magenta-yellow-black pixel.</summary>
     private const int BlackInk = 3;
 
     /// <summary>Writes the requested visible row, excluding storage padding.</summary>
     /// <param name="data">One decompressed TIFF segment.</param>
-    /// <param name="layout">The numerical pixel layout and optional RGB palette.</param>
+    /// <param name="layout">The numerical pixel layout and optional red-green-blue palette.</param>
     /// <param name="planeBytes">The number of bytes between planes.</param>
     /// <param name="rowOffset">The row's starting byte within each plane.</param>
-    /// <param name="output">The visible RGBA row.</param>
+    /// <param name="output">The visible red-green-blue-alpha row.</param>
     /// <param name="conversion">The precision rule for converting samples and alpha.</param>
     internal static void Write(ReadOnlySpan<byte> data, TiffPageLayout layout, int planeBytes, int rowOffset, Span<byte> output, TiffRasterConversion conversion)
     {
         var width = output.Length / ImageSize.PixelBytes;
         var format = layout.Samples;
-        if (format.Photo == TiffPhotometric.Rgb && format.Bits == TiffSampleLayout.ByteBits
-            && format.Format == TiffSampleLayout.UnsignedInteger && TryWriteRgb(data, format, planeBytes, rowOffset, output))
+        if (format.Photo == TiffPhotometric.RedGreenBlue && format.Bits == TiffSampleLayout.ByteBits
+            && format.Format == TiffSampleLayout.UnsignedInteger && TryWriteRedGreenBlue(data, format, planeBytes, rowOffset, output))
         {
             return;
         }
@@ -38,23 +38,23 @@ internal static class TiffColorRows
     /// <param name="format">The stored sample layout.</param>
     /// <param name="palette">The colour map, if indexed.</param>
     /// <param name="output">The visible RGB24 row.</param>
-    internal static void WriteRgb(TiffSampleReader samples, TiffSampleLayout format, TiffIntegerField palette, Span<byte> output)
+    internal static void WriteRedGreenBlue(TiffSampleReader samples, TiffSampleLayout format, TiffIntegerField palette, Span<byte> output)
     {
         for (var x = 0; !output.IsEmpty; x++)
         {
-            WriteColor(samples, x, format.Photo, palette, output[..TiffRgb8.Components]);
-            output = output[TiffRgb8.Components..];
+            WriteColor(samples, x, format.Photo, palette, output[..TiffRedGreenBlue8.Components]);
+            output = output[TiffRedGreenBlue8.Components..];
         }
     }
 
-    /// <summary>Packs byte RGB samples that require no colour or alpha arithmetic.</summary>
+    /// <summary>Packs byte red-green-blue samples that require no colour or alpha arithmetic.</summary>
     /// <param name="data">The decoded segment.</param>
-    /// <param name="format">The RGB sample layout.</param>
+    /// <param name="format">The red-green-blue sample layout.</param>
     /// <param name="planeBytes">The spacing between consecutive planes.</param>
     /// <param name="rowOffset">The row's offset in a plane or interleaved strip.</param>
     /// <param name="output">The visible packed row.</param>
     /// <returns>True if the row was packed directly.</returns>
-    private static bool TryWriteRgb(ReadOnlySpan<byte> data, TiffSampleLayout format, int planeBytes, int rowOffset, Span<byte> output)
+    private static bool TryWriteRedGreenBlue(ReadOnlySpan<byte> data, TiffSampleLayout format, int planeBytes, int rowOffset, Span<byte> output)
     {
         var width = output.Length / ImageSize.PixelBytes;
         if (format.Planar && !format.Associated)
@@ -63,7 +63,7 @@ internal static class TiffColorRows
             var green = data.Slice(rowOffset + planeBytes, width);
             var blue = data.Slice(rowOffset + (Blue * planeBytes), width);
             var alpha = format.Alpha < 0 ? [] : data.Slice(rowOffset + (format.Alpha * planeBytes), width);
-            PlanarRgba8.Write(red, green, blue, alpha, output);
+            PlanarRedGreenBlueAlpha8.Write(red, green, blue, alpha, output);
             return true;
         }
 
@@ -72,13 +72,13 @@ internal static class TiffColorRows
             return false;
         }
 
-        if (format.Samples == TiffRgb8.Components)
+        if (format.Samples == TiffRedGreenBlue8.Components)
         {
-            TiffRgb8.Expand(data.Slice(rowOffset, width * TiffRgb8.Components), output);
+            TiffRedGreenBlue8.Expand(data.Slice(rowOffset, width * TiffRedGreenBlue8.Components), output);
             return true;
         }
 
-        if (format.Samples != ImageSize.PixelBytes || format.Alpha != TiffRgb8.Components || format.Associated)
+        if (format.Samples != ImageSize.PixelBytes || format.Alpha != TiffRedGreenBlue8.Components || format.Associated)
         {
             return false;
         }
@@ -91,7 +91,7 @@ internal static class TiffColorRows
     /// <param name="samples">The segment reader positioned at the current row.</param>
     /// <param name="format">The format of the stored samples.</param>
     /// <param name="palette">The color map, if indexed.</param>
-    /// <param name="output">The visible RGBA row.</param>
+    /// <param name="output">The visible red-green-blue-alpha row.</param>
     /// <param name="width">The number of visible pixels.</param>
     private static void WriteGeneric(TiffSampleReader samples, TiffSampleLayout format, TiffIntegerField palette, Span<byte> output, int width)
     {
@@ -108,7 +108,7 @@ internal static class TiffColorRows
     /// <param name="x">The pixel column.</param>
     /// <param name="format">The declared sample interpretation.</param>
     /// <param name="palette">The color map, if indexed.</param>
-    /// <param name="pixel">The four RGBA destination bytes.</param>
+    /// <param name="pixel">The four red-green-blue-alpha destination bytes.</param>
     /// <param name="alpha">The normalized alpha channel, if present.</param>
     private static void WritePixel(TiffSampleReader samples, int x, TiffSampleLayout format, TiffIntegerField palette, Span<byte> pixel, byte alpha)
     {
@@ -140,12 +140,12 @@ internal static class TiffColorRows
     /// <param name="x">The pixel column.</param>
     /// <param name="photometric">The TIFF colour interpretation.</param>
     /// <param name="palette">The colour map, if indexed.</param>
-    /// <param name="colors">The packed RGB channels.</param>
+    /// <param name="colors">The packed red-green-blue channels.</param>
     private static void WriteColor(TiffSampleReader samples, int x, TiffPhotometric photometric, TiffIntegerField palette, Span<byte> colors)
     {
         switch (photometric)
         {
-            case TiffPhotometric.Rgb:
+            case TiffPhotometric.RedGreenBlue:
             {
                 colors[0] = samples.Channel(x, 0);
                 colors[1] = samples.Channel(x, 1);
@@ -161,7 +161,7 @@ internal static class TiffColorRows
 
             case TiffPhotometric.Separated:
             {
-                WriteCmyk(samples, x, colors);
+                WriteCyanMagentaYellowBlack(samples, x, colors);
                 break;
             }
 
@@ -181,8 +181,8 @@ internal static class TiffColorRows
     /// <exception cref="InvalidDataException">The color map contains a value larger than 16 bits.</exception>
     private static void WritePalette(int index, TiffIntegerField palette, Span<byte> pixel)
     {
-        var colors = palette.Count / TiffRgb8.Components;
-        for (var channel = 0; channel < TiffRgb8.Components; channel++)
+        var colors = palette.Count / TiffRedGreenBlue8.Components;
+        for (var channel = 0; channel < TiffRedGreenBlue8.Components; channel++)
         {
             var sample = palette.Get((channel * colors) + index);
             if (sample > ushort.MaxValue)
@@ -194,17 +194,17 @@ internal static class TiffColorRows
         }
     }
 
-    /// <summary>Approximates sRGB without a color profile using multiplicative CMYK inks.</summary>
+    /// <summary>Approximates sRGB without a color profile using multiplicative cyan-magenta-yellow-black inks.</summary>
     /// <param name="samples">The row's sample reader.</param>
     /// <param name="x">The pixel column.</param>
     /// <param name="pixel">The destination pixel.</param>
-    private static void WriteCmyk(TiffSampleReader samples, int x, Span<byte> pixel)
+    private static void WriteCyanMagentaYellowBlack(TiffSampleReader samples, int x, Span<byte> pixel)
     {
         var black = byte.MaxValue - samples.Channel(x, BlackInk);
-        var bias = TiffCmyk8.Bias(samples.Conversion);
-        for (var channel = 0; channel < TiffRgb8.Components; channel++)
+        var bias = TiffCyanMagentaYellowBlack8.Bias(samples.Conversion);
+        for (var channel = 0; channel < TiffRedGreenBlue8.Components; channel++)
         {
-            pixel[channel] = TiffCmyk8.Scale(samples.Channel(x, channel), black, bias);
+            pixel[channel] = TiffCyanMagentaYellowBlack8.Scale(samples.Channel(x, channel), black, bias);
         }
     }
 

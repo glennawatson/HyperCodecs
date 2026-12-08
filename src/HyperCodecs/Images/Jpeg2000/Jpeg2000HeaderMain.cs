@@ -19,8 +19,8 @@ internal readonly record struct Jpeg2000HeaderMain(
     Jpeg2000ComponentOffsets ComponentQuantization,
     Jpeg2000RegionShifts RegionShifts)
 {
-    /// <summary>Gets the validated Part 15 capabilities when the codestream signals HT coding.</summary>
-    internal ushort? HtCapabilities { get; init; }
+    /// <summary>Gets the validated Part 15 capabilities when the codestream signals high throughput coding.</summary>
+    internal ushort? HighThroughputCapabilities { get; init; }
 
     /// <summary>Gets the active COC marker offsets.</summary>
     internal Jpeg2000ComponentOffsets ComponentCoding { get; init; }

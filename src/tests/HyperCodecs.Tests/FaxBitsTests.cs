@@ -51,6 +51,40 @@ public sealed class FaxBitsTests
             bits.Skip(1);
         }).Throws<InvalidDataException>();
 
+    /// <summary>Checks that padding holding a set bit is not skipped as zero fill.</summary>
+    /// <param name="cancellationToken">Cancels the cursor operation.</param>
+    /// <returns>The asynchronous assertion.</returns>
+    [Test]
+    public async Task TryAlignWithZeroFill_SetBitInPadding_LeavesTheReaderInPlace(CancellationToken cancellationToken)
+    {
+        var aligned = TryAlign([0x01], cancellationToken);
+        await Assert.That(aligned).IsFalse();
+        await Assert.That(TryAlign([0x00], cancellationToken)).IsTrue();
+        await Assert.That(TryAlignAtStart([0x01], cancellationToken)).IsTrue();
+    }
+
+    /// <summary>Tries to skip zero fill on a reader that is already on a byte boundary.</summary>
+    /// <param name="source">The encoded bytes.</param>
+    /// <param name="cancellationToken">Cancels the cursor operation.</param>
+    /// <returns>Whether the reader was aligned.</returns>
+    private static bool TryAlignAtStart(byte[] source, CancellationToken cancellationToken)
+    {
+        var bits = new FaxBits(source, false, cancellationToken);
+        return bits.TryAlignWithZeroFill();
+    }
+
+    /// <summary>Reads one bit and then tries to skip the rest of the byte as zero fill.</summary>
+    /// <param name="source">The encoded bytes.</param>
+    /// <param name="cancellationToken">Cancels the cursor operation.</param>
+    /// <returns>Whether the padding was zero.</returns>
+    private static bool TryAlign(byte[] source, CancellationToken cancellationToken)
+    {
+        var bits = new FaxBits(source, false, cancellationToken);
+        _ = bits.Peek(1);
+        bits.Skip(1);
+        return bits.TryAlignWithZeroFill();
+    }
+
     /// <summary>Checks every starting bit offset at the supported lookahead widths.</summary>
     /// <param name="source">The encoded bytes.</param>
     /// <param name="reverse">Whether to read the low bit first within each byte.</param>

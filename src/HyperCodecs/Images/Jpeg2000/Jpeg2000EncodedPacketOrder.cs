@@ -11,7 +11,7 @@ namespace HyperCodecs.Images.Jpeg2000;
 internal static class Jpeg2000EncodedPacketOrder
 {
     /// <summary>The resolution-by-component cursor capacity for the stack-backed path.</summary>
-    private const int StackGroups = (Jpeg2000Header.MaxLevels + 1) * Jpeg2000Header.MaxNativeComponents;
+    private const int StackGroups = (Jpeg2000Header.MaximumLevels + 1) * Jpeg2000Header.MaximumNativeComponents;
 
     /// <summary>Writes the tile's packets in the order signalled by COD.</summary>
     /// <param name="plan">The packet progression, quality layers and marker flags.</param>
@@ -29,7 +29,7 @@ internal static class Jpeg2000EncodedPacketOrder
         {
             WriteLinear(storage.Packets.Items, plan, ref storage, token);
         }
-        else if (plan.Progression == Jpeg2000Progression.Rlcp)
+        else if (plan.Progression == Jpeg2000Progression.ResolutionLayerComponentPosition)
         {
             WriteResolutionFirst(plan, ref storage, token);
         }

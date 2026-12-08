@@ -32,7 +32,7 @@ internal static class CeltTheta
     private const int SideReserve = 4;
 
     /// <summary>The most bits of precision the angle gets.</summary>
-    private const int MaxStepBits = 8;
+    private const int MaximumStepBits = 8;
 
     /// <summary>The mask of the eighths of a bit that choose a step size.</summary>
     private const int StepMask = 7;
@@ -55,21 +55,21 @@ internal static class CeltTheta
     /// <returns>The steps.</returns>
     internal static int ComputeSteps(int size, int bits, int offset, int pulseCap, bool stereo)
     {
-        var n2 = (Pair * size) - 1;
+        var weightedSize = (Pair * size) - 1;
         if (stereo && size == Pair)
         {
-            n2--;
+            weightedSize--;
         }
 
-        var qb = Math.Min(bits - pulseCap - (SideReserve << FractionBits), (bits + (n2 * offset)) / n2);
-        qb = Math.Min(MaxStepBits << FractionBits, qb);
-        if (qb < (1 << FractionBits >> 1))
+        var stepBits = Math.Min(bits - pulseCap - (SideReserve << FractionBits), (bits + (weightedSize * offset)) / weightedSize);
+        stepBits = Math.Min(MaximumStepBits << FractionBits, stepBits);
+        if (stepBits < (1 << FractionBits >> 1))
         {
             return 1;
         }
 
-        var qn = StepSizes[qb & StepMask] >> (StepShift - (qb >> FractionBits));
-        return (qn + 1) >> 1 << 1;
+        var stepCount = StepSizes[stepBits & StepMask] >> (StepShift - (stepBits >> FractionBits));
+        return (stepCount + 1) >> 1 << 1;
     }
 
     /// <summary>Reads the index of the quantised angle with the distribution that suits the band.</summary>
@@ -109,7 +109,7 @@ internal static class CeltTheta
 
         var mid = CeltBandMath.BitExactCosine(angle);
         var side = CeltBandMath.BitExactCosine(QuarterTurn - angle);
-        var delta = CeltBandMath.FractionMultiply((size - 1) << ScaleBits, CeltBandMath.BitExactLog2Tangent(side, mid));
+        var delta = CeltBandMath.FractionMultiply((size - 1) << ScaleBits, CeltBandMath.BitExactLogarithm2Tangent(side, mid));
         return new(angle, mid, side, delta, fill);
     }
 

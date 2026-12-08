@@ -7,10 +7,10 @@ using System.Buffers.Binary;
 namespace HyperCodecs.Images.Djvu;
 
 /// <summary>An IFF chunk bounded by its enclosing container.</summary>
-/// <param name="Id">The big-endian four-byte identifier.</param>
+/// <param name="Identifier">The big-endian four-byte identifier.</param>
 /// <param name="Offset">The absolute offset of the payload.</param>
 /// <param name="Length">The payload length, excluding alignment.</param>
-internal readonly record struct DjvuChunk(uint Id, int Offset, int Length)
+internal readonly record struct DjvuChunk(uint Identifier, int Offset, int Length)
 {
     /// <summary>The fixed identifier and length fields.</summary>
     internal const int HeaderLength = sizeof(uint) + sizeof(uint);
@@ -25,12 +25,12 @@ internal readonly record struct DjvuChunk(uint Id, int Offset, int Length)
     /// <exception cref="InvalidDataException">The header or payload extends past the enclosing form.</exception>
     internal static DjvuChunk Read(ReadOnlySpan<byte> source, int offset)
     {
-        if ((uint)offset > (uint)source.Length || source.Length - offset < HeaderLength)
+        if (source.Length - offset < HeaderLength)
         {
             throw new InvalidDataException("The DjVu chunk header is truncated.");
         }
 
-        var id = BinaryPrimitives.ReadUInt32BigEndian(source[offset..]);
+        var identifier = BinaryPrimitives.ReadUInt32BigEndian(source[offset..]);
         var length = BinaryPrimitives.ReadUInt32BigEndian(source[(offset + sizeof(uint))..]);
         var payload = offset + HeaderLength;
         if (length > source.Length - payload)
@@ -38,7 +38,7 @@ internal readonly record struct DjvuChunk(uint Id, int Offset, int Length)
             throw new InvalidDataException("A DjVu chunk extends outside its enclosing form.");
         }
 
-        return new(id, payload, (int)length);
+        return new(identifier, payload, (int)length);
     }
 
     /// <summary>Returns the form type or rejects a truncated form.</summary>

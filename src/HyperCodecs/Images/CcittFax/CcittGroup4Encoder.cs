@@ -11,7 +11,7 @@ namespace HyperCodecs.Images;
 internal static class CcittGroup4Encoder
 {
     /// <summary>Appends a Group 4 block, its end-of-facsimile-block code, and any zero padding needed for byte alignment.</summary>
-    /// <param name="pixels">Packed MSB-first black bits, with each row starting on a byte boundary.</param>
+    /// <param name="pixels">Packed most significant bit-first black bits, with each row starting on a byte boundary.</param>
     /// <param name="size">The number of columns and rows to encode; unused bits at the end of each row are ignored.</param>
     /// <param name="destination">The writer to append to.</param>
     /// <param name="cancellationToken">Cancels encoding; the writer may contain an incomplete block on cancellation.</param>
@@ -25,7 +25,7 @@ internal static class CcittGroup4Encoder
 
     /// <summary>Appends a Group 4 block without converting packed input polarity.</summary>
     /// <typeparam name="TWriter">The coded payload writer.</typeparam>
-    /// <param name="pixels">Packed MSB-first samples with each row on a byte boundary.</param>
+    /// <param name="pixels">Packed most significant bit-first samples with each row on a byte boundary.</param>
     /// <param name="size">The visible width and height.</param>
     /// <param name="blackIsOne">Whether a set bit represents black.</param>
     /// <param name="destination">The writer to append to.</param>

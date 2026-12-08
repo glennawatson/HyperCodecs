@@ -7,20 +7,20 @@ using HyperCodecs.Images.Icc;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Verifies bounded ICC lookup parsing and interpolation across CMYK device planes.</summary>
+/// <summary>Verifies bounded ICC lookup parsing and interpolation across cyan-magenta-yellow-black device planes.</summary>
 public sealed class IccLookupTransformTests
 {
     /// <summary>The permitted error after table and vector interpolation.</summary>
     private const double Tolerance = 0.000005;
 
-    /// <summary>Checks native byte and word LUTs against known affine CMYK to PCS values.</summary>
+    /// <summary>Checks native byte and word lookup tables against known affine cyan-magenta-yellow-black to profile connection space values.</summary>
     /// <param name="wide">Whether the profile uses 16-bit tables.</param>
     /// <param name="token">Cancels parsing and transforms.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task ToXyz_CmykLookup_InterpolatesInProfileChannelOrder(bool wide, CancellationToken token)
+    public async Task ToXyz_CyanMagentaYellowBlackLookup_InterpolatesInProfileChannelOrder(bool wide, CancellationToken token)
     {
         const float Cyan = 0.25F;
         const float Magenta = 0.75F;
@@ -34,14 +34,14 @@ public sealed class IccLookupTransformTests
         await Assert.That(Near(xyz, expected)).IsTrue();
     }
 
-    /// <summary>Checks legacy Lab16 and Lab8 PCS codes and preserves a destination suffix.</summary>
+    /// <summary>Checks legacy Lab16 and Lab8 profile connection space codes and preserves a destination suffix.</summary>
     /// <param name="wide">Whether the profile uses 16-bit tables.</param>
     /// <param name="token">Cancels parsing and transforms.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task TransformToRgb_LabLookup_ProducesNeutralPixels(bool wide, CancellationToken token)
+    public async Task TransformToRedGreenBlue_LabLookup_ProducesNeutralPixels(bool wide, CancellationToken token)
     {
         const double NativeL = 100.0 * 32 / 255;
         const double CubicOffset = 16;
@@ -52,11 +52,11 @@ public sealed class IccLookupTransformTests
         var transform = IccLookupTransform.Read(profile, token);
         var xyz = transform.ToXyz([0, 1, 1, 0], token);
         const double Root = (NativeL + CubicOffset) / CubicDivisor;
-        const double Y = Root * Root * Root;
+        const double Luminance = Root * Root * Root;
         byte[] destination = [0, 0, 0, Marker];
-        transform.TransformToRgb([0, byte.MaxValue, byte.MaxValue, 0], destination, token);
+        transform.TransformToRedGreenBlue([0, byte.MaxValue, byte.MaxValue, 0], destination, token);
         var neutral = destination[0] == destination[1] && destination[0] == destination[BlueIndex];
-        await Assert.That(Math.Abs(xyz.Y - Y) < Tolerance).IsTrue();
+        await Assert.That(Math.Abs(xyz.Y - Luminance) < Tolerance).IsTrue();
         await Assert.That(neutral).IsTrue();
         await Assert.That(destination[^1]).IsEqualTo(Marker);
     }
@@ -65,7 +65,7 @@ public sealed class IccLookupTransformTests
     /// <param name="token">Cancels parsing.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Read_OverlargeClut_Throws(CancellationToken token)
+    public async Task Read_OverlargeColorLookupTable_Throws(CancellationToken token)
     {
         const int GridOffset = 10;
         var source = IccLookupTestInput.Create(wide: true, lab: false);
@@ -73,7 +73,7 @@ public sealed class IccLookupTransformTests
         await Assert.That(() => ReadChannels(source, token)).Throws<InvalidDataException>();
     }
 
-    /// <summary>Samples the original 16-bit CMYK lookup at generated colours, including the code boundaries.</summary>
+    /// <summary>Samples the original 16-bit cyan-magenta-yellow-black lookup at generated colours, including the code boundaries.</summary>
     /// <param name="token">Cancels parsing and transforms.</param>
     [Test]
     public void ToXyz_GeneratedDeviceSamples_MatchAffineReference(CancellationToken token)
@@ -90,22 +90,22 @@ public sealed class IccLookupTransformTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task TransformToRgb_LongRow_MatchesIndividualPixels(bool wide, CancellationToken token)
+    public async Task TransformToRedGreenBlue_LongRow_MatchesIndividualPixels(bool wide, CancellationToken token)
     {
-        const int Rgb = 3;
+        const int RedGreenBlue = 3;
         const int Pixels = 513;
         const int Seed = 911;
         var source = new byte[Pixels * IccLookupTestInput.Channels];
         new SeededRandom(Seed).NextBytes(source);
         var profile = IccProfile.Read(IccLookupTestInput.Create(wide, lab: true), token);
         var transform = IccLookupTransform.Read(profile, token);
-        var actual = new byte[Pixels * Rgb];
+        var actual = new byte[Pixels * RedGreenBlue];
         var expected = new byte[actual.Length];
-        transform.TransformToRgb(source, actual, token);
-        for (var i = 0; i < Pixels; i++)
+        transform.TransformToRedGreenBlue(source, actual, token);
+        for (var index = 0; index < Pixels; index++)
         {
-            var pixel = source.AsSpan(i * IccLookupTestInput.Channels, IccLookupTestInput.Channels);
-            transform.TransformToRgb(pixel, expected.AsSpan(i * Rgb, Rgb), token);
+            var pixel = source.AsSpan(index * IccLookupTestInput.Channels, IccLookupTestInput.Channels);
+            transform.TransformToRedGreenBlue(pixel, expected.AsSpan(index * RedGreenBlue, RedGreenBlue), token);
         }
 
         await Assert.That(actual.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -119,7 +119,7 @@ public sealed class IccLookupTransformTests
 
     /// <summary>Checks a generated pixel against the independent affine mapping.</summary>
     /// <param name="profile">The generated PCSXYZ profile.</param>
-    /// <param name="source">The generated CMYK codes.</param>
+    /// <param name="source">The generated cyan-magenta-yellow-black codes.</param>
     /// <param name="token">Cancels parsing or conversion.</param>
     /// <returns>Whether the mapping agrees at all three outputs.</returns>
     private static bool CheckPixel(ReadOnlySpan<byte> profile, ReadOnlySpan<byte> source, CancellationToken token)
@@ -144,14 +144,14 @@ public sealed class IccLookupTransformTests
     private static IccXyz ReferenceXyz(float cyan, float magenta, float yellow, float black, bool wide)
     {
         const double Base = 32;
-        const double C = 24;
-        const double M = 18;
-        const double Y = 31;
-        const double K = 8;
+        const double Cyan = 24;
+        const double Magenta = 18;
+        const double Yellow = 31;
+        const double Black = 8;
         const double WideUnit = 257.0 / 32_768.0;
         const double ByteUnit = 1.0 / 128.0;
         var scale = wide ? WideUnit : ByteUnit;
-        return new((Base + (C * cyan) + (K * black)) * scale, (Base + (M * magenta)) * scale, (Base + (Y * yellow)) * scale);
+        return new((Base + (Cyan * cyan) + (Black * black)) * scale, (Base + (Magenta * magenta)) * scale, (Base + (Yellow * yellow)) * scale);
     }
 
     /// <summary>Checks that each component is within the expected interpolation tolerance.</summary>

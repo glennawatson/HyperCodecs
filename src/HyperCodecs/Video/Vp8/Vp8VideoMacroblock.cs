@@ -39,8 +39,8 @@ internal static class Vp8VideoMacroblock
     /// <param name="quantization">The dequantization multipliers for the active segment.</param>
     /// <returns>The metadata for the reconstructed block.</returns>
     internal static Vp8MacroblockResult Decode(
-        scoped ref Vp8Bool control,
-        scoped ref Vp8Bool tokens,
+        scoped ref Vp8Boolean control,
+        scoped ref Vp8Boolean tokens,
         scoped Vp8MacroblockInput input,
         scoped Vp8VideoEntropy entropy,
         in Vp8VideoFrameHeader header,
@@ -61,7 +61,7 @@ internal static class Vp8VideoMacroblock
     /// <param name="key">Whether the frame is independently coded.</param>
     /// <returns>The mode and coefficient layout of the intra prediction.</returns>
     private static Vp8VideoPrediction PredictIntra(
-        scoped ref Vp8Bool control,
+        scoped ref Vp8Boolean control,
         scoped Vp8MacroblockInput input,
         scoped Vp8VideoEntropy entropy,
         bool key)
@@ -71,12 +71,12 @@ internal static class Vp8VideoMacroblock
         var independent = luma == Vp8BlockMode.Subblocks;
         if (!independent)
         {
-            Vp8IntraPrediction.Predict(input.Planes.Y, input.Block, luma);
+            Vp8IntraPrediction.Predict(input.Planes.Luma, input.Block, luma);
         }
 
         var area = ChromaBlock(input);
-        Vp8IntraPrediction.Predict(input.Planes.U, area, chroma);
-        Vp8IntraPrediction.Predict(input.Planes.V, area, chroma);
+        Vp8IntraPrediction.Predict(input.Planes.ChromaBlue, area, chroma);
+        Vp8IntraPrediction.Predict(input.Planes.ChromaRed, area, chroma);
         input.MotionEdges.Set(default);
         return new(default, !independent, independent, independent ? FilterIntra : -1);
     }
@@ -88,7 +88,7 @@ internal static class Vp8VideoMacroblock
     /// <param name="header">The frame-wide compressed header values.</param>
     /// <returns>The reference motion and filter mode for the reconstructed block.</returns>
     private static Vp8VideoPrediction PredictInter(
-        scoped ref Vp8Bool control,
+        scoped ref Vp8Boolean control,
         scoped Vp8MacroblockInput input,
         scoped ReadOnlySpan<byte> probabilities,
         in Vp8VideoFrameHeader header)
@@ -118,7 +118,7 @@ internal static class Vp8VideoMacroblock
     /// <param name="version">The coded VP8 feature version.</param>
     /// <returns>The retained mode and final vector of the split prediction.</returns>
     private static Vp8VideoPrediction PredictSplit(
-        scoped ref Vp8Bool control,
+        scoped ref Vp8Boolean control,
         scoped Vp8MacroblockInput input,
         scoped ReadOnlySpan<byte> probabilities,
         Vp8MotionVector best,
@@ -141,7 +141,7 @@ internal static class Vp8VideoMacroblock
     /// <param name="choice">The motion prediction mode and its available vectors.</param>
     /// <returns>The chosen motion vector after clamping.</returns>
     private static Vp8MotionVector ReadVector(
-        scoped ref Vp8Bool control,
+        scoped ref Vp8Boolean control,
         scoped Vp8MacroblockInput input,
         scoped ReadOnlySpan<byte> probabilities,
         Vp8MotionChoice choice)
@@ -161,7 +161,7 @@ internal static class Vp8VideoMacroblock
     /// <param name="control">The reader for the frame's control partition.</param>
     /// <param name="probabilities">The active boolean probability table.</param>
     /// <returns>The selected frame reference.</returns>
-    private static Vp8Reference ReadReference(scoped ref Vp8Bool control, Vp8InterProbabilities probabilities)
+    private static Vp8Reference ReadReference(scoped ref Vp8Boolean control, Vp8InterProbabilities probabilities)
     {
         if (control.Read(probabilities.Last) == 0)
         {
@@ -180,7 +180,7 @@ internal static class Vp8VideoMacroblock
     /// <param name="skip">Whether the macroblock coefficient tokens are absent.</param>
     /// <returns>Whether any nonzero coefficients were decoded.</returns>
     private static bool DecodeResidue(
-        scoped ref Vp8Bool tokens,
+        scoped ref Vp8Boolean tokens,
         scoped ReadOnlySpan<byte> probabilities,
         scoped Vp8MacroblockInput input,
         Vp8Quantization quantization,
@@ -206,7 +206,7 @@ internal static class Vp8VideoMacroblock
             quantization.LumaConstantCoefficient,
             quantization.LumaRemainingCoefficients);
         var region = new Vp8ResidualRegion(
-            planes.Y,
+            planes.Luma,
             luma,
             lumaCoding,
             neighbors.TopCoefficients[..ChromaUContext],
@@ -217,8 +217,8 @@ internal static class Vp8VideoMacroblock
 
         var chroma = ChromaBlock(input);
         var coding = new Vp8CoefficientCoding(Vp8Coefficients.Chroma, quantization.ChromaConstantCoefficient, quantization.ChromaRemainingCoefficients);
-        nonzero |= Vp8Residual.Decode(ref tokens, probabilities, Vp8Macroblock.ChromaRegion(planes.U, chroma, coding, neighbors, ChromaUContext), skip);
-        nonzero |= Vp8Residual.Decode(ref tokens, probabilities, Vp8Macroblock.ChromaRegion(planes.V, chroma, coding, neighbors, ChromaVContext), skip);
+        nonzero |= Vp8Residual.Decode(ref tokens, probabilities, Vp8Macroblock.ChromaRegion(planes.ChromaBlue, chroma, coding, neighbors, ChromaUContext), skip);
+        nonzero |= Vp8Residual.Decode(ref tokens, probabilities, Vp8Macroblock.ChromaRegion(planes.ChromaRed, chroma, coding, neighbors, ChromaVContext), skip);
         return nonzero;
     }
 

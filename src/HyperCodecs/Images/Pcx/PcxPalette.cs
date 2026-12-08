@@ -101,7 +101,7 @@ internal static class PcxPalette
         var paletteOffset = source.Length - VgaLength;
         if (header.Version == PcxHeader.VgaVersion && paletteOffset >= PcxHeader.Length && source[paletteOffset] == VgaMarker)
         {
-            CopyRgb(source[(paletteOffset + 1)..], destination);
+            CopyRedGreenBlue(source[(paletteOffset + 1)..], destination);
             return paletteOffset;
         }
 
@@ -138,7 +138,7 @@ internal static class PcxPalette
         }
         else
         {
-            CopyRgb(header.HasCustomPalette ? active : DefaultEga[..active.Length], destination);
+            CopyRedGreenBlue(header.HasCustomPalette ? active : DefaultEga[..active.Length], destination);
         }
     }
 
@@ -166,22 +166,22 @@ internal static class PcxPalette
 
         const int BrightIndex = 8;
         var intensity = (flags & CgaBrightFlag) != 0 ? BrightIndex : 0;
-        destination[0] = ReadRgb(DefaultEga[((source[0] >> CgaBackgroundShift) * EntryBytes)..]);
+        destination[0] = ReadRedGreenBlue(DefaultEga[((source[0] >> CgaBackgroundShift) * EntryBytes)..]);
         for (var index = 0; index < EntryBytes; index++)
         {
-            destination[index + 1] = ReadRgb(DefaultEga[((selectors[offset + index] + intensity) * EntryBytes)..]);
+            destination[index + 1] = ReadRedGreenBlue(DefaultEga[((selectors[offset + index] + intensity) * EntryBytes)..]);
         }
     }
 
     /// <summary>Copies RGB triplets into the packed pixel palette.</summary>
     /// <param name="source">The RGB triplets to convert.</param>
     /// <param name="destination">The packed palette entries.</param>
-    private static void CopyRgb(ReadOnlySpan<byte> source, Span<uint> destination)
+    private static void CopyRedGreenBlue(ReadOnlySpan<byte> source, Span<uint> destination)
     {
         var entries = source.Length / EntryBytes;
         for (var index = 0; index < entries; index++)
         {
-            destination[index] = ReadRgb(source[(index * EntryBytes)..]);
+            destination[index] = ReadRedGreenBlue(source[(index * EntryBytes)..]);
         }
     }
 
@@ -189,7 +189,7 @@ internal static class PcxPalette
     /// <param name="source">At least one RGB triplet.</param>
     /// <returns>A pixel in little-endian RGBA order.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint ReadRgb(ReadOnlySpan<byte> source) => Pack(source[0], source[1], source[sizeof(ushort)]);
+    private static uint ReadRedGreenBlue(ReadOnlySpan<byte> source) => Pack(source[0], source[1], source[sizeof(ushort)]);
 
     /// <summary>Packs three channels and opaque alpha into an RGBA word.</summary>
     /// <param name="red">The red channel.</param>

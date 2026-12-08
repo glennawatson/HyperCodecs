@@ -35,7 +35,7 @@ internal readonly record struct Vp8VideoFrameHeader(
     /// <param name="dequantization">Receives the resolved dequantization multipliers by segment.</param>
     /// <returns>The decoded values for the current frame or prediction unit.</returns>
     internal static Vp8VideoFrameHeader Read(
-        scoped ref Vp8Bool bits,
+        scoped ref Vp8Boolean bits,
         in Vp8VideoTag tag,
         Vp8VideoPicture picture,
         scoped Vp8VideoEntropy entropy,
@@ -65,7 +65,7 @@ internal readonly record struct Vp8VideoFrameHeader(
     /// <summary>Verifies the keyframe color space and consumes the clamping flag.</summary>
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <exception cref="InvalidDataException">The keyframe color space is reserved.</exception>
-    private static void ReadKeyColor(scoped ref Vp8Bool bits)
+    private static void ReadKeyColor(scoped ref Vp8Boolean bits)
     {
         if (bits.Flag())
         {

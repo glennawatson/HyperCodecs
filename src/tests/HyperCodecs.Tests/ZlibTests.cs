@@ -83,11 +83,11 @@ public sealed class ZlibTests
         Span<ushort> symbols = stackalloc ushort[DeflateHuffman.RangeCount];
         Span<DeflateCodeRange> ranges = stackalloc DeflateCodeRange[DeflateHuffman.RangeCount];
         DeflateHuffman.Build(lengths, lookup, LookupBits, ranges, symbols, DeflateHuffman.Alphabet.Literals);
-        var reader = new LsbBitReader([0xFF, 0x7F]);
+        var reader = new LeastSignificantBitReader([0xFF, 0x7F]);
         var decoded = DeflateHuffman.Read(ref reader, new(lookup, LookupBits, ranges, symbols));
         var bits = reader.BitPosition;
         await Assert.That(decoded).IsEqualTo(LastSymbol);
-        await Assert.That(bits).IsEqualTo(DeflateHuffman.MaxBits);
+        await Assert.That(bits).IsEqualTo(DeflateHuffman.MaximumBits);
     }
 
     /// <summary>Allows the one-symbol and empty-distance exceptions to complete dynamic trees.</summary>
@@ -168,9 +168,9 @@ public sealed class ZlibTests
     [Test]
     public void ReferenceCompression_RoundTripsRepeatingPatterns(CancellationToken token)
     {
-        const int MaxPattern = 279;
-        const int MaxRepeats = 28;
-        Gen.Byte.Array[1, MaxPattern].SelectMany(pattern => Gen.Int[1, MaxRepeats].Select(repeat => new Pattern(pattern, repeat)))
+        const int MaximumPattern = 279;
+        const int MaximumRepeats = 28;
+        Gen.Byte.Array[1, MaximumPattern].SelectMany(pattern => Gen.Int[1, MaximumRepeats].Select(repeat => new Pattern(pattern, repeat)))
             .Sample(pattern => TestPattern(pattern, token), seed: Seed, iter: Trials, threads: 1);
     }
 

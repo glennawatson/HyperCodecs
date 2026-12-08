@@ -47,7 +47,7 @@ public class HyperCodecsMpegVideoIntraEncodeBenchmarks
     public int EncodeSequence()
     {
         _output.ResetWrittenCount();
-        MpegVideoIntraEncoder.Encode(_frames, new(Codec, MpegVideoFrameRate.Fps25, Quantizer), _output, CancellationToken.None);
+        MpegVideoIntraEncoder.Encode(_frames, new(Codec, MpegVideoFrameRate.FramesPerSecond25, Quantizer), _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 

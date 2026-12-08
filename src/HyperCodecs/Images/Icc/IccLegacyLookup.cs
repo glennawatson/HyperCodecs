@@ -26,7 +26,7 @@ internal static class IccLegacyLookup
     /// <summary>The offset of the output channel count.</summary>
     private const int OutputOffset = 9;
 
-    /// <summary>The offset of the uniform CLUT axis length.</summary>
+    /// <summary>The offset of the uniform colour lookup table axis length.</summary>
     private const int GridOffset = 10;
 
     /// <summary>Checks and borrows the three tables of a legacy ICC tag.</summary>
@@ -37,9 +37,9 @@ internal static class IccLegacyLookup
     /// <exception cref="InvalidDataException">The tag header, channel count or table bounds are invalid.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static IccLegacyLookupPipeline Read(ReadOnlySpan<byte> tag, int expectedChannels, bool xyzInput) =>
-        Read(tag, expectedChannels, IccLookupClut.PcsChannels, xyzInput);
+        Read(tag, expectedChannels, IccLookupColorLookupTable.ProfileConnectionSpaceChannels, xyzInput);
 
-    /// <summary>Measures legacy tone tables and CLUT for either transform direction.</summary>
+    /// <summary>Measures legacy tone tables and colour lookup table for either transform direction.</summary>
     /// <param name="tag">The entire lookup tag.</param>
     /// <param name="inputs">The expected input channel count.</param>
     /// <param name="outputs">The expected output channel count.</param>
@@ -62,22 +62,22 @@ internal static class IccLegacyLookup
         var available = tag.Length - header - inputLength - outputLength;
         var lookupLength = MeasureGrid(grid, inputs, available, outputs * bytes);
         var input = tag.Slice(header, inputLength);
-        var clut = tag.Slice(header + inputLength, lookupLength);
+        var colorLookupTable = tag.Slice(header + inputLength, lookupLength);
         var output = tag.Slice(header + inputLength + lookupLength, outputLength);
-        var matrix = xyzInput ? IccRgbMatrix.Read(tag[MatrixOffset..]) : default;
-        return new(input, new(clut, bytes, grid, []), output, shape, matrix);
+        var matrix = xyzInput ? IccRedGreenBlueMatrix.Read(tag[MatrixOffset..]) : default;
+        return new(input, new(colorLookupTable, bytes, grid, []), output, shape, matrix);
     }
 
-    /// <summary>Evaluates the matrix, input tables, CLUT and output tables in ICC wire order.</summary>
+    /// <summary>Evaluates the matrix, input tables, colour lookup table and output tables in ICC wire order.</summary>
     /// <param name="pipeline">The validated legacy lookup stages.</param>
     /// <param name="values">The caller's supplied device values.</param>
-    /// <returns>The interpolated, normalized PCS codes.</returns>
+    /// <returns>The interpolated, normalized profile connection space codes.</returns>
     [SkipLocalsInit]
     internal static Vector128<float> Evaluate(scoped in IccLegacyLookupPipeline pipeline, ReadOnlySpan<float> values)
     {
         var shape = pipeline.Shape;
-        Span<float> coordinates = stackalloc float[IccLookupClut.MaxChannels];
-        Span<IccLookupAxis> axes = stackalloc IccLookupAxis[IccLookupClut.MaxChannels];
+        Span<float> coordinates = stackalloc float[IccLookupColorLookupTable.MaximumChannels];
+        Span<IccLookupAxis> axes = stackalloc IccLookupAxis[IccLookupColorLookupTable.MaximumChannels];
         return Evaluate(pipeline, values, coordinates[..shape.Channels], axes[..shape.Channels]);
     }
 
@@ -85,18 +85,18 @@ internal static class IccLegacyLookup
     /// <param name="pipeline">The validated legacy lookup stages.</param>
     /// <param name="values">The normalized device values.</param>
     /// <param name="coordinates">Scratch for each transformed device coordinate.</param>
-    /// <param name="axes">The cells for CLUT interpolation.</param>
-    /// <returns>The interpolated, normalized PCS codes.</returns>
+    /// <param name="axes">The cells for colour lookup table interpolation.</param>
+    /// <returns>The interpolated, normalized profile connection space codes.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Vector128<float> Evaluate(scoped in IccLegacyLookupPipeline pipeline, ReadOnlySpan<float> values, Span<float> coordinates, Span<IccLookupAxis> axes)
     {
         ReadInput(pipeline, values, coordinates);
-        var color = IccLookupClut.Sample(pipeline.Clut, coordinates, axes);
+        var color = IccLookupColorLookupTable.Sample(pipeline.ColorLookupTable, coordinates, axes);
         return ReadOutput(pipeline, color);
     }
 
-    /// <summary>Builds the CLUT coordinate for each possible packed byte, once per row.</summary>
-    /// <param name="pipeline">The input tone tables and CLUT geometry.</param>
+    /// <summary>Builds the colour lookup table coordinate for each possible packed byte, once per row.</summary>
+    /// <param name="pipeline">The input tone tables and colour lookup table geometry.</param>
     /// <param name="table">The caller's table of possible coordinates.</param>
     /// <param name="token">Cancels preparation between device channels.</param>
     internal static void PrepareByteTable(scoped in IccLegacyLookupPipeline pipeline, Span<IccLookupByteCell> table, CancellationToken token)
@@ -106,27 +106,27 @@ internal static class IccLegacyLookup
         var shape = pipeline.Shape;
         var bytes = shape.Bytes;
         var entries = shape.InputEntries;
-        var stride = bytes * IccLookupClut.PcsChannels;
+        var stride = bytes * IccLookupColorLookupTable.ProfileConnectionSpaceChannels;
         for (var channel = shape.Channels - 1; channel >= 0; channel--)
         {
             token.ThrowIfCancellationRequested();
-            var points = pipeline.Clut.Points(channel);
+            var points = pipeline.ColorLookupTable.Points(channel);
             var destination = table.Slice(channel * Values, Values);
             var curve = pipeline.Input.Slice(channel * entries * bytes, entries * bytes);
             for (var sample = 0; sample < destination.Length; sample++)
             {
                 var value = Interpolate(curve, entries, bytes, sample * Unit);
-                destination[sample] = IccLookupClut.SelectCell(value, points, stride);
+                destination[sample] = IccLookupColorLookupTable.SelectCell(value, points, stride);
             }
 
             stride *= points;
         }
     }
 
-    /// <summary>Applies the output curves to an interpolated CLUT value.</summary>
+    /// <summary>Applies the output curves to an interpolated colour lookup table value.</summary>
     /// <param name="pipeline">The validated output tone tables.</param>
     /// <param name="color">The interpolated coordinates in the output curves.</param>
-    /// <returns>The normalized PCS codes.</returns>
+    /// <returns>The normalized profile connection space codes.</returns>
     internal static Vector128<float> ReadOutput(scoped in IccLegacyLookupPipeline pipeline, Vector128<float> color)
     {
         var shape = pipeline.Shape;
@@ -135,7 +135,7 @@ internal static class IccLegacyLookup
         return Vector128.Create(
             Interpolate(output, shape.OutputEntries, shape.Bytes, color.GetElement(0)),
             Interpolate(output[stride..], shape.OutputEntries, shape.Bytes, color.GetElement(1)),
-            Interpolate(output[(stride + stride)..], shape.OutputEntries, shape.Bytes, color.GetElement(IccLookupClut.PcsChannels - 1)),
+            Interpolate(output[(stride + stride)..], shape.OutputEntries, shape.Bytes, color.GetElement(IccLookupColorLookupTable.ProfileConnectionSpaceChannels - 1)),
             0);
     }
 
@@ -148,16 +148,16 @@ internal static class IccLegacyLookup
         var entries = pipeline.Shape.OutputEntries;
         var stride = entries * bytes;
         var tables = pipeline.Output;
-        for (var i = 0; i < components.Length; i++)
+        for (var index = 0; index < components.Length; index++)
         {
-            components[i] = Interpolate(tables[(i * stride)..], entries, bytes, components[i]);
+            components[index] = Interpolate(tables[(index * stride)..], entries, bytes, components[index]);
         }
     }
 
     /// <summary>Applies the optional XYZ matrix and samples the input curves.</summary>
     /// <param name="pipeline">The wire data and input layout.</param>
     /// <param name="source">The input values.</param>
-    /// <param name="coordinates">The CLUT inputs to fill.</param>
+    /// <param name="coordinates">The colour lookup table inputs to fill.</param>
     internal static void ReadInput(scoped in IccLegacyLookupPipeline pipeline, ReadOnlySpan<float> source, Span<float> coordinates)
     {
         var shape = pipeline.Shape;
@@ -166,16 +166,16 @@ internal static class IccLegacyLookup
         var curves = pipeline.Input;
         if (shape.XyzInput)
         {
-            var xyz = pipeline.Matrix.Multiply(source[0], source[1], source[IccLookupClut.PcsChannels - 1]);
+            var xyz = pipeline.Matrix.Multiply(source[0], source[1], source[IccLookupColorLookupTable.ProfileConnectionSpaceChannels - 1]);
             coordinates[0] = Interpolate(curves, entries, shape.Bytes, (float)xyz.X);
             coordinates[1] = Interpolate(curves[stride..], entries, shape.Bytes, (float)xyz.Y);
-            coordinates[IccLookupClut.PcsChannels - 1] = Interpolate(curves[(stride + stride)..], entries, shape.Bytes, (float)xyz.Z);
+            coordinates[IccLookupColorLookupTable.ProfileConnectionSpaceChannels - 1] = Interpolate(curves[(stride + stride)..], entries, shape.Bytes, (float)xyz.Z);
             return;
         }
 
-        for (var i = 0; i < coordinates.Length; i++)
+        for (var index = 0; index < coordinates.Length; index++)
         {
-            coordinates[i] = Interpolate(curves[(i * stride)..], entries, shape.Bytes, source[i]);
+            coordinates[index] = Interpolate(curves[(index * stride)..], entries, shape.Bytes, source[index]);
         }
     }
 
@@ -189,8 +189,8 @@ internal static class IccLegacyLookup
     private static IccLegacyLookupShape ReadShape(ReadOnlySpan<byte> source, int channels, int bytes, bool xyzInput)
     {
         const int FixedEntries = byte.MaxValue + 1;
-        const int MinEntries = 2;
-        const int MaxEntries = 4096;
+        const int MinimumEntries = 2;
+        const int MaximumEntries = 4096;
         if (bytes == 1)
         {
             return new(FixedEntries, FixedEntries, channels, bytes, xyzInput);
@@ -198,7 +198,7 @@ internal static class IccLegacyLookup
 
         var input = BinaryPrimitives.ReadUInt16BigEndian(source[ShortHeader..]);
         var output = BinaryPrimitives.ReadUInt16BigEndian(source[(ShortHeader + sizeof(ushort))..]);
-        return input is >= MinEntries and <= MaxEntries && output is >= MinEntries and <= MaxEntries
+        return input is >= MinimumEntries and <= MaximumEntries && output is >= MinimumEntries and <= MaximumEntries
             ? new(input, output, channels, bytes, xyzInput)
             : throw new InvalidDataException("The ICC lut16Type table entry count is invalid.");
     }
@@ -207,8 +207,8 @@ internal static class IccLegacyLookup
     /// <param name="points">The number of nodes along each axis.</param>
     /// <param name="channels">The count of device-input axes.</param>
     /// <param name="available">The remaining bytes after reserving the tone tables.</param>
-    /// <param name="nodeBytes">The CLUT bytes per complete node.</param>
-    /// <returns>The complete CLUT length.</returns>
+    /// <param name="nodeBytes">The colour lookup table bytes per complete node.</param>
+    /// <returns>The complete colour lookup table length.</returns>
     /// <exception cref="InvalidDataException">The grid is incomplete or cannot fit inside the tag.</exception>
     private static int MeasureGrid(int points, int channels, int available, int nodeBytes)
     {
@@ -241,11 +241,11 @@ internal static class IccLegacyLookup
     /// <returns>The interpolated table response.</returns>
     private static float Interpolate(ReadOnlySpan<byte> table, int entries, int bytes, float value)
     {
-        var position = IccLookupClut.Unit(value) * (entries - 1);
+        var position = IccLookupColorLookupTable.Unit(value) * (entries - 1);
         var lower = (int)position;
         var offset = lower * bytes;
-        var first = IccLookupClut.ReadUnit(table, offset, bytes);
+        var first = IccLookupColorLookupTable.ReadUnit(table, offset, bytes);
         var fraction = position - lower;
-        return fraction <= 0 ? first : first + ((IccLookupClut.ReadUnit(table, offset + bytes, bytes) - first) * fraction);
+        return fraction <= 0 ? first : first + ((IccLookupColorLookupTable.ReadUnit(table, offset + bytes, bytes) - first) * fraction);
     }
 }

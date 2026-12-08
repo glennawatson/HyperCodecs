@@ -24,7 +24,7 @@ internal static class FitsTileWriter
     /// <param name="samples">The entire array in FITS storage order.</param>
     /// <param name="axes">The array dimensions with the first axis varying fastest.</param>
     /// <param name="scaling">The original calibration of the image.</param>
-    /// <param name="options">The tile codec, primary HDU flag, and codec options.</param>
+    /// <param name="options">The tile codec, primary header data unit flag, and codec options.</param>
     /// <param name="destination">The output buffer writer.</param>
     /// <param name="token">Cancels compression and writing.</param>
     /// <exception cref="ArgumentException">The selected codec does not support the input sample type.</exception>
@@ -40,7 +40,7 @@ internal static class FitsTileWriter
         token.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentOutOfRangeException.ThrowIfZero(samples.Length, nameof(samples));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(axes.Length, FitsFraming.MaxTileAxes, nameof(axes));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(axes.Length, FitsFraming.MaximumTileAxes, nameof(axes));
         FitsImageWriter.ValidateShape(axes, samples.Length);
         var compression = options.Compression;
         ArgumentOutOfRangeException.ThrowIfLessThan((uint)compression, (uint)FitsTileCompression.Gzip);
@@ -139,7 +139,7 @@ internal static class FitsTileWriter
     /// <param name="samples">The entire array in native byte order.</param>
     /// <param name="axes">The original image dimensions.</param>
     /// <param name="destination">The output buffer writer.</param>
-    /// <param name="withPrimary">Whether to write an empty primary HDU first.</param>
+    /// <param name="withPrimary">Whether to write an empty primary header data unit first.</param>
     /// <param name="image">The logical metadata and table shape.</param>
     /// <param name="plane">The height and sample width of an image plane.</param>
     /// <param name="token">Cancels processing.</param>
@@ -148,7 +148,7 @@ internal static class FitsTileWriter
         ReadOnlySpan<int> axes,
         IBufferWriter<byte> destination,
         bool withPrimary,
-        in FitsTileWriteInfo image,
+        in FitsTileWriteInformation image,
         PlaneFormat plane,
         CancellationToken token)
     {
@@ -221,7 +221,7 @@ internal static class FitsTileWriter
         };
         var elementBytes = layout.Compression == FitsTileCompression.Plio ? sizeof(short) : 1;
         var quantized = layout.Quantization.HasValue;
-        var tableRowBytes = quantized ? FitsTileWriteInfo.QuantizedRowBytes : FitsTileColumn.ShortWidth;
+        var tableRowBytes = quantized ? FitsTileWriteInformation.QuantizedRowBytes : FitsTileColumn.ShortWidth;
         var used = 0;
         var row = 0;
         var planeBytes = layout.RowBytes * layout.Plane.Height;

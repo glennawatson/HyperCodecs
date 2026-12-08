@@ -28,7 +28,7 @@ public sealed class BenchmarkCaseGenerator : IIncrementalGenerator
         var benchmarks = context.SyntaxProvider
             .ForAttributeWithMetadataName($"{Attributes}BenchmarkAttribute", static (node, _) => node is MethodDeclarationSyntax, ModelReader.Benchmark)
             .Where(static model => model is not null)
-            .Select(static (model, _) => model!.Value)
+            .Select(static (model, _) => model.GetValueOrDefault())
             .WithTrackingName("Benchmarks")
             .Collect()
             .Select(static (all, _) => new EquatableArray<BenchmarkModel>(all.ToArray()))
@@ -61,7 +61,7 @@ public sealed class BenchmarkCaseGenerator : IIncrementalGenerator
         context.SyntaxProvider
             .ForAttributeWithMetadataName($"{Attributes}{attribute}", static (node, _) => node is MethodDeclarationSyntax, (ctx, ct) => ModelReader.Hook(ctx, kind, ct))
             .Where(static model => model is not null)
-            .Select(static (model, _) => model!.Value)
+            .Select(static (model, _) => model.GetValueOrDefault())
             .Collect()
             .Select(static (all, _) => new EquatableArray<HookModel>(all.ToArray()));
 
@@ -77,7 +77,7 @@ public sealed class BenchmarkCaseGenerator : IIncrementalGenerator
         context.SyntaxProvider
             .ForAttributeWithMetadataName($"{Attributes}{attribute}", static (node, _) => node is PropertyDeclarationSyntax or VariableDeclaratorSyntax, read)
             .Where(static model => model is not null)
-            .Select(static (model, _) => model!.Value)
+            .Select(static (model, _) => model.GetValueOrDefault())
             .Collect()
             .Select(static (all, _) => new EquatableArray<ParameterModel>(all.ToArray()));
 

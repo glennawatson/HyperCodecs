@@ -10,7 +10,7 @@ namespace HyperCodecs.Images.Jpeg2000;
 internal static class Jpeg2000EncodePacket
 {
     /// <summary>Bounds the header for one block in each of up to three subbands, including FF stuffing.</summary>
-    internal const int MaxHeaderBytes = 32;
+    internal const int MaximumHeaderBytes = 32;
 
     /// <summary>The eight-bit no-quantization exponent plus two guard bits, less one (T.800 E-4).</summary>
     internal const int ByteNominalPlanes = Jpeg2000SamplePrecision.ByteBits + 1;
@@ -43,7 +43,7 @@ internal static class Jpeg2000EncodePacket
         }
 
         var offset = writer.Finish();
-        var body = MaxHeaderBytes;
+        var body = MaximumHeaderBytes;
         foreach (var block in blocks)
         {
             if (block.Length == 0)

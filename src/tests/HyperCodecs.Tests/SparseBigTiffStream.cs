@@ -45,9 +45,9 @@ internal sealed class SparseBigTiffStream : Stream
         const int EntryValueOffset = 12;
         const int PhotometricIndex = 4;
         const int StripBytesIndex = 8;
-        const int YCbCr = 6;
+        const int LumaChroma = 6;
         _directory = Directory.ToArray();
-        BinaryPrimitives.WriteUInt16LittleEndian(_directory.AsSpan(sizeof(ulong) + (PhotometricIndex * EntryBytes) + EntryValueOffset), YCbCr);
+        BinaryPrimitives.WriteUInt16LittleEndian(_directory.AsSpan(sizeof(ulong) + (PhotometricIndex * EntryBytes) + EntryValueOffset), LumaChroma);
         BinaryPrimitives.WriteUInt64LittleEndian(_directory.AsSpan(sizeof(ulong) + (StripBytesIndex * EntryBytes) + EntryValueOffset), (ulong)ChromaPixel.Length);
     }
 

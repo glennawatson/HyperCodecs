@@ -55,7 +55,7 @@ public class PsdEncoderBenchmarks
     public void Setup()
     {
         _size = new(Width, Width / AspectRatio);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         for (var offset = 0; offset < _pixels.Length; offset += ImageSize.PixelBytes)
         {
             var sample = unchecked((byte)(offset / ImageSize.PixelBytes));

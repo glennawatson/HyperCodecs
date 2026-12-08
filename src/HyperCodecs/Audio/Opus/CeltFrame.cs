@@ -8,10 +8,10 @@ namespace HyperCodecs.Opus;
 internal sealed class CeltFrame
 {
     /// <summary>The most entries of the normalised bands: two channels of the longest frame, which has eight short blocks of 100 entries.</summary>
-    internal const int MaxNormEntries = 1600;
+    internal const int MaximumNormEntries = 1600;
 
     /// <summary>The most entries of the widest band of the longest frame.</summary>
-    internal const int MaxScratchEntries = 176;
+    internal const int MaximumScratchEntries = 176;
 
     /// <summary>Gets or sets the first band that is coded.</summary>
     internal int Start { get; set; }
@@ -44,10 +44,10 @@ internal sealed class CeltFrame
     internal int CodedBands { get; set; }
 
     /// <summary>Gets the normalised entries of the bands read so far, which later bands fold from, for both channels.</summary>
-    internal float[] Norm { get; } = new float[CeltFrame.MaxNormEntries];
+    internal float[] Norm { get; } = new float[CeltFrame.MaximumNormEntries];
 
     /// <summary>Gets the space a band reshapes the entries it folds from in.</summary>
-    internal float[] Scratch { get; } = new float[CeltFrame.MaxScratchEntries];
+    internal float[] Scratch { get; } = new float[CeltFrame.MaximumScratchEntries];
 
     /// <summary>Gets the bits the frame asked to add to or take from each band.</summary>
     internal int[] Offsets { get; } = new int[CeltEnergy.Bands];

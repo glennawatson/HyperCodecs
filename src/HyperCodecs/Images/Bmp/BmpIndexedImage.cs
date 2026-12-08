@@ -40,7 +40,7 @@ public readonly ref struct BmpIndexedImage
 
     /// <summary>Gets the byte count of the complete packed raster.</summary>
     /// <exception cref="InvalidDataException">The raster does not fit in one span.</exception>
-    public int ByteCount => Size.Height > 0 && RowBytes <= int.MaxValue / Size.Height
+    public int ByteCount => RowBytes <= int.MaxValue / Size.Height
         ? RowBytes * Size.Height
         : throw new InvalidDataException("The packed BMP raster does not fit in a single buffer.");
 
@@ -52,19 +52,19 @@ public readonly ref struct BmpIndexedImage
     /// <param name="cancellationToken">Cancels palette conversion.</param>
     /// <exception cref="ArgumentOutOfRangeException">The destination cannot hold the palette.</exception>
     /// <exception cref="ArgumentException">The destination overlaps the source.</exception>
-    public void CopyPaletteRgb(Span<byte> destination, CancellationToken cancellationToken)
+    public void CopyPaletteRedGreenBlue(Span<byte> destination, CancellationToken cancellationToken)
     {
-        const int RgbBytes = 3;
-        var target = BmpLayout.ValidateDestination(_dib, destination, PaletteCount * RgbBytes, cancellationToken);
+        const int RedGreenBlueBytes = 3;
+        var target = BmpLayout.ValidateDestination(_dib, destination, PaletteCount * RedGreenBlueBytes, cancellationToken);
         var stride = _layout.Header.PaletteStride;
         var palette = _dib[_layout.PaletteOffset..];
-        for (var i = 0; i < PaletteCount; i++)
+        for (var index = 0; index < PaletteCount; index++)
         {
-            var rgb = target.Slice(i * RgbBytes, RgbBytes);
-            var bgr = palette[(i * stride)..];
-            rgb[0] = bgr[BmpPalette.RedByte];
-            rgb[1] = bgr[1];
-            rgb[BmpPalette.RedByte] = bgr[0];
+            var redGreenBlue = target.Slice(index * RedGreenBlueBytes, RedGreenBlueBytes);
+            var blueGreenRed = palette[(index * stride)..];
+            redGreenBlue[0] = blueGreenRed[BmpPalette.RedByte];
+            redGreenBlue[1] = blueGreenRed[1];
+            redGreenBlue[BmpPalette.RedByte] = blueGreenRed[0];
         }
     }
 
@@ -102,7 +102,7 @@ public readonly ref struct BmpIndexedImage
     {
         var target = BmpLayout.ValidateDestination(_dib, destination, ByteCount, cancellationToken);
         var pixels = _dib.Slice(_layout.PixelOffset, _layout.PixelLength);
-        if (_layout.Header.Compression == BmpCompression.Rgb)
+        if (_layout.Header.Compression == BmpCompression.RedGreenBlue)
         {
             BmpPackedRows.Decode(pixels, target, in _layout, RowBytes, invert, cancellationToken);
         }
@@ -120,14 +120,14 @@ public readonly ref struct BmpIndexedImage
         const int TwoEntries = 2;
         const uint Black = 0xFF000000;
         invert = false;
-        if (BitDepth != BmpHeader.MonoDepth || PaletteCount != TwoEntries)
+        if (BitDepth != BmpHeader.MonochromeDepth || PaletteCount != TwoEntries)
         {
             return false;
         }
 
         var palette = _dib[_layout.PaletteOffset..];
-        var first = BmpPalette.ReadBgr(palette);
-        var second = BmpPalette.ReadBgr(palette[_layout.Header.PaletteStride..]);
+        var first = BmpPalette.ReadBlueGreenRed(palette);
+        var second = BmpPalette.ReadBlueGreenRed(palette[_layout.Header.PaletteStride..]);
         invert = first == uint.MaxValue && second == Black;
         return invert || (first == Black && second == uint.MaxValue);
     }

@@ -28,7 +28,7 @@ public sealed class Jpeg2000PackedHeaderTests
     {
         var sample = Jpeg2000PackedHeaderInput.Build((Jpeg2000PackedHeaderInput.Placement)placement, marked, token);
         var native = new int[sample.Expected.Length];
-        var raster = new byte[Jpeg2000PackedHeaderInput.Size.RgbaByteCount];
+        var raster = new byte[Jpeg2000PackedHeaderInput.Size.RedGreenBlueAlphaByteCount];
         var planar = Jpeg2000Decoder.DecodePlanar(sample.Data, native, token);
         var packed = ImageDecoders.Decode(sample.Data, raster, token);
         await Assert.That(planar.Size).IsEqualTo(Jpeg2000PackedHeaderInput.Size);

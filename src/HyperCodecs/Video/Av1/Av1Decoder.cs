@@ -154,7 +154,7 @@ public sealed class Av1Decoder : VideoDecoder
         while (!data.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var payload = Av1Obu.ReadVideo(data, out var type, out var count);
+            var payload = Av1OpenBitstreamUnit.ReadVideo(data, out var type, out var count);
             data = data[count..];
             if (type == TileGroup)
             {
@@ -162,7 +162,7 @@ public sealed class Av1Decoder : VideoDecoder
                 Reconstruct(payload, header, time, output, cancellationToken);
                 pending = null;
             }
-            else if (type is not (Av1Obu.Metadata or Av1Obu.Padding))
+            else if (type is not (Av1OpenBitstreamUnit.Metadata or Av1OpenBitstreamUnit.Padding))
             {
                 CheckComplete(pending.HasValue);
                 pending = ReadFrameOrControl(payload, type, time, output, cancellationToken);
@@ -185,18 +185,18 @@ public sealed class Av1Decoder : VideoDecoder
     {
         switch (type)
         {
-            case Av1Obu.SequenceHeader:
+            case Av1OpenBitstreamUnit.SequenceHeader:
             {
                 ReadSequence(payload, cancellationToken);
                 break;
             }
 
-            case Av1Obu.Frame or FrameHeader:
+            case Av1OpenBitstreamUnit.Frame or FrameHeader:
             {
-                return ReadFrame(payload, type == Av1Obu.Frame, time, output, cancellationToken);
+                return ReadFrame(payload, type == Av1OpenBitstreamUnit.Frame, time, output, cancellationToken);
             }
 
-            case Av1Obu.TemporalDelimiter when !payload.IsEmpty:
+            case Av1OpenBitstreamUnit.TemporalDelimiter when !payload.IsEmpty:
             {
                 throw new InvalidDataException("An AV1 temporal delimiter has a payload.");
             }
@@ -278,7 +278,7 @@ public sealed class Av1Decoder : VideoDecoder
         }
 
         _references.Refresh(header.Invalidate, default);
-        _references.Refresh(header.Refresh, new(buffer, header.Picture.Kind, header.OrderHint, header.Picture.Showable, header.DefaultCdf));
+        _references.Refresh(header.Refresh, new(buffer, header.Picture.Kind, header.OrderHint, header.Picture.Showable, header.DefaultCumulativeDistributionFunction));
     }
 
     /// <summary>Reconstructs a new display-only picture directly into its rented luma plane.</summary>

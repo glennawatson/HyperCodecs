@@ -8,14 +8,14 @@ namespace HyperCodecs.Opus;
 internal static class SilkTables
 {
     /// <summary>Gets the quantised stereo prediction values, in Q13.</summary>
-    internal static ReadOnlySpan<short> StereoPredictorQuant =>
+    internal static ReadOnlySpan<short> StereoPredictorQuantisation =>
     [
         -0x35A4, -0x2742, -0x204A, -0x1D66, -0x1964, -0x1388, -0x0B86, -0x0334,
         0x0334, 0x0B86, 0x1388, 0x1964, 0x1D66, 0x204A, 0x2742, 0x35A4,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the joint stereo prediction index.</summary>
-    internal static ReadOnlySpan<byte> StereoPredictorJointIcdf =>
+    internal static ReadOnlySpan<byte> StereoPredictorJointProbabilityTable =>
     [
         0xF9, 0xF7, 0xF6, 0xF5, 0xF4,
         0xEA, 0xD2, 0xCA, 0xC9, 0xC8,
@@ -25,97 +25,97 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the flag that only the mid channel is coded.</summary>
-    internal static ReadOnlySpan<byte> StereoMidOnlyIcdf =>
+    internal static ReadOnlySpan<byte> StereoMidOnlyProbabilityTable =>
     [
         0x40, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the redundancy flags of a packet of two frames.</summary>
-    internal static ReadOnlySpan<byte> Lbrr2Icdf =>
+    internal static ReadOnlySpan<byte> LowBitRateRedundancy2ProbabilityTable =>
     [
         0xCB, 0x96, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the redundancy flags of a packet of three frames.</summary>
-    internal static ReadOnlySpan<byte> Lbrr3Icdf =>
+    internal static ReadOnlySpan<byte> LowBitRateRedundancy3ProbabilityTable =>
     [
         0xD7, 0xC3, 0xA6, 0x7D, 0x6E, 0x52, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of an excitation least significant bit.</summary>
-    internal static ReadOnlySpan<byte> LsbIcdf =>
+    internal static ReadOnlySpan<byte> LeastSignificantBitsProbabilityTable =>
     [
         0x78, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the scaling of the long-term prediction.</summary>
-    internal static ReadOnlySpan<byte> LtpScaleIcdf =>
+    internal static ReadOnlySpan<byte> LongTermPredictionScaleProbabilityTable =>
     [
         0x80, 0x40, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the signal type and quantisation offset when the frame has voice activity.</summary>
-    internal static ReadOnlySpan<byte> TypeOffsetVadIcdf =>
+    internal static ReadOnlySpan<byte> TypeOffsetVoiceActivityDetectionProbabilityTable =>
     [
         0xE8, 0x9E, 0x0A, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the signal type and quantisation offset when the frame has no voice activity.</summary>
-    internal static ReadOnlySpan<byte> TypeOffsetNoVadIcdf =>
+    internal static ReadOnlySpan<byte> TypeOffsetNoVoiceActivityDetectionProbabilityTable =>
     [
         0xE6, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the interpolation factor of the line spectral frequencies.</summary>
-    internal static ReadOnlySpan<byte> NlsfInterpolationIcdf =>
+    internal static ReadOnlySpan<byte> NormalisedLineSpectralFrequencyInterpolationProbabilityTable =>
     [
         0xF3, 0xDD, 0xC0, 0xB5, 0x00,
     ];
 
     /// <summary>Gets the scales of the long-term prediction, in Q14.</summary>
-    internal static ReadOnlySpan<short> LtpScales =>
+    internal static ReadOnlySpan<short> LongTermPredictionScales =>
     [
         0x3CCD, 0x3000, 0x2000,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of a uniform choice of three.</summary>
-    internal static ReadOnlySpan<byte> Uniform3Icdf =>
+    internal static ReadOnlySpan<byte> Uniform3ProbabilityTable =>
     [
         0xAB, 0x55, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of a uniform choice of four.</summary>
-    internal static ReadOnlySpan<byte> Uniform4Icdf =>
+    internal static ReadOnlySpan<byte> Uniform4ProbabilityTable =>
     [
         0xC0, 0x80, 0x40, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of a uniform choice of five.</summary>
-    internal static ReadOnlySpan<byte> Uniform5Icdf =>
+    internal static ReadOnlySpan<byte> Uniform5ProbabilityTable =>
     [
         0xCD, 0x9A, 0x66, 0x33, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of a uniform choice of six.</summary>
-    internal static ReadOnlySpan<byte> Uniform6Icdf =>
+    internal static ReadOnlySpan<byte> Uniform6ProbabilityTable =>
     [
         0xD5, 0xAB, 0x80, 0x55, 0x2B, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of a uniform choice of eight.</summary>
-    internal static ReadOnlySpan<byte> Uniform8Icdf =>
+    internal static ReadOnlySpan<byte> Uniform8ProbabilityTable =>
     [
         0xE0, 0xC0, 0xA0, 0x80, 0x60, 0x40, 0x20, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the extension of a line spectral frequency residual.</summary>
-    internal static ReadOnlySpan<byte> NlsfExtensionIcdf =>
+    internal static ReadOnlySpan<byte> NormalisedLineSpectralFrequencyExtensionProbabilityTable =>
     [
         0x64, 0x28, 0x10, 0x07, 0x03, 0x01, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the first gain index, for each signal type.</summary>
-    internal static ReadOnlySpan<byte> GainIcdf =>
+    internal static ReadOnlySpan<byte> GainProbabilityTable =>
     [
         0xE0, 0x70, 0x2C, 0x0F, 0x03, 0x02, 0x01, 0x00,
         0xFE, 0xED, 0xC0, 0x84, 0x46, 0x17, 0x04, 0x00,
@@ -123,7 +123,7 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of a gain change.</summary>
-    internal static ReadOnlySpan<byte> DeltaGainIcdf =>
+    internal static ReadOnlySpan<byte> DeltaGainProbabilityTable =>
     [
         0xFA, 0xF5, 0xEA, 0xCB, 0x47, 0x32, 0x2A, 0x26, 0x23, 0x21, 0x1F, 0x1D,
         0x1C, 0x1B, 0x1A, 0x19, 0x18, 0x17, 0x16, 0x15, 0x14, 0x13, 0x12, 0x11,
@@ -132,26 +132,26 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the periodicity index of the long-term prediction.</summary>
-    internal static ReadOnlySpan<byte> LtpPeriodicityIcdf =>
+    internal static ReadOnlySpan<byte> LongTermPredictionPeriodicityProbabilityTable =>
     [
         0xB3, 0x63, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the filter index of the long-term prediction, for the first periodicity.</summary>
-    internal static ReadOnlySpan<byte> LtpGain0Icdf =>
+    internal static ReadOnlySpan<byte> LongTermPredictionGain0ProbabilityTable =>
     [
         0x47, 0x38, 0x2B, 0x1E, 0x15, 0x0C, 0x06, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the filter index of the long-term prediction, for the second periodicity.</summary>
-    internal static ReadOnlySpan<byte> LtpGain1Icdf =>
+    internal static ReadOnlySpan<byte> LongTermPredictionGain1ProbabilityTable =>
     [
         0xC7, 0xA5, 0x90, 0x7C, 0x6D, 0x60, 0x54, 0x47, 0x3D, 0x33, 0x2A, 0x20,
         0x17, 0x0F, 0x08, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the filter index of the long-term prediction, for the third periodicity.</summary>
-    internal static ReadOnlySpan<byte> LtpGain2Icdf =>
+    internal static ReadOnlySpan<byte> LongTermPredictionGain2ProbabilityTable =>
     [
         0xF1, 0xE1, 0xD3, 0xC7, 0xBB, 0xAF, 0xA4, 0x99, 0x8E, 0x84, 0x7B, 0x72,
         0x69, 0x60, 0x58, 0x50, 0x48, 0x40, 0x39, 0x32, 0x2C, 0x26, 0x21, 0x1D,
@@ -159,7 +159,7 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the long-term prediction filters of the first periodicity: five taps each, in Q7.</summary>
-    internal static ReadOnlySpan<sbyte> LtpFilters0 =>
+    internal static ReadOnlySpan<sbyte> LongTermPredictionFilters0 =>
     [
         0x04, 0x06, 0x18, 0x07, 0x05,
         0x00, 0x00, 0x02, 0x00, 0x00,
@@ -172,7 +172,7 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the long-term prediction filters of the second periodicity: five taps each, in Q7.</summary>
-    internal static ReadOnlySpan<sbyte> LtpFilters1 =>
+    internal static ReadOnlySpan<sbyte> LongTermPredictionFilters1 =>
     [
         0x0D, 0x16, 0x27, 0x17, 0x0C,
         -1, 0x24, 0x40, 0x1B, -0x06,
@@ -193,7 +193,7 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the long-term prediction filters of the third periodicity: five taps each, in Q7.</summary>
-    internal static ReadOnlySpan<sbyte> LtpFilters2 =>
+    internal static ReadOnlySpan<sbyte> LongTermPredictionFilters2 =>
     [
         -0x06, 0x1B, 0x3D, 0x27, 0x05,
         -0x0B, 0x2A, 0x58, 0x04, 0x01,
@@ -230,7 +230,7 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the most significant part of the first pitch lag.</summary>
-    internal static ReadOnlySpan<byte> PitchLagIcdf =>
+    internal static ReadOnlySpan<byte> PitchLagProbabilityTable =>
     [
         0xFD, 0xFA, 0xF4, 0xE9, 0xD4, 0xB6, 0x96, 0x83, 0x78, 0x6E, 0x62, 0x55,
         0x48, 0x3C, 0x31, 0x28, 0x20, 0x19, 0x13, 0x0F, 0x0D, 0x0B, 0x09, 0x08,
@@ -238,14 +238,14 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of a pitch lag change.</summary>
-    internal static ReadOnlySpan<byte> PitchDeltaIcdf =>
+    internal static ReadOnlySpan<byte> PitchDeltaProbabilityTable =>
     [
         0xD2, 0xD0, 0xCE, 0xCB, 0xC7, 0xC1, 0xB7, 0xA8, 0x8E, 0x68, 0x4A, 0x34,
         0x25, 0x1B, 0x14, 0x0E, 0x0A, 0x06, 0x04, 0x02, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the pitch contour of a 20 ms frame at 12 or 16 kHz.</summary>
-    internal static ReadOnlySpan<byte> PitchContourIcdf =>
+    internal static ReadOnlySpan<byte> PitchContourProbabilityTable =>
     [
         0xDF, 0xC9, 0xB7, 0xA7, 0x98, 0x8A, 0x7C, 0x6F, 0x62, 0x58, 0x4F, 0x46,
         0x3E, 0x38, 0x32, 0x2C, 0x27, 0x23, 0x1F, 0x1B, 0x18, 0x15, 0x12, 0x10,
@@ -253,19 +253,19 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the pitch contour of a 20 ms frame at 8 kHz.</summary>
-    internal static ReadOnlySpan<byte> PitchContourNarrowIcdf =>
+    internal static ReadOnlySpan<byte> PitchContourNarrowProbabilityTable =>
     [
         0xBC, 0xB0, 0x9B, 0x8A, 0x77, 0x61, 0x43, 0x2B, 0x1A, 0x0A, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the pitch contour of a 10 ms frame at 12 or 16 kHz.</summary>
-    internal static ReadOnlySpan<byte> PitchContour10MsIcdf =>
+    internal static ReadOnlySpan<byte> PitchContour10MillisecondsProbabilityTable =>
     [
         0xA5, 0x77, 0x50, 0x3D, 0x2F, 0x23, 0x1B, 0x14, 0x0E, 0x09, 0x04, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the pitch contour of a 10 ms frame at 8 kHz.</summary>
-    internal static ReadOnlySpan<byte> PitchContour10MsNarrowIcdf =>
+    internal static ReadOnlySpan<byte> PitchContour10MillisecondsNarrowProbabilityTable =>
     [
         0x71, 0x3F, 0x00,
     ];
@@ -280,7 +280,7 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the pitch lag offsets of the two subframes of a 10 ms frame at 8 kHz, for each contour: 2 rows of 3.</summary>
-    internal static ReadOnlySpan<sbyte> PitchOffsets10MsNarrow =>
+    internal static ReadOnlySpan<sbyte> PitchOffsets10MillisecondsNarrow =>
     [
         0x00, 0x01, 0x00,
         0x00, 0x00, 0x01,
@@ -300,14 +300,14 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the pitch lag offsets of the two subframes of a 10 ms frame at 12 or 16 kHz, for each contour: 2 rows of 12.</summary>
-    internal static ReadOnlySpan<sbyte> PitchOffsets10Ms =>
+    internal static ReadOnlySpan<sbyte> PitchOffsets10Milliseconds =>
     [
         0x00, 0x00, 0x01, -1, 0x01, -1, 0x02, -0x02, 0x02, -0x02, 0x03, -0x03,
         0x00, 0x01, 0x00, 0x01, -1, 0x02, -1, 0x02, -0x02, 0x03, -0x02, 0x03,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the number of pulses in a block of 16, for each of the ten rate levels: 10 rows of 18.</summary>
-    internal static ReadOnlySpan<byte> PulsesPerBlockIcdf =>
+    internal static ReadOnlySpan<byte> PulsesPerBlockProbabilityTable =>
     [
         0x7D, 0x33, 0x1A, 0x12, 0x0F, 0x0C, 0x0B, 0x0A, 0x09, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00,
         0xC6, 0x69, 0x2D, 0x16, 0x0F, 0x0C, 0x0B, 0x0A, 0x09, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00,
@@ -322,14 +322,14 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the rate level, for unvoiced then voiced frames: 2 rows of 9.</summary>
-    internal static ReadOnlySpan<byte> RateLevelIcdf =>
+    internal static ReadOnlySpan<byte> RateLevelProbabilityTable =>
     [
         0xF1, 0xBE, 0xB2, 0x84, 0x57, 0x4A, 0x29, 0x0E, 0x00,
         0xDF, 0xC1, 0x9D, 0x8C, 0x6A, 0x39, 0x27, 0x12, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the sign of a pulse, for each signal type, quantisation offset and block size: 6 rows of 7.</summary>
-    internal static ReadOnlySpan<byte> SignIcdf =>
+    internal static ReadOnlySpan<byte> SignProbabilityTable =>
     [
         0xFE, 0x31, 0x43, 0x4D, 0x52, 0x5D, 0x63,
         0xC6, 0x0B, 0x12, 0x18, 0x1F, 0x24, 0x2D,
@@ -406,7 +406,7 @@ internal static class SilkTables
     ];
 
     /// <summary>Gets the cosines of the line spectral frequencies, 129 points over half a turn, in Q12.</summary>
-    internal static ReadOnlySpan<short> LsfCosine =>
+    internal static ReadOnlySpan<short> LineSpectralFrequencyCosine =>
     [
         0x2000, 0x1FFE, 0x1FF6, 0x1FEA, 0x1FD8, 0x1FC2, 0x1FA8, 0x1F88,
         0x1F62, 0x1F3A, 0x1F0A, 0x1ED8, 0x1EA0, 0x1E62, 0x1E22, 0x1DDC,

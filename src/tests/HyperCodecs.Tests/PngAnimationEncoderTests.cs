@@ -20,7 +20,7 @@ public sealed class PngAnimationEncoderTests
     private const int SmallWidth = 2;
 
     /// <summary>The width and height limit of generated frames.</summary>
-    private const int MaxGeneratedEdge = 17;
+    private const int MaximumGeneratedEdge = 17;
 
     /// <summary>The number of generated frame pairs to check.</summary>
     private const int FuzzIterations = 96;
@@ -71,7 +71,7 @@ public sealed class PngAnimationEncoderTests
         await Assert.That(trailer.Length).IsEqualTo(0);
         await Assert.That(position).IsEqualTo(image.Length);
         await Assert.That(RoundTrips(frames, SmallSize, image, cancellationToken)).IsTrue();
-        var fallback = new byte[SmallSize.RgbaByteCount];
+        var fallback = new byte[SmallSize.RedGreenBlueAlphaByteCount];
         await Assert.That(PngImage.Decode(image, fallback, cancellationToken)).IsEqualTo(SmallSize);
         await Assert.That(fallback.AsSpan().SequenceEqual(frames[0].Pixels.Span)).IsTrue();
     }
@@ -88,7 +88,7 @@ public sealed class PngAnimationEncoderTests
         const int Edge = 129;
         const int Seed = 12_379;
         var size = new ImageSize(Edge, Edge);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(pixels);
         ImageAnimationFrame[] frames = [new(pixels, TimeSpan.Zero), new(pixels, TimeSpan.Zero), new(pixels, TimeSpan.Zero)];
         var destination = new ArrayBufferWriter<byte>();
@@ -105,12 +105,12 @@ public sealed class PngAnimationEncoderTests
     [Test]
     public async Task Encode_SubMinimumPositiveDelay_WritesShortestPositiveFraction(CancellationToken cancellationToken)
     {
-        const int MinDecodedDelayTicks = 153;
+        const int MinimumDecodedDelayTicks = 153;
         var size = new ImageSize(1, 1);
         ImageAnimationFrame[] frames = [new(new byte[ImageSize.PixelBytes], TimeSpan.FromTicks(1))];
         var image = Encode(frames, size, 0, cancellationToken);
         var delay = PngAnimation.GetFrameDelay(image.Span, 0, cancellationToken);
-        await Assert.That(delay).IsEqualTo(TimeSpan.FromTicks(MinDecodedDelayTicks));
+        await Assert.That(delay).IsEqualTo(TimeSpan.FromTicks(MinimumDecodedDelayTicks));
     }
 
     /// <summary>Checks that an invalid delay in a later frame is detected before writing the signature.</summary>
@@ -119,10 +119,10 @@ public sealed class PngAnimationEncoderTests
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(-1L)]
-    [Arguments(PngFrameDelay.MaxTicks + 1)]
+    [Arguments(PngFrameDelay.MaximumTicks + 1)]
     public async Task Encode_InvalidDelayInLaterFrame_LeavesWriterUntouched(long ticks, CancellationToken cancellationToken)
     {
-        var pixels = new byte[SmallSize.RgbaByteCount];
+        var pixels = new byte[SmallSize.RedGreenBlueAlphaByteCount];
         ImageAnimationFrame[] frames = [new(pixels, TimeSpan.Zero), new(pixels, TimeSpan.FromTicks(ticks))];
         var output = new ArrayBufferWriter<byte>();
         await Assert.That(() => PngAnimationEncoder.Encode(frames, SmallSize, 0, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
@@ -140,18 +140,18 @@ public sealed class PngAnimationEncoderTests
     public async Task Encode_GeneratedFrames_RoundTripsComposition(bool interlaced, CancellationToken cancellationToken)
     {
         const string Seed = "0N0XIzNsQ0O2";
-        const int MaxDelay = 4_000;
-        var size = Gen.Select(Gen.Int[1, MaxGeneratedEdge], Gen.Int[1, MaxGeneratedEdge], static (x, y) => new ImageSize(x, y));
+        const int MaximumDelay = 4_000;
+        var size = Gen.Select(Gen.Int[1, MaximumGeneratedEdge], Gen.Int[1, MaximumGeneratedEdge], static (x, y) => new ImageSize(x, y));
         var samples = size.SelectMany(static dimensions => Gen.Select(
-            Gen.Byte.Array[dimensions.RgbaByteCount * FrameCount],
-            Gen.Int[0, MaxDelay],
-            Gen.Int[0, MaxDelay],
+            Gen.Byte.Array[dimensions.RedGreenBlueAlphaByteCount * FrameCount],
+            Gen.Int[0, MaximumDelay],
+            Gen.Int[0, MaximumDelay],
             (pixels, first, second) => new Sample(dimensions, pixels, first, second)));
         var verified = 0;
         samples.Sample(
             sample =>
             {
-                var length = sample.Size.RgbaByteCount;
+                var length = sample.Size.RedGreenBlueAlphaByteCount;
                 ImageAnimationFrame[] frames =
                 [
                     new(sample.Pixels.AsMemory(0, length), TimeSpan.FromMilliseconds(sample.FirstDelay)),
@@ -194,7 +194,7 @@ public sealed class PngAnimationEncoderTests
             return false;
         }
 
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < expected.Length; index++)
         {
             if (PngAnimation.DecodeFrame(encoded, index, output, cancellationToken) != size

@@ -7,16 +7,16 @@ namespace HyperCodecs.Video.Ffv1;
 /// <summary>Groups the caller's plane views for one frame without retaining the input.</summary>
 /// <typeparam name="T">The storage type of one sample.</typeparam>
 /// <param name="y">The plane of luma or grayscale samples.</param>
-/// <param name="cb">The blue-difference samples, empty in grayscale.</param>
-/// <param name="cr">The red-difference samples, empty in grayscale.</param>
-internal readonly ref struct Ffv1Planes<T>(ReadOnlySpan<T> y, ReadOnlySpan<T> cb, ReadOnlySpan<T> cr)
+/// <param name="chromaBlue">The blue-difference samples, empty in grayscale.</param>
+/// <param name="chromaRed">The red-difference samples, empty in grayscale.</param>
+internal readonly ref struct Ffv1Planes<T>(ReadOnlySpan<T> y, ReadOnlySpan<T> chromaBlue, ReadOnlySpan<T> chromaRed)
 {
     /// <summary>Gets the full-resolution luma samples.</summary>
     internal ReadOnlySpan<T> Y { get; } = y;
 
     /// <summary>Gets the full-resolution blue-difference samples.</summary>
-    internal ReadOnlySpan<T> Cb { get; } = cb;
+    internal ReadOnlySpan<T> ChromaBlue { get; } = chromaBlue;
 
     /// <summary>Gets the full-resolution red-difference samples.</summary>
-    internal ReadOnlySpan<T> Cr { get; } = cr;
+    internal ReadOnlySpan<T> ChromaRed { get; } = chromaRed;
 }

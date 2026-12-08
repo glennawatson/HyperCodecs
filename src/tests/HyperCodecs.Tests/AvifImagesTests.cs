@@ -16,7 +16,7 @@ public sealed class AvifImagesTests
     private const string FixtureName = "image-avif-18x14.avif";
 
     /// <summary>The reduced-still frame of a uniform luma field, independently encoded by libaom.</summary>
-    private const string DcFixture = "image-avif-monochrome-dc.avif";
+    private const string AverageFixture = "image-avif-monochrome-dc.avif";
 
     /// <summary>The reduced-still frame of a two-luma pattern, independently encoded by libaom.</summary>
     private const string PaletteFixture = "image-avif-monochrome-palette.avif";
@@ -172,15 +172,15 @@ public sealed class AvifImagesTests
     /// <param name="cancellationToken">Cancels loading or decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(DcFixture)]
+    [Arguments(AverageFixture)]
     [Arguments(PaletteFixture)]
-    public async Task Decode_MonochromeReducedStill_MatchesReferenceRgba(string name, CancellationToken cancellationToken)
+    public async Task Decode_MonochromeReducedStill_MatchesReferenceRedGreenBlueAlpha(string name, CancellationToken cancellationToken)
     {
         var path = FixturePath(name);
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(ImageDecoders.Decode(source, pixels, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(pixels))).IsEqualTo(expected.Trim());
@@ -194,7 +194,7 @@ public sealed class AvifImagesTests
     {
         var source = await File.ReadAllBytesAsync(FixturePath(FixtureName), cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(NoWriteMarker);
 
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<NotSupportedException>();
@@ -206,13 +206,13 @@ public sealed class AvifImagesTests
     /// <param name="cancellationToken">Cancels the fuzz pass.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(DcFixture)]
+    [Arguments(AverageFixture)]
     [Arguments(PaletteFixture)]
     public async Task Decode_SeededCorruptions_RejectsOrWritesBoundedPixels(string name, CancellationToken cancellationToken)
     {
         var source = await File.ReadAllBytesAsync(FixturePath(name), cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var packet = new byte[AvifImages.GetPrimaryAv1ByteCount(source, cancellationToken)];
         _ = AvifImages.CopyPrimaryAv1(source, packet, cancellationToken);
         await Assert.That(FuzzBitstream(packet, size, pixels, cancellationToken)).IsTrue();

@@ -11,7 +11,7 @@ namespace HyperCodecs.Images.Pcx;
 internal static class PcxEncoderPlanes
 {
     /// <summary>The offset of the blue sample in each RGBA pixel and the index of the blue plane.</summary>
-    private const int Blue = PcxHeader.RgbPlanes - 1;
+    private const int Blue = PcxHeader.RedGreenBluePlanes - 1;
 
     /// <summary>The number of pixels in a vector of packed RGBA samples.</summary>
     private const int PixelsPerVector = sizeof(uint);

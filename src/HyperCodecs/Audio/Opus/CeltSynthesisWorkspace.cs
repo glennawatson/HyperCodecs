@@ -8,8 +8,8 @@ namespace HyperCodecs.Opus;
 internal sealed class CeltSynthesisWorkspace
 {
     /// <summary>Gets the block being built: a frame of samples and the overlap after it.</summary>
-    internal float[] Block { get; } = new float[CeltDecoder.MaxFrameSize + CeltDecoder.Overlap];
+    internal float[] Block { get; } = new float[CeltDecoder.MaximumFrameSize + CeltDecoder.Overlap];
 
     /// <summary>Gets the scratch space of the transform.</summary>
-    internal float[] Transform { get; } = new float[CeltMdct.ScratchSize];
+    internal float[] Transform { get; } = new float[CeltModifiedDiscreteCosineTransform.ScratchSize];
 }

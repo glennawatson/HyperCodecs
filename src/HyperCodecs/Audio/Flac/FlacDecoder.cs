@@ -25,7 +25,7 @@ public sealed class FlacDecoder : AudioDecoder
     private const int FooterBytes = 2;
 
     /// <summary>The stream information.</summary>
-    private readonly FlacStreamInfo _info;
+    private readonly FlacStreamInformation _information;
 
     /// <summary>The decoded samples of each channel, with <see cref="FlacPredictors.Padding"/> zero values in front.</summary>
     private readonly int[][] _planes = new int[MostChannels][];
@@ -40,18 +40,18 @@ public sealed class FlacDecoder : AudioDecoder
     private int _capacity;
 
     /// <summary>Initializes a new instance of the <see cref="FlacDecoder"/> class.</summary>
-    /// <param name="info">The stream information.</param>
-    private FlacDecoder(FlacStreamInfo info)
-        : base(info.SampleRate, info.Channels) => _info = info;
+    /// <param name="information">The stream information.</param>
+    private FlacDecoder(FlacStreamInformation information)
+        : base(information.SampleRate, information.Channels) => _information = information;
 
     /// <summary>Makes a decoder for a track.</summary>
     /// <param name="track">The FLAC track, whose configuration is the 34 bytes of the stream information block.</param>
-    /// <returns>The decoder, or <see langword="null"/> when the track's information is missing or the sound is too wide for this decoder.</returns>
+    /// <returns>The decoder, or <see langword="null"/> when the track's information is missing.</returns>
     public static FlacDecoder? Create(MediaTrack track)
     {
         ArgumentNullException.ThrowIfNull(track);
-        var info = FlacStreamInfo.Parse(track.Configuration.Span);
-        return info is { BitsPerSample: <= MostBits, Channels: <= MostChannels } ? new(info) : null;
+        var information = FlacStreamInformation.Parse(track.Configuration.Span);
+        return information is null ? null : new(information);
     }
 
     /// <inheritdoc/>
@@ -66,13 +66,13 @@ public sealed class FlacDecoder : AudioDecoder
         ArgumentNullException.ThrowIfNull(packet);
         ArgumentNullException.ThrowIfNull(output);
         var data = packet.Data;
-        if (!FlacFrameHeader.TryParse(data, _info, out var header) || data.Length < header.Length + FooterBytes || header.Channels != Channels)
+        if (!FlacFrameHeader.TryParse(data, _information, out var header) || data.Length < header.Length + FooterBytes || header.Channels != Channels)
         {
             throw new InvalidDataException("The FLAC frame header is not valid.");
         }
 
         Ensure(header.BlockSize);
-        var reader = new MsbBitReader(data[header.Length..^FooterBytes]);
+        var reader = new MostSignificantBitReader(data[header.Length..^FooterBytes]);
         for (var channel = 0; channel < header.Channels; channel++)
         {
             var bits = header.BitsPerSample + (IsSide(header.Assignment, channel) ? 1 : 0);
@@ -110,7 +110,7 @@ public sealed class FlacDecoder : AudioDecoder
     /// <param name="blockSize">The samples in the block.</param>
     /// <param name="bits">The bits of the samples in this channel.</param>
     /// <returns><see langword="false"/> when the subframe is not valid.</returns>
-    private bool ReadChannel(ref MsbBitReader reader, int channel, int blockSize, int bits)
+    private bool ReadChannel(ref MostSignificantBitReader reader, int channel, int blockSize, int bits)
     {
         var length = FlacPredictors.Padding + blockSize;
         if (bits <= MostBits)

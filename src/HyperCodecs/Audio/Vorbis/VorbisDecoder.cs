@@ -28,10 +28,10 @@ public sealed class VorbisDecoder : AudioDecoder
     private readonly VorbisSetup _setup;
 
     /// <summary>The transform for short blocks.</summary>
-    private readonly InverseMdct _shortTransform;
+    private readonly InverseModifiedDiscreteCosineTransform _shortTransform;
 
     /// <summary>The transform for long blocks.</summary>
-    private readonly InverseMdct _longTransform;
+    private readonly InverseModifiedDiscreteCosineTransform _longTransform;
 
     /// <summary>The rising slope of the window for a short block's half.</summary>
     private readonly float[] _shortSlope;
@@ -135,7 +135,7 @@ public sealed class VorbisDecoder : AudioDecoder
             var total = afterSetup.Length >= sizeof(long) ? BinaryPrimitives.ReadInt64LittleEndian(afterSetup) : -1;
             return new(VorbisSetup.Parse(identification, rest.Slice(LengthBytes, setupLength)), total >= 0 ? total : long.MaxValue);
         }
-        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentOutOfRangeException)
+        catch (Exception extended) when (extended is InvalidDataException or NotSupportedException or ArgumentOutOfRangeException)
         {
             return null;
         }
@@ -156,13 +156,13 @@ public sealed class VorbisDecoder : AudioDecoder
     {
         ArgumentNullException.ThrowIfNull(packet);
         ArgumentNullException.ThrowIfNull(output);
-        var reader = new LsbBitReader(packet.Data);
+        var reader = new LeastSignificantBitReader(packet.Data);
         if (reader.ReadBit())
         {
             return;
         }
 
-        var modeIndex = (int)reader.Read(VorbisCodebook.Ilog(_setup.Modes.Length - 1));
+        var modeIndex = (int)reader.Read(VorbisCodebook.IntegerLogarithm(_setup.Modes.Length - 1));
         if (modeIndex >= _setup.Modes.Length)
         {
             return;
@@ -214,7 +214,7 @@ public sealed class VorbisDecoder : AudioDecoder
     /// <param name="reader">The bits.</param>
     /// <param name="mode">The mode of the packet.</param>
     /// <returns>The shape of the block.</returns>
-    private BlockShape ReadBlockShape(ref LsbBitReader reader, VorbisMode mode)
+    private BlockShape ReadBlockShape(ref LeastSignificantBitReader reader, VorbisMode mode)
     {
         var previousLong = true;
         var nextLong = true;
@@ -232,7 +232,7 @@ public sealed class VorbisDecoder : AudioDecoder
     /// <param name="mapping">The mapping of the packet.</param>
     /// <param name="half">The number of coefficients in a channel.</param>
     /// <returns>The channels with their own floor, or -1 for an invalid floor code.</returns>
-    private int DecodeFloors(ref LsbBitReader reader, VorbisMapping mapping, int half)
+    private int DecodeFloors(ref LeastSignificantBitReader reader, VorbisMapping mapping, int half)
     {
         var present = 0;
         for (var channel = 0; channel < Channels; channel++)
@@ -266,23 +266,22 @@ public sealed class VorbisDecoder : AudioDecoder
     /// <param name="half">The number of spectrum lines.</param>
     /// <param name="curve">The shared floor buffer.</param>
     /// <returns>The channel's decoded floor status.</returns>
-    private VorbisFloorPresence DecodeFloor(ref LsbBitReader reader, VorbisFloorModel floor, int half, Span<int> curve)
+    private VorbisFloorPresence DecodeFloor(ref LeastSignificantBitReader reader, VorbisFloorModel floor, int half, Span<int> curve)
     {
         if (floor.Points is { } points && _floorScratch is { } scratch)
         {
             return points.Decode(ref reader, _setup.Codebooks, half, curve, scratch) ? VorbisFloorPresence.Present : VorbisFloorPresence.Absent;
         }
 
-        return floor.Lsp is { } lsp
-            ? VorbisLspFloors.Decode(ref reader, lsp, _setup.Codebooks, half, MemoryMarshal.Cast<int, float>(curve))
-            : VorbisFloorPresence.Invalid;
+        // The setup parser fills exactly one of the two floor kinds.
+        return VorbisLineSpectralPairFloors.Decode(ref reader, floor.LineSpectralPair!, _setup.Codebooks, half, MemoryMarshal.Cast<int, float>(curve));
     }
 
     /// <summary>Reads the residue of every submap into the channels' vectors.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="mapping">The mapping of the packet.</param>
     /// <param name="half">The number of coefficients in a channel.</param>
-    private void DecodeResidues(ref LsbBitReader reader, VorbisMapping mapping, int half)
+    private void DecodeResidues(ref LeastSignificantBitReader reader, VorbisMapping mapping, int half)
     {
         for (var submap = 0; submap < mapping.Submaps && !reader.IsOverrun; submap++)
         {
@@ -333,7 +332,7 @@ public sealed class VorbisDecoder : AudioDecoder
     /// <param name="submap">The submap.</param>
     /// <param name="count">The channels in the submap.</param>
     /// <param name="half">The number of coefficients in a channel.</param>
-    private void DecodeInterleaved(ref LsbBitReader reader, VorbisResidue residue, VorbisMapping mapping, int submap, int count, int half)
+    private void DecodeInterleaved(ref LeastSignificantBitReader reader, VorbisResidue residue, VorbisMapping mapping, int submap, int count, int half)
     {
         if (_skip.AsSpan(0, count).IndexOf(false) < 0)
         {
@@ -380,9 +379,9 @@ public sealed class VorbisDecoder : AudioDecoder
 
             var curve = _curves[channel];
             var floor = _setup.Floors[mapping.SubmapFloors[mapping.ChannelSubmaps[channel]]];
-            if (floor.Lsp is { } lsp)
+            if (floor.LineSpectralPair is { } lineSpectralPair)
             {
-                VorbisLspBands.Multiply(spectrum.AsSpan(0, half), VorbisLspFloors.GetBands(lsp, half), MemoryMarshal.Cast<int, float>(curve.AsSpan()));
+                VorbisLineSpectralPairBands.Multiply(spectrum.AsSpan(0, half), VorbisLineSpectralPairFloors.GetBands(lineSpectralPair, half), MemoryMarshal.Cast<int, float>(curve.AsSpan()));
                 continue;
             }
 

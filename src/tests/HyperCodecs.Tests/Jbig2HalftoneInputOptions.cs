@@ -13,7 +13,7 @@ namespace HyperCodecs.Tests;
 /// <param name="Grid">The number and placement of pattern cells.</param>
 /// <param name="Count">The number of dictionary patterns.</param>
 /// <param name="Operation">The halftone combination operator.</param>
-/// <param name="Arithmetic">Whether to use arithmetic coding instead of MMR.</param>
+/// <param name="Arithmetic">Whether to use arithmetic coding instead of doubly modified read.</param>
 /// <param name="Template">The arithmetic template to signal.</param>
 /// <param name="Skip">Whether to omit wholly clipped gray values.</param>
 /// <param name="Black">Whether to start the region black.</param>

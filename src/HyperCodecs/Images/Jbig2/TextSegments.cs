@@ -87,9 +87,9 @@ internal static class TextSegments
             : RefinementBitmaps.ReadSettings(ref data, (flags & CompactRefinement) != 0, typical: false);
         offset = 0;
         var instances = BinaryPrimitives.ReadUInt32BigEndian(SegmentHeaders.Take(data, ref offset, sizeof(uint)));
-        if (instances > int.MaxValue)
+        if (instances > Math.Max((long)size.Width * size.Height, Jbig2Limits.MinimumInstanceLimit))
         {
-            throw new InvalidDataException("The JBIG2 text instance count exceeds its integer range.");
+            throw new InvalidDataException("The JBIG2 text instance count exceeds what the region can hold.");
         }
 
         data = data[offset..];
@@ -121,13 +121,13 @@ internal static class TextSegments
         CancellationToken cancellationToken)
     {
         var decoder = new ArithmeticDecoder(data);
-        Span<byte> inlineIds = stackalloc byte[ArithmeticSymbolIds.InlineCount];
-        using var ids = new ArithmeticSymbolIds(settings.Instances == 0 ? 0 : symbols.Length, inlineIds);
+        Span<byte> inlineIdentifiers = stackalloc byte[ArithmeticSymbolIdentifiers.InlineCount];
+        using var identifiers = new ArithmeticSymbolIdentifiers(settings.Instances == 0 ? 0 : symbols.Length, inlineIdentifiers);
         Span<byte> integers = stackalloc byte[ArithmeticIntegers.StateCount];
         Span<byte> refinements = stackalloc byte[RefinementBitmaps.ContextCount];
         integers.Clear();
         refinements.Clear();
-        var states = new TextStates(symbols, ids, integers, refinements);
+        var states = new TextStates(symbols, identifiers, integers, refinements);
         var bitmap = RegionBitmap.Rent(region);
         try
         {

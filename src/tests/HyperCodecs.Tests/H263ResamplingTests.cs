@@ -179,7 +179,7 @@ public sealed class H263ResamplingTests
     {
         const int BufferBytes = H263ExtendedHeader.MaximumHeaderBytes + 1;
         Span<byte> storage = stackalloc byte[BufferBytes];
-        var writer = new MsbBitWriter(storage);
+        var writer = new MostSignificantBitWriter(storage);
         var format = H263CustomFormat.ForEncoding(SmallSide, SmallSide, default, H263MotionMode.ExtendedBounded);
         H263PictureHeader.WriteWithCoding(ref writer, format, new(1, default), Quantizer, predictive: true, new(new(H263MotionMode.ExtendedBounded, false), new(true, warp), false));
         writer.Write(1, 1);
@@ -192,7 +192,7 @@ public sealed class H263ResamplingTests
     /// <returns>Whether every macroblock contains only a skip flag.</returns>
     private static bool ContainsOnlySkips(ReadOnlySpan<byte> data, CancellationToken cancellationToken)
     {
-        var reader = new MsbBitReader(data);
+        var reader = new MostSignificantBitReader(data);
         var header = H263PictureHeader.Read(ref reader, default, cancellationToken);
         for (var block = 0; block < header.Format.Columns * header.Format.Rows; block++)
         {

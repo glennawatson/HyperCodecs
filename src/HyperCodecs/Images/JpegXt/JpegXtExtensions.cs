@@ -16,7 +16,7 @@ internal sealed class JpegXtExtensions
     private const uint MajorBrand = 0x6A707874;
 
     /// <summary>The Part 7 Profile D compatibility brand.</summary>
-    private const uint HdrProfileDBrand = 0x78727266;
+    private const uint HighDynamicRangeProfileDBrand = 0x78727266;
 
     /// <summary>The Part 9 base alpha compatibility brand.</summary>
     private const uint BaseAlphaBrand = 0x61636270;
@@ -28,13 +28,13 @@ internal sealed class JpegXtExtensions
     private readonly Dictionary<JpegXtBoxKey, JpegXtBox> _boxes = [];
 
     /// <summary>Gets a value indicating whether the file uses Part 7 Profile D.</summary>
-    internal bool HasHdrProfileD { get; private set; }
+    internal bool HasHighDynamicRangeProfileD { get; private set; }
 
     /// <summary>Gets a value indicating whether the file declares Part 9 base alpha.</summary>
     internal bool HasBaseAlpha { get; private set; }
 
     /// <summary>Gets or sets a value indicating whether an older JPEG-HDR marker is present.</summary>
-    internal bool HasLegacyHdr { get; set; }
+    internal bool HasLegacyHighDynamicRange { get; set; }
 
     /// <summary>Gets a value indicating whether an unsupported profile was declared.</summary>
     internal bool HasUnsupportedProfile { get; private set; }
@@ -113,7 +113,7 @@ internal sealed class JpegXtExtensions
         return false;
     }
 
-    /// <summary>Fills the fixed map of TONE box destinations for HDR lookup.</summary>
+    /// <summary>Fills the fixed map of TONE box destinations for high dynamic range lookup.</summary>
     /// <param name="tables">The receiving table map.</param>
     /// <param name="cancellationToken">Cancels fragment joining.</param>
     /// <exception cref="InvalidDataException">A tone table is missing or repeated.</exception>
@@ -165,9 +165,9 @@ internal sealed class JpegXtExtensions
         {
             cancellationToken.ThrowIfCancellationRequested();
             var brand = BinaryPrimitives.ReadUInt32BigEndian(bytes[offset..]);
-            HasHdrProfileD |= brand == HdrProfileDBrand;
+            HasHighDynamicRangeProfileD |= brand == HighDynamicRangeProfileDBrand;
             HasBaseAlpha |= brand == BaseAlphaBrand;
-            HasUnsupportedProfile |= brand is not (MajorBrand or HdrProfileDBrand or BaseAlphaBrand or IntegerRangeBrand);
+            HasUnsupportedProfile |= brand is not (MajorBrand or HighDynamicRangeProfileDBrand or BaseAlphaBrand or IntegerRangeBrand);
         }
     }
 }

@@ -10,10 +10,10 @@ namespace HyperCodecs.H265;
 internal static class H265DeblockTables
 {
     /// <summary>The largest index of the beta table.</summary>
-    internal const int MaxBetaIndex = 51;
+    internal const int MaximumBetaIndex = 51;
 
     /// <summary>The largest index of the clipping table.</summary>
-    internal const int MaxTcIndex = 53;
+    internal const int MaximumClippingThresholdIndex = 53;
 
     /// <summary>Gets beta' for the indices 0 to 51.</summary>
     private static ReadOnlySpan<byte> Beta =>
@@ -25,7 +25,7 @@ internal static class H265DeblockTables
     ];
 
     /// <summary>Gets tc' for the indices 0 to 53.</summary>
-    private static ReadOnlySpan<byte> Tc =>
+    private static ReadOnlySpan<byte> ClippingThreshold =>
     [
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x02, 0x02, 0x02, 0x02, 0x03,
@@ -43,5 +43,5 @@ internal static class H265DeblockTables
     /// <param name="index">The index, from 0 to 53.</param>
     /// <returns>The value.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int TcOf(int index) => Tc[index];
+    internal static int ClippingThresholdOf(int index) => ClippingThreshold[index];
 }

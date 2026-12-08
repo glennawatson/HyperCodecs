@@ -24,7 +24,7 @@ public sealed class JpegRestartEncoderTests
     private const int RestartMask = JpegMarker.DefineRestart7 - JpegMarker.DefineRestart0;
 
     /// <summary>The packed stride of RGB24 input.</summary>
-    private const int RgbBytes = 3;
+    private const int RedGreenBlueBytes = 3;
 
     /// <summary>Checks marker count and decoded equality with all writer entry points.</summary>
     /// <param name="profile">The input layout and sampling.</param>
@@ -57,7 +57,7 @@ public sealed class JpegRestartEncoderTests
         var intervalMatches = interval == 0 ? declared.IsEmpty : JpegHeader.ReadRestartInterval(declared) == interval;
         var expected = interval == 0 ? 0 : (units - 1) / interval;
         var markerSequence = MatchesMarkers(GetScan(restarted.WrittenSpan), expected);
-        var expectedPixels = new byte[size.RgbaByteCount];
+        var expectedPixels = new byte[size.RedGreenBlueAlphaByteCount];
         var actualPixels = new byte[expectedPixels.Length];
         _ = ImageDecoders.Decode(uninterrupted.WrittenMemory, expectedPixels, cancellationToken);
         var actualSize = ImageDecoders.Decode(restarted.WrittenMemory, actualPixels, cancellationToken);
@@ -99,10 +99,10 @@ public sealed class JpegRestartEncoderTests
         var output = new ArrayBufferWriter<byte>();
         JpegEncoder.Encode(RandomPixels(size, "rgbx"), size, new JpegEncodingOptions(Quality, Interval), JpegChromaSubsampling.Yuv422, output, cancellationToken);
         var scan = GetScan(output.WrittenSpan);
-        var dqt = GetSegment(output.WrittenSpan, JpegMarker.DefineQuantisationTable);
+        var defineQuantizationTable = GetSegment(output.WrittenSpan, JpegMarker.DefineQuantisationTable);
         Span<byte> tables = stackalloc byte[JpegEncoderTables.QuantisationLength];
-        dqt.Slice(1, JpegDctOrder.Coefficients).CopyTo(tables);
-        dqt[(JpegDctOrder.Coefficients + sizeof(ushort))..].CopyTo(tables[JpegDctOrder.Coefficients..]);
+        defineQuantizationTable.Slice(1, JpegDiscreteCosineTransformOrder.Coefficients).CopyTo(tables);
+        defineQuantizationTable[(JpegDiscreteCosineTransformOrder.Coefficients + sizeof(ushort))..].CopyTo(tables[JpegDiscreteCosineTransformOrder.Coefficients..]);
         var format = new JpegRtpFrameFormat(size.Width, size.Height, JpegRtpSampling.Yuv422, Interval);
         var frame = JpegRtpPacketizer.Prepare(scan, tables, format, cancellationToken);
         var payload = new byte[scan.Length + tables.Length + HeaderBytes + sizeof(uint) + sizeof(uint)];
@@ -119,7 +119,7 @@ public sealed class JpegRestartEncoderTests
     /// <summary>Exercises restart boundaries across arbitrary dimensions and interval lengths.</summary>
     /// <param name="cancellationToken">Cancels generation and encoding.</param>
     [Test]
-    public void Encode_GeneratedIntervals_MatchMcuGrid(CancellationToken cancellationToken)
+    public void Encode_GeneratedIntervals_MatchMinimumCodedUnitGrid(CancellationToken cancellationToken)
     {
         const int MaximumEdge = 65;
         const int MaximumInterval = 30;
@@ -139,7 +139,7 @@ public sealed class JpegRestartEncoderTests
     /// <returns>The packed source pixels.</returns>
     internal static byte[] RandomPixels(ImageSize size, string profile)
     {
-        var stride = profile switch { "gray" => 1, "rgb24" => RgbBytes, _ => ImageSize.PixelBytes };
+        var stride = profile switch { "gray" => 1, "rgb24" => RedGreenBlueBytes, _ => ImageSize.PixelBytes };
         var bytes = new byte[size.Width * size.Height * stride];
         new SeededRandom(PixelSeed).NextBytes(bytes);
         return bytes;
@@ -164,25 +164,25 @@ public sealed class JpegRestartEncoderTests
 
             case "rgb24":
                 {
-                    JpegEncoder.EncodeRgb24(pixels, size, options, JpegChromaSubsampling.Yuv422, output, cancellationToken);
+                    JpegEncoder.EncodeRedGreenBlue24(pixels, size, options, JpegChromaSubsampling.Yuv422, output, cancellationToken);
                     break;
                 }
 
             case "bgra":
                 {
-                    JpegEncoder.EncodeBgra32(pixels, size, options, JpegChromaSubsampling.Yuv420, output, cancellationToken);
+                    JpegEncoder.EncodeBlueGreenRedAlpha32(pixels, size, options, JpegChromaSubsampling.Yuv420, output, cancellationToken);
                     break;
                 }
 
             case "cmyk":
                 {
-                    JpegEncoder.EncodeCmyk32(pixels, size, options, output, cancellationToken);
+                    JpegEncoder.EncodeCyanMagentaYellowBlack32(pixels, size, options, output, cancellationToken);
                     break;
                 }
 
             case "ycck":
                 {
-                    JpegEncoder.EncodeYcck(pixels, size, options, JpegChromaSubsampling.Yuv420, output, cancellationToken);
+                    JpegEncoder.EncodeLumaChromaBlack(pixels, size, options, JpegChromaSubsampling.Yuv420, output, cancellationToken);
                     break;
                 }
 

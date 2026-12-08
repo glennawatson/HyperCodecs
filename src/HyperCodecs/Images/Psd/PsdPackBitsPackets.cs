@@ -26,7 +26,7 @@ internal static class PsdPackBitsPackets
     /// <summary>Returns the maximum packed size for a row, including literal control bytes.</summary>
     /// <param name="length">The positive row byte count.</param>
     /// <returns>The largest encoded row size.</returns>
-    internal static int MaxEncodedLength(int length) => length + ((length - 1) / PacketLimit) + 1;
+    internal static int MaximumEncodedLength(int length) => length + ((length - 1) / PacketLimit) + 1;
 
     /// <summary>Measures or writes the same packets for one complete row.</summary>
     /// <param name="source">The uncompressed bytes of one planar row.</param>
@@ -84,12 +84,12 @@ internal static class PsdPackBitsPackets
     {
         var limit = Math.Min(source.Length, PacketLimit);
         var candidateCount = Math.Min(source.Length - ThirdByte, limit);
-        var i = Vector128.IsHardwareAccelerated ? FindVectorRepeat(source, candidateCount) : 1;
-        for (; i < candidateCount; i++)
+        var index = Vector128.IsHardwareAccelerated ? FindVectorRepeat(source, candidateCount) : 1;
+        for (; index < candidateCount; index++)
         {
-            if (source[i] == source[i + 1] && source[i] == source[i + ThirdByte])
+            if (source[index] == source[index + 1] && source[index] == source[index + ThirdByte])
             {
-                return i;
+                return index;
             }
         }
 
@@ -103,20 +103,20 @@ internal static class PsdPackBitsPackets
     private static int FindVectorRepeat(ReadOnlySpan<byte> source, int candidateCount)
     {
         ref var first = ref MemoryMarshal.GetReference(source);
-        var i = 1;
-        for (; i <= candidateCount - Vector128<byte>.Count; i += Vector128<byte>.Count)
+        var index = 1;
+        for (; index <= candidateCount - Vector128<byte>.Count; index += Vector128<byte>.Count)
         {
-            var initial = Vector128.LoadUnsafe(ref first, (nuint)i);
-            var next = Vector128.LoadUnsafe(ref first, (nuint)(i + 1));
-            var last = Vector128.LoadUnsafe(ref first, (nuint)(i + ThirdByte));
+            var initial = Vector128.LoadUnsafe(ref first, (nuint)index);
+            var next = Vector128.LoadUnsafe(ref first, (nuint)(index + 1));
+            var last = Vector128.LoadUnsafe(ref first, (nuint)(index + ThirdByte));
             var matches = Vector128.Equals(initial, next) & Vector128.Equals(initial, last);
             var mask = matches.ExtractMostSignificantBits();
             if (mask != 0)
             {
-                return i + BitOperations.TrailingZeroCount(mask);
+                return index + BitOperations.TrailingZeroCount(mask);
             }
         }
 
-        return i;
+        return index;
     }
 }

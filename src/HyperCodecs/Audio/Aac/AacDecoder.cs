@@ -4,6 +4,7 @@
 
 using System.Buffers.Binary;
 using System.Diagnostics;
+using HyperCodecs.Audio;
 using HyperCodecs.Bits;
 
 namespace HyperCodecs.Aac;
@@ -54,6 +55,12 @@ public sealed class AacDecoder : AudioDecoder
     /// <summary>The channels of a channel pair.</summary>
     private const int PairChannels = 2;
 
+    /// <summary>The channel configuration whose four channels are centre, left, right and rear centre.</summary>
+    private const int CentreRearCentreConfiguration = 4;
+
+    /// <summary>The channels of that configuration.</summary>
+    private const int CentreRearCentreChannels = 4;
+
     /// <summary>The element type of a low frequency channel.</summary>
     private const int LowFrequency = 3;
 
@@ -61,7 +68,7 @@ public sealed class AacDecoder : AudioDecoder
     private const int DataStream = 4;
 
     /// <summary>The element type of a program config element.</summary>
-    private const int ProgramConfig = 5;
+    private const int ProgramConfiguration = 5;
 
     /// <summary>The element type of a fill element.</summary>
     private const int Fill = 6;
@@ -80,6 +87,11 @@ public sealed class AacDecoder : AudioDecoder
         [0x1, 0x2, 0x0, 0x3, 0x4],
         [0x1, 0x2, 0x0, 0x5, 0x3, 0x4],
         [0x3, 0x4, 0x0, 0x7, 0x5, 0x6, 0x1, 0x2],
+        [],
+        [],
+        [],
+        [0x1, 0x2, 0x0, 0x6, 0x5, 0x3, 0x4],
+        [0x1, 0x2, 0x0, 0x7, 0x5, 0x6, 0x3, 0x4],
     ];
 
     /// <summary>The coded channels.</summary>
@@ -107,13 +119,13 @@ public sealed class AacDecoder : AudioDecoder
     private uint _noise = NoiseSeed;
 
     /// <summary>Initializes a new instance of the <see cref="AacDecoder"/> class.</summary>
-    /// <param name="config">The config.</param>
+    /// <param name="configuration">The config.</param>
     /// <param name="channels">The number of channels.</param>
     /// <param name="skip">The samples to drop from the start.</param>
-    private AacDecoder(AacConfig config, int channels, int skip)
-        : base(config.SampleRate, channels)
+    private AacDecoder(AacConfiguration configuration, int channels, int skip)
+        : base(configuration.SampleRate, channels)
     {
-        _rateIndex = config.RateIndex;
+        _rateIndex = configuration.RateIndex;
         _skip = skip;
         _coded = new AacChannel[channels];
         _samples = new float[channels][];
@@ -123,8 +135,12 @@ public sealed class AacDecoder : AudioDecoder
             _samples[index] = new float[AacChannel.LongSize];
         }
 
-        _order = OrderOf(config.ChannelConfiguration, channels);
+        _order = OrderOf(configuration.ChannelConfiguration, channels);
+        Layout = configuration.ChannelConfiguration == CentreRearCentreConfiguration && channels == CentreRearCentreChannels ? ChannelLayout.CentreAndRearCentre : ChannelLayout.Standard;
     }
+
+    /// <inheritdoc/>
+    public override ChannelLayout Layout { get; }
 
     /// <summary>Makes a decoder for an AAC track.</summary>
     /// <param name="track">The track.</param>
@@ -139,14 +155,14 @@ public sealed class AacDecoder : AudioDecoder
             throw new NotSupportedException("The AAC track has no config.");
         }
 
-        var config = AacConfig.Parse(data[SkipBytes..]);
-        var channels = config.Channels > 0 ? config.Channels : track.Channels;
-        if (config.RateIndex < 0 || channels < 1)
+        var configuration = AacConfiguration.Parse(data[SkipBytes..]);
+        var channels = configuration.Channels > 0 ? configuration.Channels : track.Channels;
+        if (configuration.RateIndex < 0 || channels < 1)
         {
             throw new NotSupportedException("The AAC track names no usable rate or channels.");
         }
 
-        return new(config, channels, Math.Max(0, BinaryPrimitives.ReadInt32LittleEndian(data)));
+        return new(configuration, channels, Math.Max(0, BinaryPrimitives.ReadInt32LittleEndian(data)));
     }
 
     /// <inheritdoc/>
@@ -154,7 +170,7 @@ public sealed class AacDecoder : AudioDecoder
     {
         ArgumentNullException.ThrowIfNull(packet);
         ArgumentNullException.ThrowIfNull(output);
-        var reader = new MsbBitReader(packet.Data);
+        var reader = new MostSignificantBitReader(packet.Data);
         var count = ReadBlock(ref reader);
         if (reader.IsOverrun || count != Channels)
         {
@@ -187,17 +203,11 @@ public sealed class AacDecoder : AudioDecoder
         _noise = NoiseSeed;
     }
 
-    /// <inheritdoc/>
-    protected override void Dispose(bool disposing)
-    {
-        // Nothing here needs to be let go.
-    }
-
     /// <summary>Finds which coded channel is each output channel.</summary>
     /// <param name="configuration">The channel configuration.</param>
     /// <param name="channels">The number of channels.</param>
     /// <returns>The coded channel of each output channel.</returns>
-    private static byte[] OrderOf(int configuration, int channels)
+    internal static byte[] OrderOf(int configuration, int channels)
     {
         if (configuration > 0 && configuration < ChannelOrders.Length && ChannelOrders[configuration].Length == channels)
         {
@@ -213,9 +223,15 @@ public sealed class AacDecoder : AudioDecoder
         return order;
     }
 
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        // Nothing here needs to be let go.
+    }
+
     /// <summary>Skips a data stream element.</summary>
     /// <param name="reader">The bits.</param>
-    private static void SkipDataStream(ref MsbBitReader reader)
+    private static void SkipDataStream(ref MostSignificantBitReader reader)
     {
         reader.Skip(TagBits);
         var align = reader.ReadBit();
@@ -231,7 +247,7 @@ public sealed class AacDecoder : AudioDecoder
 
     /// <summary>Skips a fill element.</summary>
     /// <param name="reader">The bits.</param>
-    private static void SkipFill(ref MsbBitReader reader)
+    private static void SkipFill(ref MostSignificantBitReader reader)
     {
         var bytes = (int)reader.Read(FillBits);
         bytes += bytes == FillEscape ? (int)reader.Read(ByteCountBits) - 1 : 0;
@@ -242,55 +258,42 @@ public sealed class AacDecoder : AudioDecoder
     /// <param name="reader">The bits.</param>
     /// <returns>The number of channels decoded.</returns>
     /// <exception cref="InvalidDataException">The frame is not valid or uses a tool this decoder does not read.</exception>
-    private int ReadBlock(ref MsbBitReader reader)
+    private int ReadBlock(ref MostSignificantBitReader reader)
     {
         var channels = 0;
         while (!reader.IsOverrun)
         {
+            // A chain of tests rather than a switch: the three bits of an element number cannot be out of range, which a switch would still test.
             var element = (int)reader.Read(ElementBits);
-            switch (element)
+            if (element is SingleChannel or LowFrequency)
             {
-                case SingleChannel or LowFrequency:
-                {
-                    reader.Skip(TagBits);
-                    channels = ReadSingle(ref reader, channels);
-                    break;
-                }
-
-                case ChannelPair:
-                {
-                    reader.Skip(TagBits);
-                    channels = ReadPair(ref reader, channels);
-                    break;
-                }
-
-                case DataStream:
-                {
-                    SkipDataStream(ref reader);
-                    break;
-                }
-
-                case ProgramConfig:
-                {
-                    AacProgramConfig.Skip(ref reader);
-                    break;
-                }
-
-                case Fill:
-                {
-                    SkipFill(ref reader);
-                    break;
-                }
-
-                case End:
-                {
-                    return channels;
-                }
-
-                default:
-                {
-                    throw new InvalidDataException("An AAC coupling channel is not supported.");
-                }
+                reader.Skip(TagBits);
+                channels = ReadSingle(ref reader, channels);
+            }
+            else if (element == ChannelPair)
+            {
+                reader.Skip(TagBits);
+                channels = ReadPair(ref reader, channels);
+            }
+            else if (element == DataStream)
+            {
+                SkipDataStream(ref reader);
+            }
+            else if (element == ProgramConfiguration)
+            {
+                AacProgramConfiguration.Skip(ref reader);
+            }
+            else if (element == Fill)
+            {
+                SkipFill(ref reader);
+            }
+            else if (element == End)
+            {
+                return channels;
+            }
+            else
+            {
+                throw new InvalidDataException("An AAC coupling channel is not supported.");
             }
         }
 
@@ -301,7 +304,7 @@ public sealed class AacDecoder : AudioDecoder
     /// <param name="reader">The bits.</param>
     /// <param name="channels">The channels decoded before.</param>
     /// <returns>The channels decoded so far.</returns>
-    private int ReadSingle(ref MsbBitReader reader, int channels)
+    private int ReadSingle(ref MostSignificantBitReader reader, int channels)
     {
         var channel = Next(channels, 1);
         ReadChannelStream(ref reader, channel, false);
@@ -313,7 +316,7 @@ public sealed class AacDecoder : AudioDecoder
     /// <param name="reader">The bits.</param>
     /// <param name="channels">The channels decoded before.</param>
     /// <returns>The channels decoded so far.</returns>
-    private int ReadPair(ref MsbBitReader reader, int channels)
+    private int ReadPair(ref MostSignificantBitReader reader, int channels)
     {
         var first = Next(channels, PairChannels);
         var second = _coded[channels + 1];
@@ -321,14 +324,14 @@ public sealed class AacDecoder : AudioDecoder
         var mode = 0;
         if (common)
         {
-            AacSideInfo.ReadWindowInfo(ref reader, first, _rateIndex);
+            AacSideInformation.ReadWindowInformation(ref reader, first, _rateIndex);
             mode = (int)reader.Read(MaskModeBits);
             if (mode == AacStereo.MaskedBands)
             {
                 ReadMask(ref reader, first);
             }
 
-            second.CopyWindowInfo(first);
+            second.CopyWindowInformation(first);
         }
 
         ReadChannelStream(ref reader, first, common);
@@ -358,11 +361,11 @@ public sealed class AacDecoder : AudioDecoder
     /// <summary>Reads the mid/side mask.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="channel">The channel that has the groups and bands.</param>
-    private void ReadMask(ref MsbBitReader reader, AacChannel channel)
+    private void ReadMask(ref MostSignificantBitReader reader, AacChannel channel)
     {
         for (var group = 0; group < channel.GroupCount; group++)
         {
-            for (var band = 0; band < channel.MaxSfb; band++)
+            for (var band = 0; band < channel.MaximumScaleFactorBand; band++)
             {
                 _mask[(group * AacChannel.BandStride) + band] = reader.ReadBit();
             }
@@ -374,26 +377,26 @@ public sealed class AacDecoder : AudioDecoder
     /// <param name="channel">The channel.</param>
     /// <param name="common">Whether the window info was read for a pair.</param>
     /// <exception cref="InvalidDataException">The stream is not valid or uses gain control.</exception>
-    private void ReadChannelStream(ref MsbBitReader reader, AacChannel channel, bool common)
+    private void ReadChannelStream(ref MostSignificantBitReader reader, AacChannel channel, bool common)
     {
         channel.GlobalGain = (int)reader.Read(GainBits);
         if (!common)
         {
-            AacSideInfo.ReadWindowInfo(ref reader, channel, _rateIndex);
+            AacSideInformation.ReadWindowInformation(ref reader, channel, _rateIndex);
         }
 
-        AacSideInfo.ReadSections(ref reader, channel);
-        AacSideInfo.ReadScaleFactors(ref reader, channel);
+        AacSideInformation.ReadSections(ref reader, channel);
+        AacSideInformation.ReadScaleFactors(ref reader, channel);
         channel.PulseCount = 0;
         if (reader.ReadBit())
         {
-            AacSideInfo.ReadPulse(ref reader, channel);
+            AacSideInformation.ReadPulse(ref reader, channel);
         }
 
-        channel.HasTns = reader.ReadBit();
-        if (channel.HasTns)
+        channel.HasTemporalNoiseShaping = reader.ReadBit();
+        if (channel.HasTemporalNoiseShaping)
         {
-            AacSideInfo.ReadTns(ref reader, channel);
+            AacSideInformation.ReadTemporalNoiseShaping(ref reader, channel);
         }
 
         if (reader.ReadBit())
@@ -411,10 +414,10 @@ public sealed class AacDecoder : AudioDecoder
     /// <param name="index">The coded channel number.</param>
     private void Finish(AacChannel channel, int index)
     {
-        if (channel.HasTns)
+        if (channel.HasTemporalNoiseShaping)
         {
             var offsets = channel.IsShort ? AacBands.Short(_rateIndex) : AacBands.Long(_rateIndex);
-            AacTns.Apply(channel, offsets, _rateIndex);
+            AacTemporalNoiseShaping.Apply(channel, offsets, _rateIndex);
         }
 
         _filterbank.Run(channel, _samples[index]);

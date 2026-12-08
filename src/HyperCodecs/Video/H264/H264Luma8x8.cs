@@ -30,11 +30,11 @@ internal static class H264Luma8x8
     /// <param name="scale">The level scale factors.</param>
     /// <param name="macroblock">The macroblock, with its coefficients and prediction modes read.</param>
     /// <param name="quantizer">The luma quantiser.</param>
-    internal static void ReconstructIntra(H264Picture picture, H264LevelScale scale, H264CurrentMb macroblock, int quantizer)
+    internal static void ReconstructIntra(H264Picture picture, H264LevelScale scale, H264CurrentMacroblock macroblock, int quantizer)
     {
         var stride = picture.LumaStride;
-        var x = macroblock.X * H264Layout.MbLuma;
-        var y = macroblock.Y * H264Layout.MbLuma;
+        var x = macroblock.X * H264Layout.MacroblockLuma;
+        var y = macroblock.Y * H264Layout.MacroblockLuma;
         for (var group = 0; group < Groups; group++)
         {
             var offset = ((y + ((group / PerRow) * Side)) * stride) + x + ((group % PerRow) * Side);
@@ -48,11 +48,11 @@ internal static class H264Luma8x8
     /// <param name="scale">The level scale factors.</param>
     /// <param name="macroblock">The macroblock, with its coefficients read.</param>
     /// <param name="quantizer">The luma quantiser.</param>
-    internal static void AddInterResidual(H264Picture picture, H264LevelScale scale, H264CurrentMb macroblock, int quantizer)
+    internal static void AddInterResidual(H264Picture picture, H264LevelScale scale, H264CurrentMacroblock macroblock, int quantizer)
     {
         var stride = picture.LumaStride;
-        var x = macroblock.X * H264Layout.MbLuma;
-        var y = macroblock.Y * H264Layout.MbLuma;
+        var x = macroblock.X * H264Layout.MacroblockLuma;
+        var y = macroblock.Y * H264Layout.MacroblockLuma;
         for (var group = 0; group < Groups; group++)
         {
             var offset = ((y + ((group / PerRow) * Side)) * stride) + x + ((group % PerRow) * Side);
@@ -92,15 +92,15 @@ internal static class H264Luma8x8
     /// <param name="scale">The level scale factors.</param>
     /// <param name="macroblock">The macroblock.</param>
     /// <param name="block">Which block, where its samples start, the quantiser and the scaling list.</param>
-    private static void AddBlock(H264Picture picture, H264LevelScale scale, H264CurrentMb macroblock, H264BlockJob block)
+    private static void AddBlock(H264Picture picture, H264LevelScale scale, H264CurrentMacroblock macroblock, H264BlockJob block)
     {
-        if ((macroblock.CbpLuma & (1 << block.Group)) == 0)
+        if ((macroblock.CodedBlockPatternLuma & (1 << block.Group)) == 0)
         {
             return;
         }
 
         var coefficients = macroblock.Luma.AsSpan(block.Group * Coefficients, Coefficients);
-        H264Transform.Scale8x8(coefficients, block.Qp, scale.Factors8x8(block.List, block.Qp % H264Layout.QpPerOctave));
+        H264Transform.Scale8x8(coefficients, block.Quantiser, scale.Factors8x8(block.List, block.Quantiser % H264Layout.QuantiserPerOctave));
         H264Transform.AddInverse8x8(coefficients, picture.Luma, block.Offset, picture.LumaStride);
     }
 }

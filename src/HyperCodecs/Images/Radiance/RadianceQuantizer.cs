@@ -53,12 +53,12 @@ internal static class RadianceQuantizer
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
-            var rgb = pixels[index];
-            var minimum = MathF.Min(rgb.X, MathF.Min(rgb.Y, rgb.Z));
-            var maximum = Maximum(rgb);
+            var redGreenBlue = pixels[index];
+            var minimum = MathF.Min(redGreenBlue.X, MathF.Min(redGreenBlue.Y, redGreenBlue.Z));
+            var maximum = Maximum(redGreenBlue);
             ArgumentOutOfRangeException.ThrowIfLessThan(minimum, 0F, nameof(pixels));
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(maximum, MaximumExclusive, nameof(pixels));
-            BinaryPrimitives.WriteUInt32LittleEndian(target[(index * sizeof(uint))..], Pack(rgb, maximum));
+            BinaryPrimitives.WriteUInt32LittleEndian(target[(index * sizeof(uint))..], Pack(redGreenBlue, maximum));
         }
     }
 
@@ -66,7 +66,7 @@ internal static class RadianceQuantizer
     /// <param name="pixels">The exact straight RGBA8 bytes.</param>
     /// <param name="target">The output bytes, four per pixel.</param>
     /// <param name="cancellationToken">Cancels quantization.</param>
-    internal static void WriteRgba(ReadOnlySpan<byte> pixels, Span<byte> target, CancellationToken cancellationToken)
+    internal static void WriteRedGreenBlueAlpha(ReadOnlySpan<byte> pixels, Span<byte> target, CancellationToken cancellationToken)
     {
         const int CancellationBlockBytes = CancellationBlockPixels * ImageSize.PixelBytes;
         var lookup = RadianceSrgb.Samples;
@@ -77,22 +77,22 @@ internal static class RadianceQuantizer
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
-            var rgb = new Vector3(lookup[pixels[offset]], lookup[pixels[offset + 1]], lookup[pixels[offset + BlueIndex]]);
-            BinaryPrimitives.WriteUInt32LittleEndian(target[offset..], Pack(rgb, Maximum(rgb)));
+            var redGreenBlue = new Vector3(lookup[pixels[offset]], lookup[pixels[offset + 1]], lookup[pixels[offset + BlueIndex]]);
+            BinaryPrimitives.WriteUInt32LittleEndian(target[offset..], Pack(redGreenBlue, Maximum(redGreenBlue)));
         }
     }
 
     /// <summary>Gets the largest component, which determines the common exponent.</summary>
-    /// <param name="rgb">The linear pixel.</param>
+    /// <param name="redGreenBlue">The linear pixel.</param>
     /// <returns>The maximum component.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float Maximum(Vector3 rgb) => MathF.Max(rgb.X, MathF.Max(rgb.Y, rgb.Z));
+    private static float Maximum(Vector3 redGreenBlue) => MathF.Max(redGreenBlue.X, MathF.Max(redGreenBlue.Y, redGreenBlue.Z));
 
     /// <summary>Forms an RGBE word, in little-endian byte order.</summary>
-    /// <param name="rgb">The valid linear pixel.</param>
+    /// <param name="redGreenBlue">The valid linear pixel.</param>
     /// <param name="maximum">Its largest component.</param>
     /// <returns>The packed mantissas and biased exponent.</returns>
-    private static uint Pack(Vector3 rgb, float maximum)
+    private static uint Pack(Vector3 redGreenBlue, float maximum)
     {
         if (maximum < MinimumSample)
         {
@@ -106,11 +106,14 @@ internal static class RadianceQuantizer
         var factor = MathF.ScaleB(1F, -exponent);
         if (Vector128.IsHardwareAccelerated)
         {
-            var normalized = Vector128.Create(rgb.X, rgb.Y, rgb.Z, 0F) * factor;
+            var normalized = Vector128.Create(redGreenBlue.X, redGreenBlue.Y, redGreenBlue.Z, 0F) * factor;
             var mantissas = Vector128.ConvertToInt32(normalized * MantissaScale);
             return bias | (uint)mantissas.GetElement(0) | ((uint)mantissas.GetElement(1) << ByteBits) | ((uint)mantissas.GetElement(BlueIndex) << BlueShift);
         }
 
-        return bias | ((uint)((rgb.X * factor) * MantissaScale)) | (((uint)((rgb.Y * factor) * MantissaScale)) << ByteBits) | (((uint)((rgb.Z * factor) * MantissaScale)) << BlueShift);
+        return bias
+            | ((uint)((redGreenBlue.X * factor) * MantissaScale))
+            | (((uint)((redGreenBlue.Y * factor) * MantissaScale)) << ByteBits)
+            | (((uint)((redGreenBlue.Z * factor) * MantissaScale)) << BlueShift);
     }
 }

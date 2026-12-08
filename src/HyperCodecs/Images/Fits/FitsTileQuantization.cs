@@ -46,18 +46,17 @@ internal readonly record struct FitsTileQuantization(FitsQuantizationMode Mode, 
             throw new InvalidDataException("A FITS dithered tile table has no valid ZDITHER0 seed.");
         }
 
-        ValidateColumns(columns, type, Mode);
+        ValidateColumns(columns, type);
         return Mode == FitsQuantizationMode.Unspecified ? this with { Mode = FitsQuantizationMode.NoDither } : this;
     }
 
     /// <summary>Requires both grid coordinates for a quantized floating-point sample type.</summary>
     /// <param name="columns">The available table columns.</param>
     /// <param name="type">The logical sample type.</param>
-    /// <param name="mode">The declared method.</param>
     /// <exception cref="InvalidDataException">Required scalar columns or the sample type are invalid.</exception>
-    private static void ValidateColumns(in FitsTileColumns columns, FitsSampleType type, FitsQuantizationMode mode)
+    private static void ValidateColumns(in FitsTileColumns columns, FitsSampleType type)
     {
-        if (columns.Scale.Width == 0 || columns.Zero.Width == 0 || mode == FitsQuantizationMode.Lossless || type is not (FitsSampleType.Single or FitsSampleType.Double))
+        if (columns.Scale.Width == 0 || columns.Zero.Width == 0 || type is not (FitsSampleType.Single or FitsSampleType.Double))
         {
             throw new InvalidDataException("Invalid FITS quantized tile columns.");
         }

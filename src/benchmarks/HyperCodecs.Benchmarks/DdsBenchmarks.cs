@@ -31,9 +31,9 @@ public class DdsBenchmarks
 
     /// <summary>Gets or sets the on-disk texture format.</summary>
     [Params(
-        DdsEncoding.Rgba32,
-        DdsEncoding.Bgra32,
-        DdsEncoding.Rgba32Dx10,
+        DdsEncoding.RedGreenBlueAlpha32,
+        DdsEncoding.BlueGreenRedAlpha32,
+        DdsEncoding.RedGreenBlueAlpha32Dx10,
         DdsEncoding.Bc1,
         DdsEncoding.Bc2,
         DdsEncoding.Bc3,

@@ -5,7 +5,7 @@
 namespace HyperCodecs.Images.Tga;
 
 /// <summary>The packed colour map bounds in a Truevision image.</summary>
-/// <param name="Offset">The byte offset after the image ID.</param>
+/// <param name="Offset">The byte offset after the image identifier.</param>
 /// <param name="FirstIndex">The first index represented in the file.</param>
 /// <param name="Count">The number of stored colour map entries.</param>
 /// <param name="Depth">The significant bits per entry.</param>

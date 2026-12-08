@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Jpeg2000;
 
@@ -15,17 +16,29 @@ internal static class Jp2ChannelDefinition
     /// <summary>The channel type for a sample that is already applied to its associated colours.</summary>
     private const int PremultipliedOpacity = 2;
 
-    /// <summary>Assigns components to the channels of an RGBA8 image.</summary>
+    /// <summary>Assigns components to the channels of an RGBA8 image under the JP2 rules.</summary>
     /// <param name="source">The complete CDEF payload.</param>
     /// <param name="colors">The number of colours required by COLR.</param>
     /// <param name="components">The number of channels after component mapping, at most 255.</param>
     /// <param name="token">Cancels channel validation.</param>
     /// <returns>The direct colour and opacity mapping.</returns>
     /// <exception cref="InvalidDataException">A described component or required colour is missing or invalid.</exception>
-    internal static Jp2Channels Read(ReadOnlySpan<byte> source, int colors, int components, CancellationToken token)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Jp2Channels Read(ReadOnlySpan<byte> source, int colors, int components, CancellationToken token) =>
+        Read(source, colors, components, false, token);
+
+    /// <summary>Assigns components to the channels of an RGBA8 image.</summary>
+    /// <param name="source">The complete CDEF payload.</param>
+    /// <param name="colors">The number of colours required by COLR.</param>
+    /// <param name="components">The number of channels after component mapping, at most 255.</param>
+    /// <param name="jph">Whether the JPH channel rules of T.814 D.6 apply.</param>
+    /// <param name="token">Cancels channel validation.</param>
+    /// <returns>The direct colour and opacity mapping.</returns>
+    /// <exception cref="InvalidDataException">A described component or required colour is missing or invalid.</exception>
+    internal static Jp2Channels Read(ReadOnlySpan<byte> source, int colors, int components, bool jph, CancellationToken token)
     {
         Span<byte> storage = stackalloc byte[Jpeg2000Header.ColorComponents];
-        return ReadMapping(source, components, storage[..colors], token);
+        return ReadMapping(source, components, storage[..colors], jph, token);
     }
 
     /// <summary>Maps ordered device colours to zero-based channels and resolves shared opacity.</summary>
@@ -35,7 +48,19 @@ internal static class Jp2ChannelDefinition
     /// <param name="token">Cancels channel validation.</param>
     /// <returns>The first three lanes and the shared opacity association.</returns>
     /// <exception cref="InvalidDataException">A described channel or required colour is invalid or missing.</exception>
-    internal static Jp2Channels ReadMapping(ReadOnlySpan<byte> source, int components, Span<byte> channels, CancellationToken token)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Jp2Channels ReadMapping(ReadOnlySpan<byte> source, int components, Span<byte> channels, CancellationToken token) =>
+        ReadMapping(source, components, channels, false, token);
+
+    /// <summary>Maps ordered device colours to zero-based channels for a JP2, JPX or JPH wrapper.</summary>
+    /// <param name="source">The complete CDEF payload.</param>
+    /// <param name="components">The logical channel count, at most 255.</param>
+    /// <param name="channels">Destination indexed by the selected colour space's device channel order.</param>
+    /// <param name="jph">Whether application-defined channels and repeated colours are allowed (T.814 D.6.2 and D.6.3).</param>
+    /// <param name="token">Cancels channel validation.</param>
+    /// <returns>The first three lanes and the shared opacity association.</returns>
+    /// <exception cref="InvalidDataException">A described channel or required colour is invalid or missing.</exception>
+    internal static Jp2Channels ReadMapping(ReadOnlySpan<byte> source, int components, Span<byte> channels, bool jph, CancellationToken token)
     {
         var count = ReadCount(source);
         channels.Clear();
@@ -46,11 +71,14 @@ internal static class Jp2ChannelDefinition
         for (var index = 0; index < count; index++)
         {
             token.ThrowIfCancellationRequested();
-            var description = ReadDescription(GetEntry(source, index), channels.Length, components);
+            var entry = GetEntry(source, index);
+
+            // T.814 D.6.3: an application-defined channel's association is not a colour number, so it is not range checked.
+            var description = ReadDescription(jph && entry.Kind == Jpeg2000ChannelKind.ApplicationDefined ? entry with { Association = ushort.MaxValue } : entry, channels.Length, components);
             ref var visited = ref seen[description.Channel - 1];
             distinct += 1 - visited;
             visited = 1;
-            opacity = Assign(description, channels, opacity);
+            opacity = Assign(description, channels, opacity, jph);
         }
 
         if (distinct != components || channels.Contains((byte)0))
@@ -112,21 +140,16 @@ internal static class Jp2ChannelDefinition
     /// <param name="description">The validated channel and association indices.</param>
     /// <param name="colors">The one-based colour component indices collected so far.</param>
     /// <param name="opacity">The opacity collected so far.</param>
+    /// <param name="jph">Whether JPH channel rules apply.</param>
     /// <returns>The updated opacity description.</returns>
-    /// <exception cref="InvalidDataException">A required colour is assigned twice or a type is reserved.</exception>
-    private static OpacityDescription Assign(Description description, Span<byte> colors, OpacityDescription opacity)
+    /// <exception cref="InvalidDataException">A required colour is assigned twice outside JPH or a type is reserved.</exception>
+    private static OpacityDescription Assign(Description description, Span<byte> colors, OpacityDescription opacity, bool jph)
     {
         switch (description.Type)
         {
             case 0 when description.Association is > 0 and < ushort.MaxValue:
             {
-                ref var colour = ref colors[description.Association - 1];
-                if (colour != 0)
-                {
-                    throw new InvalidDataException("A JP2 colour has more than one channel definition.");
-                }
-
-                colour = description.Channel;
+                AssignColor(ref colors[description.Association - 1], description.Channel, jph);
                 return opacity;
             }
 
@@ -140,10 +163,35 @@ internal static class Jp2ChannelDefinition
                 return opacity;
             }
 
+            case (ushort)Jpeg2000ChannelKind.ApplicationDefined when jph:
+            {
+                // T.814 D.6.3: the meaning belongs to the application, so the channel is not displayed.
+                return opacity;
+            }
+
             default:
             {
                 throw new InvalidDataException("Reserved JP2 channel type.");
             }
+        }
+    }
+
+    /// <summary>Records the channel that supplies one colour.</summary>
+    /// <param name="colour">The colour's one-based channel slot.</param>
+    /// <param name="channel">The one-based channel.</param>
+    /// <param name="jph">Whether several channels may share a colour (T.814 D.6.2), in which case the first is displayed.</param>
+    /// <exception cref="InvalidDataException">A JP2 or JPX colour is assigned twice.</exception>
+    private static void AssignColor(ref byte colour, byte channel, bool jph)
+    {
+        if (colour == 0)
+        {
+            colour = channel;
+            return;
+        }
+
+        if (!jph)
+        {
+            throw new InvalidDataException("A JP2 colour has more than one channel definition.");
         }
     }
 

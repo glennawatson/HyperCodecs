@@ -20,14 +20,14 @@ internal ref struct JpegProgressiveBufferSink(JpegProgressiveBuffer buffer) : IJ
     /// <inheritdoc/>
     void IJpegEncoderBlockSink.WriteBlock(scoped ReadOnlySpan<int> coefficients, int pair, scoped ref int predictor)
     {
-        const int Block = JpegDctOrder.Coefficients;
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
         if (_remaining.IsEmpty)
         {
             _remaining = _buffer.Page(_page);
             _page++;
         }
 
-        var order = JpegDctOrder.Zigzag;
+        var order = JpegDiscreteCosineTransformOrder.Zigzag;
         var target = _remaining[..Block];
         for (var index = 0; index < target.Length; index++)
         {

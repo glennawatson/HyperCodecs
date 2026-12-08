@@ -18,6 +18,9 @@ internal static class Jpeg2000EncodeHeaders
     /// <summary>The bytes occupied by a marker and its segment length.</summary>
     private const int MarkerPrefix = sizeof(ushort) + sizeof(ushort);
 
+    /// <summary>The JP2 file type brand.</summary>
+    private const uint Jp2Brand = 0x6A703220;
+
     /// <summary>Gets the EOC marker.</summary>
     internal static ReadOnlySpan<byte> EndMarker => [0xFF, 0xD9];
 
@@ -73,7 +76,9 @@ internal static class Jpeg2000EncodeHeaders
         ReadOnlySpan<byte> quantization,
         int length)
     {
-        WriteSize(destination, size, options.TileSize, planes.Length, planes);
+        var capabilities = options.NonlinearTransforms.IsEmpty ? (ushort)0 : Jpeg2000NonlinearityMarker.Capability;
+        WriteSize(destination, size, options.TileSize, planes.Length, planes, (ushort)(capabilities | Extensions(options)));
+        WriteHighThroughput(destination, options, quantization, length);
         WriteCoding(destination, options, precincts, quantization[..length]);
         Jpeg2000ComponentRegistrationMarker.Write(destination, options.ComponentRegistrations.Span);
         if (options.QuantizationStep != 0)
@@ -96,21 +101,8 @@ internal static class Jpeg2000EncodeHeaders
     /// <summary>Writes the JP2 signature, file type, image header and final codestream box prefix.</summary>
     /// <param name="destination">The standalone JP2 writer.</param>
     /// <param name="size">The image dimensions.</param>
-    internal static void WriteJp2(IBufferWriter<byte> destination, ImageSize size)
-    {
-        const int ImageHeightOffset = 36;
-        const int ImageWidthOffset = ImageHeightOffset + sizeof(uint);
-        destination.Write(Jpeg2000Image.Jp2Signature);
-        var header = Jp2Header;
-        var output = destination.GetSpan(header.Length);
-        header.CopyTo(output);
-        BinaryPrimitives.WriteUInt32BigEndian(output[ImageHeightOffset..], (uint)size.Height);
-        BinaryPrimitives.WriteUInt32BigEndian(output[ImageWidthOffset..], (uint)size.Width);
-        destination.Advance(header.Length);
-
-        // Annex I.4 permits zero only on the final box, so no file-sized buffer is needed.
-        destination.Write(FinalCodestreamBox);
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void WriteJp2(IBufferWriter<byte> destination, ImageSize size) => WriteJp2(destination, size, Jp2Brand);
 
     /// <summary>Writes SOC, SIZ, COD and QCD for the supported reversible profile.</summary>
     /// <param name="destination">The codestream writer.</param>
@@ -127,7 +119,7 @@ internal static class Jpeg2000EncodeHeaders
     /// <param name="levels">The number of dyadic wavelet decompositions.</param>
     internal static void WriteMain(IBufferWriter<byte> destination, ImageSize size, int components, int levels)
     {
-        WriteSize(destination, size, new(Jpeg2000Encoder.TileSide, Jpeg2000Encoder.TileSide), components, default);
+        WriteSize(destination, size, new(Jpeg2000Encoder.TileSide, Jpeg2000Encoder.TileSide), components, default, 0);
         WriteCoding(destination, levels);
     }
 
@@ -146,9 +138,20 @@ internal static class Jpeg2000EncodeHeaders
         ReadOnlySpan<byte> precincts,
         ReadOnlySpan<byte> quantization)
     {
-        WriteSize(destination, size, options.TileSize, components, default);
+        WriteSize(destination, size, options.TileSize, components, default, Extensions(options));
+        WriteHighThroughput(destination, options, quantization, quantization.Length);
         WriteCoding(destination, options, precincts, quantization);
         Jpeg2000ComponentRegistrationMarker.Write(destination, options.ComponentRegistrations.Span);
+    }
+
+    /// <summary>Writes the JPH or JP2 signature, file type, image header and final codestream box prefix.</summary>
+    /// <param name="destination">The standalone file writer.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="options">The coding settings; high throughput coding selects the JPH brand of T.814 Annex D.</param>
+    internal static void WriteFile(IBufferWriter<byte> destination, ImageSize size, in Jpeg2000EncodingOptions options)
+    {
+        const uint JphBrand = 0x6A706820;
+        WriteJp2(destination, size, options.HighThroughput ? JphBrand : Jp2Brand);
     }
 
     /// <summary>Selects the unit-step quantizer entries for the requested decomposition levels.</summary>
@@ -161,24 +164,96 @@ internal static class Jpeg2000EncodeHeaders
     /// <param name="destination">The codestream writer.</param>
     /// <param name="index">The raster-order tile index.</param>
     /// <param name="packets">The complete serialized packets for this tile.</param>
-    internal static void WriteTile(IBufferWriter<byte> destination, int index, ReadOnlySpan<byte> packets)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void WriteTile(IBufferWriter<byte> destination, int index, ReadOnlySpan<byte> packets) =>
+        WriteTile(destination, index, packets, default, default, CancellationToken.None);
+
+    /// <summary>Writes the first tile-part with its optional nonlinear transform overrides.</summary>
+    /// <param name="destination">The codestream writer.</param>
+    /// <param name="index">The raster-order tile index.</param>
+    /// <param name="packets">The complete serialized packets for this tile.</param>
+    /// <param name="transforms">The declared nonlinear transform payloads.</param>
+    /// <param name="order">The keys for this tile's transform overrides.</param>
+    /// <param name="token">Cancels writing the overrides.</param>
+    internal static void WriteTile(
+        IBufferWriter<byte> destination,
+        int index,
+        ReadOnlySpan<byte> packets,
+        ReadOnlySpan<Jpeg2000NonlinearTransformSegment> transforms,
+        ReadOnlySpan<ulong> order,
+        CancellationToken token)
     {
         const int IndexOffset = 4;
         const int LengthOffset = IndexOffset + sizeof(ushort);
-        const int SotLength = 10;
+        const int StartOfTilePartLength = 10;
         const int PartCount = 11;
         const ushort StartTilePart = 0xFF90;
         const ushort StartData = 0xFF93;
-        var header = destination.GetSpan(TileHeaderLength)[..TileHeaderLength];
+        var markerBytes = Jpeg2000NonlinearEncoding.Measure(transforms, order);
+        var headerLength = markerBytes == 0 ? TileHeaderLength : TileHeaderLength - sizeof(ushort);
+        var header = destination.GetSpan(headerLength)[..headerLength];
         header.Clear();
         BinaryPrimitives.WriteUInt16BigEndian(header, StartTilePart);
-        BinaryPrimitives.WriteUInt16BigEndian(header[sizeof(ushort)..], SotLength);
+        BinaryPrimitives.WriteUInt16BigEndian(header[sizeof(ushort)..], StartOfTilePartLength);
         BinaryPrimitives.WriteUInt16BigEndian(header[IndexOffset..], (ushort)index);
-        BinaryPrimitives.WriteUInt32BigEndian(header[LengthOffset..], (uint)(TileHeaderLength + packets.Length));
+        BinaryPrimitives.WriteUInt32BigEndian(header[LengthOffset..], TileHeaderLength + (uint)packets.Length + markerBytes);
         header[PartCount] = 1;
-        BinaryPrimitives.WriteUInt16BigEndian(header[^sizeof(ushort)..], StartData);
-        destination.Advance(TileHeaderLength);
+        if (markerBytes == 0)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(header[^sizeof(ushort)..], StartData);
+            destination.Advance(headerLength);
+        }
+        else
+        {
+            destination.Advance(headerLength);
+            Jpeg2000NonlinearEncoding.Write(destination, transforms, order, token);
+            BinaryPrimitives.WriteUInt16BigEndian(destination.GetSpan(sizeof(ushort)), StartData);
+            destination.Advance(sizeof(ushort));
+        }
+
         destination.Write(packets);
+    }
+
+    /// <summary>Writes the signature, a file type box with the given brand, the image header and final codestream box prefix.</summary>
+    /// <param name="destination">The standalone file writer.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="brand">The file type brand, also listed as the only compatible brand.</param>
+    private static void WriteJp2(IBufferWriter<byte> destination, ImageSize size, uint brand)
+    {
+        const int ImageHeightOffset = 36;
+        const int ImageWidthOffset = ImageHeightOffset + sizeof(uint);
+        const int BrandOffset = 8;
+        const int CompatibilityOffset = 16;
+        destination.Write(Jpeg2000Image.Jp2Signature);
+        var header = Jp2Header;
+        var output = destination.GetSpan(header.Length);
+        header.CopyTo(output);
+        BinaryPrimitives.WriteUInt32BigEndian(output[BrandOffset..], brand);
+        BinaryPrimitives.WriteUInt32BigEndian(output[CompatibilityOffset..], brand);
+        BinaryPrimitives.WriteUInt32BigEndian(output[ImageHeightOffset..], (uint)size.Height);
+        BinaryPrimitives.WriteUInt32BigEndian(output[ImageWidthOffset..], (uint)size.Width);
+        destination.Advance(header.Length);
+
+        // Annex I.4 permits zero only on the final box, so no file-sized buffer is needed.
+        destination.Write(FinalCodestreamBox);
+    }
+
+    /// <summary>Gets the Rsiz extension flags implied by the coding settings.</summary>
+    /// <param name="options">The coding settings.</param>
+    /// <returns>The flags to combine into Rsiz.</returns>
+    private static ushort Extensions(in Jpeg2000EncodingOptions options) => options.HighThroughput ? Jpeg2000HighThroughputEncodeCapabilities.Extended : (ushort)0;
+
+    /// <summary>Writes CAP when the codestream uses high throughput block coding.</summary>
+    /// <param name="destination">The codestream writer.</param>
+    /// <param name="options">The coding settings.</param>
+    /// <param name="quantization">The consecutive quantizer payloads.</param>
+    /// <param name="length">The length of each payload.</param>
+    private static void WriteHighThroughput(IBufferWriter<byte> destination, in Jpeg2000EncodingOptions options, ReadOnlySpan<byte> quantization, int length)
+    {
+        if (options.HighThroughput)
+        {
+            Jpeg2000HighThroughputEncodeCapabilities.Write(destination, quantization, length, options.QuantizationStep != 0);
+        }
     }
 
     /// <summary>Writes the reference grid and repeated component descriptors.</summary>
@@ -187,11 +262,13 @@ internal static class Jpeg2000EncodeHeaders
     /// <param name="tile">The nominal tile dimensions.</param>
     /// <param name="components">The number of eight-bit components.</param>
     /// <param name="planes">The native descriptors, or empty for packed RGBA8 input.</param>
-    private static void WriteSize(IBufferWriter<byte> destination, ImageSize size, ImageSize tile, int components, ReadOnlySpan<Jpeg2000ComponentPlane> planes)
+    /// <param name="capabilities">The extension flags in Rsiz.</param>
+    private static void WriteSize(IBufferWriter<byte> destination, ImageSize size, ImageSize tile, int components, ReadOnlySpan<Jpeg2000ComponentPlane> planes, ushort capabilities)
     {
         const int FixedSize = 42;
         const int ComponentFieldBytes = 3;
         const int ComponentCount = FixedSize - sizeof(ushort);
+        const int CapabilityOffset = sizeof(uint) + sizeof(ushort);
         const int WidthOffset = 8;
         const int HeightOffset = 12;
         const int TileWidthOffset = 24;
@@ -201,6 +278,7 @@ internal static class Jpeg2000EncodeHeaders
         header.Clear();
         Jpeg2000Image.CodestreamSignature.CopyTo(header);
         BinaryPrimitives.WriteUInt16BigEndian(header[sizeof(uint)..], (ushort)(length - sizeof(uint)));
+        BinaryPrimitives.WriteUInt16BigEndian(header[CapabilityOffset..], capabilities);
         BinaryPrimitives.WriteUInt32BigEndian(header[WidthOffset..], (uint)size.Width);
         BinaryPrimitives.WriteUInt32BigEndian(header[HeightOffset..], (uint)size.Height);
         BinaryPrimitives.WriteUInt32BigEndian(header[TileWidthOffset..], (uint)tile.Width);
@@ -288,14 +366,14 @@ internal static class Jpeg2000EncodeHeaders
         bytes[TransformOffset] = options.ColorTransform ? (byte)1 : (byte)0;
         bytes[LevelsOffset] = (byte)options.DecompositionLevels;
         var block = options.EffectiveBlockSize;
-        bytes[WidthOffset] = (byte)(BitOperations.Log2((uint)block.Width) - Jpeg2000Header.MinBlockExponent);
-        bytes[HeightOffset] = (byte)(BitOperations.Log2((uint)block.Height) - Jpeg2000Header.MinBlockExponent);
+        bytes[WidthOffset] = (byte)(BitOperations.Log2((uint)block.Width) - Jpeg2000Header.MinimumBlockExponent);
+        bytes[HeightOffset] = (byte)(BitOperations.Log2((uint)block.Height) - Jpeg2000Header.MinimumBlockExponent);
         bytes[BlockStyleOffset] = (byte)options.EffectiveBlockStyle;
         bytes[WaveletOffset] = options.QuantizationStep == 0 ? (byte)1 : (byte)0;
         precincts.CopyTo(bytes[Coding.Length..]);
         destination.Advance(length);
-        var qcd = destination.GetSpan(MarkerPrefix + quantization.Length);
-        WriteQuantization(qcd, quantization);
+        var quantizationDefault = destination.GetSpan(MarkerPrefix + quantization.Length);
+        WriteQuantization(quantizationDefault, quantization);
         destination.Advance(MarkerPrefix + quantization.Length);
     }
 

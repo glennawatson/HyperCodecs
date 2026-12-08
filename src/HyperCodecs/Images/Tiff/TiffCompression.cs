@@ -82,13 +82,13 @@ internal static class TiffCompression
     /// <exception cref="InvalidDataException">The fill order is invalid or the active fax option field has reserved bits set.</exception>
     internal static TiffSegmentFormat CreateFormat(uint compression, int width, uint fillOrder, uint t4Options, uint t6Options)
     {
-        const uint LsbFirst = 2;
+        const uint LeastSignificantBitFirst = 2;
         if (compression != Jpeg && !IsPackedSampleCompression(compression) && !IsFax(compression))
         {
             throw new NotSupportedException($"TIFF compression {compression} is not supported.");
         }
 
-        if (fillOrder is not (1 or LsbFirst))
+        if (fillOrder is not (1 or LeastSignificantBitFirst))
         {
             throw new InvalidDataException("Invalid TIFF fill order.");
         }
@@ -98,7 +98,7 @@ internal static class TiffCompression
             throw new InvalidDataException("The TIFF fax options contain reserved bits.");
         }
 
-        return new(compression, width, 0, fillOrder == LsbFirst, t4Options, t6Options);
+        return new(compression, width, 0, fillOrder == LeastSignificantBitFirst, t4Options, t6Options);
     }
 
     /// <summary>Expands a strip or tile to the exact length declared by its layout.</summary>
@@ -118,7 +118,7 @@ internal static class TiffCompression
 
         if (!format.LeastSignificantBitFirst)
         {
-            DecodeMsb(source, destination, format, zlib, cancellationToken);
+            DecodeMostSignificantBit(source, destination, format, zlib, cancellationToken);
             return;
         }
 
@@ -127,7 +127,7 @@ internal static class TiffCompression
         {
             var data = reversed.AsSpan(0, source.Length);
             ReverseBytes(source, data, 0, cancellationToken);
-            DecodeMsb(data, destination, format, zlib, cancellationToken);
+            DecodeMostSignificantBit(data, destination, format, zlib, cancellationToken);
         }
         finally
         {
@@ -142,9 +142,9 @@ internal static class TiffCompression
     internal static void ReverseByteBits(Span<byte> samples, CancellationToken cancellationToken) => ReverseBytes(samples, samples, 0, cancellationToken);
 
     /// <summary>Reverses the bits of each input byte, leaving byte order unchanged.</summary>
-    /// <param name="source">The LSB-first input.</param>
-    /// <param name="output">The equally sized MSB-first output.</param>
-    /// <param name="polarity">XOR mask applied after reversing the bits.</param>
+    /// <param name="source">The least significant bit-first input.</param>
+    /// <param name="output">The equally sized most significant bit-first output.</param>
+    /// <param name="polarity">Exclusive or mask applied after reversing the bits.</param>
     /// <param name="cancellationToken">Cancels bit reversal.</param>
     internal static void ReverseBytes(ReadOnlySpan<byte> source, Span<byte> output, byte polarity, CancellationToken cancellationToken)
     {
@@ -166,55 +166,38 @@ internal static class TiffCompression
     /// <param name="zlib">The image operation's optional inflater.</param>
     /// <param name="cancellationToken">Cancels decompression.</param>
     /// <exception cref="InvalidDataException">An uncompressed segment is truncated.</exception>
-    /// <exception cref="NotSupportedException">The compression identifier is not supported.</exception>
-    private static void DecodeMsb(ReadOnlySpan<byte> source, Span<byte> destination, TiffSegmentFormat format, BoundedZlibSession zlib, CancellationToken cancellationToken)
+    private static void DecodeMostSignificantBit(ReadOnlySpan<byte> source, Span<byte> destination, TiffSegmentFormat format, BoundedZlibSession zlib, CancellationToken cancellationToken)
     {
-        switch (format.Compression)
+        // Header validation admits only these codings, so Zstandard is the remaining case and has no separate unreachable default.
+        var compression = format.Compression;
+        if (compression == Uncompressed)
         {
-            case Uncompressed:
+            if (source.Length < destination.Length)
             {
-                if (source.Length < destination.Length)
-                {
-                    throw new InvalidDataException("Truncated uncompressed TIFF segment.");
-                }
-
-                source[..destination.Length].CopyTo(destination);
-                break;
+                throw new InvalidDataException("Truncated uncompressed TIFF segment.");
             }
 
-            case Lzw:
+            source[..destination.Length].CopyTo(destination);
+        }
+        else if (compression == Lzw)
+        {
+            var written = LzwReader.Decode(source, destination, LzwCode.EarlyChange, checkPadding: false, cancellationToken);
+            if (written != destination.Length)
             {
-                var written = LzwReader.Decode(source, destination, LzwCode.EarlyChange, checkPadding: false, cancellationToken);
-                if (written != destination.Length)
-                {
-                    throw new InvalidDataException("TIFF LZW data ended before filling the segment.");
-                }
-
-                break;
+                throw new InvalidDataException("TIFF LZW data ended before filling the segment.");
             }
-
-            case PackBits:
-            {
-                TiffPackBits.Decode(source, destination, format.Rows, cancellationToken);
-                break;
-            }
-
-            case Deflate or AdobeDeflate:
-            {
-                BoundedZlibSession.Decode(zlib, source, destination, cancellationToken);
-                break;
-            }
-
-            case Zstandard:
-            {
-                ZstandardFrames.Decode(source, destination, cancellationToken);
-                break;
-            }
-
-            default:
-            {
-                throw new NotSupportedException($"TIFF compression {format.Compression} is not supported.");
-            }
+        }
+        else if (compression == PackBits)
+        {
+            TiffPackBits.Decode(source, destination, format.Rows, cancellationToken);
+        }
+        else if (compression is Deflate or AdobeDeflate)
+        {
+            BoundedZlibSession.Decode(zlib, source, destination, cancellationToken);
+        }
+        else
+        {
+            ZstandardFrames.Decode(source, destination, cancellationToken);
         }
     }
 

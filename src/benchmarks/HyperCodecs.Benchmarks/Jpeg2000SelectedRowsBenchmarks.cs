@@ -36,7 +36,7 @@ public class Jpeg2000SelectedRowsBenchmarks
         const int Height = 193;
         const int Levels = 3;
         const ushort Layers = 2;
-        const int Components = Jpeg2000Header.MaxComponents;
+        const int Components = Jpeg2000Header.MaximumComponents;
         const int Area = Width * Height;
         var size = new ImageSize(Width, Height);
         var samples = new int[Area * Components];

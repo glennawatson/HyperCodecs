@@ -10,40 +10,40 @@ internal static class ExifDirectories
     /// <summary>The TIFF Orientation tag.</summary>
     private const ushort OrientationTag = 0x0112;
 
-    /// <summary>The Exif IFD pointer in the primary TIFF directory.</summary>
+    /// <summary>The Exif image file directory pointer in the primary TIFF directory.</summary>
     private const ushort ExifPointer = 0x8769;
 
-    /// <summary>The GPS IFD pointer in the primary TIFF directory.</summary>
-    private const ushort GpsPointer = 0x8825;
+    /// <summary>The global positioning system image file directory pointer in the primary TIFF directory.</summary>
+    private const ushort GlobalPositioningSystemPointer = 0x8825;
 
-    /// <summary>The interoperability IFD pointer in the Exif directory.</summary>
+    /// <summary>The interoperability image file directory pointer in the Exif directory.</summary>
     private const ushort InteroperabilityPointer = 0xA005;
 
     /// <summary>Reads the locations of the standardized Exif directories.</summary>
     /// <param name="data">The TIFF block.</param>
-    /// <param name="primary">The primary IFD offset.</param>
+    /// <param name="primary">The primary image file directory offset.</param>
     /// <param name="littleEndian">Whether the block is little endian.</param>
     /// <param name="cancellationToken">Cancels directory discovery.</param>
     /// <returns>The known directory offsets.</returns>
     internal static ExifDirectoryOffsets Read(ReadOnlyMemory<byte> data, uint primary, bool littleEndian, CancellationToken cancellationToken)
     {
-        var primaryIfd = ExifTiff.ReadDirectory(data, primary, littleEndian);
-        var thumbnail = ExifTiff.ReadLong(primaryIfd.Span[^sizeof(uint)..], littleEndian);
+        var primaryImageFileDirectory = ExifTiff.ReadDirectory(data, primary, littleEndian);
+        var thumbnail = ExifTiff.ReadLong(primaryImageFileDirectory.Span[^sizeof(uint)..], littleEndian);
         var exif = ReadPointer(data, primary, littleEndian, ExifPointer, cancellationToken);
-        var gps = ReadPointer(data, primary, littleEndian, GpsPointer, cancellationToken);
-        var interop = ReadPointer(data, exif, littleEndian, InteroperabilityPointer, cancellationToken);
-        CheckDistinctOffsets(primary, exif, gps, interop, thumbnail);
+        var globalPositioningSystem = ReadPointer(data, primary, littleEndian, GlobalPositioningSystemPointer, cancellationToken);
+        var interoperability = ReadPointer(data, exif, littleEndian, InteroperabilityPointer, cancellationToken);
+        CheckDistinctOffsets(primary, exif, globalPositioningSystem, interoperability, thumbnail);
         if (thumbnail != 0)
         {
             _ = ExifTiff.ReadDirectory(data, thumbnail, littleEndian);
         }
 
-        return new(primary, exif, gps, interop, thumbnail);
+        return new(primary, exif, globalPositioningSystem, interoperability, thumbnail);
     }
 
     /// <summary>Reads the primary Orientation tag, defaulting to top left when absent.</summary>
     /// <param name="data">The TIFF block.</param>
-    /// <param name="primary">The primary IFD offset.</param>
+    /// <param name="primary">The primary image file directory offset.</param>
     /// <param name="littleEndian">Whether the block is little endian.</param>
     /// <param name="cancellationToken">Cancels the tag lookup.</param>
     /// <returns>The stored image orientation.</returns>
@@ -75,7 +75,7 @@ internal static class ExifDirectories
     /// <param name="data">The TIFF block.</param>
     /// <param name="directory">The directory containing the tag.</param>
     /// <param name="littleEndian">Whether the block is little endian.</param>
-    /// <param name="tag">The IFD pointer tag number.</param>
+    /// <param name="tag">The image file directory pointer tag number.</param>
     /// <param name="cancellationToken">Cancels the pointer lookup.</param>
     /// <returns>The referenced directory offset or zero.</returns>
     private static uint ReadPointer(ReadOnlyMemory<byte> data, uint directory, bool littleEndian, ushort tag, CancellationToken cancellationToken)
@@ -93,13 +93,13 @@ internal static class ExifDirectories
     /// <summary>Rejects reused offsets, including directory links back to the parent.</summary>
     /// <param name="primary">The primary directory offset.</param>
     /// <param name="exif">The camera metadata directory offset.</param>
-    /// <param name="gps">The geographic metadata directory offset.</param>
-    /// <param name="interop">The interoperability directory offset.</param>
+    /// <param name="globalPositioningSystem">The geographic metadata directory offset.</param>
+    /// <param name="interoperability">The interoperability directory offset.</param>
     /// <param name="thumbnail">The thumbnail directory offset.</param>
     /// <exception cref="InvalidDataException">Two directories share an offset.</exception>
-    private static void CheckDistinctOffsets(uint primary, uint exif, uint gps, uint interop, uint thumbnail)
+    private static void CheckDistinctOffsets(uint primary, uint exif, uint globalPositioningSystem, uint interoperability, uint thumbnail)
     {
-        ReadOnlySpan<uint> offsets = [primary, exif, gps, interop, thumbnail];
+        ReadOnlySpan<uint> offsets = [primary, exif, globalPositioningSystem, interoperability, thumbnail];
         for (var index = 1; index < offsets.Length; index++)
         {
             if (offsets[index] != 0 && offsets[..index].Contains(offsets[index]))

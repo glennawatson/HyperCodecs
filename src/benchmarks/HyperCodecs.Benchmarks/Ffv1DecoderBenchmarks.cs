@@ -51,7 +51,7 @@ public class Ffv1DecoderBenchmarks
     [Benchmark]
     public int DecodeFrame()
     {
-        _decoder!.Decode(_packet, _frames);
+        Required.Value(_decoder).Decode(_packet, _frames);
         var frame = _frames[0];
         _frames.Clear();
         _decoder.Recycle(frame);
@@ -83,7 +83,7 @@ public class Ffv1DecoderBenchmarks
     /// <exception cref="InvalidDataException">The generated configuration cannot be decoded.</exception>
     private Ffv1Decoder CreateGenerated()
     {
-        var format = new Ffv1Format(Width, Height, Chroma ? Ffv1PixelFormat.YCbCr444 : Ffv1PixelFormat.Gray8);
+        var format = new Ffv1Format(Width, Height, Chroma ? Ffv1PixelFormat.LumaChroma444 : Ffv1PixelFormat.Gray8);
         var bytes = new ArrayBufferWriter<byte>();
         Ffv1Encoder.WriteConfiguration(format, bytes, CancellationToken.None);
         var track = new MediaTrack(0, MediaTrackKind.Video, MediaCodec.Ffv1, 0, 0, 0, Width, Height, bytes.WrittenSpan.ToArray());

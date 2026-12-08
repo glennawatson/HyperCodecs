@@ -83,8 +83,8 @@ internal static class Pages
         }
 
         VerifyPageCount(reader.DeclaredPageCount, completedPages);
-        var info = RequirePage(page, pageNumber);
-        return new(association, ResolveHeight(info, stripeEnd, ended || embedded));
+        var information = RequirePage(page, pageNumber);
+        return new(association, ResolveHeight(information, stripeEnd, ended || embedded));
     }
 
     /// <summary>Draws the selected page in segment order into the caller's output.</summary>
@@ -226,7 +226,7 @@ internal static class Pages
             return;
         }
 
-        if (page is not { } info)
+        if (page is not { } information)
         {
             throw new InvalidDataException("A JBIG2 page segment precedes its page information.");
         }
@@ -237,7 +237,7 @@ internal static class Pages
             return;
         }
 
-        stripeEnd = ReadStripeEnd(data, info, stripeEnd);
+        stripeEnd = ReadStripeEnd(data, information, stripeEnd);
     }
 
     /// <summary>Reads the fixed page information payload.</summary>
@@ -253,8 +253,8 @@ internal static class Pages
 
         var width = BinaryPrimitives.ReadUInt32BigEndian(data);
         var height = BinaryPrimitives.ReadUInt32BigEndian(data[sizeof(uint)..]);
-        var stripeInfo = BinaryPrimitives.ReadUInt16BigEndian(data[(FlagsOffset + 1)..]);
-        var stripeHeight = (stripeInfo & Striped) == 0 ? 0 : stripeInfo & StripeHeightMask;
+        var stripeInformation = BinaryPrimitives.ReadUInt16BigEndian(data[(FlagsOffset + 1)..]);
+        var stripeHeight = (stripeInformation & Striped) == 0 ? 0 : stripeInformation & StripeHeightMask;
         if (width is 0 or > int.MaxValue || !IsValidHeight(height, stripeHeight))
         {
             throw new InvalidDataException("The JBIG2 page dimensions are invalid.");
@@ -300,19 +300,19 @@ internal static class Pages
     }
 
     /// <summary>Uses the final stripe to determine a page height omitted by the encoder.</summary>
-    /// <param name="info">The original page information.</param>
+    /// <param name="information">The original page information.</param>
     /// <param name="stripeEnd">The last stripe's last row, or -1.</param>
     /// <param name="ended">Whether the page reached a valid end.</param>
     /// <returns>The page information with its actual height.</returns>
     /// <exception cref="InvalidDataException">The page or the last stripe is incomplete.</exception>
-    private static PageInformation ResolveHeight(PageInformation info, int stripeEnd, bool ended)
+    private static PageInformation ResolveHeight(PageInformation information, int stripeEnd, bool ended)
     {
-        if (!ended || (info.Size.Height == 0 && stripeEnd < 0))
+        if (!ended || (information.Size.Height == 0 && stripeEnd < 0))
         {
             throw new InvalidDataException("The JBIG2 page is incomplete.");
         }
 
-        return info.Size.Height != 0 ? info : info with { Size = new(info.Size.Width, stripeEnd + 1) };
+        return information.Size.Height != 0 ? information : information with { Size = new(information.Size.Width, stripeEnd + 1) };
     }
 
     /// <summary>Decodes a page segment, retaining intermediate regions for later refinement.</summary>
@@ -408,7 +408,7 @@ internal static class Pages
     /// <param name="segment">The segment descriptor and its framing mode.</param>
     /// <param name="data">The complete region payload.</param>
     /// <param name="page">The selected page's composition rules.</param>
-    /// <param name="pixels">The native or RGBA page buffer.</param>
+    /// <param name="pixels">The native or red-green-blue-alpha page buffer.</param>
     /// <param name="auxiliary">Previously stored regions available to later refinement.</param>
     /// <param name="cancellationToken">Cancels reconstruction.</param>
     private static void ProcessGeneric(

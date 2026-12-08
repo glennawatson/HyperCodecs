@@ -8,7 +8,7 @@ namespace HyperCodecs.Platform.Audio.Apple;
 
 /// <summary>Native <c>AudioStreamBasicDescription</c>.</summary>
 /// <param name="SampleRate">The sample rate.</param>
-/// <param name="FormatId">The format, <c>'lpcm'</c>.</param>
+/// <param name="FormatIdentifier">The format, <c>'lpcm'</c>.</param>
 /// <param name="FormatFlags">The format flags.</param>
 /// <param name="BytesPerPacket">The bytes per packet.</param>
 /// <param name="FramesPerPacket">The frames per packet.</param>
@@ -19,7 +19,7 @@ namespace HyperCodecs.Platform.Audio.Apple;
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct StreamDescription(
     double SampleRate,
-    uint FormatId,
+    uint FormatIdentifier,
     uint FormatFlags,
     uint BytesPerPacket,
     uint FramesPerPacket,

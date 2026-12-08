@@ -145,8 +145,8 @@ internal static unsafe class SystemImageCodecs
         size = default;
         var header = NativeMethods.GetHeader(decoder);
         var candidate = new ImageSize(NativeMethods.GetWidth(header), NativeMethods.GetHeight(header));
-        const int MaxPixels = int.MaxValue / AndroidBitmapInfo.PixelBytes;
-        if (candidate.Width <= 0 || candidate.Height <= 0 || candidate.Width > MaxPixels / candidate.Height)
+        const int MaximumPixels = int.MaxValue / AndroidBitmapInfo.PixelBytes;
+        if (candidate.Width <= 0 || candidate.Height <= 0 || candidate.Width > MaximumPixels / candidate.Height)
         {
             reason = "The Android image dimensions do not fit in a packed RGBA buffer.";
             return false;
@@ -177,7 +177,7 @@ internal static unsafe class SystemImageCodecs
         out string? reason,
         CancellationToken cancellationToken)
     {
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
         if (NativeMethods.SetFormat(decoder, AndroidBitmapInfo.Rgba8888) != NativeMethods.Success
             || NativeMethods.SetStraightAlpha(decoder, required: true) != NativeMethods.Success)

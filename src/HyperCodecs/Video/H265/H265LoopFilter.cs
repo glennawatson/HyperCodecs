@@ -21,9 +21,9 @@ internal static class H265LoopFilter
     /// <summary>Records that a coding tree block has been decoded and filters the rows that can be filtered.</summary>
     /// <param name="context">The slice context of the picture.</param>
     /// <param name="rasterAddress">The raster scan address of the block.</param>
-    internal static void CtbDecoded(H265SliceContext context, int rasterAddress)
+    internal static void CodingTreeBlockDecoded(H265SliceContext context, int rasterAddress)
     {
-        if (context.Picture.CtbDecoded(rasterAddress))
+        if (context.Picture.CodingTreeBlockDecoded(rasterAddress))
         {
             Advance(context, false);
         }
@@ -43,28 +43,28 @@ internal static class H265LoopFilter
     private static void Advance(H265SliceContext context, bool all)
     {
         var picture = context.Picture;
-        var rows = context.Layout.HeightInCtbs;
+        var rows = context.Layout.HeightInCodingTreeBlocks;
         while (picture.DeblockedRows < rows && (all || picture.CanDeblock(picture.DeblockedRows)))
         {
             H265Deblocking.FilterRow(context, picture.DeblockedRows);
             picture.DeblockedRows++;
         }
 
-        var deblocked = picture.DeblockedRows == rows ? picture.Height : Math.Max(0, (picture.DeblockedRows << context.Layout.CtbLog2) - DeblockReach);
-        if (!context.Sps.Tools.SaoEnabled)
+        var deblocked = picture.DeblockedRows == rows ? picture.Height : Math.Max(0, (picture.DeblockedRows << context.Layout.CodingTreeBlockLog2) - DeblockReach);
+        if (!context.SequenceParameterSet.Tools.SampleAdaptiveOffsetEnabled)
         {
             picture.PublishLines(deblocked);
             return;
         }
 
         CopyDeblocked(context, deblocked);
-        while (picture.SaoRows < rows && picture.DeblockedRows >= Math.Min(picture.SaoRows + RowsBelowNeeded, rows))
+        while (picture.SampleAdaptiveOffsetRows < rows && picture.DeblockedRows >= Math.Min(picture.SampleAdaptiveOffsetRows + RowsBelowNeeded, rows))
         {
-            H265Sao.FilterRow(context, picture.SaoRows);
-            picture.SaoRows++;
+            H265SampleAdaptiveOffset.FilterRow(context, picture.SampleAdaptiveOffsetRows);
+            picture.SampleAdaptiveOffsetRows++;
         }
 
-        picture.PublishLines(picture.SaoRows == rows ? picture.Height : picture.SaoRows << context.Layout.CtbLog2);
+        picture.PublishLines(picture.SampleAdaptiveOffsetRows == rows ? picture.Height : picture.SampleAdaptiveOffsetRows << context.Layout.CodingTreeBlockLog2);
     }
 
     /// <summary>Copies the lines that deblocking will no longer change into the work areas that sample adaptive offset reads.</summary>
@@ -73,16 +73,16 @@ internal static class H265LoopFilter
     private static void CopyDeblocked(H265SliceContext context, int lines)
     {
         var picture = context.Picture;
-        var sequenceParameterSet = context.Sps;
-        var components = context.HasChroma ? H265SaoParams.Components : 1;
+        var sequenceParameterSet = context.SequenceParameterSet;
+        var components = context.HasChroma ? H265SampleAdaptiveOffsetParameters.Components : 1;
         for (var component = 0; component < components; component++)
         {
             var plane = picture.PlaneOf(component);
             var stride = picture.StrideOf(component);
-            var target = lines == picture.Height ? plane.Length / stride : lines / (component == 0 ? 1 : sequenceParameterSet.SubHeightC);
-            var from = picture.SaoCopied[component];
-            plane.AsSpan(from * stride, Math.Max(target - from, 0) * stride).CopyTo(context.SaoSources[component].AsSpan(from * stride));
-            picture.SaoCopied[component] = Math.Max(target, from);
+            var target = lines == picture.Height ? plane.Length / stride : lines / (component == 0 ? 1 : sequenceParameterSet.SubHeightChroma);
+            var from = picture.SampleAdaptiveOffsetCopied[component];
+            plane.AsSpan(from * stride, Math.Max(target - from, 0) * stride).CopyTo(context.SampleAdaptiveOffsetSources[component].AsSpan(from * stride));
+            picture.SampleAdaptiveOffsetCopied[component] = Math.Max(target, from);
         }
     }
 }

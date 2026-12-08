@@ -5,7 +5,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
 
 namespace HyperCodecs.Images.Avif;
@@ -20,11 +19,28 @@ internal static class Av1PalettePixels
     /// <param name="indices">The row's validated indices.</param>
     /// <param name="colors">The two or eight native-endian packed colors.</param>
     /// <param name="pixels">The output row, one word per index.</param>
-    internal static void Write(ReadOnlySpan<byte> indices, ReadOnlySpan<uint> colors, Span<uint> pixels)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void Write(ReadOnlySpan<byte> indices, ReadOnlySpan<uint> colors, Span<uint> pixels) =>
+        Write(indices, colors, pixels, Vector128.IsHardwareAccelerated, Avx2.IsSupported);
+
+    /// <summary>Writes a packed RGBA row, choosing which vector paths may run.</summary>
+    /// <param name="indices">The row's validated indices.</param>
+    /// <param name="colors">The two or eight native-endian packed colors.</param>
+    /// <param name="pixels">The output row, one word per index.</param>
+    /// <param name="vector128">Whether two-color rows may use 128-bit vectors.</param>
+    /// <param name="avx2">Whether eight-color rows may use AVX2 permutes.</param>
+    internal static void Write(ReadOnlySpan<byte> indices, ReadOnlySpan<uint> colors, Span<uint> pixels, bool vector128, bool avx2)
     {
-        var column = colors.Length == Av1Palette.MinColors
-            ? WriteBinaryVectors(indices, colors, pixels)
-            : WritePaletteVectors(indices, colors, pixels);
+        var column = 0;
+        if (colors.Length == Av1Palette.MinimumColors)
+        {
+            column = vector128 ? WriteBinaryVectors(indices, colors, pixels) : 0;
+        }
+        else if (avx2)
+        {
+            column = WritePaletteVectors(indices, colors, pixels);
+        }
+
         for (; column < indices.Length; column++)
         {
             pixels[column] = colors[indices[column]];
@@ -38,10 +54,22 @@ internal static class Av1PalettePixels
     /// <param name="palette">The coded luma values.</param>
     /// <param name="destination">The luma plane.</param>
     /// <param name="cancellationToken">Cancels between rows.</param>
-    internal static void WriteLuma(ReadOnlySpan<byte> map, int stride, Av1RasterTarget target, ReadOnlySpan<byte> palette, Span<byte> destination, CancellationToken cancellationToken)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void WriteLuma(ReadOnlySpan<byte> map, int stride, Av1RasterTarget target, ReadOnlySpan<byte> palette, Span<byte> destination, CancellationToken cancellationToken) =>
+        WriteLuma(map, stride, target, palette, destination, Vector128.IsHardwareAccelerated, cancellationToken);
+
+    /// <summary>Expands palette indices into a luma raster, choosing whether vectors may run.</summary>
+    /// <param name="map">The decoded index map.</param>
+    /// <param name="stride">The index-map stride.</param>
+    /// <param name="target">The visible tile and output stride.</param>
+    /// <param name="palette">The coded luma values.</param>
+    /// <param name="destination">The luma plane.</param>
+    /// <param name="vector128">Whether wide enough rows may use byte shuffles.</param>
+    /// <param name="cancellationToken">Cancels between rows.</param>
+    internal static void WriteLuma(ReadOnlySpan<byte> map, int stride, Av1RasterTarget target, ReadOnlySpan<byte> palette, Span<byte> destination, bool vector128, CancellationToken cancellationToken)
     {
         var width = target.Visible.Width;
-        var vectorize = width >= LumaLanes && (Ssse3.IsSupported || AdvSimd.Arm64.IsSupported);
+        var vectorize = width >= LumaLanes && vector128;
         var lookup = vectorize ? CreateLumaLookup(palette) : default;
         for (var row = 0; row < target.Visible.Height; row++)
         {
@@ -93,11 +121,6 @@ internal static class Av1PalettePixels
     /// <returns>The number of indices converted.</returns>
     private static int WriteBinaryVectors(ReadOnlySpan<byte> indices, ReadOnlySpan<uint> colors, Span<uint> pixels)
     {
-        if (!Vector128.IsHardwareAccelerated)
-        {
-            return 0;
-        }
-
         ref var input = ref MemoryMarshal.GetReference(indices);
         ref var output = ref MemoryMarshal.GetReference(pixels);
         var low = Vector128.Create(colors[0]);
@@ -122,11 +145,6 @@ internal static class Av1PalettePixels
     /// <returns>The number of indices converted.</returns>
     private static int WritePaletteVectors(ReadOnlySpan<byte> indices, ReadOnlySpan<uint> colors, Span<uint> pixels)
     {
-        if (!Avx2.IsSupported)
-        {
-            return 0;
-        }
-
         var palette = Vector256.Create(colors).AsInt32();
         ref var input = ref MemoryMarshal.GetReference(indices);
         ref var output = ref MemoryMarshal.GetReference(pixels);

@@ -33,9 +33,9 @@ internal readonly record struct H263BlockRegion(byte[] Plane, int Offset, int St
             LumaBlocks => frame.U,
             _ => frame.V,
         };
-        var side = luma ? H263Format.MacroblockSide : JpegDctOrder.Side;
-        var left = (position.Column * side) + (luma ? (index % BlocksAcross) * JpegDctOrder.Side : 0);
-        var top = (position.Row * side) + (luma ? (index / BlocksAcross) * JpegDctOrder.Side : 0);
+        var side = luma ? H263Format.MacroblockSide : JpegDiscreteCosineTransformOrder.Side;
+        var left = (position.Column * side) + (luma ? (index % BlocksAcross) * JpegDiscreteCosineTransformOrder.Side : 0);
+        var top = (position.Row * side) + (luma ? (index / BlocksAcross) * JpegDiscreteCosineTransformOrder.Side : 0);
         return new(plane, (top * stride) + left, stride);
     }
 }

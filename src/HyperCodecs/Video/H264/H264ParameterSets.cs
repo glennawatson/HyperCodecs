@@ -12,73 +12,73 @@ namespace HyperCodecs.H264;
 internal sealed class H264ParameterSets
 {
     /// <summary>The number of sequence parameter sets a stream can have.</summary>
-    private const int SpsCount = 32;
+    private const int SequenceParameterSetCount = 32;
 
     /// <summary>The number of picture parameter sets a stream can have.</summary>
-    private const int PpsCount = 256;
+    private const int PictureParameterSetCount = 256;
 
     /// <summary>The sequence parameter sets, by number.</summary>
-    private readonly H264Sps?[] _sequenceParameterSet = new H264Sps?[SpsCount];
+    private readonly H264SequenceParameterSet?[] _sequenceParameterSet = new H264SequenceParameterSet?[SequenceParameterSetCount];
 
     /// <summary>The payloads of the sequence parameter sets, by number, as they were sent.</summary>
-    private readonly byte[]?[] _spsRaw = new byte[]?[SpsCount];
+    private readonly byte[]?[] _sequenceParameterSetRaw = new byte[]?[SequenceParameterSetCount];
 
     /// <summary>The payloads of the picture parameter sets, by number, as they were sent.</summary>
-    private readonly byte[]?[] _ppsRaw = new byte[]?[PpsCount];
+    private readonly byte[]?[] _pictureParameterSetRaw = new byte[]?[PictureParameterSetCount];
 
     /// <summary>The picture parameter sets that have been read, by number.</summary>
-    private readonly H264Pps?[] _pictureParameterSet = new H264Pps?[PpsCount];
+    private readonly H264PictureParameterSet?[] _pictureParameterSet = new H264PictureParameterSet?[PictureParameterSetCount];
 
     /// <summary>Takes in a sequence parameter set.</summary>
-    /// <param name="rbsp">The payload of its NAL unit.</param>
+    /// <param name="rawByteSequencePayload">The payload of its NAL unit.</param>
     /// <exception cref="InvalidDataException">The set is damaged.</exception>
     /// <exception cref="NotSupportedException">The set uses a feature this decoder does not read.</exception>
-    internal void AddSps(ReadOnlySpan<byte> rbsp)
+    internal void AddSequenceParameterSet(ReadOnlySpan<byte> rawByteSequencePayload)
     {
         // Streams repeat their sets before every key picture; a payload already stored is not read again.
-        for (var id = 0; id < SpsCount; id++)
+        for (var identifier = 0; identifier < SequenceParameterSetCount; identifier++)
         {
-            if (_spsRaw[id] is { } stored && rbsp.SequenceEqual(stored))
+            if (_sequenceParameterSetRaw[identifier] is { } stored && rawByteSequencePayload.SequenceEqual(stored))
             {
                 return;
             }
         }
 
-        var sequenceParameterSet = H264SpsReader.Read(rbsp);
-        if (!sequenceParameterSet.Equals(_sequenceParameterSet[sequenceParameterSet.Id]))
+        var sequenceParameterSet = H264SequenceParameterSetReader.Read(rawByteSequencePayload);
+        if (!sequenceParameterSet.Equals(_sequenceParameterSet[sequenceParameterSet.Identifier]))
         {
             // A picture parameter set was read with the old sequence set, so it is read again when next used.
             Array.Clear(_pictureParameterSet);
         }
 
-        _sequenceParameterSet[sequenceParameterSet.Id] = sequenceParameterSet;
-        _spsRaw[sequenceParameterSet.Id] = rbsp.ToArray();
+        _sequenceParameterSet[sequenceParameterSet.Identifier] = sequenceParameterSet;
+        _sequenceParameterSetRaw[sequenceParameterSet.Identifier] = rawByteSequencePayload.ToArray();
     }
 
     /// <summary>Takes in a picture parameter set.</summary>
-    /// <param name="rbsp">The payload of its NAL unit.</param>
+    /// <param name="rawByteSequencePayload">The payload of its NAL unit.</param>
     /// <exception cref="InvalidDataException">The payload is damaged.</exception>
-    internal void AddPps(ReadOnlySpan<byte> rbsp)
+    internal void AddPictureParameterSet(ReadOnlySpan<byte> rawByteSequencePayload)
     {
-        var reader = new MsbBitReader(rbsp);
-        var id = (int)ExpGolomb.ReadUe(ref reader);
-        if (id >= PpsCount || reader.IsOverrun)
+        var reader = new MostSignificantBitReader(rawByteSequencePayload);
+        var identifier = (int)ExponentialGolomb.ReadUnsigned(ref reader);
+        if (identifier >= PictureParameterSetCount || reader.IsOverrun)
         {
             throw new InvalidDataException("An H.264 picture parameter set is damaged.");
         }
 
-        if (_ppsRaw[id] is { } stored && rbsp.SequenceEqual(stored))
+        if (_pictureParameterSetRaw[identifier] is { } stored && rawByteSequencePayload.SequenceEqual(stored))
         {
             return;
         }
 
-        _ppsRaw[id] = rbsp.ToArray();
-        _pictureParameterSet[id] = null;
+        _pictureParameterSetRaw[identifier] = rawByteSequencePayload.ToArray();
+        _pictureParameterSet[identifier] = null;
     }
 
     /// <summary>Gets the first sequence parameter set that was sent.</summary>
     /// <returns>The set, or <see langword="null"/> when none was sent.</returns>
-    internal H264Sps? FirstSps()
+    internal H264SequenceParameterSet? FirstSequenceParameterSet()
     {
         foreach (var sequenceParameterSet in _sequenceParameterSet)
         {
@@ -92,35 +92,35 @@ internal sealed class H264ParameterSets
     }
 
     /// <summary>Gets a sequence parameter set.</summary>
-    /// <param name="id">The set number.</param>
+    /// <param name="identifier">The set number.</param>
     /// <returns>The set, or <see langword="null"/> when none was sent.</returns>
-    internal H264Sps? GetSps(int id) => (uint)id < SpsCount ? _sequenceParameterSet[id] : null;
+    internal H264SequenceParameterSet? GetSequenceParameterSet(int identifier) => (uint)identifier < SequenceParameterSetCount ? _sequenceParameterSet[identifier] : null;
 
     /// <summary>Gets a picture parameter set, reading it if this is the first use.</summary>
-    /// <param name="id">The set number.</param>
+    /// <param name="identifier">The set number.</param>
     /// <returns>The set, or <see langword="null"/> when none was sent or its sequence set is missing.</returns>
     /// <exception cref="InvalidDataException">The set is damaged.</exception>
     /// <exception cref="NotSupportedException">The set uses a feature this decoder does not read.</exception>
-    internal H264Pps? GetPps(int id)
+    internal H264PictureParameterSet? GetPictureParameterSet(int identifier)
     {
-        if ((uint)id >= PpsCount || _ppsRaw[id] is not { } raw)
+        if ((uint)identifier >= PictureParameterSetCount || _pictureParameterSetRaw[identifier] is not { } raw)
         {
             return null;
         }
 
-        if (_pictureParameterSet[id] is { } cached)
+        if (_pictureParameterSet[identifier] is { } cached)
         {
             return cached;
         }
 
-        var sequenceParameterSet = GetSps(H264PpsReader.ReadSequenceId(raw));
+        var sequenceParameterSet = GetSequenceParameterSet(H264PictureParameterSetReader.ReadSequenceIdentifier(raw));
         if (sequenceParameterSet is null)
         {
             return null;
         }
 
-        var pictureParameterSet = H264PpsReader.Read(raw, sequenceParameterSet);
-        _pictureParameterSet[id] = pictureParameterSet;
+        var pictureParameterSet = H264PictureParameterSetReader.Read(raw, sequenceParameterSet);
+        _pictureParameterSet[identifier] = pictureParameterSet;
         return pictureParameterSet;
     }
 }

@@ -24,7 +24,7 @@ internal static class CeltFolding
         var edges = CeltTables.BandEdges;
         var offset = context.LowbandOffset;
         var scale = context.Scale;
-        if (offset == 0 || (context.Spread == CeltPvq.SpreadAggressive && context.Blocks <= 1 && context.TimeFrequency >= 0))
+        if (offset == 0 || (context.Spread == CeltPyramidVectorQuantiser.SpreadAggressive && context.Blocks <= 1 && context.TimeFrequency >= 0))
         {
             return new(-1, full, full);
         }

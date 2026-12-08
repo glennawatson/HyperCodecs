@@ -103,6 +103,9 @@ public sealed class VideoFrame
     /// <summary>Gets the packed high-precision Cr plane, or an empty array for a byte picture.</summary>
     public ushort[] V16 { get; } = [];
 
+    /// <summary>Gets the packed byte opacity plane, the size of the luma plane, from 0 for transparent to 255 for opaque; or an empty array when the picture has no alpha.</summary>
+    public byte[] Alpha { get; private set; } = [];
+
     /// <summary>Gets the log base 2 of the horizontal chroma subsampling.</summary>
     internal int HorizontalChromaShift { get; }
 
@@ -111,4 +114,15 @@ public sealed class VideoFrame
 
     /// <summary>Gets or sets what a decoder is still doing to fill the frame, or <see langword="null"/> when the frame is complete.</summary>
     internal object? Pending { get; set; }
+
+    /// <summary>Gives the picture a byte alpha plane the size of its luma plane, or removes it.</summary>
+    /// <param name="hasAlpha">Whether the picture has an alpha plane.</param>
+    internal void SetAlpha(bool hasAlpha)
+    {
+        var length = hasAlpha ? Width * Height : 0;
+        if (Alpha.Length != length)
+        {
+            Alpha = length == 0 ? [] : new byte[length];
+        }
+    }
 }

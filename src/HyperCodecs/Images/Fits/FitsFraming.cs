@@ -23,10 +23,10 @@ internal static class FitsFraming
     internal const int ValueEnd = 30;
 
     /// <summary>The greatest axis count named by NAXISn cards.</summary>
-    internal const int MaxAxes = 999;
+    internal const int MaximumAxes = 999;
 
     /// <summary>The greatest axis count whose numbered ZNAXIS keywords fit eight characters.</summary>
-    internal const int MaxTileAxes = 99;
+    internal const int MaximumTileAxes = 99;
 
     /// <summary>The byte used to fill unused portions of a header.</summary>
     internal const byte Space = (byte)' ';

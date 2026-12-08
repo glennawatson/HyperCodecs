@@ -41,11 +41,11 @@ public sealed class PngImageTests
     [Arguments(8, PngHeader.Indexed, "000001", "11223380AABBCCFF")]
     [Arguments(8, PngHeader.GrayAlpha, "0011447788", "1111114477777788")]
     [Arguments(16, PngHeader.GrayAlpha, "001111444477778888", "1111114477777788")]
-    [Arguments(8, PngHeader.Rgb, "00112233778899", "112233FF778899FF")]
-    [Arguments(16, PngHeader.Rgb, "00111122223333777788889999", "112233FF778899FF")]
-    [Arguments(8, PngHeader.Rgba, "0011223344778899AA", "11223344778899AA")]
-    [Arguments(16, PngHeader.Rgba, "001111222233334444777788889999AAAA", "11223344778899AA")]
-    public async Task Decode_ValidSampleLayouts_MatchesRgba(int depth, int color, string row, string expected, CancellationToken cancellationToken)
+    [Arguments(8, PngHeader.RedGreenBlue, "00112233778899", "112233FF778899FF")]
+    [Arguments(16, PngHeader.RedGreenBlue, "00111122223333777788889999", "112233FF778899FF")]
+    [Arguments(8, PngHeader.RedGreenBlueAlpha, "0011223344778899AA", "11223344778899AA")]
+    [Arguments(16, PngHeader.RedGreenBlueAlpha, "001111222233334444777788889999AAAA", "11223344778899AA")]
+    public async Task Decode_ValidSampleLayouts_MatchesRedGreenBlueAlpha(int depth, int color, string row, string expected, CancellationToken cancellationToken)
     {
         var mode = new PngHeader(TwoPixels, depth, color, Interlaced: false);
         await using var source = OpenPng(mode);
@@ -57,8 +57,8 @@ public sealed class PngImageTests
 
         var wire = Convert.FromHexString(row);
         WriteChunk(source, PngChunk.ImageData, Compress(wire));
-        var rgba = Convert.FromHexString(expected);
-        await AssertImageAsync(source, TwoPixels, rgba, cancellationToken);
+        var redGreenBlueAlpha = Convert.FromHexString(expected);
+        await AssertImageAsync(source, TwoPixels, redGreenBlueAlpha, cancellationToken);
         var encoded = source.GetBuffer().AsMemory(0, (int)source.Length);
         var packed = PngDecoder.OpenPacked(encoded, cancellationToken);
         var native = new byte[(int)packed.RowBytes];
@@ -72,9 +72,9 @@ public sealed class PngImageTests
         }
 
         const int ByteScale = 0x101;
-        var pixels = new ushort[TwoPixels.RgbaSampleCount];
-        await Assert.That(PngDecoder.DecodeRgba16(encoded, pixels, cancellationToken)).IsEqualTo(TwoPixels);
-        await Assert.That(pixels.AsSpan().SequenceEqual(rgba.Select(static value => (ushort)(value * ByteScale)).ToArray())).IsTrue();
+        var pixels = new ushort[TwoPixels.RedGreenBlueAlphaSampleCount];
+        await Assert.That(PngDecoder.DecodeRedGreenBlueAlpha16(encoded, pixels, cancellationToken)).IsEqualTo(TwoPixels);
+        await Assert.That(pixels.AsSpan().SequenceEqual(redGreenBlueAlpha.Select(static value => (ushort)(value * ByteScale)).ToArray())).IsTrue();
     }
 
     /// <summary>Checks that a palette index cannot refer past the last supplied colour.</summary>
@@ -90,7 +90,7 @@ public sealed class PngImageTests
         var encoded = source.GetBuffer().AsMemory(0, (int)source.Length);
         var output = new byte[TwoPixels.Width];
         await Assert.That(() => PngDecoder.OpenPacked(encoded, cancellationToken).Decode(output, cancellationToken)).Throws<InvalidDataException>();
-        var raster = new byte[TwoPixels.Width * PackedRgbSamples.PixelBytes];
+        var raster = new byte[TwoPixels.Width * PackedRedGreenBlueSamples.PixelBytes];
         await Assert.That(() => PngDecoder.OpenPacked(encoded, cancellationToken).DecodeRaster(raster, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -98,7 +98,7 @@ public sealed class PngImageTests
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The output layout and pixel assertions.</returns>
     [Test]
-    public async Task DecodeRaster_OpaqueEightBitPalette_WritesRgb(CancellationToken cancellationToken)
+    public async Task DecodeRaster_OpaqueEightBitPalette_WritesRedGreenBlue(CancellationToken cancellationToken)
     {
         await using var source = OpenPng(new(TwoPixels, PngHeader.ByteBits, PngHeader.Indexed, Interlaced: false));
         WriteChunk(source, PngChunk.Palette, [0x11, 0x22, 0x33, 0xAA, 0xBB, 0xCC]);
@@ -108,7 +108,7 @@ public sealed class PngImageTests
         var raster = new byte[image.RasterByteCount];
         image.DecodeRaster(raster, cancellationToken);
 
-        await Assert.That(image.RasterFormat).IsEqualTo(PngRasterFormat.Rgb24);
+        await Assert.That(image.RasterFormat).IsEqualTo(PngRasterFormat.RedGreenBlue24);
         await Assert.That(raster.AsSpan().SequenceEqual<byte>([0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33])).IsTrue();
     }
 
@@ -118,7 +118,7 @@ public sealed class PngImageTests
     [Test]
     public async Task Decode_PackedRowLargerThanSpan_RejectsDestination(CancellationToken cancellationToken)
     {
-        await using var source = OpenPng(new(new(int.MaxValue, 1), PngHeader.WideDepth, PngHeader.Rgb, Interlaced: false));
+        await using var source = OpenPng(new(new(int.MaxValue, 1), PngHeader.WideDepth, PngHeader.RedGreenBlue, Interlaced: false));
         WriteChunk(source, PngChunk.ImageData, []);
         WriteChunk(source, PngChunk.End, []);
         var encoded = source.GetBuffer().AsMemory(0, (int)source.Length);
@@ -135,7 +135,7 @@ public sealed class PngImageTests
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(PngHeader.Gray, "0044444445", "4444", "44444400444444FF")]
-    [Arguments(PngHeader.Rgb, "00111122223333111122223334", "111122223333", "11223300112233FF")]
+    [Arguments(PngHeader.RedGreenBlue, "00111122223333111122223334", "111122223333", "11223300112233FF")]
     public async Task Decode_SixteenBitColorKey_MatchesBeforeScaling(int color, string row, string key, string expected, CancellationToken cancellationToken)
     {
         await using var source = OpenPng(new(TwoPixels, PngHeader.WideDepth, color, Interlaced: false));
@@ -155,8 +155,8 @@ public sealed class PngImageTests
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(PngHeader.Gray, "0044444445", "4444", "4444444444440000444544454445FFFF")]
-    [Arguments(PngHeader.Rgb, "00111122223333111122223334", "111122223333", "1111222233330000111122223334FFFF")]
-    public async Task DecodeRgba16_OriginalPrecisionKey_DoesNotHideNeighbouringSamples(int color, string row, string key, string expected, CancellationToken cancellationToken)
+    [Arguments(PngHeader.RedGreenBlue, "00111122223333111122223334", "111122223333", "1111222233330000111122223334FFFF")]
+    public async Task DecodeRedGreenBlueAlpha16_OriginalPrecisionKey_DoesNotHideNeighbouringSamples(int color, string row, string key, string expected, CancellationToken cancellationToken)
     {
         await using var file = OpenPng(new(TwoPixels, PngHeader.WideDepth, color, Interlaced: false));
         WriteChunk(file, PngChunk.Transparency, Convert.FromHexString(key));
@@ -169,8 +169,8 @@ public sealed class PngImageTests
 
         WriteChunk(file, PngChunk.ImageData, []);
         WriteChunk(file, PngChunk.End, []);
-        var pixels = new ushort[TwoPixels.RgbaSampleCount];
-        await Assert.That(PngDecoder.DecodeRgba16(file.GetBuffer().AsMemory(0, (int)file.Length), pixels, cancellationToken)).IsEqualTo(TwoPixels);
+        var pixels = new ushort[TwoPixels.RedGreenBlueAlphaSampleCount];
+        await Assert.That(PngDecoder.DecodeRedGreenBlueAlpha16(file.GetBuffer().AsMemory(0, (int)file.Length), pixels, cancellationToken)).IsEqualTo(TwoPixels);
         var words = Convert.FromHexString(expected);
         for (var index = 0; index < pixels.Length; index++)
         {
@@ -190,7 +190,7 @@ public sealed class PngImageTests
     [Arguments(2, PngHeader.Gray, "0060", "0001", "55555500AAAAAAFF")]
     [Arguments(PngHeader.ByteBits, PngHeader.Gray, "001213", "0012", "12121200131313FF")]
     [Arguments(PngHeader.WideDepth, PngHeader.Gray, "0012FF12FE", "12FF", "12121200121212FF")]
-    [Arguments(PngHeader.WideDepth, PngHeader.Rgb, "0012FF34FF56FF12FF34FF56FE", "12FF34FF56FF", "56341200563412FF")]
+    [Arguments(PngHeader.WideDepth, PngHeader.RedGreenBlue, "0012FF34FF56FF12FF34FF56FE", "12FF34FF56FF", "56341200563412FF")]
     public async Task DecodeRaster_ColorKey_MatchesAtOriginalPrecision(int depth, int color, string row, string key, string expected, CancellationToken cancellationToken)
     {
         await using var file = OpenPng(new(TwoPixels, depth, color, Interlaced: false));
@@ -201,7 +201,7 @@ public sealed class PngImageTests
         var output = new byte[image.RasterByteCount];
         image.DecodeRaster(output, cancellationToken);
 
-        await Assert.That(image.RasterFormat).IsEqualTo(PngRasterFormat.Bgra32);
+        await Assert.That(image.RasterFormat).IsEqualTo(PngRasterFormat.BlueGreenRedAlpha32);
         await Assert.That(output.AsSpan().SequenceEqual(Convert.FromHexString(expected))).IsTrue();
     }
 
@@ -212,16 +212,16 @@ public sealed class PngImageTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task DecodeRgba16_DamagedZlibTrailer_RejectsImage(bool truncate, CancellationToken cancellationToken)
+    public async Task DecodeRedGreenBlueAlpha16_DamagedZlibTrailer_RejectsImage(bool truncate, CancellationToken cancellationToken)
     {
         await using var file = OpenPng(new(TwoPixels, PngHeader.WideDepth, PngHeader.Gray, Interlaced: false));
         var payload = Compress([0x00, 0x12, 0x34, 0xAB, 0xCD]);
         payload[^1] ^= 1;
         WriteChunk(file, PngChunk.ImageData, payload.AsSpan(0, payload.Length - (truncate ? 1 : 0)));
         WriteChunk(file, PngChunk.End, []);
-        var pixels = new ushort[TwoPixels.RgbaSampleCount];
+        var pixels = new ushort[TwoPixels.RedGreenBlueAlphaSampleCount];
         var encoded = file.GetBuffer().AsMemory(0, (int)file.Length);
-        await Assert.That(() => PngDecoder.DecodeRgba16(encoded, pixels, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => PngDecoder.DecodeRedGreenBlueAlpha16(encoded, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>Checks all five byte predictors, including modulo addition and the floor of an odd average.</summary>
@@ -284,7 +284,7 @@ public sealed class PngImageTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task ExpandGray_PartialVector_MatchesRgba(bool vectorize)
+    public async Task ExpandGray_PartialVector_MatchesRedGreenBlueAlpha(bool vectorize)
     {
         ReadOnlySpan<byte> gray = [0x00, 0xFF, 0x81, 0x1A, 0x05];
         var pixels = new byte[gray.Length * ImageSize.PixelBytes];
@@ -348,7 +348,7 @@ public sealed class PngImageTests
         WriteChunk(source, PngChunk.End, []);
         var valid = source.ToArray();
         var damaged = new byte[valid.Length];
-        var pixels = new byte[TwoPixels.RgbaByteCount];
+        var pixels = new byte[TwoPixels.RedGreenBlueAlphaByteCount];
         for (var sample = 0; sample < FuzzSamples; sample++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -418,8 +418,8 @@ public sealed class PngImageTests
         var start = (int)source.Position + sizeof(uint);
         source.Write(framing);
         source.Write(data);
-        var crc = Crc32.Compute(source.GetBuffer().AsSpan(start, sizeof(uint) + data.Length), CancellationToken.None);
-        BinaryPrimitives.WriteUInt32BigEndian(framing, crc);
+        var cyclicRedundancyCheck = CyclicRedundancyCheck32.Compute(source.GetBuffer().AsSpan(start, sizeof(uint) + data.Length), CancellationToken.None);
+        BinaryPrimitives.WriteUInt32BigEndian(framing, cyclicRedundancyCheck);
         source.Write(framing[..sizeof(uint)]);
     }
 
@@ -464,7 +464,7 @@ public sealed class PngImageTests
     {
         WriteChunk(source, PngChunk.End, []);
         var encoded = source.GetBuffer().AsMemory(0, (int)source.Length);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.GetSize(encoded.Span, cancellationToken)).IsEqualTo(size);
         await Assert.That(ImageDecoders.Decode(encoded, pixels, cancellationToken)).IsEqualTo(size);
         await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -478,7 +478,7 @@ public sealed class PngImageTests
     {
         WriteChunk(source, PngChunk.End, []);
         var encoded = source.GetBuffer().AsMemory(0, (int)source.Length);
-        var pixels = new byte[TwoPixels.RgbaByteCount];
+        var pixels = new byte[TwoPixels.RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(encoded, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 }

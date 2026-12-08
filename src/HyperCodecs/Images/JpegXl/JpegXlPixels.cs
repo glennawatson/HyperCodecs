@@ -11,7 +11,7 @@ namespace HyperCodecs.Images.JpegXl;
 internal static class JpegXlPixels
 {
     /// <summary>The number of RGB colour channels.</summary>
-    internal const int RgbChannels = 3;
+    internal const int RedGreenBlueChannels = 3;
 
     /// <summary>The blue channel index in packed RGBA8.</summary>
     private const int Blue = 2;
@@ -84,7 +84,7 @@ internal static class JpegXlPixels
     internal static void Pack(ReadOnlySpan<int> samples, ReadOnlySpan<JpegXlChannel> channels, Span<byte> output, JpegXlMetadata metadata, CancellationToken cancellationToken)
     {
         var length = metadata.Size.Width * metadata.Size.Height;
-        var colours = metadata.Gray ? 1 : RgbChannels;
+        var colours = metadata.Gray ? 1 : RedGreenBlueChannels;
         var red = samples.Slice(channels[0].Offset, length);
         var green = metadata.Gray ? red : samples.Slice(channels[1].Offset, length);
         var blue = metadata.Gray ? red : samples.Slice(channels[Blue].Offset, length);
@@ -108,13 +108,13 @@ internal static class JpegXlPixels
     /// <param name="output">The packed row.</param>
     private static void PackRow(ReadOnlySpan<int> red, ReadOnlySpan<int> green, ReadOnlySpan<int> blue, ReadOnlySpan<int> alpha, Span<byte> output)
     {
-        var index = Vector.IsHardwareAccelerated && BitConverter.IsLittleEndian
+        var index = Vector.IsHardwareAccelerated
             ? PackVectors(red, green, blue, alpha, MemoryMarshal.Cast<byte, int>(output))
             : 0;
         for (; index < red.Length; index++)
         {
-            var a = alpha.IsEmpty ? byte.MaxValue : alpha[index];
-            Write(output.Slice(index * ImageSize.PixelBytes, ImageSize.PixelBytes), red[index], green[index], blue[index], a);
+            var alphaValue = alpha.IsEmpty ? byte.MaxValue : alpha[index];
+            Write(output.Slice(index * ImageSize.PixelBytes, ImageSize.PixelBytes), red[index], green[index], blue[index], alphaValue);
         }
     }
 
@@ -139,16 +139,16 @@ internal static class JpegXlPixels
         var index = 0;
         for (; index <= red.Length - width; index += width)
         {
-            Vector<int> r = new(red[index..]);
-            Vector<int> g = new(green[index..]);
-            Vector<int> b = new(blue[index..]);
-            var a = alpha.IsEmpty ? opaque : new Vector<int>(alpha[index..]);
-            if (Vector.GreaterThanAny(Vector.AsVectorUInt32(r | g | b | a), maximum))
+            Vector<int> redLanes = new(red[index..]);
+            Vector<int> greenLanes = new(green[index..]);
+            Vector<int> blueLanes = new(blue[index..]);
+            var alphaValue = alpha.IsEmpty ? opaque : new Vector<int>(alpha[index..]);
+            if (Vector.GreaterThanAny(Vector.AsVectorUInt32(redLanes | greenLanes | blueLanes | alphaValue), maximum))
             {
                 throw new InvalidDataException("Invalid JPEG XL reconstructed RGBA sample.");
             }
 
-            (r | (g << GreenShift) | (b << BlueShift) | (a << AlphaShift)).CopyTo(output[index..]);
+            (redLanes | (greenLanes << GreenShift) | (blueLanes << BlueShift) | (alphaValue << AlphaShift)).CopyTo(output[index..]);
         }
 
         return index;

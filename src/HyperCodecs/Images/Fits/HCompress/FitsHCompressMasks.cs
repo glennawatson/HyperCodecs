@@ -39,7 +39,7 @@ internal static class FitsHCompressMasks
             var row = area.Offset + (y * area.Stride);
             var upper = coefficients.Slice(row, area.Width);
             var lower = y + 1 < area.Height ? coefficients.Slice(row + area.Stride, area.Width) : [];
-            PackRow(upper, lower, masks[..nibbles], bit);
+            PackRow(upper, lower, masks[..nibbles], bit, Vector256.IsHardwareAccelerated);
             masks = masks[nibbles..];
         }
     }
@@ -59,7 +59,7 @@ internal static class FitsHCompressMasks
             var row = area.Offset + (y * area.Stride);
             var upper = coefficients.Slice(row, area.Width);
             var lower = y + 1 < area.Height ? coefficients.Slice(row + area.Stride, area.Width) : [];
-            ApplyRow(masks[..nibbles], upper, lower, bit);
+            ApplyRow(masks[..nibbles], upper, lower, bit, Vector256.IsHardwareAccelerated);
             masks = masks[nibbles..];
         }
     }
@@ -69,12 +69,13 @@ internal static class FitsHCompressMasks
     /// <param name="lower">The lower row, or empty at the bottom.</param>
     /// <param name="masks">The result group row.</param>
     /// <param name="bit">The coefficient bit to test.</param>
-    private static void PackRow(ReadOnlySpan<long> upper, ReadOnlySpan<long> lower, Span<byte> masks, int bit)
+    /// <param name="vectorize">Whether to use 256-bit vectors for the leading columns.</param>
+    internal static void PackRow(ReadOnlySpan<long> upper, ReadOnlySpan<long> lower, Span<byte> masks, int bit, bool vectorize)
     {
         const int UpperLeftShift = 3;
         const int UpperRightShift = 2;
         var pairs = upper.Length / sizeof(short);
-        var column = Vector256.IsHardwareAccelerated ? FitsHCompressMaskVectors.Pack(upper, lower, masks, bit) : 0;
+        var column = vectorize ? FitsHCompressMaskVectors.Pack(upper, lower, masks, bit) : 0;
         for (var group = column >> 1; group < pairs; group++)
         {
             var top = (((upper[column] >> bit) & 1) << UpperLeftShift) | (((upper[column + 1] >> bit) & 1) << UpperRightShift);
@@ -96,12 +97,13 @@ internal static class FitsHCompressMasks
     /// <param name="upper">The upper coefficient row.</param>
     /// <param name="lower">The lower row, or empty at the bottom.</param>
     /// <param name="bit">The destination bit.</param>
-    private static void ApplyRow(ReadOnlySpan<byte> masks, Span<long> upper, Span<long> lower, int bit)
+    /// <param name="vectorize">Whether to use 256-bit vectors for the leading columns.</param>
+    internal static void ApplyRow(ReadOnlySpan<byte> masks, Span<long> upper, Span<long> lower, int bit, bool vectorize)
     {
         const int UpperLeftShift = 3;
         const int UpperRightShift = 2;
         var pairs = upper.Length / sizeof(short);
-        var column = Vector256.IsHardwareAccelerated ? FitsHCompressMaskVectors.Apply(masks, upper, lower, bit) : 0;
+        var column = vectorize ? FitsHCompressMaskVectors.Apply(masks, upper, lower, bit) : 0;
         for (var group = column >> 1; group < pairs; group++)
         {
             var mask = masks[group];

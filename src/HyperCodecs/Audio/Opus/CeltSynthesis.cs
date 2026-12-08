@@ -25,9 +25,9 @@ internal static class CeltSynthesis
             for (var band = 0; band < frame.End; band++)
             {
                 var gain = amplitudes[(channel * CeltEnergy.Bands) + band];
-                for (var j = scale * edges[band]; j < scale * edges[band + 1]; j++)
+                for (var bandIndex = scale * edges[band]; bandIndex < scale * edges[band + 1]; bandIndex++)
                 {
-                    spectrum[offset + j] = shapes[offset + j] * gain;
+                    spectrum[offset + bandIndex] = shapes[offset + bandIndex] * gain;
                 }
             }
 
@@ -37,31 +37,36 @@ internal static class CeltSynthesis
     }
 
     /// <summary>Turns the spectrum of a channel into time samples and adds the overlap left by the block before.</summary>
-    /// <param name="mdct">The transform.</param>
+    /// <param name="modifiedDiscreteCosineTransform">The transform.</param>
     /// <param name="workspace">The scratch arrays for the transform and for the block being built.</param>
     /// <param name="spectrum">The channel's spectrum.</param>
     /// <param name="shortBlocks">Whether the spectrum is made of short blocks.</param>
     /// <param name="history">The channel's history: the earlier output, then room for the new output, then the overlap kept for the next block.</param>
-    internal static void Inverse(CeltMdct mdct, CeltSynthesisWorkspace workspace, ReadOnlySpan<float> spectrum, bool shortBlocks, Span<float> history)
+    internal static void Inverse(
+        CeltModifiedDiscreteCosineTransform modifiedDiscreteCosineTransform,
+        CeltSynthesisWorkspace workspace,
+        ReadOnlySpan<float> spectrum,
+        bool shortBlocks,
+        Span<float> history)
     {
         var frameSize = spectrum.Length;
         var overlap = CeltDecoder.Overlap;
         var blocks = shortBlocks ? frameSize / CeltDecoder.ShortBlockSize : 1;
         var blockSize = frameSize / blocks;
-        var shift = shortBlocks ? CeltDecoder.MaxShift : CeltDecoder.MaxShift - BitOperations.Log2((uint)(frameSize / CeltDecoder.ShortBlockSize));
+        var shift = shortBlocks ? CeltDecoder.MaximumShift : CeltDecoder.MaximumShift - BitOperations.Log2((uint)(frameSize / CeltDecoder.ShortBlockSize));
         var block = workspace.Block;
         block.AsSpan(0, overlap).Clear();
-        var shape = new CeltMdctShape(CeltFloatTables.Window, overlap, shift);
-        for (var b = 0; b < blocks; b++)
+        var shape = new CeltModifiedDiscreteCosineTransformShape(CeltFloatTables.Window, overlap, shift);
+        for (var blockIndex = 0; blockIndex < blocks; blockIndex++)
         {
-            mdct.Backward(spectrum[b..], blocks, block.AsSpan(blockSize * b), shape, workspace.Transform);
+            modifiedDiscreteCosineTransform.Backward(spectrum[blockIndex..], blocks, block.AsSpan(blockSize * blockIndex), shape, workspace.Transform);
         }
 
         var output = history.Slice(CeltDecoder.HistorySize - frameSize, frameSize);
         var tail = history.Slice(CeltDecoder.HistorySize, overlap);
-        for (var j = 0; j < overlap; j++)
+        for (var overlapIndex = 0; overlapIndex < overlap; overlapIndex++)
         {
-            output[j] = block[j] + tail[j];
+            output[overlapIndex] = block[overlapIndex] + tail[overlapIndex];
         }
 
         block.AsSpan(overlap, frameSize - overlap).CopyTo(output[overlap..]);

@@ -21,7 +21,7 @@ public class HyperCodecsJpeg2000RegionBenchmarks
     private static readonly ImageSize Size = new(Side, Side);
 
     /// <summary>The output reused across calls.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The encoded input constructed before measurement.</summary>
     private byte[] _source = [];

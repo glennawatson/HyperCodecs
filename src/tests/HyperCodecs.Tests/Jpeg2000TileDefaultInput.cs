@@ -12,7 +12,7 @@ namespace HyperCodecs.Tests;
 internal static class Jpeg2000TileDefaultInput
 {
     /// <summary>The total length of the SOT marker and its fields, before other header markers.</summary>
-    internal const int SotLength = (sizeof(uint) * sizeof(ushort)) + sizeof(uint);
+    internal const int StartOfTilePartLength = (sizeof(uint) * sizeof(ushort)) + sizeof(uint);
 
     /// <summary>The Xsiz field in the codestream's SIZ marker.</summary>
     private const int ImageWidth = sizeof(uint) + sizeof(ushort) + sizeof(ushort);
@@ -42,7 +42,7 @@ internal static class Jpeg2000TileDefaultInput
         const byte ScalarDerived = 1;
         var modified = Jpeg2000IrreversibleInput.Build(original, ScalarDerived, token);
         var changed = mixed
-            ? Jpeg2000LayerInput.Build(modified, new(0, Jpeg2000Progression.Rlcp, UseTileParts: true, ZeroLengthFirst: false), token).Data
+            ? Jpeg2000LayerInput.Build(modified, new(0, Jpeg2000Progression.ResolutionLayerComponentPosition, UseTileParts: true, ZeroLengthFirst: false), token).Data
             : modified;
         var originalLayout = Jpeg2000Header.ReadSize(original);
         var main = Jpeg2000Header.ReadMainHeader(original, originalLayout, token);
@@ -83,10 +83,10 @@ internal static class Jpeg2000TileDefaultInput
     internal static byte[] DuplicateMarkers(in Jpeg2000TileDefaultInputSample sample, int part)
     {
         var input = sample.Data;
-        var insertion = part + SotLength;
+        var insertion = part + StartOfTilePartLength;
         var output = new byte[input.Length + sample.MarkersLength];
         input.AsSpan(0, insertion).CopyTo(output);
-        input.AsSpan(sample.First + SotLength, sample.MarkersLength).CopyTo(output.AsSpan(insertion));
+        input.AsSpan(sample.First + StartOfTilePartLength, sample.MarkersLength).CopyTo(output.AsSpan(insertion));
         input.AsSpan(insertion).CopyTo(output.AsSpan(insertion + sample.MarkersLength));
         var size = BinaryPrimitives.ReadInt32BigEndian(input.AsSpan(part + TileLength));
         BinaryPrimitives.WriteInt32BigEndian(output.AsSpan(part + TileLength), size + sample.MarkersLength);
@@ -122,11 +122,11 @@ internal static class Jpeg2000TileDefaultInput
         _ = Jpeg2000Header.ReadTilePart(source, ref start, 1, token);
         var length = start - first + markers.Length;
         var target = output.GetSpan(length);
-        source.Slice(first, SotLength).CopyTo(target);
+        source.Slice(first, StartOfTilePartLength).CopyTo(target);
         BinaryPrimitives.WriteUInt16BigEndian(target[TileIndex..], index);
         BinaryPrimitives.WriteInt32BigEndian(target[TileLength..], length);
-        markers.CopyTo(target[SotLength..]);
-        source[(first + SotLength)..start].CopyTo(target[(SotLength + markers.Length)..]);
+        markers.CopyTo(target[StartOfTilePartLength..]);
+        source[(first + StartOfTilePartLength)..start].CopyTo(target[(StartOfTilePartLength + markers.Length)..]);
         output.Advance(length);
     }
 }

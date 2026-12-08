@@ -66,7 +66,7 @@ public class H263AdvancedIntraBenchmarks
     public int EncodeIntraPicture()
     {
         _encoded.ResetWrittenCount();
-        _ = _encoder!.Encode(_source, true, _encoded, CancellationToken.None);
+        _ = Required.Value(_encoder).Encode(_source, true, _encoded, CancellationToken.None);
         return _encoded.WrittenCount;
     }
 
@@ -74,7 +74,7 @@ public class H263AdvancedIntraBenchmarks
     [Benchmark]
     public void DecodeIntraPicture()
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(_packet, _decoded);
         decoder.Recycle(_decoded[0]);
         _decoded.Clear();

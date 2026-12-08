@@ -29,7 +29,7 @@ internal ref struct CabacEngine
     private const int MaskShift = 63;
 
     /// <summary>The leading zeros of a 32 bit value whose highest set bit is bit 8.</summary>
-    private const int LeadingZerosAtMin = 23;
+    private const int LeadingZerosAtMinimum = 23;
 
     /// <summary>The shift that finds the quantised range index.</summary>
     private const int RangeIndexShift = 6;
@@ -68,7 +68,7 @@ internal ref struct CabacEngine
     private const int StartBytes = 5;
 
     /// <summary>The fewest bits kept after the offset; below this the next bits are loaded, so a renormalisation never runs out.</summary>
-    private const int MinExtra = 8;
+    private const int MinimumExtra = 8;
 
     /// <summary>The slice data.</summary>
     private readonly ReadOnlySpan<byte> _data;
@@ -109,24 +109,24 @@ internal ref struct CabacEngine
     internal readonly bool IsOverrun => BitPosition > (long)_data.Length * ByteBits;
 
     /// <summary>Decodes one bin with a context (clause 9.3.3.2.1).</summary>
-    /// <param name="ctxIdx">The context index, not 276.</param>
+    /// <param name="contextIndex">The context index, not 276.</param>
     /// <returns>The bin, 0 or 1.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal int DecodeDecision(int ctxIdx)
+    internal int DecodeDecision(int contextIndex)
     {
-        var context = _contexts[ctxIdx] & ContextMask;
-        var rangeLps = CabacTables.RangeLps[((context >> RowShift) << RowEntriesShift) + ((_range >> RangeIndexShift) & RangeIndexMask)];
-        var range = _range - rangeLps;
+        var context = _contexts[contextIndex] & ContextMask;
+        var rangeLeastProbableSymbol = CabacTables.RangeLeastProbableSymbol[((context >> RowShift) << RowEntriesShift) + ((_range >> RangeIndexShift) & RangeIndexMask)];
+        var range = _range - rangeLeastProbableSymbol;
         var scaled = (ulong)range << _extra;
 
         // The bin is the less probable symbol when the value reaches the scaled range. The outcome of a bin cannot be predicted, so it
         // selects with a mask (all ones for the less probable symbol) instead of a branch that would be wrong about as often as it is right.
-        var lpsMask = (long)(scaled - _value - 1) >> MaskShift;
-        var intMask = (int)lpsMask;
-        _value -= scaled & (ulong)lpsMask;
-        _range = range ^ ((range ^ rangeLps) & intMask);
-        var afterMps = CabacTables.ContextAfterMps[context];
-        _contexts[ctxIdx] = (byte)(afterMps ^ ((afterMps ^ CabacTables.ContextAfterLps[context]) & intMask));
+        var leastProbableSymbolMask = (long)(scaled - _value - 1) >> MaskShift;
+        var intMask = (int)leastProbableSymbolMask;
+        _value -= scaled & (ulong)leastProbableSymbolMask;
+        _range = range ^ ((range ^ rangeLeastProbableSymbol) & intMask);
+        var afterMostProbableSymbol = CabacTables.ContextAfterMostProbableSymbol[context];
+        _contexts[contextIndex] = (byte)(afterMostProbableSymbol ^ ((afterMostProbableSymbol ^ CabacTables.ContextAfterLeastProbableSymbol[context]) & intMask));
         Renormalize();
         return (context ^ intMask) & 1;
     }
@@ -145,7 +145,7 @@ internal ref struct CabacEngine
             bin = 1;
         }
 
-        if (_extra < MinExtra)
+        if (_extra < MinimumExtra)
         {
             Load();
         }
@@ -190,10 +190,10 @@ internal ref struct CabacEngine
     private void Renormalize()
     {
         // The range is below 512, so the shift is zero for a range that needs no renormalisation and the branch is not needed.
-        var shift = BitOperations.LeadingZeroCount((uint)_range) - LeadingZerosAtMin;
+        var shift = BitOperations.LeadingZeroCount((uint)_range) - LeadingZerosAtMinimum;
         _range <<= shift;
         _extra -= shift;
-        if (_extra < MinExtra)
+        if (_extra < MinimumExtra)
         {
             Load();
         }

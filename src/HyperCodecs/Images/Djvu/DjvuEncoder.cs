@@ -14,13 +14,13 @@ internal static class DjvuEncoder
     private const int FormStart = sizeof(uint) + DjvuChunk.HeaderLength;
 
     /// <summary>The position of the INFO chunk within the outer form.</summary>
-    private const int InfoChunkStart = FormStart + sizeof(uint);
+    private const int InformationChunkStart = FormStart + sizeof(uint);
 
     /// <summary>The start of the INFO payload.</summary>
-    private const int InfoStart = InfoChunkStart + DjvuChunk.HeaderLength;
+    private const int InformationStart = InformationChunkStart + DjvuChunk.HeaderLength;
 
     /// <summary>The fixed size of the INFO payload.</summary>
-    private const int InfoLength = 10;
+    private const int InformationLength = 10;
 
     /// <summary>The minor version field within INFO.</summary>
     private const int MinorVersionOffset = 4;
@@ -47,12 +47,12 @@ internal static class DjvuEncoder
     private const byte Upright = 1;
 
     /// <summary>The location of the Smmr identifier and length.</summary>
-    private const int MaskChunkStart = InfoStart + InfoLength;
+    private const int MaskChunkStart = InformationStart + InformationLength;
 
     /// <summary>The start of the Smmr payload.</summary>
     private const int MaskStart = MaskChunkStart + DjvuChunk.HeaderLength;
 
-    /// <summary>The offset of the Smmr dimensions after the MMR signature and flags.</summary>
+    /// <summary>The offset of the Smmr dimensions after the CCITT group 4 signature and flags.</summary>
     private const int MaskDimensionOffset = 4;
 
     /// <summary>The length of the Smmr prefix before the Group 4 block.</summary>
@@ -77,7 +77,7 @@ internal static class DjvuEncoder
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, ushort.MaxValue);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, ushort.MaxValue);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
         using var buffer = new FaxPayloadBuffer();
         CompressMask(pixels, size, buffer, cancellationToken);
@@ -103,7 +103,7 @@ internal static class DjvuEncoder
     /// <param name="cancellationToken">Cancels packing and Group 4 coding.</param>
     private static void CompressMask(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        var length = DjvuMmr.GetStride(size.Width) * size.Height;
+        var length = DjvuCcittGroupFour.GetStride(size.Width) * size.Height;
         var pool = ArrayPool<byte>.Shared;
         var storage = pool.Rent(length);
         try
@@ -131,7 +131,7 @@ internal static class DjvuEncoder
         "DJVU"u8.CopyTo(header[FormStart..]);
         var formLength = (uint)(HeaderLength - FormStart) + (uint)compressedLength + (uint)padding;
         BinaryPrimitives.WriteUInt32BigEndian(header[(FormStart - sizeof(uint))..], formLength);
-        WriteInfo(header[InfoChunkStart..], size);
+        WriteInformation(header[InformationChunkStart..], size);
         "Smmr"u8.CopyTo(header[MaskChunkStart..]);
         BinaryPrimitives.WriteUInt32BigEndian(header[(MaskStart - sizeof(uint))..], (uint)compressedLength + MaskPrefixLength);
         "MMR"u8.CopyTo(header[MaskStart..]);
@@ -142,10 +142,10 @@ internal static class DjvuEncoder
     /// <summary>Writes INFO with upright orientation and the reference's 300 dpi and gamma 2.2 values.</summary>
     /// <param name="chunk">The header and payload span at the INFO identifier.</param>
     /// <param name="size">The number of stored columns and rows.</param>
-    private static void WriteInfo(Span<byte> chunk, ImageSize size)
+    private static void WriteInformation(Span<byte> chunk, ImageSize size)
     {
         "INFO"u8.CopyTo(chunk);
-        BinaryPrimitives.WriteUInt32BigEndian(chunk[sizeof(uint)..], InfoLength);
+        BinaryPrimitives.WriteUInt32BigEndian(chunk[sizeof(uint)..], InformationLength);
         var fields = chunk[DjvuChunk.HeaderLength..];
         WriteDimensions(fields, size);
         fields[MinorVersionOffset] = MinorVersion;

@@ -39,7 +39,7 @@ internal static class JpegXrEncoderHeader
     /// <summary>The width of the signature and flags preceding image dimensions.</summary>
     private const int CodestreamPrefixBytes = 12;
 
-    /// <summary>The width of the DC plane options, empty profile length and tile marker.</summary>
+    /// <summary>The width of the average plane options, empty profile length and tile marker.</summary>
     private const int CodestreamSuffixBytes = 10;
 
     /// <summary>The largest dimension representable as a short dimension minus one.</summary>
@@ -75,7 +75,7 @@ internal static class JpegXrEncoderHeader
     /// <summary>The directory tag holding the primary plane's frequency band selection.</summary>
     private const ushort ImageBandPresenceTag = 0xBCC4;
 
-    /// <summary>The band presence value for a stream carrying only DC coefficients.</summary>
+    /// <summary>The band presence value for a stream carrying only average coefficients.</summary>
     private const uint ConstantCoefficientsOnly = 3;
 
     /// <summary>Gets the little-endian JPEG XR file signature and container version.</summary>
@@ -90,7 +90,7 @@ internal static class JpegXrEncoderHeader
     /// <summary>Gets the YUV444 DC-only plane, empty profile data and spatial tile marker.</summary>
     private static ReadOnlySpan<byte> CodestreamSuffix =>
     [
-        0x63, 0x00, 0x80, 0x00, // Unscaled DC, with all components using quantizer zero.
+        0x63, 0x00, 0x80, 0x00, // Unscaled average, with all components using quantizer zero.
         0x00, 0x00, // No profile extension bytes.
         0x00, 0x00, 0x01, 0x00, // Spatial tile marker and arbitrary byte.
     ];

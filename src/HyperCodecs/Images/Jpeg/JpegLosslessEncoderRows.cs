@@ -23,24 +23,24 @@ internal static class JpegLosslessEncoderRows
     /// <param name="row">The current row, including alpha bytes.</param>
     /// <param name="above">The previous row, or empty for the first row.</param>
     /// <param name="initial">The first-sample predictor.</param>
-    internal static void WriteRgb(
+    internal static void WriteRedGreenBlue(
         scoped ref JpegEntropyWriter<IBufferWriter<byte>> writer,
         scoped ReadOnlySpan<byte> row,
         scoped ReadOnlySpan<byte> above,
         int initial)
     {
-        for (var channel = 0; channel < JpegLosslessEncoding.RgbComponents; channel++)
+        for (var channel = 0; channel < JpegLosslessEncoding.RedGreenBlueComponents; channel++)
         {
             var prediction = above.IsEmpty ? initial : above[channel];
             JpegLosslessEncoderDifferences.Write(ref writer, (short)(row[channel] - prediction));
         }
 
         var offset = Vector128.IsHardwareAccelerated
-            ? WriteRgbVectors(ref writer, row, above)
+            ? WriteRedGreenBlueVectors(ref writer, row, above)
             : ImageSize.PixelBytes;
         for (; offset < row.Length; offset += ImageSize.PixelBytes)
         {
-            for (var channel = 0; channel < JpegLosslessEncoding.RgbComponents; channel++)
+            for (var channel = 0; channel < JpegLosslessEncoding.RedGreenBlueComponents; channel++)
             {
                 var sample = offset + channel;
                 var difference = row[sample] - row[sample - ImageSize.PixelBytes];
@@ -93,7 +93,7 @@ internal static class JpegLosslessEncoderRows
     /// <param name="row">The current RGBA row.</param>
     /// <param name="above">The previous RGBA row, or empty for the first row.</param>
     /// <returns>The first unread pixel byte offset.</returns>
-    private static int WriteRgbVectors(
+    private static int WriteRedGreenBlueVectors(
         scoped ref JpegEntropyWriter<IBufferWriter<byte>> writer,
         scoped ReadOnlySpan<byte> row,
         scoped ReadOnlySpan<byte> above)
@@ -117,7 +117,7 @@ internal static class JpegLosslessEncoderRows
             ref var workspace = ref MemoryMarshal.GetReference(residuals);
             low.AsInt16().StoreUnsafe(ref workspace);
             high.AsInt16().StoreUnsafe(ref workspace, (nuint)SampleLanes);
-            WriteRgbResiduals(ref writer, residuals);
+            WriteRedGreenBlueResiduals(ref writer, residuals);
         }
 
         return offset;
@@ -126,11 +126,11 @@ internal static class JpegLosslessEncoderRows
     /// <summary>Writes RGB values from a residual vector while omitting its alpha lanes.</summary>
     /// <param name="writer">The scan's entropy writer.</param>
     /// <param name="residuals">The differences in RGBA order.</param>
-    private static void WriteRgbResiduals(scoped ref JpegEntropyWriter<IBufferWriter<byte>> writer, scoped ReadOnlySpan<short> residuals)
+    private static void WriteRedGreenBlueResiduals(scoped ref JpegEntropyWriter<IBufferWriter<byte>> writer, scoped ReadOnlySpan<short> residuals)
     {
         for (var offset = 0; offset < residuals.Length; offset += ImageSize.PixelBytes)
         {
-            for (var channel = 0; channel < JpegLosslessEncoding.RgbComponents; channel++)
+            for (var channel = 0; channel < JpegLosslessEncoding.RedGreenBlueComponents; channel++)
             {
                 JpegLosslessEncoderDifferences.Write(ref writer, residuals[offset + channel]);
             }

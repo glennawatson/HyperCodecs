@@ -36,16 +36,16 @@ internal sealed class H264MotionPrediction
     private const int Half = 2;
 
     /// <summary>The picture being decoded.</summary>
-    private H264Picture _picture = null!;
+    private H264Picture? _picture;
 
     /// <summary>The macroblock being decoded.</summary>
-    private H264CurrentMb _macroblock = null!;
+    private H264CurrentMacroblock? _macroblock;
 
     /// <summary>The number of the slice.</summary>
     private int _slice;
 
     /// <summary>The motion of the reference list the vectors are predicted for.</summary>
-    private H264MotionField _field = null!;
+    private H264MotionField? _field;
 
     /// <summary>Gets which 4x4 blocks of the macroblock have motion already, one bit per block in raster order.</summary>
     internal int DecodedMask { get; private set; }
@@ -53,12 +53,21 @@ internal sealed class H264MotionPrediction
     /// <summary>Gets the neighbour that is not available.</summary>
     private static H264MotionNeighbour Missing { get; } = new(false, -1, 0, 0);
 
+    /// <summary>Gets the motion of the reference list the vectors are predicted for.</summary>
+    private H264MotionField Field => RequiredState.Value(_field);
+
+    /// <summary>Gets the macroblock being decoded.</summary>
+    private H264CurrentMacroblock Macroblock => RequiredState.Value(_macroblock);
+
+    /// <summary>Gets the picture being decoded.</summary>
+    private H264Picture Picture => RequiredState.Value(_picture);
+
     /// <summary>Points the predictor at a picture and slice, so one object serves every slice of a worker.</summary>
     /// <param name="picture">The picture being decoded.</param>
     /// <param name="macroblock">The macroblock being decoded, which the caller moves from one macroblock to the next.</param>
     /// <param name="slice">The number of the slice.</param>
     /// <param name="field">The motion of the reference list the vectors are predicted for.</param>
-    internal void Bind(H264Picture picture, H264CurrentMb macroblock, int slice, H264MotionField field)
+    internal void Bind(H264Picture picture, H264CurrentMacroblock macroblock, int slice, H264MotionField field)
     {
         _picture = picture;
         _macroblock = macroblock;
@@ -90,12 +99,12 @@ internal sealed class H264MotionPrediction
     {
         var shiftX = ColumnShift(column);
         var shiftY = row < 0 ? -1 : 0;
-        return shiftX == 0 && shiftY == 0 ? _macroblock.Address : OutsideAddress(shiftX, shiftY);
+        return shiftX == 0 && shiftY == 0 ? Macroblock.Address : OutsideAddress(shiftX, shiftY);
     }
 
     /// <summary>Gets the reference indices of the neighbours a whole macroblock has to its left, above, and above and to the right (or above and to the left), for spatial direct prediction.</summary>
     /// <returns>The three reference indices, each -1 when the neighbour is missing or does not use the list.</returns>
-    internal H264RefTriple NeighbourRefs()
+    internal H264ReferenceTriple NeighbourReferences()
     {
         var left = Neighbour(-1, 0);
         var above = Neighbour(0, -1);
@@ -232,8 +241,8 @@ internal sealed class H264MotionPrediction
         var blockColumn = (column + Side) & SideMask;
         var blockRow = (row + Side) & SideMask;
         var group = ((blockRow >> 1) * Half) + (blockColumn >> 1);
-        var index = (address * H264Picture.BlocksPerMb) + (blockRow * Side) + blockColumn;
-        return new(true, _field.RefIdx[(address * H264Picture.GroupsPerMb) + group], _field.MvX[index], _field.MvY[index]);
+        var index = (address * H264Picture.BlocksPerMacroblock) + (blockRow * Side) + blockColumn;
+        return new(true, Field.ReferenceIndex[(address * H264Picture.GroupsPerMacroblock) + group], Field.MotionVectorX[index], Field.MotionVectorY[index]);
     }
 
     /// <summary>Finds the macroblock that holds the block at a position, if it is available.</summary>
@@ -246,7 +255,7 @@ internal sealed class H264MotionPrediction
         var shiftY = row < 0 ? -1 : 0;
         if (shiftX == 0 && shiftY == 0)
         {
-            return ((DecodedMask >> ((row * Side) + column)) & 1) != 0 ? _macroblock.Address : -1;
+            return ((DecodedMask >> ((row * Side) + column)) & 1) != 0 ? Macroblock.Address : -1;
         }
 
         return OutsideAddress(shiftX, shiftY);
@@ -258,16 +267,16 @@ internal sealed class H264MotionPrediction
     /// <returns>The macroblock's address, or -1 when it is outside the picture or the slice, or not decoded yet.</returns>
     private int OutsideAddress(int shiftX, int shiftY)
     {
-        var x = _macroblock.X + shiftX;
-        var y = _macroblock.Y + shiftY;
+        var x = Macroblock.X + shiftX;
+        var y = Macroblock.Y + shiftY;
 
         // The macroblock to the right on the same row comes later in decoding order.
-        if ((shiftX > 0 && shiftY == 0) || x < 0 || x >= _picture.MbWidth || y < 0)
+        if ((shiftX > 0 && shiftY == 0) || x < 0 || x >= Picture.MacroblockWidth || y < 0)
         {
             return -1;
         }
 
-        var address = (y * _picture.MbWidth) + x;
-        return _picture.SliceOfMb[address] == _slice ? address : -1;
+        var address = (y * Picture.MacroblockWidth) + x;
+        return Picture.SliceOfMacroblock[address] == _slice ? address : -1;
     }
 }

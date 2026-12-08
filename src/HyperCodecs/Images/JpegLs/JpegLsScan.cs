@@ -61,7 +61,7 @@ internal readonly record struct JpegLsScan(
 
         var channels = ReadComponents(payload[1..], frame, count);
         var parameters = JpegLsParameters.Create(frame.Precision, scanParameters[0], preset);
-        var outputMaximum = point == 0 ? parameters.MaxValue : (1 << frame.Precision) - 1;
+        var outputMaximum = point == 0 ? parameters.MaximumValue : (1 << frame.Precision) - 1;
         return new(frame.Size, frame.Count, channels, interleave, parameters, restartInterval, new(outputMaximum, point));
     }
 

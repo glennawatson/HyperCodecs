@@ -38,13 +38,13 @@ internal static class Jpeg2000LabIlluminants
     private const double MinimumCone = 1E-12;
 
     /// <summary>The Bradford transform from XYZ into cone responses.</summary>
-    private static readonly IccRgbMatrix Bradford = new(new(0.8951, -0.7502, 0.0389), new(0.2664, 1.7135, -0.0685), new(-0.1614, 0.0367, 1.0296));
+    private static readonly IccRedGreenBlueMatrix Bradford = new(new(0.8951, -0.7502, 0.0389), new(0.2664, 1.7135, -0.0685), new(-0.1614, 0.0367, 1.0296));
 
     /// <summary>The inverse Bradford cone transform.</summary>
-    private static readonly IccRgbMatrix Inverse = new(new(0.9869929, 0.4323053, -0.0085287), new(-0.1470543, 0.5183603, 0.0400428), new(0.1599627, 0.0492912, 0.9684867));
+    private static readonly IccRedGreenBlueMatrix Inverse = new(new(0.9869929, 0.4323053, -0.0085287), new(-0.1470543, 0.5183603, 0.0400428), new(0.1599627, 0.0492912, 0.9684867));
 
     /// <summary>The D50 output connection white's cone responses.</summary>
-    private static readonly IccXyz Connection = Bradford.MultiplyScalar(IccLookupPcs.WhiteX, 1, IccLookupPcs.WhiteZ);
+    private static readonly IccXyz Connection = Bradford.MultiplyScalar(IccLookupProfileConnectionSpace.WhiteX, 1, IccLookupProfileConnectionSpace.WhiteZ);
 
     /// <summary>The default projection to linear sRGB from white-relative D50 XYZ.</summary>
     private static readonly Jpeg2000LabProjection Default = Build(new(0.96422, 1, 0.82521));

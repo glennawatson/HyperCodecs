@@ -21,7 +21,7 @@ internal static class H263ExtendedMotionCodes
     /// <param name="predictor">The median-derived predictor.</param>
     /// <returns>The absolute vector in half-luma-pixel units.</returns>
     /// <exception cref="InvalidDataException">The difference is incomplete or missing its required protection bit.</exception>
-    internal static H263MotionVector Read(scoped ref MsbBitReader bits, H263MotionVector predictor)
+    internal static H263MotionVector Read(scoped ref MostSignificantBitReader bits, H263MotionVector predictor)
     {
         var horizontal = ReadComponent(ref bits);
         var vertical = ReadComponent(ref bits);
@@ -37,7 +37,7 @@ internal static class H263ExtendedMotionCodes
     /// <param name="writer">The writer at the vector field.</param>
     /// <param name="vector">The absolute vector to write.</param>
     /// <param name="predictor">The median-derived predictor.</param>
-    internal static void Write(scoped ref MsbBitWriter writer, H263MotionVector vector, H263MotionVector predictor)
+    internal static void Write(scoped ref MostSignificantBitWriter writer, H263MotionVector vector, H263MotionVector predictor)
     {
         var horizontal = vector.X - predictor.X;
         var vertical = vector.Y - predictor.Y;
@@ -53,7 +53,7 @@ internal static class H263ExtendedMotionCodes
     /// <param name="bits">The reader at the start of the difference.</param>
     /// <returns>The signed difference in half pixels.</returns>
     /// <exception cref="InvalidDataException">The magnitude exceeds the maximum legal difference.</exception>
-    private static int ReadComponent(scoped ref MsbBitReader bits)
+    private static int ReadComponent(scoped ref MostSignificantBitReader bits)
     {
         if (bits.ReadBit())
         {
@@ -79,7 +79,7 @@ internal static class H263ExtendedMotionCodes
     /// <summary>Writes the self-delimiting magnitude followed by the sign.</summary>
     /// <param name="writer">The writer at the difference field.</param>
     /// <param name="difference">The signed difference in half pixels.</param>
-    private static void WriteComponent(scoped ref MsbBitWriter writer, int difference)
+    private static void WriteComponent(scoped ref MostSignificantBitWriter writer, int difference)
     {
         writer.Write(difference == 0 ? 1U : 0U, 1);
         if (difference == 0)

@@ -115,7 +115,7 @@ public sealed class OpenExrEncoderTests
     [Test]
     public Task Encode_GeneratedBytes_RoundTripsVisibleSamples(CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new ByteCase(size, pixels)))
+            .SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new ByteCase(size, pixels)))
             .SampleAsync(sample => CheckBytesAsync(sample, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);
 
     /// <summary>Checks the exact bit patterns of generated FLOAT samples after a full round trip.</summary>
@@ -124,7 +124,7 @@ public sealed class OpenExrEncoderTests
     [Test]
     public Task Encode_GeneratedFloatBits_PreservesEverySample(CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Int.Array[size.RgbaByteCount].Select(bits => new FloatCase(size, bits)))
+            .SelectMany(static size => Gen.Int.Array[size.RedGreenBlueAlphaByteCount].Select(bits => new FloatCase(size, bits)))
             .SampleAsync(sample => CheckFloatsAsync(sample, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);
 
     /// <summary>Compares packed linear bytes after associating and recovering straight alpha.</summary>

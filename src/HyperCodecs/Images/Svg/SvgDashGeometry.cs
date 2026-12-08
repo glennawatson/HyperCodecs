@@ -102,7 +102,9 @@ internal static class SvgDashGeometry
     /// <returns>The written edge count and their sum of lengths.</returns>
     private static SvgDashGeometryMeasuredOutline MeasureContour(ReadOnlySpan<Vector2> points, bool closed, Span<SvgDashEdge> edges, CancellationToken cancellationToken)
     {
-        if (points.IsEmpty || (points.Length == 1 && !closed))
+        const int ClosedMinimum = 1;
+        const int OpenMinimum = 2;
+        if (points.Length < (closed ? ClosedMinimum : OpenMinimum))
         {
             return default;
         }

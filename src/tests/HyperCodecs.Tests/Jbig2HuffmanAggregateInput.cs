@@ -20,13 +20,13 @@ internal static class Jbig2HuffmanAggregateInput
     private const int GlyphWidth = 3;
 
     /// <summary>The fixed identifier width for two imported and three new symbols.</summary>
-    private const int IdBits = 3;
+    private const int IdentifierBits = 3;
 
     /// <summary>The identifier of the first refined symbol.</summary>
     private const uint FirstRefined = 2;
 
     /// <summary>The identifier of the composite symbol, which is unavailable until completed.</summary>
-    private const uint UnavailableId = 4;
+    private const uint UnavailableIdentifier = 4;
 
     /// <summary>The B.2 end-of-height-class prefix.</summary>
     private const uint EndClass = 0b111111;
@@ -142,17 +142,17 @@ internal static class Jbig2HuffmanAggregateInput
         Span<byte> header = stackalloc byte[sizeof(ushort) + sizeof(ulong) + sizeof(uint)];
         var flags = HuffmanAggregate | (options.Compact ? Compact : 0) | (options.Custom ? CustomCount : 0);
         BinaryPrimitives.WriteUInt16BigEndian(header, (ushort)flags);
-        var at = sizeof(ushort);
+        var offset = sizeof(ushort);
         if (!options.Compact)
         {
             ReadOnlySpan<byte> template = [0xFE, 0xFF, 0, 0xFE];
-            template.CopyTo(header[at..]);
-            at += template.Length;
+            template.CopyTo(header[offset..]);
+            offset += template.Length;
         }
 
-        BinaryPrimitives.WriteInt32BigEndian(header[at..], 1);
-        BinaryPrimitives.WriteInt32BigEndian(header[(at + sizeof(uint))..], NewSymbols);
-        output.Write(header[..(at + sizeof(ulong))]);
+        BinaryPrimitives.WriteInt32BigEndian(header[offset..], 1);
+        BinaryPrimitives.WriteInt32BigEndian(header[(offset + sizeof(uint))..], NewSymbols);
+        output.Write(header[..(offset + sizeof(ulong))]);
     }
 
     /// <summary>Writes two single refinements followed by a text-coded composition in the same height class.</summary>
@@ -171,7 +171,7 @@ internal static class Jbig2HuffmanAggregateInput
         Span<byte> fields = stackalloc byte[HeaderScratch];
         Span<byte> unusedPixels = stackalloc byte[Rows];
         unusedPixels.Clear();
-        scoped var writer = new MsbBitWriter(fields);
+        scoped var writer = new MostSignificantBitWriter(fields);
         writer.Write(HeightTwo, sizeof(ushort));
         if (options.Defect == InputDefect.EmptyClass)
         {
@@ -182,12 +182,12 @@ internal static class Jbig2HuffmanAggregateInput
 
         WriteWidth(ref writer, GlyphWidth);
         WriteCount(ref writer, options.Defect == InputDefect.ZeroInstances ? 0 : 1, options.Custom);
-        writer.Write(options.Defect == InputDefect.SingleSelfReference ? FirstRefined : 0, IdBits);
+        writer.Write(options.Defect == InputDefect.SingleSelfReference ? FirstRefined : 0, IdentifierBits);
         WriteRefinement(output, ref writer, contexts, options, 0, unusedPixels, 1);
 
         WriteWidth(ref writer, 0);
         WriteCount(ref writer, 1, options.Custom);
-        writer.Write(0, IdBits);
+        writer.Write(0, IdentifierBits);
         WriteRefinement(output, ref writer, contexts, options with { Seed = options.Seed + 1 }, 0, unusedPixels, 1);
 
         WriteWidth(ref writer, (options.Instances - 1) * GlyphWidth);
@@ -209,7 +209,7 @@ internal static class Jbig2HuffmanAggregateInput
     /// <param name="token">Cancels assembly.</param>
     private static void WriteComposition(
         ArrayBufferWriter<byte> output,
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         byte[] contexts,
         Jbig2HuffmanAggregateInputOptions options,
         scoped Span<byte> pixels,
@@ -227,7 +227,7 @@ internal static class Jbig2HuffmanAggregateInput
             var phase = (uint)glyph % PatternCycle;
             if (phase == PatternCycle - 1)
             {
-                writer.Write(0, IdBits);
+                writer.Write(0, IdentifierBits);
                 writer.Write(1, 1);
                 writer.Write(WidthPlusOne, DeltaBits); // Table B.15.
                 writer.Write(0, 1); // Height is unchanged.
@@ -235,8 +235,8 @@ internal static class Jbig2HuffmanAggregateInput
             }
             else
             {
-                var id = options.Defect == InputDefect.CompositeSelfReference ? UnavailableId : FirstRefined + phase;
-                writer.Write(id, IdBits);
+                var identifier = options.Defect == InputDefect.CompositeSelfReference ? UnavailableIdentifier : FirstRefined + phase;
+                writer.Write(identifier, IdentifierBits);
                 writer.Write(0, 1);
                 DrawDirect(pixels, stride, glyph, options.Seed + (int)phase);
             }
@@ -258,7 +258,7 @@ internal static class Jbig2HuffmanAggregateInput
     /// <param name="stride">The expected packed row stride.</param>
     private static void WriteRefinement(
         ArrayBufferWriter<byte> output,
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         byte[] contexts,
         Jbig2HuffmanAggregateInputOptions options,
         int glyph,
@@ -269,9 +269,9 @@ internal static class Jbig2HuffmanAggregateInput
         const uint LeftOne = 0b100;
         const int DeltaBits = 3;
         Span<byte> coded = stackalloc byte[MqScratch];
-        var mq = new Jpeg2000MqWriter(coded);
-        Jbig2HuffmanRefinementInput.WriteGlyph(ref mq, contexts, new(0, options.Compact, false, options.Seed, 0), glyph, pixels, stride);
-        var data = mq.Finish();
+        var arithmeticWriter = new Jpeg2000MqWriter(coded);
+        Jbig2HuffmanRefinementInput.WriteGlyph(ref arithmeticWriter, contexts, new(0, options.Compact, false, options.Seed, 0), glyph, pixels, stride);
+        var data = arithmeticWriter.Finish();
         writer.Write(LeftOne, DeltaBits);
         writer.Write(0, 1);
         WriteCount(ref writer, data.Length + sizeof(ushort), custom: false);
@@ -303,7 +303,7 @@ internal static class Jbig2HuffmanAggregateInput
     /// <summary>Writes the positive ranges used from width table B.2.</summary>
     /// <param name="writer">The Huffman stream at a width delta.</param>
     /// <param name="delta">A nonnegative multiple of the component width.</param>
-    private static void WriteWidth(scoped ref MsbBitWriter writer, int delta)
+    private static void WriteWidth(scoped ref MostSignificantBitWriter writer, int delta)
     {
         const int ShortRange = 3;
         const int MiddleRange = 11;
@@ -348,7 +348,7 @@ internal static class Jbig2HuffmanAggregateInput
     /// <param name="writer">The Huffman stream at a count field.</param>
     /// <param name="count">The count to encode.</param>
     /// <param name="custom">Whether the small range starts at one instead of zero.</param>
-    private static void WriteCount(scoped ref MsbBitWriter writer, int count, bool custom)
+    private static void WriteCount(scoped ref MostSignificantBitWriter writer, int count, bool custom)
     {
         const int SmallRange = 16;
         const int MediumRange = 272;
@@ -374,7 +374,7 @@ internal static class Jbig2HuffmanAggregateInput
     /// <summary>Pads the current block with zero bits and starts a fresh byte-aligned block.</summary>
     /// <param name="output">The complete dictionary payload.</param>
     /// <param name="writer">The Huffman stream's pending data.</param>
-    private static void Flush(ArrayBufferWriter<byte> output, scoped ref MsbBitWriter writer)
+    private static void Flush(ArrayBufferWriter<byte> output, scoped ref MostSignificantBitWriter writer)
     {
         _ = writer.Complete();
         output.Write(writer.WrittenSpan);

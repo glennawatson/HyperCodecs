@@ -10,13 +10,10 @@
 
 using HyperCodecs.Scripts;
 
-// Build once, measure all requested filters in one process, then explain the trace.
-var toolRoot = ScriptProcess.Root();
-
 if (args.Contains("--help"))
 {
     Console.WriteLine(
-        "dotnet run --file src/tools/AuditAllocations.cs -- [--root checkout] [benchmark filters]");
+        "dotnet run --file src/tools/AuditAllocations.cs -- [benchmark filters]");
     return 0;
 }
 
@@ -30,39 +27,36 @@ Console.CancelKeyPress += (_, e) =>
 
 var token = cancellation.Token;
 
-var root = toolRoot;
-
 var filters = new List<string>();
 
-for (var index = 0; index < args.Length; index++)
+foreach (var argument in args)
 {
-    if (args[index] == "--root")
+    if (argument == "--filter")
     {
-        // --root is followed by the checkout's path.
-        index++;
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, args.Length, nameof(args));
-        root = Path.GetFullPath(args[index]);
+        continue;
     }
-    else if (args[index] != "--filter")
-    {
-        // A filter is passed on to the benchmark harness, so one that looks like an option would be read as one.
-        if (args[index].StartsWith('-'))
-        {
-            throw new ArgumentException($"'{args[index]}' is not a benchmark filter; filters cannot start with a dash.", nameof(args));
-        }
 
-        filters.Add(args[index]);
+    // A filter is passed on to the benchmark harness, so one that looks like an option would be read as one.
+    if (argument.StartsWith('-'))
+    {
+        throw new ArgumentException($"'{argument}' is not a benchmark filter; filters cannot start with a dash. Run this script from the checkout you want to audit.", nameof(args));
     }
+
+    filters.Add(argument);
 }
 
 const string framework = "net11.0";
 
+// Build and run only the checkout that supplies this script, not a path selected by an argument.
+var root = ScriptProcess.Root();
+
 var project = Path.Combine(root, "src", "benchmarks", "HyperCodecs.Benchmarks");
 
-// The audit builds and runs the benchmarks of the checkout it is given, so it only accepts a HyperCodecs checkout.
-if (!File.Exists(Path.Combine(project, "HyperCodecs.Benchmarks.csproj")))
+var projectFile = Path.Combine(project, "HyperCodecs.Benchmarks.csproj");
+
+if (!File.Exists(projectFile))
 {
-    throw new ArgumentException($"'{root}' is not a HyperCodecs checkout: it has no src/benchmarks/HyperCodecs.Benchmarks project.", nameof(args));
+    throw new FileNotFoundException("The checkout has no HyperCodecs.Benchmarks project.", projectFile);
 }
 
 var output = Path.Combine(
@@ -80,7 +74,7 @@ var build = await ScriptProcess.RunAsync(
     ScriptProcess.Dotnet,
     [
         "build",
-        Path.Combine(project, "HyperCodecs.Benchmarks.csproj"),
+        projectFile,
         "-c",
         "Release",
         "-f",
@@ -134,7 +128,7 @@ var audit = await ScriptProcess.RunAsync(
     [
         "run",
         "--file",
-        Path.Combine(toolRoot, "src", "tools", "AllocationAudit.cs"),
+        Path.Combine(root, "src", "tools", "AllocationAudit.cs"),
         "--",
         output,
         Path.Combine(root, "src", "benchmarks", "allocations-explained.json")],

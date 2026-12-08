@@ -17,10 +17,10 @@ internal enum PsdColor
     Indexed = 2,
 
     /// <summary>Red, green and blue samples.</summary>
-    Rgb = 3,
+    RedGreenBlue = 3,
 
     /// <summary>Inverted cyan, magenta, yellow and black samples.</summary>
-    Cmyk = 4,
+    CyanMagentaYellowBlack = 4,
 
     /// <summary>Channels without a standard composite colour space.</summary>
     Multichannel = 7,

@@ -34,7 +34,7 @@ public sealed class DngImagesTests
     [Arguments(false, false)]
     [Arguments(true, true)]
     [Arguments(false, true)]
-    public async Task ReadMetadata_SubIfdRaw_ReadsCameraAndActiveArea(bool littleEndian, bool bigTiff, CancellationToken cancellationToken)
+    public async Task ReadMetadata_SubImageFileDirectoryRaw_ReadsCameraAndActiveArea(bool littleEndian, bool bigTiff, CancellationToken cancellationToken)
     {
         var source = DngFixture.Create(littleEndian, bigTiff, false);
         await Assert.That(DngImages.Matches(source, cancellationToken)).IsTrue();
@@ -58,7 +58,7 @@ public sealed class DngImagesTests
         await Assert.That(metadata.ColorFilterPlaneColors.Span.SequenceEqual<byte>([0, 1, BluePlane])).IsTrue();
     }
 
-    /// <summary>Checks that camera lookup returns a view of IFD 0 without the terminating null.</summary>
+    /// <summary>Checks that camera lookup returns a view of image file directory 0 without the terminating null.</summary>
     /// <param name="littleEndian">Whether the file uses little-endian TIFF integers.</param>
     /// <param name="bigTiff">Whether the file uses 64-bit TIFF offsets.</param>
     /// <param name="cancellationToken">Cancels the test.</param>
@@ -147,15 +147,15 @@ public sealed class DngImagesTests
         await Assert.That(exact).IsTrue();
     }
 
-    /// <summary>Checks that the preview uses stored RGB order and leaves trailing output untouched.</summary>
+    /// <summary>Checks that the preview uses stored red-green-blue order and leaves trailing output untouched.</summary>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the test.</returns>
     [Test]
-    public async Task DecodePreview_RgbThumbnail_WritesOpaquePixels(CancellationToken cancellationToken)
+    public async Task DecodePreview_RedGreenBlueThumbnail_WritesOpaquePixels(CancellationToken cancellationToken)
     {
         var source = DngFixture.Create(false, true, false);
         var size = new ImageSize(PreviewWidth, 1);
-        var preview = new byte[size.RgbaByteCount + 1];
+        var preview = new byte[size.RedGreenBlueAlphaByteCount + 1];
         var decoded = DngImages.DecodePreview(source, preview, cancellationToken);
         await Assert.That(DngImages.GetPreviewSize(source, cancellationToken)).IsEqualTo(size);
         await Assert.That(decoded).IsEqualTo(size);

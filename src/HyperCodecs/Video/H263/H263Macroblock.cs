@@ -36,7 +36,7 @@ internal readonly record struct H263Macroblock(H263MacroblockMode Mode, int Bloc
     /// <param name="quantizer">The running group quantizer, updated if this macroblock carries a delta.</param>
     /// <returns>The macroblock, a skip marker, or a stuffing marker.</returns>
     /// <exception cref="InvalidDataException">The codeword is truncated or forbidden by the picture options.</exception>
-    internal static H263Macroblock Read(scoped ref MsbBitReader bits, bool predictive, in H263ExtendedOptions options, ref int quantizer)
+    internal static H263Macroblock Read(scoped ref MostSignificantBitReader bits, bool predictive, in H263ExtendedOptions options, ref int quantizer)
     {
         if (predictive && bits.ReadBit())
         {
@@ -63,7 +63,7 @@ internal readonly record struct H263Macroblock(H263MacroblockMode Mode, int Bloc
     /// <param name="quantizer">The running group quantizer.</param>
     /// <returns>The macroblock with its transform flags.</returns>
     private static H263Macroblock ReadBlocks(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         H263MacroblockMode mode,
         int chromaPattern,
         in H263ExtendedOptions options,
@@ -86,7 +86,7 @@ internal readonly record struct H263Macroblock(H263MacroblockMode Mode, int Bloc
     /// <param name="table">The table for the current syntax field.</param>
     /// <returns>The index in the relevant H.263 table.</returns>
     /// <exception cref="InvalidDataException">The code is invalid or truncated.</exception>
-    private static int ReadCode(scoped ref MsbBitReader bits, PrefixCodeTable table)
+    private static int ReadCode(scoped ref MostSignificantBitReader bits, PrefixCodeTable table)
     {
         var code = table.Decode(ref bits);
         return code != PrefixCodeTable.Invalid && !bits.IsOverrun ? code : throw new InvalidDataException("Invalid H.263 macroblock codeword.");
@@ -107,16 +107,11 @@ internal readonly record struct H263Macroblock(H263MacroblockMode Mode, int Bloc
                 : throw new InvalidDataException("H.263 four-vector macroblocks with a quantizer update require an extended header with advanced prediction or deblocking enabled.");
         }
 
-        var mode = (code >> H263PictureCodes.ChromaBlocks) + (predictive ? 0 : (int)H263MacroblockMode.Intra);
-        return mode switch
-        {
-            (int)H263MacroblockMode.Inter => H263MacroblockMode.Inter,
-            (int)H263MacroblockMode.InterWithQuantizer => H263MacroblockMode.InterWithQuantizer,
-            (int)H263MacroblockMode.InterWithFourVectors when options.AllowsFourVectors => H263MacroblockMode.InterWithFourVectors,
-            (int)H263MacroblockMode.Intra => H263MacroblockMode.Intra,
-            (int)H263MacroblockMode.IntraWithQuantizer => H263MacroblockMode.IntraWithQuantizer,
-            _ => throw new InvalidDataException("The H.263 baseline picture uses an extended macroblock mode."),
-        };
+        // The block codes below the stuffing code are grouped by four, so the mode is always Inter to IntraWithQuantizer.
+        var mode = (H263MacroblockMode)((code >> H263PictureCodes.ChromaBlocks) + (predictive ? 0 : (int)H263MacroblockMode.Intra));
+        return mode != H263MacroblockMode.InterWithFourVectors || options.AllowsFourVectors
+            ? mode
+            : throw new InvalidDataException("The H.263 baseline picture uses an extended macroblock mode.");
     }
 
     /// <summary>Applies the change in quantizer from Table 13 or Annex T.</summary>
@@ -124,7 +119,7 @@ internal readonly record struct H263Macroblock(H263MacroblockMode Mode, int Bloc
     /// <param name="quantizer">The running luma quantizer.</param>
     /// <param name="modifiedQuantization">Whether the update uses Annex T.</param>
     /// <returns>The new quantizer.</returns>
-    private static int ReadQuantizerChange(scoped ref MsbBitReader bits, int quantizer, bool modifiedQuantization)
+    private static int ReadQuantizerChange(scoped ref MostSignificantBitReader bits, int quantizer, bool modifiedQuantization)
     {
         if (modifiedQuantization)
         {

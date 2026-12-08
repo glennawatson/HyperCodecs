@@ -27,6 +27,9 @@ internal readonly ref struct Jpeg2000PlanarRowsInput(
     /// <summary>Gets or initializes the caller's sample workspace pool.</summary>
     internal ArrayPool<int>? SampleWorkspacePool { get; init; }
 
+    /// <summary>Gets the Annex K marker scopes, or an empty scope for Part 1.</summary>
+    internal Jpeg2000NonlinearityScan Nonlinearity { get; init; }
+
     /// <summary>Gets the original codestream bytes.</summary>
     internal ReadOnlySpan<byte> Source { get; } = source;
 

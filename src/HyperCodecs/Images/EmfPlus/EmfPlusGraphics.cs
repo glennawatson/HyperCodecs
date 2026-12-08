@@ -38,7 +38,7 @@ internal ref struct EmfPlusGraphics(EmfPlusSurface surface, Span<ulong> brushes,
     /// <summary>A solid ellipse fill.</summary>
     private const ushort FillEllipse = 0x400E;
 
-    /// <summary>The flag that indicates a literal solid color rather than a brush ID.</summary>
+    /// <summary>The flag that indicates a literal solid color rather than a brush identifier.</summary>
     private const ushort SolidColor = 0x8000;
 
     /// <summary>The flag that indicates a rectangle encoded with signed short coordinates.</summary>
@@ -255,23 +255,23 @@ internal ref struct EmfPlusGraphics(EmfPlusSurface surface, Span<ulong> brushes,
 
     /// <summary>Stores a complete solid brush or raster object in its assigned slot.</summary>
     /// <param name="record">The object definition and table slot.</param>
-    /// <exception cref="InvalidDataException">The object ID is out of bounds.</exception>
+    /// <exception cref="InvalidDataException">The object identifier is out of bounds.</exception>
     /// <exception cref="NotSupportedException">The object is continued or its type is unsupported.</exception>
     private void DefineObject(scoped EmfPlusRecord record)
     {
         const int typeOffset = sizeof(uint);
         const int colorOffset = typeOffset + sizeof(uint);
         const int solidBrushBytes = colorOffset + sizeof(uint);
-        var id = record.Flags & byte.MaxValue;
-        if (id >= _brushes.Length)
+        var identifier = record.Flags & byte.MaxValue;
+        if (identifier >= _brushes.Length)
         {
             throw new InvalidDataException("The EMF+ object ID is out of bounds.");
         }
 
         if ((record.Flags & 0xFF00) != BrushObject)
         {
-            _rasterObjects[id] = EmfPlusRasterPlayback.ReadObject(record, _source);
-            _brushes[id] = 0;
+            _rasterObjects[identifier] = EmfPlusRasterPlayback.ReadObject(record, _source);
+            _brushes[identifier] = 0;
             return;
         }
 
@@ -289,8 +289,8 @@ internal ref struct EmfPlusGraphics(EmfPlusSurface surface, Span<ulong> brushes,
         record.RequireSize(solidBrushBytes);
 
         // Reserve zero for an undefined slot without losing any 32-bit color value.
-        _brushes[id] = 1UL + BinaryPrimitives.ReadUInt32LittleEndian(record.Data[colorOffset..]);
-        _rasterObjects[id] = default;
+        _brushes[identifier] = 1UL + BinaryPrimitives.ReadUInt32LittleEndian(record.Data[colorOffset..]);
+        _rasterObjects[identifier] = default;
     }
 
     /// <summary>Validates and draws a list of rectangles or one ellipse.</summary>
@@ -315,7 +315,7 @@ internal ref struct EmfPlusGraphics(EmfPlusSurface surface, Span<ulong> brushes,
             throw new InvalidDataException("The EMF+ fill shape count does not match its payload.");
         }
 
-        var paint = new EmfPlusPaint(EmfPlusColor.ToRgba(ReadColor(record)), _sourceCopy, ellipse);
+        var paint = new EmfPlusPaint(EmfPlusColor.ToRedGreenBlueAlpha(ReadColor(record)), _sourceCopy, ellipse);
         var transform = _world * _page;
         while (!rectangles.IsEmpty)
         {

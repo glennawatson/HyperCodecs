@@ -44,7 +44,7 @@ internal static class OpenExrPackedChunk
         ref BoundedZlibSession? zlib,
         CancellationToken cancellationToken)
     {
-        if (method == OpenExrCompression.Rle)
+        if (method == OpenExrCompression.RunLength)
         {
             UnpackRuns(packed.Span, transformed, cancellationToken);
         }
@@ -57,7 +57,7 @@ internal static class OpenExrPackedChunk
         RestoreBytes(transformed, output, cancellationToken);
     }
 
-    /// <summary>Expands signed OpenEXR RLE runs to the complete predicted byte stream.</summary>
+    /// <summary>Expands signed OpenEXR run-length runs to the complete predicted byte stream.</summary>
     /// <param name="input">The encoded runs.</param>
     /// <param name="output">The exact expanded length.</param>
     /// <param name="cancellationToken">Cancels expansion between runs.</param>
@@ -109,10 +109,10 @@ internal static class OpenExrPackedChunk
         var even = transformed[..second];
         var odd = transformed[second..];
         var firstScalar = Vector128.IsHardwareAccelerated ? InterleaveVectors(even, odd, output) : 0;
-        for (var i = firstScalar; i < odd.Length; i++)
+        for (var index = firstScalar; index < odd.Length; index++)
         {
-            output[i * PairSize] = even[i];
-            output[(i * PairSize) + 1] = odd[i];
+            output[index * PairSize] = even[index];
+            output[(index * PairSize) + 1] = odd[index];
         }
 
         if (even.Length != odd.Length)
@@ -161,15 +161,15 @@ internal static class OpenExrPackedChunk
         ref var evenStart = ref MemoryMarshal.GetReference(even);
         ref var oddStart = ref MemoryMarshal.GetReference(odd);
         ref var destination = ref MemoryMarshal.GetReference(output);
-        var i = 0;
-        for (; i <= odd.Length - Vector128<byte>.Count; i += Vector128<byte>.Count)
+        var index = 0;
+        for (; index <= odd.Length - Vector128<byte>.Count; index += Vector128<byte>.Count)
         {
-            var left = Vector128.LoadUnsafe(ref evenStart, (nuint)i);
-            var right = Vector128.LoadUnsafe(ref oddStart, (nuint)i);
-            VectorZip.LowerBytes(left, right).StoreUnsafe(ref destination, (nuint)(i * PairSize));
-            VectorZip.UpperBytes(left, right).StoreUnsafe(ref destination, (nuint)((i * PairSize) + Vector128<byte>.Count));
+            var left = Vector128.LoadUnsafe(ref evenStart, (nuint)index);
+            var right = Vector128.LoadUnsafe(ref oddStart, (nuint)index);
+            VectorZip.LowerBytes(left, right).StoreUnsafe(ref destination, (nuint)(index * PairSize));
+            VectorZip.UpperBytes(left, right).StoreUnsafe(ref destination, (nuint)((index * PairSize) + Vector128<byte>.Count));
         }
 
-        return i;
+        return index;
     }
 }

@@ -18,12 +18,12 @@ public sealed class ImageEditsTests
     [Test]
     [Arguments(-1)]
     [Arguments(1)]
-    public async Task PackedRgba_LengthDoesNotMatch_RejectsPixels(int difference, CancellationToken cancellationToken)
+    public async Task PackedRedGreenBlueAlpha_LengthDoesNotMatch_RejectsPixels(int difference, CancellationToken cancellationToken)
     {
         var size = new ImageSize(1, 1);
-        var pixels = new byte[size.RgbaByteCount + difference];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount + difference];
         var destination = new ArrayBufferWriter<byte>();
-        await Assert.That(() => RgbaImage.CopyFrom(size, pixels, cancellationToken))
+        await Assert.That(() => RedGreenBlueAlphaImage.CopyFrom(size, pixels, cancellationToken))
             .Throws<ArgumentOutOfRangeException>().WithMessageContaining(nameof(pixels));
         await Assert.That(() => ImageEncoders.Encode(ImageFileFormat.Png, pixels, size, destination, cancellationToken))
             .Throws<ArgumentOutOfRangeException>().WithMessageContaining(nameof(pixels));
@@ -34,12 +34,12 @@ public sealed class ImageEditsTests
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>A task that completes when all pixel orders match.</returns>
     [Test]
-    public async Task Edits_KeepRgbaBytesTogether(CancellationToken cancellationToken)
+    public async Task Edits_KeepRedGreenBlueAlphaBytesTogether(CancellationToken cancellationToken)
     {
         const int Width = 5;
         const int Height = 2;
         const int CroppedWidth = 3;
-        var source = RgbaImage.CopyFrom(new(Width, Height), Raster("abcdefghij"u8), cancellationToken);
+        var source = RedGreenBlueAlphaImage.CopyFrom(new(Width, Height), Raster("abcdefghij"u8), cancellationToken);
         var horizontal = ImageEdits.FlipHorizontal(source, cancellationToken);
         var vertical = ImageEdits.FlipVertical(source, cancellationToken);
         var rotated = ImageEdits.RotateClockwise(source, cancellationToken);
@@ -60,7 +60,7 @@ public sealed class ImageEditsTests
         const int SourceWidth = 4;
         const int ResultWidth = 2;
         const int ResultHeight = 3;
-        var source = RgbaImage.CopyFrom(new(SourceWidth, 1), Raster("abcd"u8), cancellationToken);
+        var source = RedGreenBlueAlphaImage.CopyFrom(new(SourceWidth, 1), Raster("abcd"u8), cancellationToken);
         var resized = ImageEdits.ResizeNearest(source, new(ResultWidth, ResultHeight), cancellationToken);
         await Assert.That(resized.Pixels.Span.SequenceEqual(Raster("bdbdbd"u8))).IsTrue();
         await Assert.That(ReferenceEquals(ImageEdits.ResizeNearest(source, source.Size, cancellationToken), source)).IsTrue();
@@ -71,9 +71,9 @@ public sealed class ImageEditsTests
     [Test]
     public void ReverseRow_ScalarAndVectorAgree(CancellationToken cancellationToken)
     {
-        const int MaxWidth = 128;
+        const int MaximumWidth = 128;
         const int Samples = 96;
-        Gen.UInt.Array[1, MaxWidth].Sample(
+        Gen.UInt.Array[1, MaximumWidth].Sample(
             pixels =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -112,7 +112,7 @@ public sealed class ImageEditsTests
             labels[index] = (byte)index;
         }
 
-        var source = RgbaImage.CopyFrom(new(widths.Source, 1), Raster(labels), cancellationToken);
+        var source = RedGreenBlueAlphaImage.CopyFrom(new(widths.Source, 1), Raster(labels), cancellationToken);
         var resized = ImageEdits.ResizeNearest(source, new(widths.Destination, 1), cancellationToken);
         for (var x = 0; x < widths.Destination; x++)
         {
@@ -127,21 +127,21 @@ public sealed class ImageEditsTests
     }
 
     /// <summary>Creates input pixels with distinct channels so channel swaps cannot pass.</summary>
-    /// <param name="ids">The expected red bytes in row order.</param>
+    /// <param name="identifiers">The expected red bytes in row order.</param>
     /// <returns>The packed synthetic RGBA8 raster.</returns>
-    private static byte[] Raster(ReadOnlySpan<byte> ids)
+    private static byte[] Raster(ReadOnlySpan<byte> identifiers)
     {
         const int Green = 1;
         const int Blue = 2;
         const int Alpha = 3;
-        var output = new byte[ids.Length * ImageSize.PixelBytes];
-        for (var index = 0; index < ids.Length; index++)
+        var output = new byte[identifiers.Length * ImageSize.PixelBytes];
+        for (var index = 0; index < identifiers.Length; index++)
         {
             var offset = index * ImageSize.PixelBytes;
-            output[offset] = ids[index];
-            output[offset + Green] = (byte)(ids[index] ^ 0x23);
-            output[offset + Blue] = (byte)(ids[index] ^ 0xA1);
-            output[offset + Alpha] = (byte)(ids[index] ^ 0x54);
+            output[offset] = identifiers[index];
+            output[offset + Green] = (byte)(identifiers[index] ^ 0x23);
+            output[offset + Blue] = (byte)(identifiers[index] ^ 0xA1);
+            output[offset + Alpha] = (byte)(identifiers[index] ^ 0x54);
         }
 
         return output;

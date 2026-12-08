@@ -47,7 +47,7 @@ internal static class JpegXlReversibleColour
     internal static void Reverse(JpegXlTransform transform, Span<JpegXlChannel> channels, Span<int> samples, CancellationToken cancellationToken)
     {
         const int Third = 2;
-        var planes = channels.Slice(transform.Start, JpegXlPixels.RgbChannels);
+        var planes = channels.Slice(transform.Start, JpegXlPixels.RedGreenBlueChannels);
         var first = planes[0];
         var second = planes[1];
         var third = planes[Third];
@@ -59,11 +59,11 @@ internal static class JpegXlReversibleColour
             kind,
             cancellationToken);
         var permutation = transform.Variant / Variants;
-        var rotation = permutation % JpegXlPixels.RgbChannels;
-        var flipped = permutation / JpegXlPixels.RgbChannels;
+        var rotation = permutation % JpegXlPixels.RedGreenBlueChannels;
+        var flipped = permutation / JpegXlPixels.RedGreenBlueChannels;
         planes[rotation] = first;
-        planes[(rotation + 1 + flipped) % JpegXlPixels.RgbChannels] = second;
-        planes[(rotation + Third - flipped) % JpegXlPixels.RgbChannels] = third;
+        planes[(rotation + 1 + flipped) % JpegXlPixels.RedGreenBlueChannels] = second;
+        planes[(rotation + Third - flipped) % JpegXlPixels.RedGreenBlueChannels] = third;
     }
 
     /// <summary>Reverses the sample differences in place before permuting the channel descriptors.</summary>

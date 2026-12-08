@@ -40,6 +40,16 @@ public sealed class CcittPdfFaxEncoderTests
         await Assert.That(Convert.ToHexString(encoded.WrittenSpan)).IsEqualTo(expected);
     }
 
+    /// <summary>Checks that a missing destination is refused.</summary>
+    /// <param name="cancellationToken">Cancels coding.</param>
+    /// <returns>The argument assertion.</returns>
+    [Test]
+    public async Task EncodePdf_NullDestination_Throws(CancellationToken cancellationToken)
+    {
+        var options = new CcittPdfFaxOptions(new(BytePixels, 1), 0, false, false, false, false);
+        await Assert.That(() => CcittFax.EncodePdf([byte.MaxValue], options, TestArguments.Null<IBufferWriter<byte>>(), cancellationToken)).Throws<ArgumentNullException>();
+    }
+
     /// <summary>Checks that a stack-backed writer retains its committed bytes even if a later reservation fails.</summary>
     /// <param name="capacity">The number of output bytes the writer can accept.</param>
     /// <param name="expected">The fully or partially written output.</param>
@@ -91,7 +101,7 @@ public sealed class CcittPdfFaxEncoderTests
     /// <param name="cancellationToken">Cancels coding.</param>
     /// <returns>The exact marker and fill assertion.</returns>
     [Test]
-    public async Task EncodePdf_AlignedEol_PlacesTheRowCodeOnAByteBoundary(CancellationToken cancellationToken)
+    public async Task EncodePdf_AlignedEndOfLine_PlacesTheRowCodeOnAByteBoundary(CancellationToken cancellationToken)
     {
         const int Height = 2;
         var options = new CcittPdfFaxOptions(new(BytePixels, Height), 0, true, true, false, true);
@@ -108,9 +118,14 @@ public sealed class CcittPdfFaxEncoderTests
     {
         const int MaximumWidth = 257;
         const int MaximumRows = 21;
-        const int MaximumK = 5;
+        const int MaximumEncodingScheme = 5;
         const int Cases = 160;
-        Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumRows], Gen.Int[-1, MaximumK], Gen.Int, static (width, height, k, seed) => new Sample(new(width, height), k, seed))
+        Gen.Select(
+                Gen.Int[1, MaximumWidth],
+                Gen.Int[1, MaximumRows],
+                Gen.Int[-1, MaximumEncodingScheme],
+                Gen.Int,
+                static (width, height, encodingScheme, seed) => new Sample(new(width, height), encodingScheme, seed))
             .Sample(sample => CheckSample(sample, cancellationToken), iter: Cases, threads: 1);
     }
 
@@ -120,8 +135,8 @@ public sealed class CcittPdfFaxEncoderTests
     /// <returns>Whether both polarities and every visible pixel match.</returns>
     private static bool CheckSample(Sample sample, CancellationToken cancellationToken)
     {
-        var (size, k, seed) = sample;
-        var options = new CcittPdfFaxOptions(size, k, k >= 0, false, true, true);
+        var (size, encodingScheme, seed) = sample;
+        var options = new CcittPdfFaxOptions(size, encodingScheme, encodingScheme >= 0, false, true, true);
         var blackOne = new byte[options.PackedByteCount];
         new SeededRandom(seed).NextBytes(blackOne);
         var whiteOne = new byte[blackOne.Length];
@@ -141,7 +156,7 @@ public sealed class CcittPdfFaxEncoderTests
         CcittFax.EncodePdf(blackOne, options, encoded, cancellationToken);
         CcittFax.EncodePdf(whiteOne, options with { BlackIsOne = false }, inverted, cancellationToken);
         var decoded = new byte[blackOne.Length];
-        var compression = k switch
+        var compression = encodingScheme switch
         {
             < 0 => CcittFaxCompression.Group4,
             0 => CcittFaxCompression.Group3OneDimensional,
@@ -170,9 +185,9 @@ public sealed class CcittPdfFaxEncoderTests
 
     /// <summary>A generated raster and coding scheme.</summary>
     /// <param name="Size">The visible dimensions.</param>
-    /// <param name="K">The PDF coding scheme.</param>
+    /// <param name="EncodingScheme">The PDF coding scheme.</param>
     /// <param name="Seed">The deterministic sample seed.</param>
-    private readonly record struct Sample(ImageSize Size, int K, int Seed);
+    private readonly record struct Sample(ImageSize Size, int EncodingScheme, int Seed);
 
     /// <summary>A writer that stores both its buffer and its cursor on the stack.</summary>
     /// <param name="buffer">The writable output window.</param>

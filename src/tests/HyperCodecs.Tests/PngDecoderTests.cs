@@ -13,10 +13,10 @@ namespace HyperCodecs.Tests;
 public sealed class PngDecoderTests
 {
     /// <summary>The number of samples in each output pixel.</summary>
-    private const int RgbaChannels = 4;
+    private const int RedGreenBlueAlphaChannels = 4;
 
     /// <summary>The index of the alpha sample.</summary>
-    private const int Alpha = RgbaChannels - 1;
+    private const int Alpha = RedGreenBlueAlphaChannels - 1;
 
     /// <summary>Exercises vector groups and tails, Adam7 passes and untouched row padding in all channel orders.</summary>
     /// <param name="layout">The source channel layout.</param>
@@ -25,16 +25,16 @@ public sealed class PngDecoderTests
     [Test]
     [Arguments(Png16BitLayout.Gray)]
     [Arguments(Png16BitLayout.GrayAlpha)]
-    [Arguments(Png16BitLayout.Rgb)]
-    [Arguments(Png16BitLayout.Rgba)]
-    public async Task DecodeRgba16_GeneratedRows_MatchesEveryChannel(Png16BitLayout layout, CancellationToken cancellationToken)
+    [Arguments(Png16BitLayout.RedGreenBlue)]
+    [Arguments(Png16BitLayout.RedGreenBlueAlpha)]
+    public async Task DecodeRedGreenBlueAlpha16_GeneratedRows_MatchesEveryChannel(Png16BitLayout layout, CancellationToken cancellationToken)
     {
         const int Iterations = 80;
         const int SideMaximum = 85;
-        const int MaxPadding = 11;
+        const int MaximumPadding = 11;
         var dimensions = Gen.Select(Gen.Int[1, SideMaximum], Gen.Int[1, SideMaximum], static (width, height) => new ImageSize(width, height));
         var tested = 0;
-        Gen.Select(dimensions, Gen.Int[0, MaxPadding], Gen.Int, Gen.Bool, Gen.Bool, static (size, pad, seed, wide, interlaced) =>
+        Gen.Select(dimensions, Gen.Int[0, MaximumPadding], Gen.Int, Gen.Bool, Gen.Bool, static (size, pad, seed, wide, interlaced) =>
             new GeneratedRaster(size, pad, seed, wide, interlaced)).Sample(
             raster =>
             {
@@ -52,31 +52,31 @@ public sealed class PngDecoderTests
     /// <param name="cancellationToken">Cancels validation.</param>
     /// <returns>A task representing the validation checks.</returns>
     [Test]
-    public async Task DecodeRgba16_InvalidArguments_DoesNotWrite(CancellationToken cancellationToken)
+    public async Task DecodeRedGreenBlueAlpha16_InvalidArguments_DoesNotWrite(CancellationToken cancellationToken)
     {
         const ushort Marker = 0x1234;
         var source = new ArrayBufferWriter<byte>();
         PngEncoder.Encode16([0, 1], new(1, sizeof(ushort)), 1, Png16BitLayout.Gray, interlaced: false, source, cancellationToken);
         ushort[] pixels = [Marker];
-        await Assert.That(() => PngDecoder.DecodeRgba16(source.WrittenMemory, pixels, cancellationToken)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => PngDecoder.DecodeRgba16(source.WrittenMemory, pixels, 1, cancellationToken)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => PngDecoder.DecodeRgba16(source.WrittenMemory, pixels, int.MaxValue, cancellationToken)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => PngDecoder.DecodeRgba16(ReadOnlyMemory<byte>.Empty, pixels, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => PngDecoder.DecodeRedGreenBlueAlpha16(source.WrittenMemory, pixels, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => PngDecoder.DecodeRedGreenBlueAlpha16(source.WrittenMemory, pixels, 1, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => PngDecoder.DecodeRedGreenBlueAlpha16(source.WrittenMemory, pixels, int.MaxValue, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => PngDecoder.DecodeRedGreenBlueAlpha16(ReadOnlyMemory<byte>.Empty, pixels, cancellationToken)).Throws<InvalidDataException>();
         await Assert.That(pixels[0]).IsEqualTo(Marker);
     }
 
     /// <summary>Checks that the decoder observes an already cancelled operation.</summary>
     /// <returns>A task representing the cancellation check.</returns>
     [Test]
-    public async Task DecodeRgba16_PreCancelled_StopsBeforeParsing() =>
-        await Assert.That(static () => PngDecoder.DecodeRgba16(ReadOnlyMemory<byte>.Empty, [], new(canceled: true))).Throws<OperationCanceledException>();
+    public async Task DecodeRedGreenBlueAlpha16_PreCancelled_StopsBeforeParsing() =>
+        await Assert.That(static () => PngDecoder.DecodeRedGreenBlueAlpha16(ReadOnlyMemory<byte>.Empty, [], new(canceled: true))).Throws<OperationCanceledException>();
 
     /// <summary>Checks that an oversized scanline pair is detected before requesting scratch storage.</summary>
     /// <returns>A task representing the overflow check.</returns>
     [Test]
     public async Task GetScratchLength_OversizedScanline_ThrowsInvalidData() =>
         await Assert.That(static () => PngStreamingScanlines.GetScratchLength(
-            new(new(int.MaxValue, 1), PngHeader.WideDepth, PngHeader.Rgba, Interlaced: false),
+            new(new(int.MaxValue, 1), PngHeader.WideDepth, PngHeader.RedGreenBlueAlpha, Interlaced: false),
             PngRowMode.Copy,
             0))
             .Throws<InvalidDataException>();
@@ -92,11 +92,11 @@ public sealed class PngDecoderTests
         var channels = (int)layout + 1;
         var samples = BuildSamples(raster, channels);
         var encoded = Encode(raster, layout, channels, samples, cancellationToken);
-        var rowSamples = raster.Size.Width * RgbaChannels;
+        var rowSamples = raster.Size.Width * RedGreenBlueAlphaChannels;
         var stride = rowSamples + raster.Padding;
         var output = new ushort[(stride * raster.Size.Height) - raster.Padding];
         output.AsSpan().Fill(Marker);
-        if (PngDecoder.DecodeRgba16(encoded, output, stride, cancellationToken) != raster.Size)
+        if (PngDecoder.DecodeRedGreenBlueAlpha16(encoded, output, stride, cancellationToken) != raster.Size)
         {
             return false;
         }
@@ -130,7 +130,7 @@ public sealed class PngDecoderTests
             var expectedAlpha = channels switch
             {
                 GrayAlphaChannels => source[1],
-                RgbaChannels => source[Alpha],
+                RedGreenBlueAlphaChannels => source[Alpha],
                 _ => ushort.MaxValue,
             };
             if (target[0] != source[0] || target[1] != expectedGreen || target[Blue] != expectedBlue || target[Alpha] != expectedAlpha)
@@ -139,7 +139,7 @@ public sealed class PngDecoderTests
             }
 
             source = source[channels..];
-            target = target[RgbaChannels..];
+            target = target[RedGreenBlueAlphaChannels..];
         }
 
         return true;
@@ -185,8 +185,8 @@ public sealed class PngDecoderTests
             {
                 Png16BitLayout.Gray => PngInputLayout.Gray8,
                 Png16BitLayout.GrayAlpha => PngInputLayout.GrayAlpha8,
-                Png16BitLayout.Rgb => PngInputLayout.Rgb24,
-                _ => PngInputLayout.Rgba8,
+                Png16BitLayout.RedGreenBlue => PngInputLayout.RedGreenBlue24,
+                _ => PngInputLayout.RedGreenBlueAlpha8,
             };
             PngEncoder.Encode(narrow, raster.Size, raster.Size.Width * channels, narrowLayout, raster.Interlaced, writer, cancellationToken);
         }

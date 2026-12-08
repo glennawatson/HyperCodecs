@@ -31,7 +31,7 @@ internal static class PcxEncoder
     /// <summary>The byte count of a run prefix followed by its sample.</summary>
     private const int RunBytes = 2;
 
-    /// <summary>Appends an RLE-compressed PCX image, preserving RGB values and discarding alpha.</summary>
+    /// <summary>Appends a run-length-compressed PCX image, preserving RGB values and discarding alpha.</summary>
     /// <param name="pixels">The exact packed top-down RGBA8 input with straight alpha.</param>
     /// <param name="size">The image dimensions, limited by the PCX header and the input span length.</param>
     /// <param name="destination">The receiver of the encoded image.</param>
@@ -46,11 +46,11 @@ internal static class PcxEncoder
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, MaximumWidth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, MaximumHeight);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
 
         var stride = (ushort)(size.Width + (size.Width & 1));
-        PcxHeader.WriteRgb(destination.GetSpan(PcxHeader.Length)[..PcxHeader.Length], size, stride);
+        PcxHeader.WriteRedGreenBlue(destination.GetSpan(PcxHeader.Length)[..PcxHeader.Length], size, stride);
         destination.Advance(PcxHeader.Length);
         WriteRaster(pixels, size.Width, stride, destination, cancellationToken);
     }
@@ -63,7 +63,7 @@ internal static class PcxEncoder
     /// <param name="cancellationToken">Cancels at scanline boundaries.</param>
     private static void WriteRaster(ReadOnlySpan<byte> pixels, int width, int stride, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        var rowBytes = stride * PcxHeader.RgbPlanes;
+        var rowBytes = stride * PcxHeader.RedGreenBluePlanes;
         if (rowBytes <= StackRowBytes)
         {
             Span<byte> row = stackalloc byte[StackRowBytes];
@@ -97,7 +97,7 @@ internal static class PcxEncoder
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken)
     {
-        const int BluePlane = PcxHeader.RgbPlanes - 1;
+        const int BluePlane = PcxHeader.RedGreenBluePlanes - 1;
         var rowBytes = width * ImageSize.PixelBytes;
         var vectorize = Vector128.IsHardwareAccelerated;
 

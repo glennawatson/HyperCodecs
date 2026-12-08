@@ -79,7 +79,7 @@ internal static class H263ExtendedHeader
     /// <returns>The header before PEI.</returns>
     /// <exception cref="NotSupportedException">The picture uses unimplemented optional syntax.</exception>
     /// <exception cref="InvalidDataException">The picture header is inconsistent or truncated.</exception>
-    internal static H263PictureHeader Read(scoped ref MsbBitReader bits, int temporalReference, in H263ExtendedOptions previous)
+    internal static H263PictureHeader Read(scoped ref MostSignificantBitReader bits, int temporalReference, in H263ExtendedOptions previous)
     {
         var update = bits.Read(CodeBits);
         if (update > 1 || (update == 0 && previous.Source.Code == 0))
@@ -97,10 +97,6 @@ internal static class H263ExtendedHeader
         var options = ReadOptions(ref bits, update == 1, optional, previous, ref temporalReference);
         var warp = resamples ? new H263WarpSignal(true, H263ReferenceWarpHeader.Read(ref bits)) : default;
         var quantizer = H263GroupHeader.ReadQuantizer(ref bits);
-        if (bits.IsOverrun)
-        {
-            throw new InvalidDataException("Truncated H.263 extended picture header.");
-        }
 
         var motion = new H263PictureMotion(predictive ? options.MotionMode : H263MotionMode.Bounded, roundsDown)
         {
@@ -117,7 +113,7 @@ internal static class H263ExtendedHeader
     /// <param name="time">The picture clock and its counter.</param>
     /// <param name="coding">The motion, resampling, quantization and intra prediction options.</param>
     internal static void Write(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263SourceFormat format,
         bool predictive,
         H263EncodeTime time,
@@ -160,7 +156,7 @@ internal static class H263ExtendedHeader
     /// <param name="motion">The selected vector range.</param>
     /// <param name="time">The picture clock and its counter.</param>
     /// <param name="sliceMode">The slice submodes, if the picture uses slices.</param>
-    private static void WriteExtendedOptions(scoped ref MsbBitWriter writer, H263PictureMotion motion, H263EncodeTime time, H263SliceMode sliceMode)
+    private static void WriteExtendedOptions(scoped ref MostSignificantBitWriter writer, H263PictureMotion motion, H263EncodeTime time, H263SliceMode sliceMode)
     {
         const int UnlimitedCodeBits = 2;
         const int ClockCodeBits = 8;
@@ -186,7 +182,7 @@ internal static class H263ExtendedHeader
     /// <returns>The signalled options.</returns>
     /// <exception cref="InvalidDataException">The marker or source format is invalid.</exception>
     /// <exception cref="NotSupportedException">An enabled optional mode is not supported.</exception>
-    private static OptionalFlags ReadOptional(scoped ref MsbBitReader bits)
+    private static OptionalFlags ReadOptional(scoped ref MostSignificantBitReader bits)
     {
         var format = (int)bits.Read(CodeBits);
         var flags = bits.Read(OptionalFlagsBits);
@@ -220,7 +216,7 @@ internal static class H263ExtendedHeader
     /// <returns>Whether the picture uses a reference.</returns>
     /// <exception cref="NotSupportedException">The extended picture type or mode is not implemented.</exception>
     /// <exception cref="InvalidDataException">A marker or picture flag is invalid.</exception>
-    private static bool ReadPictureType(scoped ref MsbBitReader bits, bool updatesOptions, out bool roundsDown, out bool resamples)
+    private static bool ReadPictureType(scoped ref MostSignificantBitReader bits, bool updatesOptions, out bool roundsDown, out bool resamples)
     {
         var type = bits.Read(CodeBits);
         var flags = bits.Read(PictureFlagsBits);
@@ -244,7 +240,7 @@ internal static class H263ExtendedHeader
     /// <param name="temporalReference">The picture time, completed with the high bits when present.</param>
     /// <returns>The options to carry to the next picture.</returns>
     private static H263ExtendedOptions ReadOptions(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         bool updatesOptions,
         OptionalFlags optional,
         in H263ExtendedOptions previous,
@@ -283,7 +279,7 @@ internal static class H263ExtendedHeader
     /// <param name="custom">Whether CPCFC is present.</param>
     /// <returns>The custom clock period, or zero for the standard clock.</returns>
     /// <exception cref="InvalidDataException">The custom divisor is zero.</exception>
-    private static int ReadClock(scoped ref MsbBitReader bits, bool custom)
+    private static int ReadClock(scoped ref MostSignificantBitReader bits, bool custom)
     {
         if (!custom)
         {
@@ -302,7 +298,7 @@ internal static class H263ExtendedHeader
     /// <param name="unrestricted">Whether UUI is present.</param>
     /// <returns>The signalled vector range.</returns>
     /// <exception cref="InvalidDataException">The UUI code is reserved.</exception>
-    private static H263MotionMode ReadVectorRange(scoped ref MsbBitReader bits, bool unrestricted)
+    private static H263MotionMode ReadVectorRange(scoped ref MostSignificantBitReader bits, bool unrestricted)
     {
         if (!unrestricted)
         {

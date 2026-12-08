@@ -118,20 +118,20 @@ internal readonly record struct BmpLayout(
         return used == 0 ? capacity : used;
     }
 
-    /// <summary>Returns the row stride for DWORD-aligned uncompressed rows.</summary>
+    /// <summary>Returns the row stride for double word-aligned uncompressed rows.</summary>
     /// <param name="header">The bitmap format.</param>
     /// <returns>The row stride in bytes, or zero for compressed data.</returns>
     /// <exception cref="InvalidDataException">A stored row does not fit in the input span.</exception>
     private static int RowStrideBytes(BmpHeader header)
     {
-        if (header.Compression is not (BmpCompression.Rgb or BmpCompression.BitFields or BmpCompression.AlphaBitFields))
+        if (header.Compression is not (BmpCompression.RedGreenBlue or BmpCompression.BitFields or BmpCompression.AlphaBitFields))
         {
             return 0;
         }
 
         var bits = (long)header.Size.Width * header.BitsPerPixel;
-        const int DwordBits = sizeof(uint) * BmpHeader.IndexDepth;
-        var stride = ((bits + DwordBits - 1) / DwordBits) * sizeof(uint);
+        const int DoubleWordBits = sizeof(uint) * BmpHeader.IndexDepth;
+        var stride = ((bits + DoubleWordBits - 1) / DoubleWordBits) * sizeof(uint);
         return stride <= int.MaxValue ? (int)stride : throw new InvalidDataException("A BMP scanline exceeds the input span size.");
     }
 

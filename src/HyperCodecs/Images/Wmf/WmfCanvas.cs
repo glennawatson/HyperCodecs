@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using HyperCodecs.Images.Bmp;
 
@@ -68,12 +69,12 @@ internal ref struct WmfCanvas
     /// <param name="y">The pixel row.</param>
     /// <param name="samples">The packed BGR or BGRX samples, without padding.</param>
     /// <param name="sampleBytes">Bytes per source sample.</param>
-    internal void CopyDibRun(int x, int y, scoped ReadOnlySpan<byte> samples, int sampleBytes)
+    internal void CopyDeviceIndependentBitmapRun(int x, int y, scoped ReadOnlySpan<byte> samples, int sampleBytes)
     {
         var count = samples.Length / sampleBytes;
         Spend(count);
         var target = MemoryMarshal.AsBytes(_pixels.Slice((y * _width) + x, count));
-        BmpBgrRows.Decode(samples, target, sampleBytes, BmpBgrRows.IsShuffleAccelerated);
+        BmpBlueGreenRedRows.Decode(samples, target, sampleBytes, BmpBlueGreenRedRows.IsShuffleAccelerated);
     }
 
     /// <summary>Paints a clipped horizontal run.</summary>
@@ -98,5 +99,6 @@ internal ref struct WmfCanvas
     /// <summary>Preserves RGBA byte order on both little- and big-endian hosts.</summary>
     /// <param name="color">The RGBA color in little-endian channel order.</param>
     /// <returns>The color as a native-order word.</returns>
-    private static uint ToNative(uint color) => BitConverter.IsLittleEndian ? color : BinaryPrimitives.ReverseEndianness(color);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static uint ToNative(uint color) => BinaryPrimitives.ReadUInt32LittleEndian(MemoryMarshal.AsBytes(new ReadOnlySpan<uint>(in color)));
 }

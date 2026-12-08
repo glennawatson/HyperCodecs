@@ -20,7 +20,7 @@ public static class SvgRenderer
     public static void Render(ReadOnlyMemory<byte> source, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
 
         var pixels = destination[..length];

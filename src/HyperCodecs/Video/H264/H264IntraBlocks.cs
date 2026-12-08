@@ -27,6 +27,22 @@ internal static class H264IntraBlocks
     /// <summary>The shift of the plane gradients.</summary>
     private const int PlaneShift = 6;
 
+    /// <summary>Checks that the neighbours a whole-block prediction mode reads are available, as clauses 8.3.3 and 8.3.4 of ITU-T H.264 require of the vertical, horizontal and plane modes.</summary>
+    /// <param name="mode">The vertical, horizontal or plane mode, in the numbering of the caller's table.</param>
+    /// <param name="vertical">The caller's vertical mode.</param>
+    /// <param name="horizontal">The caller's horizontal mode.</param>
+    /// <param name="neighbours">Which neighbours may be used.</param>
+    /// <exception cref="InvalidDataException">The mode reads samples that are not available.</exception>
+    internal static void RequireNeighbours(int mode, int vertical, int horizontal, H264Neighbours neighbours)
+    {
+        var readsTop = mode != horizontal;
+        var readsLeft = mode != vertical;
+        if ((readsTop && !neighbours.Top) || (readsLeft && !neighbours.Left) || (readsTop && readsLeft && !neighbours.TopLeft))
+        {
+            throw new InvalidDataException("An H.264 intra prediction mode reads samples that are not available.");
+        }
+    }
+
     /// <summary>Predicts a block by copying the row of samples above it down every row.</summary>
     /// <param name="plane">The plane.</param>
     /// <param name="offset">The index of the block's first sample.</param>

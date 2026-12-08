@@ -22,7 +22,7 @@ public class JpegXlBenchmarks
     {
         var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         _modular = File.ReadAllBytes(Path.Combine(fixtures, "image-jpeg-xl-alpha.jxl"));
-        _pixels = new byte[ImageDecoders.GetSize(_modular, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_modular, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Reads the dimensions from the lossless image header.</summary>

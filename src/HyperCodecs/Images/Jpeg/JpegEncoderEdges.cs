@@ -12,8 +12,8 @@ internal static class JpegEncoderEdges
     /// <param name="rows">The number of rows already converted, at least one.</param>
     internal static void RepeatLastRow(Span<float> planes, int rows)
     {
-        const int Side = JpegDctOrder.Side;
-        const int Block = JpegDctOrder.Coefficients;
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
         var firstMissing = rows * Side;
         for (var offset = 0; offset < planes.Length; offset += Block)
         {

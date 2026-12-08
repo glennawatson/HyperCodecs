@@ -31,7 +31,6 @@ internal ref struct ZstandardSequenceTable(Span<ZstandardFiniteStateEntry> entri
     internal int Read(int mode, scoped ZstandardSequenceAlphabet alphabet, scoped ReadOnlySpan<byte> source)
     {
         const int Compressed = 2;
-        const int Repeat = 3;
         switch (mode)
         {
             case 0:
@@ -60,14 +59,10 @@ internal ref struct ZstandardSequenceTable(Span<ZstandardFiniteStateEntry> entri
                 return consumed;
             }
 
-            case Repeat when Accuracy >= 0:
-            {
-                return 0;
-            }
-
             default:
             {
-                throw new InvalidDataException("A Zstandard sequence cannot repeat an unavailable table.");
+                // The caller passes a two-bit mode, so this is the repeat mode.
+                return Accuracy >= 0 ? 0 : throw new InvalidDataException("A Zstandard sequence cannot repeat an unavailable table.");
             }
         }
     }

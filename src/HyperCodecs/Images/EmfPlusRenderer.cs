@@ -21,7 +21,7 @@ public static class EmfPlusRenderer
     public static void Render(ReadOnlySpan<byte> source, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var byteCount = size.RgbaByteCount;
+        var byteCount = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
 
         var output = destination[..byteCount];

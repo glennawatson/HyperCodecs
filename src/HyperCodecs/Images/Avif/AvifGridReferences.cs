@@ -55,13 +55,13 @@ internal static class AvifGridReferences
             throw new InvalidDataException("The AVIF grid has no derived image references.");
         }
 
-        cells.Sort(static (left, right) => left.Id != right.Id ? left.Id.CompareTo(right.Id) : left.Order.CompareTo(right.Order));
+        cells.Sort(static (left, right) => left.Identifier != right.Identifier ? left.Identifier.CompareTo(right.Identifier) : left.Order.CompareTo(right.Order));
     }
 
     /// <summary>Reads the exact list for the primary grid, ignoring unrelated derived items.</summary>
     /// <param name="payload">The derived-image reference box payload.</param>
     /// <param name="version">The containing reference table version.</param>
-    /// <param name="primary">The requested grid item ID.</param>
+    /// <param name="primary">The requested grid item identifier.</param>
     /// <param name="cells">The references to fill in raster order.</param>
     /// <param name="found">Whether the grid already has a reference list.</param>
     /// <param name="cancellationToken">Cancels reference parsing.</param>
@@ -71,7 +71,7 @@ internal static class AvifGridReferences
     {
         var reader = new AvifFields(payload);
         var width = version == 0 ? sizeof(ushort) : sizeof(uint);
-        var owner = ReadId(ref reader, version);
+        var owner = ReadIdentifier(ref reader, version);
         if (owner != primary)
         {
             return false;
@@ -85,13 +85,13 @@ internal static class AvifGridReferences
         for (var index = 0; index < cells.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var id = ReadId(ref reader, version);
-            if (id == 0 || id == primary)
+            var identifier = ReadIdentifier(ref reader, version);
+            if (identifier == 0 || identifier == primary)
             {
                 throw new InvalidDataException("The AVIF grid references an invalid tile identifier.");
             }
 
-            cells[index] = new(id, index);
+            cells[index] = new(identifier, index);
         }
 
         return true;
@@ -102,5 +102,5 @@ internal static class AvifGridReferences
     /// <param name="version">The reference table version.</param>
     /// <returns>The referenced item identifier.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint ReadId(ref AvifFields reader, byte version) => version == 0 ? reader.UInt16() : reader.UInt32();
+    private static uint ReadIdentifier(ref AvifFields reader, byte version) => version == 0 ? reader.UInt16() : reader.UInt32();
 }

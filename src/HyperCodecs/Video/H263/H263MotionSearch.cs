@@ -58,6 +58,43 @@ internal static class H263MotionSearch
         return best.Vector;
     }
 
+    /// <summary>Compares a row with its whole-pixel or interpolated reference.</summary>
+    /// <param name="source">The current row's samples.</param>
+    /// <param name="reference">The packed reference plane.</param>
+    /// <param name="offset">The first sample in the reference row.</param>
+    /// <param name="halfColumn">One for horizontal interpolation or zero.</param>
+    /// <param name="halfRow">The stride for vertical interpolation or zero.</param>
+    /// <param name="roundsDown">Whether to use the lower rounding offsets.</param>
+    /// <param name="vectorize">Whether to compare with vectors.</param>
+    /// <returns>The sum of absolute differences.</returns>
+    internal static int RowError(ReadOnlySpan<byte> source, ReadOnlySpan<byte> reference, int offset, int halfColumn, int halfRow, bool roundsDown, bool vectorize)
+    {
+        if (vectorize)
+        {
+            var prediction = H263MotionRows.Predict(reference, offset, halfColumn, halfRow, roundsDown, source.Length == Vector64<byte>.Count);
+            return H263MotionRows.AbsoluteError(source, prediction);
+        }
+
+        var error = 0;
+        if ((halfColumn | halfRow) == 0)
+        {
+            var predicted = reference.Slice(offset, source.Length);
+            for (var column = 0; column < source.Length; column++)
+            {
+                error += Math.Abs(source[column] - predicted[column]);
+            }
+
+            return error;
+        }
+
+        for (var column = 0; column < source.Length; column++)
+        {
+            error += Math.Abs(source[column] - H263Motion.Interpolate(reference, offset + column, halfColumn, halfRow, roundsDown));
+        }
+
+        return error;
+    }
+
     /// <summary>Finds the intersection of the picture's component and edge-extension limits.</summary>
     /// <param name="reference">The preceding reference plane and dimensions.</param>
     /// <param name="block">The region addressed by the vector.</param>
@@ -163,7 +200,7 @@ internal static class H263MotionSearch
         var error = 0;
         for (var row = 0; row < side && error < limit; row++)
         {
-            error += RowError(region.Source.Y.AsSpan(current, side), region.Reference.Y, reference, halfColumn, halfRow, region.Motion.RoundsDown);
+            error += RowError(region.Source.Y.AsSpan(current, side), region.Reference.Y, reference, halfColumn, halfRow, region.Motion.RoundsDown, Vector128.IsHardwareAccelerated);
             current += stride;
             reference += stride;
         }
@@ -189,47 +226,11 @@ internal static class H263MotionSearch
         for (var row = 0; row < side && error < limit; row++)
         {
             H263MotionEdges.PredictRow(region.Reference.Y, predicted, stride, referenceLeft, referenceTop + row, vector, region.Motion.RoundsDown);
-            error += RowError(region.Source.Y.AsSpan(current, side), predicted, 0, 0, 0, roundsDown: false);
+            error += RowError(region.Source.Y.AsSpan(current, side), predicted, 0, 0, 0, roundsDown: false, Vector128.IsHardwareAccelerated);
             current += stride;
         }
 
         return new(vector, error);
-    }
-
-    /// <summary>Compares a row with its whole-pixel or interpolated reference.</summary>
-    /// <param name="source">The current row's samples.</param>
-    /// <param name="reference">The packed reference plane.</param>
-    /// <param name="offset">The first sample in the reference row.</param>
-    /// <param name="halfColumn">One for horizontal interpolation or zero.</param>
-    /// <param name="halfRow">The stride for vertical interpolation or zero.</param>
-    /// <param name="roundsDown">Whether to use the lower rounding offsets.</param>
-    /// <returns>The sum of absolute differences.</returns>
-    private static int RowError(ReadOnlySpan<byte> source, ReadOnlySpan<byte> reference, int offset, int halfColumn, int halfRow, bool roundsDown)
-    {
-        if (Vector128.IsHardwareAccelerated)
-        {
-            var prediction = H263MotionRows.Predict(reference, offset, halfColumn, halfRow, roundsDown, source.Length == Vector64<byte>.Count);
-            return H263MotionRows.AbsoluteError(source, prediction);
-        }
-
-        var error = 0;
-        if ((halfColumn | halfRow) == 0)
-        {
-            var predicted = reference.Slice(offset, source.Length);
-            for (var column = 0; column < source.Length; column++)
-            {
-                error += Math.Abs(source[column] - predicted[column]);
-            }
-
-            return error;
-        }
-
-        for (var column = 0; column < source.Length; column++)
-        {
-            error += Math.Abs(source[column] - H263Motion.Interpolate(reference, offset + column, halfColumn, halfRow, roundsDown));
-        }
-
-        return error;
     }
 
     /// <summary>The block and the plane in which to search.</summary>

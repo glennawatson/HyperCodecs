@@ -109,7 +109,7 @@ internal static class H263CoefficientCodes
     /// <returns>The immutable write lookup.</returns>
     internal static uint[] CreateWriteCodes(ReadOnlySpan<byte> runs, ReadOnlySpan<byte> levels, int tableMagnitudes)
     {
-        const int RunAndEndCombinations = Last + JpegDctOrder.Coefficients;
+        const int RunAndEndCombinations = Last + JpegDiscreteCosineTransformOrder.Coefficients;
         var codes = new uint[RunAndEndCombinations * tableMagnitudes];
         var lengths = Lengths;
         var words = Codewords;

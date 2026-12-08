@@ -267,7 +267,7 @@ internal static class Jpeg2000EncodeQuantization
         {
             index = typeof(T) == typeof(short)
                 ? QuantizeShortVectors(source, MemoryMarshal.Cast<T, short>(target), inverseStep)
-                : QuantizeIntVectors(source, MemoryMarshal.Cast<T, int>(target), inverseStep);
+                : QuantizeIntegerVectors(source, MemoryMarshal.Cast<T, int>(target), inverseStep);
         }
 
         for (; index < source.Length; index++)
@@ -300,7 +300,7 @@ internal static class Jpeg2000EncodeQuantization
     /// <param name="target">The quantized coefficients.</param>
     /// <param name="inverseStep">The reciprocal quantization step.</param>
     /// <returns>The number of coefficients processed in complete vectors.</returns>
-    private static int QuantizeIntVectors(ReadOnlySpan<float> source, Span<int> target, float inverseStep)
+    private static int QuantizeIntegerVectors(ReadOnlySpan<float> source, Span<int> target, float inverseStep)
     {
         var scale = Vector128.Create(inverseStep);
         var index = 0;

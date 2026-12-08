@@ -194,9 +194,9 @@ internal static class Jpeg2000Wavelet
             var start = line * layout.LineStride;
             Interleave(plane[start..], scratch, layout.SampleStride, layout.Phase);
             Lift(scratch, layout.Phase);
-            for (var i = 0; i < scratch.Length; i++)
+            for (var index = 0; index < scratch.Length; index++)
             {
-                plane[start + (i * layout.SampleStride)] = scratch[i];
+                plane[start + (index * layout.SampleStride)] = scratch[index];
             }
         }
     }
@@ -213,10 +213,10 @@ internal static class Jpeg2000Wavelet
         const int Step = 2;
         var pairs = samples.Length / Step;
         var lowCount = (samples.Length + 1 - phase) / Step;
-        for (var i = 0; i < pairs; i++)
+        for (var index = 0; index < pairs; index++)
         {
-            samples[(i * Step) + phase] = packed[i * stride];
-            samples[(i * Step) + (phase ^ 1)] = packed[(lowCount + i) * stride];
+            samples[(index * Step) + phase] = packed[index * stride];
+            samples[(index * Step) + (phase ^ 1)] = packed[(lowCount + index) * stride];
         }
 
         if ((samples.Length & 1) != 0)
@@ -246,9 +246,9 @@ internal static class Jpeg2000Wavelet
             samples[last] -= (samples[last - 1] + T.One) >> 1;
         }
 
-        for (var i = Step - phase; i < last; i += Step)
+        for (var index = Step - phase; index < last; index += Step)
         {
-            samples[i] -= (samples[i - 1] + samples[i + 1] + bias) >> Step;
+            samples[index] -= (samples[index - 1] + samples[index + 1] + bias) >> Step;
         }
 
         if (phase != 0)
@@ -256,9 +256,9 @@ internal static class Jpeg2000Wavelet
             samples[0] += samples[1];
         }
 
-        for (var i = phase + 1; i < last; i += Step)
+        for (var sampleIndex = phase + 1; sampleIndex < last; sampleIndex += Step)
         {
-            samples[i] += (samples[i - 1] + samples[i + 1]) >> 1;
+            samples[sampleIndex] += (samples[sampleIndex - 1] + samples[sampleIndex + 1]) >> 1;
         }
 
         if (!endsOnLow)

@@ -63,7 +63,7 @@ public class Jpeg2000MetadataBenchmarks
         _adjacent = MakeFragmented(_raw, false);
         _scattered = MakeFragmented(_raw, true);
         _assembly = new byte[Jpeg2000Decoder.GetCodestreamScratchByteCount(_scattered, CancellationToken.None)];
-        _fragmentPixels = new byte[ImageDecoders.GetSize(_scattered, CancellationToken.None).RgbaByteCount];
+        _fragmentPixels = new byte[ImageDecoders.GetSize(_scattered, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Inspects the geometry and implicit channels of a raw codestream.</summary>
@@ -276,12 +276,12 @@ public class Jpeg2000MetadataBenchmarks
     {
         const uint D50 = 0x00443530;
         const uint Lightness = 100;
-        const uint A = 170;
-        const uint B = 200;
+        const uint GreenRedRange = 170;
+        const uint BlueYellowRange = 200;
         const byte Midpoint = 128;
         const byte YellowNeutral = 96;
         var layout = new Jpeg2000PackedLayout(new(1, 1), Jpeg2000Header.ColorComponents, Jpeg2000SamplePrecision.ByteBits);
-        var parameters = new Jpeg2000CieLabParameters(new(Lightness, 0), new(A, Midpoint), new(B, YellowNeutral), D50);
+        var parameters = new Jpeg2000CieLabParameters(new(Lightness, 0), new(GreenRedRange, Midpoint), new(BlueYellowRange, YellowNeutral), D50);
         var file = new Jpeg2000FileOptions(Jpeg2000ColorSpace.CieLab, default, default) { CieLabParameters = parameters };
         _labWriter.ResetWrittenCount();
         Jpeg2000Encoder.EncodePackedJpx([Midpoint, Midpoint, YellowNeutral], layout, Jpeg2000EncodingOptions.Default, file, _labWriter, CancellationToken.None);

@@ -37,7 +37,7 @@ public sealed class SvgStreamingTests
     {
         const int Width = 2;
         var size = new ImageSize(Width, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var encoded = Encode(utf16, compressed);
         SvgRenderer.Render(encoded, size, pixels, cancellationToken);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo("FF0000FFFF0000FF");
@@ -119,7 +119,7 @@ public sealed class SvgStreamingTests
         using var input = new TestMemory(Encode(utf16: false, compressed: false));
         const int Width = 2;
         var size = new ImageSize(Width, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(input.Memory, size, pixels, cancellationToken);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo("FF0000FFFF0000FF");
     }

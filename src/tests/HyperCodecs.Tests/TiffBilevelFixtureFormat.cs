@@ -10,8 +10,8 @@ namespace HyperCodecs.Tests;
 /// <param name="Tiled">Whether the segments are tiles.</param>
 /// <param name="PackBits">Whether the segments contain PackBits literals.</param>
 /// <param name="WhiteIsZero">Whether white is written as zero.</param>
-/// <param name="LsbFirst">Whether samples start in the low bit.</param>
+/// <param name="LeastSignificantBitFirst">Whether samples start in the low bit.</param>
 /// <param name="Segments">The number of strips or tiles.</param>
 /// <param name="Offsets">The location of the offset array.</param>
 /// <param name="Lengths">The location of the byte count array.</param>
-internal readonly record struct TiffBilevelFixtureFormat(int Width, int Height, bool Tiled, bool PackBits, bool WhiteIsZero, bool LsbFirst, int Segments, int Offsets, int Lengths);
+internal readonly record struct TiffBilevelFixtureFormat(int Width, int Height, bool Tiled, bool PackBits, bool WhiteIsZero, bool LeastSignificantBitFirst, int Segments, int Offsets, int Lengths);

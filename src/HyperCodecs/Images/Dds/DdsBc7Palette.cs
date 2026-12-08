@@ -5,8 +5,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.Arm;
-using System.Runtime.Intrinsics.X86;
 
 namespace HyperCodecs.Images.Dds;
 
@@ -23,7 +21,7 @@ internal static class DdsBc7Palette
     private const ushort Round = WeightOne >> 1;
 
     /// <summary>Gets whether weight lookup can use an in-register byte shuffle.</summary>
-    internal static bool CanShuffle => BitConverter.IsLittleEndian && (Ssse3.IsSupported || AdvSimd.Arm64.IsSupported);
+    internal static bool CanShuffle => Vector128.IsHardwareAccelerated;
 
     /// <summary>Gets the two-, three-, and four-bit interpolation weights in index order.</summary>
     private static ReadOnlySpan<byte> Weights =>
@@ -50,16 +48,16 @@ internal static class DdsBc7Palette
         var high = Vector128.WidenLower(Vector128.Create(second).AsByte());
         var origin = (low << WeightBits) + Vector128.Create(Round);
         var delta = high - low;
-        var rgba = (indices & AnchorMask) | ((indices & ~AnchorMask) << 1);
+        var redGreenBlueAlpha = (indices & AnchorMask) | ((indices & ~AnchorMask) << 1);
         ref var output = ref MemoryMarshal.GetReference(destination);
         for (var row = 0; row < DdsBlockDecoder.Edge; row++)
         {
-            var packed = (uint)rgba;
+            var packed = (uint)redGreenBlueAlpha;
             var selectors = Vector128.Create(packed, packed >> SelectorBits, packed >> (SelectorBits + SelectorBits), packed >> (WeightCount - SelectorBits));
             var lookup = ((selectors & Vector128.Create((uint)WeightCount - 1)) * Vector128.Create(Replicate)).AsByte();
             var amounts = Vector128.Shuffle(weights, lookup);
             Blend(origin, delta, Vector128.WidenLower(amounts), Vector128.WidenUpper(amounts)).StoreUnsafe(ref output, (nuint)(row * stride));
-            rgba >>= WeightCount;
+            redGreenBlueAlpha >>= WeightCount;
         }
     }
 
@@ -71,23 +69,23 @@ internal static class DdsBc7Palette
     {
         const int Bias = 4;
         var weights = Weights.Slice(palette.Length - Bias, palette.Length);
-        if (BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated)
+        if (Vector128.IsHardwareAccelerated)
         {
             BuildVector(palette, weights, first, second);
             return;
         }
 
-        for (var i = 0; i < weights.Length; i++)
+        for (var index = 0; index < weights.Length; index++)
         {
             // Two independently interpolated channels per word, leaving space for the weighted sum.
             const uint EvenBytes = 0x00FF00FF;
             const uint BiasPerChannel = 0x00200020;
             const int ByteBits = DdsBc7Endpoints.ChannelBits;
-            var weight = weights[i];
+            var weight = weights[index];
             var inverse = (uint)(WeightOne - weight);
             var even = (((first & EvenBytes) * inverse) + ((second & EvenBytes) * weight) + BiasPerChannel) >> WeightBits;
             var odd = ((((first >> ByteBits) & EvenBytes) * inverse) + (((second >> ByteBits) & EvenBytes) * weight) + BiasPerChannel) >> WeightBits;
-            palette[i] = (even & EvenBytes) | ((odd & EvenBytes) << ByteBits);
+            palette[index] = (even & EvenBytes) | ((odd & EvenBytes) << ByteBits);
         }
     }
 
@@ -105,11 +103,11 @@ internal static class DdsBc7Palette
         var high = Vector128.WidenLower(Vector128.Create(second).AsByte());
         var delta = high - low;
         var origin = (low << WeightBits) + Vector128.Create(Round);
-        for (var i = 0; i < weights.Length; i += Batch)
+        for (var index = 0; index < weights.Length; index += Batch)
         {
-            var pair0 = SubsetWeights(weights[i], weights[i + 1]);
-            var pair1 = SubsetWeights(weights[i + Third], weights[i + Fourth]);
-            Blend(origin, delta, pair0, pair1).AsUInt32().StoreUnsafe(ref MemoryMarshal.GetReference(palette), (nuint)i);
+            var pair0 = SubsetWeights(weights[index], weights[index + 1]);
+            var pair1 = SubsetWeights(weights[index + Third], weights[index + Fourth]);
+            Blend(origin, delta, pair0, pair1).AsUInt32().StoreUnsafe(ref MemoryMarshal.GetReference(palette), (nuint)index);
         }
     }
 

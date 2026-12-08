@@ -4,19 +4,19 @@
 
 namespace HyperCodecs.Images.Icc;
 
-/// <summary>Reads the ICC matrix columns and device-to-PCS curves.</summary>
+/// <summary>Reads the ICC matrix columns and device-to-profile connection space curves.</summary>
 internal static class IccMatrixTags
 {
-    /// <summary>The RGB device space.</summary>
-    private const uint Rgb = IccDeviceSpace.Rgb;
+    /// <summary>The red-green-blue device space.</summary>
+    private const uint RedGreenBlue = IccDeviceSpace.RedGreenBlue;
 
     /// <summary>The grayscale device space.</summary>
     private const uint Gray = IccDeviceSpace.Gray;
 
-    /// <summary>The XYZ PCS and tag type signature.</summary>
+    /// <summary>The XYZ profile connection space and tag type signature.</summary>
     private const uint Xyz = 0x58595A20;
 
-    /// <summary>The CIELAB PCS signature.</summary>
+    /// <summary>The CIELAB profile connection space signature.</summary>
     private const uint Lab = 0x4C616220;
 
     /// <summary>The scanner or input profile class.</summary>
@@ -52,10 +52,10 @@ internal static class IccMatrixTags
     /// <summary>The blue matrix column signature.</summary>
     private const uint BlueColumn = 0x6258595A;
 
-    /// <summary>The fixed D50 X value in the ICC PCS header.</summary>
+    /// <summary>The fixed D50 X value in the ICC profile connection space header.</summary>
     private const double D50X = 0xF6D6 / 65_536.0;
 
-    /// <summary>The fixed D50 Z value in the ICC PCS header.</summary>
+    /// <summary>The fixed D50 Z value in the ICC profile connection space header.</summary>
     private const double D50Z = 0xD32D / 65_536.0;
 
     /// <summary>Selects the matrix or grayscale model explicitly described by the profile's tags.</summary>
@@ -64,7 +64,7 @@ internal static class IccMatrixTags
     /// <param name="cancellationToken">Cancels tag reading.</param>
     /// <returns>The transform into D50 XYZ.</returns>
     /// <exception cref="NotSupportedException">The profile does not provide a supported device class or transform.</exception>
-    internal static IccMatrixTransform Read(IccProfile profile, scoped in IccPcsAdjustment adjustment, CancellationToken cancellationToken)
+    internal static IccMatrixTransform Read(IccProfile profile, scoped in IccProfileConnectionSpaceAdjustment adjustment, CancellationToken cancellationToken)
     {
         var header = profile.Header;
         if (header.DeviceClass is not (InputClass or DisplayClass or OutputClass or ColorSpaceClass))
@@ -74,20 +74,20 @@ internal static class IccMatrixTags
 
         return header.ColorSpace switch
         {
-            Rgb when header.ProfileConnectionSpace == Xyz => ReadRgb(profile, adjustment, cancellationToken),
+            RedGreenBlue when header.ProfileConnectionSpace == Xyz => ReadRedGreenBlue(profile, adjustment, cancellationToken),
             Gray when header.ProfileConnectionSpace is Xyz or Lab => ReadGray(profile, adjustment, cancellationToken),
             _ => throw new NotSupportedException("The ICC device and connection space combination is not supported."),
         };
     }
 
-    /// <summary>Reads the three RGB matrix columns and their tone reproduction curves.</summary>
-    /// <param name="profile">A profile with RGB device data and an XYZ PCS.</param>
+    /// <summary>Reads the three red-green-blue matrix columns and their tone reproduction curves.</summary>
+    /// <param name="profile">A profile with red-green-blue device data and an XYZ profile connection space.</param>
     /// <param name="adjustment">The optional XYZ mapping applied after conversion.</param>
     /// <param name="cancellationToken">Cancels the tag reads.</param>
-    /// <returns>The RGB matrix transform.</returns>
-    private static IccMatrixTransform ReadRgb(IccProfile profile, scoped in IccPcsAdjustment adjustment, CancellationToken cancellationToken) =>
+    /// <returns>The red-green-blue matrix transform.</returns>
+    private static IccMatrixTransform ReadRedGreenBlue(IccProfile profile, scoped in IccProfileConnectionSpaceAdjustment adjustment, CancellationToken cancellationToken) =>
         new(
-            IccTransformModel.Rgb,
+            IccTransformModel.RedGreenBlue,
             ReadColumn(profile, RedCurve, RedColumn, cancellationToken),
             ReadColumn(profile, GreenCurve, GreenColumn, cancellationToken),
             ReadColumn(profile, BlueCurve, BlueColumn, cancellationToken),
@@ -98,7 +98,7 @@ internal static class IccMatrixTags
     /// <param name="adjustment">The optional XYZ mapping applied after conversion.</param>
     /// <param name="cancellationToken">Cancels the tag read.</param>
     /// <returns>The grayscale transform.</returns>
-    private static IccMatrixTransform ReadGray(IccProfile profile, scoped in IccPcsAdjustment adjustment, CancellationToken cancellationToken)
+    private static IccMatrixTransform ReadGray(IccProfile profile, scoped in IccProfileConnectionSpaceAdjustment adjustment, CancellationToken cancellationToken)
     {
         var curve = IccCurveReader.Read(GetRequiredTag(profile, GrayCurve, cancellationToken), cancellationToken);
         var model = profile.Header.ProfileConnectionSpace == Xyz ? IccTransformModel.GrayXyz : IccTransformModel.GrayLab;

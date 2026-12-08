@@ -45,11 +45,11 @@ public class HyperCodecsTiffEncoderBenchmarks
     public void Setup()
     {
         _size = new(Edge, Edge);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         FillPixels(_pixels, _size);
         TiffEncoder.Encode(_pixels, _size, _destination, CancellationToken.None);
         _ = EncodeBigTiffZstandard();
-        _ = EncodeYCbCrZstandard();
+        _ = EncodeLumaChromaZstandard();
         _ = EncodeZstandard();
         _zstandard = _destination.WrittenSpan.ToArray();
         _decoded = new byte[_pixels.Length];
@@ -59,7 +59,7 @@ public class HyperCodecsTiffEncoderBenchmarks
     /// <summary>Encodes an uncompressed page into the reused writer.</summary>
     /// <returns>The number of encoded bytes.</returns>
     [Benchmark(Baseline = true)]
-    public int EncodeRgba8() => Encode(TiffEncodingCompression.Uncompressed);
+    public int EncodeRedGreenBlueAlpha8() => Encode(TiffEncodingCompression.Uncompressed);
 
     /// <summary>Encodes a PackBits page with independent rows.</summary>
     /// <returns>The number of encoded bytes.</returns>
@@ -99,10 +99,10 @@ public class HyperCodecsTiffEncoderBenchmarks
     /// <summary>Converts RGBA pixels to centered YCbCr and encodes independent Zstandard strips.</summary>
     /// <returns>The number of encoded bytes.</returns>
     [Benchmark]
-    public int EncodeYCbCrZstandard()
+    public int EncodeLumaChromaZstandard()
     {
         _destination.ResetWrittenCount();
-        TiffImages.EncodeYCbCr(_pixels, _size, _destination, TiffChromaSubsampling.HalfBoth, TiffEncodingCompression.Zstandard, CancellationToken.None);
+        TiffImages.EncodeLumaChroma(_pixels, _size, _destination, TiffChromaSubsampling.HalfBoth, TiffEncodingCompression.Zstandard, CancellationToken.None);
         return _destination.WrittenCount;
     }
 

@@ -10,7 +10,7 @@ namespace HyperCodecs.Images;
 /// <param name="Size">The active sensor dimensions. The samples must exclude masked borders.</param>
 /// <param name="BitsPerSample">The stored precision, from 8 through 16 bits.</param>
 /// <param name="UniqueCameraModel">The nonempty printable ASCII camera model, without a trailing null.</param>
-/// <param name="ColorMatrix1">An invertible 3 × 3 matrix, supplied as nine signed fractions in row order, that maps XYZ to camera RGB.</param>
+/// <param name="ColorMatrix1">An invertible 3 × 3 matrix, supplied as nine signed fractions in row order, that maps XYZ to camera red-green-blue.</param>
 /// <param name="CalibrationIlluminant">The illuminant for the supplied color matrix.</param>
 /// <param name="BlackLevel">The uniform camera black code across all planes.</param>
 /// <param name="WhiteLevel">The uniform saturation code across all planes, greater than the black code.</param>

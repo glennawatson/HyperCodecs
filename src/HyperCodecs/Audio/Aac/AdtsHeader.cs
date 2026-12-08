@@ -19,7 +19,7 @@ internal readonly record struct AdtsHeader(int ObjectType, int RateIndex, int Ch
     private const int ChecksumSize = 2;
 
     /// <summary>The first byte of every header.</summary>
-    private const int SyncByte = 0xFF;
+    private const int SynchronisationByte = 0xFF;
 
     /// <summary>The mask of the second byte that keeps the sync bits and the layer.</summary>
     private const int SecondMask = 0xF6;
@@ -82,7 +82,7 @@ internal readonly record struct AdtsHeader(int ObjectType, int RateIndex, int Ch
     internal static bool TryRead(ReadOnlySpan<byte> bytes, out AdtsHeader header)
     {
         header = default;
-        if (bytes.Length < BaseSize || bytes[0] != SyncByte || (bytes[1] & SecondMask) != SecondValue || (bytes[Seventh] & BlockMask) != 0)
+        if (bytes.Length < BaseSize || bytes[0] != SynchronisationByte || (bytes[1] & SecondMask) != SecondValue || (bytes[Seventh] & BlockMask) != 0)
         {
             return false;
         }

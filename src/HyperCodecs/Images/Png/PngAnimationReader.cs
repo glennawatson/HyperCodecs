@@ -7,7 +7,7 @@ using System.Buffers.Binary;
 namespace HyperCodecs.Images.Png;
 
 /// <summary>Traverses animation chunks in a PNG with validated framing (PNG Third Edition §§4.9.2 and 11.3.6).</summary>
-/// <param name="source">The PNG after structural and CRC checks.</param>
+/// <param name="source">The PNG after structural and cyclic redundancy check checks.</param>
 /// <param name="start">The first chunk after IHDR.</param>
 /// <param name="canvas">The dimensions from IHDR.</param>
 internal ref struct PngAnimationReader(ReadOnlySpan<byte> source, int start, ImageSize canvas)
@@ -55,43 +55,43 @@ internal ref struct PngAnimationReader(ReadOnlySpan<byte> source, int start, Ima
         while (true)
         {
             var chunk = PngChunk.ReadValidated(_source, ref _position, cancellationToken);
-            switch (chunk.Type)
+            var type = chunk.Type;
+            if (type == AnimationControl)
             {
-                case AnimationControl:
-                {
-                    ReadAnimationControl(chunk.Data(_source));
-                    break;
-                }
-
-                case PngChunk.ImageData:
-                {
-                    _seenDefault = true;
-                    break;
-                }
-
-                case FrameControl:
-                {
-                    frame = ReadFrame(chunk.Data(_source), cancellationToken);
-                    _frames++;
-                    return true;
-                }
-
-                case FrameData:
-                {
-                    throw new InvalidDataException("APNG frame data appears before its frame control.");
-                }
-
-                case PngChunk.End:
-                {
-                    if (_frames != _declared)
-                    {
-                        throw new InvalidDataException("The APNG frame count does not match acTL.");
-                    }
-
-                    frame = default;
-                    return false;
-                }
+                ReadAnimationControl(chunk.Data(_source));
+                continue;
             }
+
+            if (type == PngChunk.ImageData)
+            {
+                _seenDefault = true;
+                continue;
+            }
+
+            if (type == FrameControl)
+            {
+                frame = ReadFrame(chunk.Data(_source), cancellationToken);
+                _frames++;
+                return true;
+            }
+
+            if (type == FrameData)
+            {
+                throw new InvalidDataException("APNG frame data appears before its frame control.");
+            }
+
+            if (type != PngChunk.End)
+            {
+                continue;
+            }
+
+            if (_frames != _declared)
+            {
+                throw new InvalidDataException("The APNG frame count does not match acTL.");
+            }
+
+            frame = default;
+            return false;
         }
     }
 

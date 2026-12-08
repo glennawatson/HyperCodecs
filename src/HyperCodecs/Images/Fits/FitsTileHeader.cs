@@ -14,7 +14,7 @@ internal static class FitsTileHeader
     /// <summary>Locates a compressed plane, or returns null for an unsupported compression algorithm.</summary>
     /// <param name="source">The complete FITS file.</param>
     /// <param name="table">The validated binary table.</param>
-    /// <param name="selection">The requested HDU and plane.</param>
+    /// <param name="selection">The requested header data unit and plane.</param>
     /// <param name="token">Cancels header scanning.</param>
     /// <returns>The selected plane and its tile layout.</returns>
     /// <exception cref="InvalidDataException">The physical heap offset does not fit the table.</exception>
@@ -28,10 +28,10 @@ internal static class FitsTileHeader
         }
 
         var storageLength = (metadata.Rank + metadata.Fields) * sizeof(ushort);
-        const int StackInts = 128;
+        const int StackIntegers = 128;
         int[]? rented = null;
-        Span<int> storage = storageLength <= StackInts
-            ? stackalloc int[StackInts]
+        Span<int> storage = storageLength <= StackIntegers
+            ? stackalloc int[StackIntegers]
             : (rented = ArrayPool<int>.Shared.Rent(storageLength));
         try
         {
@@ -41,7 +41,7 @@ internal static class FitsTileHeader
             var tiles = fields.Slice(metadata.Rank, metadata.Rank);
             var pairs = fields[(metadata.Rank + metadata.Rank)..];
             ReadIndexed(header, axes, tiles, pairs, token);
-            var info = GetInfo(axes, metadata, selection);
+            var information = GetInformation(axes, metadata, selection);
             var grid = FitsTileGrid.Select(axes, tiles, selection.PlaneIndex, table.Rows);
             if (metadata.Compression == FitsTileCompression.HCompress && grid.Slices != 1)
             {
@@ -52,11 +52,11 @@ internal static class FitsTileHeader
             var quantization = metadata.Quantization.Resolve(columns, metadata.Type);
             var fixedBytes = table.RowBytes * table.Rows;
             var heap = HeapOffset(metadata.HeapOffset, fixedBytes, table.SupplementalBytes);
-            var length = BoundedLength((long)info.Size.Width * info.Size.Height, FitsSampleStorage.Width(info.SampleType));
+            var length = BoundedLength((long)information.Size.Width * information.Size.Height, FitsSampleStorage.Width(information.SampleType));
             var storedType = quantization.Enabled ? FitsSampleType.Int32 : metadata.Type;
             var riceBlockSize = metadata.Compression == FitsTileCompression.Rice ? FitsRiceHeader.Read(header, storedType, token) : 0;
             FitsTileLayout tiled = new(table, table.DataOffset + heap, table.SupplementalBytes - (heap - fixedBytes), metadata.Compression, riceBlockSize, columns, grid, quantization);
-            return new(info, 0, length, tiled);
+            return new(information, 0, length, tiled);
         }
         finally
         {
@@ -74,6 +74,34 @@ internal static class FitsTileHeader
     /// <exception cref="InvalidDataException">The extent exceeds the addressable range.</exception>
     internal static int BoundedLength(long length, int width) =>
         length <= int.MaxValue / width ? (int)length * width : throw new InvalidDataException("A FITS image extent exceeds the supported span size.");
+
+    /// <summary>Maps image BITPIX to the equivalent uncompressed table element type.</summary>
+    /// <param name="type">The image BITPIX.</param>
+    /// <returns>The table type character.</returns>
+    internal static byte RawElement(FitsSampleType type)
+    {
+        if (type == FitsSampleType.UnsignedByte)
+        {
+            return (byte)'B';
+        }
+
+        if (type == FitsSampleType.Int16)
+        {
+            return (byte)'I';
+        }
+
+        if (type == FitsSampleType.Int32)
+        {
+            return (byte)'J';
+        }
+
+        if (type == FitsSampleType.Int64)
+        {
+            return (byte)'K';
+        }
+
+        return type == FitsSampleType.Single ? (byte)'E' : (byte)'D';
+    }
 
     /// <summary>Finds the physical heap start after the fixed rows.</summary>
     /// <param name="requested">The declared THEAP offset, or -1 when absent.</param>
@@ -148,8 +176,8 @@ internal static class FitsTileHeader
     private static Metadata ReadValue(in Metadata metadata, ReadOnlySpan<byte> name, ReadOnlySpan<byte> card) =>
         name switch
         {
-            _ when name.SequenceEqual("ZNAXIS  "u8) => metadata with { Rank = ReadIndex(card, FitsFraming.MaxTileAxes) },
-            _ when name.SequenceEqual("TFIELDS "u8) => metadata with { Fields = ReadIndex(card, FitsFraming.MaxAxes) },
+            _ when name.SequenceEqual("ZNAXIS  "u8) => metadata with { Rank = ReadIndex(card, FitsFraming.MaximumTileAxes) },
+            _ when name.SequenceEqual("TFIELDS "u8) => metadata with { Fields = ReadIndex(card, FitsFraming.MaximumAxes) },
             _ when name.SequenceEqual("ZBITPIX "u8) => metadata with { Type = FitsSampleStorage.Parse(FitsHeaderCards.Integer(card)) },
             _ when name.SequenceEqual("THEAP   "u8) => metadata with { HeapOffset = ReadIndex(card, int.MaxValue) },
             _ when name.SequenceEqual("ZCMPTYPE"u8) => metadata with { Compression = ParseCompression(FitsHeaderCards.Quoted(card)) },
@@ -243,16 +271,16 @@ internal static class FitsTileHeader
     {
         var result = default(FitsTileColumns);
         var offset = 0;
-        for (var i = 0; i < pairs.Length; i += sizeof(ushort))
+        for (var index = 0; index < pairs.Length; index += sizeof(ushort))
         {
-            var card = pairs[i + 1] - 1;
+            var card = pairs[index + 1] - 1;
             if (card < 0)
             {
                 throw new InvalidDataException("FITS binary table is missing a TFORM card.");
             }
 
             var column = FitsTileColumn.Parse(FitsHeaderCards.Quoted(header.Slice(card, FitsFraming.CardBytes)), ref offset, rowBytes);
-            var name = pairs[i] - 1;
+            var name = pairs[index] - 1;
             if (name >= 0)
             {
                 result = SetColumn(result, column, FitsHeaderCards.Quoted(header.Slice(name, FitsFraming.CardBytes)), metadata);
@@ -310,26 +338,13 @@ internal static class FitsTileHeader
             ? column
             : throw new InvalidDataException("A FITS quantization column is repeated or has the wrong TFORM type.");
 
-    /// <summary>Maps image BITPIX to the equivalent uncompressed table element type.</summary>
-    /// <param name="type">The image BITPIX.</param>
-    /// <returns>The table type character.</returns>
-    private static byte RawElement(FitsSampleType type) => type switch
-    {
-        FitsSampleType.UnsignedByte => (byte)'B',
-        FitsSampleType.Int16 => (byte)'I',
-        FitsSampleType.Int32 => (byte)'J',
-        FitsSampleType.Int64 => (byte)'K',
-        FitsSampleType.Single => (byte)'E',
-        _ => (byte)'D',
-    };
-
     /// <summary>Returns the logical image geometry after checking plane and sample bounds.</summary>
     /// <param name="axes">The complete logical image dimensions.</param>
     /// <param name="metadata">The logical sample metadata.</param>
     /// <param name="selection">The requested image plane.</param>
     /// <returns>The logical image metadata.</returns>
     /// <exception cref="InvalidDataException">A required dimension or BLANK is invalid.</exception>
-    private static FitsImageInfo GetInfo(ReadOnlySpan<int> axes, in Metadata metadata, FitsImageSelection selection)
+    private static FitsImageInformation GetInformation(ReadOnlySpan<int> axes, in Metadata metadata, FitsImageSelection selection)
     {
         const int PlaneAxes = 2;
         if (axes.Contains(0) || (metadata.Scaling.Blank is { } blank && !FitsSampleStorage.AllowsBlank(metadata.Type, blank)))
@@ -345,7 +360,7 @@ internal static class FitsTileHeader
 
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(selection.PlaneIndex, planes, nameof(selection));
         var size = new ImageSize(axes[0], axes.Length < PlaneAxes ? 1 : axes[1]);
-        return new(size, metadata.Type, metadata.Scaling, selection.HduIndex, planes);
+        return new(size, metadata.Type, metadata.Scaling, selection.HeaderDataUnitIndex, planes);
     }
 
     /// <summary>Looks for an indexed FITS card, returning its zero-based slot.</summary>

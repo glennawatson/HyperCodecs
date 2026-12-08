@@ -34,7 +34,7 @@ internal static class JpegXlEncodeHeaders
         WriteMetadata(ref bits);
         bits.Align();
         WriteFrame(ref bits, size);
-        WriteToc(ref bits, (uint)groupBytes);
+        WriteTableOfContents(ref bits, (uint)groupBytes);
     }
 
     /// <summary>Writes the explicit-dimension SizeHeader from ISO/IEC 18181-1:2024 clause D.2.</summary>
@@ -116,7 +116,7 @@ internal static class JpegXlEncodeHeaders
     /// <summary>Writes the single unpermuted TOC entry under clause F.3.3.</summary>
     /// <param name="bits">The codestream header writer.</param>
     /// <param name="groupBytes">The exact padded group size.</param>
-    private static void WriteToc(ref JpegXlBitWriter bits, uint groupBytes)
+    private static void WriteTableOfContents(ref JpegXlBitWriter bits, uint groupBytes)
     {
         bits.Write(0, 1); // Group order is unchanged.
         bits.Align();

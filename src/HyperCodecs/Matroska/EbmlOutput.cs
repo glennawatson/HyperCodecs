@@ -13,7 +13,7 @@ namespace HyperCodecs.Matroska;
 internal static class EbmlOutput
 {
     /// <summary>The largest known Element Data Size, excluding the eight-byte unknown-size sentinel.</summary>
-    internal const ulong MaxElementSize = 0x00FF_FFFF_FFFF_FFFEUL;
+    internal const ulong MaximumElementSize = 0x00FF_FFFF_FFFF_FFFEUL;
 
     /// <summary>The number of data bits contributed by each byte of a VINT.</summary>
     private const int VintBitsPerByte = 7;
@@ -25,60 +25,60 @@ internal static class EbmlOutput
     private const int CopyChunkBytes = 64 * 1_024;
 
     /// <summary>Gets the number of bytes written for a complete element.</summary>
-    /// <param name="id">The wire-form EBML identifier.</param>
+    /// <param name="identifier">The wire-form EBML identifier.</param>
     /// <param name="size">The body length, within the known size range.</param>
     /// <returns>The total element length in bytes.</returns>
-    internal static ulong ElementLength(uint id, ulong size) => (ulong)HeaderLength(id, size) + size;
+    internal static ulong ElementLength(uint identifier, ulong size) => (ulong)HeaderLength(identifier, size) + size;
 
     /// <summary>Gets the number of bytes occupied by an unsigned integer element.</summary>
-    /// <param name="id">The wire-form EBML identifier.</param>
+    /// <param name="identifier">The wire-form EBML identifier.</param>
     /// <param name="value">The unsigned value.</param>
     /// <returns>The total element length in bytes.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ulong UnsignedLength(uint id, ulong value) => ElementLength(id, (ulong)IntegerWidth(value));
+    internal static ulong UnsignedLength(uint identifier, ulong value) => ElementLength(identifier, (ulong)IntegerWidth(value));
 
     /// <summary>Gets the number of bytes written for the identifier and size.</summary>
-    /// <param name="id">The wire-form EBML identifier.</param>
+    /// <param name="identifier">The wire-form EBML identifier.</param>
     /// <param name="size">The body length, within the known size range.</param>
     /// <returns>The header length in bytes.</returns>
-    internal static int HeaderLength(uint id, ulong size) => IntegerWidth(id) + SizeWidth(size);
+    internal static int HeaderLength(uint identifier, ulong size) => IntegerWidth(identifier) + SizeWidth(size);
 
     /// <summary>Appends an element header without writing its body.</summary>
     /// <param name="destination">The destination for the serialized header.</param>
-    /// <param name="id">The wire-form EBML identifier.</param>
+    /// <param name="identifier">The wire-form EBML identifier.</param>
     /// <param name="size">The length of the body that follows.</param>
-    internal static void WriteHeader(IBufferWriter<byte> destination, uint id, ulong size)
+    internal static void WriteHeader(IBufferWriter<byte> destination, uint identifier, ulong size)
     {
-        var length = HeaderLength(id, size);
-        WriteHeader(destination.GetSpan(length), id, size);
+        var length = HeaderLength(identifier, size);
+        WriteHeader(destination.GetSpan(length), identifier, size);
         destination.Advance(length);
     }
 
     /// <summary>Writes an element header in caller-provided space.</summary>
     /// <param name="output">The destination with room for the header.</param>
-    /// <param name="id">The wire-form EBML identifier.</param>
+    /// <param name="identifier">The wire-form EBML identifier.</param>
     /// <param name="size">The length of the body that follows.</param>
-    internal static void WriteHeader(Span<byte> output, uint id, ulong size)
+    internal static void WriteHeader(Span<byte> output, uint identifier, ulong size)
     {
-        var idWidth = IntegerWidth(id);
+        var identifierWidth = IntegerWidth(identifier);
         var sizeWidth = SizeWidth(size);
-        WriteInteger(output[..idWidth], id);
-        WriteInteger(output.Slice(idWidth, sizeWidth), (1UL << (sizeWidth * VintBitsPerByte)) | size);
+        WriteInteger(output[..identifierWidth], identifier);
+        WriteInteger(output.Slice(identifierWidth, sizeWidth), (1UL << (sizeWidth * VintBitsPerByte)) | size);
     }
 
     /// <summary>Appends one unsigned integer element in big-endian order.</summary>
     /// <param name="destination">The destination for the complete element.</param>
-    /// <param name="id">The wire-form EBML identifier.</param>
+    /// <param name="identifier">The wire-form EBML identifier.</param>
     /// <param name="value">The unsigned value.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void WriteUnsigned(IBufferWriter<byte> destination, uint id, ulong value) => WriteFixed(destination, id, value, IntegerWidth(value));
+    internal static void WriteUnsigned(IBufferWriter<byte> destination, uint identifier, ulong value) => WriteFixed(destination, identifier, value, IntegerWidth(value));
 
     /// <summary>Appends one IEEE 754 binary64 element in big-endian order.</summary>
     /// <param name="destination">The destination for the complete element.</param>
-    /// <param name="id">The wire-form EBML identifier.</param>
+    /// <param name="identifier">The wire-form EBML identifier.</param>
     /// <param name="value">The finite floating-point value.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void WriteFloat(IBufferWriter<byte> destination, uint id, double value) => WriteFixed(destination, id, BitConverter.DoubleToUInt64Bits(value), sizeof(double));
+    internal static void WriteFloat(IBufferWriter<byte> destination, uint identifier, double value) => WriteFixed(destination, identifier, BitConverter.DoubleToUInt64Bits(value), sizeof(double));
 
     /// <summary>Appends raw element data in bounded chunks.</summary>
     /// <param name="destination">The destination for the unmodified data.</param>
@@ -100,15 +100,15 @@ internal static class EbmlOutput
 
     /// <summary>Writes a numeric element whose integer bits and width are known.</summary>
     /// <param name="destination">The destination for the complete element.</param>
-    /// <param name="id">The wire-form EBML identifier.</param>
+    /// <param name="identifier">The wire-form EBML identifier.</param>
     /// <param name="bits">The payload bits.</param>
     /// <param name="width">The byte width of the payload.</param>
-    private static void WriteFixed(IBufferWriter<byte> destination, uint id, ulong bits, int width)
+    private static void WriteFixed(IBufferWriter<byte> destination, uint identifier, ulong bits, int width)
     {
-        var headerLength = HeaderLength(id, (ulong)width);
+        var headerLength = HeaderLength(identifier, (ulong)width);
         var length = headerLength + width;
         var output = destination.GetSpan(length);
-        WriteHeader(output, id, (ulong)width);
+        WriteHeader(output, identifier, (ulong)width);
         WriteInteger(output.Slice(headerLength, width), bits);
         destination.Advance(length);
     }

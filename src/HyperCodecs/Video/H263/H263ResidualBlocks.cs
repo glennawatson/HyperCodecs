@@ -17,7 +17,7 @@ internal static class H263ResidualBlocks
     internal const int LumaBlocks = 4;
 
     /// <summary>The reusable storage for the coefficients and final positions of one deferred inter macroblock.</summary>
-    internal const int DeferredStorage = TotalBlocks * (JpegDctOrder.Coefficients + 1);
+    internal const int DeferredStorage = TotalBlocks * (JpegDiscreteCosineTransformOrder.Coefficients + 1);
 
     /// <summary>Reconstructs intra blocks or adds coded residuals to an existing prediction.</summary>
     /// <param name="bits">The coded coefficients for this macroblock.</param>
@@ -25,21 +25,18 @@ internal static class H263ResidualBlocks
     /// <param name="position">The current macroblock position.</param>
     /// <param name="macroblock">The prediction mode and coded block flags.</param>
     /// <param name="quantizer">The macroblock quantizer.</param>
-    /// <param name="modifiedQuantization">Whether the picture uses Annex T.</param>
-    /// <param name="alternativeInterCodes">Whether inter coefficients can use the Annex S tables.</param>
+    /// <param name="options">The picture's quantization, inter table and escape modes.</param>
     internal static void Read(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         VideoFrame frame,
         H263MacroblockPosition position,
         H263Macroblock macroblock,
         int quantizer,
-        bool modifiedQuantization,
-        bool alternativeInterCodes)
+        in H263ExtendedOptions options)
     {
-        Span<int> coefficients = stackalloc int[JpegDctOrder.Coefficients];
+        Span<int> coefficients = stackalloc int[JpegDiscreteCosineTransformOrder.Coefficients];
         var intra = macroblock.IsIntra;
-        var usesAlternativeInter = !intra && alternativeInterCodes;
-        var chromaQuantizer = modifiedQuantization ? H263ModifiedQuantization.GetChromaQuantizer(quantizer) : quantizer;
+        var chromaQuantizer = options.UsesModifiedQuantization ? H263ModifiedQuantization.GetChromaQuantizer(quantizer) : quantizer;
         for (var index = 0; index < TotalBlocks; index++)
         {
             var coded = (macroblock.BlockMask & (1 << (TotalBlocks - 1 - index))) != 0;
@@ -55,7 +52,7 @@ internal static class H263ResidualBlocks
             }
 
             var componentQuantizer = index < LumaBlocks ? quantizer : chromaQuantizer;
-            var last = coded ? ReadCoefficients(ref bits, coefficients, componentQuantizer, intra, modifiedQuantization, usesAlternativeInter) : 0;
+            var last = coded ? ReadCoefficients(ref bits, coefficients, componentQuantizer, intra, options) : 0;
             Render(frame, position, index, coefficients, intra, last);
         }
     }
@@ -66,7 +63,7 @@ internal static class H263ResidualBlocks
     /// <param name="blockMask">The flags for the coded blocks.</param>
     /// <param name="quantizer">The macroblock's luma quantizer.</param>
     /// <param name="options">The coding and chroma quantizer modes.</param>
-    internal static void ReadDeferredInter(scoped ref MsbBitReader bits, scoped Span<int> storage, int blockMask, int quantizer, in H263ExtendedOptions options)
+    internal static void ReadDeferredInter(scoped ref MostSignificantBitReader bits, scoped Span<int> storage, int blockMask, int quantizer, in H263ExtendedOptions options)
     {
         var chromaQuantizer = options.UsesModifiedQuantization ? H263ModifiedQuantization.GetChromaQuantizer(quantizer) : quantizer;
         for (var index = 0; index < TotalBlocks; index++)
@@ -76,10 +73,10 @@ internal static class H263ResidualBlocks
                 continue;
             }
 
-            var coefficients = storage.Slice(TotalBlocks + (index * JpegDctOrder.Coefficients), JpegDctOrder.Coefficients);
+            var coefficients = storage.Slice(TotalBlocks + (index * JpegDiscreteCosineTransformOrder.Coefficients), JpegDiscreteCosineTransformOrder.Coefficients);
             coefficients.Clear();
             var componentQuantizer = index < LumaBlocks ? quantizer : chromaQuantizer;
-            storage[index] = ReadCoefficients(ref bits, coefficients, componentQuantizer, false, options.UsesModifiedQuantization, options.UsesAlternativeInterCodes);
+            storage[index] = ReadCoefficients(ref bits, coefficients, componentQuantizer, false, options);
         }
     }
 
@@ -97,7 +94,7 @@ internal static class H263ResidualBlocks
                 continue;
             }
 
-            var coefficients = storage.Slice(TotalBlocks + (index * JpegDctOrder.Coefficients), JpegDctOrder.Coefficients);
+            var coefficients = storage.Slice(TotalBlocks + (index * JpegDiscreteCosineTransformOrder.Coefficients), JpegDiscreteCosineTransformOrder.Coefficients);
             Render(frame, position, index, coefficients, false, storage[index]);
         }
     }
@@ -107,13 +104,20 @@ internal static class H263ResidualBlocks
     /// <param name="coefficients">The block receiving decoded coefficients.</param>
     /// <param name="quantizer">The component quantizer.</param>
     /// <param name="intra">Whether the block has a separately coded constant coefficient.</param>
-    /// <param name="modifiedQuantization">Whether Annex T level constraints apply.</param>
-    /// <param name="usesAlternativeInter">Whether inter runs can use the Annex S table.</param>
+    /// <param name="options">The picture's quantization, inter table and escape modes.</param>
     /// <returns>The last nonzero position in zigzag order.</returns>
-    private static int ReadCoefficients(scoped ref MsbBitReader bits, scoped Span<int> coefficients, int quantizer, bool intra, bool modifiedQuantization, bool usesAlternativeInter) =>
-        usesAlternativeInter
-            ? H263Coefficients.ReadAlternativeInter(ref bits, coefficients, quantizer, modifiedQuantization)
-            : H263Coefficients.Read(ref bits, coefficients, quantizer, intra ? 1 : 0, modifiedQuantization);
+    private static int ReadCoefficients(scoped ref MostSignificantBitReader bits, scoped Span<int> coefficients, int quantizer, bool intra, in H263ExtendedOptions options)
+    {
+        var first = intra ? 1 : 0;
+        if (options.SorensonVersion == H263SorensonVersion.Version1)
+        {
+            return H263Coefficients.ReadSorenson(ref bits, coefficients, quantizer, first);
+        }
+
+        return !intra && options.UsesAlternativeInterCodes
+            ? H263Coefficients.ReadAlternativeInter(ref bits, coefficients, quantizer, options.UsesModifiedQuantization)
+            : H263Coefficients.Read(ref bits, coefficients, quantizer, first, options.UsesModifiedQuantization);
+    }
 
     /// <summary>Writes one inverse transform block into its destination plane.</summary>
     /// <param name="frame">The picture being reconstructed.</param>
@@ -128,15 +132,15 @@ internal static class H263ResidualBlocks
         var block = plane.AsSpan(offset);
         if (intra)
         {
-            VideoDctBlock.WriteIntra(coefficients, block, stride);
+            VideoDiscreteCosineTransformBlock.WriteIntra(coefficients, block, stride);
         }
         else if (last == 0)
         {
-            JpegInverseDct.AddConstant(coefficients[0], block, stride);
+            JpegInverseDiscreteCosineTransform.AddConstant(coefficients[0], block, stride);
         }
         else
         {
-            VideoDctBlock.AddResidual(coefficients, block, stride);
+            VideoDiscreteCosineTransformBlock.AddResidual(coefficients, block, stride);
         }
     }
 }

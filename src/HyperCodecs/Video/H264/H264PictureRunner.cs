@@ -24,7 +24,7 @@ internal static class H264PictureRunner
             }
 
             H264Deblocking.Finish(job.Picture);
-            CopyFrame(job.Picture, job.Sps!, job.Frame);
+            CopyFrame(job.Picture, RequiredState.Value(job.SequenceParameterSet), job.Frame);
         }
         catch (Exception exception)
         {
@@ -44,24 +44,24 @@ internal static class H264PictureRunner
     private static void DecodeSlice(H264Picture picture, H264SliceJob slice, H264SliceWork work)
     {
         var header = slice.Header;
-        var pictureParameterSet = slice.Sets.Pps;
-        var startingQuantizer = pictureParameterSet.PicInitQp + header.Tail.QpDelta;
-        var rbsp = slice.Rbsp.AsSpan(0, slice.Length);
-        if (header.IsP || header.IsB)
+        var pictureParameterSet = slice.Sets.PictureParameterSet;
+        var startingQuantizer = pictureParameterSet.PictureInitialisationQuantiser + header.Tail.QuantiserDelta;
+        var rawByteSequencePayload = slice.RawByteSequencePayload.AsSpan(0, slice.Length);
+        if (header.IsPredicted || header.IsBidirectional)
         {
             DecodeInterSlice(picture, slice, work);
         }
-        else if (pictureParameterSet.Cabac)
+        else if (pictureParameterSet.ContextAdaptiveBinaryArithmeticCoding)
         {
-            var decoder = work.CabacIntra;
+            var decoder = work.ContextAdaptiveBinaryArithmeticCodingIntra;
             decoder.Bind(picture, pictureParameterSet, slice.Scale, slice.Number, startingQuantizer, work);
-            decoder.Decode(rbsp, slice.DataBit, header.FirstMb);
+            decoder.Decode(rawByteSequencePayload, slice.DataBit, header.FirstMacroblock);
         }
         else
         {
-            var decoder = work.CavlcIntra;
-            decoder.Bind(picture, pictureParameterSet, slice.Scale, slice.Number, startingQuantizer, work.Mb);
-            decoder.Decode(rbsp, slice.DataBit, header.FirstMb);
+            var decoder = work.ContextAdaptiveVariableLengthCodingIntra;
+            decoder.Bind(picture, pictureParameterSet, slice.Scale, slice.Number, startingQuantizer, work.Macroblock);
+            decoder.Decode(rawByteSequencePayload, slice.DataBit, header.FirstMacroblock);
         }
     }
 
@@ -73,24 +73,24 @@ internal static class H264PictureRunner
     {
         var header = slice.Header;
         var sets = slice.Sets;
-        var rbsp = slice.Rbsp.AsSpan(0, slice.Length);
-        if (header.IsB)
+        var rawByteSequencePayload = slice.RawByteSequencePayload.AsSpan(0, slice.Length);
+        if (header.IsBidirectional)
         {
             DecodeBSlice(picture, slice, new(slice.List0, slice.List1), work);
             return;
         }
 
-        if (sets.Pps.Cabac)
+        if (sets.PictureParameterSet.ContextAdaptiveBinaryArithmeticCoding)
         {
-            var decoder = work.CabacP;
-            decoder.Bind(picture, sets.Pps, slice.Scale, slice.Number, header, slice.List0);
-            decoder.Decode(rbsp, slice.DataBit, header.FirstMb);
+            var decoder = work.ContextAdaptiveBinaryArithmeticCodingP;
+            decoder.Bind(picture, sets.PictureParameterSet, slice.Scale, slice.Number, header, slice.List0);
+            decoder.Decode(rawByteSequencePayload, slice.DataBit, header.FirstMacroblock);
             return;
         }
 
-        var cavlc = work.CavlcP;
-        cavlc.Bind(picture, sets.Pps, slice.Scale, slice.Number, header, slice.List0);
-        cavlc.Decode(rbsp, slice.DataBit, header.FirstMb);
+        var contextAdaptiveVariableLengthCoding = work.ContextAdaptiveVariableLengthCodingP;
+        contextAdaptiveVariableLengthCoding.Bind(picture, sets.PictureParameterSet, slice.Scale, slice.Number, header, slice.List0);
+        contextAdaptiveVariableLengthCoding.Decode(rawByteSequencePayload, slice.DataBit, header.FirstMacroblock);
     }
 
     /// <summary>Decodes a B slice into its picture.</summary>
@@ -98,28 +98,28 @@ internal static class H264PictureRunner
     /// <param name="slice">The slice.</param>
     /// <param name="lists">The two reference lists.</param>
     /// <param name="work">The working memory of the thread.</param>
-    private static void DecodeBSlice(H264Picture picture, H264SliceJob slice, H264RefLists lists, H264SliceWork work)
+    private static void DecodeBSlice(H264Picture picture, H264SliceJob slice, H264ReferenceLists lists, H264SliceWork work)
     {
         var header = slice.Header;
-        var rbsp = slice.Rbsp.AsSpan(0, slice.Length);
-        if (slice.Sets.Pps.Cabac)
+        var rawByteSequencePayload = slice.RawByteSequencePayload.AsSpan(0, slice.Length);
+        if (slice.Sets.PictureParameterSet.ContextAdaptiveBinaryArithmeticCoding)
         {
-            var decoder = work.CabacB;
+            var decoder = work.ContextAdaptiveBinaryArithmeticCodingB;
             decoder.Bind(picture, slice.Sets, slice.Scale, slice.Number, header, lists);
-            decoder.Decode(rbsp, slice.DataBit, header.FirstMb);
+            decoder.Decode(rawByteSequencePayload, slice.DataBit, header.FirstMacroblock);
             return;
         }
 
-        var cavlc = work.CavlcB;
-        cavlc.Bind(picture, slice.Sets, slice.Scale, slice.Number, header, lists);
-        cavlc.Decode(rbsp, slice.DataBit, header.FirstMb);
+        var contextAdaptiveVariableLengthCoding = work.ContextAdaptiveVariableLengthCodingB;
+        contextAdaptiveVariableLengthCoding.Bind(picture, slice.Sets, slice.Scale, slice.Number, header, lists);
+        contextAdaptiveVariableLengthCoding.Decode(rawByteSequencePayload, slice.DataBit, header.FirstMacroblock);
     }
 
     /// <summary>Copies the visible part of a decoded picture into a frame.</summary>
     /// <param name="picture">The picture.</param>
     /// <param name="sequenceParameterSet">The sequence parameter set, which gives the cropping.</param>
     /// <param name="frame">The frame, of the size of the visible part.</param>
-    private static void CopyFrame(H264Picture picture, H264Sps sequenceParameterSet, VideoFrame frame)
+    private static void CopyFrame(H264Picture picture, H264SequenceParameterSet sequenceParameterSet, VideoFrame frame)
     {
         var left = CropUnit * sequenceParameterSet.Crop.Left;
         var top = CropUnit * sequenceParameterSet.Crop.Top;
@@ -131,8 +131,8 @@ internal static class H264PictureRunner
         for (var row = 0; row < frame.ChromaHeight; row++)
         {
             var source = (((top >> 1) + row) * picture.ChromaStride) + (left >> 1);
-            Array.Copy(picture.Cb, source, frame.U, row * frame.ChromaWidth, frame.ChromaWidth);
-            Array.Copy(picture.Cr, source, frame.V, row * frame.ChromaWidth, frame.ChromaWidth);
+            Array.Copy(picture.Blue, source, frame.U, row * frame.ChromaWidth, frame.ChromaWidth);
+            Array.Copy(picture.Red, source, frame.V, row * frame.ChromaWidth, frame.ChromaWidth);
         }
     }
 }

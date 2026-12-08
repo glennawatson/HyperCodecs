@@ -105,12 +105,12 @@ public sealed class WmfImageTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task RenderRgba32_InsetRectangle_MatchesExpectedPixels(bool placeable, CancellationToken cancellationToken)
+    public async Task RenderRedGreenBlueAlpha32_InsetRectangle_MatchesExpectedPixels(bool placeable, CancellationToken cancellationToken)
     {
         var file = placeable ? Placeable : Standard;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
-        WmfImage.RenderRgba32(file, Width, Height, pixels, cancellationToken);
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
+        WmfImage.RenderRedGreenBlueAlpha32(file, Width, Height, pixels, cancellationToken);
 
         var expected = new byte[pixels.Length];
         for (var y = 1; y < Height - 1; y++)
@@ -133,8 +133,8 @@ public sealed class WmfImageTests
     public async Task ReadSize_NoWindow_UsesDrawingBounds(CancellationToken cancellationToken)
     {
         var size = WmfImage.ReadSize(PixelOnly, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
-        WmfImage.RenderRgba32(PixelOnly, size.Width, size.Height, pixels, cancellationToken);
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
+        WmfImage.RenderRedGreenBlueAlpha32(PixelOnly, size.Width, size.Height, pixels, cancellationToken);
 
         await Assert.That(size).IsEqualTo(new(1, 1));
         await Assert.That(pixels.AsSpan().SequenceEqual(BrushColor)).IsTrue();
@@ -144,10 +144,10 @@ public sealed class WmfImageTests
     /// <param name="cancellationToken">Cancels image playback and assertions.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task RenderRgba32_RestoreContext_RemovesNestedClip(CancellationToken cancellationToken)
+    public async Task RenderRedGreenBlueAlpha32_RestoreContext_RemovesNestedClip(CancellationToken cancellationToken)
     {
-        var pixels = new byte[new ImageSize(Width, Height).RgbaByteCount];
-        WmfImage.RenderRgba32(Clipped, Width, Height, pixels, cancellationToken);
+        var pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
+        WmfImage.RenderRedGreenBlueAlpha32(Clipped, Width, Height, pixels, cancellationToken);
 
         await Assert.That(pixels.AsSpan(0, ImageSize.PixelBytes).SequenceEqual(BrushColor)).IsTrue();
         await Assert.That(pixels[ImageSize.PixelBytes]).IsEqualTo((byte)0);
@@ -158,10 +158,10 @@ public sealed class WmfImageTests
     /// <param name="cancellationToken">Cancels image playback and assertions.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task RenderRgba32_Triangle_FillsOnlyInterior(CancellationToken cancellationToken)
+    public async Task RenderRedGreenBlueAlpha32_Triangle_FillsOnlyInterior(CancellationToken cancellationToken)
     {
-        var pixels = new byte[new ImageSize(Width, Height).RgbaByteCount];
-        WmfImage.RenderRgba32(Triangle, Width, Height, pixels, cancellationToken);
+        var pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
+        WmfImage.RenderRedGreenBlueAlpha32(Triangle, Width, Height, pixels, cancellationToken);
 
         await Assert.That(pixels[(Width + 1) * ImageSize.PixelBytes]).IsEqualTo(byte.MaxValue);
         await Assert.That(pixels[(Width * ImageSize.PixelBytes) - 1]).IsEqualTo((byte)0);
@@ -171,10 +171,10 @@ public sealed class WmfImageTests
     /// <param name="cancellationToken">Cancels image playback and assertions.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task RenderRgba32_ClippedLine_ExcludesOriginalEnd(CancellationToken cancellationToken)
+    public async Task RenderRedGreenBlueAlpha32_ClippedLine_ExcludesOriginalEnd(CancellationToken cancellationToken)
     {
-        var pixels = new byte[new ImageSize(Width, Height).RgbaByteCount];
-        WmfImage.RenderRgba32(ClippedLine, Width, Height, pixels, cancellationToken);
+        var pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
+        WmfImage.RenderRedGreenBlueAlpha32(ClippedLine, Width, Height, pixels, cancellationToken);
 
         const int Row = LineRow * Width * ImageSize.PixelBytes;
         await Assert.That(pixels[Row + ImageSize.PixelBytes - 1]).IsEqualTo(byte.MaxValue);
@@ -186,13 +186,13 @@ public sealed class WmfImageTests
     /// <param name="cancellationToken">Cancels image playback and assertions.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task RenderRgba32_UnsupportedRecord_ReportsFailure(CancellationToken cancellationToken)
+    public async Task RenderRedGreenBlueAlpha32_UnsupportedRecord_ReportsFailure(CancellationToken cancellationToken)
     {
         byte[] file = [.. Standard];
         file[LastFunctionOffset] = TextOut;
-        var pixels = new byte[new ImageSize(Width, Height).RgbaByteCount];
+        var pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
 
-        await Assert.That(() => WmfImage.RenderRgba32(file, Width, Height, pixels, cancellationToken)).Throws<NotSupportedException>();
+        await Assert.That(() => WmfImage.RenderRedGreenBlueAlpha32(file, Width, Height, pixels, cancellationToken)).Throws<NotSupportedException>();
     }
 
     /// <summary>Verifies that a header with a bad placeable checksum is not accepted.</summary>
@@ -211,15 +211,15 @@ public sealed class WmfImageTests
     /// <param name="cancellationToken">Cancels the mutation loop and image playback.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task RenderRgba32_MutatedStream_RejectsOrStaysWithinViewport(CancellationToken cancellationToken)
+    public async Task RenderRedGreenBlueAlpha32_MutatedStream_RejectsOrStaysWithinViewport(CancellationToken cancellationToken)
     {
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount + sizeof(ushort)];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount + sizeof(ushort)];
         var random = new SeededRandom(MutationSeed);
         for (var length = 0; length < Standard.Length; length++)
         {
             var prefixLength = length;
-            await Assert.That(() => WmfImage.RenderRgba32(Standard.AsSpan(0, prefixLength), Width, Height, pixels.AsSpan(1, size.RgbaByteCount), cancellationToken))
+            await Assert.That(() => WmfImage.RenderRedGreenBlueAlpha32(Standard.AsSpan(0, prefixLength), Width, Height, pixels.AsSpan(1, size.RedGreenBlueAlphaByteCount), cancellationToken))
                 .Throws<InvalidDataException>();
         }
 
@@ -246,7 +246,7 @@ public sealed class WmfImageTests
     {
         try
         {
-            WmfImage.RenderRgba32(sample, Width, Height, pixels[1..^1], cancellationToken);
+            WmfImage.RenderRedGreenBlueAlpha32(sample, Width, Height, pixels[1..^1], cancellationToken);
         }
         catch (Exception exception) when (exception is InvalidDataException or NotSupportedException)
         {

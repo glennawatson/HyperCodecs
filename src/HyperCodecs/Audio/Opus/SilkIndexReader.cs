@@ -31,21 +31,21 @@ internal static class SilkIndexReader
     internal static void Read(SilkChannel channel, ref OpusRangeDecoder decoder, int frameIndex, bool redundant, int codingMode)
     {
         var indices = channel.Indices;
-        var symbol = redundant || channel.VadFlags[frameIndex]
-            ? decoder.ReadSymbol(SilkTables.TypeOffsetVadIcdf, TotalBits) + VoiceActivityOffset
-            : decoder.ReadSymbol(SilkTables.TypeOffsetNoVadIcdf, TotalBits);
+        var symbol = redundant || channel.VoiceActivityDetectionFlags[frameIndex]
+            ? decoder.ReadSymbol(SilkTables.TypeOffsetVoiceActivityDetectionProbabilityTable, TotalBits) + VoiceActivityOffset
+            : decoder.ReadSymbol(SilkTables.TypeOffsetNoVoiceActivityDetectionProbabilityTable, TotalBits);
         indices.SignalType = symbol >> 1;
-        indices.QuantOffsetType = symbol & 1;
+        indices.QuantisationOffsetType = symbol & 1;
         ReadGains(indices, ref decoder, channel.SubframeCount, codingMode);
         ReadSpectrum(channel, ref decoder);
         if (indices.SignalType == SilkConstants.TypeVoiced)
         {
             ReadPitch(channel, ref decoder, codingMode);
-            ReadLtp(channel, ref decoder, codingMode);
+            ReadLongTermPrediction(channel, ref decoder, codingMode);
         }
 
         channel.EntropyPreviousSignalType = indices.SignalType;
-        indices.Seed = decoder.ReadSymbol(SilkTables.Uniform4Icdf, TotalBits);
+        indices.Seed = decoder.ReadSymbol(SilkTables.Uniform4ProbabilityTable, TotalBits);
     }
 
     /// <summary>Reads the gain of each subframe: the first on its own or as a change from the frame before, then changes.</summary>
@@ -57,17 +57,17 @@ internal static class SilkIndexReader
     {
         if (codingMode == SilkConstants.CodeConditionally)
         {
-            indices.Gains[0] = (sbyte)decoder.ReadSymbol(SilkTables.DeltaGainIcdf, TotalBits);
+            indices.Gains[0] = (sbyte)decoder.ReadSymbol(SilkTables.DeltaGainProbabilityTable, TotalBits);
         }
         else
         {
-            var high = decoder.ReadSymbol(SilkTables.GainIcdf.Slice(indices.SignalType * GainRowSize, GainRowSize), TotalBits) << GainHighShift;
-            indices.Gains[0] = (sbyte)(high + decoder.ReadSymbol(SilkTables.Uniform8Icdf, TotalBits));
+            var high = decoder.ReadSymbol(SilkTables.GainProbabilityTable.Slice(indices.SignalType * GainRowSize, GainRowSize), TotalBits) << GainHighShift;
+            indices.Gains[0] = (sbyte)(high + decoder.ReadSymbol(SilkTables.Uniform8ProbabilityTable, TotalBits));
         }
 
-        for (var i = 1; i < subframes; i++)
+        for (var subframeIndex = 1; subframeIndex < subframes; subframeIndex++)
         {
-            indices.Gains[i] = (sbyte)decoder.ReadSymbol(SilkTables.DeltaGainIcdf, TotalBits);
+            indices.Gains[subframeIndex] = (sbyte)decoder.ReadSymbol(SilkTables.DeltaGainProbabilityTable, TotalBits);
         }
     }
 
@@ -78,18 +78,19 @@ internal static class SilkIndexReader
     {
         var indices = channel.Indices;
         var codebook = channel.Codebook;
-        var first = codebook.IndexIcdf.Slice((indices.SignalType >> 1) * SilkCodebook.Count, SilkCodebook.Count);
-        indices.Nlsf[0] = (sbyte)decoder.ReadSymbol(first, TotalBits);
-        Span<short> entropyIndex = stackalloc short[SilkConstants.MaxLpcOrder];
-        Span<byte> predictor = stackalloc byte[SilkConstants.MaxLpcOrder];
-        SilkNlsf.Unpack(codebook, indices.Nlsf[0], entropyIndex, predictor);
-        for (var i = 0; i < codebook.Order; i++)
+        var first = codebook.IndexProbabilityTable.Slice((indices.SignalType >> 1) * SilkCodebook.Count, SilkCodebook.Count);
+        indices.NormalisedLineSpectralFrequency[0] = (sbyte)decoder.ReadSymbol(first, TotalBits);
+        Span<short> entropyIndex = stackalloc short[SilkConstants.MaximumLinearPredictionOrder];
+        Span<byte> predictor = stackalloc byte[SilkConstants.MaximumLinearPredictionOrder];
+        SilkNormalisedLineSpectralFrequency.Unpack(codebook, indices.NormalisedLineSpectralFrequency[0], entropyIndex, predictor);
+        for (var orderIndex = 0; orderIndex < codebook.Order; orderIndex++)
         {
-            indices.Nlsf[i + 1] = (sbyte)(ReadResidual(ref decoder, codebook.ResidualIcdf[entropyIndex[i]..]) - SilkConstants.NlsfQuantMaxAmplitude);
+            var residual = ReadResidual(ref decoder, codebook.ResidualProbabilityTable[entropyIndex[orderIndex]..]);
+            indices.NormalisedLineSpectralFrequency[orderIndex + 1] = (sbyte)(residual - SilkConstants.NormalisedLineSpectralFrequencyQuantisationMaximumAmplitude);
         }
 
-        indices.NlsfInterpolation = channel.SubframeCount == SilkConstants.MaxSubframes
-            ? decoder.ReadSymbol(SilkTables.NlsfInterpolationIcdf, TotalBits)
+        indices.NormalisedLineSpectralFrequencyInterpolation = channel.SubframeCount == SilkConstants.MaximumSubframes
+            ? decoder.ReadSymbol(SilkTables.NormalisedLineSpectralFrequencyInterpolationProbabilityTable, TotalBits)
             : SilkConstants.NoInterpolation;
     }
 
@@ -102,11 +103,11 @@ internal static class SilkIndexReader
         var value = decoder.ReadSymbol(distribution, TotalBits);
         if (value == 0)
         {
-            value -= decoder.ReadSymbol(SilkTables.NlsfExtensionIcdf, TotalBits);
+            value -= decoder.ReadSymbol(SilkTables.NormalisedLineSpectralFrequencyExtensionProbabilityTable, TotalBits);
         }
-        else if (value == SilkConstants.Pair * SilkConstants.NlsfQuantMaxAmplitude)
+        else if (value == SilkConstants.Pair * SilkConstants.NormalisedLineSpectralFrequencyQuantisationMaximumAmplitude)
         {
-            value += decoder.ReadSymbol(SilkTables.NlsfExtensionIcdf, TotalBits);
+            value += decoder.ReadSymbol(SilkTables.NormalisedLineSpectralFrequencyExtensionProbabilityTable, TotalBits);
         }
 
         return value;
@@ -122,7 +123,7 @@ internal static class SilkIndexReader
         var absolute = true;
         if (codingMode == SilkConstants.CodeConditionally && channel.EntropyPreviousSignalType == SilkConstants.TypeVoiced)
         {
-            var delta = decoder.ReadSymbol(SilkTables.PitchDeltaIcdf, TotalBits);
+            var delta = decoder.ReadSymbol(SilkTables.PitchDeltaProbabilityTable, TotalBits);
             if (delta > 0)
             {
                 indices.LagIndex = channel.EntropyPreviousLagIndex + delta - PitchDeltaOffset;
@@ -132,37 +133,37 @@ internal static class SilkIndexReader
 
         if (absolute)
         {
-            indices.LagIndex = decoder.ReadSymbol(SilkTables.PitchLagIcdf, TotalBits) * (channel.SampleRateKhz >> 1);
-            indices.LagIndex += decoder.ReadSymbol(channel.PitchLagLowBitsIcdf, TotalBits);
+            indices.LagIndex = decoder.ReadSymbol(SilkTables.PitchLagProbabilityTable, TotalBits) * (channel.SampleRateKilohertz >> 1);
+            indices.LagIndex += decoder.ReadSymbol(channel.PitchLagLowBitsProbabilityTable, TotalBits);
         }
 
         channel.EntropyPreviousLagIndex = indices.LagIndex;
-        indices.ContourIndex = decoder.ReadSymbol(channel.PitchContourIcdf, TotalBits);
+        indices.ContourIndex = decoder.ReadSymbol(channel.PitchContourProbabilityTable, TotalBits);
     }
 
     /// <summary>Reads the filter of the long-term prediction of each subframe, and its scaling.</summary>
     /// <param name="channel">The channel.</param>
     /// <param name="decoder">The range decoder.</param>
     /// <param name="codingMode">How the frame is coded.</param>
-    private static void ReadLtp(SilkChannel channel, ref OpusRangeDecoder decoder, int codingMode)
+    private static void ReadLongTermPrediction(SilkChannel channel, ref OpusRangeDecoder decoder, int codingMode)
     {
         var indices = channel.Indices;
-        indices.PeriodicityIndex = decoder.ReadSymbol(SilkTables.LtpPeriodicityIcdf, TotalBits);
-        for (var k = 0; k < channel.SubframeCount; k++)
+        indices.PeriodicityIndex = decoder.ReadSymbol(SilkTables.LongTermPredictionPeriodicityProbabilityTable, TotalBits);
+        for (var subframeIndex = 0; subframeIndex < channel.SubframeCount; subframeIndex++)
         {
-            indices.LtpFilters[k] = (sbyte)decoder.ReadSymbol(GetLtpIcdf(indices.PeriodicityIndex), TotalBits);
+            indices.LongTermPredictionFilters[subframeIndex] = (sbyte)decoder.ReadSymbol(GetLongTermPredictionProbabilityTable(indices.PeriodicityIndex), TotalBits);
         }
 
-        indices.LtpScaleIndex = codingMode == SilkConstants.CodeIndependently ? decoder.ReadSymbol(SilkTables.LtpScaleIcdf, TotalBits) : 0;
+        indices.LongTermPredictionScaleIndex = codingMode == SilkConstants.CodeIndependently ? decoder.ReadSymbol(SilkTables.LongTermPredictionScaleProbabilityTable, TotalBits) : 0;
     }
 
     /// <summary>Gets the distribution of the filter index for a periodicity.</summary>
     /// <param name="periodicity">The periodicity index.</param>
     /// <returns>The distribution.</returns>
-    private static ReadOnlySpan<byte> GetLtpIcdf(int periodicity) => periodicity switch
+    private static ReadOnlySpan<byte> GetLongTermPredictionProbabilityTable(int periodicity) => periodicity switch
     {
-        0 => SilkTables.LtpGain0Icdf,
-        1 => SilkTables.LtpGain1Icdf,
-        _ => SilkTables.LtpGain2Icdf,
+        0 => SilkTables.LongTermPredictionGain0ProbabilityTable,
+        1 => SilkTables.LongTermPredictionGain1ProbabilityTable,
+        _ => SilkTables.LongTermPredictionGain2ProbabilityTable,
     };
 }

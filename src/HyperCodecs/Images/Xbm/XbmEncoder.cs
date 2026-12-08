@@ -21,10 +21,10 @@ public static class XbmEncoder
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(destination);
         ValidateDimensions(size);
-        ValidateRgbaLength(pixels, size);
+        ValidateRedGreenBlueAlphaLength(pixels, size);
 
         XbmText.WriteHeader(destination, size, "bitmap"u8, -1, -1);
-        WriteRgba(pixels, size, destination, cancellationToken);
+        WriteRedGreenBlueAlpha(pixels, size, destination, cancellationToken);
     }
 
     /// <summary>Writes a bitmap from packed RGBA8 pixels with the requested symbol and hotspot.</summary>
@@ -46,10 +46,10 @@ public static class XbmEncoder
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(destination);
         ValidateOptions(size, options);
-        ValidateRgbaLength(pixels, size);
+        ValidateRedGreenBlueAlphaLength(pixels, size);
 
         XbmText.WriteHeader(destination, size, options);
-        WriteRgba(pixels, size, destination, cancellationToken);
+        WriteRedGreenBlueAlpha(pixels, size, destination, cancellationToken);
     }
 
     /// <summary>Writes a bitmap from packed 1-bit samples without converting colour.</summary>
@@ -105,10 +105,10 @@ public static class XbmEncoder
     /// <summary>Checks that the exact RGBA byte count fits in a span.</summary>
     /// <param name="pixels">The packed raster.</param>
     /// <param name="size">The positive image dimensions.</param>
-    private static void ValidateRgbaLength(ReadOnlySpan<byte> pixels, ImageSize size)
+    private static void ValidateRedGreenBlueAlphaLength(ReadOnlySpan<byte> pixels, ImageSize size)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan((long)size.Width * size.Height, int.MaxValue / (long)ImageSize.PixelBytes, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
     }
 
     /// <summary>Appends the RGBA raster as packed bitmap rows and closes the declaration.</summary>
@@ -116,9 +116,9 @@ public static class XbmEncoder
     /// <param name="size">The image dimensions.</param>
     /// <param name="destination">Receives the ASCII bytes.</param>
     /// <param name="cancellationToken">Cancels writing.</param>
-    private static void WriteRgba(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    private static void WriteRedGreenBlueAlpha(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        XbmEncodeRows.WriteRgba(pixels, size.Width * ImageSize.PixelBytes, destination, cancellationToken);
+        XbmEncodeRows.WriteRedGreenBlueAlpha(pixels, size.Width * ImageSize.PixelBytes, destination, cancellationToken);
         XbmText.WriteEnd(destination, cancellationToken);
     }
 }

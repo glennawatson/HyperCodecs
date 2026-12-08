@@ -39,7 +39,7 @@ public sealed class JpegSamplingTests
     public async Task Encode_ColourSampling_WritesExpectedFrame(JpegChromaSubsampling subsampling, int lumaFactors, CancellationToken cancellationToken)
     {
         ReadOnlySpan<byte> colour = [0xCA, 0x4B, 0x29, 0];
-        var pixels = new byte[OddSize.RgbaByteCount];
+        var pixels = new byte[OddSize.RedGreenBlueAlphaByteCount];
         for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
         {
             colour.CopyTo(pixels.AsSpan(offset));
@@ -70,15 +70,17 @@ public sealed class JpegSamplingTests
         gray.AsSpan().Fill(Gray);
         var encoded = new ArrayBufferWriter<byte>();
         JpegEncoder.EncodeGray(gray, OddSize, MaximumQuality, encoded, cancellationToken);
-        var dqt = GetSegment(encoded.WrittenSpan, JpegMarker.DefineQuantisationTable);
-        var unitSteps = dqt.Length == JpegDctOrder.Coefficients + 1 && dqt[0] == 0 && !dqt[1..].ContainsAnyExcept((byte)1);
-        var dht = GetSegment(encoded.WrittenSpan, JpegMarker.DefineHuffmanTable);
-        var huffman = HasOnlyLumaHuffmanTables(dht);
+        var defineQuantizationTable = GetSegment(encoded.WrittenSpan, JpegMarker.DefineQuantisationTable);
+        var unitSteps = defineQuantizationTable.Length == JpegDiscreteCosineTransformOrder.Coefficients + 1
+            && defineQuantizationTable[0] == 0
+            && !defineQuantizationTable[1..].ContainsAnyExcept((byte)1);
+        var defineHuffmanTable = GetSegment(encoded.WrittenSpan, JpegMarker.DefineHuffmanTable);
+        var huffman = HasOnlyLumaHuffmanTables(defineHuffmanTable);
         var frame = GetSegment(encoded.WrittenSpan, JpegMarker.StartOfFrame0);
         var singleComponent = frame.EndsWith("\u0001\u0001\u0011\0"u8);
         var scan = GetSegment(encoded.WrittenSpan, JpegMarker.StartOfScan);
         var singleScan = scan.SequenceEqual("\u0001\u0001\0\0?\0"u8);
-        var decoded = new byte[OddSize.RgbaByteCount];
+        var decoded = new byte[OddSize.RedGreenBlueAlphaByteCount];
         var size = ImageDecoders.Decode(encoded.WrittenMemory, decoded, cancellationToken);
 
         await Assert.That(unitSteps).IsTrue();
@@ -91,7 +93,7 @@ public sealed class JpegSamplingTests
 
     /// <summary>Checks the two limits and the midpoint of the Annex K table scale.</summary>
     /// <param name="quality">The quality to encode.</param>
-    /// <param name="firstStep">The expected DC entry in the luminance table.</param>
+    /// <param name="firstStep">The expected average entry in the luminance table.</param>
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the test.</returns>
     [Test]
@@ -179,11 +181,11 @@ public sealed class JpegSamplingTests
     [Arguments(2, 3)]
     public async Task ReduceTile_SignedSampleRamp_AveragesBoxesInPlace(int vertical, int roundingOffset)
     {
-        const int Side = JpegDctOrder.Side;
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
         const int RowStep = 5;
         const int Half = JpegEncoderSampling.HalfChroma;
         const int Start = -40;
-        var source = new float[JpegDctOrder.Coefficients];
+        var source = new float[JpegDiscreteCosineTransformOrder.Coefficients];
         for (var y = 0; y < Side; y++)
         {
             for (var x = 0; x < Side; x++)
@@ -231,7 +233,7 @@ public sealed class JpegSamplingTests
         return [];
     }
 
-    /// <summary>Checks for exactly the published DC and AC luminance tables.</summary>
+    /// <summary>Checks for exactly the published average and detail luminance tables.</summary>
     /// <param name="huffman">The emitted DHT payload.</param>
     /// <returns>Whether all definitions match and no chroma table follows.</returns>
     private static bool HasOnlyLumaHuffmanTables(ReadOnlySpan<byte> huffman)
@@ -242,16 +244,16 @@ public sealed class JpegSamplingTests
     }
 
     /// <summary>Checks the maximum rounding error of each decoded RGB channel.</summary>
-    /// <param name="rgba">The decoded opaque pixels.</param>
+    /// <param name="redGreenBlueAlpha">The decoded opaque pixels.</param>
     /// <param name="colour">The expected RGB channels.</param>
     /// <returns>Whether every pixel agrees within one eight-bit step.</returns>
-    private static bool MatchesColour(ReadOnlySpan<byte> rgba, ReadOnlySpan<byte> colour)
+    private static bool MatchesColour(ReadOnlySpan<byte> redGreenBlueAlpha, ReadOnlySpan<byte> colour)
     {
-        for (var offset = 0; offset < rgba.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += ImageSize.PixelBytes)
         {
             for (var channel = 0; channel < JpegEncoderSampling.ColourComponents; channel++)
             {
-                if (Math.Abs(rgba[offset + channel] - colour[channel]) > 1)
+                if (Math.Abs(redGreenBlueAlpha[offset + channel] - colour[channel]) > 1)
                 {
                     return false;
                 }
@@ -267,7 +269,7 @@ public sealed class JpegSamplingTests
     /// <returns>Whether each profile decodes at the encoded size.</returns>
     private static bool RoundTrips(GeneratedImage image, CancellationToken cancellationToken)
     {
-        var pixels = new byte[image.Size.RgbaByteCount];
+        var pixels = new byte[image.Size.RedGreenBlueAlphaByteCount];
         new SeededRandom(image.Seed).NextBytes(pixels);
         var decoded = new byte[pixels.Length];
         var encoded = new ArrayBufferWriter<byte>();

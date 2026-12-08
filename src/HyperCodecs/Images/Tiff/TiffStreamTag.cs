@@ -70,14 +70,14 @@ internal enum TiffStreamTag
     /// <summary>The shared tables-only JPEG datastream.</summary>
     JpegTables = 347,
 
-    /// <summary>The YCbCr luma coefficients.</summary>
-    YCbCrCoefficients = 529,
+    /// <summary>The luma-chroma luma coefficients.</summary>
+    LumaChromaCoefficients = 529,
 
     /// <summary>Luma samples per chroma sample, horizontally and vertically.</summary>
-    YCbCrSubsampling = 530,
+    LumaChromaSubsampling = 530,
 
     /// <summary>Whether chroma is centered or cosited.</summary>
-    YCbCrPositioning = 531,
+    LumaChromaPositioning = 531,
 
     /// <summary>The reference code pairs for all three components.</summary>
     ReferenceBlackWhite = 532,

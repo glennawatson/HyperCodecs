@@ -19,7 +19,7 @@ public sealed class CursorImagesTests
     private const string PngFile = "image-png.cur";
 
     /// <summary>Gets a BGRA cursor whose only nonzero alpha sample follows the first SIMD block.</summary>
-    private static ReadOnlySpan<byte> BgraTailCursor =>
+    private static ReadOnlySpan<byte> BlueGreenRedAlphaTailCursor =>
     [
 
         // Directory header and entry: a single 5x1 frame with a 64-byte payload at offset 22.
@@ -60,9 +60,9 @@ public sealed class CursorImagesTests
         var referenceIndex = (index + 1).ToString(CultureInfo.InvariantCulture);
         var checksum = await File.ReadAllTextAsync($"{path}.{referenceIndex}.sha256", cancellationToken);
         var frame = new CursorFrame(new ImageSize(width, height), x, y);
-        var output = new byte[frame.Size.RgbaByteCount];
+        var output = new byte[frame.Size.RedGreenBlueAlphaByteCount];
 
-        await Assert.That(CursorImages.GetFrameInfo(source, index, cancellationToken)).IsEqualTo(frame);
+        await Assert.That(CursorImages.GetFrameInformation(source, index, cancellationToken)).IsEqualTo(frame);
         await Assert.That(CursorImages.Decode(source, index, output, cancellationToken)).IsEqualTo(frame);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(checksum.Trim());
     }
@@ -76,9 +76,9 @@ public sealed class CursorImagesTests
         const int FrameCount = 2;
         var source = await File.ReadAllBytesAsync(Fixture(DibFile), cancellationToken);
         var count = CursorImages.GetFrameCount(source, cancellationToken);
-        var size = CursorImages.GetFrameInfo(source, 1, cancellationToken).Size;
-        var output = new byte[size.RgbaByteCount];
-        var expected = new byte[size.RgbaByteCount];
+        var size = CursorImages.GetFrameInformation(source, 1, cancellationToken).Size;
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         _ = CursorImages.Decode(source, 1, expected, cancellationToken);
 
         await Assert.That(count).IsEqualTo(FrameCount);
@@ -91,7 +91,7 @@ public sealed class CursorImagesTests
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_BgraAlphaInScalarTail_IgnoresAndMask(CancellationToken cancellationToken)
+    public async Task Decode_BlueGreenRedAlphaInScalarTail_IgnoresAndMask(CancellationToken cancellationToken)
     {
         byte[] expected =
         [
@@ -100,7 +100,7 @@ public sealed class CursorImagesTests
             0x43, 0x42, 0x41, 0x50
         ];
         var output = new byte[expected.Length];
-        _ = CursorImages.Decode(BgraTailCursor.ToArray(), 0, output, cancellationToken);
+        _ = CursorImages.Decode(BlueGreenRedAlphaTailCursor.ToArray(), 0, output, cancellationToken);
         await Assert.That(output.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 
@@ -108,37 +108,37 @@ public sealed class CursorImagesTests
     /// <param name="cancellationToken">Cancels test I/O and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task GetFrameInfo_OffsetOutsideFile_ThrowsInvalidData(CancellationToken cancellationToken)
+    public async Task GetFrameInformation_OffsetOutsideFile_ThrowsInvalidData(CancellationToken cancellationToken)
     {
         const int FirstOffset = 18;
         var source = await File.ReadAllBytesAsync(Fixture(DibFile), cancellationToken);
         BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(FirstOffset), uint.MaxValue);
-        await Assert.That(() => CursorImages.GetFrameInfo(source, 0, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => CursorImages.GetFrameInformation(source, 0, cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects a cursor whose hotspot lies outside the bitmap.</summary>
     /// <param name="cancellationToken">Cancels test I/O and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task GetFrameInfo_HotspotOutsideFrame_ThrowsInvalidData(CancellationToken cancellationToken)
+    public async Task GetFrameInformation_HotspotOutsideFrame_ThrowsInvalidData(CancellationToken cancellationToken)
     {
         const int FirstHotspotX = 10;
         var source = await File.ReadAllBytesAsync(Fixture(DibFile), cancellationToken);
         BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(FirstHotspotX), ushort.MaxValue);
-        await Assert.That(() => CursorImages.GetFrameInfo(source, 0, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => CursorImages.GetFrameInformation(source, 0, cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects a directory height that disagrees with the embedded PNG.</summary>
     /// <param name="cancellationToken">Cancels test I/O and parsing.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task GetFrameInfo_PngHeightDiffersFromDirectory_ThrowsInvalidData(CancellationToken cancellationToken)
+    public async Task GetFrameInformation_PngHeightDiffersFromDirectory_ThrowsInvalidData(CancellationToken cancellationToken)
     {
         const int DirectoryHeightOffset = 7;
         const byte InvalidHeight = 32;
         var source = await File.ReadAllBytesAsync(Fixture(PngFile), cancellationToken);
         source[DirectoryHeightOffset] = InvalidHeight;
-        await Assert.That(() => CursorImages.GetFrameInfo(source, 0, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => CursorImages.GetFrameInformation(source, 0, cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>Checks that fixed-seed CUR mutations decode consistently or fail as invalid data.</summary>
@@ -150,7 +150,7 @@ public sealed class CursorImagesTests
     [Arguments(DibFile, 0)]
     [Arguments(DibFile, 1)]
     [Arguments(PngFile, 0)]
-    public async Task Decode_SeededMutations_RejectsInvalidDataOrMatchesFrameInfo(string file, int index, CancellationToken cancellationToken)
+    public async Task Decode_SeededMutations_RejectsInvalidDataOrMatchesFrameInformation(string file, int index, CancellationToken cancellationToken)
     {
         const int Seed = 31_949;
         const int Iterations = 128;
@@ -159,7 +159,7 @@ public sealed class CursorImagesTests
         const int MaximumDimension = 256;
         var source = await File.ReadAllBytesAsync(Fixture(file), cancellationToken);
         var mutated = new byte[source.Length];
-        var output = new byte[new ImageSize(MaximumDimension, MaximumDimension).RgbaByteCount];
+        var output = new byte[new ImageSize(MaximumDimension, MaximumDimension).RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(Seed);
         for (var trial = 0; trial < Iterations; trial++)
         {
@@ -183,7 +183,7 @@ public sealed class CursorImagesTests
                 continue;
             }
 
-            await Assert.That(frame).IsEqualTo(CursorImages.GetFrameInfo(mutated, index, cancellationToken));
+            await Assert.That(frame).IsEqualTo(CursorImages.GetFrameInformation(mutated, index, cancellationToken));
         }
     }
 

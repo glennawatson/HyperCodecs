@@ -69,7 +69,7 @@ public class Jpeg2000SampleRowsBenchmarks
     /// <summary>Packs three eight-bit channels and writes a separate opacity row.</summary>
     /// <returns>A sum of the written samples.</returns>
     [Benchmark]
-    public int CopyRgbAndOpacity() => Copy(_byteColor, [0, 1, 0x02], true, false);
+    public int CopyRedGreenBlueAndOpacity() => Copy(_byteColor, [0, 1, 0x02], true, false);
 
     /// <summary>Packs four native channels as bytes without interpreting the colour space.</summary>
     /// <returns>A sum of the written samples.</returns>
@@ -169,9 +169,9 @@ public class Jpeg2000SampleRowsBenchmarks
         var destination = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePlanarCodestream(samples, size, planes, Jpeg2000EncodingOptions.Default, destination, token);
         var source = destination.WrittenSpan.ToArray();
-        var info = Jpeg2000Decoder.GetPlanarInfo(source, planes, token);
+        var information = Jpeg2000Decoder.GetPlanarInformation(source, planes, token);
         _ = Jpeg2000Decoder.DecodePlanar(source, samples, token);
-        return new(source, planes, info, samples);
+        return new(source, planes, information, samples);
     }
 
     /// <summary>Copies all the scanlines into the same caller-owned output buffers.</summary>
@@ -217,5 +217,5 @@ public class Jpeg2000SampleRowsBenchmarks
     /// <param name="Planes">The component layout.</param>
     /// <param name="Layout">The reference image grid.</param>
     /// <param name="Samples">The reconstructed native samples.</param>
-    private sealed record RowInput(byte[] Source, Jpeg2000ComponentPlane[] Planes, Jpeg2000PlanarInfo Layout, int[] Samples);
+    private sealed record RowInput(byte[] Source, Jpeg2000ComponentPlane[] Planes, Jpeg2000PlanarInformation Layout, int[] Samples);
 }

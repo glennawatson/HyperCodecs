@@ -85,7 +85,7 @@ public class QuickTimeMotionJpegBenchmarks
     [Benchmark]
     public int Decode()
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(_packet, _frames);
         var frame = _frames[0];
         _frames.Clear();
@@ -104,6 +104,6 @@ public class QuickTimeMotionJpegBenchmarks
     {
         var pixels = new byte[Width * height * Channels];
         new SeededRandom(height).NextBytes(pixels);
-        JpegEncoder.EncodeRgb24(pixels, new(Width, height), Quality, JpegChromaSubsampling.Yuv420, destination, CancellationToken.None);
+        JpegEncoder.EncodeRedGreenBlue24(pixels, new(Width, height), Quality, JpegChromaSubsampling.Yuv420, destination, CancellationToken.None);
     }
 }

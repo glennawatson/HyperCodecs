@@ -57,7 +57,7 @@ internal static class H263CustomFormat
     /// <param name="bits">The reader at CPFMT.</param>
     /// <returns>The custom source format.</returns>
     /// <exception cref="InvalidDataException">The dimensions or marker are invalid.</exception>
-    internal static H263SourceFormat Read(scoped ref MsbBitReader bits)
+    internal static H263SourceFormat Read(scoped ref MostSignificantBitReader bits)
     {
         var aspectCode = bits.Read(AspectCodeBits);
         var width = ((int)bits.Read(DimensionBits) + 1) * H263Format.CustomUnit;
@@ -74,7 +74,7 @@ internal static class H263CustomFormat
     /// <summary>Writes CPFMT and the explicit aspect ratio when it has no predefined code.</summary>
     /// <param name="writer">The writer at CPFMT.</param>
     /// <param name="format">The custom source format.</param>
-    internal static void Write(scoped ref MsbBitWriter writer, in H263SourceFormat format)
+    internal static void Write(scoped ref MostSignificantBitWriter writer, in H263SourceFormat format)
     {
         var aspect = format.SampleAspectRatio;
         var code = AspectCode(aspect);
@@ -120,7 +120,7 @@ internal static class H263CustomFormat
     /// <param name="code">The aspect ratio code from CPFMT.</param>
     /// <returns>The sample aspect ratio.</returns>
     /// <exception cref="InvalidDataException">The ratio code or explicit terms are invalid.</exception>
-    private static VideoSampleAspectRatio ReadAspect(scoped ref MsbBitReader bits, uint code)
+    private static VideoSampleAspectRatio ReadAspect(scoped ref MostSignificantBitReader bits, uint code)
     {
         if (code == ExtendedAspectCode)
         {

@@ -168,8 +168,8 @@ public sealed class SvgDashedStrokeTests
             """);
         var repeated = string.Concat(Enumerable.Repeat(Pattern, Repeats));
         var longPattern = source.Replace(Pattern, repeated, StringComparison.Ordinal);
-        var expected = new byte[size.RgbaByteCount];
-        var actual = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(Encoding.UTF8.GetBytes(source), size, expected, cancellationToken);
         SvgRenderer.Render(Encoding.UTF8.GetBytes(longPattern), size, actual, cancellationToken);
         await Assert.That(actual.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -226,7 +226,7 @@ public sealed class SvgDashedStrokeTests
     /// <returns>The rendered native RGBA bytes.</returns>
     private static byte[] Render(string fragment, CancellationToken cancellationToken)
     {
-        var pixels = new byte[Size.RgbaByteCount];
+        var pixels = new byte[Size.RedGreenBlueAlphaByteCount];
         var source = string.Create(
             CultureInfo.InvariantCulture,
             $"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {Width} {Width}" fill="none" stroke="black" stroke-width="2">{fragment}</svg>""");

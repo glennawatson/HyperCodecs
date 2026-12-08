@@ -18,10 +18,10 @@ internal static class SvgStroke
     /// <param name="radius">Half the stroke width.</param>
     /// <param name="style">The cap, join and miter-limit settings.</param>
     /// <returns>The lane mask covered by the stroke.</returns>
-    internal static uint Coverage(List<SvgContour> contours, SvgSamples samples, float radius, SvgStrokeStyle style)
+    internal static uint Coverage(List<SvgContour>? contours, SvgSamples samples, float radius, SvgStrokeStyle style)
     {
         var mask = 0U;
-        foreach (var contour in contours)
+        foreach (var contour in CollectionsMarshal.AsSpan(contours))
         {
             mask |= Contour(CollectionsMarshal.AsSpan(contour.Points), contour.Closed, samples, radius, style);
         }

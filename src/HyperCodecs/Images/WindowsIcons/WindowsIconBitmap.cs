@@ -18,7 +18,7 @@ internal static class WindowsIconBitmap
     internal static readonly Vector128<byte> AlphaMask = Vector128.Create((byte)0, 0, 0, byte.MaxValue, 0, 0, 0, byte.MaxValue, 0, 0, 0, byte.MaxValue, 0, 0, 0, byte.MaxValue);
 
     /// <summary>The number of bytes in a BGR24 pixel.</summary>
-    private const int BgrBytes = 3;
+    private const int BlueGreenRedBytes = 3;
 
     /// <summary>The blue channel in RGBA output and red channel in BGR input.</summary>
     private const int ThirdChannel = 2;
@@ -47,7 +47,7 @@ internal static class WindowsIconBitmap
     internal static ImageSize Decode(ReadOnlySpan<byte> source, ImageSize directorySize, Span<byte> destination, CancellationToken cancellationToken)
     {
         var header = WindowsIconBitmapHeader.Read(source, directorySize, cancellationToken);
-        var sizeInBytes = directorySize.RgbaByteCount;
+        var sizeInBytes = directorySize.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, sizeInBytes, nameof(destination));
 
         var layout = WindowsIconBitmapLayout.Read(source, directorySize, header, cancellationToken);
@@ -93,31 +93,27 @@ internal static class WindowsIconBitmap
     /// <returns>Whether the row has nonzero implicit BGRA alpha.</returns>
     private static bool DecodeRow(ReadOnlySpan<byte> input, ReadOnlySpan<byte> palette, Span<byte> output, in BitmapRows rows)
     {
-        switch (rows.Header.Depth)
+        var depth = rows.Header.Depth;
+        ReadOnlySpan<int> indexed = [WindowsIconBitmapHeader.MonochromeDepth, WindowsIconBitmapHeader.NibbleDepth, WindowsIconBitmapHeader.IndexedDepth];
+        if (indexed.Contains(depth))
         {
-            case WindowsIconBitmapHeader.MonochromeDepth or WindowsIconBitmapHeader.NibbleDepth or WindowsIconBitmapHeader.IndexedDepth:
-            {
-                WriteIndexed(input, palette, output, rows.Header.Depth);
-                return false;
-            }
-
-            case WindowsIconBitmapHeader.BgrDepth:
-            {
-                WriteBgr(input, output);
-                return false;
-            }
-
-            case WindowsIconBitmapHeader.BgraDepth when rows.Header.Compression == WindowsIconBitmapHeader.Rgb:
-            {
-                return WriteBgra(input, output);
-            }
-
-            default:
-            {
-                WriteBitfields(input, output, in rows);
-                return false;
-            }
+            WriteIndexed(input, palette, output, depth);
+            return false;
         }
+
+        if (depth == WindowsIconBitmapHeader.BlueGreenRedDepth)
+        {
+            WriteBlueGreenRed(input, output);
+            return false;
+        }
+
+        if (depth == WindowsIconBitmapHeader.BlueGreenRedAlphaDepth && rows.Header.Compression == WindowsIconBitmapHeader.RedGreenBlue)
+        {
+            return WriteBlueGreenRedAlpha(input, output);
+        }
+
+        WriteBitfields(input, output, in rows);
+        return false;
     }
 
     /// <summary>Expands packed palette indices, most significant bits first.</summary>
@@ -150,13 +146,13 @@ internal static class WindowsIconBitmap
     /// <summary>Converts an opaque BGR24 row into RGBA.</summary>
     /// <param name="input">The stored row.</param>
     /// <param name="output">The tightly packed output row.</param>
-    private static void WriteBgr(ReadOnlySpan<byte> input, Span<byte> output)
+    private static void WriteBlueGreenRed(ReadOnlySpan<byte> input, Span<byte> output)
     {
         var offset = 0;
         for (var x = 0; x < output.Length; x += ImageSize.PixelBytes)
         {
             WritePixel(input[offset..], output[x..], byte.MaxValue);
-            offset += BgrBytes;
+            offset += BlueGreenRedBytes;
         }
     }
 
@@ -164,7 +160,7 @@ internal static class WindowsIconBitmap
     /// <param name="input">The stored row.</param>
     /// <param name="output">The tightly packed output row.</param>
     /// <returns>Whether any stored alpha sample is nonzero.</returns>
-    private static bool WriteBgra(ReadOnlySpan<byte> input, Span<byte> output)
+    private static bool WriteBlueGreenRedAlpha(ReadOnlySpan<byte> input, Span<byte> output)
     {
         var offset = 0;
         var blocks = Vector128<byte>.Zero;

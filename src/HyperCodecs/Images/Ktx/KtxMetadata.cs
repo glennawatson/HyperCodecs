@@ -35,7 +35,7 @@ internal static class KtxMetadata
         CancellationToken cancellationToken)
     {
         // KTX 1 without metadata uses the conventional OpenGL lower-left origin.
-        var transform = new KtxTransform(false, legacy && shape.Height != 0, false, alphaMode, KtxTransform.Rgba);
+        var transform = new KtxTransform(false, legacy && shape.Height != 0, false, alphaMode, KtxTransform.RedGreenBlueAlpha);
         while (!source.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -137,7 +137,7 @@ internal static class KtxMetadata
         var flipX = IsReversed(directions[0], (byte)'r', (byte)'l');
         var flipY = axes >= HeightAxes && IsReversed(directions[1], (byte)'d', (byte)'u');
         var flipZ = axes == DepthAxes && IsReversed(directions[HeightAxes], (byte)'i', (byte)'o');
-        return new(flipX, flipY, flipZ, KtxAlphaMode.Straight, KtxTransform.Rgba);
+        return new(flipX, flipY, flipZ, KtxAlphaMode.Straight, KtxTransform.RedGreenBlueAlpha);
     }
 
     /// <summary>Reads the named, comma-separated KTX 1 axes.</summary>

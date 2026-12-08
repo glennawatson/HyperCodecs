@@ -5,6 +5,7 @@
 #:include AllocationAuditTypeAllocations.cs
 #:include AllocationAuditAllocationSite.cs
 #:include AllocationAuditExplainedAllocation.cs
+#:include AuditTraceFiles.cs
 #:property TargetFramework=net11.0
 #:package Microsoft.Diagnostics.Tracing.TraceEvent
 #:property IsAotCompatible=false
@@ -90,9 +91,8 @@ namespace HyperCodecs.Scripts
         /// <exception cref="InvalidDataException">No measured benchmark windows were found.</exception>
         private static List<AllocationAuditBenchmarkAllocations> ReadAll(string path, List<AllocationAuditExplainedAllocation> explained)
         {
-            var traces = Directory.Exists(path) ? Directory.GetFiles(path, "*.nettrace", SearchOption.AllDirectories) : [path];
-            var result = new List<AllocationAuditBenchmarkAllocations>(traces.Length);
-            foreach (var trace in traces)
+            var result = new List<AllocationAuditBenchmarkAllocations>();
+            foreach (var trace in AuditTraceFiles.Enumerate(path))
             {
                 result.AddRange(Audit(trace, explained));
             }

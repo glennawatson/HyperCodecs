@@ -20,7 +20,7 @@ internal readonly record struct SunRasterHeader(ImageSize Size, int Depth, int R
     internal const int HeaderBytes = 32;
 
     /// <summary>The depth of a bilevel raster.</summary>
-    internal const int MonoDepth = 1;
+    internal const int MonochromeDepth = 1;
 
     /// <summary>The depth of a nibble-indexed raster.</summary>
     internal const int NibbleDepth = 4;
@@ -38,7 +38,7 @@ internal readonly record struct SunRasterHeader(ImageSize Size, int Depth, int R
     internal const int ByteEncoded = 2;
 
     /// <summary>The type of an uncompressed raster with red stored first.</summary>
-    internal const int Rgb = 3;
+    internal const int RedGreenBlue = 3;
 
     /// <summary>The number of planes in an RGB colour map.</summary>
     internal const int ColorPlanes = 3;
@@ -56,7 +56,7 @@ internal readonly record struct SunRasterHeader(ImageSize Size, int Depth, int R
     private const int NoMap = 0;
 
     /// <summary>The map type for equal-sized red, green and blue planes.</summary>
-    private const int PlanarRgb = 1;
+    private const int PlanarRedGreenBlue = 1;
 
     /// <summary>The stored row alignment in bits.</summary>
     private const int RowAlignment = 16;
@@ -99,7 +99,7 @@ internal readonly record struct SunRasterHeader(ImageSize Size, int Depth, int R
         }
 
         var size = new ImageSize(ReadField(source, sizeof(uint)), ReadField(source, HeightOffset));
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         var depth = ReadField(source, DepthOffset);
         var encoding = ReadField(source, EncodingOffset);
         ValidateLayout(depth, encoding);
@@ -151,12 +151,12 @@ internal readonly record struct SunRasterHeader(ImageSize Size, int Depth, int R
     /// <exception cref="NotSupportedException">The raster type or pixel depth is not supported.</exception>
     private static void ValidateLayout(int depth, int encoding)
     {
-        if (encoding is not (Old or Standard or ByteEncoded or Rgb))
+        if (encoding is not (Old or Standard or ByteEncoded or RedGreenBlue))
         {
             throw new NotSupportedException("The Sun rasterfile type is not supported.");
         }
 
-        if (depth is not (MonoDepth or NibbleDepth or ByteDepth or TrueColorDepth or PaddedColorDepth))
+        if (depth is not (MonochromeDepth or NibbleDepth or ByteDepth or TrueColorDepth or PaddedColorDepth))
         {
             throw new NotSupportedException("The Sun rasterfile pixel depth is not supported.");
         }
@@ -170,7 +170,7 @@ internal readonly record struct SunRasterHeader(ImageSize Size, int Depth, int R
     /// <exception cref="InvalidDataException">The colour map has an invalid size.</exception>
     private static void ValidateMap(int mapType, int mapLength, int depth)
     {
-        if (mapType is not (NoMap or PlanarRgb))
+        if (mapType is not (NoMap or PlanarRedGreenBlue))
         {
             throw new NotSupportedException("The Sun rasterfile colour map type is not supported.");
         }
@@ -180,8 +180,8 @@ internal readonly record struct SunRasterHeader(ImageSize Size, int Depth, int R
             throw new InvalidDataException("The Sun rasterfile declares map bytes without a colour map.");
         }
 
-        var maxColors = 1 << Math.Min(depth, ByteDepth);
-        if (mapLength < 0 || mapLength % ColorPlanes != 0 || mapLength / ColorPlanes > maxColors)
+        var maximumColors = 1 << Math.Min(depth, ByteDepth);
+        if (mapLength < 0 || mapLength % ColorPlanes != 0 || mapLength / ColorPlanes > maximumColors)
         {
             throw new InvalidDataException("Invalid Sun rasterfile colour map length.");
         }

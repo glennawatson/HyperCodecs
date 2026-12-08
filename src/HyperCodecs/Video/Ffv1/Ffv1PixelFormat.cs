@@ -11,7 +11,7 @@ public enum Ffv1PixelFormat
     Gray8 = 0,
 
     /// <summary>Separate Y, Cb and Cr planes with no subsampling.</summary>
-    YCbCr444 = 1,
+    LumaChroma444 = 1,
 
     /// <summary>One opaque grayscale plane with 9 to 16 bits per sample.</summary>
     Gray16 = 2,

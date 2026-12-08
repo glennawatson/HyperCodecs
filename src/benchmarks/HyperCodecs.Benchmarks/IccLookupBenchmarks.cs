@@ -8,7 +8,7 @@ using HyperCodecs.Tests;
 
 namespace HyperCodecs.Benchmarks;
 
-/// <summary>Measures direct ICC lookup evaluation on an interleaved CMYK image row.</summary>
+/// <summary>Measures direct ICC lookup evaluation on an interleaved cyan-magenta-yellow-black image row.</summary>
 public class IccLookupBenchmarks
 {
     /// <summary>The width of a high-resolution image row.</summary>
@@ -18,7 +18,7 @@ public class IccLookupBenchmarks
     private readonly byte[] _source = new byte[Pixels * IccLookupTestInput.Channels];
 
     /// <summary>The reused packed colour output.</summary>
-    private readonly byte[] _destination = new byte[Pixels * IccLookupClut.PcsChannels];
+    private readonly byte[] _destination = new byte[Pixels * IccLookupColorLookupTable.ProfileConnectionSpaceChannels];
 
     /// <summary>The profile with byte lookup tables.</summary>
     private byte[] _eightBit = [];
@@ -26,10 +26,10 @@ public class IccLookupBenchmarks
     /// <summary>The profile with word lookup tables.</summary>
     private byte[] _sixteenBit = [];
 
-    /// <summary>The AToB pipeline with a byte CLUT.</summary>
+    /// <summary>The AToB pipeline with a byte colour lookup table.</summary>
     private byte[] _pipelineEightBit = [];
 
-    /// <summary>The AToB pipeline with a word CLUT.</summary>
+    /// <summary>The AToB pipeline with a word colour lookup table.</summary>
     private byte[] _pipelineSixteenBit = [];
 
     /// <summary>Prepares deterministic device samples and both original ICC profiles.</summary>
@@ -61,10 +61,10 @@ public class IccLookupBenchmarks
     public void TransformAToBSixteenBit() => Render(_pipelineSixteenBit);
 
     /// <summary>Reads a borrowed profile and converts one row into its reused destination.</summary>
-    /// <param name="profile">The generated CMYK profile.</param>
+    /// <param name="profile">The generated cyan-magenta-yellow-black profile.</param>
     private void Render(ReadOnlySpan<byte> profile)
     {
         var token = CancellationToken.None;
-        IccLookupTransform.Read(IccProfile.Read(profile, token), token).TransformToRgb(_source, _destination, token);
+        IccLookupTransform.Read(IccProfile.Read(profile, token), token).TransformToRedGreenBlue(_source, _destination, token);
     }
 }

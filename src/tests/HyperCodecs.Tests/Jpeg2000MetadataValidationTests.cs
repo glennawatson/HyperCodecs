@@ -30,6 +30,35 @@ public sealed class Jpeg2000MetadataValidationTests
         await Assert.That(() => Read(data, token)).Throws<InvalidDataException>();
     }
 
+    /// <summary>Ignores channel definitions inside a codestream header, which only the default header may carry.</summary>
+    /// <param name="token">Cancels encoding and validation.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task GetFileMetadata_DefinitionsInCodestreamHeader_AreIgnored(CancellationToken token)
+    {
+        var raw = JpxMetadataInput.Codestream([new(ByteBits, false)], token);
+        var component = new ArrayBufferWriter<byte>();
+        Jp2OpacityInput.WriteBox(component, "cdef"u8, [0, 1, 0, 0, 0, 0, 0, 0]);
+        var data = JpxMetadataInput.Wrap(raw, [], component.WrittenSpan, []);
+
+        await Assert.That(Read(data, token)).IsEqualTo(1);
+    }
+
+    /// <summary>Rejects a straight or premultiplied opacity marker on a one-channel image.</summary>
+    /// <param name="opacity">The OPCT payload in hexadecimal.</param>
+    /// <param name="token">Cancels encoding and validation.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("00")]
+    [Arguments("01")]
+    public async Task GetFileMetadata_ImplicitOpacityOnOneChannel_RejectsData(string opacity, CancellationToken token)
+    {
+        var raw = JpxMetadataInput.Codestream([new(ByteBits, false)], token);
+        var data = JpxMetadataInput.WrapOpacity(raw, Convert.FromHexString(opacity));
+
+        await Assert.That(() => Read(data, token)).Throws<InvalidDataException>();
+    }
+
     /// <summary>Rejects incomplete and out-of-range opacity declarations.</summary>
     /// <param name="opacity">The malformed OPCT payload in hexadecimal.</param>
     /// <param name="token">Cancels encoding and validation.</param>
@@ -40,6 +69,7 @@ public sealed class Jpeg2000MetadataValidationTests
     [Arguments("0201FF")]
     [Arguments("0202FF")]
     [Arguments("0202FFFF00")]
+    [Arguments("01FF")]
     public async Task GetFileMetadata_InvalidJpxOpacity_RejectsData(string opacity, CancellationToken token)
     {
         var raw = JpxMetadataInput.Codestream([new(ByteBits, false), new(ByteBits, false)], token);
@@ -74,7 +104,7 @@ public sealed class Jpeg2000MetadataValidationTests
         await Assert.That(() => Read(data, token)).Throws<InvalidDataException>();
     }
 
-    /// <summary>Reports unsupported indirection instead of silently applying another colour or channel interpretation.</summary>
+    /// <summary>Rejects an interpreted reference without its mandatory fragment list.</summary>
     /// <param name="target">The four-byte type of the referenced box.</param>
     /// <param name="codestream">Whether the cross-reference is inside JPCH rather than JPLH.</param>
     /// <param name="token">Cancels encoding and validation.</param>
@@ -87,7 +117,7 @@ public sealed class Jpeg2000MetadataValidationTests
     [Arguments(0x63726567U, false)]
     [Arguments(0x70636C72U, true)]
     [Arguments(0x636D6170U, true)]
-    public async Task GetFileMetadata_CrossReferencedPresentation_RequiresSupport(uint target, bool codestream, CancellationToken token)
+    public async Task GetFileMetadata_CrossReferenceMissingFragments_RejectsData(uint target, bool codestream, CancellationToken token)
     {
         var container = new ArrayBufferWriter<byte>();
         Span<byte> reference = stackalloc byte[sizeof(uint)];
@@ -97,7 +127,7 @@ public sealed class Jpeg2000MetadataValidationTests
         var data = codestream
             ? JpxMetadataInput.Wrap(raw, [], container.WrittenSpan, [])
             : JpxMetadataInput.Wrap(raw, [], [], container.WrittenSpan);
-        await Assert.That(() => Read(data, token)).Throws<NotSupportedException>();
+        await Assert.That(() => Read(data, token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Allows unconsumed optional metadata and rejects a cross-reference without a target type.</summary>

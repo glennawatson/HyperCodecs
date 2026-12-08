@@ -12,7 +12,7 @@ internal static class TiffStreamJpegPixels
     /// <summary>Loads the optional shared JPEG tables and decodes the page.</summary>
     /// <param name="directory">The seekable file and its first directory.</param>
     /// <param name="size">The visible page size.</param>
-    /// <param name="output">The caller's RGBA buffer for the visible page.</param>
+    /// <param name="output">The caller's red-green-blue-alpha buffer for the visible page.</param>
     /// <param name="cancellationToken">Cancels reads and pixel decoding.</param>
     /// <returns>The pending decode.</returns>
     internal static async ValueTask DecodeAsync(TiffStreamDirectory directory, ImageSize size, Memory<byte> output, CancellationToken cancellationToken)
@@ -50,7 +50,7 @@ internal static class TiffStreamJpegPixels
     /// <param name="directory">The checked TIFF directory and source.</param>
     /// <param name="layout">The JPEG page layout.</param>
     /// <param name="tables">The optional shared JPEG tables.</param>
-    /// <param name="output">The caller's RGBA page.</param>
+    /// <param name="output">The caller's red-green-blue-alpha page.</param>
     /// <param name="cancellationToken">Cancels reads or decoding.</param>
     /// <returns>The pending decode.</returns>
     private static async ValueTask DecodeSegmentsAsync(

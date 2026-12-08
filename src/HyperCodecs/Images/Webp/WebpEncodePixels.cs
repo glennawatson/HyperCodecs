@@ -27,9 +27,6 @@ internal static class WebpEncodePixels
     /// <summary>The first-pixel predictor and the alpha mask of a little-endian RGBA word.</summary>
     private const uint OpaqueBlack = 0xFF000000U;
 
-    /// <summary>The alpha mask when reading a big-endian word without normalizing bytes.</summary>
-    private const uint BigEndianAlphaMask = 0x000000FFU;
-
     /// <summary>The two low bytes of separate 16-bit lanes.</summary>
     private const uint AlternateBytes = 0x00FF00FFU;
 
@@ -40,11 +37,11 @@ internal static class WebpEncodePixels
     /// <param name="source">The complete nonempty RGBA raster.</param>
     /// <param name="cancellationToken">Cancels the scan.</param>
     /// <returns>The constant-pixel and alpha information.</returns>
-    internal static WebpEncodePixelInfo Analyze(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
+    internal static WebpEncodePixelInformation Analyze(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
     {
         var words = MemoryMarshal.Cast<byte, uint>(source);
         var first = words[0];
-        var alphaMask = BitConverter.IsLittleEndian ? OpaqueBlack : BigEndianAlphaMask;
+        const uint alphaMask = OpaqueBlack;
         var different = 0U;
         var opacity = alphaMask;
         for (var start = 0; start < words.Length; start += ScanBlock)
@@ -57,7 +54,7 @@ internal static class WebpEncodePixels
             }
         }
 
-        return new(BitConverter.IsLittleEndian ? first : BinaryPrimitives.ReverseEndianness(first), different == 0, opacity != alphaMask);
+        return new(NativeWords.Reorder(first), different == 0, opacity != alphaMask);
     }
 
     /// <summary>Copies literal words, or computes the per-byte residual using RFC 9649 §3.5.1.</summary>
@@ -135,19 +132,9 @@ internal static class WebpEncodePixels
     /// <summary>Reads the little-endian representation of each untransformed pixel.</summary>
     /// <param name="source">The RGBA bytes.</param>
     /// <param name="destination">The encoded words.</param>
-    private static void CopyLiteralWords(ReadOnlySpan<byte> source, Span<uint> destination)
-    {
-        if (BitConverter.IsLittleEndian)
-        {
-            MemoryMarshal.Cast<byte, uint>(source).CopyTo(destination);
-            return;
-        }
-
-        for (var index = 0; index < destination.Length; index++)
-        {
-            destination[index] = BinaryPrimitives.ReadUInt32LittleEndian(source[(index * ImageSize.PixelBytes)..]);
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void CopyLiteralWords(ReadOnlySpan<byte> source, Span<uint> destination) =>
+        MemoryMarshal.Cast<byte, uint>(source).CopyTo(destination);
 
     /// <summary>Predicts all pixels after the first one from their original left neighbors.</summary>
     /// <param name="row">The original RGBA row.</param>

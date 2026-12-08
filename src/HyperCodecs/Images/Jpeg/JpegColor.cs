@@ -11,19 +11,19 @@ internal enum JpegColor
     Gray = 0,
 
     /// <summary>Three direct RGB components.</summary>
-    Rgb = 1,
+    RedGreenBlue = 1,
 
     /// <summary>Three full-range JFIF luma and chroma components.</summary>
-    YCbCr = 2,
+    LumaChroma = 2,
 
     /// <summary>Four non-inverted CMYK components.</summary>
-    Cmyk = 3,
+    CyanMagentaYellowBlack = 3,
 
     /// <summary>Four inverted CMYK components in an Adobe JPEG.</summary>
-    AdobeCmyk = 4,
+    AdobeCyanMagentaYellowBlack = 4,
 
     /// <summary>Four Adobe YCCK components.</summary>
-    Ycck = 5,
+    LumaChromaBlack = 5,
 
     /// <summary>A grayscale surface whose zero sample represents white.</summary>
     WhiteIsZero = 6,

@@ -22,8 +22,8 @@ internal static class Ffv1WideEncoder
 
         var maximum = (ushort)new Ffv1WideSamples(bits).Mask;
         if (planes.Y.ContainsAnyExceptInRange((ushort)0, maximum)
-            || planes.Cb.ContainsAnyExceptInRange((ushort)0, maximum)
-            || planes.Cr.ContainsAnyExceptInRange((ushort)0, maximum))
+            || planes.ChromaBlue.ContainsAnyExceptInRange((ushort)0, maximum)
+            || planes.ChromaRed.ContainsAnyExceptInRange((ushort)0, maximum))
         {
             throw new ArgumentOutOfRangeException(nameof(planes), "A sample exceeds the declared FFV1 precision.");
         }
@@ -41,14 +41,31 @@ internal static class Ffv1WideEncoder
         var samples = new Ffv1WideSamples(format.BitsPerSample);
         states.Fill(Ffv1RangeStates.Initial);
         WritePlane(ref coder, states, planes.Y, format.Width, slice, samples, cancellationToken);
-        if (format.PixelFormat != Ffv1PixelFormat.YCbCr444)
+        if (format.PixelFormat != Ffv1PixelFormat.LumaChroma444)
         {
             return;
         }
 
         states.Fill(Ffv1RangeStates.Initial);
-        WritePlane(ref coder, states, planes.Cb, format.Width, slice, samples, cancellationToken);
-        WritePlane(ref coder, states, planes.Cr, format.Width, slice, samples, cancellationToken);
+        WritePlane(ref coder, states, planes.ChromaBlue, format.Width, slice, samples, cancellationToken);
+        WritePlane(ref coder, states, planes.ChromaRed, format.Width, slice, samples, cancellationToken);
+    }
+
+    /// <summary>Subtracts the neighbouring predictor, wrapping into the unsigned residual storage.</summary>
+    /// <param name="current">The current row of the slice.</param>
+    /// <param name="above">The preceding row of the same slice.</param>
+    /// <param name="residuals">The wrapped differences.</param>
+    /// <param name="bias">The bit to invert to use signed predictor ordering.</param>
+    /// <param name="vectorize">Whether to form full vectors of residuals.</param>
+    internal static void ComputeResiduals(ReadOnlySpan<ushort> current, ReadOnlySpan<ushort> above, Span<ushort> residuals, ushort bias, bool vectorize)
+    {
+        residuals[0] = (ushort)(current[0] - above[0]);
+        var column = vectorize ? ComputeVectors(current, above, residuals, bias) : 1;
+        for (; column < current.Length; column++)
+        {
+            var predictor = Ffv1WideSamples.Predict(current[column - 1], above[column], above[column - 1], bias);
+            residuals[column] = (ushort)(current[column] - predictor);
+        }
     }
 
     /// <summary>Writes modular differences for a single source plane.</summary>
@@ -120,26 +137,10 @@ internal static class Ffv1WideEncoder
 
         var mask = samples.Mask;
         var sign = (mask + 1) >> 1;
-        ComputeResiduals(current, above, residuals, samples.PredictorBias);
+        ComputeResiduals(current, above, residuals, samples.PredictorBias, Vector128.IsHardwareAccelerated);
         foreach (var residual in residuals)
         {
             coder.WriteInteger(states, ((residual & mask) ^ sign) - sign, signed: true);
-        }
-    }
-
-    /// <summary>Subtracts the neighbouring predictor, wrapping into the unsigned residual storage.</summary>
-    /// <param name="current">The current row of the slice.</param>
-    /// <param name="above">The preceding row of the same slice.</param>
-    /// <param name="residuals">The wrapped differences.</param>
-    /// <param name="bias">The bit to invert to use signed predictor ordering.</param>
-    private static void ComputeResiduals(ReadOnlySpan<ushort> current, ReadOnlySpan<ushort> above, Span<ushort> residuals, ushort bias)
-    {
-        residuals[0] = (ushort)(current[0] - above[0]);
-        var column = Vector128.IsHardwareAccelerated ? ComputeVectors(current, above, residuals, bias) : 1;
-        for (; column < current.Length; column++)
-        {
-            var predictor = Ffv1WideSamples.Predict(current[column - 1], above[column], above[column - 1], bias);
-            residuals[column] = (ushort)(current[column] - predictor);
         }
     }
 

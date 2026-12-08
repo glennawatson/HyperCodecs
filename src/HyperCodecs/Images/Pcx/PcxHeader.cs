@@ -13,7 +13,7 @@ namespace HyperCodecs.Images.Pcx;
 /// <param name="BitsPerPlane">The number of bits per sample in each plane.</param>
 /// <param name="PlaneCount">The number of planes in each row.</param>
 /// <param name="BytesPerPlane">The padded byte count of each plane in a row.</param>
-/// <param name="IsRle">Whether the rows use run-length encoding.</param>
+/// <param name="IsRunLength">Whether the rows use run-length encoding.</param>
 /// <param name="IsGrayscale">Whether 8-bit indices without a palette are grayscale.</param>
 internal readonly record struct PcxHeader(
     ImageSize Size,
@@ -21,7 +21,7 @@ internal readonly record struct PcxHeader(
     int BitsPerPlane,
     int PlaneCount,
     int BytesPerPlane,
-    bool IsRle,
+    bool IsRunLength,
     bool IsGrayscale)
 {
     /// <summary>The encoded length of the fixed header.</summary>
@@ -37,7 +37,7 @@ internal readonly record struct PcxHeader(
     internal const int MaximumPlanes = 4;
 
     /// <summary>The plane count of a truecolor image without alpha.</summary>
-    internal const int RgbPlanes = 3;
+    internal const int RedGreenBluePlanes = 3;
 
     /// <summary>The ZSoft manufacturer signature.</summary>
     private const byte Manufacturer = 0x0A;
@@ -55,7 +55,7 @@ internal readonly record struct PcxHeader(
     private const int EncodingOffset = 2;
 
     /// <summary>The encoding value for byte run-length coding.</summary>
-    private const byte RleEncoding = 1;
+    private const byte RunLengthEncoding = 1;
 
     /// <summary>The offset of the bit depth per sample plane.</summary>
     private const int DepthOffset = 3;
@@ -73,13 +73,13 @@ internal readonly record struct PcxHeader(
     private const int BottomOffset = 10;
 
     /// <summary>The offset of the horizontal resolution in dots per inch.</summary>
-    private const int HorizontalDpiOffset = 12;
+    private const int HorizontalDotsPerInchOffset = 12;
 
     /// <summary>The offset of the vertical resolution in dots per inch.</summary>
-    private const int VerticalDpiOffset = 14;
+    private const int VerticalDotsPerInchOffset = 14;
 
     /// <summary>The square-pixel resolution used when no density is supplied.</summary>
-    private const ushort DefaultDpi = 72;
+    private const ushort DefaultDotsPerInch = 72;
 
     /// <summary>The offset of the plane count.</summary>
     private const int PlanesOffset = 65;
@@ -88,7 +88,7 @@ internal readonly record struct PcxHeader(
     private const int StrideOffset = 66;
 
     /// <summary>The offset of the palette interpretation field.</summary>
-    private const int PaletteInfoOffset = 68;
+    private const int PaletteInformationOffset = 68;
 
     /// <summary>The palette interpretation for colour images.</summary>
     private const ushort ColorPalette = 1;
@@ -106,7 +106,7 @@ internal readonly record struct PcxHeader(
     internal int RowBytes => PlaneCount * BytesPerPlane;
 
     /// <summary>Gets a value indicating whether the image has separate byte-sized color planes.</summary>
-    internal bool IsTrueColor => BitsPerPlane == ByteDepth && PlaneCount >= RgbPlanes;
+    internal bool IsTrueColor => BitsPerPlane == ByteDepth && PlaneCount >= RedGreenBluePlanes;
 
     /// <summary>Gets a value indicating whether the header can store a custom palette.</summary>
     internal bool HasCustomPalette => Version is CustomEgaVersion or VgaVersion;
@@ -118,27 +118,27 @@ internal readonly record struct PcxHeader(
         source.Length > EncodingOffset
         && source[0] == Manufacturer
         && source[1] is 0 or CustomEgaVersion or FixedEgaVersion or WindowsVersion or VgaVersion
-        && source[EncodingOffset] is 0 or RleEncoding;
+        && source[EncodingOffset] is 0 or RunLengthEncoding;
 
     /// <summary>Writes the version 5 header for a planar 24-bit RGB image.</summary>
     /// <param name="destination">Exactly the bytes of the PCX header.</param>
     /// <param name="size">The validated dimensions of the source raster.</param>
     /// <param name="stride">The even, padded byte count of one colour plane per row.</param>
-    internal static void WriteRgb(Span<byte> destination, ImageSize size, ushort stride)
+    internal static void WriteRedGreenBlue(Span<byte> destination, ImageSize size, ushort stride)
     {
         // ZSoft PCX Technical Reference Manual, revision 5: File Header Format and 24-Bit .PCX Files.
         destination.Clear();
         destination[0] = Manufacturer;
         destination[1] = VgaVersion;
-        destination[EncodingOffset] = RleEncoding;
+        destination[EncodingOffset] = RunLengthEncoding;
         destination[DepthOffset] = ByteDepth;
         BinaryPrimitives.WriteUInt16LittleEndian(destination[RightOffset..], (ushort)(size.Width - 1));
         BinaryPrimitives.WriteUInt16LittleEndian(destination[BottomOffset..], (ushort)(size.Height - 1));
-        BinaryPrimitives.WriteUInt16LittleEndian(destination[HorizontalDpiOffset..], DefaultDpi);
-        BinaryPrimitives.WriteUInt16LittleEndian(destination[VerticalDpiOffset..], DefaultDpi);
-        destination[PlanesOffset] = RgbPlanes;
+        BinaryPrimitives.WriteUInt16LittleEndian(destination[HorizontalDotsPerInchOffset..], DefaultDotsPerInch);
+        BinaryPrimitives.WriteUInt16LittleEndian(destination[VerticalDotsPerInchOffset..], DefaultDotsPerInch);
+        destination[PlanesOffset] = RedGreenBluePlanes;
         BinaryPrimitives.WriteUInt16LittleEndian(destination[StrideOffset..], stride);
-        BinaryPrimitives.WriteUInt16LittleEndian(destination[PaletteInfoOffset..], ColorPalette);
+        BinaryPrimitives.WriteUInt16LittleEndian(destination[PaletteInformationOffset..], ColorPalette);
     }
 
     /// <summary>Reads a complete header and validates the stored plane layout.</summary>
@@ -171,7 +171,7 @@ internal readonly record struct PcxHeader(
             throw new InvalidDataException("Invalid or unsupported PCX scanline layout.");
         }
 
-        return new(size, version, bits, planes, stride, source[EncodingOffset] == RleEncoding, ReadWord(source, PaletteInfoOffset) == GrayscalePalette);
+        return new(size, version, bits, planes, stride, source[EncodingOffset] == RunLengthEncoding, ReadWord(source, PaletteInformationOffset) == GrayscalePalette);
     }
 
     /// <summary>Checks whether the depth and planes form a known PCX pixel layout.</summary>
@@ -184,7 +184,7 @@ internal readonly record struct PcxHeader(
         {
             1 => planes is >= 1 and <= MaximumPlanes,
             CgaDepth or EgaDepth => planes == 1,
-            ByteDepth => planes == 1 || (version == VgaVersion && planes is RgbPlanes or MaximumPlanes),
+            ByteDepth => planes == 1 || (version == VgaVersion && planes is RedGreenBluePlanes or MaximumPlanes),
             _ => false,
         };
 

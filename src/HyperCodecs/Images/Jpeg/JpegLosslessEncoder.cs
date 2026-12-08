@@ -26,7 +26,7 @@ internal static class JpegLosslessEncoder
     {
         ArgumentNullException.ThrowIfNull(destination);
         cancellationToken.ThrowIfCancellationRequested();
-        var encoding = new JpegLosslessEncoding(size, BytePrecision, JpegLosslessEncoding.RgbComponents);
+        var encoding = new JpegLosslessEncoding(size, BytePrecision, JpegLosslessEncoding.RedGreenBlueComponents);
         encoding.Validate();
         var stride = size.Width * ImageSize.PixelBytes;
         ArgumentOutOfRangeException.ThrowIfNotEqual((long)pixels.Length, (long)stride * size.Height, nameof(pixels));
@@ -39,7 +39,7 @@ internal static class JpegLosslessEncoder
         {
             cancellationToken.ThrowIfCancellationRequested();
             var row = pixels.Slice(y * stride, stride);
-            JpegLosslessEncoderRows.WriteRgb(ref writer, row, above, encoding.Initial);
+            JpegLosslessEncoderRows.WriteRedGreenBlue(ref writer, row, above, encoding.Initial);
             above = row;
         }
 

@@ -18,10 +18,10 @@ internal static class AnnexB
     private const int AvcLengthSizeAt = 4;
 
     /// <summary>The offset in an AVC decoder configuration record of the byte that holds the number of sequence parameter sets.</summary>
-    private const int AvcSpsCountAt = 5;
+    private const int AvcSequenceParameterSetCountAt = 5;
 
     /// <summary>The mask of the number of sequence parameter sets.</summary>
-    private const int AvcSpsCountMask = 0x1F;
+    private const int AvcSequenceParameterSetCountMask = 0x1F;
 
     /// <summary>The offset in an HEVC decoder configuration record of the byte that holds the NAL length size.</summary>
     private const int HevcLengthSizeAt = 21;
@@ -41,6 +41,9 @@ internal static class AnnexB
     /// <summary>The bytes of a three byte NAL length.</summary>
     private const int MediumLength = 3;
 
+    /// <summary>The most bytes a NAL length can have.</summary>
+    private const int MaxLengthSize = 4;
+
     /// <summary>Gets the bytes that start each NAL unit in a byte stream.</summary>
     private static ReadOnlySpan<byte> StartCode => [0, 0, 0, 1];
 
@@ -51,7 +54,10 @@ internal static class AnnexB
     internal static int LengthSize(MediaCodec codec, ReadOnlySpan<byte> record)
     {
         var at = codec == MediaCodec.H265 ? HevcLengthSizeAt : AvcLengthSizeAt;
-        return record.Length > at ? (record[at] & LengthSizeMask) + 1 : 0;
+
+        // A decoder configuration record starts with its version, 1; a configuration that starts with a zero byte is a byte stream
+        // of parameter sets, whose packets carry start codes, which these system decoders are not given.
+        return record.Length > at && record[0] != 0 ? (record[at] & LengthSizeMask) + 1 : 0;
     }
 
     /// <summary>Writes the parameter sets of a decoder configuration record as a byte stream with start codes.</summary>
@@ -69,10 +75,15 @@ internal static class AnnexB
     /// <param name="packet">The packet, with a length in front of each NAL unit.</param>
     /// <param name="lengthSize">The bytes of each length.</param>
     /// <param name="destination">Receives the NAL units.</param>
-    /// <returns><see langword="false"/> when a length runs past the end of the packet.</returns>
+    /// <returns><see langword="false"/> when a length runs past the end of the packet or the length is not 1 to 4 bytes.</returns>
     internal static bool WriteUnits(ReadOnlySpan<byte> packet, int lengthSize, IBufferWriter<byte> destination)
     {
         ArgumentNullException.ThrowIfNull(destination);
+        if (lengthSize is < 1 or > MaxLengthSize)
+        {
+            return false;
+        }
+
         var position = 0;
         while (position + lengthSize <= packet.Length)
         {
@@ -136,21 +147,21 @@ internal static class AnnexB
     /// <returns><see langword="true"/> when a set was written.</returns>
     private static bool WriteAvcSets(ReadOnlySpan<byte> record, IBufferWriter<byte> destination)
     {
-        if (record.Length <= AvcSpsCountAt)
+        if (record.Length <= AvcSequenceParameterSetCountAt)
         {
             return false;
         }
 
-        var position = AvcSpsCountAt + 1;
-        var written = WriteSets(record, ref position, record[AvcSpsCountAt] & AvcSpsCountMask, destination);
+        var position = AvcSequenceParameterSetCountAt + 1;
+        var written = WriteSets(record, ref position, record[AvcSequenceParameterSetCountAt] & AvcSequenceParameterSetCountMask, destination);
         if (position >= record.Length)
         {
             return written > 0;
         }
 
-        var ppsCount = record[position];
+        var pictureParameterSetCount = record[position];
         position++;
-        return written + WriteSets(record, ref position, ppsCount, destination) > 0;
+        return written + WriteSets(record, ref position, pictureParameterSetCount, destination) > 0;
     }
 
     /// <summary>Writes the parameter sets of an HEVC decoder configuration record.</summary>
@@ -186,7 +197,7 @@ internal static class AnnexB
     private static int WriteSets(ReadOnlySpan<byte> record, ref int position, int count, IBufferWriter<byte> destination)
     {
         var written = 0;
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
             if (position + ShortLength > record.Length)
             {

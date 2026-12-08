@@ -17,10 +17,10 @@ internal enum ImageAreaFilter
     BytePacked = 2,
 
     /// <summary>Averages the stored color bytes with straight-alpha weighting.</summary>
-    ByteRgba = 3,
+    ByteRedGreenBlueAlpha = 3,
 
     /// <summary>Averages straight RGBA in linear light.</summary>
-    LinearRgba = 4,
+    LinearRedGreenBlueAlpha = 4,
 
     /// <summary>Averages premultiplied BGRA in linear light.</summary>
     LinearPremultiplied = 5,

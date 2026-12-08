@@ -102,7 +102,7 @@ internal sealed class H265ScalingLists
     /// <param name="reader">The bits.</param>
     /// <returns>The lists.</returns>
     /// <exception cref="InvalidDataException">The lists are damaged.</exception>
-    internal static H265ScalingLists Read(ref MsbBitReader reader)
+    internal static H265ScalingLists Read(ref MostSignificantBitReader reader)
     {
         var lists = new byte[Sizes * Matrices][];
         var cornerCoefficients = new byte[Sizes * Matrices];
@@ -175,12 +175,12 @@ internal sealed class H265ScalingLists
     /// <param name="lists">Receives the list.</param>
     /// <param name="cornerCoefficients">Receives the corner coefficient.</param>
     /// <exception cref="InvalidDataException">The list refers to a list that does not exist.</exception>
-    private static void ReadOne(ref MsbBitReader reader, int size, int matrix, int step, byte[][] lists, byte[] cornerCoefficients)
+    private static void ReadOne(ref MostSignificantBitReader reader, int size, int matrix, int step, byte[][] lists, byte[] cornerCoefficients)
     {
         var index = (size * Matrices) + matrix;
         if (!reader.ReadBit())
         {
-            var delta = (int)ExpGolomb.ReadUe(ref reader);
+            var delta = (int)ExponentialGolomb.ReadUnsigned(ref reader);
             var reference = matrix - (delta * step);
             if (delta == 0)
             {
@@ -204,15 +204,15 @@ internal sealed class H265ScalingLists
         var next = StartValue;
         if (size > Size8x8)
         {
-            next = ExpGolomb.ReadSe(ref reader) + StartValue;
+            next = ExponentialGolomb.ReadSigned(ref reader) + StartValue;
             cornerCoefficients[index] = (byte)next;
         }
 
         var list = new byte[count];
-        for (var i = 0; i < count; i++)
+        for (var outerIndex = 0; outerIndex < count; outerIndex++)
         {
-            next = (next + ExpGolomb.ReadSe(ref reader) + ValueRange) % ValueRange;
-            list[i] = (byte)next;
+            next = (next + ExponentialGolomb.ReadSigned(ref reader) + ValueRange) % ValueRange;
+            list[outerIndex] = (byte)next;
         }
 
         lists[index] = list;
@@ -229,14 +229,14 @@ internal sealed class H265ScalingLists
         var factors = new byte[side * side];
         var scan = H265ScanOrder.Diagonal(size == 0 ? Log2Side4x4 : Log2Side8x8);
         var ratio = size <= Size8x8 ? 1 : 1 << (size - Size8x8);
-        for (var i = 0; i < list.Length; i++)
+        for (var index = 0; index < list.Length; index++)
         {
-            var position = scan[i];
-            for (var j = 0; j < ratio; j++)
+            var position = scan[index];
+            for (var innerIndex = 0; innerIndex < ratio; innerIndex++)
             {
-                for (var k = 0; k < ratio; k++)
+                for (var innermostIndex = 0; innermostIndex < ratio; innermostIndex++)
                 {
-                    factors[(((position.Y * ratio) + j) * side) + (position.X * ratio) + k] = list[i];
+                    factors[(((position.Y * ratio) + innerIndex) * side) + (position.X * ratio) + innermostIndex] = list[index];
                 }
             }
         }

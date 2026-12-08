@@ -115,8 +115,8 @@ internal static class Ffv1SliceWriter
 
         // Section 3.6 uses one context model for both color-difference planes.
         states.Fill(Ffv1RangeStates.Initial);
-        WritePlane(ref coder, states, planes.Cb, format.Width, slice, cancellationToken);
-        WritePlane(ref coder, states, planes.Cr, format.Width, slice, cancellationToken);
+        WritePlane(ref coder, states, planes.ChromaBlue, format.Width, slice, cancellationToken);
+        WritePlane(ref coder, states, planes.ChromaRed, format.Width, slice, cancellationToken);
     }
 
     /// <summary>Writes the luma and optional chroma planes in Golomb-Rice coding order.</summary>
@@ -135,8 +135,8 @@ internal static class Ffv1SliceWriter
         }
 
         state = Ffv1RiceState.Initial;
-        Ffv1RiceEncoder.WritePlane(ref bits, planes.Cb, format.Width, slice, ref state, cancellationToken);
-        Ffv1RiceEncoder.WritePlane(ref bits, planes.Cr, format.Width, slice, ref state, cancellationToken);
+        Ffv1RiceEncoder.WritePlane(ref bits, planes.ChromaBlue, format.Width, slice, ref state, cancellationToken);
+        Ffv1RiceEncoder.WritePlane(ref bits, planes.ChromaRed, format.Width, slice, ref state, cancellationToken);
     }
 
     /// <summary>Writes one plane using only data within the co-located slice.</summary>

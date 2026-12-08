@@ -12,18 +12,18 @@ internal static class H264InterMacroblock
     /// <param name="picture">The picture being decoded.</param>
     /// <param name="slice">The number of the slice.</param>
     /// <param name="address">The macroblock's address.</param>
-    internal static void Begin(H264CurrentMb macroblock, H264Picture picture, int slice, int address)
+    internal static void Begin(H264CurrentMacroblock macroblock, H264Picture picture, int slice, int address)
     {
         macroblock.Address = address;
-        macroblock.X = address % picture.MbWidth;
-        macroblock.Y = address / picture.MbWidth;
-        macroblock.Kind = H264MbKind.Inter;
-        macroblock.CbpLuma = 0;
-        macroblock.CbpChroma = 0;
+        macroblock.X = address % picture.MacroblockWidth;
+        macroblock.Y = address / picture.MacroblockWidth;
+        macroblock.Kind = H264MacroblockKind.Inter;
+        macroblock.CodedBlockPatternLuma = 0;
+        macroblock.CodedBlockPatternChroma = 0;
         macroblock.ClearCoefficients();
-        picture.SliceOfMb[address] = slice;
-        picture.Kinds[address] = H264MbKind.Inter;
-        Array.Clear(picture.Counts, address * H264Picture.CountsPerMb, H264Picture.CountsPerMb);
+        picture.SliceOfMacroblock[address] = slice;
+        picture.Kinds[address] = H264MacroblockKind.Inter;
+        Array.Clear(picture.Counts, address * H264Picture.CountsPerMacroblock, H264Picture.CountsPerMacroblock);
         picture.ClearMotion(address);
     }
 
@@ -32,11 +32,11 @@ internal static class H264InterMacroblock
     /// <param name="picture">The picture being decoded.</param>
     /// <param name="slice">The number of the slice.</param>
     /// <param name="address">The macroblock's address.</param>
-    internal static void BeginCabac(H264CurrentMb macroblock, H264Picture picture, int slice, int address)
+    internal static void BeginContextAdaptiveBinaryArithmeticCoding(H264CurrentMacroblock macroblock, H264Picture picture, int slice, int address)
     {
         Begin(macroblock, picture, slice, address);
-        picture.Cbp[address] = 0;
+        picture.CodedBlockPattern[address] = 0;
         picture.ChromaModes[address] = 0;
-        picture.DcFlags[address] = 0;
+        picture.AverageFlags[address] = 0;
     }
 }

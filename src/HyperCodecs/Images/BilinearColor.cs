@@ -80,9 +80,9 @@ internal static class BilinearColor
         {
             var (first, second, weight) = columns[index];
             var columnWeight = Vector128.Create(weight);
-            var a = BilinearVectors.Lerp(Load(top[first], straightAlpha), Load(top[second], straightAlpha), columnWeight);
-            var b = BilinearVectors.Lerp(Load(bottom[first], straightAlpha), Load(bottom[second], straightAlpha), columnWeight);
-            var value = BilinearVectors.Lerp(a, b, rowWeight);
+            var topBlend = BilinearVectors.LinearInterpolation(Load(top[first], straightAlpha), Load(top[second], straightAlpha), columnWeight);
+            var bottomBlend = BilinearVectors.LinearInterpolation(Load(bottom[first], straightAlpha), Load(bottom[second], straightAlpha), columnWeight);
+            var value = BilinearVectors.LinearInterpolation(topBlend, bottomBlend, rowWeight);
             destination[index] = straightAlpha ? PackStraight(value) : BilinearVectors.Pack(value);
         }
     }

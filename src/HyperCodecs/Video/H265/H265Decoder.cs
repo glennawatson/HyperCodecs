@@ -50,7 +50,7 @@ public sealed class H265Decoder : VideoDecoder
     private readonly int _lengthSize;
 
     /// <summary>The NAL units of the packet being decoded.</summary>
-    private readonly List<NalRange> _nals = [];
+    private readonly List<NalRange> _networkAbstractionLayers = [];
 
     /// <summary>The work areas of inter prediction, shared by every picture.</summary>
     private readonly H265PredictionBuffers _prediction = new();
@@ -67,9 +67,6 @@ public sealed class H265Decoder : VideoDecoder
     /// <summary>The slice segments made for the hardware so far, kept between pictures so keeping a segment makes none.</summary>
     private readonly List<H265HardwareSlice> _hardwareSliceStore = [];
 
-    /// <summary>What the hardware is given for a picture, filled again for each picture.</summary>
-    private readonly H265HardwarePicture _hardwarePicture = new();
-
     /// <summary>The pictures that held a hardware surface that has been given back, to be used again once the buffer no longer holds them.</summary>
     private readonly List<H265Picture> _spareHardware = [with(SpareCapacity)];
 
@@ -80,13 +77,13 @@ public sealed class H265Decoder : VideoDecoder
     private readonly List<H265Picture> _live = [];
 
     /// <summary>The decoded picture buffer.</summary>
-    private readonly H265Dpb _dpb = new();
+    private readonly H265DecodedPictureBuffer _decodedPictureBuffer = new();
 
     /// <summary>Works out picture order counts.</summary>
-    private readonly H265PocState _poc = new();
+    private readonly H265PictureOrderCountState _pictureOrderCount = new();
 
     /// <summary>The set of reference pictures of the picture being decoded.</summary>
-    private readonly H265RefPicSet _refSet = new();
+    private readonly H265ReferencePictureSet _referenceSet = new();
 
     /// <summary>The slice context, made once and started again for each picture.</summary>
     private readonly H265SliceContext _contextStore;
@@ -110,7 +107,7 @@ public sealed class H265Decoder : VideoDecoder
     private readonly List<VideoFrame> _ready = [];
 
     /// <summary>The payload of the NAL unit being decoded.</summary>
-    private byte[] _rbsp = new byte[1_024];
+    private byte[] _rawByteSequencePayload = new byte[1_024];
 
     /// <summary>The slice context of the picture being decoded, or <see langword="null"/> between pictures.</summary>
     private H265SliceContext? _context;
@@ -121,11 +118,8 @@ public sealed class H265Decoder : VideoDecoder
     /// <summary>The job for the picture being read, or <see langword="null"/> between pictures and when the hardware decodes.</summary>
     private H265PictureJob? _job;
 
-    /// <summary>The sequence parameter set of the picture being started, for <see cref="_makeMissing"/>.</summary>
-    private H265Sps? _startSps;
-
-    /// <summary>The picture parameter set of the picture being started, for <see cref="_makeMissing"/>.</summary>
-    private H265Pps? _startPps;
+    /// <summary>The parameter sets of the picture being started, for <see cref="_makeMissing"/>.</summary>
+    private H265ParameterPair _startSets;
 
     /// <summary>Whether <see cref="_lastIndependent"/> holds a header.</summary>
     private bool _hasLastIndependent;
@@ -134,16 +128,16 @@ public sealed class H265Decoder : VideoDecoder
     private H265PictureLayout? _layout;
 
     /// <summary>The picture parameter set the layout was made from.</summary>
-    private H265Pps? _layoutPps;
+    private H265PictureParameterSet? _layoutPictureParameterSet;
 
     /// <summary>The sequence parameter set the layout was made from.</summary>
-    private H265Sps? _layoutSps;
+    private H265SequenceParameterSet? _layoutSequenceParameterSet;
 
     /// <summary>Whether the next IRAP picture starts a new coded video sequence, because the stream just started or an end of sequence came.</summary>
     private bool _expectNewSequence = true;
 
     /// <summary>Whether leading pictures that need pictures from before the last random access point are skipped.</summary>
-    private bool _skipRasl;
+    private bool _skipRandomAccessSkippedLeading;
 
     /// <summary>The time of the packet being decoded.</summary>
     private double _time;
@@ -175,16 +169,16 @@ public sealed class H265Decoder : VideoDecoder
         ArgumentNullException.ThrowIfNull(packet);
         ArgumentNullException.ThrowIfNull(output);
         var data = packet.Data;
-        if (!NalUnits.ListLengthPrefixed(data, _lengthSize, _nals))
+        if (!NetworkAbstractionLayerUnits.ListLengthPrefixed(data, _lengthSize, _networkAbstractionLayers))
         {
             throw new InvalidDataException("An H.265 packet is not valid.");
         }
 
         EnsureWorkers();
         _time = packet.Time;
-        foreach (var nalUnit in _nals)
+        foreach (var networkAbstractionLayerUnit in _networkAbstractionLayers)
         {
-            HandleNal(data.Slice(nalUnit.Offset, nalUnit.Length), _ready);
+            HandleNetworkAbstractionLayer(data.Slice(networkAbstractionLayerUnit.Offset, networkAbstractionLayerUnit.Length), _ready);
         }
 
         FinishPicture(_ready);
@@ -210,10 +204,10 @@ public sealed class H265Decoder : VideoDecoder
         _hasLastIndependent = false;
         _hardwareSlices.Clear();
         _hardwareBytes.ResetWrittenCount();
-        _dpb.Clear();
-        _poc.Reset();
+        _decodedPictureBuffer.Clear();
+        _pictureOrderCount.Reset();
         _expectNewSequence = true;
-        _skipRasl = false;
+        _skipRandomAccessSkippedLeading = false;
     }
 
     /// <summary>Makes a decoder for an H.265 track that leaves the reconstruction of pictures to hardware.</summary>
@@ -230,7 +224,7 @@ public sealed class H265Decoder : VideoDecoder
     /// <summary>Reads the first sequence parameter set of a track's configuration record.</summary>
     /// <param name="track">The track, whose configuration is the HEVC decoder configuration record.</param>
     /// <returns>The set, or <see langword="null"/> when the configuration cannot be read.</returns>
-    internal static H265Sps? ReadFirstSps(MediaTrack track)
+    internal static H265SequenceParameterSet? ReadFirstSequenceParameterSet(MediaTrack track)
     {
         ArgumentNullException.ThrowIfNull(track);
         var data = track.Configuration.Span;
@@ -249,7 +243,7 @@ public sealed class H265Decoder : VideoDecoder
             return null;
         }
 
-        return sets.FirstSps();
+        return sets.FirstSequenceParameterSet();
     }
 
     /// <summary>Finds how many pictures a track's sequence lets come before another in decoding order and after it in output order.</summary>
@@ -274,17 +268,12 @@ public sealed class H265Decoder : VideoDecoder
             return -1;
         }
 
-        return sets.FirstSps()?.Ordering.MaxNumReorder ?? -1;
+        return sets.FirstSequenceParameterSet()?.Ordering.MaximumNumberReorder ?? -1;
     }
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (!disposing)
-        {
-            return;
-        }
-
         WaitForJobs();
         _workers?.Dispose();
     }
@@ -313,7 +302,7 @@ public sealed class H265Decoder : VideoDecoder
             throw new NotSupportedException("The H.265 configuration is damaged.", exception);
         }
 
-        var sequenceParameterSet = sets.FirstSps() ?? throw new NotSupportedException("The H.265 configuration has no sequence parameter set.");
+        var sequenceParameterSet = sets.FirstSequenceParameterSet() ?? throw new NotSupportedException("The H.265 configuration has no sequence parameter set.");
         H265Support.Check(sequenceParameterSet);
         var shown = H265FrameConverter.ShownSize(sequenceParameterSet);
         var decoder = new H265Decoder(shown.Width, shown.Height, (data[LengthSizeAt] & LengthSizeMask) + 1, hardware);
@@ -329,7 +318,7 @@ public sealed class H265Decoder : VideoDecoder
     {
         var position = ArraysAt;
         var arrays = data[ArrayCountAt];
-        for (var i = 0; i < arrays; i++)
+        for (var index = 0; index < arrays; index++)
         {
             if (position + ArrayHeaderBytes > data.Length)
             {
@@ -372,82 +361,101 @@ public sealed class H265Decoder : VideoDecoder
     /// <summary>Adds a parameter set from a NAL unit.</summary>
     /// <param name="sets">Receives the set.</param>
     /// <param name="type">The NAL unit type.</param>
-    /// <param name="nalUnit">The NAL unit including its header.</param>
-    private static void AddUnit(H265ParameterSets sets, int type, ReadOnlySpan<byte> nalUnit)
+    /// <param name="networkAbstractionLayerUnit">The NAL unit including its header.</param>
+    private static void AddUnit(H265ParameterSets sets, int type, ReadOnlySpan<byte> networkAbstractionLayerUnit)
     {
-        if (type is not (H265Nal.Sps or H265Nal.Pps))
+        if (type is not (H265NetworkAbstractionLayer.SequenceParameterSet or H265NetworkAbstractionLayer.PictureParameterSet))
         {
             return;
         }
 
         // Streams repeat their parameter sets before every key picture; a set that is already stored is not read again,
         // so the picture layout built from it is kept too.
-        if (sets.IsStored(type == H265Nal.Sps, nalUnit))
+        if (sets.IsStored(type == H265NetworkAbstractionLayer.SequenceParameterSet, networkAbstractionLayerUnit))
         {
             return;
         }
 
-        var raw = nalUnit.ToArray();
-        var buffer = new byte[nalUnit.Length];
-        var length = NalUnits.Unescape(nalUnit, buffer, H265Nal.HeaderBytes);
-        if (type == H265Nal.Sps)
+        var raw = networkAbstractionLayerUnit.ToArray();
+        var buffer = new byte[networkAbstractionLayerUnit.Length];
+        var length = NetworkAbstractionLayerUnits.Unescape(networkAbstractionLayerUnit, buffer, H265NetworkAbstractionLayer.HeaderBytes);
+        if (type == H265NetworkAbstractionLayer.SequenceParameterSet)
         {
-            sets.Add(H265SpsReader.Read(buffer.AsSpan(0, length)), raw);
+            sets.Add(H265SequenceParameterSetReader.Read(buffer.AsSpan(0, length)), raw);
         }
         else
         {
-            sets.Add(H265PpsReader.Read(buffer.AsSpan(0, length)), raw);
+            sets.Add(H265PictureParameterSetReader.Read(buffer.AsSpan(0, length)), raw);
         }
     }
 
-    /// <summary>Handles one NAL unit of a packet.</summary>
-    /// <param name="nalUnit">The NAL unit including its header.</param>
-    /// <param name="output">Receives frames that become ready.</param>
-    private void HandleNal(ReadOnlySpan<byte> nalUnit, List<VideoFrame> output)
+    /// <summary>Gives a job the slice segment just read, with its own copy of the reference lists built for it.</summary>
+    /// <param name="job">The job of the picture.</param>
+    /// <param name="rawByteSequencePayload">The payload of the segment's network abstraction layer unit.</param>
+    /// <param name="header">The segment header.</param>
+    /// <param name="context">The context, whose reference lists belong to this segment.</param>
+    private static void AddSegment(H265PictureJob job, ReadOnlySpan<byte> rawByteSequencePayload, H265SliceHeader header, H265SliceContext context)
     {
-        if (nalUnit.Length <= H265Nal.HeaderBytes || H265Nal.LayerOf(nalUnit) != 0)
+        job.NextSlice().Fill(rawByteSequencePayload, header, context);
+        foreach (var picture in context.ReferenceList0)
+        {
+            job.Use(picture);
+        }
+
+        foreach (var picture in context.ReferenceList1)
+        {
+            job.Use(picture);
+        }
+    }
+
+    /// <summary>Handles one network abstraction layer unit of a packet.</summary>
+    /// <param name="networkAbstractionLayerUnit">The NAL unit including its header.</param>
+    /// <param name="output">Receives frames that become ready.</param>
+    private void HandleNetworkAbstractionLayer(ReadOnlySpan<byte> networkAbstractionLayerUnit, List<VideoFrame> output)
+    {
+        if (networkAbstractionLayerUnit.Length <= H265NetworkAbstractionLayer.HeaderBytes || H265NetworkAbstractionLayer.LayerOf(networkAbstractionLayerUnit) != 0)
         {
             return;
         }
 
-        var type = H265Nal.TypeOf(nalUnit);
-        if (type is H265Nal.Sps or H265Nal.Pps)
+        var type = H265NetworkAbstractionLayer.TypeOf(networkAbstractionLayerUnit);
+        if (type is H265NetworkAbstractionLayer.SequenceParameterSet or H265NetworkAbstractionLayer.PictureParameterSet)
         {
             FinishPicture(output);
-            AddUnit(_sets, type, nalUnit);
+            AddUnit(_sets, type, networkAbstractionLayerUnit);
         }
-        else if (type is H265Nal.EndOfSequence or H265Nal.EndOfBitstream)
+        else if (type is H265NetworkAbstractionLayer.EndOfSequence or H265NetworkAbstractionLayer.EndOfBitstream)
         {
             FinishPicture(output);
             _expectNewSequence = true;
         }
-        else if (H265Nal.IsSlice(type))
+        else if (H265NetworkAbstractionLayer.IsSlice(type))
         {
-            HandleSlice(nalUnit, type, output);
+            HandleSlice(networkAbstractionLayerUnit, type, output);
         }
     }
 
     /// <summary>Decodes one slice segment, starting a picture first when the segment begins one.</summary>
-    /// <param name="nalUnit">The NAL unit including its header.</param>
+    /// <param name="networkAbstractionLayerUnit">The NAL unit including its header.</param>
     /// <param name="type">The NAL unit type.</param>
     /// <param name="output">Receives frames that become ready.</param>
-    private void HandleSlice(ReadOnlySpan<byte> nalUnit, int type, List<VideoFrame> output)
+    private void HandleSlice(ReadOnlySpan<byte> networkAbstractionLayerUnit, int type, List<VideoFrame> output)
     {
-        if (_rbsp.Length < nalUnit.Length)
+        if (_rawByteSequencePayload.Length < networkAbstractionLayerUnit.Length)
         {
-            _rbsp = new byte[nalUnit.Length];
+            _rawByteSequencePayload = new byte[networkAbstractionLayerUnit.Length];
         }
 
-        var length = NalUnits.Unescape(nalUnit, _rbsp, H265Nal.HeaderBytes);
-        var rbsp = _rbsp.AsSpan(0, length);
-        if (!rbsp.IsEmpty && (rbsp[0] & 0x80) != 0)
+        var length = NetworkAbstractionLayerUnits.Unescape(networkAbstractionLayerUnit, _rawByteSequencePayload, H265NetworkAbstractionLayer.HeaderBytes);
+        var rawByteSequencePayload = _rawByteSequencePayload.AsSpan(0, length);
+        if ((rawByteSequencePayload[0] & 0x80) != 0)
         {
             FinishPicture(output);
         }
 
         var header = _header;
-        H265SliceHeaderReader.Read(rbsp, type, _sets, _hasLastIndependent ? _lastIndependent : null, header);
-        if (header.Segment.First && !StartPicture(header, type, H265Nal.TemporalIdOf(nalUnit), output))
+        H265SliceHeaderReader.Read(rawByteSequencePayload, type, _sets, _hasLastIndependent ? _lastIndependent : null, header);
+        if (header.Segment.First && !StartPicture(header, type, H265NetworkAbstractionLayer.TemporalIdentifierOf(networkAbstractionLayerUnit), output))
         {
             return;
         }
@@ -464,144 +472,131 @@ public sealed class H265Decoder : VideoDecoder
         }
 
         _context.Header = header;
-        H265RefListBuilder.Build(_context, _refSet);
-        _context.SliceIndex = _context.Picture.SliceRefCount - 1;
+        H265ReferenceListBuilder.Build(_context, _referenceSet);
+        _context.SliceIndex = _context.Picture.SliceReferenceCount - 1;
         if (_job is { } job)
         {
-            AddSegment(job, rbsp, header);
+            AddSegment(job, rawByteSequencePayload, header, _context);
             return;
         }
 
-        KeepForHardware(nalUnit, header, _context);
-    }
-
-    /// <summary>Gives a job the slice segment just read, with its own copy of the reference lists built for it.</summary>
-    /// <param name="job">The job of the picture.</param>
-    /// <param name="rbsp">The payload of the segment's NAL unit.</param>
-    /// <param name="header">The segment header.</param>
-    private void AddSegment(H265PictureJob job, ReadOnlySpan<byte> rbsp, H265SliceHeader header)
-    {
-        job.NextSlice().Fill(rbsp, header, _context!);
-        foreach (var picture in _context!.RefList0)
-        {
-            job.Use(picture);
-        }
-
-        foreach (var picture in _context.RefList1)
-        {
-            job.Use(picture);
-        }
+        KeepForHardware(networkAbstractionLayerUnit, header, _context);
     }
 
     /// <summary>Keeps a slice segment, with the reference lists built for it, until the picture is complete and goes to the hardware.</summary>
-    /// <param name="nalUnit">The NAL unit including its header.</param>
+    /// <param name="networkAbstractionLayerUnit">The NAL unit including its header.</param>
     /// <param name="header">The slice segment header.</param>
     /// <param name="context">The context, whose reference lists belong to this segment.</param>
-    private void KeepForHardware(ReadOnlySpan<byte> nalUnit, H265SliceHeader header, H265SliceContext context)
+    private void KeepForHardware(ReadOnlySpan<byte> networkAbstractionLayerUnit, H265SliceHeader header, H265SliceContext context)
     {
         var offset = _hardwareBytes.WrittenCount;
-        _hardwareBytes.Write(nalUnit);
+        _hardwareBytes.Write(networkAbstractionLayerUnit);
         while (_hardwareSliceStore.Count <= _hardwareSlices.Count)
         {
             _hardwareSliceStore.Add(new());
         }
 
         var kept = _hardwareSliceStore[_hardwareSlices.Count];
-        kept.Fill(header, context.RefList0, context.RefList1, offset, nalUnit.Length);
+        kept.Fill(header, context.ReferenceList0, context.ReferenceList1, offset, networkAbstractionLayerUnit.Length);
         _hardwareSlices.Add(kept);
     }
 
     /// <summary>Gives the hardware the slices of the finished picture and keeps the frame it returns until the picture is output.</summary>
+    /// <param name="hardware">The hardware that reconstructs the picture.</param>
     /// <param name="context">The context of the picture.</param>
-    private void DecodeOnHardware(H265SliceContext context)
+    private void DecodeOnHardware(IH265Hardware hardware, H265SliceContext context)
     {
         var picture = context.Picture;
-        var shown = H265FrameConverter.ShownSize(context.Sps);
+        var shown = H265FrameConverter.ShownSize(context.SequenceParameterSet);
         var frame = RentFrame(shown.Width, shown.Height, picture.Time);
-        _hardwarePicture.Fill(picture, context.Sps, context.Pps, _refSet, _dpb.Pictures, _hardwareSlices, _hardwareBytes.WrittenMemory);
-        _hardware!.Decode(_hardwarePicture, frame);
+        hardware.Decode(new(picture, context.SequenceParameterSet, context.PictureParameterSet, _referenceSet, _decodedPictureBuffer.Pictures, _hardwareSlices, _hardwareBytes.WrittenMemory), frame);
         picture.OutputFrame = frame;
         _hardwareSlices.Clear();
         _hardwareBytes.ResetWrittenCount();
     }
 
     /// <summary>Gives back the surface of every picture that is no longer a reference, because its frame was read when it was decoded.</summary>
-    private void ReleaseSurfaces()
+    /// <param name="hardware">The hardware that owns the surfaces.</param>
+    private void ReleaseSurfaces(IH265Hardware hardware)
     {
-        for (var i = _live.Count - 1; i >= 0; i--)
+        for (var index = _live.Count - 1; index >= 0; index--)
         {
-            if (_live[i].ReferenceState != H265Picture.Unused && _dpb.Pictures.Contains(_live[i]))
+            if (_live[index].ReferenceState != H265Picture.Unused && _decodedPictureBuffer.Pictures.Contains(_live[index]))
             {
                 continue;
             }
 
-            _hardware!.ReturnSurface(_live[i].Surface);
-            _spareHardware.Add(_live[i]);
-            _live.RemoveAt(i);
+            hardware.ReturnSurface(_live[index].Surface);
+            _spareHardware.Add(_live[index]);
+            _live.RemoveAt(index);
         }
     }
 
     /// <summary>Starts a picture: works out its order count and reference pictures, and releases pictures from the buffer.</summary>
     /// <param name="header">The header of the picture's first slice segment.</param>
     /// <param name="type">The NAL unit type.</param>
-    /// <param name="temporalId">The temporal sub-layer.</param>
+    /// <param name="temporalIdentifier">The temporal sub-layer.</param>
     /// <param name="output">Receives frames that become ready.</param>
     /// <returns><see langword="false"/> when the picture is skipped.</returns>
     /// <exception cref="InvalidDataException">The slice names parameter sets that were not sent.</exception>
-    private bool StartPicture(H265SliceHeader header, int type, int temporalId, List<VideoFrame> output)
+    private bool StartPicture(H265SliceHeader header, int type, int temporalIdentifier, List<VideoFrame> output)
     {
-        if (!_sets.TryFind(header.Segment.PpsId, out var pictureParameterSet, out var sequenceParameterSet))
-        {
-            throw new InvalidDataException("The slice names a parameter set that was not sent.");
-        }
-
+        var (sequenceParameterSet, pictureParameterSet) = _sets.Find(header.Segment.PictureParameterSetIdentifier);
         H265Support.Check(sequenceParameterSet);
         H265Support.Check(pictureParameterSet);
-        var irap = H265Nal.IsIrap(type);
-        var noRaslOutput = irap && (H265Nal.IsIdr(type) || H265Nal.IsBla(type) || _expectNewSequence);
-        if (irap)
+        var intraRandomAccessPoint = H265NetworkAbstractionLayer.IsIntraRandomAccessPoint(type);
+        var noRandomAccessSkippedLeadingOutput = intraRandomAccessPoint
+            && (H265NetworkAbstractionLayer.IsInstantaneousDecodingRefresh(type) || H265NetworkAbstractionLayer.IsBrokenLinkAccess(type) || _expectNewSequence);
+        if (intraRandomAccessPoint)
         {
-            _skipRasl = noRaslOutput;
+            _skipRandomAccessSkippedLeading = noRandomAccessSkippedLeadingOutput;
             _expectNewSequence = false;
         }
 
         _context = null;
-        if (H265Nal.IsRasl(type) && _skipRasl)
+        if (H265NetworkAbstractionLayer.IsRandomAccessSkippedLeading(type) && _skipRandomAccessSkippedLeading)
         {
             return false;
         }
 
-        var poc = _poc.Compute(sequenceParameterSet, header, type, temporalId, noRaslOutput);
-        if (irap && noRaslOutput)
+        var pictureOrderCount = _pictureOrderCount.Compute(sequenceParameterSet, header, type, temporalIdentifier, noRandomAccessSkippedLeadingOutput);
+        if (intraRandomAccessPoint && noRandomAccessSkippedLeadingOutput)
         {
             ReleasePrior(header, output);
         }
 
-        _startSps = sequenceParameterSet;
-        _startPps = pictureParameterSet;
-        H265RpsDerivation.Derive(_refSet, _dpb, sequenceParameterSet, header, poc, H265Nal.IsIdr(type), _makeMissing);
-        _dpb.RemoveUnused();
+        _startSets = new(sequenceParameterSet, pictureParameterSet);
+        H265ReferencePictureSetDerivation.Derive(
+            _referenceSet,
+            _decodedPictureBuffer,
+            sequenceParameterSet,
+            header,
+            pictureOrderCount,
+            H265NetworkAbstractionLayer.IsInstantaneousDecodingRefresh(type),
+            _makeMissing);
+        _decodedPictureBuffer.RemoveUnused();
         MakeRoom(sequenceParameterSet, output);
-        BeginPicture(header, new(sequenceParameterSet, pictureParameterSet), poc);
+        BeginPicture(header, new(sequenceParameterSet, pictureParameterSet), pictureOrderCount);
         return true;
     }
 
     /// <summary>Makes the picture about to be decoded and the context to decode it in.</summary>
     /// <param name="header">The header of the picture's first slice segment.</param>
     /// <param name="sets">The parameter sets the picture uses.</param>
-    /// <param name="poc">The picture order count.</param>
-    private void BeginPicture(H265SliceHeader header, H265ParameterPair sets, int poc)
+    /// <param name="pictureOrderCount">The picture order count.</param>
+    private void BeginPicture(H265SliceHeader header, H265ParameterPair sets, int pictureOrderCount)
     {
         var (sequenceParameterSet, pictureParameterSet) = sets;
         var layout = LayoutFor(sequenceParameterSet, pictureParameterSet);
-        var picture = _hardware is null ? RentPicture(sequenceParameterSet, layout) : NewHardwarePicture(sequenceParameterSet);
-        picture.Poc = poc;
+        var hardware = _hardware;
+        var picture = hardware is null ? RentPicture(sequenceParameterSet, layout) : NewHardwarePicture(hardware, sequenceParameterSet);
+        picture.PictureOrderCount = pictureOrderCount;
         picture.Time = _time;
-        picture.Sps = sequenceParameterSet;
-        picture.NeededForOutput = header.PicOutput;
+        picture.SequenceParameterSet = sequenceParameterSet;
+        picture.NeededForOutput = header.PictureOutput;
         _contextStore.Begin(sequenceParameterSet, pictureParameterSet, layout, picture);
         _context = _contextStore;
-        if (_hardware is not null)
+        if (hardware is not null)
         {
             return;
         }
@@ -613,10 +608,10 @@ public sealed class H265Decoder : VideoDecoder
         _job = job;
     }
 
-    /// <summary>Makes the number of worker threads match <see cref="VideoDecoder.MaxThreads"/>, waiting for the pictures under way when it changes.</summary>
+    /// <summary>Makes the number of worker threads match <see cref="VideoDecoder.MaximumThreads"/>, waiting for the pictures under way when it changes.</summary>
     private void EnsureWorkers()
     {
-        var wanted = _hardware is null && MaxThreads > 1 ? MaxThreads * ThreadsPerToken : 0;
+        var wanted = _hardware is null && MaximumThreads > 1 ? MaximumThreads * ThreadsPerToken : 0;
         if (wanted == (_workers?.Count ?? 0))
         {
             return;
@@ -627,12 +622,12 @@ public sealed class H265Decoder : VideoDecoder
         _workers = wanted > 0 ? CreateWorkers() : null;
     }
 
-    /// <summary>Starts the threads that decode pictures, and the tokens that let as many of them run as <see cref="VideoDecoder.MaxThreads"/> allows.</summary>
+    /// <summary>Starts the threads that decode pictures, and the tokens that let as many of them run as <see cref="VideoDecoder.MaximumThreads"/> allows.</summary>
     /// <returns>The threads.</returns>
     private FrameWorkers<H265PictureJob, H265SliceContext> CreateWorkers()
     {
-        var tokens = new WorkTokens(MaxThreads);
-        return new(MaxThreads * ThreadsPerToken, tokens, () => new(new(), tokens), H265PictureRunner.Run, "HyperCodecs frame worker");
+        var tokens = new WorkTokens(MaximumThreads);
+        return new(MaximumThreads * ThreadsPerToken, tokens, () => new(new(), tokens), H265PictureRunner.Run, "HyperCodecs frame worker");
     }
 
     /// <summary>Waits for every picture under way, without reporting a failure: a picture that failed reports it when its frame is taken.</summary>
@@ -742,19 +737,19 @@ public sealed class H265Decoder : VideoDecoder
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <param name="layout">The layout of the picture.</param>
     /// <returns>The picture.</returns>
-    private H265Picture RentPicture(H265Sps sequenceParameterSet, H265PictureLayout layout)
+    private H265Picture RentPicture(H265SequenceParameterSet sequenceParameterSet, H265PictureLayout layout)
     {
-        for (var i = _pool.Count - 1; i >= 0; i--)
+        for (var index = _pool.Count - 1; index >= 0; index--)
         {
-            if (!_pool[i].Fits(sequenceParameterSet, layout))
+            if (!_pool[index].Fits(sequenceParameterSet, layout))
             {
-                _pool.RemoveAt(i);
+                _pool.RemoveAt(index);
             }
         }
 
         foreach (var candidate in _pool)
         {
-            if (_dpb.Pictures.Contains(candidate) || !candidate.IsIdle())
+            if (_decodedPictureBuffer.Pictures.Contains(candidate) || !candidate.IsIdle())
             {
                 continue;
             }
@@ -769,34 +764,35 @@ public sealed class H265Decoder : VideoDecoder
     }
 
     /// <summary>Makes a picture whose samples live in a hardware surface, first giving back the surfaces nothing refers to any more.</summary>
+    /// <param name="hardware">The hardware that owns the surfaces.</param>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <returns>The picture.</returns>
-    private H265Picture NewHardwarePicture(H265Sps sequenceParameterSet)
+    private H265Picture NewHardwarePicture(IH265Hardware hardware, H265SequenceParameterSet sequenceParameterSet)
     {
-        ReleaseSurfaces();
-        return CreateHardwarePicture(sequenceParameterSet);
+        ReleaseSurfaces(hardware);
+        return CreateHardwarePicture(hardware, sequenceParameterSet);
     }
 
     /// <summary>Takes a picture that gave its surface back and that the buffer no longer holds, made like new.</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <returns>The picture, or <see langword="null"/> when there is none of the right size.</returns>
-    private H265Picture? TakeSpareHardware(H265Sps sequenceParameterSet)
+    private H265Picture? TakeSpareHardware(H265SequenceParameterSet sequenceParameterSet)
     {
-        for (var i = _spareHardware.Count - 1; i >= 0; i--)
+        for (var index = _spareHardware.Count - 1; index >= 0; index--)
         {
-            var candidate = _spareHardware[i];
+            var candidate = _spareHardware[index];
             if (candidate.Width != sequenceParameterSet.Width || candidate.Height != sequenceParameterSet.Height)
             {
-                _spareHardware.RemoveAt(i);
+                _spareHardware.RemoveAt(index);
                 continue;
             }
 
-            if (_dpb.Pictures.Contains(candidate))
+            if (_decodedPictureBuffer.Pictures.Contains(candidate))
             {
                 continue;
             }
 
-            _spareHardware.RemoveAt(i);
+            _spareHardware.RemoveAt(index);
             candidate.Recycle();
             candidate.IsKept = false;
             candidate.OutputFrame = null;
@@ -807,12 +803,13 @@ public sealed class H265Decoder : VideoDecoder
     }
 
     /// <summary>Makes a picture whose samples live in a hardware surface.</summary>
+    /// <param name="hardware">The hardware that owns the surfaces.</param>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <returns>The picture.</returns>
-    private H265Picture CreateHardwarePicture(H265Sps sequenceParameterSet)
+    private H265Picture CreateHardwarePicture(IH265Hardware hardware, H265SequenceParameterSet sequenceParameterSet)
     {
         var picture = TakeSpareHardware(sequenceParameterSet) ?? new H265Picture(sequenceParameterSet);
-        picture.Surface = _hardware!.RentSurface();
+        picture.Surface = hardware.RentSurface();
         _live.Add(picture);
         return picture;
     }
@@ -822,25 +819,24 @@ public sealed class H265Decoder : VideoDecoder
     /// <param name="output">Receives frames that become ready.</param>
     private void ReleasePrior(H265SliceHeader header, List<VideoFrame> output)
     {
-        if (!header.Segment.NoOutputOfPriorPics)
+        if (!header.Segment.NoOutputOfPriorPictures)
         {
             BumpAll(output);
         }
 
-        _dpb.Clear();
+        _decodedPictureBuffer.Clear();
     }
 
     /// <summary>Makes room in the buffer by outputting pictures, as the bumping process requires before a picture is decoded (C.5.2.2).</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <param name="output">Receives frames that become ready.</param>
-    private void MakeRoom(H265Sps sequenceParameterSet, List<VideoFrame> output)
+    private void MakeRoom(H265SequenceParameterSet sequenceParameterSet, List<VideoFrame> output)
     {
         var ordering = sequenceParameterSet.Ordering;
-        while (_dpb.CountWaiting() > 0
-            && (_dpb.CountWaiting() > ordering.MaxNumReorder || _dpb.LatencyExceeded(ordering) || _dpb.Pictures.Count >= ordering.MaxDecPicBuffering))
+        while (_decodedPictureBuffer.MustBump(ordering))
         {
             BumpOne(output);
-            _dpb.RemoveUnused();
+            _decodedPictureBuffer.RemoveUnused();
         }
     }
 
@@ -848,21 +844,17 @@ public sealed class H265Decoder : VideoDecoder
     /// <param name="output">Receives the frame.</param>
     private void BumpOne(List<VideoFrame> output)
     {
-        var picture = _dpb.TakeNext();
-        if (picture?.OutputFrame is not { } frame)
+        if (_decodedPictureBuffer.TakeNextFrame() is { } frame)
         {
-            return;
+            output.Add(frame);
         }
-
-        picture.OutputFrame = null;
-        output.Add(frame);
     }
 
     /// <summary>Outputs every waiting picture in output order.</summary>
     /// <param name="output">Receives the frames.</param>
     private void BumpAll(List<VideoFrame> output)
     {
-        while (_dpb.CountWaiting() > 0)
+        while (_decodedPictureBuffer.CountWaiting() > 0)
         {
             BumpOne(output);
         }
@@ -886,21 +878,21 @@ public sealed class H265Decoder : VideoDecoder
             picture.OutputFrame = job.Frame;
             Dispatch(job);
         }
-        else
+        else if (_hardware is { } hardware)
         {
-            DecodeOnHardware(context);
+            DecodeOnHardware(hardware, context);
         }
 
         picture.ReferenceState = 1;
         picture.LatencyCount = 0;
         if (picture.NeededForOutput)
         {
-            _dpb.AgeFollowing(picture.Poc);
+            _decodedPictureBuffer.AgeFollowing(picture.PictureOrderCount);
         }
 
-        _dpb.Pictures.Add(picture);
-        var ordering = context.Sps.Ordering;
-        while (_dpb.CountWaiting() > ordering.MaxNumReorder || _dpb.LatencyExceeded(ordering))
+        _decodedPictureBuffer.Pictures.Add(picture);
+        var ordering = context.SequenceParameterSet.Ordering;
+        while (_decodedPictureBuffer.CountWaiting() > ordering.MaximumNumberReorder || _decodedPictureBuffer.LatencyExceeded(ordering))
         {
             BumpOne(output);
         }
@@ -910,45 +902,51 @@ public sealed class H265Decoder : VideoDecoder
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <param name="pictureParameterSet">The picture parameter set.</param>
     /// <returns>The layout.</returns>
-    private H265PictureLayout LayoutFor(H265Sps sequenceParameterSet, H265Pps pictureParameterSet)
+    private H265PictureLayout LayoutFor(H265SequenceParameterSet sequenceParameterSet, H265PictureParameterSet pictureParameterSet)
     {
-        if (_layout is null || !ReferenceEquals(_layoutPps, pictureParameterSet) || !ReferenceEquals(_layoutSps, sequenceParameterSet))
+        if (_layout is null || !ReferenceEquals(_layoutPictureParameterSet, pictureParameterSet) || !ReferenceEquals(_layoutSequenceParameterSet, sequenceParameterSet))
         {
             _layout = new(sequenceParameterSet, pictureParameterSet);
-            _layoutPps = pictureParameterSet;
-            _layoutSps = sequenceParameterSet;
+            _layoutPictureParameterSet = pictureParameterSet;
+            _layoutSequenceParameterSet = sequenceParameterSet;
         }
 
         return _layout;
     }
 
     /// <summary>Makes a stand-in for a reference picture of the picture being started that the stream did not provide.</summary>
-    /// <param name="poc">The picture order count of the missing picture.</param>
+    /// <param name="pictureOrderCount">The picture order count of the missing picture.</param>
     /// <returns>The picture.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private H265Picture MakeMissingForStart(int poc) => MakeMissing(_startSps!, _startPps!, poc);
+    private H265Picture MakeMissingForStart(int pictureOrderCount) => MakeMissing(_startSets.SequenceParameterSet, _startSets.PictureParameterSet, pictureOrderCount);
 
     /// <summary>Makes a mid-grey stand-in for a reference picture the stream did not provide.</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <param name="pictureParameterSet">The picture parameter set.</param>
-    /// <param name="poc">The picture order count of the missing picture.</param>
+    /// <param name="pictureOrderCount">The picture order count of the missing picture.</param>
     /// <returns>The picture.</returns>
-    private H265Picture MakeMissing(H265Sps sequenceParameterSet, H265Pps pictureParameterSet, int poc)
+    private H265Picture MakeMissing(H265SequenceParameterSet sequenceParameterSet, H265PictureParameterSet pictureParameterSet, int pictureOrderCount)
     {
-        if (_hardware is not null)
+        if (_hardware is { } hardware)
         {
-            var stand = CreateHardwarePicture(sequenceParameterSet);
-            stand.Poc = poc;
-            stand.Sps = sequenceParameterSet;
+            var stand = CreateHardwarePicture(hardware, sequenceParameterSet);
+            stand.PictureOrderCount = pictureOrderCount;
+            stand.SequenceParameterSet = sequenceParameterSet;
             stand.ReferenceState = 1;
             stand.IsGenerated = true;
             return stand;
         }
 
-        var picture = new H265Picture(sequenceParameterSet, LayoutFor(sequenceParameterSet, pictureParameterSet)) { Poc = poc, Sps = sequenceParameterSet, ReferenceState = 1, IsGenerated = true };
+        var picture = new H265Picture(sequenceParameterSet, LayoutFor(sequenceParameterSet, pictureParameterSet))
+        {
+            PictureOrderCount = pictureOrderCount,
+            SequenceParameterSet = sequenceParameterSet,
+            ReferenceState = 1,
+            IsGenerated = true,
+        };
         Array.Fill(picture.Luma, (ushort)(1 << (sequenceParameterSet.BitDepthLuma - 1)));
-        Array.Fill(picture.Cb, (ushort)(1 << (sequenceParameterSet.BitDepthChroma - 1)));
-        Array.Fill(picture.Cr, (ushort)(1 << (sequenceParameterSet.BitDepthChroma - 1)));
+        Array.Fill(picture.ChromaBlue, (ushort)(1 << (sequenceParameterSet.BitDepthChroma - 1)));
+        Array.Fill(picture.ChromaRed, (ushort)(1 << (sequenceParameterSet.BitDepthChroma - 1)));
         picture.FinishDecoding();
         return picture;
     }

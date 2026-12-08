@@ -34,20 +34,20 @@ public static class ExifMetadataWriter
     /// <exception cref="ArgumentOutOfRangeException">The snapshot is uninitialized or too large for a single APP1 segment.</exception>
     /// <exception cref="InvalidDataException">An uncompressed thumbnail strip points outside the snapshot or is empty.</exception>
     /// <exception cref="NotSupportedException">The snapshot has primary TIFF raster fields or additional TIFF pages.</exception>
-    public static void WriteJpegApp1(in ExifMetadata metadata, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    public static void WriteJpegApplication1(in ExifMetadata metadata, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
         cancellationToken.ThrowIfCancellationRequested();
         var source = GetTiffBlock(in metadata);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(source.Length, ExifApp1.MaximumTiffBytes, nameof(metadata));
-        ExifApp1.Validate(in metadata, cancellationToken);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(source.Length, ExifApplicationSegment1.MaximumTiffBytes, nameof(metadata));
+        ExifApplicationSegment1.Validate(in metadata, cancellationToken);
 
-        var length = ExifApp1.PrefixLength + source.Length;
+        var length = ExifApplicationSegment1.PrefixLength + source.Length;
         var output = destination.GetSpan(length)[..length];
 
         // Copy the block before writing the prefix in case the input overlaps the writer's span.
-        source.CopyTo(output[ExifApp1.PrefixLength..]);
-        ExifApp1.WritePrefix(output, length);
+        source.CopyTo(output[ExifApplicationSegment1.PrefixLength..]);
+        ExifApplicationSegment1.WritePrefix(output, length);
         cancellationToken.ThrowIfCancellationRequested();
         destination.Advance(length);
     }

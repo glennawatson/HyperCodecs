@@ -18,7 +18,7 @@ public static class FitsImages
     /// <returns>The first plane's width and height.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ImageSize GetSize(ReadOnlySpan<byte> source, CancellationToken cancellationToken) =>
-        GetInfo(source, cancellationToken).Size;
+        GetInformation(source, cancellationToken).Size;
 
     /// <summary>Reads the stored sample type, calibration, and shape of the first image.</summary>
     /// <param name="source">The complete FITS file.</param>
@@ -27,21 +27,21 @@ public static class FitsImages
     /// <exception cref="InvalidDataException">The file is malformed or truncated.</exception>
     /// <exception cref="NotSupportedException">The file has no supported image.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static FitsImageInfo GetInfo(ReadOnlySpan<byte> source, CancellationToken cancellationToken) =>
-        FitsRasterLayout.Find(source, null, cancellationToken).Info;
+    public static FitsImageInformation GetInformation(ReadOnlySpan<byte> source, CancellationToken cancellationToken) =>
+        FitsRasterLayout.Find(source, null, cancellationToken).Information;
 
     /// <summary>Reads the stored sample type, calibration, and shape of the selected image.</summary>
     /// <param name="source">The complete FITS file.</param>
-    /// <param name="selection">The HDU and plane to inspect.</param>
+    /// <param name="selection">The header data unit and plane to inspect.</param>
     /// <param name="cancellationToken">Cancels header scanning.</param>
     /// <returns>The selected image metadata.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static FitsImageInfo GetInfo(ReadOnlySpan<byte> source, FitsImageSelection selection, CancellationToken cancellationToken) =>
-        FitsRasterLayout.Find(source, selection, cancellationToken).Info;
+    public static FitsImageInformation GetInformation(ReadOnlySpan<byte> source, FitsImageSelection selection, CancellationToken cancellationToken) =>
+        FitsRasterLayout.Find(source, selection, cancellationToken).Information;
 
     /// <summary>Renders the first image plane in storage order as grayscale RGBA8.</summary>
     /// <param name="source">The complete FITS file.</param>
-    /// <param name="rgba">A destination for tightly packed pixels.</param>
+    /// <param name="redGreenBlueAlpha">A destination for tightly packed pixels.</param>
     /// <param name="cancellationToken">Cancels header scanning and rendering.</param>
     /// <returns>The decoded dimensions.</returns>
     /// <remarks>
@@ -50,30 +50,30 @@ public static class FitsImages
     /// render as transparent black. This preview does not transform coordinates or flip rows.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> rgba, CancellationToken cancellationToken) =>
-        Render(source, rgba, null, null, cancellationToken);
+    public static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> redGreenBlueAlpha, CancellationToken cancellationToken) =>
+        Render(source, redGreenBlueAlpha, null, null, cancellationToken);
 
     /// <summary>Renders the selected image plane using the default grayscale projection.</summary>
     /// <param name="source">The complete FITS file.</param>
-    /// <param name="rgba">A destination for tightly packed pixels in storage order.</param>
-    /// <param name="selection">The HDU and plane to render.</param>
+    /// <param name="redGreenBlueAlpha">A destination for tightly packed pixels in storage order.</param>
+    /// <param name="selection">The header data unit and plane to render.</param>
     /// <param name="cancellationToken">Cancels header scanning and rendering.</param>
     /// <returns>The decoded dimensions.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> rgba, FitsImageSelection selection, CancellationToken cancellationToken) =>
-        Render(source, rgba, selection, null, cancellationToken);
+    public static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> redGreenBlueAlpha, FitsImageSelection selection, CancellationToken cancellationToken) =>
+        Render(source, redGreenBlueAlpha, selection, null, cancellationToken);
 
     /// <summary>Renders the selected image plane using caller-chosen black and white points.</summary>
     /// <param name="source">The complete FITS file.</param>
-    /// <param name="rgba">A destination for tightly packed pixels in storage order.</param>
-    /// <param name="selection">The HDU and plane to render.</param>
+    /// <param name="redGreenBlueAlpha">A destination for tightly packed pixels in storage order.</param>
+    /// <param name="selection">The header data unit and plane to render.</param>
     /// <param name="window">The finite physical values displayed as black and white.</param>
     /// <param name="cancellationToken">Cancels header scanning and rendering.</param>
     /// <returns>The decoded dimensions.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The window endpoints are not finite and increasing.</exception>
     public static ImageSize Decode(
         ReadOnlySpan<byte> source,
-        Span<byte> rgba,
+        Span<byte> redGreenBlueAlpha,
         FitsImageSelection selection,
         FitsPreviewWindow window,
         CancellationToken cancellationToken)
@@ -84,7 +84,7 @@ public static class FitsImages
         }
 
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(window.White, window.Black, nameof(window));
-        return Render(source, rgba, selection, window, cancellationToken);
+        return Render(source, redGreenBlueAlpha, selection, window, cancellationToken);
     }
 
     /// <summary>Reads the first plane's stored bits without rescaling or replacing undefined values.</summary>
@@ -94,7 +94,7 @@ public static class FitsImages
     /// <param name="cancellationToken">Cancels header scanning and reading.</param>
     /// <returns>The decoded image metadata.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static FitsImageInfo ReadRaw<T>(ReadOnlySpan<byte> source, Span<T> destination, CancellationToken cancellationToken)
+    public static FitsImageInformation ReadRaw<T>(ReadOnlySpan<byte> source, Span<T> destination, CancellationToken cancellationToken)
         where T : unmanaged =>
         ReadNative(source, destination, null, cancellationToken);
 
@@ -102,11 +102,11 @@ public static class FitsImages
     /// <typeparam name="T">The exact managed sample type: byte, short, int, long, float or double.</typeparam>
     /// <param name="source">The complete FITS file.</param>
     /// <param name="destination">A span that can hold the complete plane in storage order.</param>
-    /// <param name="selection">The HDU and plane to read.</param>
+    /// <param name="selection">The header data unit and plane to read.</param>
     /// <param name="cancellationToken">Cancels header scanning and reading.</param>
     /// <returns>The decoded image metadata.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static FitsImageInfo ReadRaw<T>(
+    public static FitsImageInformation ReadRaw<T>(
         ReadOnlySpan<byte> source,
         Span<T> destination,
         FitsImageSelection selection,
@@ -121,17 +121,17 @@ public static class FitsImages
     /// <returns>The decoded image metadata.</returns>
     /// <remarks>Undefined samples become NaN. Use raw samples to preserve integer precision beyond binary64.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static FitsImageInfo ReadPhysical(ReadOnlySpan<byte> source, Span<double> destination, CancellationToken cancellationToken) =>
+    public static FitsImageInformation ReadPhysical(ReadOnlySpan<byte> source, Span<double> destination, CancellationToken cancellationToken) =>
         ReadCalibrated(source, destination, null, cancellationToken);
 
     /// <summary>Reads the selected image plane as calibrated binary64 values.</summary>
     /// <param name="source">The complete FITS file.</param>
     /// <param name="destination">A span that can hold the complete plane in storage order.</param>
-    /// <param name="selection">The HDU and plane to read.</param>
+    /// <param name="selection">The header data unit and plane to read.</param>
     /// <param name="cancellationToken">Cancels header scanning and reading.</param>
     /// <returns>The decoded image metadata.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static FitsImageInfo ReadPhysical(
+    public static FitsImageInformation ReadPhysical(
         ReadOnlySpan<byte> source,
         Span<double> destination,
         FitsImageSelection selection,
@@ -139,14 +139,14 @@ public static class FitsImages
         ReadCalibrated(source, destination, selection, cancellationToken);
 
     /// <summary>Writes opaque grayscale pixels as a FITS unsigned-byte primary image.</summary>
-    /// <param name="rgba">The tightly packed pixels. The red, green, and blue channels must match.</param>
+    /// <param name="redGreenBlueAlpha">The tightly packed pixels. The red, green, and blue channels must match.</param>
     /// <param name="size">The image dimensions.</param>
     /// <param name="destination">The output buffer writer.</param>
     /// <param name="cancellationToken">Cancels pixel validation and writing.</param>
     /// <exception cref="ArgumentException">A pixel has color or transparency that cannot round trip.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void Encode(ReadOnlySpan<byte> rgba, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        FitsImageWriter.WriteGrayscale(rgba, size, destination, cancellationToken);
+    public static void Encode(ReadOnlySpan<byte> redGreenBlueAlpha, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        FitsImageWriter.WriteGrayscale(redGreenBlueAlpha, size, destination, cancellationToken);
 
     /// <summary>Writes a FITS primary array without converting any sample bits.</summary>
     /// <typeparam name="T">The exact native sample type: byte, short, int, long, float or double.</typeparam>
@@ -182,7 +182,7 @@ public static class FitsImages
         where T : unmanaged =>
         FitsImageWriter.WriteSamples(samples, axes, scaling, destination, true, cancellationToken);
 
-    /// <summary>Writes a lossless FITS image with full-width tiles and an empty primary HDU.</summary>
+    /// <summary>Writes a lossless FITS image with full-width tiles and an empty primary header data unit.</summary>
     /// <typeparam name="T">The exact native sample type: byte, short, int, long, float or double.</typeparam>
     /// <param name="samples">The full native array, with the first axis varying fastest.</param>
     /// <param name="axes">The nonempty image's dimensions.</param>
@@ -302,58 +302,58 @@ public static class FitsImages
 
     /// <summary>Recognizes the FITS primary header value indicator.</summary>
     /// <param name="source">The available input bytes.</param>
-    /// <returns>Whether the source starts with a FITS primary HDU.</returns>
+    /// <returns>Whether the source starts with a FITS primary header data unit.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool Matches(ReadOnlySpan<byte> source) => source.StartsWith("SIMPLE  = "u8);
 
-    /// <summary>Checks the RGBA destination and renders the requested plane.</summary>
+    /// <summary>Checks the red-green-blue-alpha destination and renders the requested plane.</summary>
     /// <param name="source">The FITS file.</param>
-    /// <param name="rgba">The caller's packed RGBA8 buffer.</param>
-    /// <param name="selection">The HDU and plane, or the default image.</param>
+    /// <param name="redGreenBlueAlpha">The caller's packed RGBA8 buffer.</param>
+    /// <param name="selection">The header data unit and plane, or the default image.</param>
     /// <param name="window">An explicit physical-value range, or automatic projection.</param>
     /// <param name="cancellationToken">Cancels rendering.</param>
     /// <returns>The image dimensions.</returns>
     private static ImageSize Render(
         ReadOnlySpan<byte> source,
-        Span<byte> rgba,
+        Span<byte> redGreenBlueAlpha,
         FitsImageSelection? selection,
         FitsPreviewWindow? window,
         CancellationToken cancellationToken)
     {
         var layout = FitsRasterLayout.Find(source, selection, cancellationToken);
-        var info = layout.Info;
-        var bytes = info.Size.RgbaByteCount;
-        ArgumentOutOfRangeException.ThrowIfLessThan(rgba.Length, bytes, nameof(rgba));
+        var information = layout.Information;
+        var bytes = information.Size.RedGreenBlueAlphaByteCount;
+        ArgumentOutOfRangeException.ThrowIfLessThan(redGreenBlueAlpha.Length, bytes, nameof(redGreenBlueAlpha));
         if (layout.Tiles is not { } tiles)
         {
-            FitsImagePreview.Render(source.Slice(layout.Offset, layout.Length), rgba[..bytes], info, window, cancellationToken);
-            return info.Size;
+            FitsImagePreview.Render(source.Slice(layout.Offset, layout.Length), redGreenBlueAlpha[..bytes], information, window, cancellationToken);
+            return information.Size;
         }
 
         var buffer = ArrayPool<byte>.Shared.Rent(layout.Length);
         try
         {
             var plane = buffer.AsSpan(0, layout.Length);
-            FitsTileRaster.Read(source, plane, info, tiles, false, cancellationToken);
-            FitsImagePreview.Render(plane, rgba[..bytes], info, window, cancellationToken);
+            FitsTileRaster.Read(source, plane, information, tiles, false, cancellationToken);
+            FitsImagePreview.Render(plane, redGreenBlueAlpha[..bytes], information, window, cancellationToken);
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
 
-        return info.Size;
+        return information.Size;
     }
 
     /// <summary>Copies one bounded plane to its native typed representation.</summary>
     /// <typeparam name="T">The exact managed sample type.</typeparam>
     /// <param name="source">The FITS file.</param>
     /// <param name="destination">The caller's native sample buffer.</param>
-    /// <param name="selection">The HDU and plane, or the default image.</param>
+    /// <param name="selection">The header data unit and plane, or the default image.</param>
     /// <param name="cancellationToken">Cancels reading.</param>
     /// <returns>The selected image metadata.</returns>
     /// <exception cref="ArgumentException">The destination sample type differs from the stored type.</exception>
-    private static FitsImageInfo ReadNative<T>(
+    private static FitsImageInformation ReadNative<T>(
         ReadOnlySpan<byte> source,
         Span<T> destination,
         FitsImageSelection? selection,
@@ -361,20 +361,20 @@ public static class FitsImages
         where T : unmanaged
     {
         var layout = FitsRasterLayout.Find(source, selection, cancellationToken);
-        var info = layout.Info;
-        if (info.SampleType != FitsSampleStorage.Of<T>())
+        var information = layout.Information;
+        if (information.SampleType != FitsSampleStorage.Of<T>())
         {
             throw new ArgumentException("The destination's sample type does not match FITS BITPIX.", nameof(destination));
         }
 
-        var width = FitsSampleStorage.Width(info.SampleType);
+        var width = FitsSampleStorage.Width(information.SampleType);
         var count = layout.Length / width;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, count, nameof(destination));
         var output = MemoryMarshal.AsBytes(destination[..count]);
         if (layout.Tiles is { } tiles)
         {
             var native = tiles.Quantization.Enabled || tiles.Compression is FitsTileCompression.Plio or FitsTileCompression.HCompress;
-            FitsTileRaster.Read(source, output, info, tiles, native, cancellationToken);
+            FitsTileRaster.Read(source, output, information, tiles, native, cancellationToken);
             if (!native)
             {
                 CopyNative(output, output, width, cancellationToken);
@@ -385,7 +385,7 @@ public static class FitsImages
             CopyNative(source.Slice(layout.Offset, layout.Length), output, width, cancellationToken);
         }
 
-        return info;
+        return information;
     }
 
     /// <summary>Copies samples in bounded chunks to retain responsive cancellation.</summary>
@@ -408,37 +408,37 @@ public static class FitsImages
     /// <summary>Checks the output capacity and applies the selected array's calibration.</summary>
     /// <param name="source">The FITS file.</param>
     /// <param name="destination">The caller's calibrated sample buffer.</param>
-    /// <param name="selection">The HDU and plane, or the default image.</param>
+    /// <param name="selection">The header data unit and plane, or the default image.</param>
     /// <param name="cancellationToken">Cancels reading.</param>
     /// <returns>The selected image metadata.</returns>
-    private static FitsImageInfo ReadCalibrated(
+    private static FitsImageInformation ReadCalibrated(
         ReadOnlySpan<byte> source,
         Span<double> destination,
         FitsImageSelection? selection,
         CancellationToken cancellationToken)
     {
         var layout = FitsRasterLayout.Find(source, selection, cancellationToken);
-        var info = layout.Info;
-        var count = layout.Length / FitsSampleStorage.Width(info.SampleType);
+        var information = layout.Information;
+        var count = layout.Length / FitsSampleStorage.Width(information.SampleType);
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, count, nameof(destination));
         if (layout.Tiles is not { } tiles)
         {
-            FitsPhysicalSamples.Read(source.Slice(layout.Offset, layout.Length), destination[..count], info, cancellationToken);
-            return info;
+            FitsPhysicalSamples.Read(source.Slice(layout.Offset, layout.Length), destination[..count], information, cancellationToken);
+            return information;
         }
 
         var buffer = ArrayPool<byte>.Shared.Rent(layout.Length);
         try
         {
             var plane = buffer.AsSpan(0, layout.Length);
-            FitsTileRaster.Read(source, plane, info, tiles, false, cancellationToken);
-            FitsPhysicalSamples.Read(plane, destination[..count], info, cancellationToken);
+            FitsTileRaster.Read(source, plane, information, tiles, false, cancellationToken);
+            FitsPhysicalSamples.Read(plane, destination[..count], information, cancellationToken);
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
 
-        return info;
+        return information;
     }
 }

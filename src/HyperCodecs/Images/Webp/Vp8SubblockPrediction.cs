@@ -43,7 +43,7 @@ internal static class Vp8SubblockPrediction
     {
         Span<byte> border = stackalloc byte[Last + 1];
         ReadBorder(pixels, block, macroblockY, border);
-        var averageSample = mode == Vp8BlockMode.Dc ? Dc(border) : (byte)0;
+        var averageSample = mode == Vp8BlockMode.AveragePredictionMode ? AveragePrediction(border) : (byte)0;
         for (var y = 0; y < Edge; y++)
         {
             var output = pixels.Slice(((block.Y + y) * block.Stride) + block.X, Edge);
@@ -79,8 +79,8 @@ internal static class Vp8SubblockPrediction
 
     /// <summary>Calculates the rounded average of the four left and four top pixels.</summary>
     /// <param name="border">The neighboring samples.</param>
-    /// <returns>The DC prediction.</returns>
-    private static byte Dc(ReadOnlySpan<byte> border)
+    /// <returns>The average prediction.</returns>
+    private static byte AveragePrediction(ReadOnlySpan<byte> border)
     {
         var sum = Edge;
         for (var index = 0; index < Edge; index++)
@@ -96,12 +96,12 @@ internal static class Vp8SubblockPrediction
     /// <param name="mode">The subblock prediction mode.</param>
     /// <param name="x">The sample column.</param>
     /// <param name="y">The sample row.</param>
-    /// <param name="averageSample">The precomputed DC sample for DC mode.</param>
+    /// <param name="averageSample">The precomputed average sample for average mode.</param>
     /// <returns>The predicted sample.</returns>
     private static byte Pixel(ReadOnlySpan<byte> border, Vp8BlockMode mode, int x, int y, byte averageSample) =>
         mode switch
         {
-            Vp8BlockMode.Dc => averageSample,
+            Vp8BlockMode.AveragePredictionMode => averageSample,
             Vp8BlockMode.TrueMotion => Vp8Inverse.Clip(border[Corner - 1 - y] + border[TopStart + x] - border[Corner]),
             Vp8BlockMode.Vertical => Weighted(border, TopStart + x),
             Vp8BlockMode.Horizontal => Weighted(border, Corner - 1 - y),

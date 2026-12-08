@@ -38,10 +38,10 @@ internal static class XbmEncodeRows
     /// <param name="stride">The number of bytes per RGBA8 row.</param>
     /// <param name="destination">Receives the ASCII initializer lines.</param>
     /// <param name="cancellationToken">Cancels between initializer lines.</param>
-    internal static void WriteRgba(ReadOnlySpan<byte> pixels, int stride, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    internal static void WriteRedGreenBlueAlpha(ReadOnlySpan<byte> pixels, int stride, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        const int RgbaBytesPerLiteral = ImageSize.PixelBytes * XbmPack.ByteBits;
-        const int RgbaBytesPerLine = XbmText.LiteralsPerLine * RgbaBytesPerLiteral;
+        const int RedGreenBlueAlphaBytesPerLiteral = ImageSize.PixelBytes * XbmPack.ByteBits;
+        const int RedGreenBlueAlphaBytesPerLine = XbmText.LiteralsPerLine * RedGreenBlueAlphaBytesPerLiteral;
         Span<byte> packed = stackalloc byte[XbmText.LiteralsPerLine];
         while (!pixels.IsEmpty)
         {
@@ -49,10 +49,10 @@ internal static class XbmEncodeRows
             while (!row.IsEmpty)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var consumed = Math.Min(row.Length, RgbaBytesPerLine);
-                var literalCount = ((consumed - 1) / RgbaBytesPerLiteral) + 1;
+                var consumed = Math.Min(row.Length, RedGreenBlueAlphaBytesPerLine);
+                var literalCount = ((consumed - 1) / RedGreenBlueAlphaBytesPerLiteral) + 1;
                 var line = packed[..literalCount];
-                XbmPack.FromRgba(row[..consumed], line);
+                XbmPack.FromRedGreenBlueAlpha(row[..consumed], line);
                 XbmText.WriteLine(destination, line, byte.MaxValue);
                 row = row[consumed..];
             }

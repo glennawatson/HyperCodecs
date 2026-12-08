@@ -26,7 +26,7 @@ internal static class JpegQuantisation
         while (!segment.IsEmpty)
         {
             var length = DefinitionBytes(segment[0], out var table);
-            if (length == 0 || (samplePrecision == BytePrecision && length != JpegDctOrder.Coefficients))
+            if (length == 0 || (samplePrecision == BytePrecision && length != JpegDiscreteCosineTransformOrder.Coefficients))
             {
                 throw new InvalidDataException("Invalid JPEG quantisation table selector or precision.");
             }
@@ -41,7 +41,10 @@ internal static class JpegQuantisation
                 throw new InvalidDataException("Truncated JPEG quantisation table.");
             }
 
-            ReadTable(segment.Slice(1, length), tables.Slice(table * JpegDctOrder.Coefficients, JpegDctOrder.Coefficients), length == JpegDctOrder.Coefficients);
+            ReadTable(
+                segment.Slice(1, length),
+                tables.Slice(table * JpegDiscreteCosineTransformOrder.Coefficients, JpegDiscreteCosineTransformOrder.Coefficients),
+                length == JpegDiscreteCosineTransformOrder.Coefficients);
             segment = segment[(length + 1)..];
         }
     }
@@ -54,7 +57,7 @@ internal static class JpegQuantisation
     {
         table = selector & JpegHeader.NibbleMask;
         var precision = selector >> JpegHeader.NibbleBits;
-        return table < TableCount && precision <= 1 ? JpegDctOrder.Coefficients * (precision + 1) : 0;
+        return table < TableCount && precision <= 1 ? JpegDiscreteCosineTransformOrder.Coefficients * (precision + 1) : 0;
     }
 
     /// <summary>Finds defined quantisation tables using their required nonzero entries.</summary>
@@ -63,11 +66,11 @@ internal static class JpegQuantisation
     internal static int Defined(ReadOnlySpan<ushort> tables)
     {
         var mask = 0;
-        for (var id = 0; id < TableCount; id++)
+        for (var identifier = 0; identifier < TableCount; identifier++)
         {
-            if (tables[id * JpegDctOrder.Coefficients] != 0)
+            if (tables[identifier * JpegDiscreteCosineTransformOrder.Coefficients] != 0)
             {
-                mask |= 1 << id;
+                mask |= 1 << identifier;
             }
         }
 
@@ -81,7 +84,7 @@ internal static class JpegQuantisation
     /// <exception cref="InvalidDataException">The table contains a zero quantisation factor.</exception>
     private static void ReadTable(ReadOnlySpan<byte> source, Span<ushort> table, bool narrow)
     {
-        var zigzag = JpegDctOrder.Zigzag;
+        var zigzag = JpegDiscreteCosineTransformOrder.Zigzag;
         for (var index = 0; index < zigzag.Length; index++)
         {
             var entry = narrow ? source[index] : BinaryPrimitives.ReadUInt16BigEndian(source[(index * sizeof(ushort))..]);

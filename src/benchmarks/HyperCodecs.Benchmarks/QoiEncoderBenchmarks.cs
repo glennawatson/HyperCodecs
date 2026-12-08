@@ -34,13 +34,13 @@ public class QoiEncoderBenchmarks
     private readonly ArrayBufferWriter<byte> _writer = new();
 
     /// <summary>An image containing uninterrupted opaque black runs.</summary>
-    private readonly byte[] _flat = new byte[Size.RgbaByteCount];
+    private readonly byte[] _flat = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>A mostly smooth RGB gradient with opaque alpha.</summary>
-    private readonly byte[] _rgb = new byte[Size.RgbaByteCount];
+    private readonly byte[] _redGreenBlue = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>An image whose alpha changes between adjacent pixels.</summary>
-    private readonly byte[] _rgba = new byte[Size.RgbaByteCount];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>Prepares the samples and reserves a worst-case output buffer.</summary>
     [GlobalSetup]
@@ -49,20 +49,20 @@ public class QoiEncoderBenchmarks
         const int MaximumChunkLength = ImageSize.PixelBytes + 1;
         const int GreenStep = 3;
         const int BlueStep = 5;
-        for (var offset = 0; offset < _rgb.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < _redGreenBlue.Length; offset += ImageSize.PixelBytes)
         {
             var pixel = offset / ImageSize.PixelBytes;
             var line = pixel / Width;
             var column = pixel % Width;
             _flat[offset + AlphaOffset] = byte.MaxValue;
-            _rgb[offset] = unchecked((byte)column);
-            _rgb[offset + 1] = unchecked((byte)(column + line));
-            _rgb[offset + BlueOffset] = unchecked((byte)line);
-            _rgb[offset + AlphaOffset] = byte.MaxValue;
-            _rgba[offset] = unchecked((byte)pixel);
-            _rgba[offset + 1] = unchecked((byte)((column * GreenStep) + line));
-            _rgba[offset + BlueOffset] = unchecked((byte)(pixel * BlueStep));
-            _rgba[offset + AlphaOffset] = unchecked((byte)(pixel + line));
+            _redGreenBlue[offset] = unchecked((byte)column);
+            _redGreenBlue[offset + 1] = unchecked((byte)(column + line));
+            _redGreenBlue[offset + BlueOffset] = unchecked((byte)line);
+            _redGreenBlue[offset + AlphaOffset] = byte.MaxValue;
+            _redGreenBlueAlpha[offset] = unchecked((byte)pixel);
+            _redGreenBlueAlpha[offset + 1] = unchecked((byte)((column * GreenStep) + line));
+            _redGreenBlueAlpha[offset + BlueOffset] = unchecked((byte)(pixel * BlueStep));
+            _redGreenBlueAlpha[offset + AlphaOffset] = unchecked((byte)(pixel + line));
         }
 
         _ = _writer.GetSpan((Width * Height * MaximumChunkLength) + WriterAllowance);
@@ -76,12 +76,12 @@ public class QoiEncoderBenchmarks
     /// <summary>Writes the opaque image with changing RGB channels.</summary>
     /// <returns>The length of the QOI file.</returns>
     [Benchmark]
-    public int EncodeRgbGradient() => Encode(_rgb);
+    public int EncodeRedGreenBlueGradient() => Encode(_redGreenBlue);
 
     /// <summary>Writes the image with rapidly changing alpha.</summary>
     /// <returns>The length of the QOI file.</returns>
     [Benchmark]
-    public int EncodeChangingAlpha() => Encode(_rgba);
+    public int EncodeChangingAlpha() => Encode(_redGreenBlueAlpha);
 
     /// <summary>Writes a sample into the reused buffer.</summary>
     /// <param name="pixels">The packed RGBA8 sample.</param>

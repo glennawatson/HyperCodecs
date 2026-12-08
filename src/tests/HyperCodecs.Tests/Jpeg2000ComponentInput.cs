@@ -18,13 +18,13 @@ internal static class Jpeg2000ComponentInput
     internal const int DefaultMarkerBytes = sizeof(uint) + 1 + sizeof(ushort);
 
     /// <summary>The component count of the generated codestream.</summary>
-    private const byte Rgb = 3;
+    private const byte RedGreenBlue = 3;
 
     /// <summary>The body size of one SIZ component descriptor.</summary>
     private const int DescriptorLength = 3;
 
     /// <summary>The additional SIZ component descriptors for green and blue.</summary>
-    private const int AddedSize = (Rgb - 1) * DescriptorLength;
+    private const int AddedSize = (RedGreenBlue - 1) * DescriptorLength;
 
     /// <summary>The bytes from the SOT marker to Psot.</summary>
     private const int PartLength = sizeof(uint) + sizeof(ushort);
@@ -81,7 +81,7 @@ internal static class Jpeg2000ComponentInput
         var main = Jpeg2000Header.ReadMainHeader(gray, layout, token);
         var step = gray.AsSpan(main.QuantizationOffset, main.QuantizationLength);
         var sourceImage = ReadPackets(gray, options, token);
-        var output = new ArrayBufferWriter<byte>(gray.Length * Rgb);
+        var output = new ArrayBufferWriter<byte>(gray.Length * RedGreenBlue);
         WriteMain(output, sourceImage, layout.Position, options.Progression);
         var mainMarkers = output.WrittenCount;
         WriteMainMarkers(output, step, options.Scope);
@@ -126,7 +126,7 @@ internal static class Jpeg2000ComponentInput
     {
         var header = output.GetSpan(source.FirstTile + AddedSize);
         source.Prefix[..endOfSize].CopyTo(header);
-        header[endOfSize - DescriptorLength - 1] = Rgb;
+        header[endOfSize - DescriptorLength - 1] = RedGreenBlue;
         source.Prefix.Slice(endOfSize - DescriptorLength, DescriptorLength).CopyTo(header[endOfSize..]);
         source.Prefix.Slice(endOfSize - DescriptorLength, DescriptorLength).CopyTo(header[(endOfSize + DescriptorLength)..]);
         source.Prefix[endOfSize..source.FirstTile].CopyTo(header[(endOfSize + AddedSize)..]);
@@ -142,8 +142,8 @@ internal static class Jpeg2000ComponentInput
     /// <param name="progression">The ordering of the first and refinement packets.</param>
     private static void WritePackets(ArrayBufferWriter<byte> output, scoped Packets packets, Jpeg2000Progression progression)
     {
-        var componentFirst = progression > Jpeg2000Progression.Rlcp;
-        for (var component = 0; component < Rgb; component++)
+        var componentFirst = progression > Jpeg2000Progression.ResolutionLayerComponentPosition;
+        for (var component = 0; component < RedGreenBlue; component++)
         {
             output.Write(packets.First);
             if (componentFirst)
@@ -154,7 +154,7 @@ internal static class Jpeg2000ComponentInput
 
         if (!componentFirst)
         {
-            for (var component = 0; component < Rgb; component++)
+            for (var component = 0; component < RedGreenBlue; component++)
             {
                 output.Write(packets.Refine);
             }
@@ -181,7 +181,7 @@ internal static class Jpeg2000ComponentInput
             output.Advance(DefaultMarkerBytes);
         }
 
-        WriteComponent(output, step, Rgb - 1, Blue);
+        WriteComponent(output, step, RedGreenBlue - 1, Blue);
     }
 
     /// <summary>Writes the main-header QCC declarations for the selected scope.</summary>
@@ -199,7 +199,7 @@ internal static class Jpeg2000ComponentInput
         WriteComponent(output, step, 1, MainGreen);
         if (scope == Scope.MainOnly)
         {
-            WriteComponent(output, step, Rgb - 1, Blue);
+            WriteComponent(output, step, RedGreenBlue - 1, Blue);
         }
     }
 

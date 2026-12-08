@@ -34,13 +34,13 @@ public sealed class ImageBoxReductionTests
     /// <param name="cancellationToken">Cancels reduction.</param>
     /// <returns>A task that completes after verifying the alpha-weighted bytes.</returns>
     [Test]
-    public async Task ReduceBox_Rgba_WeightsColorsAndClearsInvisibleOutput(CancellationToken cancellationToken)
+    public async Task ReduceBox_RedGreenBlueAlpha_WeightsColorsAndClearsInvisibleOutput(CancellationToken cancellationToken)
     {
         const int Width = 4;
         const int Factor = 2;
         var samples = Convert.FromHexString("FF0000FF0000FF0000FFFF00FFFF0000");
         var output = new byte[samples.Length / Factor];
-        ImageEdits.ReduceBox(samples, new(Width, 1), Factor, ImageResampleLayout.Rgba8, output, cancellationToken);
+        ImageEdits.ReduceBox(samples, new(Width, 1), Factor, ImageResampleLayout.RedGreenBlueAlpha8, output, cancellationToken);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo("FF00008000000000");
     }
 
@@ -54,14 +54,14 @@ public sealed class ImageBoxReductionTests
         const int Height = 5;
         var size = new ImageSize(Width, Height);
         var pixel = Convert.FromHexString("FF13D7FF");
-        var samples = new byte[size.RgbaByteCount];
+        var samples = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < samples.Length; index += pixel.Length)
         {
             pixel.CopyTo(samples.AsSpan(index, pixel.Length));
         }
 
         var output = new byte[pixel.Length];
-        ImageEdits.ReduceBox(samples, size, int.MaxValue, ImageResampleLayout.Rgba8, output, cancellationToken);
+        ImageEdits.ReduceBox(samples, size, int.MaxValue, ImageResampleLayout.RedGreenBlueAlpha8, output, cancellationToken);
         await Assert.That(output.AsSpan().SequenceEqual(pixel)).IsTrue();
     }
 
@@ -70,9 +70,9 @@ public sealed class ImageBoxReductionTests
     /// <param name="cancellationToken">Cancels reduction.</param>
     /// <returns>A task that completes after checking every output byte.</returns>
     [Test]
-    [Arguments(ImageResampleLayout.Rgbx8)]
-    [Arguments(ImageResampleLayout.PremultipliedBgra8)]
-    [Arguments(ImageResampleLayout.Rgba8)]
+    [Arguments(ImageResampleLayout.RedGreenBlueUnused8)]
+    [Arguments(ImageResampleLayout.PremultipliedBlueGreenRedAlpha8)]
+    [Arguments(ImageResampleLayout.RedGreenBlueAlpha8)]
     public async Task ReduceBox_FactorTwo_MatchesReferenceForPairsAndTail(ImageResampleLayout layout, CancellationToken cancellationToken)
     {
         const int Width = 21;
@@ -97,7 +97,7 @@ public sealed class ImageBoxReductionTests
         const int Seed = 823;
         var size = new ImageSize(width, height);
         var sample = new BoxCase(size, Math.Max(width, height), Seed);
-        await Assert.That(CheckLayout(sample, ImageResampleLayout.Rgba8, cancellationToken)).IsTrue();
+        await Assert.That(CheckLayout(sample, ImageResampleLayout.RedGreenBlueAlpha8, cancellationToken)).IsTrue();
     }
 
     /// <summary>Checks bilinear-only, box-only, small intermediate and large intermediate paths.</summary>
@@ -116,15 +116,15 @@ public sealed class ImageBoxReductionTests
         const int Seed = 59;
         var source = new ImageSize(side, side);
         var size = new ImageSize(target, target);
-        var samples = new byte[source.RgbaByteCount];
+        var samples = new byte[source.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(samples);
-        var expected = new byte[size.RgbaByteCount];
-        var actual = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
         var box = new ImageSize(((side - 1) / factor) + 1, ((side - 1) / factor) + 1);
         var reduced = Reference(samples, source, factor, ImageSize.PixelBytes, alphaWeighted: false);
-        ImageEdits.ResizeBilinear(reduced, box, size, ImageResampleLayout.Rgbx8, expected, cancellationToken);
+        ImageEdits.ResizeBilinear(reduced, box, size, ImageResampleLayout.RedGreenBlueUnused8, expected, cancellationToken);
 
-        ImageEdits.Downsample(samples, source, size, ImageResampleLayout.Rgbx8, actual, cancellationToken);
+        ImageEdits.Downsample(samples, source, size, ImageResampleLayout.RedGreenBlueUnused8, actual, cancellationToken);
 
         await Assert.That(actual.AsSpan().SequenceEqual(expected)).IsTrue();
     }
@@ -167,17 +167,17 @@ public sealed class ImageBoxReductionTests
     /// <param name="cancellationToken">Cancels the generated cases.</param>
     [Test]
     [Arguments(ImageResampleLayout.Gray8)]
-    [Arguments(ImageResampleLayout.Rgba8)]
-    [Arguments(ImageResampleLayout.Rgbx8)]
-    [Arguments(ImageResampleLayout.PremultipliedBgra8)]
+    [Arguments(ImageResampleLayout.RedGreenBlueAlpha8)]
+    [Arguments(ImageResampleLayout.RedGreenBlueUnused8)]
+    [Arguments(ImageResampleLayout.PremultipliedBlueGreenRedAlpha8)]
     public void ReduceBox_GeneratedRasters_MatchClippedReference(ImageResampleLayout layout, CancellationToken cancellationToken)
     {
-        const int MaxWidth = 75;
-        const int MaxHeight = 31;
-        const int MaxFactor = 29;
+        const int MaximumWidth = 75;
+        const int MaximumHeight = 31;
+        const int MaximumFactor = 29;
         const int Cases = 150;
-        var sizes = Gen.Select(Gen.Int[1, MaxWidth], Gen.Int[1, MaxHeight], static (width, height) => new ImageSize(width, height));
-        Gen.Select(sizes, Gen.Int[1, MaxFactor], Gen.Int, static (size, factor, seed) => new BoxCase(size, factor, seed))
+        var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
+        Gen.Select(sizes, Gen.Int[1, MaximumFactor], Gen.Int, static (size, factor, seed) => new BoxCase(size, factor, seed))
             .Sample(sample => CheckLayout(sample, layout, cancellationToken), seed: "0N0XIzNsQ0O2", iter: Cases, threads: 1);
     }
 
@@ -191,7 +191,7 @@ public sealed class ImageBoxReductionTests
         var channels = layout == ImageResampleLayout.Gray8 ? 1 : ImageSize.PixelBytes;
         var pixels = new byte[sample.Size.Width * sample.Size.Height * channels];
         new SeededRandom(sample.Seed).NextBytes(pixels);
-        var expected = Reference(pixels, sample.Size, sample.Factor, channels, layout == ImageResampleLayout.Rgba8);
+        var expected = Reference(pixels, sample.Size, sample.Factor, channels, layout == ImageResampleLayout.RedGreenBlueAlpha8);
         var size = ImageEdits.GetBoxReducedSize(sample.Size, sample.Factor, layout);
         var output = new byte[size.Width * size.Height * channels];
         ImageEdits.ReduceBox(pixels, sample.Size, sample.Factor, layout, output, cancellationToken);

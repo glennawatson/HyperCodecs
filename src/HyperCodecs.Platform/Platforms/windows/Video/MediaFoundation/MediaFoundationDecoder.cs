@@ -4,6 +4,7 @@
 
 using System.Buffers;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using HyperCodecs;
 using HyperCodecs.Video;
 
@@ -20,17 +21,14 @@ internal sealed unsafe class MediaFoundationDecoder : VideoDecoder
     /// <summary>The number of 100 nanosecond units in a second, which is how Media Foundation counts time.</summary>
     private const double TicksPerSecond = 10_000_000;
 
+    /// <summary>The HRESULT for pictures that are too big to hold (<c>E_OUTOFMEMORY</c>).</summary>
+    private const int PicturesTooBig = unchecked((int)0x8007000E);
+
     /// <summary>The bytes of a sample of 4:2:0 pictures for each pixel, as a share: three halves.</summary>
     private const int ChromaShare = 3;
 
     /// <summary>The divisor of <see cref="ChromaShare"/>.</summary>
     private const int ChromaDivisor = 2;
-
-    /// <summary>The HRESULT for running out of memory.</summary>
-    private const int OutOfMemory = unchecked((int)0x8007000E);
-
-    /// <summary>The HRESULT for an unspecified failure.</summary>
-    private const int Failed = unchecked((int)0x80004005);
 
     /// <summary>The transform that decodes.</summary>
     private readonly VideoTransform _transform;
@@ -45,10 +43,10 @@ internal sealed unsafe class MediaFoundationDecoder : VideoDecoder
     private readonly ArrayBufferWriter<byte> _stream = new();
 
     /// <summary>The sample the decoder fills with a picture.</summary>
-    private ComHandle? _outputSample;
+    private ComHandle _outputSample;
 
     /// <summary>The buffer of the output sample.</summary>
-    private ComHandle? _outputBuffer;
+    private ComHandle _outputBuffer;
 
     /// <summary>Whether the parameter sets must go in front of the next picture.</summary>
     private bool _needSets = true;
@@ -58,12 +56,16 @@ internal sealed unsafe class MediaFoundationDecoder : VideoDecoder
     /// <param name="transform">The transform that decodes.</param>
     /// <param name="lengthSize">The bytes of each NAL unit's length.</param>
     /// <param name="parameterSets">The parameter sets as a byte stream.</param>
-    private MediaFoundationDecoder(MediaTrack track, VideoTransform transform, int lengthSize, byte[] parameterSets)
+    /// <param name="outputBuffer">The buffer of the output sample, which the decoder takes over.</param>
+    /// <param name="outputSample">The sample the decoder fills with a picture, which the decoder takes over.</param>
+    private MediaFoundationDecoder(MediaTrack track, VideoTransform transform, int lengthSize, byte[] parameterSets, ComHandle outputBuffer, ComHandle outputSample)
         : base(track.Width, track.Height)
     {
         _transform = transform;
         _lengthSize = lengthSize;
         _parameterSets = parameterSets;
+        _outputBuffer = outputBuffer;
+        _outputSample = outputSample;
     }
 
     /// <inheritdoc/>
@@ -90,11 +92,7 @@ internal sealed unsafe class MediaFoundationDecoder : VideoDecoder
             result = Submit(packet.Time, packet.Duration);
         }
 
-        if (result < 0)
-        {
-            throw new InvalidDataException($"Windows did not accept a picture (0x{result:X8}).");
-        }
-
+        Check(result, "Windows did not accept a picture");
         Drain(output);
     }
 
@@ -117,7 +115,15 @@ internal sealed unsafe class MediaFoundationDecoder : VideoDecoder
     /// <param name="track">The track.</param>
     /// <param name="failure">Receives why no decoder was made, when none was.</param>
     /// <returns>The decoder, or <see langword="null"/> when this is not Windows, the coding is not H.264 or H.265, or Windows has no decoder for it.</returns>
-    internal static MediaFoundationDecoder? TryCreate(MediaTrack track, out DecoderFailure failure)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static MediaFoundationDecoder? TryCreate(MediaTrack track, out DecoderFailure failure) => TryCreate(track, VideoTransform.Open, out failure);
+
+    /// <summary>Makes a decoder for a track on a transform the caller opens.</summary>
+    /// <param name="track">The track.</param>
+    /// <param name="open">Opens the transform for the coding and size.</param>
+    /// <param name="failure">Receives why no decoder was made, when none was.</param>
+    /// <returns>The decoder, or <see langword="null"/> when this is not Windows, the coding is not H.264 or H.265, or the transform could not be opened.</returns>
+    internal static MediaFoundationDecoder? TryCreate(MediaTrack track, VideoTransformOpener open, out DecoderFailure failure)
     {
         ArgumentNullException.ThrowIfNull(track);
         var subtype = SubtypeOf(track);
@@ -129,28 +135,30 @@ internal sealed unsafe class MediaFoundationDecoder : VideoDecoder
             return null;
         }
 
-        var transform = VideoTransform.Open(subtype, track.Width, track.Height, out failure);
+        var transform = open(subtype, track.Width, track.Height, out failure);
         if (transform is null)
         {
             return null;
         }
 
-        var decoder = new MediaFoundationDecoder(track, transform, lengthSize, sets.WrittenSpan.ToArray());
-        if (decoder.PrepareOutput())
+        try
         {
-            return decoder;
+            MakeOutput(transform, out var outputBuffer, out var outputSample);
+            return new(track, transform, lengthSize, sets.WrittenSpan.ToArray(), outputBuffer, outputSample);
         }
-
-        failure = new("The output sample could not be made", 0);
-        decoder.Dispose();
-        return null;
+        catch (InvalidDataException exception)
+        {
+            failure = new("The output sample could not be made", exception.HResult);
+            transform.Dispose();
+            return null;
+        }
     }
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        _outputSample?.Dispose();
-        _outputBuffer?.Dispose();
+        _outputSample.Dispose();
+        _outputBuffer.Dispose();
         _transform.Dispose();
     }
 
@@ -161,84 +169,62 @@ internal sealed unsafe class MediaFoundationDecoder : VideoDecoder
         ? Guid.Empty
         : track.Codec switch
         {
-            MediaCodec.H264 => MediaFoundationIds.H264Subtype,
-            MediaCodec.H265 => MediaFoundationIds.HevcSubtype,
+            MediaCodec.H264 => MediaFoundationIdentifiers.H264Subtype,
+            MediaCodec.H265 => MediaFoundationIdentifiers.HevcSubtype,
             _ => Guid.Empty,
         };
 
-    /// <summary>Makes the sample the decoder fills, sized for the pictures it gives.</summary>
-    /// <returns><see langword="true"/> when the sample was made.</returns>
-    private bool PrepareOutput()
+    /// <summary>Makes the sample a transform fills, sized for the pictures it gives.</summary>
+    /// <param name="transform">The transform.</param>
+    /// <param name="outputBuffer">Receives the buffer of the sample.</param>
+    /// <param name="outputSample">Receives the sample.</param>
+    /// <exception cref="InvalidDataException">Windows could not make the sample. A handle already made is let go by its finalizer.</exception>
+    private static void MakeOutput(VideoTransform transform, out ComHandle outputBuffer, out ComHandle outputSample)
     {
-        _outputSample?.Dispose();
-        _outputBuffer?.Dispose();
-        _outputSample = null;
-        _outputBuffer = null;
-        var size = _transform.OutputSize > 0 ? _transform.OutputSize : _transform.OutputStride * _transform.OutputHeight * ChromaShare / ChromaDivisor;
+        // The size is worked out in 64 bits because a stride and height that Windows reports can overflow 32.
+        var size = transform.OutputSize > 0 ? transform.OutputSize : (long)transform.OutputStride * transform.OutputHeight * ChromaShare / ChromaDivisor;
+        Check(size <= int.MaxValue ? 0 : PicturesTooBig, "The pictures Windows gives are too big to hold");
         void* buffer;
         void* sample;
-        if (NativeMethods.MFCreateMemoryBuffer((uint)size, &buffer) < 0)
-        {
-            return false;
-        }
+        Check(NativeMethods.MediaFoundationCreateMemoryBuffer((uint)size, &buffer), "Windows could not make a buffer for the pictures");
+        outputBuffer = new(buffer);
+        Check(NativeMethods.MediaFoundationCreateSample(&sample), "Windows could not make a sample for the pictures");
+        outputSample = new(sample);
+        Check(Com.AddBuffer(sample, buffer), "Windows could not fill a sample with the buffer for the pictures");
+    }
 
-        var bufferHandle = new ComHandle(buffer);
-        if (NativeMethods.MFCreateSample(&sample) < 0)
+    /// <summary>Throws when a Media Foundation call failed.</summary>
+    /// <param name="result">The HRESULT of the call.</param>
+    /// <param name="operation">What went wrong when it failed.</param>
+    /// <exception cref="InvalidDataException">The result is a failure.</exception>
+    private static void Check(int result, string operation)
+    {
+        if (result < 0)
         {
-            bufferHandle.Dispose();
-            return false;
+            throw new InvalidDataException($"{operation} (0x{result:X8}).") { HResult = result };
         }
-
-        var sampleHandle = new ComHandle(sample);
-        if (Com.AddBuffer(sample, buffer) < 0)
-        {
-            sampleHandle.Dispose();
-            bufferHandle.Dispose();
-            return false;
-        }
-
-        _outputBuffer = bufferHandle;
-        _outputSample = sampleHandle;
-        return true;
     }
 
     /// <summary>Gives the decoder the byte stream built for the picture.</summary>
     /// <param name="time">When the picture is shown, in seconds.</param>
     /// <param name="duration">How long the picture is shown, in seconds, or 0.</param>
-    /// <returns>An HRESULT.</returns>
+    /// <returns>The HRESULT of giving the picture to the decoder.</returns>
+    /// <exception cref="InvalidDataException">Windows could not make the sample to give.</exception>
     private int Submit(double time, double duration)
     {
         var data = _stream.WrittenSpan;
         void* buffer;
-        if (NativeMethods.MFCreateMemoryBuffer((uint)data.Length, &buffer) < 0)
-        {
-            return OutOfMemory;
-        }
-
+        Check(NativeMethods.MediaFoundationCreateMemoryBuffer((uint)data.Length, &buffer), "Windows could not make a buffer for a picture");
         using ComHandle bufferHandle = new(buffer);
         byte* target;
-        var locked = Com.LockBuffer(buffer, &target, null);
-        if (locked < 0)
-        {
-            return locked;
-        }
-
+        Check(Com.LockBuffer(buffer, &target, null), "Windows could not lock the buffer for a picture");
         data.CopyTo(new(target, data.Length));
         Com.UnlockBuffer(buffer);
         Com.SetLength(buffer, (uint)data.Length);
         void* sample;
-        var created = NativeMethods.MFCreateSample(&sample);
-        if (created < 0)
-        {
-            return created;
-        }
-
+        Check(NativeMethods.MediaFoundationCreateSample(&sample), "Windows could not make a sample for a picture");
         using ComHandle sampleHandle = new(sample);
-        if (Com.AddBuffer(sample, buffer) < 0)
-        {
-            return Failed;
-        }
-
+        Check(Com.AddBuffer(sample, buffer), "Windows could not fill a sample with a picture");
         Com.SetTimes(sample, (long)(time * TicksPerSecond), (long)(duration * TicksPerSecond));
         return _transform.Input(sample);
     }
@@ -250,8 +236,9 @@ internal sealed unsafe class MediaFoundationDecoder : VideoDecoder
     {
         while (true)
         {
-            Com.SetLength(_outputBuffer!.Pointer, 0);
-            var buffer = new OutputDataBuffer(_outputSample!);
+            // The output sample is read again on each turn because a stream change replaces it.
+            Com.SetLength(_outputBuffer.Pointer, 0);
+            var buffer = new OutputDataBuffer(_outputSample);
             var result = _transform.Output(ref buffer);
             buffer.ReleaseEvents();
             if (result == VideoTransform.NeedMoreInput)
@@ -261,42 +248,36 @@ internal sealed unsafe class MediaFoundationDecoder : VideoDecoder
 
             if (result == VideoTransform.StreamChange)
             {
-                if (!_transform.ChooseOutput() || !PrepareOutput())
+                if (!_transform.ChooseOutput())
                 {
                     throw new InvalidDataException("Windows changed the pictures it gives to a form that cannot be read.");
                 }
 
+                MakeOutput(_transform, out var newBuffer, out var newSample);
+                _outputSample.Dispose();
+                _outputBuffer.Dispose();
+                _outputBuffer = newBuffer;
+                _outputSample = newSample;
                 continue;
             }
 
-            if (result < 0)
-            {
-                throw new InvalidDataException($"Windows could not decode a picture (0x{result:X8}).");
-            }
-
-            output.Add(ReadPicture());
+            Check(result, "Windows could not decode a picture");
+            output.Add(ReadPicture(_outputSample.Pointer));
         }
     }
 
     /// <summary>Copies the picture the decoder just filled into planes.</summary>
+    /// <param name="sample">The output sample the decoder filled.</param>
     /// <returns>The picture.</returns>
     /// <exception cref="InvalidDataException">The picture cannot be read.</exception>
-    private VideoFrame ReadPicture()
+    private VideoFrame ReadPicture(void* sample)
     {
-        var sample = _outputSample!.Pointer;
         void* contiguous;
-        if (Com.ConvertToContiguous(sample, &contiguous) < 0)
-        {
-            throw new InvalidDataException("Windows gave a picture that cannot be read.");
-        }
-
+        Check(Com.ConvertToContiguous(sample, &contiguous), "Windows gave a picture that cannot be read");
         using ComHandle contiguousHandle = new(contiguous);
         byte* data;
         uint length;
-        if (Com.LockBuffer(contiguous, &data, &length) < 0)
-        {
-            throw new InvalidDataException("Windows gave a picture that cannot be read.");
-        }
+        Check(Com.LockBuffer(contiguous, &data, &length), "Windows gave a picture that cannot be locked");
 
         try
         {

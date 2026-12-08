@@ -167,8 +167,8 @@ internal ref struct Vp8BoolWriter
     {
         if (_destination is null)
         {
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(_used, _output.Length);
-            return;
+            // This runs only when the fixed span is full, so the partition does not fit.
+            throw new ArgumentOutOfRangeException(nameof(_used), _used, "The VP8 partition exceeds its fixed capacity.");
         }
 
         if (_used != 0)

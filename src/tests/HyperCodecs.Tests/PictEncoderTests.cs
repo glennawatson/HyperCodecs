@@ -50,7 +50,7 @@ public sealed class PictEncoderTests
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_SingleColumn_WritesPaddedRgbWithoutLengthPrefix(CancellationToken cancellationToken)
+    public async Task Encode_SingleColumn_WritesPaddedRedGreenBlueWithoutLengthPrefix(CancellationToken cancellationToken)
     {
         const int PackingOffset = 582;
         var output = new ArrayBufferWriter<byte>();
@@ -85,7 +85,7 @@ public sealed class PictEncoderTests
     {
         var size = new ImageSize(width, 1);
         var output = new ArrayBufferWriter<byte>();
-        PictEncoder.Encode(new byte[size.RgbaByteCount], size, output, cancellationToken);
+        PictEncoder.Encode(new byte[size.RedGreenBlueAlphaByteCount], size, output, cancellationToken);
 
         await Assert.That(Convert.ToHexString(output.WrittenSpan[RasterOffset..])).IsEqualTo(expected);
     }
@@ -94,14 +94,14 @@ public sealed class PictEncoderTests
     /// <param name="cancellationToken">Cancels sampling and codec operations.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_GeneratedRgba_PreservesRgbAndDiscardsAlpha(CancellationToken cancellationToken)
+    public async Task Encode_GeneratedRedGreenBlueAlpha_PreservesRedGreenBlueAndDiscardsAlpha(CancellationToken cancellationToken)
     {
         const int MaximumWidth = 197;
         const int MaximumHeight = 7;
         const int Count = 128;
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
-        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Raster(size, pixels)));
+        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Raster(size, pixels)));
         await rasters.SampleAsync(raster => AssertRoundTripAsync(raster, cancellationToken), seed: Seed, iter: Count, threads: 1);
     }
 
@@ -115,7 +115,7 @@ public sealed class PictEncoderTests
     public async Task Encode_DimensionsExceedPixMap_LeavesWriterUnchanged(bool tooWide, CancellationToken cancellationToken)
     {
         var size = tooWide ? new ImageSize(PictEncoderHeader.MaximumWidth + 1, 1) : new ImageSize(1, short.MaxValue + 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var output = new ArrayBufferWriter<byte>();
         await Assert.That(() => PictEncoder.Encode(pixels, size, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
@@ -141,17 +141,17 @@ public sealed class PictEncoderTests
     {
         var output = new ArrayBufferWriter<byte>();
         PictEncoder.Encode(raster.Pixels, raster.Size, output, cancellationToken);
-        var rgba = new byte[raster.Pixels.Length];
-        var size = PictImage.Decode(output.WrittenMemory, rgba, cancellationToken);
+        var redGreenBlueAlpha = new byte[raster.Pixels.Length];
+        var size = PictImage.Decode(output.WrittenMemory, redGreenBlueAlpha, cancellationToken);
         await Assert.That(size).IsEqualTo(raster.Size);
-        await Assert.That(IsOpaqueRgb(raster.Pixels, rgba)).IsTrue();
+        await Assert.That(IsOpaqueRedGreenBlue(raster.Pixels, redGreenBlueAlpha)).IsTrue();
     }
 
     /// <summary>Compares source RGB and checks that every output alpha sample is opaque.</summary>
     /// <param name="source">The source RGBA pixels.</param>
     /// <param name="decoded">The decoded RGBA pixels.</param>
     /// <returns>Whether the decoded image preserves colour and has no transparency.</returns>
-    private static bool IsOpaqueRgb(ReadOnlySpan<byte> source, ReadOnlySpan<byte> decoded)
+    private static bool IsOpaqueRedGreenBlue(ReadOnlySpan<byte> source, ReadOnlySpan<byte> decoded)
     {
         for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
         {

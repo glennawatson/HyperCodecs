@@ -37,8 +37,8 @@ internal readonly record struct TiffStreamSegmentGrid(
         var lengths = directory.FindField(tiled ? TiffStreamTag.TileLengths : TiffStreamTag.StripLengths);
         var columns = ((size.Width - 1) / width) + 1;
         var count = (long)columns * (((size.Height - 1) / height) + 1);
-        var maxCount = int.MaxValue / planes;
-        if (count > maxCount || offsets is not { } offsetField || lengths is not { } lengthField
+        var maximumCount = int.MaxValue / planes;
+        if (count > maximumCount || offsets is not { } offsetField || lengths is not { } lengthField
             || offsetField.Entry.Count != (ulong)(count * planes) || lengthField.Entry.Count != offsetField.Entry.Count)
         {
             throw new InvalidDataException("TIFF strip or tile counts do not match the page dimensions.");

@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
-using static HyperCodecs.Images.Ycc601Weights;
+using static HyperCodecs.Images.LumaChroma601Weights;
 
 namespace HyperCodecs.Images.Jpeg;
 
@@ -26,10 +26,10 @@ internal static class JpegEncoderColours
     private const int BlueShift = 16;
 
     /// <summary>The second component's offset in the block buffer.</summary>
-    private const int CbOffset = JpegDctOrder.Coefficients;
+    private const int ChromaBlueOffset = JpegDiscreteCosineTransformOrder.Coefficients;
 
     /// <summary>The third component's offset in the block buffer.</summary>
-    private const int CrOffset = CbOffset + JpegDctOrder.Coefficients;
+    private const int ChromaRedOffset = ChromaBlueOffset + JpegDiscreteCosineTransformOrder.Coefficients;
 
     /// <summary>The byte offset of blue in a packed RGBA pixel.</summary>
     private const int BlueChannel = 2;
@@ -38,10 +38,10 @@ internal static class JpegEncoderColours
     private static JpegEncoderWeights Luma => new(LumaRed, LumaGreen, LumaBlue, -Center);
 
     /// <summary>Gets the blue-difference row with the chroma bias canceled by the level shift.</summary>
-    private static JpegEncoderWeights Cb => new(CbRed, CbGreen, PositiveChromaWeight, 0);
+    private static JpegEncoderWeights ChromaBlue => new(BlueDifferenceRed, BlueDifferenceGreen, PositiveChromaWeight, 0);
 
     /// <summary>Gets the red-difference row with the chroma bias canceled by the level shift.</summary>
-    private static JpegEncoderWeights Cr => new(PositiveChromaWeight, CrGreen, CrBlue, 0);
+    private static JpegEncoderWeights ChromaRed => new(PositiveChromaWeight, RedDifferenceGreen, RedDifferenceBlue, 0);
 
     /// <summary>Loads three component blocks and replicates right and bottom edges for partial blocks.</summary>
     /// <param name="raster">The pixels, dimensions and input layout.</param>
@@ -51,17 +51,17 @@ internal static class JpegEncoderColours
     internal static void ReadBlock(JpegEncoderRaster raster, int left, int top, Span<float> samples)
     {
         left = Math.Min(left, raster.Size.Width - 1);
-        var width = Math.Min(raster.Size.Width - left, JpegDctOrder.Side);
+        var width = Math.Min(raster.Size.Width - left, JpegDiscreteCosineTransformOrder.Side);
         var rowBytes = width * raster.Layout.BytesPerPixel;
-        var vector = width == JpegDctOrder.Side && Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian;
+        var vector = width == JpegDiscreteCosineTransformOrder.Side && Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian;
         var firstRow = Math.Min(top, raster.Size.Height - 1);
-        var rows = Math.Min(raster.Size.Height - firstRow, JpegDctOrder.Side);
+        var rows = Math.Min(raster.Size.Height - firstRow, JpegDiscreteCosineTransformOrder.Side);
         var offset = (firstRow * raster.Stride) + (left * raster.Layout.BytesPerPixel);
         for (var y = 0; y < rows; y++)
         {
             var source = raster.Pixels.Slice(offset, rowBytes);
             offset += raster.Stride;
-            var target = samples[(y * JpegDctOrder.Side)..];
+            var target = samples[(y * JpegDiscreteCosineTransformOrder.Side)..];
             if (vector)
             {
                 ReadVector(source, target, raster.Layout);
@@ -72,9 +72,9 @@ internal static class JpegEncoderColours
             }
         }
 
-        if (rows < JpegDctOrder.Side)
+        if (rows < JpegDiscreteCosineTransformOrder.Side)
         {
-            JpegEncoderEdges.RepeatLastRow(samples[..(CrOffset + JpegDctOrder.Coefficients)], rows);
+            JpegEncoderEdges.RepeatLastRow(samples[..(ChromaRedOffset + JpegDiscreteCosineTransformOrder.Coefficients)], rows);
         }
     }
 
@@ -92,9 +92,9 @@ internal static class JpegEncoderColours
 
         Vector128<byte> first;
         Vector128<byte> last;
-        if (layout.BytesPerPixel == JpegEncoderLayout.Rgb24Bytes)
+        if (layout.BytesPerPixel == JpegEncoderLayout.RedGreenBlue24Bytes)
         {
-            Rgb24Vectors.ExpandEight(source, out first, out last);
+            RedGreenBlue24Vectors.ExpandEight(source, out first, out last);
         }
         else
         {
@@ -103,8 +103,8 @@ internal static class JpegEncoderColours
             last = Vector128.LoadUnsafe(ref start, (nuint)Vector128<byte>.Count);
             if (layout.WhiteMatte)
             {
-                first = JpegBgraMatte.Composite(first);
-                last = JpegBgraMatte.Composite(last);
+                first = JpegBlueGreenRedAlphaMatte.Composite(first);
+                last = JpegBlueGreenRedAlphaMatte.Composite(last);
             }
         }
 
@@ -118,29 +118,29 @@ internal static class JpegEncoderColours
     /// <param name="layout">The packing and alpha treatment of the input.</param>
     private static void ReadWide(ReadOnlySpan<byte> source, Span<float> target, JpegEncoderLayout layout)
     {
-        Vector256<byte> rgb;
-        if (layout.BytesPerPixel == JpegEncoderLayout.Rgb24Bytes)
+        Vector256<byte> redGreenBlue;
+        if (layout.BytesPerPixel == JpegEncoderLayout.RedGreenBlue24Bytes)
         {
-            Rgb24Vectors.ExpandEight(source, out var first, out var last);
-            rgb = Vector256.Create(first, last);
+            RedGreenBlue24Vectors.ExpandEight(source, out var first, out var last);
+            redGreenBlue = Vector256.Create(first, last);
         }
         else
         {
-            rgb = Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(source));
+            redGreenBlue = Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(source));
             if (layout.WhiteMatte)
             {
-                rgb = JpegBgraMatte.CompositeWide(rgb);
+                redGreenBlue = JpegBlueGreenRedAlphaMatte.CompositeWide(redGreenBlue);
             }
         }
 
-        var packed = rgb.AsUInt32();
+        var packed = redGreenBlue.AsUInt32();
         var mask = Vector256.Create((uint)byte.MaxValue);
         var red = (packed & mask).AsInt32();
         var green = ((packed >> GreenShift) & mask).AsInt32();
         var blue = ((packed >> BlueShift) & mask).AsInt32();
         ConvertWide(red, green, blue, Luma).StoreUnsafe(ref MemoryMarshal.GetReference(target));
-        ConvertWide(red, green, blue, Cb).StoreUnsafe(ref MemoryMarshal.GetReference(target[CbOffset..]));
-        ConvertWide(red, green, blue, Cr).StoreUnsafe(ref MemoryMarshal.GetReference(target[CrOffset..]));
+        ConvertWide(red, green, blue, ChromaBlue).StoreUnsafe(ref MemoryMarshal.GetReference(target[ChromaBlueOffset..]));
+        ConvertWide(red, green, blue, ChromaRed).StoreUnsafe(ref MemoryMarshal.GetReference(target[ChromaRedOffset..]));
     }
 
     /// <summary>Converts one row, repeating the last pixel if the source row is short.</summary>
@@ -160,26 +160,26 @@ internal static class JpegEncoderColours
             int blue = source[offset + blueOffset];
             if (layout.WhiteMatte)
             {
-                var alpha = source[offset + JpegBgraMatte.AlphaIndex];
-                red = JpegBgraMatte.Composite(red, alpha);
-                green = JpegBgraMatte.Composite(green, alpha);
-                blue = JpegBgraMatte.Composite(blue, alpha);
+                var alpha = source[offset + JpegBlueGreenRedAlphaMatte.AlphaIndex];
+                red = JpegBlueGreenRedAlphaMatte.Composite(red, alpha);
+                green = JpegBlueGreenRedAlphaMatte.Composite(green, alpha);
+                blue = JpegBlueGreenRedAlphaMatte.Composite(blue, alpha);
             }
 
             target[x] = ConvertScalar(red, green, blue, Luma);
-            target[CbOffset + x] = ConvertScalar(red, green, blue, Cb);
-            target[CrOffset + x] = ConvertScalar(red, green, blue, Cr);
+            target[ChromaBlueOffset + x] = ConvertScalar(red, green, blue, ChromaBlue);
+            target[ChromaRedOffset + x] = ConvertScalar(red, green, blue, ChromaRed);
         }
 
-        var missing = JpegDctOrder.Side - width;
+        var missing = JpegDiscreteCosineTransformOrder.Side - width;
         if (missing == 0)
         {
             return;
         }
 
         target.Slice(width, missing).Fill(target[width - 1]);
-        target.Slice(CbOffset + width, missing).Fill(target[CbOffset + width - 1]);
-        target.Slice(CrOffset + width, missing).Fill(target[CrOffset + width - 1]);
+        target.Slice(ChromaBlueOffset + width, missing).Fill(target[ChromaBlueOffset + width - 1]);
+        target.Slice(ChromaRedOffset + width, missing).Fill(target[ChromaRedOffset + width - 1]);
     }
 
     /// <summary>Deinterleaves four pixels and computes all three component values in parallel.</summary>
@@ -192,8 +192,8 @@ internal static class JpegEncoderColours
         var green = ((packed >> GreenShift) & mask).AsInt32();
         var blue = ((packed >> BlueShift) & mask).AsInt32();
         Vector128.ConvertToSingle(ConvertVector(red, green, blue, Luma)).StoreUnsafe(ref MemoryMarshal.GetReference(target));
-        Vector128.ConvertToSingle(ConvertVector(red, green, blue, Cb)).StoreUnsafe(ref MemoryMarshal.GetReference(target[CbOffset..]));
-        Vector128.ConvertToSingle(ConvertVector(red, green, blue, Cr)).StoreUnsafe(ref MemoryMarshal.GetReference(target[CrOffset..]));
+        Vector128.ConvertToSingle(ConvertVector(red, green, blue, ChromaBlue)).StoreUnsafe(ref MemoryMarshal.GetReference(target[ChromaBlueOffset..]));
+        Vector128.ConvertToSingle(ConvertVector(red, green, blue, ChromaRed)).StoreUnsafe(ref MemoryMarshal.GetReference(target[ChromaRedOffset..]));
     }
 
     /// <summary>Applies the fixed-point colour row to one pixel.</summary>
@@ -223,7 +223,7 @@ internal static class JpegEncoderColours
         return Vector128.Min((sum >> WeightBits) + Vector128.Create(weights.Offset), Vector128.Create(Upper));
     }
 
-    /// <summary>Applies the fixed-point colour row to eight pixels and converts the results for the DCT.</summary>
+    /// <summary>Applies the fixed-point colour row to eight pixels and converts the results for the discrete cosine transform.</summary>
     /// <param name="red">Eight red channels.</param>
     /// <param name="green">Eight green channels.</param>
     /// <param name="blue">Eight blue channels.</param>

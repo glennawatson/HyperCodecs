@@ -42,6 +42,12 @@ internal sealed class Mp3Container : MediaContainer
     /// <summary>The frames to start decoding before a place the container seeks to, so the bit reservoir has what it needs.</summary>
     private const int PreRoll = 4;
 
+    /// <summary>The bytes looked through for the end of the first free format frame, which is longer than any frame of a fixed bit rate.</summary>
+    private const int FreeFormatSearchLength = 8_192;
+
+    /// <summary>The value that asks for the length of a free format frame to be worked out from the file.</summary>
+    private const int UnknownLength = -1;
+
     /// <summary>The first sync byte.</summary>
     private const byte SyncFirst = 0xFF;
 
@@ -53,6 +59,9 @@ internal sealed class Mp3Container : MediaContainer
 
     /// <summary>Where the first sound frame starts.</summary>
     private readonly long _audioStart;
+
+    /// <summary>The bytes in a frame of a free format stream that is not padded, or 0 when the bit rate is not free.</summary>
+    private readonly int _unpaddedLength;
 
     /// <summary>The offset of every frame, built when a seek or the duration needs it.</summary>
     private List<long>? _index;
@@ -68,13 +77,16 @@ internal sealed class Mp3Container : MediaContainer
     /// <param name="first">The header of the first sound frame.</param>
     /// <param name="audioStart">Where the first sound frame starts.</param>
     /// <param name="tag">The tag in front of the sound.</param>
-    private Mp3Container(FileWindow window, in Mp3FrameHeader first, long audioStart, in Mp3StreamTag tag)
+    /// <param name="unpaddedLength">The bytes in a frame of a free format stream that is not padded, or 0 when the bit rate is not free.</param>
+    private Mp3Container(FileWindow window, in Mp3FrameHeader first, long audioStart, in Mp3StreamTag tag, int unpaddedLength)
     {
         _window = window;
         _first = first;
         _audioStart = audioStart;
         _position = audioStart;
-        Tracks = [new(0, MediaTrackKind.Audio, MediaCodec.Mp3, first.SampleRate, first.Channels, 0, 0, 0, tag.ToConfiguration())];
+        _unpaddedLength = unpaddedLength;
+        var codec = first.Layer == Mp3FrameHeader.Layer3 ? MediaCodec.Mp3 : MediaCodec.Mp2;
+        Tracks = [new(0, MediaTrackKind.Audio, codec, first.SampleRate, first.Channels, 0, 0, 0, tag.ToConfiguration())];
         var frames = tag.Frames > 0 ? tag.Frames : EnsureIndex().Count;
         var samples = Math.Max(0L, ((long)frames * first.SamplesPerFrame) - tag.EncoderDelay - tag.EncoderPadding);
         Duration = TimeSpan.FromSeconds((double)samples / first.SampleRate);
@@ -91,10 +103,10 @@ internal sealed class Mp3Container : MediaContainer
     {
         ArgumentNullException.ThrowIfNull(packet);
         var offset = _position;
-        if (!TryHeaderAt(_window, offset, out var header) || !header.IsSameStream(_first))
+        if (!TryHeaderAt(_window, offset, _unpaddedLength, out var header) || !header.IsSameStream(_first))
         {
-            offset = FindFrame(_window, offset + 1, SearchLimit);
-            if (offset < 0 || !TryHeaderAt(_window, offset, out header))
+            offset = FindFrame(_window, offset + 1, SearchLimit, _unpaddedLength);
+            if (offset < 0 || !TryHeaderAt(_window, offset, _unpaddedLength, out header))
             {
                 return false;
             }
@@ -123,16 +135,15 @@ internal sealed class Mp3Container : MediaContainer
         return true;
     }
 
-    /// <summary>Opens a stream as an MP3 file.</summary>
-    /// <param name="stream">The file; it is left where it was when it is not an MP3 file.</param>
-    /// <returns>The container, which owns the stream, or <see langword="null"/> when the stream is not an MP3 file or holds layer 1 or 2.</returns>
+    /// <summary>Opens a stream as an MPEG audio file of layer 1, 2 or 3.</summary>
+    /// <param name="stream">The file; it is left where it was when it is not an MPEG audio file.</param>
+    /// <returns>The container, which owns the stream, or <see langword="null"/> when the stream is not an MPEG audio file.</returns>
     internal static Mp3Container? TryOpen(Stream stream)
     {
         var start = stream.Position;
         var window = new FileWindow(stream);
-        var searchFrom = SkipTags(window, start);
-        var offset = FindFrame(window, searchFrom, SearchLimit);
-        if (offset < 0 || !TryHeaderAt(window, offset, out var header) || header.Layer != Mp3FrameHeader.Layer3)
+        var offset = FindFirstFrame(window, SkipTags(window, start), out var unpaddedLength);
+        if (offset < 0 || !TryHeaderAt(window, offset, unpaddedLength, out var header))
         {
             window.Release();
             stream.Position = start;
@@ -141,11 +152,10 @@ internal sealed class Mp3Container : MediaContainer
 
         var tag = default(Mp3StreamTag);
         var audioStart = offset;
-        var frame = window.Get(offset, header.FrameLength);
-        if (frame.Length >= header.FrameLength && Mp3StreamTag.TryParse(frame[..header.FrameLength], header, out tag))
+        if (TryReadTag(window, offset, header, out tag))
         {
             audioStart = offset + header.FrameLength;
-            if (!TryHeaderAt(window, audioStart, out var after) || !after.IsSameStream(header))
+            if (!TryHeaderAt(window, audioStart, unpaddedLength, out var after))
             {
                 window.Release();
                 stream.Position = start;
@@ -155,7 +165,7 @@ internal sealed class Mp3Container : MediaContainer
             header = after;
         }
 
-        return new(window, header, audioStart, tag);
+        return new(window, header, audioStart, tag, unpaddedLength);
     }
 
     /// <inheritdoc/>
@@ -197,21 +207,87 @@ internal sealed class Mp3Container : MediaContainer
     /// <summary>Reads the header at an offset.</summary>
     /// <param name="window">The file.</param>
     /// <param name="offset">The file offset.</param>
+    /// <param name="unpaddedLength">The bytes in a frame of a free format stream that is not padded, or 0 when the bit rate is not free.</param>
     /// <param name="header">Receives the header.</param>
     /// <returns>Whether a header is there.</returns>
-    private static bool TryHeaderAt(FileWindow window, long offset, out Mp3FrameHeader header)
+    private static bool TryHeaderAt(FileWindow window, long offset, int unpaddedLength, out Mp3FrameHeader header)
     {
         var bytes = window.Get(offset, Mp3FrameHeader.Length);
         header = default;
-        return bytes.Length >= Mp3FrameHeader.Length && Mp3FrameHeader.TryParse(bytes, out header);
+        if (bytes.Length < Mp3FrameHeader.Length)
+        {
+            return false;
+        }
+
+        if (unpaddedLength == 0)
+        {
+            return Mp3FrameHeader.TryParse(bytes, out header);
+        }
+
+        var isFree = Mp3FrameHeader.TryParseFreeFormat(bytes, out header) && header.IsFreeFormat;
+        if (isFree)
+        {
+            header = Mp3FreeFormat.WithLength(header, unpaddedLength);
+        }
+
+        return isFree;
+    }
+
+    /// <summary>Finds the first frame of the sound, which is a free format frame when no frame has a bit rate in its header.</summary>
+    /// <param name="window">The file.</param>
+    /// <param name="from">Where to start looking.</param>
+    /// <param name="unpaddedLength">Receives the bytes in a free format frame that is not padded, or 0 when the frame found is not free format.</param>
+    /// <returns>The offset of the frame, or -1.</returns>
+    private static long FindFirstFrame(FileWindow window, long from, out int unpaddedLength)
+    {
+        unpaddedLength = 0;
+        var offset = FindFrame(window, from, SearchLimit, 0);
+        if (offset >= 0)
+        {
+            return offset;
+        }
+
+        offset = FindFrame(window, from, SearchLimit, UnknownLength);
+        unpaddedLength = offset < 0 ? 0 : FreeFormatLengthAt(window, offset);
+        return offset;
+    }
+
+    /// <summary>Works out the frame length of a free format frame that may start at an offset.</summary>
+    /// <param name="window">The file.</param>
+    /// <param name="offset">The offset.</param>
+    /// <returns>The bytes in a frame that is not padded, or 0 when no free format frame of layer 1 or 2 starts there.</returns>
+    private static int FreeFormatLengthAt(FileWindow window, long offset)
+    {
+        var bytes = window.Get(offset, FreeFormatSearchLength);
+        var isFree = Mp3FrameHeader.TryParseFreeFormat(bytes, out var header) && header.IsFreeFormat && header.Layer != Mp3FrameHeader.Layer3;
+        return isFree ? Math.Max(0, Mp3FreeFormat.FindUnpaddedLength(bytes, header)) : 0;
+    }
+
+    /// <summary>Reads the Xing or Info tag a layer 3 file starts with.</summary>
+    /// <param name="window">The file.</param>
+    /// <param name="offset">The offset of the first frame.</param>
+    /// <param name="header">The header of the first frame.</param>
+    /// <param name="tag">Receives the tag.</param>
+    /// <returns>Whether the first frame is a tag rather than sound.</returns>
+    private static bool TryReadTag(FileWindow window, long offset, in Mp3FrameHeader header, out Mp3StreamTag tag)
+    {
+        tag = default;
+        if (header.Layer != Mp3FrameHeader.Layer3)
+        {
+            return false;
+        }
+
+        var frame = window.Get(offset, header.FrameLength);
+        return frame.Length >= header.FrameLength && Mp3StreamTag.TryParse(frame[..header.FrameLength], header, out tag);
     }
 
     /// <summary>Finds the next frame that is followed by two more in the same stream.</summary>
     /// <param name="window">The file.</param>
     /// <param name="from">Where to start looking.</param>
     /// <param name="limit">How many bytes to look through.</param>
+    /// <param name="unpaddedLength">The bytes in a frame of a free format stream that is not padded, or 0 when the bit rate is not free.</param>
     /// <returns>The offset of the frame, or -1.</returns>
-    private static long FindFrame(FileWindow window, long from, int limit)
+    private static long FindFrame(FileWindow window, long from, int limit, int unpaddedLength)
     {
         var end = Math.Min(window.Length, from + limit);
         var offset = from;
@@ -231,7 +307,7 @@ internal sealed class Mp3Container : MediaContainer
             }
 
             offset += at;
-            if (IsConfirmed(window, offset))
+            if (IsConfirmed(window, offset, unpaddedLength))
             {
                 return offset;
             }
@@ -245,10 +321,12 @@ internal sealed class Mp3Container : MediaContainer
     /// <summary>Tells whether a header is followed by more frames of the same stream, or by the end of the file.</summary>
     /// <param name="window">The file.</param>
     /// <param name="offset">The offset of the header.</param>
+    /// <param name="unpaddedLength">The unpadded bytes of a free format frame, 0 when the bit rate is not free, or <see cref="UnknownLength"/> to work the length out.</param>
     /// <returns>Whether the frame is real.</returns>
-    private static bool IsConfirmed(FileWindow window, long offset)
+    private static bool IsConfirmed(FileWindow window, long offset, int unpaddedLength)
     {
-        if (!TryHeaderAt(window, offset, out var header))
+        var length = unpaddedLength == UnknownLength ? FreeFormatLengthAt(window, offset) : unpaddedLength;
+        if ((unpaddedLength == UnknownLength && length == 0) || !TryHeaderAt(window, offset, length, out var header))
         {
             return false;
         }
@@ -262,7 +340,7 @@ internal sealed class Mp3Container : MediaContainer
                 return true;
             }
 
-            if (!TryHeaderAt(window, next, out var following) || !following.IsSameStream(header))
+            if (!TryHeaderAt(window, next, length, out var following) || !following.IsSameStream(header))
             {
                 return false;
             }
@@ -284,11 +362,12 @@ internal sealed class Mp3Container : MediaContainer
 
         var index = new List<long>();
         var offset = _audioStart;
-        while (offset >= 0 && TryHeaderAt(_window, offset, out var header) && header.IsSameStream(_first) && offset + header.FrameLength <= _window.Length)
+        while (offset >= 0 && TryHeaderAt(_window, offset, _unpaddedLength, out var header) && header.IsSameStream(_first) && offset + header.FrameLength <= _window.Length)
         {
             index.Add(offset);
             var next = offset + header.FrameLength;
-            offset = TryHeaderAt(_window, next, out var following) && following.IsSameStream(_first) ? next : FindFrame(_window, next, SearchLimit);
+            var isNextFrame = TryHeaderAt(_window, next, _unpaddedLength, out var following) && following.IsSameStream(_first);
+            offset = isNextFrame ? next : FindFrame(_window, next, SearchLimit, _unpaddedLength);
         }
 
         _index = index;

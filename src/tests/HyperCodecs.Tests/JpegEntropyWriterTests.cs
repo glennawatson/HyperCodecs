@@ -137,9 +137,9 @@ public sealed class JpegEntropyWriterTests
         for (var offset = 0; offset < bits.Count; offset += ByteBits)
         {
             var value = 0U;
-            for (var i = 0; i < ByteBits; i++)
+            for (var index = 0; index < ByteBits; index++)
             {
-                value = (value << 1) | bits[offset + i];
+                value = (value << 1) | bits[offset + index];
             }
 
             bytes.Add((byte)value);

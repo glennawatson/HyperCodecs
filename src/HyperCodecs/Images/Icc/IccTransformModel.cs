@@ -17,5 +17,5 @@ internal enum IccTransformModel
     GrayLab = 2,
 
     /// <summary>Three linear samples are combined with the profile's matrix columns.</summary>
-    Rgb = 3,
+    RedGreenBlue = 3,
 }

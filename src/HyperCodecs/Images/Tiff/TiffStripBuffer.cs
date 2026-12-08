@@ -109,7 +109,7 @@ internal record struct TiffStripBuffer : IDisposable
     /// <returns>The bytes to emit to the destination.</returns>
     internal readonly ReadOnlyMemory<byte> GetCompleted(int index)
     {
-        var chunk = _completed![index];
+        var chunk = _completed.AsSpan()[index];
         return chunk.Data.AsMemory(0, chunk.Used);
     }
 

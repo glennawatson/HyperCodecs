@@ -60,7 +60,7 @@ internal ref struct Jpeg2000Mq : IJpeg2000SymbolReader
     ];
 
     /// <summary>Gets the next state bits after a most-probable event.</summary>
-    internal static ReadOnlySpan<byte> MpsStates =>
+    internal static ReadOnlySpan<byte> MoreProbableSymbolStates =>
     [
         0x02, 0x04, 0x06, 0x08, 0x0A, 0x4C, 0x0E, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x3A, 0x1E, 0x20,
         0x22, 0x24, 0x26, 0x28, 0x2A, 0x2C, 0x2E, 0x30, 0x32, 0x34, 0x36, 0x38, 0x3A, 0x3C, 0x3E, 0x40,
@@ -68,7 +68,7 @@ internal ref struct Jpeg2000Mq : IJpeg2000SymbolReader
     ];
 
     /// <summary>Gets the next state bits and sense change after a least-probable event.</summary>
-    internal static ReadOnlySpan<byte> LpsStates =>
+    internal static ReadOnlySpan<byte> LessProbableSymbolStates =>
     [
         0x03, 0x0C, 0x12, 0x18, 0x3A, 0x42, 0x0D, 0x1C, 0x1C, 0x1C, 0x22, 0x24, 0x28, 0x2A, 0x1D, 0x1C,
         0x1E, 0x20, 0x22, 0x24, 0x26, 0x26, 0x28, 0x2A, 0x2C, 0x2E, 0x30, 0x32, 0x34, 0x36, 0x38, 0x3A,
@@ -85,30 +85,30 @@ internal ref struct Jpeg2000Mq : IJpeg2000SymbolReader
     internal int Read(ref byte context)
     {
         var state = context >> 1;
-        var mps = context & 1;
-        uint qe = Probability[state];
-        var rest = _interval - qe;
+        var moreProbableSymbol = context & 1;
+        uint probabilityEstimate = Probability[state];
+        var rest = _interval - probabilityEstimate;
         bool leastProbable;
-        if ((_code >> LowBits) < qe)
+        if ((_code >> LowBits) < probabilityEstimate)
         {
-            _interval = qe;
-            leastProbable = rest >= qe;
+            _interval = probabilityEstimate;
+            leastProbable = rest >= probabilityEstimate;
         }
         else
         {
-            _code -= qe << LowBits;
+            _code -= probabilityEstimate << LowBits;
             _interval = rest;
             if (rest >= Normalized)
             {
-                return mps;
+                return moreProbableSymbol;
             }
 
-            leastProbable = rest < qe;
+            leastProbable = rest < probabilityEstimate;
         }
 
-        context = (byte)((leastProbable ? LpsStates[state] : MpsStates[state]) ^ mps);
+        context = (byte)((leastProbable ? LessProbableSymbolStates[state] : MoreProbableSymbolStates[state]) ^ moreProbableSymbol);
         Normalize();
-        return leastProbable ? mps ^ 1 : mps;
+        return leastProbable ? moreProbableSymbol ^ 1 : moreProbableSymbol;
     }
 
     /// <inheritdoc/>

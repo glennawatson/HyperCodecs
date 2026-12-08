@@ -62,10 +62,10 @@ internal static class PngPackedRows
     /// <param name="pixelBytes">The number of bytes in one pixel.</param>
     private static void ScatterPixels(ReadOnlySpan<byte> source, Span<byte> row, PngPassScanline scanline, int pixelBytes)
     {
-        for (var i = 0; i < scanline.Width; i++)
+        for (var index = 0; index < scanline.Width; index++)
         {
-            var offset = (scanline.X + (i * scanline.Step)) * pixelBytes;
-            source.Slice(i * pixelBytes, pixelBytes).CopyTo(row[offset..]);
+            var offset = (scanline.X + (index * scanline.Step)) * pixelBytes;
+            source.Slice(index * pixelBytes, pixelBytes).CopyTo(row[offset..]);
         }
     }
 
@@ -82,7 +82,7 @@ internal static class PngPackedRows
         var step = scanline.Step * depth;
         var inputBit = (long)first * depth;
         var outputBit = ((long)first * step) + (scanline.X * depth);
-        for (var i = first; i < scanline.Width; i++)
+        for (var index = first; index < scanline.Width; index++)
         {
             var shift = high - (int)(outputBit & (PngHeader.ByteBits - 1));
             var sourceShift = high - (int)(inputBit & (PngHeader.ByteBits - 1));

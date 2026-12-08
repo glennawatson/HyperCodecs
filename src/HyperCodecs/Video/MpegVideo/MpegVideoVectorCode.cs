@@ -7,5 +7,5 @@ namespace HyperCodecs.Video.MpegVideo;
 /// <summary>Motion-vector syntax for one prediction direction.</summary>
 /// <param name="Horizontal">The horizontal range code.</param>
 /// <param name="Vertical">The vertical range code.</param>
-/// <param name="FullPel">Whether MPEG-1 stores the vectors at full-sample precision.</param>
-internal readonly record struct MpegVideoVectorCode(int Horizontal, int Vertical, bool FullPel);
+/// <param name="FullPixel">Whether MPEG-1 stores the vectors at full-sample precision.</param>
+internal readonly record struct MpegVideoVectorCode(int Horizontal, int Vertical, bool FullPixel);

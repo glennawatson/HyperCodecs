@@ -122,7 +122,7 @@ public sealed class H263UnrestrictedMotionTests
             ShortDifferenceBits, LongDifferenceBits, ShortDifferenceBits, LongDifferenceBits,
         ];
         Span<byte> buffer = stackalloc byte[BufferLength];
-        var writer = new MsbBitWriter(buffer);
+        var writer = new MostSignificantBitWriter(buffer);
         var format = H263SourceFormat.FromCode(H263Format.FindCode(Width, Height));
         H263PictureHeader.Write(ref writer, format, new(1, default), Quantizer, predictive: true, new(H263MotionMode.Unrestricted, false));
         for (var column = 0; column < Columns; column++)
@@ -206,7 +206,7 @@ public sealed class H263UnrestrictedMotionTests
     /// <exception cref="InvalidDataException">The picture does not begin with a coded Annex D vector.</exception>
     private static H263MotionVector ReadFirstVector(ReadOnlySpan<byte> data, CancellationToken cancellationToken)
     {
-        var reader = new MsbBitReader(data);
+        var reader = new MostSignificantBitReader(data);
         var header = H263PictureHeader.Read(ref reader, default, cancellationToken);
         var quantizer = header.Quantizer;
         var macroblock = H263Macroblock.Read(ref reader, header.IsPredictive, header.Options, ref quantizer);

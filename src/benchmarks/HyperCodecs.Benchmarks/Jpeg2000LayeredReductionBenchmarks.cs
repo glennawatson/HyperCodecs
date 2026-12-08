@@ -31,13 +31,13 @@ public class Jpeg2000LayeredReductionBenchmarks
     public void Setup()
     {
         _encoded = Jpeg2000NativeSamplesBenchmarks.CreateSample(lossy: false, Layers);
-        Span<Jpeg2000SamplePrecision> precisions = stackalloc Jpeg2000SamplePrecision[Jpeg2000Header.MaxComponents];
-        var info = Jpeg2000Decoder.GetComponentInfo(_encoded, precisions, Reduction, CancellationToken.None);
-        _destination = new int[info.SampleCount];
+        Span<Jpeg2000SamplePrecision> precisions = stackalloc Jpeg2000SamplePrecision[Jpeg2000Header.MaximumComponents];
+        var information = Jpeg2000Decoder.GetComponentInformation(_encoded, precisions, Reduction, CancellationToken.None);
+        _destination = new int[information.SampleCount];
     }
 
     /// <summary>Decodes the retained coefficients with all their quality layers.</summary>
     /// <returns>The reduced component layout.</returns>
     [Benchmark]
-    public Jpeg2000ComponentInfo Decode() => Jpeg2000Decoder.DecodeComponents(_encoded, _destination, Reduction, CancellationToken.None);
+    public Jpeg2000ComponentInformation Decode() => Jpeg2000Decoder.DecodeComponents(_encoded, _destination, Reduction, CancellationToken.None);
 }

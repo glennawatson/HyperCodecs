@@ -56,12 +56,12 @@ public sealed class ExifMetadataWriterTests
     /// <param name="cancellationToken">Cancels metadata reading and writing.</param>
     /// <returns>A task representing the asynchronous checks.</returns>
     [Test]
-    public async Task WriteJpegApp1_AppendsCompleteSegmentAfterSoi(CancellationToken cancellationToken)
+    public async Task WriteJpegApplication1_AppendsCompleteSegmentAfterSoi(CancellationToken cancellationToken)
     {
         var metadata = ExifMetadataReader.Read(Convert.FromHexString(BigEndianBlock), cancellationToken);
         var output = new ArrayBufferWriter<byte>();
         output.Write(Convert.FromHexString("FFD8"));
-        ExifMetadataWriter.WriteJpegApp1(in metadata, output, cancellationToken);
+        ExifMetadataWriter.WriteJpegApplication1(in metadata, output, cancellationToken);
         output.Write(Convert.FromHexString("FFD9"));
 
         const string Prefix = "FFD8FFE10046457869660000";
@@ -91,7 +91,7 @@ public sealed class ExifMetadataWriterTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task WriteJpegApp1_SegmentLimitDoesNotWrap(bool overLimit, CancellationToken cancellationToken)
+    public async Task WriteJpegApplication1_SegmentLimitDoesNotWrap(bool overLimit, CancellationToken cancellationToken)
     {
         var original = Convert.FromHexString(BigEndianBlock);
         var full = new byte[MaximumTiffBytes + (overLimit ? 1 : 0)];
@@ -100,12 +100,12 @@ public sealed class ExifMetadataWriterTests
         var output = new ArrayBufferWriter<byte>();
         if (overLimit)
         {
-            await Assert.That(() => ExifMetadataWriter.WriteJpegApp1(in metadata, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(() => ExifMetadataWriter.WriteJpegApplication1(in metadata, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
             await Assert.That(output.WrittenCount).IsEqualTo(0);
             return;
         }
 
-        ExifMetadataWriter.WriteJpegApp1(in metadata, output, cancellationToken);
+        ExifMetadataWriter.WriteJpegApplication1(in metadata, output, cancellationToken);
         var fieldLength = BinaryPrimitives.ReadUInt16BigEndian(output.WrittenSpan[sizeof(ushort)..]);
         await Assert.That(fieldLength).IsEqualTo(ushort.MaxValue);
         await Assert.That(output.WrittenSpan[PrefixBytes..].SequenceEqual(full)).IsTrue();
@@ -115,12 +115,12 @@ public sealed class ExifMetadataWriterTests
     /// <param name="cancellationToken">Cancels reading and writing.</param>
     /// <returns>A task representing the asynchronous checks.</returns>
     [Test]
-    public async Task WriteJpegApp1_PrimaryStripOffsetIsRejectedWithoutWriting(CancellationToken cancellationToken)
+    public async Task WriteJpegApplication1_PrimaryStripOffsetIsRejectedWithoutWriting(CancellationToken cancellationToken)
     {
         var original = Convert.FromHexString("49492A0008000000010011010400010000001A000000000000002A");
         var metadata = ExifMetadataReader.Read(original, cancellationToken);
         var output = new ArrayBufferWriter<byte>();
-        await Assert.That(() => ExifMetadataWriter.WriteJpegApp1(in metadata, output, cancellationToken)).Throws<NotSupportedException>();
+        await Assert.That(() => ExifMetadataWriter.WriteJpegApplication1(in metadata, output, cancellationToken)).Throws<NotSupportedException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
 
@@ -128,12 +128,12 @@ public sealed class ExifMetadataWriterTests
     /// <param name="cancellationToken">Cancels reading and writing.</param>
     /// <returns>A task representing the asynchronous checks.</returns>
     [Test]
-    public async Task WriteJpegApp1_UncompressedThumbnailPreservesStripBytes(CancellationToken cancellationToken)
+    public async Task WriteJpegApplication1_UncompressedThumbnailPreservesStripBytes(CancellationToken cancellationToken)
     {
         var original = Convert.FromHexString(ExifMetadataReaderTests.UncompressedThumbnail);
         var metadata = ExifMetadataReader.Read(original, cancellationToken);
         var output = new ArrayBufferWriter<byte>();
-        ExifMetadataWriter.WriteJpegApp1(in metadata, output, cancellationToken);
+        ExifMetadataWriter.WriteJpegApplication1(in metadata, output, cancellationToken);
         var restored = ExifMetadataReader.Read(output.WrittenMemory[sizeof(uint)..], cancellationToken);
         await Assert.That(restored.ThumbnailStripCount).IsEqualTo(metadata.ThumbnailStripCount);
         await Assert.That(Convert.ToHexString(restored.GetThumbnailStrip(1, cancellationToken).Span)).IsEqualTo("445566");
@@ -143,12 +143,12 @@ public sealed class ExifMetadataWriterTests
     /// <param name="cancellationToken">Cancels reading and writing.</param>
     /// <returns>A task representing the asynchronous checks.</returns>
     [Test]
-    public async Task WriteJpegApp1_ThumbnailStripOutsideBlockIsRejectedWithoutWriting(CancellationToken cancellationToken)
+    public async Task WriteJpegApplication1_ThumbnailStripOutsideBlockIsRejectedWithoutWriting(CancellationToken cancellationToken)
     {
         var original = Convert.FromHexString(ExifMetadataReaderTests.UncompressedThumbnail);
         var metadata = ExifMetadataReader.Read(original.AsMemory(0, original.Length - 1), cancellationToken);
         var output = new ArrayBufferWriter<byte>();
-        await Assert.That(() => ExifMetadataWriter.WriteJpegApp1(in metadata, output, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => ExifMetadataWriter.WriteJpegApplication1(in metadata, output, cancellationToken)).Throws<InvalidDataException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
 
@@ -156,7 +156,7 @@ public sealed class ExifMetadataWriterTests
     /// <param name="cancellationToken">Cancels reading and writing.</param>
     /// <returns>A task representing the asynchronous checks.</returns>
     [Test]
-    public async Task WriteJpegApp1_ExtraTiffPageIsRejectedWithoutWriting(CancellationToken cancellationToken)
+    public async Task WriteJpegApplication1_ExtraTiffPageIsRejectedWithoutWriting(CancellationToken cancellationToken)
     {
         const int NextPagePointer = 0x40;
         const uint FirstDirectory = 8;
@@ -164,7 +164,7 @@ public sealed class ExifMetadataWriterTests
         BinaryPrimitives.WriteUInt32LittleEndian(original.AsSpan(NextPagePointer), FirstDirectory);
         var metadata = ExifMetadataReader.Read(original, cancellationToken);
         var output = new ArrayBufferWriter<byte>();
-        await Assert.That(() => ExifMetadataWriter.WriteJpegApp1(in metadata, output, cancellationToken)).Throws<NotSupportedException>();
+        await Assert.That(() => ExifMetadataWriter.WriteJpegApplication1(in metadata, output, cancellationToken)).Throws<NotSupportedException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
 
@@ -184,7 +184,7 @@ public sealed class ExifMetadataWriterTests
     /// <param name="cancellationToken">Cancels the generated cases.</param>
     /// <returns>A task representing the asynchronous checks.</returns>
     [Test]
-    public async Task WriteJpegApp1_GeneratedMetadataPreservesAllBytes(CancellationToken cancellationToken)
+    public async Task WriteJpegApplication1_GeneratedMetadataPreservesAllBytes(CancellationToken cancellationToken)
     {
         var cases = Gen.Select(
             Gen.Bool,
@@ -204,7 +204,7 @@ public sealed class ExifMetadataWriterTests
         var original = MakeBlock(in sample);
         var metadata = ExifMetadataReader.Read(original, cancellationToken);
         var output = new ArrayBufferWriter<byte>();
-        ExifMetadataWriter.WriteJpegApp1(in metadata, output, cancellationToken);
+        ExifMetadataWriter.WriteJpegApplication1(in metadata, output, cancellationToken);
         var restored = ExifMetadataReader.Read(output.WrittenMemory[sizeof(uint)..], cancellationToken);
         return output.WrittenSpan[PrefixBytes..].SequenceEqual(original)
             && restored.IsLittleEndian == sample.LittleEndian

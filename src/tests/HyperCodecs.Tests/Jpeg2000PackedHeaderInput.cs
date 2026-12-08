@@ -34,13 +34,13 @@ internal static class Jpeg2000PackedHeaderInput
     private const int TileWidthOffset = WidthOffset + (sizeof(uint) * sizeof(uint));
 
     /// <summary>The index field in an SOT marker.</summary>
-    private const int SotIndex = sizeof(uint);
+    private const int StartOfTilePartIndex = sizeof(uint);
 
     /// <summary>The byte count from SOT through its final field, before SOD.</summary>
-    private const int SotBytes = 12;
+    private const int StartOfTilePartBytes = 12;
 
     /// <summary>The T.800 EPH delimiter, which stays attached to the header.</summary>
-    private const ushort Eph = 0xFF92;
+    private const ushort EndOfPacketHeader = 0xFF92;
 
     /// <summary>Specifies where each packet header is stored.</summary>
     internal enum Placement
@@ -132,7 +132,7 @@ internal static class Jpeg2000PackedHeaderInput
         var main = Jpeg2000Header.ReadMainHeader(data, layout, token);
         var cursor = main.FirstTile;
         var part = Jpeg2000Header.ReadTilePart(data, ref cursor, layout.Grid.Count, token);
-        var insertion = main.FirstTile + SotBytes;
+        var insertion = main.FirstTile + StartOfTilePartBytes;
         var startData = part.Offset - sizeof(ushort);
         var output = new ArrayBufferWriter<byte>();
         output.Write(data[..insertion]);
@@ -140,7 +140,7 @@ internal static class Jpeg2000PackedHeaderInput
         output.Write(data[startData..]);
         var result = output.WrittenSpan.ToArray();
         var length = (uint)(cursor - main.FirstTile - (startData - insertion) + markers.Length);
-        BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(main.FirstTile + SotIndex + sizeof(ushort)), length);
+        BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(main.FirstTile + StartOfTilePartIndex + sizeof(ushort)), length);
         return result;
     }
 
@@ -234,13 +234,13 @@ internal static class Jpeg2000PackedHeaderInput
             payload.Write(part.Tile.Source.AsSpan(block.PacketStart + block.Contribution.Offset, block.Contribution.Length));
         }
 
-        var header = output.GetSpan(SotBytes)[..SotBytes];
-        part.Tile.Source.AsSpan(part.Tile.Block.FirstTile, SotBytes).CopyTo(header);
-        BinaryPrimitives.WriteUInt16BigEndian(header[SotIndex..], part.Tile.Index);
-        BinaryPrimitives.WriteUInt32BigEndian(header[(SotIndex + sizeof(ushort))..], (uint)(SotBytes + payload.WrittenCount));
+        var header = output.GetSpan(StartOfTilePartBytes)[..StartOfTilePartBytes];
+        part.Tile.Source.AsSpan(part.Tile.Block.FirstTile, StartOfTilePartBytes).CopyTo(header);
+        BinaryPrimitives.WriteUInt16BigEndian(header[StartOfTilePartIndex..], part.Tile.Index);
+        BinaryPrimitives.WriteUInt32BigEndian(header[(StartOfTilePartIndex + sizeof(ushort))..], (uint)(StartOfTilePartBytes + payload.WrittenCount));
         header[^sizeof(ushort)] = part.Number;
         header[^1] = Tiles;
-        output.Advance(SotBytes);
+        output.Advance(StartOfTilePartBytes);
         output.Write(payload.WrittenSpan);
     }
 
@@ -281,7 +281,7 @@ internal static class Jpeg2000PackedHeaderInput
 
             if (marked)
             {
-                WriteUInt16(output, Eph);
+                WriteUInt16(output, EndOfPacketHeader);
             }
         }
     }

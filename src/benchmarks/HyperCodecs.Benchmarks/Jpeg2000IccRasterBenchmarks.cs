@@ -18,7 +18,7 @@ public class Jpeg2000IccRasterBenchmarks
     private const int Width = 4096;
 
     /// <summary>The destination reused by every operation.</summary>
-    private readonly byte[] _rgba = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * ImageSize.PixelBytes];
 
     /// <summary>The reconstructed device planes for the colour-only measurement.</summary>
     private readonly int[] _samples = new int[Width * IccDeviceSpace.InkChannels];
@@ -33,7 +33,7 @@ public class Jpeg2000IccRasterBenchmarks
     private byte[] _profile = [];
 
     /// <summary>The decoded dimensions and precision for the conversion workload.</summary>
-    private Jpeg2000PlanarInfo _layout;
+    private Jpeg2000PlanarInformation _layout;
 
     /// <summary>Gets or sets whether to use an ICC v4 multi-stage lookup instead of a legacy lookup.</summary>
     [Params(false, true)]
@@ -59,18 +59,18 @@ public class Jpeg2000IccRasterBenchmarks
             CancellationToken.None);
         _encoded = output.WrittenMemory;
         var metadata = Jpeg2000Decoder.GetFileMetadata(_encoded.Span, CancellationToken.None);
-        _layout = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, _planes, CancellationToken.None);
+        _layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, _planes, CancellationToken.None);
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, _samples, CancellationToken.None);
     }
 
     /// <summary>Reconstructs the original CMYK samples and writes the profile-converted RGBA scanline.</summary>
     /// <returns>The decoded image size.</returns>
     [Benchmark]
-    public ImageSize DecodeProfiledCmyk() => ImageDecoders.Decode(_encoded, _rgba, CancellationToken.None);
+    public ImageSize DecodeProfiledCyanMagentaYellowBlack() => ImageDecoders.Decode(_encoded, _redGreenBlueAlpha, CancellationToken.None);
 
     /// <summary>Measures the device-to-sRGB stage with the source planes available.</summary>
     [Benchmark]
-    public void ConvertProfiledCmyk()
+    public void ConvertProfiledCyanMagentaYellowBlack()
     {
         var token = CancellationToken.None;
         var metadata = Jpeg2000Decoder.GetFileMetadata(_encoded.Span, token);
@@ -78,6 +78,6 @@ public class Jpeg2000IccRasterBenchmarks
         var lookup = IccLookupTransform.Read(IccProfile.Read(_profile, token), token);
         const byte Yellow = IccDeviceSpace.InkChannels - 2;
         const byte Black = IccDeviceSpace.InkChannels - 1;
-        Jpeg2000IccLookupRaster.Write(rows, Jp2Channels.Opaque(IccDeviceSpace.InkChannels), lookup, [0, 1, Yellow, Black], _rgba, token);
+        Jpeg2000IccLookupRaster.Write(rows, Jp2Channels.Opaque(IccDeviceSpace.InkChannels), lookup, [0, 1, Yellow, Black], _redGreenBlueAlpha, token);
     }
 }

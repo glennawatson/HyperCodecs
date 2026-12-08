@@ -26,9 +26,9 @@ internal static class H263InterMacroblock
     /// <param name="factors">The unit transform weights for inter coefficients.</param>
     /// <returns>Whether a coded macroblock was written rather than a skip flag.</returns>
     [SkipLocalsInit]
-    internal static bool Write(scoped ref MsbBitWriter writer, in H263MacroblockPrediction prediction, scoped ReadOnlySpan<float> factors)
+    internal static bool Write(scoped ref MostSignificantBitWriter writer, in H263MacroblockPrediction prediction, scoped ReadOnlySpan<float> factors)
     {
-        const int BlockSize = JpegDctOrder.Coefficients;
+        const int BlockSize = JpegDiscreteCosineTransformOrder.Coefficients;
 
         // Absent blocks set their final position to -1 and never read the coefficient storage.
         Span<int> levels = stackalloc int[Blocks * BlockSize];
@@ -73,7 +73,7 @@ internal static class H263InterMacroblock
     /// <param name="writer">The picture writer.</param>
     /// <param name="prediction">The selected displacement and its predictor.</param>
     /// <param name="blockMask">The nonempty blocks in coding order.</param>
-    private static void WriteHeader(scoped ref MsbBitWriter writer, in H263MacroblockPrediction prediction, int blockMask)
+    private static void WriteHeader(scoped ref MostSignificantBitWriter writer, in H263MacroblockPrediction prediction, int blockMask)
     {
         var quantization = prediction.Quantization;
         var chromaPattern = blockMask & H263PictureCodes.ChromaMask;
@@ -118,7 +118,7 @@ internal static class H263InterMacroblock
     /// <param name="vector">The selected displacement.</param>
     /// <param name="predictor">The matching predictor.</param>
     /// <param name="usesExtendedVectors">Whether to use the Annex D extended code table.</param>
-    private static void WriteVector(scoped ref MsbBitWriter writer, H263MotionVector vector, H263MotionVector predictor, bool usesExtendedVectors)
+    private static void WriteVector(scoped ref MostSignificantBitWriter writer, H263MotionVector vector, H263MotionVector predictor, bool usesExtendedVectors)
     {
         if (usesExtendedVectors)
         {
@@ -146,8 +146,8 @@ internal static class H263InterMacroblock
         Span<int> levels,
         bool modifiedQuantization)
     {
-        const int Side = JpegDctOrder.Side;
-        Span<float> samples = stackalloc float[JpegDctOrder.Coefficients];
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
+        Span<float> samples = stackalloc float[JpegDiscreteCosineTransformOrder.Coefficients];
         var nonzero = 0;
         for (var row = 0; row < Side; row++)
         {
@@ -167,7 +167,7 @@ internal static class H263InterMacroblock
             return -1;
         }
 
-        JpegForwardDct.Transform(samples, factors, levels);
+        JpegForwardDiscreteCosineTransform.Transform(samples, factors, levels);
         return H263QuantizedBlock.Quantize(levels, quantizer, 0, modifiedQuantization);
     }
 }

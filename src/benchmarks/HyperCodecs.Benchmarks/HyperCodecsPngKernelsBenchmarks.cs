@@ -17,22 +17,22 @@ public class HyperCodecsPngKernelsBenchmarks
     private const int Width = 1_921;
 
     /// <summary>The number of channels in one RGB pixel.</summary>
-    private const int RgbChannels = 3;
+    private const int RedGreenBlueChannels = 3;
 
     /// <summary>The encoded RGB row.</summary>
-    private readonly byte[] _rgb = new byte[Width * RgbChannels];
+    private readonly byte[] _redGreenBlue = new byte[Width * RedGreenBlueChannels];
 
     /// <summary>The RGBA output or the preceding reconstructed RGBA row.</summary>
-    private readonly byte[] _rgba = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * ImageSize.PixelBytes];
 
     /// <summary>Fills the input data with a repeatable pattern.</summary>
     [GlobalSetup]
     public void Setup()
     {
-        for (var x = 0; x < _rgb.Length; x++)
+        for (var x = 0; x < _redGreenBlue.Length; x++)
         {
-            _rgb[x] = (byte)x;
-            _rgba[x] = (byte)~x;
+            _redGreenBlue[x] = (byte)x;
+            _redGreenBlueAlpha[x] = (byte)~x;
         }
     }
 
@@ -42,8 +42,8 @@ public class HyperCodecsPngKernelsBenchmarks
     [BenchmarkCategory("Up")]
     public byte UpScalar()
     {
-        PngFilters.Up(_rgb, _rgba.AsSpan(0, _rgb.Length), vectorize: false);
-        return _rgb[0];
+        PngFilters.Up(_redGreenBlue, _redGreenBlueAlpha.AsSpan(0, _redGreenBlue.Length), vectorize: false);
+        return _redGreenBlue[0];
     }
 
     /// <summary>Applies the SIMD PNG Up filter.</summary>
@@ -52,28 +52,28 @@ public class HyperCodecsPngKernelsBenchmarks
     [BenchmarkCategory("Up")]
     public byte UpSimd()
     {
-        PngFilters.Up(_rgb, _rgba.AsSpan(0, _rgb.Length), vectorize: true);
-        return _rgb[0];
+        PngFilters.Up(_redGreenBlue, _redGreenBlueAlpha.AsSpan(0, _redGreenBlue.Length), vectorize: true);
+        return _redGreenBlue[0];
     }
 
     /// <summary>Expands an RGB row with scalar pixel arithmetic.</summary>
     /// <returns>The first output byte.</returns>
     [Benchmark(Baseline = true)]
     [BenchmarkCategory("Rgb")]
-    public byte RgbScalar()
+    public byte RedGreenBlueScalar()
     {
-        PngPixelFormat.ExpandRgb(_rgb, _rgba, vectorize: false);
-        return _rgba[0];
+        PngPixelFormat.ExpandRedGreenBlue(_redGreenBlue, _redGreenBlueAlpha, vectorize: false);
+        return _redGreenBlueAlpha[0];
     }
 
     /// <summary>Expands an RGB row with a SIMD shuffle.</summary>
     /// <returns>The first output byte.</returns>
     [Benchmark]
     [BenchmarkCategory("Rgb")]
-    public byte RgbSimd()
+    public byte RedGreenBlueSimd()
     {
-        PngPixelFormat.ExpandRgb(_rgb, _rgba, vectorize: true);
-        return _rgba[0];
+        PngPixelFormat.ExpandRedGreenBlue(_redGreenBlue, _redGreenBlueAlpha, vectorize: true);
+        return _redGreenBlueAlpha[0];
     }
 
     /// <summary>Expands a grayscale row using scalar pixel arithmetic.</summary>
@@ -82,8 +82,8 @@ public class HyperCodecsPngKernelsBenchmarks
     [BenchmarkCategory("Gray")]
     public byte GrayScalar()
     {
-        PngPixelFormat.ExpandGray(_rgb.AsSpan(0, Width), _rgba, vectorize: false);
-        return _rgba[0];
+        PngPixelFormat.ExpandGray(_redGreenBlue.AsSpan(0, Width), _redGreenBlueAlpha, vectorize: false);
+        return _redGreenBlueAlpha[0];
     }
 
     /// <summary>Expands a grayscale row using a SIMD shuffle.</summary>
@@ -92,7 +92,7 @@ public class HyperCodecsPngKernelsBenchmarks
     [BenchmarkCategory("Gray")]
     public byte GraySimd()
     {
-        PngPixelFormat.ExpandGray(_rgb.AsSpan(0, Width), _rgba, vectorize: true);
-        return _rgba[0];
+        PngPixelFormat.ExpandGray(_redGreenBlue.AsSpan(0, Width), _redGreenBlueAlpha, vectorize: true);
+        return _redGreenBlueAlpha[0];
     }
 }

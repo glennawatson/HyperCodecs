@@ -221,14 +221,14 @@ internal static class Jbig2HuffmanRefinementInput
         var contexts = new byte[StateCount];
         Span<byte> fields = stackalloc byte[FixedFieldsBytes];
         Span<byte> coded = stackalloc byte[FixedFieldsBytes];
-        var huffman = new MsbBitWriter(fields);
+        var huffman = new MostSignificantBitWriter(fields);
         huffman.Write(0, InitialPositionBits);
         for (var glyph = 0; glyph < options.Count; glyph++)
         {
             token.ThrowIfCancellationRequested();
-            var mq = new Jpeg2000MqWriter(coded);
-            WriteGlyph(ref mq, contexts, options, glyph, pixels, stride);
-            var data = mq.Finish();
+            var arithmeticWriter = new Jpeg2000MqWriter(coded);
+            WriteGlyph(ref arithmeticWriter, contexts, options, glyph, pixels, stride);
+            var data = arithmeticWriter.Finish();
             var length = data.Length + sizeof(ushort) + options.LengthDelta;
             WriteRefinementFields(ref huffman, options, length);
             _ = huffman.Complete();
@@ -255,7 +255,7 @@ internal static class Jbig2HuffmanRefinementInput
     /// <param name="writer">The Huffman writer at the symbol identifier.</param>
     /// <param name="options">The selected displacement tables.</param>
     /// <param name="length">The complete arithmetic block length or a malformed test size.</param>
-    private static void WriteRefinementFields(scoped ref MsbBitWriter writer, Jbig2HuffmanRefinementInputOptions options, int length)
+    private static void WriteRefinementFields(scoped ref MostSignificantBitWriter writer, Jbig2HuffmanRefinementInputOptions options, int length)
     {
         const uint PlusOne = 0b110;
         const uint MinusOne = 0b101;
@@ -289,11 +289,11 @@ internal static class Jbig2HuffmanRefinementInput
         ReadOnlySpan<sbyte> offsets = compact
             ? [0, -1, -1, 0, 0, 0, 1, 0, 0, 1, 1, 1]
             : [0, -ShiftLeft, 0, -1, 1, -1, -1, 0, 0, 0, 1, 0, -1, 1, 0, 1, 1, 1];
-        for (var at = 0; at < offsets.Length; at += sizeof(ushort))
+        for (var index = 0; index < offsets.Length; index += sizeof(ushort))
         {
-            var rx = x + offsets[at] + 1;
-            var ry = y + offsets[at + 1];
-            pixels = (pixels << 1) | ((uint)rx < OriginalSide && ry == rx ? 1 : 0);
+            var referenceX = x + offsets[index] + 1;
+            var referenceY = y + offsets[index + 1];
+            pixels = (pixels << 1) | ((uint)referenceX < OriginalSide && referenceY == referenceX ? 1 : 0);
         }
 
         return pixels;

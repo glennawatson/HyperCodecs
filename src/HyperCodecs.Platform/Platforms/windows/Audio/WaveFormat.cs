@@ -29,9 +29,4 @@ internal readonly record struct WaveFormat(ushort FormatTag, ushort Channels, ui
     /// <returns>The format.</returns>
     internal static WaveFormat Float(int rate, int channels) =>
         new(IeeeFloat, (ushort)channels, (uint)rate, (uint)(rate * channels * sizeof(float)), (ushort)(channels * sizeof(float)), FloatBits, 0);
-
-    /// <summary>Describes mono 32 bit float samples.</summary>
-    /// <param name="rate">The sample rate.</param>
-    /// <returns>The format.</returns>
-    internal static WaveFormat MonoFloat(int rate) => new(IeeeFloat, 1, (uint)rate, (uint)(rate * sizeof(float)), sizeof(float), FloatBits, 0);
 }

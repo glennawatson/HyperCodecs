@@ -27,23 +27,23 @@ public class HyperCodecsJpegQualityBenchmarks
     {
         const int Side = 257;
         const int Quality = 82;
-        const int AppLength = 65_000;
+        const int ApplicationLength = 65_000;
         var size = new ImageSize(Side, Side);
         var writer = new ArrayBufferWriter<byte>();
-        JpegEncoder.Encode(new byte[size.RgbaByteCount], size, Quality, JpegChromaSubsampling.Yuv420, writer, CancellationToken.None);
+        JpegEncoder.Encode(new byte[size.RedGreenBlueAlphaByteCount], size, Quality, JpegChromaSubsampling.Yuv420, writer, CancellationToken.None);
         _encoded = writer.WrittenSpan.ToArray();
 
         writer.ResetWrittenCount();
         writer.Write(_encoded.AsSpan(0, sizeof(ushort)));
-        JpegEncoderMarkers.WriteSegmentPrefix(writer, JpegMarker.Application15, AppLength);
-        writer.GetSpan(AppLength)[..AppLength].Fill(byte.MaxValue);
-        writer.Advance(AppLength);
+        JpegEncoderMarkers.WriteSegmentPrefix(writer, JpegMarker.Application15, ApplicationLength);
+        writer.GetSpan(ApplicationLength)[..ApplicationLength].Fill(byte.MaxValue);
+        writer.Advance(ApplicationLength);
         writer.Write(_encoded.AsSpan(sizeof(ushort)));
         _metadata = writer.WrittenSpan.ToArray();
 
         writer.ResetWrittenCount();
         writer.Write<byte>([0xFF, 0xD8]);
-        const int WideEntryBytes = JpegDctOrder.Coefficients * sizeof(ushort);
+        const int WideEntryBytes = JpegDiscreteCosineTransformOrder.Coefficients * sizeof(ushort);
         JpegEncoderMarkers.WriteSegmentPrefix(writer, JpegMarker.DefineQuantisationTable, 1 + WideEntryBytes);
         var table = writer.GetSpan(1 + WideEntryBytes);
         table[0] = 0x10;

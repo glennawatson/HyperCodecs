@@ -14,7 +14,7 @@ internal static class Vp8Residual
     /// <param name="skip">Whether all coded coefficients are zero.</param>
     /// <returns>Whether any coefficient in this component is nonzero.</returns>
     internal static bool Decode(
-        scoped ref Vp8Bool bits,
+        scoped ref Vp8Boolean bits,
         scoped ReadOnlySpan<byte> probabilities,
         scoped Vp8ResidualRegion plane,
         bool skip)
@@ -43,7 +43,7 @@ internal static class Vp8Residual
     /// <param name="y">The vertical subblock index.</param>
     /// <returns>Whether at least one coefficient is nonzero.</returns>
     private static bool DecodeBlock(
-        scoped ref Vp8Bool bits,
+        scoped ref Vp8Boolean bits,
         scoped ReadOnlySpan<byte> probabilities,
         scoped Vp8ResidualRegion plane,
         bool skip,
@@ -64,12 +64,12 @@ internal static class Vp8Residual
         if (!skip)
         {
             end = Vp8Coefficients.Read(ref bits, probabilities, plane.Coding, plane.Top[x] + plane.Left[y], coefficients);
-            if (!plane.Dc.IsEmpty)
+            if (!plane.AverageCoefficients.IsEmpty)
             {
-                coefficients[0] = plane.Dc[index];
+                coefficients[0] = plane.AverageCoefficients[index];
             }
 
-            Vp8Inverse.AddDct(coefficients, end, plane.Pixels, block);
+            Vp8Inverse.AddDiscreteCosineTransform(coefficients, end, plane.Pixels, block);
         }
 
         var present = end == 0 ? (byte)0 : (byte)1;

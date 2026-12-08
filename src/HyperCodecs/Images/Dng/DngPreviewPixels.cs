@@ -7,7 +7,7 @@ using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.Dng;
 
-/// <summary>Expands grayscale or RGB preview rows to opaque RGBA.</summary>
+/// <summary>Expands grayscale or red-green-blue preview rows to opaque red-green-blue-alpha.</summary>
 internal static class DngPreviewPixels
 {
     /// <summary>The number of pixels emitted per 128-bit vector.</summary>
@@ -23,8 +23,8 @@ internal static class DngPreviewPixels
     private static readonly Vector128<byte> GrayShuffle =
         Vector128.Create((byte)0, 0, 0, 0xFF, 1, 1, 1, 0xFF, 2, 2, 2, 0xFF, 3, 3, 3, 0xFF);
 
-    /// <summary>Gets the shuffle indices for four contiguous RGB pixels.</summary>
-    private static readonly Vector128<byte> RgbShuffle =
+    /// <summary>Gets the shuffle indices for four contiguous red-green-blue pixels.</summary>
+    private static readonly Vector128<byte> RedGreenBlueShuffle =
         Vector128.Create((byte)0, 1, 2, 0xFF, 3, 4, 5, 0xFF, 6, 7, 8, 0xFF, 9, 10, 11, 0xFF);
 
     /// <summary>Gets the mask that sets every output alpha byte.</summary>
@@ -32,10 +32,10 @@ internal static class DngPreviewPixels
         Vector128.Create((byte)0, 0, 0, 0xFF, 0, 0, 0, 0xFF, 0, 0, 0, 0xFF, 0, 0, 0, 0xFF);
 
     /// <summary>Writes one visible row into the output, using a scalar tail.</summary>
-    /// <param name="line">The grayscale or RGB row, which may include padded pixels.</param>
-    /// <param name="output">The output span starting at this row's first RGBA pixel.</param>
+    /// <param name="line">The grayscale or red-green-blue row, which may include padded pixels.</param>
+    /// <param name="output">The output span starting at this row's first red-green-blue-alpha pixel.</param>
     /// <param name="width">The visible columns to write.</param>
-    /// <param name="channels">One for grayscale, or three for RGB.</param>
+    /// <param name="channels">One for grayscale, or three for red-green-blue.</param>
     internal static void Expand(ReadOnlySpan<byte> line, Span<byte> output, int width, int channels)
     {
         line = line[..(width * channels)];
@@ -54,20 +54,20 @@ internal static class DngPreviewPixels
 
     /// <summary>Reads only complete vectors inside the visible source row.</summary>
     /// <param name="input">The source bytes excluding padded pixels.</param>
-    /// <param name="output">The destination RGBA row.</param>
-    /// <param name="channels">One for grayscale, or three for RGB.</param>
+    /// <param name="output">The destination red-green-blue-alpha row.</param>
+    /// <param name="channels">One for grayscale, or three for red-green-blue.</param>
     /// <returns>The number of pixels written, where scalar expansion resumes.</returns>
     private static int ExpandVectors(ReadOnlySpan<byte> input, Span<byte> output, int channels)
     {
-        var indices = channels == 1 ? GrayShuffle : RgbShuffle;
+        var indices = channels == 1 ? GrayShuffle : RedGreenBlueShuffle;
         var column = 0;
         var step = PixelsPerVector * channels;
         var end = input.Length - Vector128<byte>.Count;
         for (var source = 0; source <= end; source += step)
         {
             var bytes = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(input[source..]));
-            var rgba = Vector128.Shuffle(bytes, indices) | OpaqueMask;
-            rgba.CopyTo(output[(column * ImageSize.PixelBytes)..]);
+            var redGreenBlueAlpha = Vector128.Shuffle(bytes, indices) | OpaqueMask;
+            redGreenBlueAlpha.CopyTo(output[(column * ImageSize.PixelBytes)..]);
             column += PixelsPerVector;
         }
 

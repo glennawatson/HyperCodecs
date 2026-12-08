@@ -33,8 +33,8 @@ public sealed class DngEncoderTests
     /// <summary>The precision of a complete unsigned byte.</summary>
     private const int ByteBits = 8;
 
-    /// <summary>The number of linear RGB samples in one pixel.</summary>
-    private const int RgbChannels = 3;
+    /// <summary>The number of linear red-green-blue samples in one pixel.</summary>
+    private const int RedGreenBlueChannels = 3;
 
     /// <summary>The maximum generated width and height.</summary>
     private const int GeneratedEdge = 41;
@@ -48,7 +48,7 @@ public sealed class DngEncoderTests
     /// <summary>The expected DNG version field, including its TIFF type and element count.</summary>
     private const string VersionBytes = "12C601000400000001040000";
 
-    /// <summary>Checks MSB-first samples and independent row-end padding in little-endian TIFF framing.</summary>
+    /// <summary>Checks most significant bit-first samples and independent row-end padding in little-endian TIFF framing.</summary>
     /// <param name="cancellationToken">Cancels encoding and metadata parsing.</param>
     /// <returns>A task representing the assertions.</returns>
     [Test]
@@ -79,18 +79,18 @@ public sealed class DngEncoderTests
         await Assert.That(metadata.PreviewSize).IsNull();
     }
 
-    /// <summary>Checks little-endian 16-bit linear RGB codes, inline ASCII, and three raw black levels.</summary>
+    /// <summary>Checks little-endian 16-bit linear red-green-blue codes, inline ASCII, and three raw black levels.</summary>
     /// <param name="cancellationToken">Cancels writing and reading the DNG.</param>
     /// <returns>A task representing the assertions.</returns>
     [Test]
-    public async Task EncodeLinearRawRgb_WordSamples_PreservesChannelOrderAndLevels(CancellationToken cancellationToken)
+    public async Task EncodeLinearRawRedGreenBlue_WordSamples_PreservesChannelOrderAndLevels(CancellationToken cancellationToken)
     {
         const ushort BlackCode = 0x1234;
         var destination = new ArrayBufferWriter<byte>();
         var options = CreateOptions(new(1, 1), WordBits, "RGB") with { BlackLevel = BlackCode };
         ushort[] samples = [0x0102, 0x3421, 0xFE10];
 
-        DngImages.EncodeLinearRawRgb(samples, options, destination, cancellationToken);
+        DngImages.EncodeLinearRawRedGreenBlue(samples, options, destination, cancellationToken);
 
         await Assert.That(Convert.ToHexString(FirstStrip(destination.WrittenSpan))).IsEqualTo("0201213410FE");
         await Assert.That(Convert.ToHexString(BlackLevels(destination.WrittenSpan))).IsEqualTo("341234123412");
@@ -98,7 +98,7 @@ public sealed class DngEncoderTests
         await Assert.That(metadata.UniqueCameraModel).IsEqualTo(options.UniqueCameraModel);
         await Assert.That(DngImages.ReadUniqueCameraModel(destination.WrittenSpan, cancellationToken).SequenceEqual("RGB"u8)).IsTrue();
         await Assert.That(metadata.Raw.IsColorFilterArray).IsFalse();
-        await Assert.That(metadata.Raw.SamplesPerPixel).IsEqualTo(RgbChannels);
+        await Assert.That(metadata.Raw.SamplesPerPixel).IsEqualTo(RedGreenBlueChannels);
         await Assert.That(metadata.ColorFilterPattern.IsEmpty).IsTrue();
     }
 
@@ -223,7 +223,7 @@ public sealed class DngEncoderTests
     /// <param name="cancellationToken">Cancels validation.</param>
     /// <returns>A task representing the assertions.</returns>
     [Test]
-    public async Task EncodeLinearRawRgb_SingularColorMatrix_LeavesWriterUntouched(CancellationToken cancellationToken)
+    public async Task EncodeLinearRawRedGreenBlue_SingularColorMatrix_LeavesWriterUntouched(CancellationToken cancellationToken)
     {
         const int MatrixElements = 9;
         var destination = new ArrayBufferWriter<byte>();
@@ -231,42 +231,42 @@ public sealed class DngEncoderTests
         matrix.AsSpan().Fill(new(0, 1));
         var options = CreateOptions(new(1, 1), WordBits, "RGB") with { ColorMatrix1 = matrix };
 
-        await Assert.That(() => DngImages.EncodeLinearRawRgb([0, 0, 0], options, destination, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => DngImages.EncodeLinearRawRedGreenBlue([0, 0, 0], options, destination, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(destination.WrittenCount).IsEqualTo(0);
     }
 
     /// <summary>Generates shrinkable unsigned raw values at every supported precision.</summary>
-    /// <param name="linearRgb">Whether the generated pixels have three samples rather than one.</param>
+    /// <param name="linearRedGreenBlue">Whether the generated pixels have three samples rather than one.</param>
     /// <param name="cancellationToken">Cancels generated cases.</param>
     /// <returns>A task representing the property assertion.</returns>
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task EncodeRaw_GeneratedImages_RoundTripsExactly(bool linearRgb, CancellationToken cancellationToken)
+    public async Task EncodeRaw_GeneratedImages_RoundTripsExactly(bool linearRedGreenBlue, CancellationToken cancellationToken)
     {
         var shapes = Gen.Select(
             Gen.Int[1, GeneratedEdge],
             Gen.Int[1, GeneratedEdge],
             Gen.Int[ByteBits, WordBits],
             static (width, height, bits) => new RawShape(new(width, height), bits));
-        var channels = linearRgb ? RgbChannels : 1;
+        var channels = linearRedGreenBlue ? RedGreenBlueChannels : 1;
         var images = Gen.SelectMany(
             shapes,
             shape => Gen.Int[0, (1 << shape.Bits) - 1].Array[shape.Size.Width * shape.Size.Height * channels],
             static (shape, samples) => new GeneratedRaw(shape, samples));
         await Assert.That(() => images.Sample(
-            image => RoundTrips(image, linearRgb, cancellationToken),
+            image => RoundTrips(image, linearRedGreenBlue, cancellationToken),
             seed: Seed,
             iter: GeneratedCases,
             threads: 1)).ThrowsNothing();
     }
 
-    /// <summary>Decodes generated Bayer or linear RGB sensor values after writing them.</summary>
+    /// <summary>Decodes generated Bayer or linear red-green-blue sensor values after writing them.</summary>
     /// <param name="image">The dimensions, precision and samples.</param>
-    /// <param name="linearRgb">Whether the image uses interleaved linear RGB.</param>
+    /// <param name="linearRedGreenBlue">Whether the image uses interleaved linear red-green-blue.</param>
     /// <param name="cancellationToken">Cancels the generated round trip.</param>
     /// <returns>Whether the image exactly preserves dimensions, channels and every sample.</returns>
-    private static bool RoundTrips(GeneratedRaw image, bool linearRgb, CancellationToken cancellationToken)
+    private static bool RoundTrips(GeneratedRaw image, bool linearRedGreenBlue, CancellationToken cancellationToken)
     {
         var (shape, generated) = image;
         var (size, bits) = shape;
@@ -278,9 +278,9 @@ public sealed class DngEncoderTests
         }
 
         var destination = new ArrayBufferWriter<byte>();
-        if (linearRgb)
+        if (linearRedGreenBlue)
         {
-            DngImages.EncodeLinearRawRgb(samples, options, destination, cancellationToken);
+            DngImages.EncodeLinearRawRedGreenBlue(samples, options, destination, cancellationToken);
         }
         else
         {
@@ -289,7 +289,7 @@ public sealed class DngEncoderTests
 
         var encoded = destination.WrittenSpan;
         return DngImages.ReadUniqueCameraModel(encoded, cancellationToken).SequenceEqual("CsCheck DNG"u8)
-            && DecodesExactly(encoded, samples, options, linearRgb ? RgbChannels : 1, cancellationToken);
+            && DecodesExactly(encoded, samples, options, linearRedGreenBlue ? RedGreenBlueChannels : 1, cancellationToken);
     }
 
     /// <summary>Compares decoded raw channel values and geometry with the original input.</summary>
@@ -339,13 +339,13 @@ public sealed class DngEncoderTests
     }
 
     /// <summary>Reads the three SHORT black level values directly from the encoded TIFF field.</summary>
-    /// <param name="source">The encoded linear RGB fixture.</param>
+    /// <param name="source">The encoded linear red-green-blue fixture.</param>
     /// <returns>All three little-endian SHORT values.</returns>
     private static ReadOnlySpan<byte> BlackLevels(ReadOnlySpan<byte> source)
     {
         var entry = FindEntry(source, BlackLevelTag);
         var offset = BinaryPrimitives.ReadUInt32LittleEndian(entry[^sizeof(uint)..]);
-        return source.Slice((int)offset, RgbChannels * sizeof(ushort));
+        return source.Slice((int)offset, RedGreenBlueChannels * sizeof(ushort));
     }
 
     /// <summary>Reads the TIFF type and first signed fractions of ColorMatrix1 directly from the file.</summary>

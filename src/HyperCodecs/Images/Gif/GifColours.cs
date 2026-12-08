@@ -2,11 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics.Arm;
-using System.Runtime.Intrinsics.X86;
+using System.Runtime.Intrinsics;
 using HyperCodecs.Images.Bmp;
 using HyperCodecs.Images.Png;
 
@@ -19,7 +17,7 @@ internal static class GifColours
     internal const int EntryBytes = 3;
 
     /// <summary>The largest colour table allowed in GIF.</summary>
-    internal const int MaxColours = 256;
+    internal const int MaximumColours = 256;
 
     /// <summary>The shift of the green component in an RGBA word.</summary>
     private const int GreenShift = 8;
@@ -48,7 +46,7 @@ internal static class GifColours
         }
         else
         {
-            PngPixelFormat.ExpandRgb(table, MemoryMarshal.AsBytes(colours[..count]), Ssse3.IsSupported || AdvSimd.Arm64.IsSupported);
+            PngPixelFormat.ExpandRedGreenBlue(table, MemoryMarshal.AsBytes(colours[..count]), Vector128.IsHardwareAccelerated);
         }
 
         if ((uint)transparentIndex < (uint)count)
@@ -66,7 +64,7 @@ internal static class GifColours
     /// <param name="minimumWidth">The GIF LZW minimum code width.</param>
     /// <param name="clampIndices">Whether out-of-range indices use the final RGB entry.</param>
     /// <returns>The packed BGRA palette.</returns>
-    internal static ReadOnlySpan<uint> ReadBgra(ReadOnlySpan<byte> table, Span<uint> colours, int transparentIndex, int minimumWidth, bool clampIndices)
+    internal static ReadOnlySpan<uint> ReadBlueGreenRedAlpha(ReadOnlySpan<byte> table, Span<uint> colours, int transparentIndex, int minimumWidth, bool clampIndices)
     {
         const int AlphaByte = ImageSize.PixelBytes - 1;
         var count = table.IsEmpty ? 1 << minimumWidth : table.Length / EntryBytes;
@@ -78,7 +76,7 @@ internal static class GifColours
         else
         {
             // The same red-blue shuffle converts BGR to RGBA and RGB to BGRA.
-            BmpBgrRows.Decode(table, MemoryMarshal.AsBytes(activeColours), EntryBytes, BmpBgrRows.IsShuffleAccelerated);
+            BmpBlueGreenRedRows.Decode(table, MemoryMarshal.AsBytes(activeColours), EntryBytes, BmpBlueGreenRedRows.IsShuffleAccelerated);
         }
 
         if (clampIndices)
@@ -97,14 +95,14 @@ internal static class GifColours
 
     /// <summary>Writes the fallback palette directly in the three-byte RGB pixel layout.</summary>
     /// <param name="colours">The number of palette entries allowed by the minimum code width.</param>
-    internal static void FillDefaultRgb(Span<GifRgb24> colours)
+    internal static void FillDefaultRedGreenBlue(Span<GifRedGreenBlue24> colours)
     {
         colours[0] = default;
         colours[1] = new(byte.MaxValue, byte.MaxValue, byte.MaxValue);
-        for (var i = FirstGreyIndex; i < colours.Length; i++)
+        for (var index = FirstGreyIndex; index < colours.Length; index++)
         {
-            var grey = (byte)i;
-            colours[i] = new(grey, grey, grey);
+            var grey = (byte)index;
+            colours[index] = new(grey, grey, grey);
         }
     }
 
@@ -143,6 +141,6 @@ internal static class GifColours
     private static uint Pack(byte red, byte green, byte blue)
     {
         var colour = red | ((uint)green << GreenShift) | ((uint)blue << BlueShift) | ((uint)byte.MaxValue << AlphaShift);
-        return BitConverter.IsLittleEndian ? colour : BinaryPrimitives.ReverseEndianness(colour);
+        return NativeWords.Reorder(colour);
     }
 }

@@ -16,7 +16,7 @@ internal static class PatternDictionaries
     /// <summary>The pattern dictionary header length.</summary>
     private const int HeaderSize = MaximumOffset + sizeof(uint);
 
-    /// <summary>The three bits identifying an MMR byte stream or an arithmetic template.</summary>
+    /// <summary>The three bits identifying a doubly modified read byte stream or an arithmetic template.</summary>
     private const byte CodingMask = 0x07;
 
     /// <summary>Decodes a bounded pattern dictionary segment, without splitting its collective bitmap.</summary>
@@ -35,12 +35,12 @@ internal static class PatternDictionaries
         var width = source[1];
         var height = source[MaximumOffset - 1];
         var count = (ulong)BinaryPrimitives.ReadUInt32BigEndian(source[MaximumOffset..]) + 1;
-        if (width == 0 || height == 0 || count * width > int.MaxValue || (flags & ~CodingMask) != 0)
+        if (width == 0 || height == 0 || (long)count * width * height > Jbig2Limits.MaximumPatternPixels || (flags & ~CodingMask) != 0)
         {
             throw new InvalidDataException("The JBIG2 pattern dictionary has invalid dimensions or flags.");
         }
 
-        if ((flags & SegmentPayloads.MmrFlag) != 0 && (flags >> 1) != 0)
+        if ((flags & SegmentPayloads.ModifiedModifiedReadFlag) != 0 && (flags >> 1) != 0)
         {
             throw new InvalidDataException("A JBIG2 MMR pattern dictionary cannot use an arithmetic template.");
         }
@@ -62,9 +62,9 @@ internal static class PatternDictionaries
         var dictionary = new PatternDictionary(size, count, length / size.Height, ArrayPool<byte>.Shared.Rent(length));
         try
         {
-            if ((flags & SegmentPayloads.MmrFlag) != 0)
+            if ((flags & SegmentPayloads.ModifiedModifiedReadFlag) != 0)
             {
-                _ = CcittFax.DecodeMmr(source, dictionary.Pixels, collective, requireEndOfBlock: false, token);
+                _ = CcittFax.DecodeModifiedModifiedRead(source, dictionary.Pixels, collective, requireEndOfBlock: false, token);
             }
             else
             {
@@ -88,7 +88,7 @@ internal static class PatternDictionaries
     /// <param name="token">Cancels decoding.</param>
     private static void DecodeArithmetic(ReadOnlySpan<byte> source, in PatternDictionary dictionary, ImageSize size, int template, CancellationToken token)
     {
-        Span<short> coordinates = stackalloc short[GenericTemplate.MaxPixels * sizeof(ushort)];
+        Span<short> coordinates = stackalloc short[GenericTemplate.MaximumPixels * sizeof(ushort)];
         var offsets = GenericTemplate.PrepareImplicit(template, (short)-dictionary.Size.Width, 0, coordinates);
         var count = 1 << (offsets.Length / sizeof(ushort));
         var contexts = ArrayPool<byte>.Shared.Rent(count);

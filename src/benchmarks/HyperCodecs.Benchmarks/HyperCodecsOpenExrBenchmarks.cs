@@ -23,7 +23,7 @@ public class HyperCodecsOpenExrBenchmarks
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-openexr-zip16.exr");
         _source = File.ReadAllBytes(path);
         var size = OpenExrImages.GetSize(_source, CancellationToken.None);
-        _pixels = new float[size.RgbaByteCount];
+        _pixels = new float[size.RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes a ZIP scanline image, including its last short chunk.</summary>

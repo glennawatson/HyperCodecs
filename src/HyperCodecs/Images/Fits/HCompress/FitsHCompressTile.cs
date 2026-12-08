@@ -131,7 +131,7 @@ internal static class FitsHCompressTile
     }
 
     /// <summary>Divides coefficients by the quantization step, rounding ties toward zero.</summary>
-    /// <param name="coefficients">The coefficient plane, including the DC value.</param>
+    /// <param name="coefficients">The coefficient plane, including the average value.</param>
     /// <param name="scale">The positive quantization step.</param>
     /// <param name="token">Cancels between coefficient batches.</param>
     private static void Quantize(Span<long> coefficients, int scale, CancellationToken token)

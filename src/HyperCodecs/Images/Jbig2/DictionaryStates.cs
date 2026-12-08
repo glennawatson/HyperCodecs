@@ -8,14 +8,14 @@ namespace HyperCodecs.Images.Jbig2;
 internal readonly ref struct DictionaryStates
 {
     /// <summary>Initializes a new instance of the <see cref="DictionaryStates"/> struct.</summary>
-    /// <param name="ids">The symbol identifier coder.</param>
+    /// <param name="identifiers">The symbol identifier coder.</param>
     /// <param name="integers">The arithmetic integer states.</param>
     /// <param name="generic">The arithmetic generic bitmap states.</param>
     /// <param name="refinement">The arithmetic refinement states.</param>
     /// <param name="template">The generic template's coordinate offsets.</param>
-    internal DictionaryStates(ArithmeticSymbolIds ids, Span<byte> integers, Span<byte> generic, Span<byte> refinement, ReadOnlySpan<short> template)
+    internal DictionaryStates(ArithmeticSymbolIdentifiers identifiers, Span<byte> integers, Span<byte> generic, Span<byte> refinement, ReadOnlySpan<short> template)
     {
-        Ids = ids;
+        Identifiers = identifiers;
         Integers = integers;
         Generic = generic;
         Refinement = refinement;
@@ -23,7 +23,7 @@ internal readonly ref struct DictionaryStates
     }
 
     /// <summary>Gets the symbol identifier coder.</summary>
-    internal ArithmeticSymbolIds Ids { get; }
+    internal ArithmeticSymbolIdentifiers Identifiers { get; }
 
     /// <summary>Gets the states for arithmetic integers.</summary>
     internal Span<byte> Integers { get; }
@@ -40,5 +40,5 @@ internal readonly ref struct DictionaryStates
     /// <summary>Exposes the states shared by all text aggregations and single-symbol refinements.</summary>
     /// <param name="symbols">All imported and decoded symbols so far.</param>
     /// <returns>The text decoder's current input and arithmetic states.</returns>
-    internal TextStates ForText(ReadOnlySpan<SymbolBitmap> symbols) => new(symbols, Ids, Integers, Refinement);
+    internal TextStates ForText(ReadOnlySpan<SymbolBitmap> symbols) => new(symbols, Identifiers, Integers, Refinement);
 }

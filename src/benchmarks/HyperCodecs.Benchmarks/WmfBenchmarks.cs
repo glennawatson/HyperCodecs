@@ -28,14 +28,14 @@ public class WmfBenchmarks
         + "030000000000");
 
     /// <summary>The reusable packed RGBA output.</summary>
-    private readonly byte[] _pixels = new byte[new ImageSize(Width, Height).RgbaByteCount];
+    private readonly byte[] _pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
 
     /// <summary>Renders the shapes at a larger output size.</summary>
     /// <returns>The red sample from the middle row.</returns>
     [Benchmark]
     public byte RenderWmf()
     {
-        WmfImage.RenderRgba32(Artwork, Width, Height, _pixels, CancellationToken.None);
+        WmfImage.RenderRedGreenBlueAlpha32(Artwork, Width, Height, _pixels, CancellationToken.None);
         return _pixels[_pixels.Length / sizeof(ushort)];
     }
 }

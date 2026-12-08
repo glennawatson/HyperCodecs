@@ -32,7 +32,7 @@ internal static class Jpeg2000WidePlanes
         Span<Jpeg2000TilePartsLink> links = stackalloc Jpeg2000TilePartsLink[Jpeg2000TileIndex.StackLinks];
         Span<Jpeg2000PackedHeadersFragment> fragments = stackalloc Jpeg2000PackedHeadersFragment[Jpeg2000TileIndex.StackHeaderScratch];
         using var tiles = new Jpeg2000TileIndex(source, main, grid.Count, new(entries, links, fragments), token);
-        var capacity = Jpeg2000SampledTile.WorkspaceSize(grid.MaxTileSize, planes, reduction);
+        var capacity = Jpeg2000SampledTile.WorkspaceSize(grid.MaximumTileSize, planes, reduction);
         var rental = ArrayPool<long>.Shared.Rent(capacity);
         try
         {
@@ -50,6 +50,41 @@ internal static class Jpeg2000WidePlanes
         finally
         {
             ArrayPool<long>.Shared.Return(rental);
+        }
+    }
+
+    /// <summary>Reconstructs a tile before sample clipping or level shifting.</summary>
+    /// <param name="packets">The bounded packet stream for the tile.</param>
+    /// <param name="quantization">The quantizers backing this tile.</param>
+    /// <param name="plan">The tile bounds and highest packet decomposition level.</param>
+    /// <param name="coefficients">The storage for spatially reconstructed coefficients.</param>
+    /// <param name="components">The coded tile-component layouts.</param>
+    /// <param name="token">Cancels decoding and synthesis.</param>
+    /// <exception cref="InvalidDataException">Unexpected data follows the last packet.</exception>
+    internal static void ReconstructTile(
+        scoped ref Jpeg2000PacketStream packets,
+        scoped in Jpeg2000QuantizationSet quantization,
+        in Jpeg2000TilePlan plan,
+        scoped Span<long> coefficients,
+        scoped ReadOnlySpan<Jpeg2000SampledTileComponent> components,
+        CancellationToken token)
+    {
+        var hasCoefficients = Jpeg2000LayeredTile.ReadWide(ref packets, quantization, plan, coefficients, components, token);
+        if (!packets.IsComplete)
+        {
+            throw new InvalidDataException("Unexpected data after the last JPEG 2000 tile packet.");
+        }
+
+        if (!hasCoefficients)
+        {
+            coefficients.Clear();
+            return;
+        }
+
+        Synthesize(coefficients, components, plan.Reduction, token);
+        if (plan.Coding.Transform && components[0].Length > 0)
+        {
+            RestoreColor(coefficients, components[0], token);
         }
     }
 
@@ -71,31 +106,13 @@ internal static class Jpeg2000WidePlanes
         scoped Output output,
         CancellationToken token)
     {
-        Span<Jpeg2000SampledTileComponent> storage = stackalloc Jpeg2000SampledTileComponent[Jpeg2000Header.MaxNativeComponents];
+        Span<Jpeg2000SampledTileComponent> storage = stackalloc Jpeg2000SampledTileComponent[Jpeg2000Header.MaximumNativeComponents];
         using var componentBuffer = new Jpeg2000LayerBuffer<Jpeg2000SampledTileComponent>(storage);
         var components = componentBuffer.Scratch(plan.Components);
         var extent = Jpeg2000SampledTile.Prepare(source, settings, plan, output.Planes, components, packets.HasProgressionChanges, contiguous: true);
         var coefficients = workspace[..extent.Length];
         var packetPlan = plan with { Coding = plan.Coding with { Levels = extent.Levels } };
-        var hasCoefficients = Jpeg2000LayeredTile.ReadWide(ref packets, new(source, settings), packetPlan, coefficients, components, token);
-        if (!packets.IsComplete)
-        {
-            throw new InvalidDataException("Unexpected data after the last JPEG 2000 tile packet.");
-        }
-
-        if (hasCoefficients)
-        {
-            Synthesize(coefficients, components, plan.Reduction, token);
-            if (plan.Coding.Transform && components[0].Length > 0)
-            {
-                RestoreColor(coefficients, components[0], token);
-            }
-        }
-        else
-        {
-            coefficients.Clear();
-        }
-
+        ReconstructTile(ref packets, new(source, settings), packetPlan, coefficients, components, token);
         WriteTile(coefficients, components, output, token);
     }
 
@@ -152,12 +169,12 @@ internal static class Jpeg2000WidePlanes
                 token.ThrowIfCancellationRequested();
             }
 
-            var cb = green[index];
-            var cr = blue[index];
-            var value = red[index] - ((cb + cr) >> AverageShift);
-            red[index] = value + cr;
+            var chromaBlue = green[index];
+            var chromaRed = blue[index];
+            var value = red[index] - ((chromaBlue + chromaRed) >> AverageShift);
+            red[index] = value + chromaRed;
             green[index] = value;
-            blue[index] = value + cb;
+            blue[index] = value + chromaBlue;
         }
     }
 

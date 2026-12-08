@@ -18,4 +18,7 @@ internal enum H263CoefficientMode
 
     /// <summary>Uses Table I.2 with ordinary inter inverse quantization.</summary>
     AlternativeInter = 3,
+
+    /// <summary>Uses Table 16 with the Sorenson Spark version 1 escape, whose level is 7 or 11 bits.</summary>
+    SorensonEscapes = 4,
 }

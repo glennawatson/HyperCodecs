@@ -23,10 +23,10 @@ internal static class JpegXsPackets
     private const int ModeBits = 2;
 
     /// <summary>The largest coefficient bit-plane count.</summary>
-    private const int MaxPlanes = 15;
+    private const int MaximumPlanes = 15;
 
     /// <summary>The largest allowed precinct payload in bytes.</summary>
-    private const int MaxPrecinctBytes = (1 << 20) - 1;
+    private const int MaximumPrecinctBytes = (1 << 20) - 1;
 
     /// <summary>The width times component count at which packet headers are always long.</summary>
     private const int LongHeaderWidth = 32_752;
@@ -114,16 +114,16 @@ internal static class JpegXsPackets
         var count = precinct.Bands.Length * precinct.Picture.Components;
         var modeBytes = BytesForBits(count * ModeBits);
         var header = Take(source, ref position, PrecinctPrefixBytes + modeBytes);
-        var bits = new MsbBitReader(header);
+        var bits = new MostSignificantBitReader(header);
         var length = (int)bits.Read(LengthBits);
-        if (length > MaxPrecinctBytes)
+        if (length > MaximumPrecinctBytes)
         {
             throw new InvalidDataException("Invalid JPEG XS precinct length.");
         }
 
         var quantization = (int)bits.Read(ByteBits);
         var refinement = (int)bits.Read(ByteBits);
-        Span<JpegXsBandCoding> bandCoding = stackalloc JpegXsBandCoding[JpegXsWavelet.MaxBands * JpegXsImage.RgbComponents];
+        Span<JpegXsBandCoding> bandCoding = stackalloc JpegXsBandCoding[JpegXsWavelet.MaximumBands * JpegXsImage.RedGreenBlueComponents];
         for (var band = 0; band < count; band++)
         {
             var mode = (byte)bits.Read(ModeBits);
@@ -134,7 +134,7 @@ internal static class JpegXsPackets
 
             var weight = band * JpegXsHeader.PairSize;
             var correction = weights[weight + 1] < refinement ? 1 : 0;
-            var truncation = (byte)Math.Clamp(quantization - weights[weight] - correction, 0, MaxPlanes);
+            var truncation = (byte)Math.Clamp(quantization - weights[weight] - correction, 0, MaximumPlanes);
             bandCoding[band] = new(mode, truncation);
         }
 
@@ -157,7 +157,7 @@ internal static class JpegXsPackets
             DecodePacket(payload, ref position, precinct, bandCoding, new(band, 1, 0));
         }
 
-        if (coding.Vertical == JpegXsHeader.MaxVertical)
+        if (coding.Vertical == JpegXsHeader.MaximumVertical)
         {
             const int OuterBands = 3;
             for (var band = precinct.Bands.Length - OuterBands; band < precinct.Bands.Length; band++)
@@ -217,7 +217,7 @@ internal static class JpegXsPackets
         const int ShortDataBits = 15;
         const int ShortCountBits = 13;
         const int ShortSignBits = 11;
-        var reader = new MsbBitReader(Take(payload, ref position, longHeader ? LongHeaderBytes : ShortHeaderBytes));
+        var reader = new MostSignificantBitReader(Take(payload, ref position, longHeader ? LongHeaderBytes : ShortHeaderBytes));
         var raw = reader.ReadBit();
         var data = (int)reader.Read(longHeader ? LongLengthBits : ShortDataBits);
         var counts = (int)reader.Read(longHeader ? LongLengthBits : ShortCountBits);
@@ -249,11 +249,6 @@ internal static class JpegXsPackets
         for (var band = packetBands.Start; band < packetBands.End; band++)
         {
             var geometry = precinct.Bands[band];
-            if (precinct.LineIndex(band, packetBands.Line) >= geometry.Height)
-            {
-                continue;
-            }
-
             var groups = (geometry.Width + GroupSize - 1) / GroupSize;
             for (var component = 0; component < components; component++)
             {
@@ -285,11 +280,6 @@ internal static class JpegXsPackets
     {
         var y = precinct.LineIndex(band, line);
         var geometry = precinct.Bands[band];
-        if (y >= geometry.Height)
-        {
-            return;
-        }
-
         var components = precinct.Picture.Components;
         var flags = precinct.Picture.Coding.Flags;
         var separateSigns = (flags & SeparateSignFlag) != 0;
@@ -349,7 +339,7 @@ internal static class JpegXsPackets
             while (reader.ReadCountBit())
             {
                 count++;
-                if (count > MaxPlanes)
+                if (count > MaximumPlanes)
                 {
                     throw new InvalidDataException("Invalid JPEG XS coefficient bit-plane count.");
                 }

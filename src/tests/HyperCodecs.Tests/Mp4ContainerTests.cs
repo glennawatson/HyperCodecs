@@ -5,7 +5,7 @@
 namespace HyperCodecs.Tests;
 
 /// <summary>Checks that MP4 files open with the right tracks, give their packets in order, and seek to a key packet.</summary>
-public sealed class Mp4ContainerTests
+public sealed partial class Mp4ContainerTests
 {
     /// <summary>The file that holds H.264 pictures, AAC sound and timed text.</summary>
     private const string MixedFile = "av-h264-aac-text.mp4";
@@ -182,7 +182,7 @@ public sealed class Mp4ContainerTests
     {
         using var container = Open(name);
         var index = container.FindTrack(MediaTrackKind.Audio);
-        using var decoder = AudioDecoders.Create(container.Tracks[index])!;
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[index]));
         var packet = new MediaPacket();
         var pcm = new PcmBuffer();
         while (container.ReadPacket(packet))

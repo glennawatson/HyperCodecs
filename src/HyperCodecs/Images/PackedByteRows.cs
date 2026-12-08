@@ -22,14 +22,14 @@ internal static class PackedByteRows
         {
             var input = MemoryMarshal.Cast<byte, Vector<byte>>(source);
             var output = MemoryMarshal.Cast<byte, Vector<byte>>(destination);
-            for (var i = 0; i < input.Length; i++)
+            for (var vectorIndex = 0; vectorIndex < input.Length; vectorIndex++)
             {
-                if ((i & CheckMask) == 0)
+                if ((vectorIndex & CheckMask) == 0)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                 }
 
-                output[i] = ~input[i];
+                output[vectorIndex] = ~input[vectorIndex];
             }
 
             index = input.Length * Vector<byte>.Count;

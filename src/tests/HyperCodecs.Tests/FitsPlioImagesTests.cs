@@ -36,12 +36,12 @@ public sealed class FitsPlioImagesTests
         var words = original ? "0000000B000B20075006300550031001000250020010" : "00000007FF9C000F00000000000020075006300550031001000250020010";
         var file = WithPayload(Convert.FromHexString(words), MaskWidth, token);
         var destination = new int[MaskWidth];
-        var info = FitsImages.ReadRaw(file, destination, token);
+        var information = FitsImages.ReadRaw(file, destination, token);
         var expected = new int[MaskWidth];
         expected[0x05] = 0x08;
         expected[0x08] = 0x03;
         expected[0x0A] = 0x2001;
-        await Assert.That(info.Size).IsEqualTo(new(MaskWidth, 1));
+        await Assert.That(information.Size).IsEqualTo(new(MaskWidth, 1));
         await Assert.That(destination.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 
@@ -97,9 +97,9 @@ public sealed class FitsPlioImagesTests
     public async Task EncodeTiledSamples_PreservesWideExtendedLineList(CancellationToken token)
     {
         var mask = new int[short.MaxValue];
-        for (var i = 0; i < mask.Length; i++)
+        for (var index = 0; index < mask.Length; index++)
         {
-            mask[i] = (i & 1) == 0 ? FitsPlioFormat.MaximumLevel : 1;
+            mask[index] = (index & 1) == 0 ? FitsPlioFormat.MaximumLevel : 1;
         }
 
         await Assert.That(RoundTrip(mask, token)).IsTrue();
@@ -161,9 +161,9 @@ public sealed class FitsPlioImagesTests
     [Test]
     public void EncodeTiledSamples_FuzzesMaskLabels(CancellationToken token)
     {
-        const int MaxSamples = 129;
+        const int MaximumSamples = 129;
         const int Cases = 256;
-        var masks = Gen.Int[1, MaxSamples].SelectMany(static count => Gen.Int[0, FitsPlioFormat.MaximumLevel].Array[count]);
+        var masks = Gen.Int[1, MaximumSamples].SelectMany(static count => Gen.Int[0, FitsPlioFormat.MaximumLevel].Array[count]);
         masks.Sample(values => RoundTrip(values, token), iter: Cases, threads: 1);
         masks.Sample(
             values => RoundTrip(Array.ConvertAll(values, static value => (byte)(value % sizeof(int) == 0 ? 1 : 0)), token),

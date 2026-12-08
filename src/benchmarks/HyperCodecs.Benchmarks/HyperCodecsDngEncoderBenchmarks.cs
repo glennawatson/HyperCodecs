@@ -18,7 +18,7 @@ public class HyperCodecsDngEncoderBenchmarks
     private const int Height = 769;
 
     /// <summary>The number of samples in one linear RGB pixel.</summary>
-    private const int RgbChannels = 3;
+    private const int RedGreenBlueChannels = 3;
 
     /// <summary>The uncompressed precision in the byte benchmark.</summary>
     private const int ByteBits = 8;
@@ -33,7 +33,7 @@ public class HyperCodecsDngEncoderBenchmarks
     private const int CameraModelLength = 16_385;
 
     /// <summary>The reusable output capacity, including room for the largest raw strip table.</summary>
-    private const int Capacity = (Width * Height * RgbChannels * sizeof(ushort)) + 8_192;
+    private const int Capacity = (Width * Height * RedGreenBlueChannels * sizeof(ushort)) + 8_192;
 
     /// <summary>The zero-allocation output owner after initial setup.</summary>
     private readonly ArrayBufferWriter<byte> _output = new(Capacity);
@@ -45,7 +45,7 @@ public class HyperCodecsDngEncoderBenchmarks
     private readonly ushort[] _packedSamples = CreateSamples(Width * Height, PackedBits);
 
     /// <summary>The camera-native linear RGB codes.</summary>
-    private readonly ushort[] _wordSamples = CreateSamples(Width * Height * RgbChannels, WordBits);
+    private readonly ushort[] _wordSamples = CreateSamples(Width * Height * RedGreenBlueChannels, WordBits);
 
     /// <summary>The byte storage parameters.</summary>
     private readonly DngRawEncodingOptions _byteOptions = CreateOptions(ByteBits);
@@ -82,10 +82,10 @@ public class HyperCodecsDngEncoderBenchmarks
     /// <summary>Writes 16-bit camera RGB using the whole-word path.</summary>
     /// <returns>The encoded byte count.</returns>
     [Benchmark]
-    public int EncodeLinearRgb16()
+    public int EncodeLinearRedGreenBlue16()
     {
         _output.ResetWrittenCount();
-        DngImages.EncodeLinearRawRgb(_wordSamples, _wordOptions, _output, CancellationToken.None);
+        DngImages.EncodeLinearRawRedGreenBlue(_wordSamples, _wordOptions, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 

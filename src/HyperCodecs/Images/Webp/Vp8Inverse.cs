@@ -30,14 +30,14 @@ internal static class Vp8Inverse
     /// <summary>The common scale reduction after each two-dimensional inverse.</summary>
     private const int NormalizationBits = 3;
 
-    /// <summary>The rounding bias for the inverse DCT.</summary>
-    private const int DctRound = 4;
+    /// <summary>The rounding bias for the inverse discrete cosine transform.</summary>
+    private const int DiscreteCosineTransformRound = 4;
 
     /// <summary>The rounding bias for the inverse Walsh transform.</summary>
     private const int WalshRound = 3;
 
-    /// <summary>Recovers the sixteen luma DC values from the Walsh coefficients.</summary>
-    /// <param name="coefficients">The Walsh coefficients, then the recovered DC values.</param>
+    /// <summary>Recovers the sixteen luma average values from the Walsh coefficients.</summary>
+    /// <param name="coefficients">The Walsh coefficients, then the recovered average values.</param>
     /// <param name="end">The last nonzero scan position plus one.</param>
     internal static void Walsh(Span<short> coefficients, int end)
     {
@@ -59,18 +59,18 @@ internal static class Vp8Inverse
     }
 
     /// <summary>Adds the spatial residue to the predicted block.</summary>
-    /// <param name="coefficients">The inverse DCT input, disposable scratch.</param>
-    /// <param name="end">The last nonzero scan position plus one, excluding a shared DC coefficient.</param>
+    /// <param name="coefficients">The inverse discrete cosine transform input, disposable scratch.</param>
+    /// <param name="end">The last nonzero scan position plus one, excluding a shared average coefficient.</param>
     /// <param name="pixels">The output plane.</param>
     /// <param name="block">The predicted block's location.</param>
-    internal static void AddDct(Span<short> coefficients, int end, Span<byte> pixels, Vp8Block block)
+    internal static void AddDiscreteCosineTransform(Span<short> coefficients, int end, Span<byte> pixels, Vp8Block block)
     {
         if (end <= 1)
         {
-            var constantResidual = (coefficients[0] + DctRound) >> NormalizationBits;
+            var constantResidual = (coefficients[0] + DiscreteCosineTransformRound) >> NormalizationBits;
             if (constantResidual != 0)
             {
-                AddDc(constantResidual, pixels, block);
+                AddAverage(constantResidual, pixels, block);
             }
 
             return;
@@ -78,13 +78,13 @@ internal static class Vp8Inverse
 
         for (var column = 0; column < Edge; column++)
         {
-            DctLine(coefficients[column..], Edge, 0, 0);
+            DiscreteCosineTransformLine(coefficients[column..], Edge, 0, 0);
         }
 
         for (var row = 0; row < Edge; row++)
         {
             var residue = coefficients.Slice(row * Edge, Edge);
-            DctLine(residue, 1, DctRound, NormalizationBits);
+            DiscreteCosineTransformLine(residue, 1, DiscreteCosineTransformRound, NormalizationBits);
             var output = pixels.Slice(((block.Y + row) * block.Stride) + block.X, Edge);
             for (var column = 0; column < Edge; column++)
             {
@@ -118,12 +118,12 @@ internal static class Vp8Inverse
         line[thrice] = (short)((differenceOuter - differenceInner + bias) >> shift);
     }
 
-    /// <summary>Applies one inverse DCT pass to four samples.</summary>
+    /// <summary>Applies one inverse discrete cosine transform pass to four samples.</summary>
     /// <param name="line">The coefficients starting at the first sample.</param>
     /// <param name="step">The sample spacing.</param>
     /// <param name="bias">The rounding bias for the final pass.</param>
     /// <param name="shift">The scale reduction for the final pass.</param>
-    private static void DctLine(Span<short> line, int step, int bias, int shift)
+    private static void DiscreteCosineTransformLine(Span<short> line, int step, int bias, int shift)
     {
         var twice = Third * step;
         var thrice = Fourth * step;
@@ -145,11 +145,11 @@ internal static class Vp8Inverse
     /// <returns>The scaled value.</returns>
     private static int Scale(int value, int scale) => (value * scale) >> CoefficientBits;
 
-    /// <summary>Adds a common DCT DC residue to the whole predicted block.</summary>
-    /// <param name="constantResidual">The spatial DC residue.</param>
+    /// <summary>Adds a common discrete cosine transform average residue to the whole predicted block.</summary>
+    /// <param name="constantResidual">The spatial average residue.</param>
     /// <param name="pixels">The output plane.</param>
     /// <param name="block">The predicted block's location.</param>
-    private static void AddDc(int constantResidual, Span<byte> pixels, Vp8Block block)
+    private static void AddAverage(int constantResidual, Span<byte> pixels, Vp8Block block)
     {
         for (var y = 0; y < Edge; y++)
         {

@@ -29,10 +29,10 @@ internal static class OpenExrEncoderHeader
     private const int WindowBytes = sizeof(int) * 4;
 
     /// <summary>The offset of the maximum x coordinate in the window.</summary>
-    private const int MaxXOffset = sizeof(int) * 2;
+    private const int MaximumXOffset = sizeof(int) * 2;
 
     /// <summary>The offset of the maximum y coordinate in the window.</summary>
-    private const int MaxYOffset = sizeof(int) * 3;
+    private const int MaximumYOffset = sizeof(int) * 3;
 
     /// <summary>Writes the header ending in the attribute terminator.</summary>
     /// <param name="size">The data and display window extent.</param>
@@ -52,8 +52,8 @@ internal static class OpenExrEncoderHeader
 
         Span<byte> window = stackalloc byte[WindowBytes];
         window.Clear();
-        BinaryPrimitives.WriteInt32LittleEndian(window[MaxXOffset..], size.Width - 1);
-        BinaryPrimitives.WriteInt32LittleEndian(window[MaxYOffset..], size.Height - 1);
+        BinaryPrimitives.WriteInt32LittleEndian(window[MaximumXOffset..], size.Width - 1);
+        BinaryPrimitives.WriteInt32LittleEndian(window[MaximumYOffset..], size.Height - 1);
         offset += WriteAttribute(header[offset..], "dataWindow"u8, "box2i"u8, window);
         offset += WriteAttribute(header[offset..], "displayWindow"u8, "box2i"u8, window);
         offset += WriteAttribute(header[offset..], "lineOrder"u8, "lineOrder"u8, [0]);

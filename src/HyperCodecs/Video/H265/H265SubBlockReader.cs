@@ -17,7 +17,7 @@ internal static class H265SubBlockReader
     private const int ChromaCodedOffset = 2;
 
     /// <summary>The luma significance contexts that precede the chroma ones.</summary>
-    private const int LumaSigContexts = 27;
+    private const int LumaSignificantContexts = 27;
 
     /// <summary>The significance context of a skipped luma block.</summary>
     private const int SkipLumaContext = 42;
@@ -68,7 +68,7 @@ internal static class H265SubBlockReader
     /// <param name="index">The sub-block's index in scan order.</param>
     internal static void Read(ref CabacEngine engine, H265SliceContext context, H265ResidualState state, int index)
     {
-        var subScan = H265ResidualReader.Scan(state.ScanIdx, state.Log2Size - SubBlockLog2);
+        var subScan = H265ResidualReader.Scan(state.ScanIndex, state.Log2Size - SubBlockLog2);
         var subX = subScan[index].X;
         var subY = subScan[index].Y;
         var side = state.SubBlocksPerSide;
@@ -93,7 +93,7 @@ internal static class H265SubBlockReader
         var significant = ReadSignificance(ref engine, state, subBlock, inferFirstCoefficient);
         if (significant != 0)
         {
-            H265CoeffLevels.Read(ref engine, context, state, subBlock, significant);
+            H265CoefficientLevels.Read(ref engine, context, state, subBlock, significant);
         }
     }
 
@@ -105,13 +105,13 @@ internal static class H265SubBlockReader
     /// <returns>The mask of significant coefficient positions in scan order.</returns>
     private static int ReadSignificance(ref CabacEngine engine, H265ResidualState state, H265SubBlockPosition subBlock, bool inferFirstCoefficient)
     {
-        var scan = H265ResidualReader.Scan(state.ScanIdx, SubBlockLog2);
+        var scan = H265ResidualReader.Scan(state.ScanIndex, SubBlockLog2);
         var mask = 0;
         var start = SubBlockCoefficients - 1;
         if (subBlock.Index == state.LastSubBlock)
         {
-            mask = 1 << state.LastScanPos;
-            start = state.LastScanPos - 1;
+            mask = 1 << state.LastScanPosition;
+            start = state.LastScanPosition - 1;
         }
 
         for (var scanIndex = start; scanIndex >= 0; scanIndex--)
@@ -124,7 +124,7 @@ internal static class H265SubBlockReader
 
             var column = (subBlock.X << SubBlockLog2) + scan[scanIndex].X;
             var row = (subBlock.Y << SubBlockLog2) + scan[scanIndex].Y;
-            if (engine.DecodeDecision(H265CabacContexts.SigCoeff + SignificanceContext(state, subBlock.PreviousCoded, column, row)) == 0)
+            if (engine.DecodeDecision(H265CabacContexts.SignificantCoefficient + SignificanceContext(state, subBlock.PreviousCoded, column, row)) == 0)
             {
                 continue;
             }
@@ -145,8 +145,8 @@ internal static class H265SubBlockReader
     private static int SignificanceContext(H265ResidualState state, int previousCoded, int column, int row)
     {
         var luma = state.ComponentIndex == 0;
-        var sigCtx = BaseContext(state, previousCoded, column, row);
-        return luma ? sigCtx : LumaSigContexts + sigCtx;
+        var significantContext = BaseContext(state, previousCoded, column, row);
+        return luma ? significantContext : LumaSignificantContexts + significantContext;
     }
 
     /// <summary>Works out the significance context before the chroma offset is added.</summary>
@@ -179,14 +179,14 @@ internal static class H265SubBlockReader
     private static int NeighbourContext(H265ResidualState state, int previousCoded, int column, int row)
     {
         var inner = ((row & SubBlockMask) << SubBlockLog2) + (column & SubBlockMask);
-        var sigCtx = NeighbourContexts[(previousCoded * SubBlockCoefficients) + inner];
+        var significantContext = NeighbourContexts[(previousCoded * SubBlockCoefficients) + inner];
         if (state.ComponentIndex != 0)
         {
-            return sigCtx + (state.Log2Size == Log2Eight ? Chroma8x8 : ChromaLarge);
+            return significantContext + (state.Log2Size == Log2Eight ? Chroma8x8 : ChromaLarge);
         }
 
         var outer = (column >> SubBlockLog2) + (row >> SubBlockLog2) > 0 ? OuterSubBlockOffset : 0;
-        return sigCtx + outer + LumaSizeOffset(state);
+        return significantContext + outer + LumaSizeOffset(state);
     }
 
     /// <summary>Gets the offset of the luma significance contexts for the block size and scan.</summary>
@@ -199,6 +199,6 @@ internal static class H265SubBlockReader
             return LumaLarge;
         }
 
-        return state.ScanIdx == 0 ? Luma8x8Diagonal : Luma8x8Other;
+        return state.ScanIndex == 0 ? Luma8x8Diagonal : Luma8x8Other;
     }
 }

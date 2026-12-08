@@ -53,7 +53,7 @@ internal static class Jp2Boxes
     {
         if (file.HeaderBoxes.Default.Present)
         {
-            return ReadColorHeader(file.HeaderBoxes.Default.Payload, cancellationToken, out palette, out profile);
+            return ReadColorHeader(file.HeaderBoxes.Default.Payload, file.IsJph, cancellationToken, out palette, out profile);
         }
 
         palette = default;
@@ -208,9 +208,9 @@ internal static class Jp2Boxes
             return false;
         }
 
-        for (var i = CompatOffset; i < fileType.Length; i += sizeof(uint))
+        for (var index = CompatOffset; index < fileType.Length; index += sizeof(uint))
         {
-            if (fileType.Slice(i, sizeof(uint)).SequenceEqual(brand))
+            if (fileType.Slice(index, sizeof(uint)).SequenceEqual(brand))
             {
                 return true;
             }
@@ -259,7 +259,7 @@ internal static class Jp2Boxes
         if (IsJph(fileType))
         {
             var file = ReadJp2Boxes(boxes, mode, token);
-            Jpeg2000HtCoding.ValidateWrappedCodestream(file.Codestream);
+            Jpeg2000HighThroughputCoding.ValidateWrappedCodestream(file.Codestream);
             return file with { IsJph = true };
         }
 
@@ -271,22 +271,23 @@ internal static class Jp2Boxes
 
         if (HasBrand(fileType, "jpx "u8))
         {
-            return ReadJpxBoxes(source, boxes, retainJpxHeaders, mode, token);
+            return ReadJpxBoxes(source, boxes, retainJpxHeaders, HasBrand(fileType, "jpxb"u8), mode, token);
         }
 
         return jp2 ? ReadJp2Boxes(boxes, mode, token) : throw new InvalidDataException("The file does not declare JP2 or JPX compatibility.");
     }
 
-    /// <summary>Resolves one codestream or fragment list in a non-composited JPX file (T.801 M.11.3).</summary>
+    /// <summary>Resolves the single codestream or the declared JPX Baseline fallback (T.801 M.9.2.2).</summary>
     /// <param name="source">The full JPX file containing the fragments.</param>
     /// <param name="boxes">The top-level boxes following FTYP.</param>
     /// <param name="retainHeaders">Whether to return the JPX metadata superboxes.</param>
+    /// <param name="baseline">Whether the file declares a complete first-layer fallback.</param>
     /// <param name="mode">Whether to recover an incomplete final codestream box.</param>
     /// <param name="token">Cancels parsing.</param>
     /// <returns>The codestream or its fragment list and the requested headers.</returns>
     /// <exception cref="InvalidDataException">A required JPX box is missing or malformed.</exception>
-    /// <exception cref="NotSupportedException">The file needs multiple codestreams or compositing.</exception>
-    private static Jpeg2000FileBoxes ReadJpxBoxes(ReadOnlySpan<byte> source, ReadOnlySpan<byte> boxes, bool retainHeaders, Jpeg2000PdfReadMode mode, CancellationToken token)
+    /// <exception cref="NotSupportedException">Composition is required and no baseline fallback is declared.</exception>
+    private static Jpeg2000FileBoxes ReadJpxBoxes(ReadOnlySpan<byte> source, ReadOnlySpan<byte> boxes, bool retainHeaders, bool baseline, Jpeg2000PdfReadMode mode, CancellationToken token)
     {
         const uint ReaderRequirements = 0x72726571;
         const uint Fragments = 0x6674626C; // ftbl
@@ -313,28 +314,28 @@ internal static class Jp2Boxes
                         throw new InvalidDataException("A JPX file contains more than one Reader Requirements box.");
                     }
 
-                case Composition:
+                case Composition when !baseline:
                     {
                         throw new NotSupportedException("JPX composition is not supported by native decoding.");
                     }
 
-                case Contiguous or Fragments:
+                case Contiguous or Fragments when !hasCodestream:
                     {
-                        if (hasCodestream)
-                        {
-                            throw new NotSupportedException("JPX native decoding requires exactly one codestream.");
-                        }
-
                         hasCodestream = true;
                         codestream = type == Fragments ? Jpeg2000Fragments.Read(source, payload, token, out fragments) : ReadContiguous(payload);
                         break;
+                    }
+
+                case Contiguous or Fragments when !baseline:
+                    {
+                        throw new NotSupportedException("JPX files with multiple codestreams require a baseline fallback.");
                     }
 
                 default:
                     {
                         if (retainHeaders)
                         {
-                            RetainJpxHeader(type, payload, ref headers);
+                            RetainJpxHeader(type, payload, baseline, ref headers);
                         }
 
                         break;
@@ -352,12 +353,13 @@ internal static class Jp2Boxes
     private static ReadOnlySpan<byte> ReadContiguous(ReadOnlySpan<byte> payload) =>
         payload.IsEmpty ? throw new InvalidDataException("The JPX codestream is empty.") : payload;
 
-    /// <summary>Collects the defaults and single codestream and layer overrides (T.801 M.11.5–7).</summary>
+    /// <summary>Collects defaults and the first codestream and layer headers in their own file order (T.801 M.11.5–7).</summary>
     /// <param name="type">The top-level box type.</param>
     /// <param name="payload">The bounded payload.</param>
+    /// <param name="baseline">Whether later codestreams and layers can be ignored.</param>
     /// <param name="headers">The files' header boxes.</param>
     /// <exception cref="NotSupportedException">The file contains multiple compositing layers.</exception>
-    private static void RetainJpxHeader(uint type, ReadOnlySpan<byte> payload, ref Jpeg2000FileBoxesHeaders headers)
+    private static void RetainJpxHeader(uint type, ReadOnlySpan<byte> payload, bool baseline, ref Jpeg2000FileBoxesHeaders headers)
     {
         const uint CodestreamHeader = 0x6A706368;
         const uint LayerHeader = 0x6A706C68;
@@ -369,13 +371,13 @@ internal static class Jp2Boxes
                     break;
                 }
 
-            case CodestreamHeader:
+            case CodestreamHeader when !baseline || !headers.Codestream.Present:
                 {
                     headers.Codestream = TakeHeader(headers.Codestream.Present, payload);
                     break;
                 }
 
-            case LayerHeader:
+            case LayerHeader when !baseline || !headers.Layer.Present:
                 {
                     if (headers.Layer.Present)
                     {
@@ -402,12 +404,12 @@ internal static class Jp2Boxes
     /// <exception cref="InvalidDataException">A mask or feature table has an invalid length.</exception>
     private static void ValidateJpxRequirements(ReadOnlySpan<byte> data)
     {
-        const int MinLength = 1 + sizeof(ushort) + sizeof(uint);
+        const int MinimumLength = 1 + sizeof(ushort) + sizeof(uint);
         const int MaskBytesTwo = 2;
         const int MaskBytesFour = 4;
         const int MaskBytesEight = 8;
         const int VendorUuidBytes = 16;
-        if (data.Length < MinLength || data[0] is not (1 or MaskBytesTwo or MaskBytesFour or MaskBytesEight))
+        if (data.Length < MinimumLength || data[0] is not (1 or MaskBytesTwo or MaskBytesFour or MaskBytesEight))
         {
             throw new InvalidDataException("Invalid JPX Reader Requirements mask length.");
         }
@@ -435,24 +437,28 @@ internal static class Jp2Boxes
 
     /// <summary>Reads enumerated grayscale or RGB and its optional channel definitions (T.800 I.5.3).</summary>
     /// <param name="boxes">The child boxes inside JP2H.</param>
+    /// <param name="jph">Whether the T.814 Annex D rules apply.</param>
     /// <param name="cancellationToken">Cancels box discovery.</param>
     /// <param name="palette">The optional palette and component mapping.</param>
     /// <param name="profile">The optional restricted ICC transform.</param>
     /// <returns>The associations of logical image channels with colour and opacity.</returns>
     /// <exception cref="InvalidDataException">The header lacks the mandatory image and color boxes.</exception>
     /// <exception cref="NotSupportedException">The channel layout is unsupported.</exception>
-    private static Jp2Channels ReadColorHeader(ReadOnlySpan<byte> boxes, CancellationToken cancellationToken, out Jp2PaletteBoxes palette, out IccMatrixTransform profile)
+    private static Jp2Channels ReadColorHeader(ReadOnlySpan<byte> boxes, bool jph, CancellationToken cancellationToken, out Jp2PaletteBoxes palette, out IccMatrixTransform profile)
     {
         profile = default;
         const int ImageHeaderSize = 14;
-        var info = ReadBox(ref boxes, out var type);
-        if (type != 0x69686472 || info.Length != ImageHeaderSize)
+        const int UnknownColorOffset = 12;
+        var information = ReadBox(ref boxes, out var type);
+        if (type != 0x69686472 || information.Length != ImageHeaderSize)
         {
             throw new InvalidDataException("The JP2 image header is missing or invalid.");
         }
 
-        var components = BinaryPrimitives.ReadUInt16BigEndian(info[(sizeof(uint) + sizeof(uint))..]);
+        var components = BinaryPrimitives.ReadUInt16BigEndian(information[(sizeof(uint) + sizeof(uint))..]);
+        var unspecified = jph && information[UnknownColorOffset] != 0;
         var colors = 0;
+        var declared = false;
         var colorSpace = default(Jpeg2000ColorSpace);
         ReadOnlySpan<byte> definition = [];
         ReadOnlySpan<byte> entries = [];
@@ -465,7 +471,8 @@ internal static class Jp2Boxes
             {
                 case 0x636F6C72 when colors == 0:
                     {
-                        colors = Jp2ColorSpecification.Read(box, cancellationToken, out profile, out colorSpace);
+                        declared = true;
+                        colors = Jp2ColorSpecification.Read(box, jph, cancellationToken, out profile, out colorSpace);
                         break;
                     }
 
@@ -491,7 +498,34 @@ internal static class Jp2Boxes
 
         palette = Jp2PaletteBoxes.Create(entries, mapping);
         var channelCount = mapping.IsEmpty ? components : mapping.Length / Jp2PaletteBoxes.MappingBytes;
-        return ResolveChannels(colors, components, channelCount, definition, cancellationToken) with { ColorSpace = colorSpace };
+        colors = JphColors(colors, new(jph && declared, unspecified && !declared), channelCount);
+        return ResolveChannels(colors, components, channelCount, definition, jph, cancellationToken) with { ColorSpace = colorSpace };
+    }
+
+    /// <summary>Resolves a JPH file whose colour boxes are all outside the renderer or absent.</summary>
+    /// <param name="colors">The colours declared by a supported COLR box, or zero.</param>
+    /// <param name="state">Whether a JPH COLR box was present, and whether T.814 D.2 leaves the colourspace unspecified.</param>
+    /// <param name="channelCount">The logical channel count.</param>
+    /// <returns>The declared colours, or one grey channel or three RGB channels for an unspecified colourspace.</returns>
+    /// <exception cref="NotSupportedException">A valid JPH colour declaration uses a space the renderer cannot convert.</exception>
+    private static int JphColors(int colors, JphColorState state, int channelCount)
+    {
+        if (colors != 0)
+        {
+            return colors;
+        }
+
+        if (state.Declared)
+        {
+            throw new NotSupportedException("The JPH file declares no colour space that can be rendered.");
+        }
+
+        if (!state.Unspecified)
+        {
+            return 0;
+        }
+
+        return channelCount < Jpeg2000Header.ColorComponents ? 1 : Jpeg2000Header.ColorComponents;
     }
 
     /// <summary>Uses the implicit order only when the codestream contains exactly the required colours.</summary>
@@ -499,23 +533,29 @@ internal static class Jp2Boxes
     /// <param name="components">The number of codestream components declared by IHDR.</param>
     /// <param name="channelCount">The number of logical channels after component mapping.</param>
     /// <param name="definition">The optional channel definitions.</param>
+    /// <param name="jph">Whether the JPH channel types and repeated colours of T.814 D.6 apply.</param>
     /// <param name="token">Cancels channel validation.</param>
     /// <returns>The resolved channel map.</returns>
     /// <exception cref="InvalidDataException">A mandatory declaration is missing or malformed.</exception>
     /// <exception cref="NotSupportedException">The component count exceeds the direct decoder's capacity.</exception>
-    private static Jp2Channels ResolveChannels(int colors, int components, int channelCount, ReadOnlySpan<byte> definition, CancellationToken token)
+    private static Jp2Channels ResolveChannels(int colors, int components, int channelCount, ReadOnlySpan<byte> definition, bool jph, CancellationToken token)
     {
         if (colors == 0 || components == 0 || (definition.IsEmpty && colors != channelCount))
         {
             throw new InvalidDataException("The JP2 colour and channel declarations are incomplete.");
         }
 
-        if (components > Jpeg2000Header.MaxComponents || channelCount > byte.MaxValue)
+        if (components > Jpeg2000Header.MaximumComponents || channelCount > byte.MaxValue)
         {
             throw new NotSupportedException("The JP2 component or channel count is not supported.");
         }
 
-        var channels = definition.IsEmpty ? Jp2Channels.Opaque(colors) : Jp2ChannelDefinition.Read(definition, colors, channelCount, token);
+        var channels = definition.IsEmpty ? Jp2Channels.Opaque(colors) : Jp2ChannelDefinition.Read(definition, colors, channelCount, jph, token);
         return channels with { Components = components };
     }
+
+    /// <summary>The JPH colour declarations that matter when no supported COLR box was found.</summary>
+    /// <param name="Declared">Whether the JPH header has a COLR box.</param>
+    /// <param name="Unspecified">Whether the JPH header has no COLR box and a nonzero UnkC.</param>
+    private readonly record struct JphColorState(bool Declared, bool Unspecified);
 }

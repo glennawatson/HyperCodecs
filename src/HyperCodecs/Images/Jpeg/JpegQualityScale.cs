@@ -54,8 +54,8 @@ internal static class JpegQualityScale
     /// <returns>The sum, or zero when the table is absent or contains zero entries.</returns>
     internal static int Sum(ReadOnlySpan<byte> entries) => entries.Length switch
     {
-        JpegDctOrder.Coefficients => entries.Contains((byte)0) ? 0 : SumBytes(entries),
-        JpegDctOrder.Coefficients * sizeof(ushort) => MemoryMarshal.Cast<byte, ushort>(entries).Contains((ushort)0) ? 0 : SumWords(entries),
+        JpegDiscreteCosineTransformOrder.Coefficients => entries.Contains((byte)0) ? 0 : SumBytes(entries),
+        JpegDiscreteCosineTransformOrder.Coefficients * sizeof(ushort) => MemoryMarshal.Cast<byte, ushort>(entries).Contains((ushort)0) ? 0 : SumWords(entries),
         _ => 0,
     };
 

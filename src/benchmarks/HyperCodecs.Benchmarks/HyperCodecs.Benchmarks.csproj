@@ -28,6 +28,7 @@
     <Compile Include="..\..\tests\HyperCodecs.Tests\DngFixture.cs" Link="DngFixture.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\VorbisFloorZeroInput.cs" Link="VorbisFloorZeroInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\FlacEncoderInput.cs" Link="FlacEncoderInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\EncoderSignal.cs" Link="EncoderSignal.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\FlacWideStereoInput.cs" Link="FlacWideStereoInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\FlacWideStereoInputFixture.cs" Link="FlacWideStereoInputFixture.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\EmfFixture.cs" Link="EmfFixture.cs" />
@@ -87,20 +88,25 @@
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000PacketHeaderWriter.cs" Link="Jpeg2000PacketHeaderWriter.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000SingleBlockFixture.cs" Link="Jpeg2000SingleBlockFixture.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000SingleBlockFixtureBlock.cs" Link="Jpeg2000SingleBlockFixtureBlock.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000DecorrelationInput.cs" Link="Jpeg2000DecorrelationInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000NonlinearInput.cs" Link="Jpeg2000NonlinearInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\JpxBaselineFallbackInput.cs" Link="JpxBaselineFallbackInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\JpxReferenceInput.cs" Link="JpxReferenceInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInput.cs" Link="Jpeg2000LayerInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInputOptions.cs" Link="Jpeg2000LayerInputOptions.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInputSample.cs" Link="Jpeg2000LayerInputSample.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInputInitialPass.cs" Link="Jpeg2000LayerInputInitialPass.cs" />
-    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000HtLayerInput.cs" Link="Jpeg2000HtLayerInput.cs" />
-    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000HtLayerInputLayer.cs" Link="Jpeg2000HtLayerInputLayer.cs" />
-    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000HtLayerInputSegment.cs" Link="Jpeg2000HtLayerInputSegment.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000HighThroughputLayerInput.cs" Link="Jpeg2000HighThroughputLayerInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000HighThroughputLayerInputLayer.cs" Link="Jpeg2000HighThroughputLayerInputLayer.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000HighThroughputLayerInputSegment.cs" Link="Jpeg2000HighThroughputLayerInputSegment.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000RegionInput.cs" Link="Jpeg2000RegionInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Vp8DecoderFixtures.cs" Link="Vp8DecoderFixtures.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Vp9DecoderFixtures.cs" Link="Vp9DecoderFixtures.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Av1DecoderFixtures.cs" Link="Av1DecoderFixtures.cs" />
-    <Compile Include="..\..\tests\HyperCodecs.Tests\TiffYCbCrFixture.cs" Link="TiffYCbCrFixture.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\TiffLumaChromaFixture.cs" Link="TiffLumaChromaFixture.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\TiffJpegFixtures.cs" Link="TiffJpegFixtures.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\SeededRandom.cs" Link="SeededRandom.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\Required.cs" Link="Required.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Fixtures\JpegXtTestImages.cs" Link="Fixtures\JpegXtTestImages.cs" />
     <Using Include="HyperCodecs.Tests.SeededRandom" Alias="SeededRandom" />
   </ItemGroup>
@@ -115,6 +121,8 @@
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\av-h264-aac-text.mkv" Link="Fixtures\av-h264-aac-text.mkv" CopyToOutputDirectory="PreserveNewest" />
     <!-- MP3, FLAC, Vorbis and AAC files for the audio decoding and container benchmarks. -->
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\*.mp3" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\*.mp1" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\*.mp2" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\*.ogg" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\aac-lc-*.m4a" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\aac-lc-stereo-44100.aac" Link="Fixtures\aac-lc-stereo-44100.aac" CopyToOutputDirectory="PreserveNewest" />
@@ -124,6 +132,12 @@
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\noise-16-mono-22050.flac" Link="Fixtures\noise-16-mono-22050.flac" CopyToOutputDirectory="PreserveNewest" />
     <!-- Predicted H.264 and H.265 files, which the video decoding benchmarks decode. -->
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\h264-*.mp4" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\mpeg4-*.mp4" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\*.flv" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\*.avi" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\*.ts" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\*.mpg" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\*.asf" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\h265-*.mp4" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

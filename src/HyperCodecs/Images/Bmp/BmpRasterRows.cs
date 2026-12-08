@@ -32,13 +32,13 @@ internal static class BmpRasterRows
             var targetRow = header.TopDown ? y : header.Size.Height - 1 - y;
             var source = pixels.Slice(y * layout.RowStride, layout.RowStride);
             var target = output.Slice(targetRow * rowBytes, rowBytes);
-            if (format == BmpRasterFormat.Bgra32)
+            if (format == BmpRasterFormat.BlueGreenRedAlpha32)
             {
-                BmpMaskedRasterRows.WriteBgra(source, target, layout.Masks, header.BitsPerPixel);
+                BmpMaskedRasterRows.WriteBlueGreenRedAlpha(source, target, layout.Masks, header.BitsPerPixel);
             }
             else
             {
-                WriteRgb(source, target, in layout, palette, in vectors);
+                WriteRedGreenBlue(source, target, in layout, palette, in vectors);
             }
         }
     }
@@ -49,32 +49,32 @@ internal static class BmpRasterRows
     /// <param name="layout">The source layout.</param>
     /// <param name="palette">The indexed bitmap's colour table.</param>
     /// <param name="vectors">The byte-shuffle lookup tables.</param>
-    private static void WriteRgb(ReadOnlySpan<byte> source, Span<byte> output, in BmpLayout layout, ReadOnlySpan<uint> palette, in BmpPaletteVectors vectors)
+    private static void WriteRedGreenBlue(ReadOnlySpan<byte> source, Span<byte> output, in BmpLayout layout, ReadOnlySpan<uint> palette, in BmpPaletteVectors vectors)
     {
         var header = layout.Header;
         switch (header.BitsPerPixel)
         {
-            case BmpHeader.BgrDepth:
+            case BmpHeader.BlueGreenRedDepth:
             {
-                BmpRgbRows.WriteBgr(source, output);
+                BmpRedGreenBlueRows.WriteBlueGreenRed(source, output);
                 break;
             }
 
-            case BmpHeader.DwordDepth when header.Compression == BmpCompression.Rgb:
+            case BmpHeader.DoubleWordDepth when header.Compression == BmpCompression.RedGreenBlue:
             {
-                PackedRgbSamples.Copy(source, output, bgr: true, BmpBgrRows.IsShuffleAccelerated);
+                PackedRedGreenBlueSamples.Copy(source, output, blueGreenRed: true, BmpBlueGreenRedRows.IsShuffleAccelerated);
                 break;
             }
 
-            case BmpHeader.WordDepth or BmpHeader.DwordDepth:
+            case BmpHeader.WordDepth or BmpHeader.DoubleWordDepth:
             {
-                BmpMaskedRasterRows.WriteRgb(source, output, layout.Masks, header.BitsPerPixel);
+                BmpMaskedRasterRows.WriteRedGreenBlue(source, output, layout.Masks, header.BitsPerPixel);
                 break;
             }
 
             default:
             {
-                BmpRgbRows.WriteIndexed(source, output, header.BitsPerPixel, palette, in vectors);
+                BmpRedGreenBlueRows.WriteIndexed(source, output, header.BitsPerPixel, palette, in vectors);
                 break;
             }
         }

@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Jpeg2000;
 
-/// <summary>Identifies the colour specification payload (T.800 Table I.9 and T.801 Table M.22).</summary>
+/// <summary>Identifies the colour specification payload (T.800 Table I.9, T.801 Table M.22 and T.814 Table D.1).</summary>
 public enum Jpeg2000ColorMethod
 {
     /// <summary>No colour specification is selected.</summary>
@@ -16,9 +16,12 @@ public enum Jpeg2000ColorMethod
     /// <summary>An ICC profile limited to the JP2 input and display profile subset.</summary>
     RestrictedIcc = 2,
 
-    /// <summary>An unrestricted ICC input profile in JPX.</summary>
+    /// <summary>An unrestricted ICC input profile in JPX or JPH.</summary>
     AnyIcc = 3,
 
     /// <summary>A vendor UUID and vendor-specific colour data in JPX.</summary>
     Vendor = 4,
+
+    /// <summary>ITU-T H.273 colour primaries, transfer characteristics and matrix coefficients in JPH.</summary>
+    Parameterized = 5,
 }

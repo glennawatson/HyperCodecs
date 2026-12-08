@@ -70,12 +70,12 @@ public sealed class OpusContainerTests
     {
         var header = Header(channels: StereoChannels, family: 0);
 
-        var ok = OpusHead.TryRead(header, out var head);
+        var succeeded = OpusHead.TryRead(header, out var head);
         var damaged = OpusHead.TryRead(header.AsSpan(0, header.Length - 1), out _);
         var wrongMarker = OpusHead.TryRead(new byte[header.Length], out _);
 
-        await Assert.That(ok).IsTrue();
-        await Assert.That(head!.Channels).IsEqualTo(StereoChannels);
+        await Assert.That(succeeded).IsTrue();
+        await Assert.That(Required.Value(head).Channels).IsEqualTo(StereoChannels);
         await Assert.That(head.PreSkip).IsEqualTo(TypicalPreSkip);
         await Assert.That(head.CoupledCount).IsEqualTo(1);
         await Assert.That(damaged).IsFalse();
@@ -90,20 +90,20 @@ public sealed class OpusContainerTests
     {
         using var container = Open(name);
         var packet = new MediaPacket();
-        Span<OpusFrame> frames = stackalloc OpusFrame[OpusPacket.MaxFrames];
+        Span<OpusFrame> frames = stackalloc OpusFrame[OpusPacket.MaximumFrames];
         var packets = 0;
         var parsed = 0;
         var inMode = 0;
         while (container.ReadPacket(packet))
         {
             packets++;
-            if (!OpusPacket.TryParse(packet.Data, frames, out var info))
+            if (!OpusPacket.TryParse(packet.Data, frames, out var information))
             {
                 continue;
             }
 
             parsed++;
-            inMode += info.Mode == mode ? 1 : 0;
+            inMode += information.Mode == mode ? 1 : 0;
         }
 
         return new(packets, parsed, inMode);

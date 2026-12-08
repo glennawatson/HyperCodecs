@@ -15,9 +15,9 @@ internal static class SvgScene
     /// <summary>The namespace for legacy SVG 1.1 references.</summary>
     private const string XLink = "http://www.w3.org/1999/xlink";
 
-    /// <summary>Gets the fragment ID, preferring the SVG 2 href over the legacy XLink value.</summary>
+    /// <summary>Gets the fragment identifier, preferring the SVG 2 href over the legacy XLink value.</summary>
     /// <param name="element">The element that may contain a reference.</param>
-    /// <returns>The local ID without its prefix, or an empty span.</returns>
+    /// <returns>The local identifier without its prefix, or an empty span.</returns>
     internal static ReadOnlySpan<char> LocalReference(XmlReader element)
     {
         var href = Reference(element);

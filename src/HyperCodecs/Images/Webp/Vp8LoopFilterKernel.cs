@@ -45,16 +45,16 @@ internal static class Vp8LoopFilterKernel
     /// <param name="limit">The edge difference threshold.</param>
     internal static void Simple(Span<byte> pixels, Vp8FilterEdge edge, int limit)
     {
-        var at = edge.Start;
+        var edgePosition = edge.Start;
         for (var index = 0; index < edge.Length; index++)
         {
-            var taps = ReadTaps(pixels, at, edge.Across);
+            var taps = ReadTaps(pixels, edgePosition, edge.Across);
             if (EdgeScore(taps) <= limit)
             {
-                _ = AdjustNarrow(pixels, at, edge.Across, taps, includeOuter: true);
+                _ = AdjustNarrow(pixels, edgePosition, edge.Across, taps, includeOuter: true);
             }
 
-            at += edge.Along;
+            edgePosition += edge.Along;
         }
     }
 
@@ -65,17 +65,17 @@ internal static class Vp8LoopFilterKernel
     /// <param name="macroblock">Whether the edge lies between macroblocks.</param>
     internal static void Normal(Span<byte> pixels, Vp8FilterEdge edge, Vp8LoopFilterLimits limits, bool macroblock)
     {
-        var at = edge.Start;
+        var edgePosition = edge.Start;
         var limit = macroblock ? limits.MacroEdge : limits.SubblockEdge;
         for (var index = 0; index < edge.Length; index++)
         {
-            var taps = ReadTaps(pixels, at, edge.Across);
-            if (EdgeScore(taps) <= limit && SmoothInterior(pixels, at, edge.Across, limits.Interior))
+            var taps = ReadTaps(pixels, edgePosition, edge.Across);
+            if (EdgeScore(taps) <= limit && SmoothInterior(pixels, edgePosition, edge.Across, limits.Interior))
             {
-                FilterNormalSegment(pixels, at, edge.Across, taps, limits.Variance, macroblock);
+                FilterNormalSegment(pixels, edgePosition, edge.Across, taps, limits.Variance, macroblock);
             }
 
-            at += edge.Along;
+            edgePosition += edge.Along;
         }
     }
 
@@ -93,7 +93,7 @@ internal static class Vp8LoopFilterKernel
     /// <returns>The difference score, in sample units.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int EdgeScore(Vp8FilterTaps taps) =>
-        (Math.Abs(taps.P0 - taps.Q0) << 1) + (Math.Abs(taps.P1 - taps.Q1) >> 1);
+        (Math.Abs(taps.ClosestBefore - taps.ClosestAfter) << 1) + (Math.Abs(taps.SecondBefore - taps.SecondAfter) >> 1);
 
     /// <summary>Checks the three adjacent differences on each side of the normal filter window.</summary>
     /// <param name="pixels">The reconstructed plane.</param>
@@ -126,7 +126,7 @@ internal static class Vp8LoopFilterKernel
     /// <param name="macroblock">Whether this edge lies between macroblocks.</param>
     private static void FilterNormalSegment(Span<byte> pixels, int edgeSampleIndex, int step, Vp8FilterTaps taps, int variance, bool macroblock)
     {
-        var high = Math.Abs(taps.P1 - taps.P0) > variance || Math.Abs(taps.Q1 - taps.Q0) > variance;
+        var high = Math.Abs(taps.SecondBefore - taps.ClosestBefore) > variance || Math.Abs(taps.SecondAfter - taps.ClosestAfter) > variance;
         if (high)
         {
             _ = AdjustNarrow(pixels, edgeSampleIndex, step, taps, includeOuter: true);
@@ -155,8 +155,8 @@ internal static class Vp8LoopFilterKernel
         var value = Correction(taps, includeOuter);
         var after = ClampSigned(value + AfterBias) >> NarrowShift;
         var before = ClampSigned(value + BeforeBias) >> NarrowShift;
-        pixels[edgeSampleIndex] = Vp8Inverse.Clip(taps.Q0 - after);
-        pixels[edgeSampleIndex - step] = Vp8Inverse.Clip(taps.P0 + before);
+        pixels[edgeSampleIndex] = Vp8Inverse.Clip(taps.ClosestAfter - after);
+        pixels[edgeSampleIndex - step] = Vp8Inverse.Clip(taps.ClosestBefore + before);
         return after;
     }
 
@@ -180,8 +180,8 @@ internal static class Vp8LoopFilterKernel
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int Correction(Vp8FilterTaps taps, bool includeOuter)
     {
-        var outer = includeOuter ? ClampSigned(taps.P1 - taps.Q1) : 0;
-        return ClampSigned(outer + (CenterWeight * (taps.Q0 - taps.P0)));
+        var outer = includeOuter ? ClampSigned(taps.SecondBefore - taps.SecondAfter) : 0;
+        return ClampSigned(outer + (CenterWeight * (taps.ClosestAfter - taps.ClosestBefore)));
     }
 
     /// <summary>Moves one pair of samples towards one another by the same signed amount.</summary>

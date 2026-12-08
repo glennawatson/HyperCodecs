@@ -18,7 +18,7 @@ internal static class Jpeg2000Tile
     private const int DetailBands = Jpeg2000Subbands.DetailBands;
 
     /// <summary>The largest number of resolution records in a tile.</summary>
-    private const int MaxResolutions = Jpeg2000Header.MaxLevels + 1;
+    private const int MaximumResolutions = Jpeg2000Header.MaximumLevels + 1;
 
     /// <summary>The number of packet contributions to reserve on the stack.</summary>
     private const int StackContributions = 32;
@@ -152,8 +152,8 @@ internal static class Jpeg2000Tile
 
             var prefix = sequence.ReadStart(source);
             var packet = source[prefix..];
-            var requiresEph = sequence.RequiresEph;
-            var empty = Jpeg2000Packet.EmptyHeaderLength(packet, requiresEph);
+            var requiresEndOfPacketHeader = sequence.RequiresEndOfPacketHeader;
+            var empty = Jpeg2000Packet.EmptyHeaderLength(packet, requiresEndOfPacketHeader);
             index++;
             if (empty != 0)
             {
@@ -164,7 +164,7 @@ internal static class Jpeg2000Tile
             var row = Math.DivRem(index - 1, partition.Count.Width, out var column);
             Jpeg2000PrecinctBands.Clip(partition.Bounds, partition.Get(column, row), bands, blockSize, clipped);
             var precinct = MeasurePrecinct(clipped, blockSize, grids);
-            packets.Advance(prefix + ReadPrecinct(packet, clipped, grids, precinct, plane, requiresEph, token));
+            packets.Advance(prefix + ReadPrecinct(packet, clipped, grids, precinct, plane, requiresEndOfPacketHeader, token));
         }
     }
 
@@ -237,15 +237,15 @@ internal static class Jpeg2000Tile
     private static void ReadPackets(scoped ref Jpeg2000PacketStream packets, scoped in Jpeg2000QuantizationSet quantization, in Jpeg2000TilePlan plan, Span<int> planes, CancellationToken token)
     {
         if (packets.UsesPackedHeaders || packets.HasProgressionChanges || plan.Coding.Layers != 1 || plan.Coding.BlockStyle != Jpeg2000BlockStyle.None || quantization.NeedsWideTrees
-            || plan.Components > Jpeg2000Header.MaxComponents)
+            || plan.Components > Jpeg2000Header.MaximumComponents)
         {
             Jpeg2000LayeredTile.Read(ref packets, quantization, plan, planes, token);
         }
-        else if (plan.Coding.Progression <= Jpeg2000Progression.Rlcp)
+        else if (plan.Coding.Progression <= Jpeg2000Progression.ResolutionLayerComponentPosition)
         {
             ReadResolutionPackets(ref packets, quantization, plan, planes, token);
         }
-        else if (plan.Coding.Levels < MaxResolutions)
+        else if (plan.Coding.Levels < MaximumResolutions)
         {
             ReadPositionPackets(ref packets, quantization, plan, planes, token);
         }
@@ -309,11 +309,11 @@ internal static class Jpeg2000Tile
     {
         var groupLength = (quantization.IsShared ? 1 : plan.Components) * DetailBands;
         Span<Jpeg2000TileBand> bandStorage = quantization.IsShared
-            ? stackalloc Jpeg2000TileBand[MaxResolutions * DetailBands]
-            : stackalloc Jpeg2000TileBand[MaxResolutions * Jpeg2000Subbands.MaxBandGroup];
+            ? stackalloc Jpeg2000TileBand[MaximumResolutions * DetailBands]
+            : stackalloc Jpeg2000TileBand[MaximumResolutions * Jpeg2000Subbands.MaximumBandGroup];
         var bands = bandStorage[..((plan.Coding.Levels + 1) * groupLength)];
-        Span<PositionResolution> partitions = stackalloc PositionResolution[MaxResolutions];
-        Span<Jpeg2000PositionOrderCursor> headStorage = stackalloc Jpeg2000PositionOrderCursor[MaxResolutions];
+        Span<PositionResolution> partitions = stackalloc PositionResolution[MaximumResolutions];
+        Span<Jpeg2000PositionOrderCursor> headStorage = stackalloc Jpeg2000PositionOrderCursor[MaximumResolutions];
         var heads = headStorage[..(plan.Coding.Levels + 1)];
         PreparePositionResolutions(plan, quantization, partitions, heads, bands);
         var order = new Jpeg2000PositionSequence(plan.Bounds, plan.Components, plan.Coding.Progression);
@@ -385,8 +385,8 @@ internal static class Jpeg2000Tile
     {
         var prefix = sequence.ReadStart(source);
         var packet = source[prefix..];
-        var requiresEph = sequence.RequiresEph;
-        var empty = Jpeg2000Packet.EmptyHeaderLength(packet, requiresEph);
+        var requiresEndOfPacketHeader = sequence.RequiresEndOfPacketHeader;
+        var empty = Jpeg2000Packet.EmptyHeaderLength(packet, requiresEndOfPacketHeader);
         if (empty != 0)
         {
             return prefix + empty;
@@ -399,7 +399,7 @@ internal static class Jpeg2000Tile
         var clipped = partition.Grid.Get(position.Column, position.Row);
         Jpeg2000PrecinctBands.Clip(partition.Grid.Bounds, clipped, bands, partition.BlockSize, selectedBands);
         var precinct = MeasurePrecinct(selectedBands, partition.BlockSize, grids);
-        return prefix + ReadPrecinct(packet, selectedBands, grids, precinct, plane, requiresEph, token);
+        return prefix + ReadPrecinct(packet, selectedBands, grids, precinct, plane, requiresEndOfPacketHeader, token);
     }
 
     /// <summary>Reads every component at one resolution using a shared subband layout.</summary>
@@ -421,7 +421,7 @@ internal static class Jpeg2000Tile
     {
         var area = layout.Plane.Width * layout.Plane.Height;
         var groupLength = (quantization.IsShared ? 1 : layout.Components) * DetailBands;
-        Span<Jpeg2000TileBand> bandStorage = quantization.IsShared ? stackalloc Jpeg2000TileBand[DetailBands] : stackalloc Jpeg2000TileBand[Jpeg2000Subbands.MaxBandGroup];
+        Span<Jpeg2000TileBand> bandStorage = quantization.IsShared ? stackalloc Jpeg2000TileBand[DetailBands] : stackalloc Jpeg2000TileBand[Jpeg2000Subbands.MaximumBandGroup];
         var bands = bandStorage[..groupLength];
         Span<ImageSize> grids = stackalloc ImageSize[DetailBands];
         Jpeg2000Subbands.PrepareComponents(layout.Bounds, layout.Index, quantization, layout.Block, bands);
@@ -464,7 +464,7 @@ internal static class Jpeg2000Tile
     {
         var prefix = sequence.ReadStart(source);
         var packet = source[prefix..];
-        return prefix + ReadPrecinct(packet, bands, grids, precinct, plane, sequence.RequiresEph, token);
+        return prefix + ReadPrecinct(packet, bands, grids, precinct, plane, sequence.RequiresEndOfPacketHeader, token);
     }
 
     /// <summary>Reads a packet after its SOP using the single-block fast path when no tag tree is needed.</summary>
@@ -473,7 +473,7 @@ internal static class Jpeg2000Tile
     /// <param name="grids">The code-block grid of each subband.</param>
     /// <param name="precinct">The block and workspace sizes.</param>
     /// <param name="plane">The coefficient plane for this component.</param>
-    /// <param name="requiresEph">Whether the packet header ends with EPH.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether the packet header ends with EPH.</param>
     /// <param name="token">Cancels packet and coefficient decoding.</param>
     /// <returns>The number of packet bytes consumed.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -483,11 +483,11 @@ internal static class Jpeg2000Tile
         ReadOnlySpan<ImageSize> grids,
         Precinct precinct,
         Jpeg2000TileComponentPlane plane,
-        bool requiresEph,
+        bool requiresEndOfPacketHeader,
         CancellationToken token) =>
         precinct.TreeNodes == 0
-            ? ReadPacket(source, bands, plane, requiresEph, token)
-            : ReadMultiBlockPacket(source, bands, grids, precinct, plane, requiresEph, token);
+            ? ReadPacket(source, bands, plane, requiresEndOfPacketHeader, token)
+            : ReadMultiBlockPacket(source, bands, grids, precinct, plane, requiresEndOfPacketHeader, token);
 
     /// <summary>Identifies when a band can cross a code-block boundary.</summary>
     /// <param name="bounds">The tile bounds on the reference grid.</param>
@@ -503,25 +503,25 @@ internal static class Jpeg2000Tile
     /// <param name="source">The packet header and body.</param>
     /// <param name="bands">The subband geometry and coefficient depths.</param>
     /// <param name="plane">The coefficient plane for this component.</param>
-    /// <param name="requiresEph">Whether the packet header ends with EPH.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether the packet header ends with EPH.</param>
     /// <param name="token">Cancels coefficient decoding.</param>
     /// <returns>The number of packet bytes consumed.</returns>
-    private static int ReadPacket(ReadOnlySpan<byte> source, ReadOnlySpan<Jpeg2000TileBand> bands, Jpeg2000TileComponentPlane plane, bool requiresEph, CancellationToken token)
+    private static int ReadPacket(ReadOnlySpan<byte> source, ReadOnlySpan<Jpeg2000TileBand> bands, Jpeg2000TileComponentPlane plane, bool requiresEndOfPacketHeader, CancellationToken token)
     {
         Span<Jpeg2000Packet> storage = stackalloc Jpeg2000Packet[DetailBands];
         var contributions = storage[..bands.Length];
-        var length = Jpeg2000Packet.Read(source, bands, contributions, requiresEph);
+        var length = Jpeg2000Packet.Read(source, bands, contributions, requiresEndOfPacketHeader);
         if (plane.Samples.IsEmpty)
         {
             return length;
         }
 
-        for (var i = 0; i < contributions.Length; i++)
+        for (var index = 0; index < contributions.Length; index++)
         {
-            var packet = contributions[i];
+            var packet = contributions[index];
             if (packet.Passes != 0)
             {
-                Jpeg2000Block.Decode(source.Slice(packet.Offset, packet.Length), packet, bands[i], plane.Samples, plane.Width, token);
+                Jpeg2000Block.Decode(source.Slice(packet.Offset, packet.Length), packet, bands[index], plane.Samples, plane.Width, token);
             }
         }
 
@@ -558,7 +558,7 @@ internal static class Jpeg2000Tile
     /// <param name="grids">The code-block grid of each subband.</param>
     /// <param name="precinct">The block and workspace sizes.</param>
     /// <param name="plane">The packed coefficient plane.</param>
-    /// <param name="requiresEph">Whether the packet header ends with EPH.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether the packet header ends with EPH.</param>
     /// <param name="token">Cancels packet parsing and bitplane decoding.</param>
     /// <returns>The length of the encoded packet.</returns>
     private static int ReadMultiBlockPacket(
@@ -567,7 +567,7 @@ internal static class Jpeg2000Tile
         ReadOnlySpan<ImageSize> grids,
         Precinct precinct,
         Jpeg2000TileComponentPlane plane,
-        bool requiresEph,
+        bool requiresEndOfPacketHeader,
         CancellationToken token)
     {
         Jpeg2000Packet[]? rentedBlocks = null;
@@ -581,7 +581,7 @@ internal static class Jpeg2000Tile
             Span<byte> trees = treeBytes <= StackTreeBytes
                 ? stackalloc byte[treeBytes]
                 : (rentedTrees = ArrayPool<byte>.Shared.Rent(treeBytes)).AsSpan(0, treeBytes);
-            var consumed = Jpeg2000Packet.Read(source, bands, grids, contributions, trees, requiresEph, token);
+            var consumed = Jpeg2000Packet.Read(source, bands, grids, contributions, trees, requiresEndOfPacketHeader, token);
             if (plane.Samples.IsEmpty)
             {
                 return consumed;

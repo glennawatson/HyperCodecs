@@ -27,7 +27,7 @@ internal static class QoiImage
     internal const int HeaderLength = ColorSpaceOffset + 1;
 
     /// <summary>The RGB channel count and length of a literal RGB payload.</summary>
-    internal const int RgbLength = 3;
+    internal const int RedGreenBlueLength = 3;
 
     /// <summary>The number of previous pixel slots.</summary>
     internal const int IndexLength = 64;
@@ -36,13 +36,13 @@ internal static class QoiImage
     internal const byte ShortPayload = IndexLength - 1;
 
     /// <summary>The leading byte of a literal RGB chunk.</summary>
-    internal const byte RgbTag = 0xFE;
+    internal const byte RedGreenBlueTag = 0xFE;
 
     /// <summary>The leading byte of a literal RGBA chunk.</summary>
-    internal const byte RgbaTag = 0xFF;
+    internal const byte RedGreenBlueAlphaTag = 0xFF;
 
     /// <summary>The first short tag for a small RGB difference.</summary>
-    internal const byte DiffStart = 0x40;
+    internal const byte DifferenceStart = 0x40;
 
     /// <summary>The first short tag for a green-based RGB difference.</summary>
     internal const byte LumaStart = 0x80;
@@ -68,7 +68,7 @@ internal static class QoiImage
     /// <exception cref="InvalidDataException">The header is invalid or its dimensions exceed the output span limit.</exception>
     internal static ImageSize GetSize(ReadOnlySpan<byte> source)
     {
-        if (source.Length < HeaderLength || source[ChannelsOffset] is not (RgbLength or ImageSize.PixelBytes) || source[ColorSpaceOffset] > 1)
+        if (source.Length < HeaderLength || source[ChannelsOffset] is not (RedGreenBlueLength or ImageSize.PixelBytes) || source[ColorSpaceOffset] > 1)
         {
             throw new InvalidDataException("Invalid QOI header.");
         }
@@ -81,7 +81,7 @@ internal static class QoiImage
         }
 
         var size = new ImageSize((int)width, (int)height);
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         return size;
     }
 
@@ -95,7 +95,7 @@ internal static class QoiImage
     internal static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         var size = GetSize(source);
-        var byteCount = size.RgbaByteCount;
+        var byteCount = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
 
         if (source.Length < HeaderLength + EndMarker.Length || !source[^EndMarker.Length..].SequenceEqual(EndMarker))
@@ -122,7 +122,7 @@ internal static class QoiImage
             cancellationToken.ThrowIfCancellationRequested();
             var tag = Take(ref source, 1)[0];
             var count = 1;
-            if (tag is >= RunStart and < RgbTag)
+            if (tag is >= RunStart and < RedGreenBlueTag)
             {
                 count += tag & ShortPayload;
             }
@@ -149,10 +149,10 @@ internal static class QoiImage
     /// <returns>The reconstructed pixel.</returns>
     private static uint ReadPixel(byte tag, uint pixel, scoped ReadOnlySpan<uint> index, ref ReadOnlySpan<byte> source) => tag switch
     {
-        RgbTag => QoiPixel.ReplaceRgb(pixel, Take(ref source, RgbLength)),
-        RgbaTag => BinaryPrimitives.ReadUInt32LittleEndian(Take(ref source, ImageSize.PixelBytes)),
-        < DiffStart => index[tag],
-        < LumaStart => QoiPixel.ApplyDiff(pixel, tag),
+        RedGreenBlueTag => QoiPixel.ReplaceRedGreenBlue(pixel, Take(ref source, RedGreenBlueLength)),
+        RedGreenBlueAlphaTag => BinaryPrimitives.ReadUInt32LittleEndian(Take(ref source, ImageSize.PixelBytes)),
+        < DifferenceStart => index[tag],
+        < LumaStart => QoiPixel.ApplyDifference(pixel, tag),
         _ => QoiPixel.ApplyLuma(pixel, tag & ShortPayload, Take(ref source, 1)[0])
     };
 
@@ -164,7 +164,7 @@ internal static class QoiImage
     /// <exception cref="InvalidDataException">The run goes past the declared dimensions.</exception>
     private static Span<uint> WritePixels(Span<uint> output, uint pixel, int count)
     {
-        var nativePixel = BitConverter.IsLittleEndian ? pixel : BinaryPrimitives.ReverseEndianness(pixel);
+        var nativePixel = NativeWords.Reorder(pixel);
         if (count == 1)
         {
             output[0] = nativePixel;

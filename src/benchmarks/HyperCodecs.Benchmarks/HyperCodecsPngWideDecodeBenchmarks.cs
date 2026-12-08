@@ -54,15 +54,15 @@ public class HyperCodecsPngWideDecodeBenchmarks
         var writer = new ArrayBufferWriter<byte>();
         PngEncoder.Encode16(samples, RasterSize, stride, Layout, Interlaced, writer, CancellationToken.None);
         _encoded = writer.WrittenMemory;
-        _destination = new ushort[RasterSize.RgbaSampleCount];
+        _destination = new ushort[RasterSize.RedGreenBlueAlphaSampleCount];
     }
 
     /// <summary>Decodes PNG into straight RGBA16 without allocating the destination.</summary>
     /// <returns>The last decoded sample.</returns>
     [Benchmark]
-    public ushort DecodeRgba16()
+    public ushort DecodeRedGreenBlueAlpha16()
     {
-        _ = PngDecoder.DecodeRgba16(_encoded, _destination, CancellationToken.None);
+        _ = PngDecoder.DecodeRedGreenBlueAlpha16(_encoded, _destination, CancellationToken.None);
         return _destination[^1];
     }
 

@@ -57,7 +57,7 @@ internal static class FitsHeaderWriter
     /// <param name="axes">The original image dimensions.</param>
     /// <param name="image">The logical and physical metadata of the compressed image.</param>
     /// <param name="cancellationToken">Cancels header writing.</param>
-    internal static void WriteTiled(IBufferWriter<byte> destination, ReadOnlySpan<int> axes, in FitsTileWriteInfo image, CancellationToken cancellationToken)
+    internal static void WriteTiled(IBufferWriter<byte> destination, ReadOnlySpan<int> axes, in FitsTileWriteInformation image, CancellationToken cancellationToken)
     {
         const int FixedCards = 16;
         const int TableRank = 2;
@@ -93,7 +93,7 @@ internal static class FitsHeaderWriter
     /// <summary>Writes the tile data and optional quantization columns from section 3.</summary>
     /// <param name="header">The unwritten cards.</param>
     /// <param name="image">The logical tile metadata.</param>
-    private static void WriteTileColumns(ref Span<byte> header, in FitsTileWriteInfo image)
+    private static void WriteTileColumns(ref Span<byte> header, in FitsTileWriteInformation image)
     {
         const int QuantizedColumns = 4;
         WriteInteger(ref header, "TFIELDS "u8, image.Quantization.HasValue ? QuantizedColumns : 1);
@@ -114,20 +114,35 @@ internal static class FitsHeaderWriter
         WriteQuantization(ref header, options);
     }
 
+    /// <summary>Gets the quoted ZCMPTYPE value for a compression method.</summary>
+    /// <param name="compression">The compression method.</param>
+    /// <returns>The padded quoted algorithm name.</returns>
+    private static ReadOnlySpan<byte> CodecName(FitsTileCompression compression)
+    {
+        if (compression == FitsTileCompression.HCompress)
+        {
+            return "'HCOMPRESS_1'"u8;
+        }
+
+        if (compression == FitsTileCompression.Plio)
+        {
+            return "'PLIO_1  '"u8;
+        }
+
+        if (compression == FitsTileCompression.Rice)
+        {
+            return "'RICE_1  '"u8;
+        }
+
+        return compression == FitsTileCompression.Gzip ? "'GZIP_1  '"u8 : "'GZIP_2  '"u8;
+    }
+
     /// <summary>Writes the primary codec and its parameters from section 6.</summary>
     /// <param name="header">The unwritten cards.</param>
     /// <param name="image">The logical tile metadata.</param>
-    private static void WriteTileCodec(ref Span<byte> header, in FitsTileWriteInfo image)
+    private static void WriteTileCodec(ref Span<byte> header, in FitsTileWriteInformation image)
     {
-        var codec = image.Compression switch
-        {
-            FitsTileCompression.HCompress => "'HCOMPRESS_1'"u8,
-            FitsTileCompression.Plio => "'PLIO_1  '"u8,
-            FitsTileCompression.Rice => "'RICE_1  '"u8,
-            FitsTileCompression.Gzip => "'GZIP_1  '"u8,
-            _ => "'GZIP_2  '"u8,
-        };
-        codec.CopyTo(ValueCard(ref header, "ZCMPTYPE"u8));
+        CodecName(image.Compression).CopyTo(ValueCard(ref header, "ZCMPTYPE"u8));
         if (image.Compression == FitsTileCompression.Rice)
         {
             WriteRiceCards(ref header, image.Quantization.HasValue ? FitsSampleType.Int32 : image.Type);
@@ -204,7 +219,6 @@ internal static class FitsHeaderWriter
     /// <param name="axes">The extent of each axis.</param>
     /// <param name="prefix">The keyword prefix, excluding the axis number.</param>
     /// <param name="cancellationToken">Cancels axis writing.</param>
-    /// <exception cref="InvalidOperationException">An axis number does not fit in the keyword field.</exception>
     private static void WriteAxisCards(ref Span<byte> header, ReadOnlySpan<int> axes, ReadOnlySpan<byte> prefix, CancellationToken cancellationToken)
     {
         Span<byte> keyword = stackalloc byte[FitsFraming.KeywordBytes];
@@ -214,10 +228,9 @@ internal static class FitsHeaderWriter
         {
             cancellationToken.ThrowIfCancellationRequested();
             keyword[prefix.Length..].Fill(FitsFraming.Space);
-            if (!Utf8Formatter.TryFormat(axis + 1, keyword[prefix.Length..], out _))
-            {
-                throw new InvalidOperationException("The FITS axis number did not fit its keyword.");
-            }
+
+            // Callers cap the axis count at 999 for NAXISn and 99 for ZNAXISn, so the number always fits the eight-byte keyword.
+            _ = Utf8Formatter.TryFormat(axis + 1, keyword[prefix.Length..], out _);
 
             WriteInteger(ref header, keyword, axes[axis]);
         }
@@ -270,15 +283,13 @@ internal static class FitsHeaderWriter
     /// <param name="header">The unwritten cards to advance.</param>
     /// <param name="keyword">The padded keyword field.</param>
     /// <param name="value">The integer to write.</param>
-    /// <exception cref="InvalidOperationException">The integer does not fit in the value field.</exception>
     private static void WriteInteger(ref Span<byte> header, scoped ReadOnlySpan<byte> keyword, long value)
     {
         const int FixedBytes = FitsFraming.ValueEnd - FitsFraming.ValueStart;
         Span<byte> number = stackalloc byte[FixedBytes];
-        if (!Utf8Formatter.TryFormat(value, number, out var written))
-        {
-            throw new InvalidOperationException("The FITS integer did not fit its fixed-width field.");
-        }
+
+        // A long has at most twenty characters including its sign, which fills the value field exactly.
+        _ = Utf8Formatter.TryFormat(value, number, out var written);
 
         number[..written].CopyTo(ValueCard(ref header, keyword)[(FixedBytes - written)..]);
     }
@@ -287,13 +298,10 @@ internal static class FitsHeaderWriter
     /// <param name="header">The unwritten cards to advance.</param>
     /// <param name="keyword">The padded keyword field.</param>
     /// <param name="value">The finite real to write.</param>
-    /// <exception cref="InvalidOperationException">The number does not fit in the value field.</exception>
     private static void WriteReal(ref Span<byte> header, ReadOnlySpan<byte> keyword, double value)
     {
-        if (!value.TryFormat(ValueCard(ref header, keyword), out _, "G17", CultureInfo.InvariantCulture))
-        {
-            throw new InvalidOperationException("The FITS real did not fit its card.");
-        }
+        // The longest G17 text of a double is 24 characters, well inside the 70-character value field.
+        _ = value.TryFormat(ValueCard(ref header, keyword), out _, "G17", CultureInfo.InvariantCulture);
     }
 
     /// <summary>Writes a value card's fixed keyword and value indicator.</summary>

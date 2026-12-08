@@ -95,7 +95,7 @@ internal static class DjvuContainer
         }
 
         var form = DjvuChunk.Read(source, SignatureLength);
-        if (form.Id != Form || form.GetNextOffset(source) != source.Length)
+        if (form.Identifier != Form || form.GetNextOffset(source) != source.Length)
         {
             throw new InvalidDataException("The DjVu document must contain exactly one outer form.");
         }
@@ -143,7 +143,7 @@ internal static class DjvuContainer
     /// <exception cref="NotSupportedException">The directory is not version 1 or is not bundled.</exception>
     private static ReadOnlySpan<byte> ReadDirectoryOffsets(ReadOnlySpan<byte> source, DjvuChunk directory)
     {
-        if (directory.Id != Directory || directory.Length < DirectoryHeaderLength)
+        if (directory.Identifier != Directory || directory.Length < DirectoryHeaderLength)
         {
             throw new InvalidDataException("The DjVu document directory is missing or truncated.");
         }
@@ -177,7 +177,7 @@ internal static class DjvuContainer
         }
 
         var chunk = DjvuChunk.Read(source, (int)offset);
-        return chunk.Id == Form ? chunk : throw new InvalidDataException("The DjVu component is not a form.");
+        return chunk.Identifier == Form ? chunk : throw new InvalidDataException("The DjVu component is not a form.");
     }
 
     /// <summary>A matching page and the number of pages visited.</summary>

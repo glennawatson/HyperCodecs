@@ -42,11 +42,11 @@ internal static class WmfImage
     /// <exception cref="ArgumentOutOfRangeException">The output buffer cannot hold the viewport.</exception>
     /// <exception cref="InvalidDataException">The dimensions or record stream are malformed.</exception>
     /// <exception cref="NotSupportedException">The metafile needs an unsupported operation or exceeds the playback work budget.</exception>
-    internal static void RenderRgba32(ReadOnlySpan<byte> data, int width, int height, Span<byte> destination, CancellationToken cancellationToken)
+    internal static void RenderRedGreenBlueAlpha32(ReadOnlySpan<byte> data, int width, int height, Span<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var size = new ImageSize(width, height);
-        var bytes = size.RgbaByteCount;
+        var bytes = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, bytes, nameof(destination));
 
         var header = WmfHeader.Read(data);

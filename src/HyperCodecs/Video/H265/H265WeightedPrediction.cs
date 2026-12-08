@@ -23,10 +23,10 @@ internal static class H265WeightedPrediction
     private const int EightBits = 8;
 
     /// <summary>The smallest shift that brings an intermediate sample of one list to the sample precision.</summary>
-    private const int MinSingleShift = 2;
+    private const int MinimumSingleShift = 2;
 
     /// <summary>The smallest shift that brings the sum of two intermediate samples to the sample precision.</summary>
-    private const int MinAverageShift = 3;
+    private const int MinimumAverageShift = 3;
 
     /// <summary>The colour components that share the chroma weight arrays: the weights of the two chroma components of a reference sit side by side.</summary>
     private const int ChromaComponents = 2;
@@ -36,12 +36,12 @@ internal static class H265WeightedPrediction
     /// <param name="component">The colour component.</param>
     /// <param name="area">The block in its colour plane.</param>
     /// <param name="motion">The block's motion.</param>
-    internal static void Write(H265SliceContext context, int component, BlockRect area, H265PuMotion motion)
+    internal static void Write(H265SliceContext context, int component, BlockRect area, H265PredictionUnitMotion motion)
     {
         var picture = context.Picture;
         var stride = picture.StrideOf(component);
         var target = new H265PredictionTarget(picture.PlaneOf(component), stride, (area.Y * stride) + area.X);
-        var weighted = context.Header.SliceType == H265SliceType.P ? context.Pps.Flags.WeightedPred : context.Pps.Flags.WeightedBipred;
+        var weighted = context.Header.SliceType == H265SliceType.P ? context.PictureParameterSet.Flags.WeightedPrediction : context.PictureParameterSet.Flags.WeightedBidirectionalPrediction;
         if (weighted && context.Header.Weights is { } weights)
         {
             WriteExplicit(context, weights, component, motion, area, target);
@@ -57,11 +57,11 @@ internal static class H265WeightedPrediction
     /// <param name="motion">The block's motion.</param>
     /// <param name="area">The block.</param>
     /// <param name="target">Where to write.</param>
-    private static void WriteDefault(H265SliceContext context, int component, H265PuMotion motion, BlockRect area, H265PredictionTarget target)
+    private static void WriteDefault(H265SliceContext context, int component, H265PredictionUnitMotion motion, BlockRect area, H265PredictionTarget target)
     {
         var buffers = context.Prediction;
         var size = area.Width * area.Height;
-        var bitDepth = component == 0 ? context.Sps.BitDepthLuma : context.Sps.BitDepthChroma;
+        var bitDepth = component == 0 ? context.SequenceParameterSet.BitDepthLuma : context.SequenceParameterSet.BitDepthChroma;
         if (motion.UsesList0 && motion.UsesList1)
         {
             WriteAverage(buffers.List0.AsSpan(0, size), buffers.List1.AsSpan(0, size), area, target, bitDepth);
@@ -78,7 +78,7 @@ internal static class H265WeightedPrediction
     /// <param name="bitDepth">The bit depth.</param>
     private static void WriteSingle(ReadOnlySpan<short> source, BlockRect area, H265PredictionTarget target, int bitDepth)
     {
-        var (shift, offset, maximum) = H265OutputRounding.Create(Math.Max(MinSingleShift, IntermediateBits - bitDepth), bitDepth);
+        var (shift, offset, maximum) = H265OutputRounding.Create(Math.Max(MinimumSingleShift, IntermediateBits - bitDepth), bitDepth);
         for (var y = 0; y < area.Height; y++)
         {
             var row = target.Offset + (y * target.Stride);
@@ -116,7 +116,7 @@ internal static class H265WeightedPrediction
     /// <param name="bitDepth">The bit depth.</param>
     private static void WriteAverage(ReadOnlySpan<short> first, ReadOnlySpan<short> second, BlockRect area, H265PredictionTarget target, int bitDepth)
     {
-        var (shift, offset, maximum) = H265OutputRounding.Create(Math.Max(MinAverageShift, IntermediateBits + 1 - bitDepth), bitDepth);
+        var (shift, offset, maximum) = H265OutputRounding.Create(Math.Max(MinimumAverageShift, IntermediateBits + 1 - bitDepth), bitDepth);
         for (var y = 0; y < area.Height; y++)
         {
             var row = target.Offset + (y * target.Stride);
@@ -128,10 +128,10 @@ internal static class H265WeightedPrediction
                 for (; x + Wide <= area.Width; x += Wide)
                 {
                     var index = (y * area.Width) + x;
-                    var a = Vector128.Create(first.Slice(index, Wide));
-                    var b = Vector128.Create(second.Slice(index, Wide));
-                    var low = Vector128.ShiftRightArithmetic(Vector128.WidenLower(a) + Vector128.WidenLower(b) + add, shift);
-                    var high = Vector128.ShiftRightArithmetic(Vector128.WidenUpper(a) + Vector128.WidenUpper(b) + add, shift);
+                    var firstVector = Vector128.Create(first.Slice(index, Wide));
+                    var secondVector = Vector128.Create(second.Slice(index, Wide));
+                    var low = Vector128.ShiftRightArithmetic(Vector128.WidenLower(firstVector) + Vector128.WidenLower(secondVector) + add, shift);
+                    var high = Vector128.ShiftRightArithmetic(Vector128.WidenUpper(firstVector) + Vector128.WidenUpper(secondVector) + add, shift);
                     StoreClampedWide(low, high, limit, target.Plane, row + x);
                 }
 
@@ -191,15 +191,15 @@ internal static class H265WeightedPrediction
     /// <param name="motion">The block's motion.</param>
     /// <param name="area">The block.</param>
     /// <param name="target">Where to write.</param>
-    private static void WriteExplicit(H265SliceContext context, H265PredWeights weights, int component, H265PuMotion motion, BlockRect area, H265PredictionTarget target)
+    private static void WriteExplicit(H265SliceContext context, H265PredictionWeights weights, int component, H265PredictionUnitMotion motion, BlockRect area, H265PredictionTarget target)
     {
-        var bitDepth = component == 0 ? context.Sps.BitDepthLuma : context.Sps.BitDepthChroma;
-        var shift1 = Math.Max(MinSingleShift, IntermediateBits - bitDepth);
-        var offsetShift = context.Sps.Range.HighPrecisionOffsets ? 0 : bitDepth - EightBits;
-        var first = motion.UsesList0 ? Pick(weights.List0, component, motion.RefIdx0, offsetShift) : default;
-        var second = motion.UsesList1 && weights.List1 is { } list1 ? Pick(list1, component, motion.RefIdx1, offsetShift) : default;
-        var log2Wd = (component == 0 ? weights.LumaLog2Denom : weights.ChromaLog2Denom) + shift1;
-        var mode = new H265ExplicitWeighting(motion.UsesList0, motion.UsesList1, first, second, log2Wd);
+        var bitDepth = component == 0 ? context.SequenceParameterSet.BitDepthLuma : context.SequenceParameterSet.BitDepthChroma;
+        var shift1 = Math.Max(MinimumSingleShift, IntermediateBits - bitDepth);
+        var offsetShift = context.SequenceParameterSet.Range.HighPrecisionOffsets ? 0 : bitDepth - EightBits;
+        var first = motion.UsesList0 ? Pick(weights.List0, component, motion.ReferenceIndex0, offsetShift) : default;
+        var second = motion.UsesList1 && weights.List1 is { } list1 ? Pick(list1, component, motion.ReferenceIndex1, offsetShift) : default;
+        var log2WeightDenominator = (component == 0 ? weights.LumaLog2Denominator : weights.ChromaLog2Denominator) + shift1;
+        var mode = new H265ExplicitWeighting(motion.UsesList0, motion.UsesList1, first, second, log2WeightDenominator);
         var buffers = context.Prediction;
         var maximum = (1 << bitDepth) - 1;
         for (var y = 0; y < area.Height; y++)

@@ -81,12 +81,12 @@ internal readonly ref struct TiffSampleReader(ReadOnlySpan<byte> data, TiffSampl
         }
 
         const int Half = 2;
-        var max = layout.Bits == TiffSampleLayout.LongBits ? uint.MaxValue : (1U << layout.Bits) - 1;
+        var maximum = layout.Bits == TiffSampleLayout.LongBits ? uint.MaxValue : (1U << layout.Bits) - 1;
         if (layout.Format == TiffSampleLayout.SignedInteger)
         {
             value ^= 1U << (layout.Bits - 1);
         }
 
-        return (byte)(((value * (ulong)byte.MaxValue) + (max / Half)) / max);
+        return (byte)(((value * (ulong)byte.MaxValue) + (maximum / Half)) / maximum);
     }
 }

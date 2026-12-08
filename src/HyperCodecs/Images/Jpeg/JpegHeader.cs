@@ -55,7 +55,7 @@ internal readonly record struct JpegHeader(
     private const int TableSelectorOffset = ComponentBytes - 1;
 
     /// <summary>The maximum component sampling factor.</summary>
-    private const int MaxSampling = 4;
+    private const int MaximumSampling = 4;
 
     /// <summary>The offset of the colour transform in Adobe APP14.</summary>
     private const int AdobeTransformOffset = 11;
@@ -88,7 +88,7 @@ internal readonly record struct JpegHeader(
             throw new InvalidDataException("JPEG is missing its start-of-image marker.");
         }
 
-        var mayHaveDnl = JpegLineCount.MayHaveMarker(source);
+        var mayHaveDefineNumberOfLines = JpegLineCount.MayHaveMarker(source);
         source = source[sizeof(ushort)..];
         while (!source.IsEmpty)
         {
@@ -96,7 +96,7 @@ internal readonly record struct JpegHeader(
             var marker = ReadMarker(ref source);
             if (marker == JpegMarker.StartOfScan)
             {
-                var lines = ResolveLines(frame, source, sourceLength, mayHaveDnl, cancellationToken);
+                var lines = ResolveLines(frame, source, sourceLength, mayHaveDefineNumberOfLines, cancellationToken);
                 return ParseFrame(frame, process, componentsOffset, adobe, jfif, lines);
             }
 
@@ -108,7 +108,7 @@ internal readonly record struct JpegHeader(
                 process = marker;
                 componentsOffset = sourceLength - source.Length - frame.Length + FramePrefix;
                 var height = BinaryPrimitives.ReadUInt16BigEndian(frame[HeightOffset..]);
-                if (sizeOnly && height != 0 && !mayHaveDnl)
+                if (sizeOnly && height != 0 && !mayHaveDefineNumberOfLines)
                 {
                     return ParseFrame(frame, process, componentsOffset, adobe, jfif, new(height, 0));
                 }
@@ -220,12 +220,12 @@ internal readonly record struct JpegHeader(
         return true;
     }
 
-    /// <summary>Reads the first component's quantisation selector from a DCT frame header (T.81 B.2.2).</summary>
+    /// <summary>Reads the first component's quantisation selector from a discrete cosine transform frame header (T.81 B.2.2).</summary>
     /// <param name="frame">The frame payload.</param>
     /// <param name="process">The frame's coding process.</param>
     /// <param name="selector">The first component's table identifier.</param>
     /// <param name="allowWide">Whether the frame precision permits 16-bit table entries.</param>
-    /// <returns>Whether the primary selector was read from a supported DCT frame.</returns>
+    /// <returns>Whether the primary selector was read from a supported discrete cosine transform frame.</returns>
     internal static bool TryReadPrimaryTable(ReadOnlySpan<byte> frame, JpegMarker process, out int selector, out bool allowWide)
     {
         selector = -1;
@@ -271,7 +271,7 @@ internal readonly record struct JpegHeader(
     /// <param name="frame">The frame header payload.</param>
     /// <param name="source">The bytes starting at the first scan's segment length.</param>
     /// <param name="length">The complete JPEG length.</param>
-    /// <param name="mayHaveDnl">Whether marker bytes for DNL occur in the image.</param>
+    /// <param name="mayHaveDefineNumberOfLines">Whether marker bytes for DNL occur in the image.</param>
     /// <param name="cancellationToken">Cancels marker parsing.</param>
     /// <returns>The effective image height and location of any DNL marker.</returns>
     /// <exception cref="InvalidDataException">The first scan precedes the frame header.</exception>
@@ -279,7 +279,7 @@ internal readonly record struct JpegHeader(
         ReadOnlySpan<byte> frame,
         ReadOnlySpan<byte> source,
         int length,
-        bool mayHaveDnl,
+        bool mayHaveDefineNumberOfLines,
         CancellationToken cancellationToken)
     {
         if (frame.IsEmpty)
@@ -288,7 +288,7 @@ internal readonly record struct JpegHeader(
         }
 
         var height = BinaryPrimitives.ReadUInt16BigEndian(frame[HeightOffset..]);
-        return mayHaveDnl || height == 0
+        return mayHaveDefineNumberOfLines || height == 0
             ? JpegLineCount.Read(source, length, height, cancellationToken)
             : new(height, 0);
     }
@@ -380,16 +380,16 @@ internal readonly record struct JpegHeader(
     {
         const int ThreeComponents = 3;
         const int ThirdComponent = ComponentBytes + ComponentBytes;
-        const int AdobeYcck = 2;
+        const int AdobeLumaChromaBlack = 2;
         return components switch
         {
             1 => JpegColor.Gray,
-            ThreeComponents when adobe == 0 => JpegColor.Rgb,
-            ThreeComponents when descriptors[0] == 'R' && descriptors[ComponentBytes] == 'G' && descriptors[ThirdComponent] == 'B' => JpegColor.Rgb,
-            ThreeComponents => JpegColor.YCbCr,
-            _ when adobe == AdobeYcck => JpegColor.Ycck,
-            _ when adobe == 0 => JpegColor.AdobeCmyk,
-            _ => JpegColor.Cmyk,
+            ThreeComponents when adobe == 0 => JpegColor.RedGreenBlue,
+            ThreeComponents when descriptors[0] == 'R' && descriptors[ComponentBytes] == 'G' && descriptors[ThirdComponent] == 'B' => JpegColor.RedGreenBlue,
+            ThreeComponents => JpegColor.LumaChroma,
+            _ when adobe == AdobeLumaChromaBlack => JpegColor.LumaChromaBlack,
+            _ when adobe == 0 => JpegColor.AdobeCyanMagentaYellowBlack,
+            _ => JpegColor.CyanMagentaYellowBlack,
         };
     }
 
@@ -402,7 +402,7 @@ internal readonly record struct JpegHeader(
         {
             var horizontal = components[index] >> NibbleBits;
             var vertical = components[index] & NibbleMask;
-            if (horizontal is < 1 or > MaxSampling || vertical is < 1 or > MaxSampling)
+            if (horizontal is < 1 or > MaximumSampling || vertical is < 1 or > MaximumSampling)
             {
                 throw new InvalidDataException("Invalid JPEG sampling factor.");
             }

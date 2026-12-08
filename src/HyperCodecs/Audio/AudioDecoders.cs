@@ -5,6 +5,7 @@
 using HyperCodecs.Aac;
 using HyperCodecs.Audio;
 using HyperCodecs.Flac;
+using HyperCodecs.Mp2;
 using HyperCodecs.Mp3;
 using HyperCodecs.Opus;
 using HyperCodecs.Vorbis;
@@ -31,6 +32,7 @@ public static class AudioDecoders
             {
                 MediaCodec.Pcm or MediaCodec.PcmFloat or MediaCodec.ALaw or MediaCodec.MuLaw => new PcmDecoder(track),
                 MediaCodec.Flac => FlacDecoder.Create(track),
+                MediaCodec.Mp2 => Mp2Decoder.Create(track),
                 MediaCodec.Mp3 => Mp3Decoder.Create(track),
                 MediaCodec.Vorbis => VorbisDecoder.Create(track),
                 MediaCodec.Opus => OpusDecoder.Create(track),

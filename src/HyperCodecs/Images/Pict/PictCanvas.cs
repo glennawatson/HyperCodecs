@@ -14,7 +14,7 @@ internal ref struct PictCanvas
     /// <param name="pixels">The caller's packed RGBA output buffer.</param>
     /// <param name="frame">The bounds described by the picture header.</param>
     /// <param name="cancellationToken">Cancels picture playback.</param>
-    internal PictCanvas(Span<byte> pixels, PictRect frame, CancellationToken cancellationToken)
+    internal PictCanvas(Span<byte> pixels, PictRectangle frame, CancellationToken cancellationToken)
     {
         _pixels = pixels;
         Frame = frame;
@@ -27,22 +27,22 @@ internal ref struct PictCanvas
     internal readonly CancellationToken CancellationToken { get; }
 
     /// <summary>Gets the frame in QuickDraw coordinates.</summary>
-    internal readonly PictRect Frame { get; }
+    internal readonly PictRectangle Frame { get; }
 
     /// <summary>Gets or sets the current clip, bounded by the frame.</summary>
-    internal PictRect Clip { get; set; }
+    internal PictRectangle Clip { get; set; }
 
-    /// <summary>Gets or sets the rectangle reused by the same-rectangle opcodes.</summary>
-    internal PictRect LastRectangle { get; set; }
+    /// <summary>Gets or sets the rectangle reused by the same-rectangle operation codes.</summary>
+    internal PictRectangle LastRectangle { get; set; }
 
-    /// <summary>Gets or sets the rectangle reused by the same-rounded-rectangle opcodes.</summary>
-    internal PictRect LastRoundedRectangle { get; set; }
+    /// <summary>Gets or sets the rectangle reused by the same-rounded-rectangle operation codes.</summary>
+    internal PictRectangle LastRoundedRectangle { get; set; }
 
-    /// <summary>Gets or sets the rectangle reused by the same-oval opcodes.</summary>
-    internal PictRect LastOval { get; set; }
+    /// <summary>Gets or sets the rectangle reused by the same-oval operation codes.</summary>
+    internal PictRectangle LastOval { get; set; }
 
-    /// <summary>Gets or sets the region reused by the same-region opcodes.</summary>
-    internal PictRect LastRegion { get; set; }
+    /// <summary>Gets or sets the region reused by the same-region operation codes.</summary>
+    internal PictRectangle LastRegion { get; set; }
 
     /// <summary>Gets or sets the pen height and width.</summary>
     internal PictPoint PenSize { get; set; } = new(1, 1);

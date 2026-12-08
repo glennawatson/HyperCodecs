@@ -25,27 +25,27 @@ public sealed class JpegLosslessEncoderTests
     private const int PatternStep = 73;
 
     /// <summary>A raster covering the SIMD rows, odd tails and the row-boundary predictor.</summary>
-    private static readonly ImageSize OddRgb = new(15, 3);
+    private static readonly ImageSize OddRedGreenBlue = new(15, 3);
 
     /// <summary>Checks that a packed RGBA input roundtrips without changing its three colour channels.</summary>
     /// <param name="cancellationToken">Cancels encoding and decoding.</param>
     /// <returns>A task representing the comparison.</returns>
     [Test]
-    public async Task Encode_RgbOddRows_PreservesEveryColourChannel(CancellationToken cancellationToken)
+    public async Task Encode_RedGreenBlueOddRows_PreservesEveryColourChannel(CancellationToken cancellationToken)
     {
-        var pixels = new byte[OddRgb.RgbaByteCount];
+        var pixels = new byte[OddRedGreenBlue.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < pixels.Length; index++)
         {
             pixels[index] = unchecked((byte)(index * PatternStep));
         }
 
         var destination = new ArrayBufferWriter<byte>();
-        JpegLosslessEncoder.Encode(pixels, OddRgb, destination, cancellationToken);
+        JpegLosslessEncoder.Encode(pixels, OddRedGreenBlue, destination, cancellationToken);
         var header = JpegHeader.Read(destination.WrittenSpan, sizeOnly: false, cancellationToken);
         var output = new byte[pixels.Length];
         await Assert.That(header.Process).IsEqualTo(JpegMarker.StartOfFrame3);
-        await Assert.That(header.Color).IsEqualTo(JpegColor.Rgb);
-        await Assert.That(ImageDecoders.Decode(destination.WrittenMemory, output, cancellationToken)).IsEqualTo(OddRgb);
+        await Assert.That(header.Color).IsEqualTo(JpegColor.RedGreenBlue);
+        await Assert.That(ImageDecoders.Decode(destination.WrittenMemory, output, cancellationToken)).IsEqualTo(OddRedGreenBlue);
         for (var index = ImageSize.PixelBytes - 1; index < pixels.Length; index += ImageSize.PixelBytes)
         {
             pixels[index] = byte.MaxValue;

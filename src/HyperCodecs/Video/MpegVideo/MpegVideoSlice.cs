@@ -10,18 +10,6 @@ namespace HyperCodecs.Video.MpegVideo;
 /// <summary>Reconstructs one slice and checks the order of its coded and skipped macroblocks.</summary>
 internal static class MpegVideoSlice
 {
-    /// <summary>The longest macroblock address code.</summary>
-    private const int AddressBits = 11;
-
-    /// <summary>The stuffing code permitted in MPEG-1 macroblock addresses.</summary>
-    private const uint Stuffing = 0xF;
-
-    /// <summary>The macroblock address extension code (H.262 Table B-1).</summary>
-    private const uint Escape = 8;
-
-    /// <summary>The number of addresses added by each escape.</summary>
-    private const int EscapeIncrement = 33;
-
     /// <summary>The number of DC predictors in an MPEG video slice.</summary>
     private const int Components = 3;
 
@@ -43,8 +31,8 @@ internal static class MpegVideoSlice
         ref int covered,
         CancellationToken cancellationToken)
     {
-        var bits = new MsbBitReader(source);
-        var row = ReadRow(ref bits, marker, plan.Sequence);
+        var bits = new MostSignificantBitReader(source);
+        var row = MpegVideoSliceAddresses.ReadRow(ref bits, marker, plan.Sequence);
         var scale = ReadHeader(ref bits, plan, cancellationToken);
         ValidateRow(row, plan, covered);
         var columns = plan.Sequence.Columns;
@@ -58,8 +46,8 @@ internal static class MpegVideoSlice
         do
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var next = ReadAddress(ref bits, plan.Sequence.Mpeg2, address, limit, cancellationToken);
-            if (next < covered || (next != covered && (address < rowStart || !predicted)))
+            var next = MpegVideoSliceAddresses.ReadAddress(ref bits, plan.Sequence.Mpeg2, address, limit, cancellationToken);
+            if (MpegVideoSliceAddresses.IsOutOfOrder(next, covered, address, rowStart, predicted))
             {
                 throw new InvalidDataException("An MPEG slice omits or overlaps a macroblock.");
             }
@@ -74,9 +62,42 @@ internal static class MpegVideoSlice
             address = next;
             covered = next + 1;
         }
-        while (bits.Peek(AddressBits) != 0);
+        while (bits.Peek(MpegVideoSliceAddresses.AddressBits) != 0);
 
         ReadPadding(ref bits, cancellationToken);
+    }
+
+    /// <summary>Predicts the uncoded macroblocks indicated by a macroblock address gap.</summary>
+    /// <param name="frame">The destination of the skipped macroblocks.</param>
+    /// <param name="plan">The picture type and available references.</param>
+    /// <param name="motion">The preceding prediction in the same slice.</param>
+    /// <param name="first">The first skipped macroblock address.</param>
+    /// <param name="end">The first coded macroblock after the gap.</param>
+    /// <param name="cancellationToken">Cancels between skipped macroblocks.</param>
+    /// <exception cref="InvalidDataException">A skipped B macroblock lacks an earlier prediction.</exception>
+    internal static void WriteSkipped(
+        VideoFrame frame,
+        in MpegVideoSlicePlan plan,
+        scoped ref MpegVideoMotionState motion,
+        int first,
+        int end,
+        CancellationToken cancellationToken)
+    {
+        if (plan.Header.Type == MpegVideoPictureType.Predictive)
+        {
+            motion.UseZeroForward(plan.Picture);
+        }
+        else if (motion.Directions == MpegVideoMacroblockMode.None)
+        {
+            throw new InvalidDataException("A skipped MPEG B macroblock has no preceding motion vector.");
+        }
+
+        motion.UseSkippedLattice(plan.Picture);
+        for (var address = first; address < end; address++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            MpegVideoPrediction.Write(frame, address, plan, ref motion);
+        }
     }
 
     /// <summary>Reads a coded macroblock's prediction, transform layout and residuals.</summary>
@@ -88,7 +109,7 @@ internal static class MpegVideoSlice
     /// <param name="address">The checked macroblock address within the picture.</param>
     /// <returns>The active scale after reading the macroblock.</returns>
     private static int ReadMacroblock(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         VideoFrame frame,
         in MpegVideoSlicePlan plan,
         scoped MpegVideoSliceQuantization quantization,
@@ -97,7 +118,7 @@ internal static class MpegVideoSlice
     {
         var mode = MpegVideoMacroblockModes.Read(ref bits, plan.Header.Type);
         var lattice = MpegVideoMacroblockModes.ReadMotionMode(ref bits, mode, plan.Picture);
-        var fieldDct = ReadDctType(ref bits, mode, plan.Picture);
+        var fieldDiscreteCosineTransform = ReadDiscreteCosineTransformType(ref bits, mode, plan.Picture);
         var scale = (mode & MpegVideoMacroblockMode.Quantizer) != 0
             ? MpegVideoQuantization.ReadScale(ref bits, plan.Sequence.Mpeg2, plan.Picture.NonlinearScale)
             : quantization.Scale;
@@ -124,43 +145,10 @@ internal static class MpegVideoSlice
         var pattern = MpegVideoMacroblockModes.ReadPattern(ref bits, mode, plan.Sequence);
         if (pattern != 0)
         {
-            MpegVideoMacroblockBlocks.Read(ref bits, frame, plan, new(address, scale, pattern, intra, fieldDct), quantization.Weights, quantization.Predictors);
+            MpegVideoMacroblockBlocks.Read(ref bits, frame, plan, new(address, scale, pattern, intra, fieldDiscreteCosineTransform), quantization.Weights, quantization.Predictors);
         }
 
         return scale;
-    }
-
-    /// <summary>Predicts the uncoded macroblocks indicated by a macroblock address gap.</summary>
-    /// <param name="frame">The destination of the skipped macroblocks.</param>
-    /// <param name="plan">The picture type and available references.</param>
-    /// <param name="motion">The preceding prediction in the same slice.</param>
-    /// <param name="first">The first skipped macroblock address.</param>
-    /// <param name="end">The first coded macroblock after the gap.</param>
-    /// <param name="cancellationToken">Cancels between skipped macroblocks.</param>
-    /// <exception cref="InvalidDataException">A skipped B macroblock lacks an earlier prediction.</exception>
-    private static void WriteSkipped(
-        VideoFrame frame,
-        in MpegVideoSlicePlan plan,
-        scoped ref MpegVideoMotionState motion,
-        int first,
-        int end,
-        CancellationToken cancellationToken)
-    {
-        if (plan.Header.Type == MpegVideoPictureType.Predictive)
-        {
-            motion.UseZeroForward(plan.Picture);
-        }
-        else if (motion.Directions == MpegVideoMacroblockMode.None)
-        {
-            throw new InvalidDataException("A skipped MPEG B macroblock has no preceding motion vector.");
-        }
-
-        motion.UseSkippedLattice(plan.Picture);
-        for (var address = first; address < end; address++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            MpegVideoPrediction.Write(frame, address, plan, ref motion);
-        }
     }
 
     /// <summary>Resets each component's intra prediction after an inter macroblock or at slice start.</summary>
@@ -188,40 +176,15 @@ internal static class MpegVideoSlice
     /// <param name="mode">The coded macroblock features.</param>
     /// <param name="picture">The picture structure and frame prediction flag.</param>
     /// <returns>Whether the transform blocks are grouped by field.</returns>
-    private static bool ReadDctType(scoped ref MsbBitReader bits, MpegVideoMacroblockMode mode, in MpegVideoPictureCoding picture) =>
+    private static bool ReadDiscreteCosineTransformType(scoped ref MostSignificantBitReader bits, MpegVideoMacroblockMode mode, in MpegVideoPictureCoding picture) =>
         !picture.IsField && !picture.FramePrediction && (mode & (MpegVideoMacroblockMode.Intra | MpegVideoMacroblockMode.Pattern)) != 0 && bits.ReadBit();
-
-    /// <summary>Reads the full slice row, including the extra bits of a tall MPEG-2 sequence.</summary>
-    /// <param name="bits">The start of the slice data.</param>
-    /// <param name="marker">The position in the start code.</param>
-    /// <param name="sequence">The active sequence geometry.</param>
-    /// <returns>The zero-based row.</returns>
-    /// <exception cref="InvalidDataException">The extended slice position exceeds seven bits.</exception>
-    private static int ReadRow(scoped ref MsbBitReader bits, byte marker, MpegVideoSequence sequence)
-    {
-        const int ExtendedHeight = 2800;
-        const int PositionBits = 7;
-        const int ExtensionBits = 3;
-        var row = marker - 1;
-        if (sequence.Mpeg2 && sequence.Height > ExtendedHeight)
-        {
-            if (row >= (1 << PositionBits))
-            {
-                throw new InvalidDataException("The slice start code exceeds the extended MPEG-2 slice row range.");
-            }
-
-            row += (int)bits.Read(ExtensionBits) << PositionBits;
-        }
-
-        return row;
-    }
 
     /// <summary>Reads the scale and skips the optional slice information.</summary>
     /// <param name="bits">The header at quantiser_scale_code.</param>
     /// <param name="plan">The active scale mapping.</param>
     /// <param name="cancellationToken">Cancels while reading the optional slice information.</param>
     /// <returns>The initial quantizer scale.</returns>
-    private static int ReadHeader(scoped ref MsbBitReader bits, in MpegVideoSlicePlan plan, CancellationToken cancellationToken)
+    private static int ReadHeader(scoped ref MostSignificantBitReader bits, in MpegVideoSlicePlan plan, CancellationToken cancellationToken)
     {
         const int SliceExtensionBits = 9;
         var scale = MpegVideoQuantization.ReadScale(ref bits, plan.Sequence.Mpeg2, plan.Picture.NonlinearScale);
@@ -235,46 +198,11 @@ internal static class MpegVideoSlice
         return scale;
     }
 
-    /// <summary>Reads an address increment including escapes and permitted MPEG-1 stuffing.</summary>
-    /// <param name="bits">The slice position at the address.</param>
-    /// <param name="mpeg2">Whether MPEG-2 prohibits address stuffing.</param>
-    /// <param name="address">The previous macroblock address.</param>
-    /// <param name="limit">The first address outside the current slice's range.</param>
-    /// <param name="cancellationToken">Cancels while skipping address stuffing.</param>
-    /// <returns>The next coded macroblock address.</returns>
-    /// <exception cref="InvalidDataException">The address is truncated or exceeds the coded range.</exception>
-    private static int ReadAddress(scoped ref MsbBitReader bits, bool mpeg2, int address, int limit, CancellationToken cancellationToken)
-    {
-        for (var code = bits.Peek(AddressBits); code == Escape || (!mpeg2 && code == Stuffing); code = bits.Peek(AddressBits))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            bits.Skip(AddressBits);
-            if (code != Escape)
-            {
-                continue;
-            }
-
-            address += EscapeIncrement;
-            if (address >= limit)
-            {
-                throw new InvalidDataException("An MPEG macroblock address exceeds the slice range.");
-            }
-        }
-
-        address += 1 + MpegVideoVlc.Read(ref bits, MpegVideoVlcTables.Increment);
-        if (address >= limit)
-        {
-            throw new InvalidDataException("An MPEG macroblock address exceeds the slice range.");
-        }
-
-        return address;
-    }
-
     /// <summary>Checks the zero bits before the next start code.</summary>
     /// <param name="bits">The slice at its end padding.</param>
     /// <param name="cancellationToken">Cancels during long stretches of padding.</param>
     /// <exception cref="InvalidDataException">Nonzero data follows the last macroblock.</exception>
-    private static void ReadPadding(scoped ref MsbBitReader bits, CancellationToken cancellationToken)
+    private static void ReadPadding(scoped ref MostSignificantBitReader bits, CancellationToken cancellationToken)
     {
         const int MaximumRead = 32;
         MpegVideoHeaders.RequireComplete(ref bits);

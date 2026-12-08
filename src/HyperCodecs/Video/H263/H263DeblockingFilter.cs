@@ -63,6 +63,35 @@ internal static class H263DeblockingFilter
         FilterPlane(frame.V, frame.ChromaWidth, map, BlockSide, chromaStrengths, cancellationToken);
     }
 
+    /// <summary>Filters the samples next to an edge shared by one or two coded macroblocks.</summary>
+    /// <param name="plane">The plane holding the four samples for every filter line.</param>
+    /// <param name="offset">The sample on the second block's side of the edge.</param>
+    /// <param name="count">The samples along the edge.</param>
+    /// <param name="across">The stride between adjacent samples across the edge.</param>
+    /// <param name="along">The stride along the edge.</param>
+    /// <param name="strength">The strength from Table J.2 or zero when both sides are skipped.</param>
+    /// <param name="vectorize">Whether horizontal edges may use the vector filter.</param>
+    internal static void FilterEdge(scoped Span<byte> plane, int offset, int count, int across, int along, int strength, bool vectorize)
+    {
+        if (strength == 0)
+        {
+            return;
+        }
+
+        if (vectorize && along == 1)
+        {
+            H263HorizontalDeblocking.Filter(plane, offset, count, across, strength);
+            return;
+        }
+
+        var outerStride = across + across;
+        for (var sample = 0; sample < count; sample++)
+        {
+            FilterLine(ref plane[offset - outerStride], ref plane[offset - across], ref plane[offset], ref plane[offset + across], strength);
+            offset += along;
+        }
+    }
+
     /// <summary>Filters horizontal boundaries before vertical boundaries within one plane.</summary>
     /// <param name="plane">The plane being filtered.</param>
     /// <param name="stride">The bytes per row.</param>
@@ -116,7 +145,7 @@ internal static class H263DeblockingFilter
                 var index = (row * columns) + column;
                 var offset = rowOffset + (column * side);
                 var edgeQuantizer = SelectEdgeQuantizer(quantizers, index, previousBlock);
-                FilterEdge(plane, offset, side, across, along, strengths[edgeQuantizer]);
+                FilterEdge(plane, offset, side, across, along, strengths[edgeQuantizer], Vector128.IsHardwareAccelerated);
             }
 
             if (side != BlockSide)
@@ -150,36 +179,8 @@ internal static class H263DeblockingFilter
     {
         foreach (var quantizer in quantizers)
         {
-            FilterEdge(plane, offset, side, across, along, strengths[quantizer]);
+            FilterEdge(plane, offset, side, across, along, strengths[quantizer], Vector128.IsHardwareAccelerated);
             offset += side;
-        }
-    }
-
-    /// <summary>Filters the samples next to an edge shared by one or two coded macroblocks.</summary>
-    /// <param name="plane">The plane holding the four samples for every filter line.</param>
-    /// <param name="offset">The sample on the second block's side of the edge.</param>
-    /// <param name="count">The samples along the edge.</param>
-    /// <param name="across">The stride between adjacent samples across the edge.</param>
-    /// <param name="along">The stride along the edge.</param>
-    /// <param name="strength">The strength from Table J.2 or zero when both sides are skipped.</param>
-    private static void FilterEdge(scoped Span<byte> plane, int offset, int count, int across, int along, int strength)
-    {
-        if (strength == 0)
-        {
-            return;
-        }
-
-        if (Vector128.IsHardwareAccelerated && along == 1)
-        {
-            H263HorizontalDeblocking.Filter(plane, offset, count, across, strength);
-            return;
-        }
-
-        var outerStride = across + across;
-        for (var sample = 0; sample < count; sample++)
-        {
-            FilterLine(ref plane[offset - outerStride], ref plane[offset - across], ref plane[offset], ref plane[offset + across], strength);
-            offset += along;
         }
     }
 

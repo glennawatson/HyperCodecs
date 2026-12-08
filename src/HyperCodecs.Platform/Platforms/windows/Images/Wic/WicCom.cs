@@ -11,51 +11,19 @@ namespace HyperCodecs.Platform.Imaging.Windows;
 /// <summary>Provides thread-scoped activation for Windows Imaging Component COM objects.</summary>
 internal static unsafe class WicCom
 {
-    /// <summary>Fallback reason when the system COM entry points do not exist.</summary>
-    internal const string Unavailable = "Windows Imaging Component is unavailable on this system.";
-
-    /// <summary>COM initialization failed because this thread has a different apartment model.</summary>
-    private const int ChangedMode = unchecked((int)0x80010106);
-
     /// <summary>Requests loading the class in the current process.</summary>
     private const uint InProcessServer = 1;
 
     /// <summary>Requests COM's multithreaded apartment when the caller has none.</summary>
     private const uint MultiThreaded = 0;
 
-    /// <summary>Initializes COM if possible, or uses the caller's existing apartment.</summary>
-    /// <param name="uninitialize">Whether this call needs a matching uninitialization.</param>
-    /// <param name="reason">The platform or initialization error, if any.</param>
-    /// <returns>Whether COM calls are available on the calling thread.</returns>
-    internal static bool TryEnter(out bool uninitialize, out string? reason)
-    {
-        uninitialize = false;
-        reason = Unavailable;
-        if (!OperatingSystem.IsWindows())
-        {
-            return false;
-        }
-
-        int status;
-        try
-        {
-            status = Ole32.CoInitializeEx(0, MultiThreaded);
-        }
-        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
-        {
-            return false;
-        }
-
-        if (status < 0 && status != ChangedMode)
-        {
-            reason = Describe("initializing COM", status);
-            return false;
-        }
-
-        uninitialize = status >= 0;
-        reason = null;
-        return true;
-    }
+    /// <summary>
+    /// Starts COM on the calling thread in the multithreaded apartment, unless the thread already has another apartment, which then
+    /// carries on. When COM cannot start, the calls that make objects fail and give the reason.
+    /// </summary>
+    /// <returns>Whether this call needs a matching <see cref="Leave"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool Enter() => Ole32.ComInitializeExtended(0, MultiThreaded) >= 0;
 
     /// <summary>Balances a successful initialization on the current thread.</summary>
     /// <param name="uninitialize">Whether the matching apartment entry increased COM's initialization count.</param>
@@ -63,18 +31,40 @@ internal static unsafe class WicCom
     {
         if (uninitialize)
         {
-            Ole32.CoUninitialize();
+            Ole32.ComUninitialize();
         }
     }
 
     /// <summary>Activates one known in-process system class instead of using registry codec discovery.</summary>
-    /// <param name="classId">The exact Microsoft class identifier.</param>
-    /// <param name="interfaceId">The interface required from that class.</param>
+    /// <param name="classIdentifier">The exact Microsoft class identifier.</param>
+    /// <param name="interfaceIdentifier">The interface required from that class.</param>
     /// <param name="instance">Receives the acquired COM reference on success.</param>
     /// <returns>The COM status.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int Create(Guid classId, Guid interfaceId, void** instance) =>
-        Ole32.CoCreateInstance(&classId, null, InProcessServer, &interfaceId, instance);
+    internal static int Create(Guid classIdentifier, Guid interfaceIdentifier, void** instance) =>
+        Ole32.ComCreateInstance(&classIdentifier, null, InProcessServer, &interfaceIdentifier, instance);
+
+    /// <summary>Activates a class, and throws when Windows cannot.</summary>
+    /// <param name="classIdentifier">The exact Microsoft class identifier.</param>
+    /// <param name="interfaceIdentifier">The interface required from that class.</param>
+    /// <param name="instance">Receives the acquired COM reference.</param>
+    /// <param name="operation">What the backend attempted, for the failure reason.</param>
+    /// <exception cref="IOException">Windows could not make the object.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void Create(Guid classIdentifier, Guid interfaceIdentifier, void** instance, string operation) =>
+        Check(Create(classIdentifier, interfaceIdentifier, instance), operation);
+
+    /// <summary>Throws when a native call failed.</summary>
+    /// <param name="status">The HRESULT the call gave.</param>
+    /// <param name="operation">What the backend attempted, for the failure reason.</param>
+    /// <exception cref="IOException">The status is a failure.</exception>
+    internal static void Check(int status, string operation)
+    {
+        if (status < 0)
+        {
+            throw new IOException(Describe(operation, status)) { HResult = status };
+        }
+    }
 
     /// <summary>Describes a failed native operation including its exact HRESULT.</summary>
     /// <param name="operation">What the backend attempted.</param>

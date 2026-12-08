@@ -25,13 +25,13 @@ internal readonly record struct KtxPixelFormat(
     internal const int BlockEdge = 4;
 
     /// <summary>The size in bytes of one RGB8 texel.</summary>
-    private const int RgbBytes = 3;
+    private const int RedGreenBlueBytes = 3;
 
     /// <summary>Gets whether file rows are already stored as packed RGBA8.</summary>
-    internal bool IsRgba8 => Channels == KtxChannels.Rgba && ComponentBytes == 1;
+    internal bool IsRedGreenBlueAlpha8 => Channels == KtxChannels.RedGreenBlueAlpha && ComponentBytes == 1;
 
-    /// <summary>Gets the KTX 2 alignment of uncompressed mip payloads.</summary>
-    internal int MipAlignment => TexelBytes % RgbBytes == 0 ? RgbBytes * sizeof(uint) : Math.Max(sizeof(uint), TexelBytes);
+    /// <summary>Gets the KTX 2 alignment of uncompressed mipmap payloads.</summary>
+    internal int MipmapAlignment => TexelBytes % RedGreenBlueBytes == 0 ? RedGreenBlueBytes * sizeof(uint) : Math.Max(sizeof(uint), TexelBytes);
 
     /// <summary>Creates an unpacked unsigned component layout.</summary>
     /// <param name="channels">The component order.</param>
@@ -39,12 +39,12 @@ internal readonly record struct KtxPixelFormat(
     /// <returns>The texel layout.</returns>
     internal static KtxPixelFormat Unpacked(KtxChannels channels, int componentBytes)
     {
-        const int RgbComponents = 3;
+        const int RedGreenBlueComponents = 3;
         var count = channels switch
         {
             KtxChannels.RedGreen or KtxChannels.LuminanceAlpha => sizeof(ushort),
-            KtxChannels.Rgb or KtxChannels.Bgr => RgbComponents,
-            KtxChannels.Rgba or KtxChannels.Bgra => ImageSize.PixelBytes,
+            KtxChannels.RedGreenBlue or KtxChannels.BlueGreenRed => RedGreenBlueComponents,
+            KtxChannels.RedGreenBlueAlpha or KtxChannels.BlueGreenRedAlpha => ImageSize.PixelBytes,
             _ => 1,
         };
         return new(channels, componentBytes, count * componentBytes, componentBytes, 0, null);
@@ -54,13 +54,13 @@ internal readonly record struct KtxPixelFormat(
     /// <param name="fields">The channel shifts and widths.</param>
     /// <returns>The texel layout.</returns>
     internal static KtxPixelFormat Packed(uint fields) =>
-        new(KtxChannels.Rgba, 0, sizeof(ushort), sizeof(ushort), fields, null);
+        new(KtxChannels.RedGreenBlueAlpha, 0, sizeof(ushort), sizeof(ushort), fields, null);
 
     /// <summary>Creates a 4-by-4 block-compressed layout.</summary>
     /// <param name="format">The stored block format.</param>
     /// <returns>The block layout.</returns>
     internal static KtxPixelFormat Compressed(DdsBlockFormat format) =>
-        new(KtxChannels.Rgba, 0, DdsBlockDecoder.GetBlockLength(format), 1, 0, format);
+        new(KtxChannels.RedGreenBlueAlpha, 0, DdsBlockDecoder.GetBlockLength(format), 1, 0, format);
 
     /// <summary>Gets the number of bytes in a row of texels or blocks.</summary>
     /// <param name="width">The image width in texels.</param>

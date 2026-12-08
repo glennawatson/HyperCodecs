@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers;
-using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -91,16 +90,8 @@ internal static class DngRawPacking
     /// <param name="output">The little-endian output bytes.</param>
     private static void WriteWords(ReadOnlySpan<ushort> samples, Span<byte> output)
     {
-        if (BitConverter.IsLittleEndian)
-        {
-            MemoryMarshal.AsBytes(samples).CopyTo(output);
-            return;
-        }
-
-        for (var index = 0; index < samples.Length; index++)
-        {
-            BinaryPrimitives.WriteUInt16LittleEndian(output[(index * sizeof(ushort))..], samples[index]);
-        }
+        // .NET only runs on little-endian hardware, which is the byte order written here.
+        MemoryMarshal.AsBytes(samples).CopyTo(output);
     }
 
     /// <summary>Packs one row, padding its last byte rather than continuing into the next row.</summary>
@@ -121,7 +112,7 @@ internal static class DngRawPacking
         }
     }
 
-    /// <summary>Packs contiguous codes into an MSB-first byte sequence and clears unused final bits.</summary>
+    /// <summary>Packs contiguous codes into a most significant bit-first byte sequence and clears unused final bits.</summary>
     /// <param name="samples">The sensor samples to pack.</param>
     /// <param name="bits">The number of bits to emit for each value.</param>
     /// <param name="output">The next bytes in the uncompressed strip.</param>

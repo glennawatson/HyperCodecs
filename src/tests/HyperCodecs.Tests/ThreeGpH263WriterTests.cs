@@ -135,6 +135,113 @@ public sealed class ThreeGpH263WriterTests
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
 
+    /// <summary>Checks that a track without samples is refused.</summary>
+    /// <param name="cancellationToken">Cancels authoring.</param>
+    /// <returns>The argument assertion.</returns>
+    [Test]
+    public async Task Write_NoSamples_ThrowsArgumentException(CancellationToken cancellationToken)
+    {
+        var output = new ArrayBufferWriter<byte>();
+        await Assert.That(() => ThreeGpH263Writer.Write(Track, [], output, cancellationToken)).Throws<ArgumentException>();
+        await Assert.That(output.WrittenCount).IsEqualTo(0);
+    }
+
+    /// <summary>Checks that a sample with no duration is refused even when it has a picture header.</summary>
+    /// <param name="cancellationToken">Cancels authoring.</param>
+    /// <returns>The argument assertion.</returns>
+    [Test]
+    public async Task Write_SampleWithoutADuration_ThrowsArgumentException(CancellationToken cancellationToken)
+    {
+        var picture = Picture(cancellationToken);
+        var output = new ArrayBufferWriter<byte>();
+        await Assert.That(() => ThreeGpH263Writer.Write(Track, [new(picture.Data, 0, true)], output, cancellationToken)).Throws<ArgumentException>();
+    }
+
+    /// <summary>Checks that every Annex X level accepts a picture inside its limit.</summary>
+    /// <param name="level">The level.</param>
+    /// <param name="width">The widest picture the level allows.</param>
+    /// <param name="height">The tallest picture the level allows.</param>
+    /// <param name="cancellationToken">Cancels authoring.</param>
+    /// <returns>The assertion that a file was written.</returns>
+    [Test]
+    [Arguments((byte)10, 176, 144)]
+    [Arguments((byte)20, 352, 288)]
+    [Arguments((byte)30, 352, 288)]
+    [Arguments((byte)40, 352, 288)]
+    [Arguments((byte)45, 176, 144)]
+    [Arguments((byte)50, 352, 288)]
+    [Arguments((byte)60, 720, 288)]
+    [Arguments((byte)70, 720, 576)]
+    public async Task Write_PictureInsideTheLevelLimit_WritesTheFile(byte level, int width, int height, CancellationToken cancellationToken)
+    {
+        var output = new ArrayBufferWriter<byte>();
+        ThreeGpH263Writer.Write(new(width, height, Clock, 0, level), [Picture(cancellationToken)], output, cancellationToken);
+        await Assert.That(output.WrittenCount).IsGreaterThan(0);
+    }
+
+    /// <summary>Checks that a picture wider or taller than its level allows is refused.</summary>
+    /// <param name="level">The level.</param>
+    /// <param name="width">The picture width.</param>
+    /// <param name="height">The picture height.</param>
+    /// <param name="cancellationToken">Cancels authoring.</param>
+    /// <returns>The argument assertion.</returns>
+    [Test]
+    [Arguments((byte)30, 353, 288)]
+    [Arguments((byte)40, 352, 289)]
+    [Arguments((byte)45, 177, 144)]
+    [Arguments((byte)50, 353, 288)]
+    [Arguments((byte)10, 177, 144)]
+    [Arguments((byte)10, 176, 145)]
+    [Arguments((byte)20, 353, 288)]
+    [Arguments((byte)60, 721, 288)]
+    [Arguments((byte)70, 720, 577)]
+    public async Task Write_PictureBeyondTheLevelLimit_ThrowsArgumentOutOfRange(byte level, int width, int height, CancellationToken cancellationToken)
+    {
+        var output = new ArrayBufferWriter<byte>();
+        await Assert.That(() => ThreeGpH263Writer.Write(new(width, height, Clock, 0, level), [Picture(cancellationToken)], output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Checks that a level the standard does not define is refused.</summary>
+    /// <param name="level">The level.</param>
+    /// <param name="cancellationToken">Cancels authoring.</param>
+    /// <returns>The argument assertion.</returns>
+    [Test]
+    [Arguments((byte)5)]
+    [Arguments((byte)15)]
+    [Arguments((byte)25)]
+    [Arguments((byte)35)]
+    [Arguments((byte)46)]
+    [Arguments((byte)55)]
+    [Arguments((byte)65)]
+    [Arguments((byte)71)]
+    [Arguments(byte.MaxValue)]
+    public async Task Write_UndefinedLevel_ThrowsArgumentOutOfRange(byte level, CancellationToken cancellationToken)
+    {
+        var output = new ArrayBufferWriter<byte>();
+        await Assert.That(() => ThreeGpH263Writer.Write(Track with { Level = level }, [Picture(cancellationToken)], output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Checks that a layout with a wide chunk offset writes a 64 bit chunk offset box.</summary>
+    /// <param name="cancellationToken">Cancels authoring.</param>
+    /// <returns>The box type assertion.</returns>
+    [Test]
+    public async Task Write_WideLayout_WritesA64BitChunkOffsetBox(CancellationToken cancellationToken)
+    {
+        var picture = Picture(cancellationToken);
+        var statistics = new ThreeGpSampleStatistics(1, 1, 1, picture.Data.Length, PictureTicks, (ulong)picture.Data.Length);
+        var layout = new ThreeGpMovieLayout(0, 0, 0, 0, 0, uint.MaxValue + 1UL, true);
+        var output = new ArrayBufferWriter<byte>();
+        ThreeGpH263SampleTable.Write(output, in Track, [picture], in statistics, in layout, cancellationToken);
+        await Assert.That(output.WrittenSpan.IndexOf("co64"u8)).IsGreaterThanOrEqualTo(0);
+        await Assert.That(output.WrittenSpan.IndexOf("stco"u8)).IsEqualTo(-1);
+    }
+
+    /// <summary>Encodes a picture that opens a prediction chain.</summary>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    /// <returns>The sample.</returns>
+    private static H263ThreeGpSample Picture(CancellationToken cancellationToken) =>
+        EncodePicture(new(Width, Height, Quantizer), new(Width, Height, 0), true, PictureTicks, cancellationToken);
+
     /// <summary>Encodes a complete picture and captures the encoder's sync decision.</summary>
     /// <param name="encoder">The stateful H.263 encoder.</param>
     /// <param name="frame">The source picture.</param>

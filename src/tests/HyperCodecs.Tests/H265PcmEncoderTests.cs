@@ -23,7 +23,7 @@ public sealed class H265PcmEncoderTests
     [Test]
     public async Task Encode_OneBlock_WritesAnnexBAndExactRawSamples(CancellationToken cancellationToken)
     {
-        const int NalCount = 4;
+        const int NetworkAbstractionLayerCount = 4;
         const int EscapedPrefixBytes = 8;
         const int RawPrefixBytes = 1 + sizeof(ushort);
         const byte MiddleChroma = 128;
@@ -32,17 +32,18 @@ public sealed class H265PcmEncoderTests
         frame.V.AsSpan().Fill(byte.MaxValue);
         var encoded = Encode(frame, cancellationToken);
         List<NalRange> units = [];
-        NalUnits.ListByteStream(encoded.Span, units);
-        await Assert.That(units.Count).IsEqualTo(NalCount);
-        var types = units.Select(unit => H265Nal.TypeOf(encoded.Span.Slice(unit.Offset, unit.Length))).ToArray();
-        await Assert.That(types.AsSpan().SequenceEqual([H265Nal.Vps, H265Nal.Sps, H265Nal.Pps, H265Nal.IdrNLp])).IsTrue();
+        NetworkAbstractionLayerUnits.ListByteStream(encoded.Span, units);
+        await Assert.That(units.Count).IsEqualTo(NetworkAbstractionLayerCount);
+        var types = units.Select(unit => H265NetworkAbstractionLayer.TypeOf(encoded.Span.Slice(unit.Offset, unit.Length))).ToArray();
+        await Assert.That(types.AsSpan().SequenceEqual([H265NetworkAbstractionLayer.VideoParameterSet, H265NetworkAbstractionLayer.SequenceParameterSet,
+            H265NetworkAbstractionLayer.PictureParameterSet, H265NetworkAbstractionLayer.InstantaneousDecodingRefreshNoLeadingPictures])).IsTrue();
 
         var slice = units[^1];
-        var nal = encoded.Slice(slice.Offset, slice.Length);
-        var raw = new byte[nal.Length];
-        var length = NalUnits.Unescape(nal.Span, raw, H265Nal.HeaderBytes);
+        var networkAbstractionLayer = encoded.Slice(slice.Offset, slice.Length);
+        var raw = new byte[networkAbstractionLayer.Length];
+        var length = NetworkAbstractionLayerUnits.Unescape(networkAbstractionLayer.Span, raw, H265NetworkAbstractionLayer.HeaderBytes);
         var chromaAt = RawPrefixBytes + frame.Y.Length;
-        await Assert.That(Convert.ToHexString(nal.Span[..EscapedPrefixBytes])).IsEqualTo("2801AF8680000003");
+        await Assert.That(Convert.ToHexString(networkAbstractionLayer.Span[..EscapedPrefixBytes])).IsEqualTo("2801AF8680000003");
         await Assert.That(length).IsEqualTo(chromaAt + frame.U.Length + frame.V.Length + sizeof(ushort));
         await Assert.That(Convert.ToHexString(raw.AsSpan(0, RawPrefixBytes))).IsEqualTo("AF8680");
         await Assert.That(raw.AsSpan(RawPrefixBytes, frame.Y.Length).SequenceEqual(frame.Y)).IsTrue();
@@ -100,13 +101,13 @@ public sealed class H265PcmEncoderTests
     [Test]
     public async Task Encode_GeneratedPictures_RoundTripsExactly(CancellationToken cancellationToken)
     {
-        const int MaxHalfWidth = 70;
-        const int MaxHalfHeight = 53;
+        const int MaximumHalfWidth = 70;
+        const int MaximumHalfHeight = 53;
         const int Samples = 96;
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(
-            Gen.Int[1, MaxHalfWidth],
-            Gen.Int[1, MaxHalfHeight],
+            Gen.Int[1, MaximumHalfWidth],
+            Gen.Int[1, MaximumHalfHeight],
             static (width, height) => new SourceSize(width * ChromaFactor, height * ChromaFactor));
         var pictures = sizes.SelectMany(static size => Gen.Byte.Array[size.Samples].Select(bytes => new SourcePicture(size, bytes)));
         await pictures.SampleAsync(picture => CheckRoundTripAsync(picture, cancellationToken), seed: Seed, iter: Samples, threads: 1);

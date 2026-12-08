@@ -14,16 +14,16 @@ internal static class SunRasterColorVectors
     private const byte ZeroLane = 0xFF;
 
     /// <summary>Reorders RGB triples and fills alpha lanes with zero.</summary>
-    private static readonly Vector128<byte> Rgb = Vector128.Create((byte)0x00, 0x01, 0x02, ZeroLane, 0x03, 0x04, 0x05, ZeroLane, 0x06, 0x07, 0x08, ZeroLane, 0x09, 0x0A, 0x0B, ZeroLane);
+    private static readonly Vector128<byte> RedGreenBlue = Vector128.Create((byte)0x00, 0x01, 0x02, ZeroLane, 0x03, 0x04, 0x05, ZeroLane, 0x06, 0x07, 0x08, ZeroLane, 0x09, 0x0A, 0x0B, ZeroLane);
 
     /// <summary>Reorders BGR triples and fills alpha lanes with zero.</summary>
-    private static readonly Vector128<byte> Bgr = Vector128.Create((byte)0x02, 0x01, 0x00, ZeroLane, 0x05, 0x04, 0x03, ZeroLane, 0x08, 0x07, 0x06, ZeroLane, 0x0B, 0x0A, 0x09, ZeroLane);
+    private static readonly Vector128<byte> BlueGreenRed = Vector128.Create((byte)0x02, 0x01, 0x00, ZeroLane, 0x05, 0x04, 0x03, ZeroLane, 0x08, 0x07, 0x06, ZeroLane, 0x0B, 0x0A, 0x09, ZeroLane);
 
     /// <summary>Drops the leading spare bytes and preserves RGB channel order.</summary>
-    private static readonly Vector128<byte> Xrgb = Vector128.Create((byte)0x01, 0x02, 0x03, ZeroLane, 0x05, 0x06, 0x07, ZeroLane, 0x09, 0x0A, 0x0B, ZeroLane, 0x0D, 0x0E, 0x0F, ZeroLane);
+    private static readonly Vector128<byte> UnusedRedGreenBlue = Vector128.Create((byte)0x01, 0x02, 0x03, ZeroLane, 0x05, 0x06, 0x07, ZeroLane, 0x09, 0x0A, 0x0B, ZeroLane, 0x0D, 0x0E, 0x0F, ZeroLane);
 
     /// <summary>Drops the leading spare bytes and switches BGR to RGB.</summary>
-    private static readonly Vector128<byte> Xbgr = Vector128.Create((byte)0x03, 0x02, 0x01, ZeroLane, 0x07, 0x06, 0x05, ZeroLane, 0x0B, 0x0A, 0x09, ZeroLane, 0x0F, 0x0E, 0x0D, ZeroLane);
+    private static readonly Vector128<byte> UnusedBlueGreenRed = Vector128.Create((byte)0x03, 0x02, 0x01, ZeroLane, 0x07, 0x06, 0x05, ZeroLane, 0x0B, 0x0A, 0x09, ZeroLane, 0x0F, 0x0E, 0x0D, ZeroLane);
 
     /// <summary>Sets every output alpha byte to 255.</summary>
     private static readonly Vector128<byte> Opaque = Vector128.Create((byte)0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF);
@@ -47,8 +47,8 @@ internal static class SunRasterColorVectors
         while (source.Length - inputBytes >= Vector128<byte>.Count && output.Length - outputBytes >= Vector128<byte>.Count)
         {
             var pixels = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source), (nuint)inputBytes);
-            var rgba = Vector128.Shuffle(pixels, indices) | Opaque;
-            rgba.StoreUnsafe(ref MemoryMarshal.GetReference(output), (nuint)outputBytes);
+            var redGreenBlueAlpha = Vector128.Shuffle(pixels, indices) | Opaque;
+            redGreenBlueAlpha.StoreUnsafe(ref MemoryMarshal.GetReference(output), (nuint)outputBytes);
             inputBytes += inputStep;
             outputBytes += Vector128<byte>.Count;
         }
@@ -64,9 +64,9 @@ internal static class SunRasterColorVectors
     {
         if (pixelBytes == SunRasterHeader.ColorPlanes)
         {
-            return redFirst ? Rgb : Bgr;
+            return redFirst ? RedGreenBlue : BlueGreenRed;
         }
 
-        return redFirst ? Xrgb : Xbgr;
+        return redFirst ? UnusedRedGreenBlue : UnusedBlueGreenRed;
     }
 }

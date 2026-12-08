@@ -10,21 +10,21 @@ internal interface IJpegHuffmanSink : IJpegRestartSink
     /// <summary>Gets whether correction bits need packing, rather than only counting Huffman symbols.</summary>
     static abstract bool ConsumesRawBits { get; }
 
-    /// <summary>Consumes one DC difference.</summary>
-    /// <param name="pair">The DC table index.</param>
+    /// <summary>Consumes one average difference.</summary>
+    /// <param name="pair">The average table index.</param>
     /// <param name="category">The number of magnitude bits.</param>
     /// <param name="value">The signed difference.</param>
-    void WriteDc(int pair, int category, int value);
+    void WriteAverage(int pair, int category, int value);
 
-    /// <summary>Selects the AC table for the current block.</summary>
-    /// <param name="pair">The AC table index within the AC table class.</param>
-    void SelectAc(int pair);
+    /// <summary>Selects the detail table for the current block.</summary>
+    /// <param name="pair">The detail table index within the detail table class.</param>
+    void SelectDetail(int pair);
 
-    /// <summary>Consumes an AC run and coefficient or a special AC symbol.</summary>
+    /// <summary>Consumes an detail run and coefficient or a special detail symbol.</summary>
     /// <param name="symbol">The run and magnitude category byte.</param>
     /// <param name="value">The signed coefficient or the extra bits of an end-of-band run.</param>
     /// <param name="category">The number of extra bits.</param>
-    void WriteAc(int symbol, int value, int category);
+    void WriteDetail(int symbol, int value, int category);
 
     /// <summary>Consumes raw refinement bits after any preceding Huffman symbol.</summary>
     /// <param name="bits">The bits to write, right-aligned without leading set bits.</param>

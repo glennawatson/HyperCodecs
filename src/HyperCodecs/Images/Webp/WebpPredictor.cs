@@ -18,10 +18,10 @@ internal static class WebpPredictor
     /// <param name="cancellationToken">Cancels prediction.</param>
     internal static void Undo(Span<uint> output, ImageSize size, ReadOnlySpan<uint> modes, int blockBits, CancellationToken cancellationToken)
     {
-        output[0] = WebpArgb.Add(output[0], WebpArgb.Black);
+        output[0] = WebpAlphaRedGreenBlue.Add(output[0], WebpAlphaRedGreenBlue.Black);
         for (var x = 1; x < size.Width; x++)
         {
-            output[x] = WebpArgb.Add(output[x], output[x - 1]);
+            output[x] = WebpAlphaRedGreenBlue.Add(output[x], output[x - 1]);
         }
 
         var modeWidth = WebpEntropy.Blocks(size.Width, blockBits);
@@ -43,13 +43,13 @@ internal static class WebpPredictor
     /// <param name="blockBits">The logarithm of the block edge length.</param>
     private static void UndoRow(Span<uint> row, ReadOnlySpan<uint> top, ReadOnlySpan<uint> modes, int blockBits)
     {
-        row[0] = WebpArgb.Add(row[0], top[0]);
+        row[0] = WebpAlphaRedGreenBlue.Add(row[0], top[0]);
         for (var x = 1; x < row.Length; x++)
         {
             var topRight = x + 1 == top.Length ? row[0] : top[x + 1];
-            var mode = (WebpPredictionMode)(byte)(modes[x >> blockBits] >> WebpArgb.GreenShift);
+            var mode = (WebpPredictionMode)(byte)(modes[x >> blockBits] >> WebpAlphaRedGreenBlue.GreenShift);
             var predicted = Predict(mode, row[x - 1], top[x - 1], top[x], topRight);
-            row[x] = WebpArgb.Add(row[x], predicted);
+            row[x] = WebpAlphaRedGreenBlue.Add(row[x], predicted);
         }
     }
 
@@ -63,15 +63,15 @@ internal static class WebpPredictor
     private static uint Predict(WebpPredictionMode mode, uint left, uint topLeft, uint top, uint topRight) =>
         mode switch
         {
-            WebpPredictionMode.Black => WebpArgb.Black,
+            WebpPredictionMode.Black => WebpAlphaRedGreenBlue.Black,
             WebpPredictionMode.Left => left,
             WebpPredictionMode.Top => top,
             WebpPredictionMode.TopRight => topRight,
             WebpPredictionMode.TopLeft => topLeft,
-            WebpPredictionMode.TopAndLeftTopRight => WebpArgb.Average(WebpArgb.Average(left, topRight), top),
-            WebpPredictionMode.LeftAndTopLeft => WebpArgb.Average(left, topLeft),
-            WebpPredictionMode.LeftAndTop => WebpArgb.Average(left, top),
-            WebpPredictionMode.TopLeftAndTop => WebpArgb.Average(topLeft, top),
+            WebpPredictionMode.TopAndLeftTopRight => WebpAlphaRedGreenBlue.Average(WebpAlphaRedGreenBlue.Average(left, topRight), top),
+            WebpPredictionMode.LeftAndTopLeft => WebpAlphaRedGreenBlue.Average(left, topLeft),
+            WebpPredictionMode.LeftAndTop => WebpAlphaRedGreenBlue.Average(left, top),
+            WebpPredictionMode.TopLeftAndTop => WebpAlphaRedGreenBlue.Average(topLeft, top),
             _ => PredictNeighbors(mode, left, topLeft, top, topRight),
         };
 
@@ -86,11 +86,11 @@ internal static class WebpPredictor
     private static uint PredictNeighbors(WebpPredictionMode mode, uint left, uint topLeft, uint top, uint topRight) =>
         mode switch
         {
-            WebpPredictionMode.TopAndTopRight => WebpArgb.Average(top, topRight),
-            WebpPredictionMode.FourNeighbors => WebpArgb.Average(WebpArgb.Average(left, topLeft), WebpArgb.Average(top, topRight)),
+            WebpPredictionMode.TopAndTopRight => WebpAlphaRedGreenBlue.Average(top, topRight),
+            WebpPredictionMode.FourNeighbors => WebpAlphaRedGreenBlue.Average(WebpAlphaRedGreenBlue.Average(left, topLeft), WebpAlphaRedGreenBlue.Average(top, topRight)),
             WebpPredictionMode.Select => Distance(top, topLeft) < Distance(left, topLeft) ? left : top,
             WebpPredictionMode.ClampFull => Clamp(left, top, topLeft, half: false),
-            WebpPredictionMode.ClampHalf => Clamp(WebpArgb.Average(left, top), 0, topLeft, half: true),
+            WebpPredictionMode.ClampHalf => Clamp(WebpAlphaRedGreenBlue.Average(left, top), 0, topLeft, half: true),
             _ => throw new InvalidDataException("Invalid WebP prediction mode."),
         };
 
@@ -101,7 +101,7 @@ internal static class WebpPredictor
     private static int Distance(uint first, uint second)
     {
         var distance = 0;
-        for (var shift = 0; shift <= WebpArgb.AlphaShift; shift += WebpArgb.GreenShift)
+        for (var shift = 0; shift <= WebpAlphaRedGreenBlue.AlphaShift; shift += WebpAlphaRedGreenBlue.GreenShift)
         {
             distance += Math.Abs((byte)(first >> shift) - (byte)(second >> shift));
         }
@@ -118,12 +118,12 @@ internal static class WebpPredictor
     private static uint Clamp(uint left, uint top, uint topLeft, bool half)
     {
         var output = 0U;
-        for (var shift = 0; shift <= WebpArgb.AlphaShift; shift += WebpArgb.GreenShift)
+        for (var shift = 0; shift <= WebpAlphaRedGreenBlue.AlphaShift; shift += WebpAlphaRedGreenBlue.GreenShift)
         {
             var basis = (byte)(left >> shift);
             var corner = (byte)(topLeft >> shift);
             var delta = half ? (basis - corner) / HalfDivisor : (byte)(top >> shift) - corner;
-            output |= (uint)Math.Clamp(basis + delta, 0, WebpArgb.ChannelMask) << shift;
+            output |= (uint)Math.Clamp(basis + delta, 0, WebpAlphaRedGreenBlue.ChannelMask) << shift;
         }
 
         return output;

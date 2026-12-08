@@ -73,8 +73,8 @@ internal static class ConnectedSymbols
             cancellationToken.ThrowIfCancellationRequested();
             var first = InkRows.Take(row, width, seed, y, mayExtendLeft: false);
             var bounds = Flood(page, first, ref runs, cancellationToken);
-            var id = Store(bounds, runs.Values, ref glyph, ref atlas, cancellationToken);
-            instances.Add(new(bounds.Left, bounds.Top, id));
+            var identifier = Store(bounds, runs.Values, ref glyph, ref atlas, cancellationToken);
+            instances.Add(new(bounds.Left, bounds.Top, identifier));
             ordered &= bounds.Left >= previous;
             previous = bounds.Left;
             seed = InkRows.Find(row, first.Right, width, byte.MaxValue);

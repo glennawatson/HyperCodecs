@@ -49,7 +49,7 @@ public sealed class AviEncoderFuzzTests
     [Test]
     public Task Encode_GeneratedClip_EachIndexEntryLocatesExpectedPixels(CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumDimension], Gen.Int[1, MaximumDimension], Gen.Int[1, MaximumFrames], static (width, height, count) => new ClipShape(new(width, height), count))
-            .SelectMany(static shape => Gen.Byte.Array[shape.Size.RgbaByteCount * shape.Count].Select(pixels => new Clip(shape, pixels)))
+            .SelectMany(static shape => Gen.Byte.Array[shape.Size.RedGreenBlueAlphaByteCount * shape.Count].Select(pixels => new Clip(shape, pixels)))
             .SampleAsync(clip => AssertClipAsync(clip, cancellationToken), seed: Seed, iter: Cases, threads: 1);
 
     /// <summary>Encodes a clip and independently reads every indexed frame.</summary>
@@ -59,7 +59,7 @@ public sealed class AviEncoderFuzzTests
     private static async Task AssertClipAsync(Clip clip, CancellationToken cancellationToken)
     {
         var (shape, pixels) = clip;
-        var frameBytes = shape.Size.RgbaByteCount;
+        var frameBytes = shape.Size.RedGreenBlueAlphaByteCount;
         var frames = new ReadOnlyMemory<byte>[shape.Count];
         for (var frame = 0; frame < frames.Length; frame++)
         {

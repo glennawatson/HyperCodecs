@@ -5,6 +5,7 @@
 using System.Buffers.Binary;
 using HyperCodecs.Images;
 using HyperCodecs.Images.Pict;
+using HyperCodecs.Tests.Pict;
 
 namespace HyperCodecs.Tests;
 
@@ -79,7 +80,7 @@ public class PictImageTests
     {
         var picture = Convert.FromHexString(VectorPicture);
         var size = PictImage.GetSize(picture, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(size).IsEqualTo(new(VectorWidth, FixtureHeight));
         await Assert.That(PictImage.Decode(picture, pixels, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo(ExpectedVectorRow + ExpectedVectorRow);
@@ -93,7 +94,7 @@ public class PictImageTests
     {
         var picture = Convert.FromHexString(BitmapPicture);
         var size = new ImageSize(BitmapWidth, FixtureHeight);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(PictImage.Decode(picture, pixels, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo(ExpectedBitmap);
     }
@@ -102,13 +103,13 @@ public class PictImageTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_PictTwoPlanarPixMapAfterOddComment_ExpandsRgb(CancellationToken cancellationToken)
+    public async Task Decode_PictTwoPlanarPixMapAfterOddComment_ExpandsRedGreenBlue(CancellationToken cancellationToken)
     {
         var resource = Convert.FromHexString(DirectPicture);
         var file = new byte[FileHeaderSize + resource.Length];
         resource.CopyTo(file.AsSpan(FileHeaderSize));
         var size = PictImage.GetSize(file, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(PictImage.Matches(file)).IsTrue();
         await Assert.That(PictImage.Decode(file, pixels, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo(ExpectedDirect);
@@ -118,12 +119,12 @@ public class PictImageTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_ArgbPlanarPackBits_PreservesAlphaAndSampleOrder(CancellationToken cancellationToken)
+    public async Task Decode_AlphaRedGreenBluePlanarPackBits_PreservesAlphaAndSampleOrder(CancellationToken cancellationToken)
     {
         const uint expectedWithoutRed = 0x44332200;
         var picture = Convert.FromHexString(AlphaPicture);
         var size = new ImageSize(AlphaWidth, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(PictImage.Decode(picture, pixels, cancellationToken)).IsEqualTo(size);
         for (var x = 0; x < AlphaWidth; x++)
         {
@@ -140,7 +141,7 @@ public class PictImageTests
     {
         var picture = Convert.FromHexString(ScaledIndexedPicture);
         var size = PictImage.GetSize(picture, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(PictImage.Decode(picture, pixels, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo(ExpectedScaledRow + ExpectedScaledRow);
     }
@@ -152,7 +153,7 @@ public class PictImageTests
     public async Task Decode_TruncatedRaster_ThrowsInvalidData(CancellationToken cancellationToken)
     {
         var resource = Convert.FromHexString(DirectPicture);
-        var pixels = new byte[new ImageSize(FixtureHeight, FixtureHeight).RgbaByteCount];
+        var pixels = new byte[new ImageSize(FixtureHeight, FixtureHeight).RedGreenBlueAlphaByteCount];
         for (var length = 0; length < resource.Length; length++)
         {
             var input = resource.AsMemory(0, length);
@@ -169,7 +170,7 @@ public class PictImageTests
         const int runLengthOffsetFromEnd = 9;
         var picture = Convert.FromHexString(DirectPicture);
         picture[^runLengthOffsetFromEnd] = 0xF9;
-        var pixels = new byte[new ImageSize(FixtureHeight, FixtureHeight).RgbaByteCount];
+        var pixels = new byte[new ImageSize(FixtureHeight, FixtureHeight).RedGreenBlueAlphaByteCount];
         await Assert.That(() => PictImage.Decode(picture, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -179,14 +180,14 @@ public class PictImageTests
     [Test]
     public async Task Decode_DeterministicRecordMutations_StayWithinOutputFrame(CancellationToken cancellationToken)
     {
-        const int firstOpcodeOffset = 40;
+        const int firstOperationCodeOffset = 40;
         const int guardLength = 16;
         const byte guard = 0xA5;
         var picture = Convert.FromHexString(DirectPicture);
         var size = new ImageSize(FixtureHeight, FixtureHeight);
-        var pixels = new byte[size.RgbaByteCount + guardLength];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount + guardLength];
         Array.Fill(pixels, guard);
-        for (var offset = firstOpcodeOffset; offset < picture.Length; offset++)
+        for (var offset = firstOperationCodeOffset; offset < picture.Length; offset++)
         {
             var original = picture[offset];
             picture[offset] ^= byte.MaxValue;
@@ -200,7 +201,83 @@ public class PictImageTests
             }
 
             picture[offset] = original;
-            await Assert.That(pixels.AsSpan(size.RgbaByteCount).IndexOfAnyExcept(guard)).IsEqualTo(-1);
+            await Assert.That(pixels.AsSpan(size.RedGreenBlueAlphaByteCount).IndexOfAnyExcept(guard)).IsEqualTo(-1);
         }
     }
+
+    /// <summary>Checks that bytes without a version marker at either header position are not a picture.</summary>
+    /// <param name="length">The number of zero bytes.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(0)]
+    [Arguments(5)]
+    [Arguments(FileHeaderSize + 88)]
+    public async Task Matches_ZeroBytes_ReturnsFalse(int length) =>
+        await Assert.That(PictImage.Matches(new byte[length])).IsFalse();
+
+    /// <summary>Checks that a bare resource with a version marker is recognized.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Matches_BareResource_ReturnsTrue() =>
+        await Assert.That(PictImage.Matches(PictTestFile.PictureOne(PictTestFile.Square(1)))).IsTrue();
+
+    /// <summary>Checks that a missing version marker is reported as damaged data.</summary>
+    /// <param name="length">The number of zero bytes.</param>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(5)]
+    [Arguments(FileHeaderSize + 88)]
+    public async Task GetSize_ZeroBytes_ThrowsInvalidData(int length, CancellationToken cancellationToken)
+    {
+        var source = new byte[length];
+
+        await Assert.That(() => PictImage.GetSize(source, cancellationToken)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Checks that a version 1 resource after the 512-byte preamble is found and drawn.</summary>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Decode_VersionOneAfterPreamble_DrawsThePicture(CancellationToken cancellationToken)
+    {
+        byte[] file = [.. new byte[FileHeaderSize], .. PictTestFile.PictureOne(PictTestFile.Square(1), PictTestFile.OperationOne(PictTestFile.PaintRectangle, PictTestFile.Words(0, 0, 1, 1)))];
+        var pixels = new byte[ImageSize.PixelBytes];
+
+        await Assert.That(PictImage.Matches(file)).IsTrue();
+        await Assert.That(PictImage.Decode(file, pixels, cancellationToken)).IsEqualTo(new(1, 1));
+        await Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(pixels)).IsEqualTo(PictTestFile.BlackPixel);
+    }
+
+    /// <summary>Checks that a version 2 picture without the header operation code is rejected.</summary>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task GetSize_VersionTwoWithoutHeaderOperation_ThrowsInvalidData(CancellationToken cancellationToken)
+    {
+        const int headerOperationOffset = 15;
+        var picture = PictTestFile.Picture(PictTestFile.Square(1));
+        picture[headerOperationOffset] = 1;
+
+        await Assert.That(() => PictImage.GetSize(picture, cancellationToken)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Checks that an output that overlaps the picture bytes is refused.</summary>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Decode_OutputOverlappingTheInput_ThrowsArgumentException(CancellationToken cancellationToken)
+    {
+        var buffer = PictTestFile.Picture(PictTestFile.Square(FixtureHeight));
+        var length = new ImageSize(FixtureHeight, FixtureHeight).RedGreenBlueAlphaByteCount;
+
+        await Assert.That(() => DecodeIntoItself(buffer, length, cancellationToken)).Throws<ArgumentException>();
+    }
+
+    /// <summary>Decodes a picture into the start of its own bytes.</summary>
+    /// <param name="buffer">The picture, which also receives the pixels.</param>
+    /// <param name="length">The number of output bytes.</param>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    private static void DecodeIntoItself(byte[] buffer, int length, CancellationToken cancellationToken) =>
+        PictImage.Decode(buffer.AsMemory(), buffer.AsSpan(0, length), cancellationToken);
 }

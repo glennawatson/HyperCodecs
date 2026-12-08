@@ -35,7 +35,10 @@ internal readonly struct EquatableArray<T> : IEquatable<EquatableArray<T>>
     internal bool IsEmpty => Length == 0;
 
     /// <summary>Gets the elements.</summary>
-    internal IReadOnlyList<T> Items => _array ?? System.Array.Empty<T>();
+    internal IReadOnlyList<T> Items => Elements;
+
+    /// <summary>Gets the elements as an array, which is empty for a default instance.</summary>
+    private T[] Elements => _array ?? System.Array.Empty<T>();
 
     /// <inheritdoc/>
     public bool Equals(EquatableArray<T> other)
@@ -45,9 +48,11 @@ internal readonly struct EquatableArray<T> : IEquatable<EquatableArray<T>>
             return false;
         }
 
-        for (var i = 0; i < Length; i++)
+        var mine = Elements;
+        var theirs = other.Elements;
+        for (var i = 0; i < mine.Length; i++)
         {
-            if (!_array![i].Equals(other._array![i]))
+            if (!mine[i].Equals(theirs[i]))
             {
                 return false;
             }
@@ -63,9 +68,9 @@ internal readonly struct EquatableArray<T> : IEquatable<EquatableArray<T>>
     public override int GetHashCode()
     {
         var hash = Seed;
-        for (var i = 0; i < Length; i++)
+        foreach (var item in Elements)
         {
-            hash = unchecked((hash * Multiplier) + _array![i].GetHashCode());
+            hash = unchecked((hash * Multiplier) + item.GetHashCode());
         }
 
         return hash;

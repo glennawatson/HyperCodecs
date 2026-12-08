@@ -26,8 +26,8 @@ internal static class SvgOpaqueRectangle
             return false;
         }
 
-        Span<byte> rgba = [color.Red, color.Green, color.Blue, byte.MaxValue];
-        var packed = MemoryMarshal.Read<uint>(rgba);
+        Span<byte> redGreenBlueAlpha = [color.Red, color.Green, color.Blue, byte.MaxValue];
+        var packed = MemoryMarshal.Read<uint>(redGreenBlueAlpha);
         var pixels = MemoryMarshal.Cast<byte, uint>(surface.Pixels);
         for (var y = bounds.Top; y < bounds.Bottom; y++)
         {

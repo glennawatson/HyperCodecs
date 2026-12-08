@@ -29,7 +29,7 @@ internal static class JpegPixels
     private static readonly Vector128<byte> PlaneShuffle = Vector128.Create(0xFFFFFFFF0C080400UL, ulong.MaxValue).AsByte();
 
     /// <summary>The RGB weights in the order needed to reuse the BGRA kernels.</summary>
-    private static readonly ColorMatrix RgbaMatrix = Reorder(ColorMatrix.Bt601Full);
+    private static readonly ColorMatrix RedGreenBlueAlphaMatrix = Reorder(ColorMatrix.Bt601Full);
 
     /// <summary>Writes all the pixels using the component colour encoding declared by the JPEG.</summary>
     /// <param name="samples">The decoded component planes.</param>
@@ -51,12 +51,12 @@ internal static class JpegPixels
     /// <summary>Transforms the first three JPEG planes in place and preserves the fourth plane.</summary>
     /// <param name="samples">The reconstructed full-resolution component planes.</param>
     /// <param name="size">The common sample dimensions.</param>
-    /// <param name="cmyk">Whether to complement RGB to CMY (Adobe Technical Note 5116, 13.1).</param>
+    /// <param name="cyanMagentaYellowBlack">Whether to complement RGB to CMY (Adobe Technical Note 5116, 13.1).</param>
     /// <param name="cancellationToken">Cancels conversion between rows.</param>
-    internal static void TransformPdfPlanes(Span<byte> samples, ImageSize size, bool cmyk, CancellationToken cancellationToken)
+    internal static void TransformPdfPlanes(Span<byte> samples, ImageSize size, bool cyanMagentaYellowBlack, CancellationToken cancellationToken)
     {
-        const uint CmyInvert = 0x00FFFFFF;
-        var complement = cmyk ? CmyInvert : 0;
+        const uint CyanMagentaYellowInvert = 0x00FFFFFF;
+        var complement = cyanMagentaYellowBlack ? CyanMagentaYellowInvert : 0;
         var length = size.Width * size.Height;
         for (var offset = 0; offset < length; offset += size.Width)
         {
@@ -78,23 +78,23 @@ internal static class JpegPixels
         var x = 0;
         if (Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian)
         {
-            var weights = YuvWeights128.From(RgbaMatrix);
+            var weights = LumaChromaWeights128.From(RedGreenBlueAlphaMatrix);
             var mask = Vector128.Create((int)complement);
             for (; x <= first.Length - Vector128<int>.Count; x += Vector128<int>.Count)
             {
-                var rgba = weights.Pixels(LoadFour(first[x..]), LoadFour(third[x..]), LoadFour(second[x..])) ^ mask;
-                StorePlaneSamples(first[x..], rgba);
-                StorePlaneSamples(second[x..], Vector128.ShiftRightLogical(rgba, GreenShift));
-                StorePlaneSamples(third[x..], Vector128.ShiftRightLogical(rgba, BlueShift));
+                var redGreenBlueAlpha = weights.Pixels(LoadFour(first[x..]), LoadFour(third[x..]), LoadFour(second[x..])) ^ mask;
+                StorePlaneSamples(first[x..], redGreenBlueAlpha);
+                StorePlaneSamples(second[x..], Vector128.ShiftRightLogical(redGreenBlueAlpha, GreenShift));
+                StorePlaneSamples(third[x..], Vector128.ShiftRightLogical(redGreenBlueAlpha, BlueShift));
             }
         }
 
         for (; x < first.Length; x++)
         {
-            var rgba = Ycc(first[x], second[x], third[x]) ^ complement;
-            first[x] = (byte)rgba;
-            second[x] = (byte)(rgba >> GreenShift);
-            third[x] = (byte)(rgba >> BlueShift);
+            var redGreenBlueAlpha = LumaChroma(first[x], second[x], third[x]) ^ complement;
+            first[x] = (byte)redGreenBlueAlpha;
+            second[x] = (byte)(redGreenBlueAlpha >> GreenShift);
+            third[x] = (byte)(redGreenBlueAlpha >> BlueShift);
         }
     }
 
@@ -112,9 +112,9 @@ internal static class JpegPixels
     private static void ConvertRow(in JpegSampleRows samples, Span<byte> output, JpegColor color)
     {
         var x = 0;
-        if (color == JpegColor.YCbCr && Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian)
+        if (color == JpegColor.LumaChroma && Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian)
         {
-            var weights = YuvWeights128.From(RgbaMatrix);
+            var weights = LumaChromaWeights128.From(RedGreenBlueAlphaMatrix);
             ref var pixels = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(output));
             for (; x <= samples.First.Length - Vector128<int>.Count; x += Vector128<int>.Count)
             {
@@ -150,10 +150,10 @@ internal static class JpegPixels
         {
             JpegColor.Gray => Pack(first, first, first),
             JpegColor.WhiteIsZero => GrayFromWhite(first),
-            JpegColor.Rgb => Pack(first, samples.Second[x], samples.Third[x]),
-            JpegColor.YCbCr => Ycc(first, samples.Second[x], samples.Third[x]),
-            JpegColor.Ycck => ApplyBlack(~Ycc(first, samples.Second[x], samples.Third[x]), samples.Fourth[x]),
-            JpegColor.AdobeCmyk => ApplyBlack(Pack(first, samples.Second[x], samples.Third[x]), samples.Fourth[x]),
+            JpegColor.RedGreenBlue => Pack(first, samples.Second[x], samples.Third[x]),
+            JpegColor.LumaChroma => LumaChroma(first, samples.Second[x], samples.Third[x]),
+            JpegColor.LumaChromaBlack => ApplyBlack(~LumaChroma(first, samples.Second[x], samples.Third[x]), samples.Fourth[x]),
+            JpegColor.AdobeCyanMagentaYellowBlack => ApplyBlack(Pack(first, samples.Second[x], samples.Third[x]), samples.Fourth[x]),
             _ => ApplyBlack(~Pack(first, samples.Second[x], samples.Third[x]), byte.MaxValue - samples.Fourth[x]),
         };
     }
@@ -169,18 +169,21 @@ internal static class JpegPixels
 
     /// <summary>Applies the full-range JFIF luma and chroma conversion.</summary>
     /// <param name="y">The luma value.</param>
-    /// <param name="cb">The blue difference value.</param>
-    /// <param name="cr">The red difference value.</param>
+    /// <param name="chromaBlue">The blue difference value.</param>
+    /// <param name="chromaRed">The red difference value.</param>
     /// <returns>The packed RGBA pixel.</returns>
-    private static uint Ycc(int y, int cb, int cr) => (uint)YuvConverter.Pixel(y, cr, cb, RgbaMatrix);
+    private static uint LumaChroma(int y, int chromaBlue, int chromaRed) => (uint)LumaChromaConverter.Pixel(y, chromaRed, chromaBlue, RedGreenBlueAlphaMatrix);
 
     /// <summary>Applies the inverse black sample to the inverted CMY values.</summary>
-    /// <param name="cmy">The inverted cyan, magenta and yellow samples.</param>
+    /// <param name="cyanMagentaYellow">The inverted cyan, magenta and yellow samples.</param>
     /// <param name="inverseBlack">The inverted black sample.</param>
     /// <returns>The packed RGB approximation with opaque alpha.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint ApplyBlack(uint cmy, int inverseBlack) =>
-        Pack(Multiply(cmy & ChannelMask, inverseBlack), Multiply((cmy >> GreenShift) & ChannelMask, inverseBlack), Multiply((cmy >> BlueShift) & ChannelMask, inverseBlack));
+    private static uint ApplyBlack(uint cyanMagentaYellow, int inverseBlack) =>
+        Pack(
+            Multiply(cyanMagentaYellow & ChannelMask, inverseBlack),
+            Multiply((cyanMagentaYellow >> GreenShift) & ChannelMask, inverseBlack),
+            Multiply((cyanMagentaYellow >> BlueShift) & ChannelMask, inverseBlack));
 
     /// <summary>Multiplies two byte channels with rounding.</summary>
     /// <param name="channel">The colour component.</param>
@@ -199,5 +202,5 @@ internal static class JpegPixels
     /// <param name="matrix">The normal RGB weights.</param>
     /// <returns>The weights to use with reversed chroma input.</returns>
     private static ColorMatrix Reorder(in ColorMatrix matrix) =>
-        new(matrix.LumaOffset, matrix.LumaScale, matrix.BlueFromCb, matrix.GreenFromCr, matrix.GreenFromCb, matrix.RedFromCr);
+        new(matrix.LumaOffset, matrix.LumaScale, matrix.BlueFromChromaBlue, matrix.GreenFromChromaRed, matrix.GreenFromChromaBlue, matrix.RedFromChromaRed);
 }

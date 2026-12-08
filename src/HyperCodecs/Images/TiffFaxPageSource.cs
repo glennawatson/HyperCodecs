@@ -9,7 +9,7 @@ namespace HyperCodecs.Images;
 /// <summary>Supplies one bilevel page and its sampling density for TIFF-FX writing.</summary>
 /// <param name="Pixels">Packed top-down rows, with the most significant bit first and one for black. Each row starts on a byte boundary.</param>
 /// <param name="Size">The size in pixels. The width and resolution must form an RFC 3949 combination for the chosen profile.</param>
-/// <param name="HorizontalDpi">The horizontal sampling density in pixels per inch.</param>
-/// <param name="VerticalDpi">The vertical sampling density in pixels per inch.</param>
-[DebuggerDisplay("{Size.Width} x {Size.Height} ({HorizontalDpi} x {VerticalDpi} dpi)")]
-public readonly record struct TiffFaxPageSource(ReadOnlyMemory<byte> Pixels, ImageSize Size, uint HorizontalDpi, uint VerticalDpi);
+/// <param name="HorizontalDotsPerInch">The horizontal sampling density in pixels per inch.</param>
+/// <param name="VerticalDotsPerInch">The vertical sampling density in pixels per inch.</param>
+[DebuggerDisplay("{Size.Width} x {Size.Height} ({HorizontalDotsPerInch} x {VerticalDotsPerInch} dots per inch)")]
+public readonly record struct TiffFaxPageSource(ReadOnlyMemory<byte> Pixels, ImageSize Size, uint HorizontalDotsPerInch, uint VerticalDotsPerInch);

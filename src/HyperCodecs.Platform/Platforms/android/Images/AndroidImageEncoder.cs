@@ -55,7 +55,7 @@ internal static unsafe class AndroidImageEncoder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Width, nameof(size));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height, nameof(size));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, int.MaxValue / AndroidBitmapInfo.PixelBytes / size.Height, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
 
         var output = default(CompressedOutput);
         try

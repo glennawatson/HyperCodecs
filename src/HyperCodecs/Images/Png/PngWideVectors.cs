@@ -24,11 +24,11 @@ internal static class PngWideVectors
         Vector128.Create((byte)0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x03, 0x03);
 
     /// <summary>Duplicates colour bytes into two RGB16 triples with space for opacity.</summary>
-    private static readonly Vector128<byte> RgbBytes =
+    private static readonly Vector128<byte> RedGreenBlueBytes =
         Vector128.Create((byte)0x00, 0x00, 0x01, 0x01, 0x02, 0x02, 0xFF, 0xFF, 0x03, 0x03, 0x04, 0x04, 0x05, 0x05, 0xFF, 0xFF);
 
     /// <summary>Duplicates each source byte in two eight-bit RGBA pixels.</summary>
-    private static readonly Vector128<byte> RgbaBytes =
+    private static readonly Vector128<byte> RedGreenBlueAlphaBytes =
         Vector128.Create((byte)0x00, 0x00, 0x01, 0x01, 0x02, 0x02, 0x03, 0x03, 0x04, 0x04, 0x05, 0x05, 0x06, 0x06, 0x07, 0x07);
 
     /// <summary>Expands grayscale words into two RGB16 triples with space for opacity.</summary>
@@ -40,11 +40,11 @@ internal static class PngWideVectors
         Vector128.Create((byte)0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x04, 0x05, 0x04, 0x05, 0x06, 0x07);
 
     /// <summary>Expands two three-word RGB pixels, leaving room for opacity.</summary>
-    private static readonly Vector128<byte> RgbWords =
+    private static readonly Vector128<byte> RedGreenBlueWords =
         Vector128.Create((byte)0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0xFF, 0xFF, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0xFF, 0xFF);
 
     /// <summary>Retains all byte positions of two sixteen-bit RGBA pixels before any byte-order correction.</summary>
-    private static readonly Vector128<byte> RgbaWords =
+    private static readonly Vector128<byte> RedGreenBlueAlphaWords =
         Vector128.Create((byte)0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F);
 
     /// <summary>Sets every fourth word to full opacity.</summary>
@@ -64,9 +64,9 @@ internal static class PngWideVectors
             return 0;
         }
 
-        if (header.Color == PngHeader.Rgba && step == PngWidePixels.Channels)
+        if (header.Color == PngHeader.RedGreenBlueAlpha && step == PngWidePixels.Channels)
         {
-            return ExpandRgba8(source, target);
+            return ExpandRedGreenBlueAlpha8(source, target);
         }
 
         var wide = header.Depth == PngHeader.WideDepth;
@@ -76,7 +76,7 @@ internal static class PngWideVectors
             indices ^= Vector128.Create((byte)1);
         }
 
-        var opacity = header.Color is PngHeader.GrayAlpha or PngHeader.Rgba ? Vector128<byte>.Zero : OpaqueWords;
+        var opacity = header.Color is PngHeader.GrayAlpha or PngHeader.RedGreenBlueAlpha ? Vector128<byte>.Zero : OpaqueWords;
         var inputStep = PixelPair * header.FilterStride;
         return step == PngWidePixels.Channels
             ? ShufflePairs(source, target, inputStep, indices, opacity)
@@ -91,8 +91,8 @@ internal static class PngWideVectors
     {
         PngHeader.Gray => wide ? GrayWords : GrayBytes,
         PngHeader.GrayAlpha => wide ? GrayAlphaWords : GrayAlphaBytes,
-        PngHeader.Rgb => wide ? RgbWords : RgbBytes,
-        _ => wide ? RgbaWords : RgbaBytes,
+        PngHeader.RedGreenBlue => wide ? RedGreenBlueWords : RedGreenBlueBytes,
+        _ => wide ? RedGreenBlueAlphaWords : RedGreenBlueAlphaBytes,
     };
 
     /// <summary>Expands two pixels per shuffle, including opaque alpha when absent in the input.</summary>
@@ -151,7 +151,7 @@ internal static class PngWideVectors
     /// <param name="source">The RGBA8 scanline.</param>
     /// <param name="target">The RGBA16 output samples.</param>
     /// <returns>The number of converted pixels.</returns>
-    private static int ExpandRgba8(ReadOnlySpan<byte> source, Span<ushort> target)
+    private static int ExpandRedGreenBlueAlpha8(ReadOnlySpan<byte> source, Span<ushort> target)
     {
         var offset = 0;
         ref var input = ref MemoryMarshal.GetReference(source);

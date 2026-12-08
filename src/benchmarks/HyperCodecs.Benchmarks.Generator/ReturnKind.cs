@@ -26,5 +26,5 @@ internal enum ReturnKind
     Value = 5,
 
     /// <summary>A ref struct, which cannot be passed on.</summary>
-    RefLike = 6,
+    ReferenceLike = 6,
 }

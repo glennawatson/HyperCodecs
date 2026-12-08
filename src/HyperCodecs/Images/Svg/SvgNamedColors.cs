@@ -18,25 +18,25 @@ internal static class SvgNamedColors
 
     /// <summary>Reads an ASCII case-insensitive colour keyword without allocating text.</summary>
     /// <param name="value">The XML or CSS value.</param>
-    /// <param name="rgba">The packed straight-alpha colour.</param>
+    /// <param name="redGreenBlueAlpha">The packed straight-alpha colour.</param>
     /// <returns>True if the value is one of the fixed CSS colours.</returns>
-    internal static bool TryRead(ReadOnlySpan<char> value, out uint rgba)
+    internal static bool TryRead(ReadOnlySpan<char> value, out uint redGreenBlueAlpha)
     {
-        rgba = 0;
+        redGreenBlueAlpha = 0;
         if (value.Length is < MinimumLength or > MaximumLength)
         {
             return false;
         }
 
         Span<byte> name = stackalloc byte[value.Length];
-        return Ascii.ToLower(value, name, out _) == OperationStatus.Done && TryFind(name, out rgba);
+        return Ascii.ToLower(value, name, out _) == OperationStatus.Done && TryFind(name, out redGreenBlueAlpha);
     }
 
     /// <summary>Searches only the sorted group with the exact byte length of the keyword.</summary>
     /// <param name="name">The name in lowercase ASCII.</param>
-    /// <param name="rgba">The packed colour, or zero if the name is absent.</param>
+    /// <param name="redGreenBlueAlpha">The packed colour, or zero if the name is absent.</param>
     /// <returns>True if the group contains the name.</returns>
-    private static bool TryFind(ReadOnlySpan<byte> name, out uint rgba)
+    private static bool TryFind(ReadOnlySpan<byte> name, out uint redGreenBlueAlpha)
     {
         var rows = SvgNamedColorData.Rows;
         var start = rows[name.Length];
@@ -51,7 +51,7 @@ internal static class SvgNamedColors
             var comparison = name.SequenceCompareTo(names.Slice(position, name.Length));
             if (comparison == 0)
             {
-                rgba = SvgNamedColorData.Values[middle];
+                redGreenBlueAlpha = SvgNamedColorData.Values[middle];
                 return true;
             }
 
@@ -65,7 +65,7 @@ internal static class SvgNamedColors
             }
         }
 
-        rgba = 0;
+        redGreenBlueAlpha = 0;
         return false;
     }
 }

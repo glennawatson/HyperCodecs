@@ -44,10 +44,10 @@ internal static class HuffmanTextRegions
 
     /// <summary>Gets the fixed numeric tables for the text region inside a dictionary symbol (T.88 Table 17).</summary>
     private static readonly HuffmanTextTables AggregateTables = new(
-        StandardHuffmanTables.F,
-        StandardHuffmanTables.H,
-        StandardHuffmanTables.K,
-        new HuffmanRefinementTables(StandardHuffmanTables.O, StandardHuffmanTables.O, StandardHuffmanTables.O, StandardHuffmanTables.O, StandardHuffmanTables.A));
+        StandardHuffmanTables.TableB6,
+        StandardHuffmanTables.TableB8,
+        StandardHuffmanTables.TableB11,
+        new HuffmanRefinementTables(StandardHuffmanTables.TableB15, StandardHuffmanTables.TableB15, StandardHuffmanTables.TableB15, StandardHuffmanTables.TableB15, StandardHuffmanTables.TableB1));
 
     /// <summary>Decodes the Huffman code lengths and draws each symbol on a rented bitmap.</summary>
     /// <param name="data">The encoded symbol identifier table and text bits.</param>
@@ -93,38 +93,38 @@ internal static class HuffmanTextRegions
     /// <param name="reader">The dictionary stream at the first strip coordinate.</param>
     /// <param name="settings">The aggregate's placement settings.</param>
     /// <param name="symbols">The symbols available so far in this dictionary.</param>
-    /// <param name="idBits">The dictionary-wide identifier width.</param>
+    /// <param name="identifierBits">The dictionary-wide identifier width.</param>
     /// <param name="output">The packed aggregate bitmap.</param>
     /// <param name="contexts">The shared dictionary refinement contexts.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     internal static void DecodeAggregate(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         in TextSettings settings,
         scoped ReadOnlySpan<SymbolBitmap> symbols,
-        int idBits,
+        int identifierBits,
         scoped Span<byte> output,
         scoped Span<byte> contexts,
         CancellationToken cancellationToken)
     {
-        var state = new HuffmanTextState(symbols, contexts, output, [], [], idBits);
+        var state = new HuffmanTextState(symbols, contexts, output, [], [], identifierBits);
         DecodeStrips(ref reader, settings, AggregateTables, state, cancellationToken);
     }
 
     /// <summary>Resolves a fixed-width identifier against the symbols already available.</summary>
     /// <param name="reader">The dictionary stream at the identifier.</param>
     /// <param name="symbols">The imported and already decoded symbols.</param>
-    /// <param name="idBits">The dictionary-wide identifier width.</param>
+    /// <param name="identifierBits">The dictionary-wide identifier width.</param>
     /// <returns>The selected bitmap.</returns>
     /// <exception cref="InvalidDataException">The identifier refers to a symbol not yet available.</exception>
-    internal static SymbolBitmap ReadFixedSymbol(scoped ref MsbBitReader reader, scoped ReadOnlySpan<SymbolBitmap> symbols, int idBits)
+    internal static SymbolBitmap ReadFixedSymbol(scoped ref MostSignificantBitReader reader, scoped ReadOnlySpan<SymbolBitmap> symbols, int identifierBits)
     {
-        var id = HuffmanTable.ReadBits(ref reader, idBits);
-        if (id >= (uint)symbols.Length)
+        var identifier = HuffmanTable.ReadBits(ref reader, identifierBits);
+        if (identifier >= (uint)symbols.Length)
         {
             throw new InvalidDataException("The JBIG2 Huffman aggregate references an unavailable symbol.");
         }
 
-        return symbols[(int)id];
+        return symbols[(int)identifier];
     }
 
     /// <summary>Decodes a byte-aligned arithmetic refinement block of the declared size.</summary>
@@ -137,7 +137,7 @@ internal static class HuffmanTextRegions
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The refined bitmap and its rental.</returns>
     internal static SymbolBitmap DecodeRefinement(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         in HuffmanTable sizeTable,
         SymbolBitmap original,
         RefinementGeometry geometry,
@@ -158,9 +158,9 @@ internal static class HuffmanTextRegions
     private static HuffmanTextTables SelectTables(ushort flags, bool refined, ReadOnlySpan<HuffmanTable> customTables)
     {
         var select = new HuffmanTableSelection(customTables);
-        var first = select.Select(flags & SelectorMask, StandardHuffmanTables.F, StandardHuffmanTables.G, null, false);
-        var next = select.Select((flags >> NextShift) & SelectorMask, StandardHuffmanTables.H, StandardHuffmanTables.I, StandardHuffmanTables.J, true);
-        var strip = select.Select((flags >> StripShift) & SelectorMask, StandardHuffmanTables.K, StandardHuffmanTables.L, StandardHuffmanTables.M, false);
+        var first = select.Select(flags & SelectorMask, StandardHuffmanTables.TableB6, StandardHuffmanTables.TableB7, null, false);
+        var next = select.Select((flags >> NextShift) & SelectorMask, StandardHuffmanTables.TableB8, StandardHuffmanTables.TableB9, StandardHuffmanTables.TableB10, true);
+        var strip = select.Select((flags >> StripShift) & SelectorMask, StandardHuffmanTables.TableB11, StandardHuffmanTables.TableB12, StandardHuffmanTables.TableB13, false);
         HuffmanRefinementTables? refinement = refined ? SelectRefinementTables(ref select, flags) : null;
         select.VerifyComplete();
         return new(first, next, strip, refinement);
@@ -176,7 +176,7 @@ internal static class HuffmanTextRegions
         var height = SelectDelta(ref select, flags >> HeightShift);
         var x = SelectDelta(ref select, flags >> HorizontalShift);
         var y = SelectDelta(ref select, flags >> VerticalShift);
-        var length = select.Select((flags & CustomLength) == 0 ? 0 : HuffmanTableSelection.Custom, StandardHuffmanTables.A, null, null, false);
+        var length = select.Select((flags & CustomLength) == 0 ? 0 : HuffmanTableSelection.Custom, StandardHuffmanTables.TableB1, null, null, false);
         return new(width, height, x, y, length);
     }
 
@@ -186,7 +186,7 @@ internal static class HuffmanTextRegions
     /// <returns>The selected delta table.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static HuffmanTable SelectDelta(scoped ref HuffmanTableSelection select, int flags) =>
-        select.Select(flags & SelectorMask, StandardHuffmanTables.N, StandardHuffmanTables.O, null, false);
+        select.Select(flags & SelectorMask, StandardHuffmanTables.TableB14, StandardHuffmanTables.TableB15, null, false);
 
     /// <summary>Initializes bounded scratch for the symbol prefixes and arithmetic contexts.</summary>
     /// <param name="data">The Huffman stream including the symbol code lengths.</param>
@@ -216,10 +216,12 @@ internal static class HuffmanTextRegions
         int[]? rental = null;
         try
         {
-            Span<int> ids = symbols.Length <= HuffmanSymbolCodes.StackSymbols ? stackalloc int[symbols.Length] : (rental = ArrayPool<int>.Shared.Rent(symbols.Length)).AsSpan(0, symbols.Length);
-            var reader = new MsbBitReader(data);
-            var assigned = HuffmanSymbolCodes.Read(ref reader, counts, ids, cancellationToken);
-            var state = new HuffmanTextState(symbols, contexts, output, counts, ids[..assigned], 0);
+            Span<int> identifiers = symbols.Length <= HuffmanSymbolCodes.StackSymbols
+                ? stackalloc int[symbols.Length]
+                : (rental = ArrayPool<int>.Shared.Rent(symbols.Length)).AsSpan(0, symbols.Length);
+            var reader = new MostSignificantBitReader(data);
+            var assigned = HuffmanSymbolCodes.Read(ref reader, counts, identifiers, cancellationToken);
+            var state = new HuffmanTextState(symbols, contexts, output, counts, identifiers[..assigned], 0);
             DecodeStrips(ref reader, settings, tables, state, cancellationToken);
         }
         finally
@@ -238,7 +240,7 @@ internal static class HuffmanTextRegions
     /// <param name="state">The available symbols, shared contexts and packed destination.</param>
     /// <param name="cancellationToken">Cancels drawing.</param>
     private static void DecodeStrips(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         in TextSettings settings,
         in HuffmanTextTables tables,
         scoped HuffmanTextState state,
@@ -264,30 +266,30 @@ internal static class HuffmanTextRegions
     /// <returns>The new coordinates and number of decoded instances.</returns>
     /// <exception cref="InvalidDataException">The stream names an absent symbol or exceeds the advertised count.</exception>
     private static StripCursor ReadStrip(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         in TextSettings settings,
         in HuffmanTextTables tables,
         scoped HuffmanTextState state,
         StripCursor cursor,
         CancellationToken cancellationToken)
     {
-        var strip = TextArithmetic.ValidateCoordinate(cursor.T + ((long)tables.Strip.ReadRequired(ref reader) * settings.StripSize));
+        var strip = TextArithmetic.ValidateCoordinate(cursor.Across + ((long)tables.Strip.ReadRequired(ref reader) * settings.StripSize));
         var first = TextArithmetic.ValidateCoordinate((long)cursor.First + tables.First.ReadRequired(ref reader));
         var offsetBits = BitOperations.Log2((uint)settings.StripSize);
-        var s = first;
+        var along = first;
         var count = cursor.Count;
         while (count < settings.Instances)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var t = TextArithmetic.ValidateCoordinate((long)strip + HuffmanTable.ReadBits(ref reader, offsetBits));
-            var advance = ReadInstance(ref reader, settings, tables, state, new(s, t), cancellationToken);
+            var across = TextArithmetic.ValidateCoordinate((long)strip + HuffmanTable.ReadBits(ref reader, offsetBits));
+            var advance = ReadInstance(ref reader, settings, tables, state, new(along, across), cancellationToken);
             count++;
             if (tables.Next.Read(ref reader) is not { } delta)
             {
                 return new(strip, first, count);
             }
 
-            s = TextArithmetic.ValidateCoordinate((long)s + advance + delta + settings.DeltaS);
+            along = TextArithmetic.ValidateCoordinate((long)along + advance + delta + settings.DeltaAlong);
         }
 
         throw new InvalidDataException("The JBIG2 Huffman strip exceeds the declared instance count.");
@@ -302,16 +304,16 @@ internal static class HuffmanTextRegions
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The advance of the actual bitmap placed.</returns>
     private static int ReadInstance(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         in TextSettings settings,
         in HuffmanTextTables tables,
         scoped HuffmanTextState state,
         TextPoint point,
         CancellationToken cancellationToken)
     {
-        var original = state.IdBits == 0
-            ? state.Symbols[state.Ids[HuffmanTable.ReadCanonicalIndex(ref reader, state.Counts, state.Ids.Length)]]
-            : ReadFixedSymbol(ref reader, state.Symbols, state.IdBits);
+        var original = state.IdentifierBits == 0
+            ? state.Symbols[state.Identifiers[HuffmanTable.ReadCanonicalIndex(ref reader, state.Counts, state.Identifiers.Length)]]
+            : ReadFixedSymbol(ref reader, state.Symbols, state.IdentifierBits);
         if (tables.Refinement is not { } refinement || HuffmanTable.ReadBits(ref reader, 1) == 0)
         {
             return TextArithmetic.DrawInstance(original, settings, point, state.Output, cancellationToken);
@@ -334,19 +336,25 @@ internal static class HuffmanTextRegions
     }
 
     /// <summary>The location and total instance count at the end of a Huffman text strip.</summary>
-    /// <param name="T">The secondary coordinate of the strip.</param>
+    /// <param name="Across">The secondary coordinate of the strip.</param>
     /// <param name="First">The first symbol's primary coordinate.</param>
     /// <param name="Count">The total number of symbols drawn.</param>
-    private readonly record struct StripCursor(int T, int First, int Count);
+    private readonly record struct StripCursor(int Across, int First, int Count);
 
     /// <summary>The per-region symbols, refinement contexts and destination.</summary>
     /// <param name="symbols">The available symbols.</param>
     /// <param name="contexts">The refinement states shared across all of the region's arithmetic blocks.</param>
     /// <param name="output">The target bitmap.</param>
     /// <param name="counts">The counts of assigned prefixes by length.</param>
-    /// <param name="ids">The symbol identifiers in canonical prefix order.</param>
-    /// <param name="idBits">The fixed identifier width, or zero for canonical identifiers.</param>
-    private readonly ref struct HuffmanTextState(ReadOnlySpan<SymbolBitmap> symbols, Span<byte> contexts, Span<byte> output, ReadOnlySpan<int> counts, ReadOnlySpan<int> ids, int idBits)
+    /// <param name="identifiers">The symbol identifiers in canonical prefix order.</param>
+    /// <param name="identifierBits">The fixed identifier width, or zero for canonical identifiers.</param>
+    private readonly ref struct HuffmanTextState(
+        ReadOnlySpan<SymbolBitmap> symbols,
+        Span<byte> contexts,
+        Span<byte> output,
+        ReadOnlySpan<int> counts,
+        ReadOnlySpan<int> identifiers,
+        int identifierBits)
     {
         /// <summary>Gets the imported symbol bitmaps.</summary>
         internal ReadOnlySpan<SymbolBitmap> Symbols { get; } = symbols;
@@ -361,9 +369,9 @@ internal static class HuffmanTextRegions
         internal ReadOnlySpan<int> Counts { get; } = counts;
 
         /// <summary>Gets the identifiers in canonical prefix order.</summary>
-        internal ReadOnlySpan<int> Ids { get; } = ids;
+        internal ReadOnlySpan<int> Identifiers { get; } = identifiers;
 
         /// <summary>Gets the fixed identifier width for a dictionary aggregate.</summary>
-        internal int IdBits { get; } = idBits;
+        internal int IdentifierBits { get; } = identifierBits;
     }
 }

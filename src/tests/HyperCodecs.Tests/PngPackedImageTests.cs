@@ -73,12 +73,12 @@ public sealed class PngPackedImageTests
     [Arguments(PngGrayscaleDepth.Eight, true)]
     public void Decode_GeneratedGrayscale_PreservesPackedSamples(PngGrayscaleDepth depth, bool interlaced, CancellationToken token)
     {
-        const int MaxWidth = 259;
-        const int MaxHeight = 11;
-        Gen.Byte.Array[(MaxWidth * MaxHeight) + sizeof(ushort)].Sample(
+        const int MaximumWidth = 259;
+        const int MaximumHeight = 11;
+        Gen.Byte.Array[(MaximumWidth * MaximumHeight) + sizeof(ushort)].Sample(
             bytes =>
             {
-                var size = new ImageSize((bytes[0] % MaxWidth) + 1, (bytes[1] % MaxHeight) + 1);
+                var size = new ImageSize((bytes[0] % MaximumWidth) + 1, (bytes[1] % MaximumHeight) + 1);
                 var samples = bytes.AsSpan(sizeof(ushort), size.Width * size.Height);
                 return GrayRoundTrip(samples, size, depth, interlaced, token);
             },
@@ -92,7 +92,7 @@ public sealed class PngPackedImageTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public void Decode_GeneratedRgb16_PreservesNetworkOrder(bool interlaced, CancellationToken token)
+    public void Decode_GeneratedRedGreenBlue16_PreservesNetworkOrder(bool interlaced, CancellationToken token)
     {
         const int Width = 35;
         const int Height = 9;
@@ -102,13 +102,13 @@ public sealed class PngPackedImageTests
             bytes =>
             {
                 var samples = new ushort[Stride * Height];
-                for (var i = 0; i < samples.Length; i++)
+                for (var index = 0; index < samples.Length; index++)
                 {
-                    samples[i] = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(i * sizeof(ushort)));
+                    samples[index] = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(index * sizeof(ushort)));
                 }
 
                 var encoded = new ArrayBufferWriter<byte>();
-                PngEncoder.Encode16(samples, new(Width, Height), Stride, Png16BitLayout.Rgb, interlaced, encoded, token);
+                PngEncoder.Encode16(samples, new(Width, Height), Stride, Png16BitLayout.RedGreenBlue, interlaced, encoded, token);
                 var output = new byte[bytes.Length];
                 PngDecoder.OpenPacked(encoded.WrittenMemory, token).Decode(output, token);
                 return output.AsSpan().SequenceEqual(bytes);

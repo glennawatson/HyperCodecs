@@ -50,10 +50,10 @@ internal static class H264Transform
     private const int Row3 = 12;
 
     /// <summary>The steps of the quantiser that double the scale.</summary>
-    private const int QpPerOctave = 6;
+    private const int QuantiserPerOctave = 6;
 
     /// <summary>The quantiser from which the luma DC scaling shifts left.</summary>
-    private const int DcLeftShiftQp = 36;
+    private const int AverageLeftShiftQuantiser = 36;
 
     /// <summary>The bits the scaled coefficients are shifted right by before they are used.</summary>
     private const int ScaleShift = 4;
@@ -80,7 +80,7 @@ internal static class H264Transform
     /// <param name="first">The first position to scale: 1 when the DC value is scaled separately.</param>
     internal static void Scale4x4(Span<int> coefficients, int quantizer, ReadOnlySpan<int> factors, int first)
     {
-        var shift = (quantizer / QpPerOctave) - ScaleShift;
+        var shift = (quantizer / QuantiserPerOctave) - ScaleShift;
         if (shift >= 0)
         {
             for (var index = first; index < BlockSize; index++)
@@ -102,11 +102,11 @@ internal static class H264Transform
     /// <param name="levels">The 16 DC levels as a 4x4 matrix by raster position; the scaled DC values replace them.</param>
     /// <param name="quantizer">The quantiser.</param>
     /// <param name="factor">The level scale factor of position 0.</param>
-    internal static void LumaDc(Span<int> levels, int quantizer, int factor)
+    internal static void LumaAverage(Span<int> levels, int quantizer, int factor)
     {
         Hadamard4x4(levels);
-        var shift = (quantizer / QpPerOctave) - LumaConstantScaleShift;
-        if (quantizer >= DcLeftShiftQp)
+        var shift = (quantizer / QuantiserPerOctave) - LumaConstantScaleShift;
+        if (quantizer >= AverageLeftShiftQuantiser)
         {
             for (var index = 0; index < BlockSize; index++)
             {
@@ -127,7 +127,7 @@ internal static class H264Transform
     /// <param name="levels">The 4 DC levels in raster order; the scaled DC values replace them.</param>
     /// <param name="quantizer">The chroma quantiser.</param>
     /// <param name="factor">The level scale factor of position 0.</param>
-    internal static void ChromaDc2x2(Span<int> levels, int quantizer, int factor)
+    internal static void ChromaAverage2x2(Span<int> levels, int quantizer, int factor)
     {
         var a = levels[0] + levels[1];
         var b = levels[0] - levels[1];
@@ -139,7 +139,7 @@ internal static class H264Transform
         levels[Column3] = b - d;
         for (var index = 0; index < levels.Length; index++)
         {
-            levels[index] = ((levels[index] * factor) << (quantizer / QpPerOctave)) >> ChromaConstantScaleShift;
+            levels[index] = ((levels[index] * factor) << (quantizer / QuantiserPerOctave)) >> ChromaConstantScaleShift;
         }
     }
 
@@ -182,7 +182,7 @@ internal static class H264Transform
     /// <param name="factors">The level scale factors of the list and remainder.</param>
     internal static void Scale8x8(Span<int> coefficients, int quantizer, ReadOnlySpan<int> factors)
     {
-        var shift = (quantizer / QpPerOctave) - LargeScaleShift;
+        var shift = (quantizer / QuantiserPerOctave) - LargeScaleShift;
         if (shift >= 0)
         {
             for (var index = 0; index < LargeBlockSize; index++)

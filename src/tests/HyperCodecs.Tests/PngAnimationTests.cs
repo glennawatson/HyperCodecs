@@ -36,7 +36,7 @@ public sealed class PngAnimationTests
     private static ReadOnlySpan<byte> IndexedHeader => [0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x01, 0x03, 0x00, 0x00, 0x00];
 
     /// <summary>Gets the IHDR payload for the RGB fixture.</summary>
-    private static ReadOnlySpan<byte> RgbHeader => [0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00];
+    private static ReadOnlySpan<byte> RedGreenBlueHeader => [0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00];
 
     /// <summary>Checks base image participation, OVER, SOURCE, and all three disposal operations.</summary>
     /// <param name="index">The animation frame to decode.</param>
@@ -64,7 +64,7 @@ public sealed class PngAnimationTests
     public async Task DecodeFrame_DefaultExcluded_StartsWithTransparentBlack(CancellationToken cancellationToken)
     {
         var image = WriteExcludedAnimation(1, [0x0B, 0x0C, 0x0D, 0x80], cancellationToken);
-        var output = new byte[Size.RgbaByteCount];
+        var output = new byte[Size.RedGreenBlueAlphaByteCount];
         await Assert.That(PngImage.Decode(image, output, cancellationToken)).IsEqualTo(Size);
         await Assert.That(output.AsSpan().SequenceEqual(DefaultPixels)).IsTrue();
         output.AsSpan().Clear();
@@ -81,9 +81,9 @@ public sealed class PngAnimationTests
     [Test]
     public async Task DecodeFrame_Adam7OverAtOffset_MatchesOpaqueCanvas(CancellationToken cancellationToken)
     {
-        const int MaxSide = 21;
+        const int MaximumSide = 21;
         const int Iterations = 48;
-        var sizes = Gen.Select(Gen.Int[1, MaxSide], Gen.Int[1, MaxSide], static (width, height) => new ImageSize(width, height));
+        var sizes = Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], static (width, height) => new ImageSize(width, height));
         var checkedCases = 0;
         Gen.Select(sizes, Gen.Int, static (size, seed) => new InterlacedSample(size, seed)).Sample(
             sample =>
@@ -119,7 +119,7 @@ public sealed class PngAnimationTests
         WriteData(writer, Compress(validFrame ? [0] : [0x80], badFilter ? byte.MaxValue : (byte)0, cancellationToken), ref sequence, cancellationToken);
         WriteFrame(writer, control with { Disposal = PngFrameControl.Keep }, [0], ref sequence, cancellationToken);
         PngEncodedChunk.Write(writer, PngChunk.End, [], cancellationToken);
-        var output = new byte[Size.RgbaByteCount];
+        var output = new byte[Size.RedGreenBlueAlphaByteCount];
         if (validFrame)
         {
             await Assert.That(ImageFrames.Decode(writer.WrittenMemory, 1, output, cancellationToken)).IsEqualTo(Size);
@@ -146,7 +146,7 @@ public sealed class PngAnimationTests
         const int AnimationFrames = 2;
         const string Red = "FF0000FF";
         const string Blue = "0000FFFF";
-        var writer = OpenHeader(indexed ? IndexedHeader : RgbHeader, cancellationToken);
+        var writer = OpenHeader(indexed ? IndexedHeader : RedGreenBlueHeader, cancellationToken);
         WriteAnimationControl(writer, AnimationFrames, cancellationToken);
         if (indexed)
         {
@@ -165,7 +165,7 @@ public sealed class PngAnimationTests
         var foreground = new PngFrameControl(new(1, 1), 1, 0, PngFrameControl.Keep, PngFrameControl.Over, 0, 0);
         WriteFrame(writer, foreground, indexed ? [0x80] : [0, 0, 0xFF], ref sequence, cancellationToken);
         PngEncodedChunk.Write(writer, PngChunk.End, [], cancellationToken);
-        var output = new byte[Size.RgbaByteCount];
+        var output = new byte[Size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageFrames.Decode(writer.WrittenMemory, 1, output, cancellationToken)).IsEqualTo(Size);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo(Red + (transparent ? Red : Blue) + Red);
     }
@@ -181,7 +181,7 @@ public sealed class PngAnimationTests
     public async Task Scratch_TallFrame_DependsOnlyOnWidth(int mode, int bytes)
     {
         const int Width = 4;
-        var header = new PngHeader(new(Width, 1), PngHeader.ByteBits, PngHeader.Rgba, Interlaced: true);
+        var header = new PngHeader(new(Width, 1), PngHeader.ByteBits, PngHeader.RedGreenBlueAlpha, Interlaced: true);
         await Assert.That(PngStreamingScanlines.GetScratchLength(header, (PngRowMode)mode, 0)).IsEqualTo(bytes);
         await Assert.That(PngStreamingScanlines.GetScratchLength(header with { Size = new(Width, int.MaxValue) }, (PngRowMode)mode, 0)).IsEqualTo(bytes);
     }
@@ -198,7 +198,7 @@ public sealed class PngAnimationTests
         WriteAnimationControl(writer, 1, cancellationToken);
         PngEncodedChunk.Write(writer, PngChunk.ImageData, Compress(DefaultPixels, cancellationToken), cancellationToken);
         PngEncodedChunk.Write(writer, PngChunk.End, [], cancellationToken);
-        var output = new byte[Size.RgbaByteCount];
+        var output = new byte[Size.RedGreenBlueAlphaByteCount];
         await Assert.That(PngAnimation.DecodeFrame(writer.WrittenMemory, 0, output, cancellationToken)).IsEqualTo(Size);
         await Assert.That(output.AsSpan().SequenceEqual(DefaultPixels)).IsTrue();
     }
@@ -247,7 +247,7 @@ public sealed class PngAnimationTests
     {
         var writer = new ArrayBufferWriter<byte>();
         PngEncoder.Encode(DefaultPixels, Size, writer, cancellationToken);
-        var output = new byte[Size.RgbaByteCount];
+        var output = new byte[Size.RedGreenBlueAlphaByteCount];
         await Assert.That(PngAnimation.GetFrameCount(writer.WrittenSpan, cancellationToken)).IsEqualTo(1);
         await Assert.That(ImageFrames.GetDelay(writer.WrittenSpan, 0, cancellationToken)).IsEqualTo(TimeSpan.Zero);
         await Assert.That(PngAnimation.DecodeFrame(writer.WrittenMemory, 0, output, cancellationToken)).IsEqualTo(Size);
@@ -267,7 +267,7 @@ public sealed class PngAnimationTests
     public async Task GetFrameCount_MalformedAnimation_RejectsOnlyAnimation(int count, uint sequence, CancellationToken cancellationToken)
     {
         var image = WriteDisposalAnimation(count, sequence, cancellationToken);
-        var output = new byte[Size.RgbaByteCount];
+        var output = new byte[Size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => PngAnimation.GetFrameCount(image.Span, cancellationToken)).Throws<InvalidDataException>();
         await Assert.That(PngImage.Decode(image, output, cancellationToken)).IsEqualTo(Size);
         await Assert.That(output.AsSpan().SequenceEqual(DefaultPixels)).IsTrue();
@@ -350,7 +350,7 @@ public sealed class PngAnimationTests
                 sample =>
                 {
                     var image = WriteExcludedAnimation(sample.X, sample.Pixel, cancellationToken);
-                    var expected = new byte[Size.RgbaByteCount];
+                    var expected = new byte[Size.RedGreenBlueAlphaByteCount];
                     sample.Pixel.CopyTo(expected.AsSpan(sample.X * ImageSize.PixelBytes));
                     var actual = new byte[expected.Length];
                     verified++;
@@ -419,8 +419,8 @@ public sealed class PngAnimationTests
         const int OffsetX = 2;
         const int Alpha = ImageSize.PixelBytes - 1;
         var canvas = new ImageSize(sample.Size.Width + ExtraWidth, sample.Size.Height + ExtraHeight);
-        var background = new byte[canvas.RgbaByteCount];
-        var foreground = new byte[sample.Size.RgbaByteCount];
+        var background = new byte[canvas.RedGreenBlueAlphaByteCount];
+        var foreground = new byte[sample.Size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(sample.Seed);
         random.NextBytes(background);
         random.NextBytes(foreground);
@@ -431,7 +431,7 @@ public sealed class PngAnimationTests
 
         var control = new PngFrameControl(sample.Size, OffsetX, 1, PngFrameControl.Keep, PngFrameControl.Over, 0, 0);
         var animation = EncodeInterlaced(canvas, background, foreground, in control, cancellationToken);
-        var output = new byte[canvas.RgbaByteCount];
+        var output = new byte[canvas.RedGreenBlueAlphaByteCount];
         var expected = background.ToArray();
         OverlayReference(expected, foreground, canvas.Width, in control);
         return ImageFrames.Decode(animation, 1, output, cancellationToken) == canvas && output.AsSpan().SequenceEqual(expected);

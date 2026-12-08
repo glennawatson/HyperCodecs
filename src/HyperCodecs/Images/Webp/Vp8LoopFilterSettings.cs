@@ -24,7 +24,7 @@ internal readonly record struct Vp8LoopFilterSettings(bool Simple, int Level, in
     /// <summary>Reads whether and how to filter. Non-intra deltas do not affect the keyframe but must be consumed.</summary>
     /// <param name="bits">The control partition decoder.</param>
     /// <returns>The keyframe's loop filter settings.</returns>
-    internal static Vp8LoopFilterSettings Read(scoped ref Vp8Bool bits)
+    internal static Vp8LoopFilterSettings Read(scoped ref Vp8Boolean bits)
     {
         var simple = bits.Flag();
         var level = bits.Literal(LevelBits);
@@ -42,7 +42,7 @@ internal readonly record struct Vp8LoopFilterSettings(bool Simple, int Level, in
     /// <summary>Reads four deltas in wire order and retains the first keyframe entry.</summary>
     /// <param name="bits">The control partition decoder.</param>
     /// <returns>The intra reference or subblock prediction mode adjustment.</returns>
-    private static int ReadDeltas(scoped ref Vp8Bool bits)
+    private static int ReadDeltas(scoped ref Vp8Boolean bits)
     {
         var keyframe = bits.OptionalSigned(LevelBits);
         for (var index = 1; index < DeltaCount; index++)

@@ -15,10 +15,10 @@ namespace HyperCodecs.Images.Jpeg2000;
 internal readonly record struct Jpeg2000TileGrid(Jpeg2000Bounds Image, uint Left, uint Top, uint Width, uint Height, int Columns, int Count)
 {
     /// <summary>The maximum tile count in T.800 Table A.5. The final Isot value is reserved.</summary>
-    private const int MaxTiles = ushort.MaxValue;
+    private const int MaximumTiles = ushort.MaxValue;
 
     /// <summary>Gets the largest clipped tile width and height.</summary>
-    internal ImageSize MaxTileSize => new(
+    internal ImageSize MaximumTileSize => new(
         LargestAxis(Image.Left, Image.Right, Left, Width, Columns),
         LargestAxis(Image.Top, Image.Bottom, Top, Height, Count / Columns));
 
@@ -39,7 +39,7 @@ internal readonly record struct Jpeg2000TileGrid(Jpeg2000Bounds Image, uint Left
 
         var columns = ((image.Right - left - 1) / width) + 1;
         var count = (ulong)columns * (((image.Bottom - top - 1) / height) + 1);
-        if (count > MaxTiles)
+        if (count > MaximumTiles)
         {
             throw new InvalidDataException("The JPEG 2000 tile count exceeds the SIZ limit.");
         }

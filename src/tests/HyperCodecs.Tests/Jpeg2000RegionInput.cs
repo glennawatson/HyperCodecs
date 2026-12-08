@@ -24,17 +24,17 @@ internal static class Jpeg2000RegionInput
     /// <returns>A grayscale JPEG 2000 Part 1 codestream.</returns>
     internal static byte[] Build(ReadOnlySpan<byte> values, ImageSize size, byte shift, bool layered, CancellationToken cancellationToken)
     {
-        var rgba = new byte[size.RgbaByteCount];
+        var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
         for (var x = 0; x < values.Length; x++)
         {
-            rgba[x * ImageSize.PixelBytes] = values[x];
+            redGreenBlueAlpha[x * ImageSize.PixelBytes] = values[x];
         }
 
-        var encoded = new byte[rgba.Length + Jpeg2000EncodePacket.MaxHeaderBytes];
-        var length = Jpeg2000EncodeBlock.Write(rgba, 0, new(size.Width, size.Height, size.Width * ImageSize.PixelBytes), encoded, cancellationToken);
+        var encoded = new byte[redGreenBlueAlpha.Length + Jpeg2000EncodePacket.MaximumHeaderBytes];
+        var length = Jpeg2000EncodeBlock.Write(redGreenBlueAlpha, 0, new(size.Width, size.Height, size.Width * ImageSize.PixelBytes), encoded, cancellationToken);
         var band = new Jpeg2000TileBand(0, 0, size.Width, size.Height, Jpeg2000Tile.BandKind.Low, new(NominalPlanes, 0), default);
         Span<Jpeg2000Packet> codeword = stackalloc Jpeg2000Packet[1];
-        _ = Jpeg2000Packet.Read(encoded.AsSpan(0, length), [band], codeword, requiresEph: false);
+        _ = Jpeg2000Packet.Read(encoded.AsSpan(0, length), [band], codeword, requiresEndOfPacketHeader: false);
         var contribution = codeword[0];
         var total = contribution.Passes;
         var missing = NominalPlanes + shift - contribution.BitPlanes;

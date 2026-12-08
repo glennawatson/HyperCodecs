@@ -14,13 +14,13 @@ internal static class SilkPulses
     private const int TotalBits = 8;
 
     /// <summary>The number of symbols in a distribution of pulse counts.</summary>
-    private const int PulseSymbols = SilkConstants.MaxPulses + 2;
+    private const int PulseSymbols = SilkConstants.MaximumPulses + 2;
 
     /// <summary>The symbol of the pulse count that says more bits follow.</summary>
-    private const int MoreBits = SilkConstants.MaxPulses + 1;
+    private const int MoreBits = SilkConstants.MaximumPulses + 1;
 
     /// <summary>The count of extra bits after which the escape symbol is no longer possible.</summary>
-    private const int MaxExtraBits = 10;
+    private const int MaximumExtraBits = 10;
 
     /// <summary>The number of rate level distributions for each signal type group.</summary>
     private const int RateLevelSymbols = 9;
@@ -44,21 +44,21 @@ internal static class SilkPulses
     /// <param name="decoder">The range decoder.</param>
     /// <param name="pulses">Receives the pulses with their signs, one for each sample, rounded up to a whole block.</param>
     /// <param name="signalType">The signal type.</param>
-    /// <param name="quantOffsetType">The quantisation offset type.</param>
+    /// <param name="quantisationOffsetType">The quantisation offset type.</param>
     /// <param name="frameLength">The samples of the frame.</param>
-    internal static void Decode(ref OpusRangeDecoder decoder, Span<int> pulses, int signalType, int quantOffsetType, int frameLength)
+    internal static void Decode(ref OpusRangeDecoder decoder, Span<int> pulses, int signalType, int quantisationOffsetType, int frameLength)
     {
-        var rateLevel = decoder.ReadSymbol(SilkTables.RateLevelIcdf.Slice((signalType >> 1) * RateLevelSymbols, RateLevelSymbols), TotalBits);
-        var blocks = (frameLength + SilkConstants.ShellBlockLength - 1) >> SilkConstants.ShellBlockLengthLog2;
-        Span<int> sums = stackalloc int[SilkConstants.MaxShellBlocks];
-        Span<int> extraBits = stackalloc int[SilkConstants.MaxShellBlocks];
+        var rateLevel = decoder.ReadSymbol(SilkTables.RateLevelProbabilityTable.Slice((signalType >> 1) * RateLevelSymbols, RateLevelSymbols), TotalBits);
+        var blocks = (frameLength + SilkConstants.ShellBlockLength - 1) >> SilkConstants.ShellBlockLengthLogarithm2;
+        Span<int> sums = stackalloc int[SilkConstants.MaximumShellBlocks];
+        Span<int> extraBits = stackalloc int[SilkConstants.MaximumShellBlocks];
         ReadBlockSums(ref decoder, rateLevel, blocks, sums, extraBits);
-        for (var i = 0; i < blocks; i++)
+        for (var blockIndex = 0; blockIndex < blocks; blockIndex++)
         {
-            var block = pulses.Slice(i * SilkConstants.ShellBlockLength, SilkConstants.ShellBlockLength);
-            if (sums[i] > 0)
+            var block = pulses.Slice(blockIndex * SilkConstants.ShellBlockLength, SilkConstants.ShellBlockLength);
+            if (sums[blockIndex] > 0)
             {
-                DecodeShell(ref decoder, block, sums[i]);
+                DecodeShell(ref decoder, block, sums[blockIndex]);
             }
             else
             {
@@ -66,18 +66,18 @@ internal static class SilkPulses
             }
         }
 
-        for (var i = 0; i < blocks; i++)
+        for (var blockIndex = 0; blockIndex < blocks; blockIndex++)
         {
-            if (extraBits[i] <= 0)
+            if (extraBits[blockIndex] <= 0)
             {
                 continue;
             }
 
-            ReadExtraBits(ref decoder, pulses.Slice(i * SilkConstants.ShellBlockLength, SilkConstants.ShellBlockLength), extraBits[i]);
-            sums[i] |= extraBits[i] << ExtraShift;
+            ReadExtraBits(ref decoder, pulses.Slice(blockIndex * SilkConstants.ShellBlockLength, SilkConstants.ShellBlockLength), extraBits[blockIndex]);
+            sums[blockIndex] |= extraBits[blockIndex] << ExtraShift;
         }
 
-        DecodeSigns(ref decoder, pulses, frameLength, signalType, quantOffsetType, sums);
+        DecodeSigns(ref decoder, pulses, frameLength, signalType, quantisationOffsetType, sums);
     }
 
     /// <summary>Reads the number of pulses of each block, and how many extra bits each block needs.</summary>
@@ -88,17 +88,17 @@ internal static class SilkPulses
     /// <param name="extraBits">Receives the extra bits of each block.</param>
     private static void ReadBlockSums(ref OpusRangeDecoder decoder, int rateLevel, int blocks, scoped Span<int> sums, scoped Span<int> extraBits)
     {
-        var table = SilkTables.PulsesPerBlockIcdf;
+        var table = SilkTables.PulsesPerBlockProbabilityTable;
         var own = table.Slice(rateLevel * PulseSymbols, PulseSymbols);
-        for (var i = 0; i < blocks; i++)
+        for (var blockIndex = 0; blockIndex < blocks; blockIndex++)
         {
-            extraBits[i] = 0;
-            sums[i] = decoder.ReadSymbol(own, TotalBits);
-            while (sums[i] == MoreBits)
+            extraBits[blockIndex] = 0;
+            sums[blockIndex] = decoder.ReadSymbol(own, TotalBits);
+            while (sums[blockIndex] == MoreBits)
             {
-                extraBits[i]++;
-                var last = table[(((SilkConstants.RateLevels - 1) * PulseSymbols) + (extraBits[i] == MaxExtraBits ? 1 : 0))..];
-                sums[i] = decoder.ReadSymbol(last, TotalBits);
+                extraBits[blockIndex]++;
+                var last = table[(((SilkConstants.RateLevels - 1) * PulseSymbols) + (extraBits[blockIndex] == MaximumExtraBits ? 1 : 0))..];
+                sums[blockIndex] = decoder.ReadSymbol(last, TotalBits);
             }
         }
     }
@@ -109,15 +109,15 @@ internal static class SilkPulses
     /// <param name="bits">The extra bits of each pulse.</param>
     private static void ReadExtraBits(ref OpusRangeDecoder decoder, Span<int> block, int bits)
     {
-        for (var k = 0; k < block.Length; k++)
+        for (var blockIndex = 0; blockIndex < block.Length; blockIndex++)
         {
-            var magnitude = block[k];
-            for (var j = 0; j < bits; j++)
+            var magnitude = block[blockIndex];
+            for (var index = 0; index < bits; index++)
             {
-                magnitude = (magnitude << 1) + decoder.ReadSymbol(SilkTables.LsbIcdf, TotalBits);
+                magnitude = (magnitude << 1) + decoder.ReadSymbol(SilkTables.LeastSignificantBitsProbabilityTable, TotalBits);
             }
 
-            block[k] = magnitude;
+            block[blockIndex] = magnitude;
         }
     }
 
@@ -161,30 +161,30 @@ internal static class SilkPulses
     /// <param name="pulses">The pulses, to which the signs are applied.</param>
     /// <param name="frameLength">The samples of the frame.</param>
     /// <param name="signalType">The signal type.</param>
-    /// <param name="quantOffsetType">The quantisation offset type.</param>
+    /// <param name="quantisationOffsetType">The quantisation offset type.</param>
     /// <param name="sums">For each block, its pulse count, with its extra bits above bit 5.</param>
-    private static void DecodeSigns(ref OpusRangeDecoder decoder, Span<int> pulses, int frameLength, int signalType, int quantOffsetType, scoped ReadOnlySpan<int> sums)
+    private static void DecodeSigns(ref OpusRangeDecoder decoder, Span<int> pulses, int frameLength, int signalType, int quantisationOffsetType, scoped ReadOnlySpan<int> sums)
     {
-        var row = SignTableSize * (quantOffsetType + (signalType << SignalTypeShift));
-        var table = SilkTables.SignIcdf.Slice(row, SignTableSize);
-        var blocks = (frameLength + (SilkConstants.ShellBlockLength >> 1)) >> SilkConstants.ShellBlockLengthLog2;
-        Span<byte> icdf = stackalloc byte[2];
-        for (var i = 0; i < blocks; i++)
+        var row = SignTableSize * (quantisationOffsetType + (signalType << SignalTypeShift));
+        var table = SilkTables.SignProbabilityTable.Slice(row, SignTableSize);
+        var blocks = (frameLength + (SilkConstants.ShellBlockLength >> 1)) >> SilkConstants.ShellBlockLengthLogarithm2;
+        Span<byte> probabilityTable = stackalloc byte[2];
+        for (var blockIndex = 0; blockIndex < blocks; blockIndex++)
         {
-            var count = sums[i];
+            var count = sums[blockIndex];
             if (count <= 0)
             {
                 continue;
             }
 
-            icdf[0] = table[Math.Min(count & CountMask, SignRows)];
-            icdf[1] = 0;
-            var block = pulses.Slice(i * SilkConstants.ShellBlockLength, SilkConstants.ShellBlockLength);
-            for (var j = 0; j < block.Length; j++)
+            probabilityTable[0] = table[Math.Min(count & CountMask, SignRows)];
+            probabilityTable[1] = 0;
+            var block = pulses.Slice(blockIndex * SilkConstants.ShellBlockLength, SilkConstants.ShellBlockLength);
+            for (var index = 0; index < block.Length; index++)
             {
-                if (block[j] > 0)
+                if (block[index] > 0)
                 {
-                    block[j] *= (decoder.ReadSymbol(icdf, TotalBits) << 1) - 1;
+                    block[index] *= (decoder.ReadSymbol(probabilityTable, TotalBits) << 1) - 1;
                 }
             }
         }

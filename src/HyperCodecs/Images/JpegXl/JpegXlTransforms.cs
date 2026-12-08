@@ -45,12 +45,12 @@ internal static class JpegXlTransforms
         var count = ReadCount(ref bits);
         JpegXlHeader.RequireSupported(count <= transforms.Length, "more than eight Modular transforms");
         var extraSamples = 0;
-        var meta = 0;
+        var metadata = 0;
         for (var index = 0; index < count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var transform = ReadTransform(ref bits);
-            JpegXlHeader.RequireSupported(transform.Start >= meta, "transforms targeting a Modular meta-channel");
+            JpegXlHeader.RequireSupported(transform.Start >= metadata, "transforms targeting a Modular meta-channel");
             ValidateRange(transform, channelCount);
             transforms[index] = transform;
             if (!transform.Palette)
@@ -59,7 +59,7 @@ internal static class JpegXlTransforms
             }
 
             extraSamples += InsertPalette(transform, channels, ref channelCount);
-            meta++;
+            metadata++;
         }
 
         return AssignOffsets(channels[..channelCount], count, extraSamples);
@@ -123,7 +123,7 @@ internal static class JpegXlTransforms
         var selector = (int)bits.Read(JpegXlBits.Selector);
         var start = ChannelBases[selector] + (int)bits.Read(ChannelWidths[selector]);
         return kind == 0
-            ? new(start, JpegXlPixels.RgbChannels, JpegXlReversibleColour.ReadVariant(ref bits), false)
+            ? new(start, JpegXlPixels.RedGreenBlueChannels, JpegXlReversibleColour.ReadVariant(ref bits), false)
             : ReadPalette(ref bits, start);
     }
 
@@ -138,7 +138,7 @@ internal static class JpegXlTransforms
         var count = bits.Read(JpegXlBits.Selector) switch
         {
             0 => 1,
-            1 => JpegXlPixels.RgbChannels,
+            1 => JpegXlPixels.RedGreenBlueChannels,
             JpegXlBits.Selector => ImageSize.PixelBytes,
             _ => 1 + (int)bits.Read(ExtendedChannelsBits),
         };

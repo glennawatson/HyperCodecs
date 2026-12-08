@@ -11,7 +11,7 @@ namespace HyperCodecs.Video.MpegVideo;
 internal sealed class MpegVideoElementaryIndexReader
 {
     /// <summary>The maximum number of packet entries held by one media index.</summary>
-    private const int MaximumPackets = 20_000_000;
+    internal const int MaximumPackets = 20_000_000;
 
     /// <summary>The physical packet offsets, in decode order.</summary>
     private readonly List<MpegVideoFilePacket> _packets = [];
@@ -55,6 +55,14 @@ internal sealed class MpegVideoElementaryIndexReader
         return reader.Finish(window.Length, cancellationToken);
     }
 
+    /// <summary>Checks that the bytes of a picture can become one more packet.</summary>
+    /// <param name="length">The bytes from the start of the picture to the start of the next.</param>
+    /// <param name="packets">The packets already indexed.</param>
+    /// <param name="missingField">Whether the picture is a field whose other field has not come.</param>
+    /// <returns>Whether the picture can be a packet.</returns>
+    internal static bool IsCompletePacket(long length, int packets, bool missingField) =>
+        length is > 0 and <= int.MaxValue && packets < MaximumPackets && !missingField;
+
     /// <summary>Reads the current dimensions and rate from a sequence header and optional extension.</summary>
     /// <param name="window">The buffered stream.</param>
     /// <param name="marker">The sequence start code.</param>
@@ -70,7 +78,7 @@ internal sealed class MpegVideoElementaryIndexReader
             return sequence;
         }
 
-        var bits = new MsbBitReader(MpegVideoFileMarkers.ReadHeader(window, next));
+        var bits = new MostSignificantBitReader(MpegVideoFileMarkers.ReadHeader(window, next));
         return bits.Read(MpegVideoHeaders.ExtensionBits) == MpegVideoHeaders.SequenceExtension ? MpegVideoHeaders.ReadSequenceExtension(ref bits, sequence) : sequence;
     }
 
@@ -86,7 +94,7 @@ internal sealed class MpegVideoElementaryIndexReader
         if (MpegVideoFileMarkers.TryFind(window, marker.Offset + MpegVideoFileMarkers.MarkerSize, out var next, cancellationToken)
             && next.Identifier == MpegVideoStartCodes.Extension)
         {
-            var bits = new MsbBitReader(MpegVideoFileMarkers.ReadHeader(window, next));
+            var bits = new MostSignificantBitReader(MpegVideoFileMarkers.ReadHeader(window, next));
             if (bits.Read(MpegVideoHeaders.ExtensionBits) == MpegVideoHeaders.PictureExtension)
             {
                 return MpegVideoHeaders.ReadPictureExtension(ref bits, ref header);
@@ -127,7 +135,7 @@ internal sealed class MpegVideoElementaryIndexReader
 
             case MpegVideoStartCodes.Picture:
             {
-                var reader = new MsbBitReader(MpegVideoFileMarkers.ReadHeader(window, marker));
+                var reader = new MostSignificantBitReader(MpegVideoFileMarkers.ReadHeader(window, marker));
                 var header = MpegVideoHeaders.ReadPictureIdentity(ref reader, _sequence.Mpeg2);
                 var coding = _sequence.Mpeg2 ? ReadPictureCoding(window, marker, ref header, cancellationToken) : MpegVideoPictureCoding.Frame;
                 StartPicture(new(_nextLeadingHeader ?? marker.Offset, marker.Offset, header, coding, _sequence, _hasSequenceHeader), cancellationToken);
@@ -192,7 +200,7 @@ internal sealed class MpegVideoElementaryIndexReader
         }
 
         var length = end - picture.Offset;
-        if (length is <= 0 or > int.MaxValue || _packets.Count >= MaximumPackets || (picture.Coding.IsField && !_hasFieldPair))
+        if (!IsCompletePacket(length, _packets.Count, picture.Coding.IsField && !_hasFieldPair))
         {
             throw new InvalidDataException("An MPEG elementary picture has incomplete or excessive coded data.");
         }

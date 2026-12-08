@@ -17,7 +17,7 @@ public class HyperCodecsEpsBenchmarks
     private static readonly ImageSize Size = new(Side, Side);
 
     /// <summary>The caller-owned packed RGBA8 output.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The hexadecimal grayscale preview generated during setup.</summary>
     private byte[] _preview = [];

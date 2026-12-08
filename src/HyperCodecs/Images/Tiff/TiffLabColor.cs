@@ -11,7 +11,7 @@ internal static class TiffLabColor
     internal const int ColorSamples = 3;
 
     /// <summary>The maximum CIELAB lightness.</summary>
-    private const double MaxLightness = 100;
+    private const double MaximumLightness = 100;
 
     /// <summary>The lightness offset in the CIE transform.</summary>
     private const double LightnessOffset = 16;
@@ -72,7 +72,7 @@ internal static class TiffLabColor
         const int YellowBlueSample = 2;
 
         var scale = associated ? AlphaScale(alpha) : 1;
-        var lightness = Math.Min(MaxLightness, samples[0] * scale * (MaxLightness / byte.MaxValue));
+        var lightness = Math.Min(MaximumLightness, samples[0] * scale * (MaximumLightness / byte.MaxValue));
         var redGreen = colorSamples == 1 ? 0 : (sbyte)samples[1] * scale;
         var yellowBlue = colorSamples == 1 ? 0 : (sbyte)samples[YellowBlueSample] * scale;
         var relativeY = (lightness + LightnessOffset) / LightnessScale;
@@ -99,7 +99,7 @@ internal static class TiffLabColor
         : LabLinearSlope * (component - (LightnessOffset / LightnessScale));
 
     /// <summary>Quantizes a linear component after clipping it to the sRGB gamut.</summary>
-    /// <param name="component">A linear RGB component.</param>
+    /// <param name="component">A linear red-green-blue component.</param>
     /// <returns>The sRGB sample.</returns>
     private static byte Encode(double component)
     {

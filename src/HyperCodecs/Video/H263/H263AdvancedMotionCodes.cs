@@ -17,7 +17,7 @@ internal static class H263AdvancedMotionCodes
     /// <param name="motion">The picture's vector coding rules.</param>
     /// <returns>The four luma displacements, including repetitions of a single vector.</returns>
     internal static H263LumaMotion Read(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         H263Macroblock macroblock,
         in H263DifferentialNeighbours neighbours,
         H263PictureMotion motion)
@@ -49,7 +49,7 @@ internal static class H263AdvancedMotionCodes
         var predictor = PredictTopLeft(neighbours);
         if (!picture.Coding.UsesBlockVectors)
         {
-            return H263LumaMotion.FromSingle(H263MotionSearch.Find(picture.Source, picture.Reference!, position, predictor, picture.Coding.Motion));
+            return H263LumaMotion.FromSingle(H263MotionSearch.Find(picture.Source, picture.RequiredReference, position, predictor, picture.Coding.Motion));
         }
 
         const int Side = H263AdvancedPrediction.BlockSide;
@@ -95,5 +95,5 @@ internal static class H263AdvancedMotionCodes
     /// <returns>The selected displacement.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static H263MotionVector SearchBlock(in H263PictureToEncode picture, H263PredictionBlock block, H263MotionVector predictor) =>
-        H263MotionSearch.Find(picture.Source, picture.Reference!, block, predictor, picture.Coding.Motion);
+        H263MotionSearch.Find(picture.Source, picture.RequiredReference, block, predictor, picture.Coding.Motion);
 }

@@ -20,17 +20,17 @@ public sealed class DdsImagesFuzzTests
     /// <summary>Fuzzes lossless round trips with arbitrary pixels and partial mip chains.</summary>
     /// <param name="cancellationToken">Cancels generation, encoding and decoding.</param>
     [Test]
-    public void Encode_LosslessMipChains_RoundTrip(CancellationToken cancellationToken)
+    public void Encode_LosslessMipmapChains_RoundTrip(CancellationToken cancellationToken)
     {
         var sizes = Gen.Select(Gen.Int[1, MaximumDimension], Gen.Int[1, MaximumDimension], static (width, height) => new ImageSize(width, height));
         var layouts = Gen.Select(
             sizes,
-            Gen.Int[0, (int)DdsEncoding.Rgba32Dx10],
+            Gen.Int[0, (int)DdsEncoding.RedGreenBlueAlpha32Dx10],
             Gen.Byte,
             static (size, encoding, levels) => new LosslessLayout(size, (DdsEncoding)encoding, levels));
         var samples = Gen.SelectMany(layouts, static layout =>
         {
-            var levels = 1 + (layout.Levels % MipCount(layout.Size));
+            var levels = 1 + (layout.Levels % MipmapCount(layout.Size));
             return Gen.Byte.Array[ChainLength(layout.Size, levels)]
                 .Select(pixels => new DdsSample(layout.Size, layout.Encoding, levels, pixels));
         });
@@ -71,13 +71,13 @@ public sealed class DdsImagesFuzzTests
     private static bool RoundTripsExactly(DdsSample sample, CancellationToken cancellationToken)
     {
         var writer = new ArrayBufferWriter<byte>();
-        DdsImages.EncodeMipChain(sample.Pixels, sample.Size, sample.Levels, sample.Encoding, writer, cancellationToken);
-        var decoded = new byte[sample.Size.RgbaByteCount];
+        DdsImages.EncodeMipmapChain(sample.Pixels, sample.Size, sample.Levels, sample.Encoding, writer, cancellationToken);
+        var decoded = new byte[sample.Size.RedGreenBlueAlphaByteCount];
         var offset = 0;
         for (var level = 0; level < sample.Levels; level++)
         {
             var expected = SizeAt(sample.Size, level);
-            var count = expected.RgbaByteCount;
+            var count = expected.RedGreenBlueAlphaByteCount;
             if (DdsImages.Decode(writer.WrittenSpan, level, decoded, cancellationToken) != expected
                 || !sample.Pixels.AsSpan(offset, count).SequenceEqual(decoded.AsSpan(0, count)))
             {
@@ -87,7 +87,7 @@ public sealed class DdsImagesFuzzTests
             offset += count;
         }
 
-        return DdsImages.GetMipLevelCount(writer.WrittenSpan, cancellationToken) == sample.Levels;
+        return DdsImages.GetMipmapLevelCount(writer.WrittenSpan, cancellationToken) == sample.Levels;
     }
 
     /// <summary>Checks retained channels for a uniform image of representable extrema.</summary>
@@ -109,7 +109,7 @@ public sealed class DdsImagesFuzzTests
         }
 
         ReadOnlySpan<byte> pixel = [red, green, blue, alpha];
-        var source = new byte[sample.Size.RgbaByteCount];
+        var source = new byte[sample.Size.RedGreenBlueAlphaByteCount];
         for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
         {
             pixel.CopyTo(source.AsSpan(offset));
@@ -147,7 +147,7 @@ public sealed class DdsImagesFuzzTests
     /// <returns>Whether the decoder classifies the prefix as invalid.</returns>
     private static bool RejectsTruncation(ImageSize size, Truncation sample, CancellationToken cancellationToken)
     {
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var writer = new ArrayBufferWriter<byte>();
         DdsImages.Encode(pixels, size, sample.Encoding, writer, cancellationToken);
         var cut = (int)(sample.Position % (uint)writer.WrittenCount);
@@ -171,7 +171,7 @@ public sealed class DdsImagesFuzzTests
     /// <summary>Computes the number of levels to a one-by-one image.</summary>
     /// <param name="size">The top mip dimensions.</param>
     /// <returns>The complete mip count.</returns>
-    private static int MipCount(ImageSize size) => 1 + System.Numerics.BitOperations.Log2((uint)Math.Max(size.Width, size.Height));
+    private static int MipmapCount(ImageSize size) => 1 + System.Numerics.BitOperations.Log2((uint)Math.Max(size.Width, size.Height));
 
     /// <summary>Computes the packed source length for the specified levels.</summary>
     /// <param name="size">The top mip dimensions.</param>
@@ -182,7 +182,7 @@ public sealed class DdsImagesFuzzTests
         var length = 0;
         for (var level = 0; level < levels; level++)
         {
-            length += SizeAt(size, level).RgbaByteCount;
+            length += SizeAt(size, level).RedGreenBlueAlphaByteCount;
         }
 
         return length;

@@ -35,9 +35,9 @@ internal static class EmfPlusRasterFormat
     internal const uint RawPixels = 0;
 
     /// <summary>The native GDI+ identifier for straight alpha ARGB32.</summary>
-    internal const uint Argb32 = 0x0026200A;
+    internal const uint AlphaRedGreenBlue32 = 0x0026200A;
 
-    /// <summary>The source position starts after the attributes ID and unit.</summary>
+    /// <summary>The source position starts after the attributes identifier and unit.</summary>
     internal const int SourceRectangleOffset = sizeof(uint) + sizeof(uint);
 
     /// <summary>The rectangle in world coordinates starts after the full source rectangle.</summary>

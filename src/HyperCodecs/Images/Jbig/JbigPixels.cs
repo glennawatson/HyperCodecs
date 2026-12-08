@@ -14,14 +14,14 @@ internal static class JbigPixels
     /// <summary>The number of samples to convert between cancellation checks.</summary>
     private const int BlockSamples = 4096;
 
-    /// <summary>The little-endian RGBA foreground pixel.</summary>
+    /// <summary>The little-endian red-green-blue-alpha foreground pixel.</summary>
     private const uint Black = 0xff000000;
 
-    /// <summary>The little-endian RGBA background pixel.</summary>
+    /// <summary>The little-endian red-green-blue-alpha background pixel.</summary>
     private const uint White = 0xffffffff;
 
     /// <summary>Replicates each gray sample into its red, green and blue channels.</summary>
-    private static readonly Vector128<byte> RgbIndices = Vector128.Create((byte)0x00, 0x00, 0x00, 0xff, 0x01, 0x01, 0x01, 0xff, 0x02, 0x02, 0x02, 0xff, 0x03, 0x03, 0x03, 0xff);
+    private static readonly Vector128<byte> RedGreenBlueIndices = Vector128.Create((byte)0x00, 0x00, 0x00, 0xff, 0x01, 0x01, 0x01, 0xff, 0x02, 0x02, 0x02, 0xff, 0x03, 0x03, 0x03, 0xff);
 
     /// <summary>Sets every alpha channel to opaque.</summary>
     private static readonly Vector128<byte> Opaque = Vector128.Create((byte)0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0xff);
@@ -55,7 +55,7 @@ internal static class JbigPixels
             {
                 var flags = Vector128.CreateScalar(MemoryMarshal.Read<uint>(source)).AsByte();
                 var white = Vector128.Equals(flags, Vector128<byte>.Zero);
-                (Vector128.Shuffle(white, RgbIndices) | Opaque).StoreUnsafe(ref MemoryMarshal.GetReference(destination));
+                (Vector128.Shuffle(white, RedGreenBlueIndices) | Opaque).StoreUnsafe(ref MemoryMarshal.GetReference(destination));
                 source = source[sizeof(uint)..];
                 destination = destination[Vector128<byte>.Count..];
             }

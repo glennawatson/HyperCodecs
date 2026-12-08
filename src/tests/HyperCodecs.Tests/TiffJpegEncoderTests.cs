@@ -36,12 +36,12 @@ public sealed class TiffJpegEncoderTests
     {
         const int Seed = 73;
         var size = new ImageSize(width, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(pixels);
         var tiff = new ArrayBufferWriter<byte>();
         TiffImages.EncodeJpeg(pixels, size, tiff, quality, sampling, cancellationToken);
         var layout = ReadLayout(tiff.WrittenMemory, size, false, cancellationToken);
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(layout.Valid).IsTrue();
         await Assert.That(layout.Count).IsEqualTo(expectedStrips);
         await Assert.That(TiffImages.Decode(tiff.WrittenMemory, 0, decoded, cancellationToken)).IsEqualTo(size);
@@ -63,7 +63,7 @@ public sealed class TiffJpegEncoderTests
         var encoded = new ArrayBufferWriter<byte>();
         TiffImages.EncodeJpegGray(pixels, size, encoded, Quality, cancellationToken);
         var layout = ReadLayout(encoded.WrittenMemory, size, true, cancellationToken);
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(layout.Valid).IsTrue();
         await Assert.That(layout.Count).IsGreaterThan(1);
         await Assert.That(TiffImages.Decode(encoded.WrittenMemory, 0, decoded, cancellationToken)).IsEqualTo(size);
@@ -120,19 +120,19 @@ public sealed class TiffJpegEncoderTests
     internal static bool HasSharedTables(ReadOnlySpan<byte> tables)
     {
         const ushort StartOfImage = 0xFFD8;
-        const ushort DefineDqt = 0xFFDB;
-        const ushort DefineDht = 0xFFC4;
+        const ushort DefineDefineQuantizationTable = 0xFFDB;
+        const ushort DefineDefineHuffmanTable = 0xFFC4;
         const ushort EndOfImage = 0xFFD9;
         const int MarkerBytes = sizeof(ushort);
         if (tables.Length < sizeof(ulong) || BinaryPrimitives.ReadUInt16BigEndian(tables) != StartOfImage
-            || BinaryPrimitives.ReadUInt16BigEndian(tables[MarkerBytes..]) != DefineDqt)
+            || BinaryPrimitives.ReadUInt16BigEndian(tables[MarkerBytes..]) != DefineDefineQuantizationTable)
         {
             return false;
         }
 
         var huffman = (MarkerBytes + MarkerBytes) + BinaryPrimitives.ReadUInt16BigEndian(tables[(MarkerBytes + MarkerBytes)..]);
         var end = huffman + MarkerBytes + BinaryPrimitives.ReadUInt16BigEndian(tables[(huffman + MarkerBytes)..]);
-        return BinaryPrimitives.ReadUInt16BigEndian(tables[huffman..]) == DefineDht
+        return BinaryPrimitives.ReadUInt16BigEndian(tables[huffman..]) == DefineDefineHuffmanTable
             && end + MarkerBytes == tables.Length && BinaryPrimitives.ReadUInt16BigEndian(tables[end..]) == EndOfImage;
     }
 
@@ -143,12 +143,12 @@ public sealed class TiffJpegEncoderTests
     /// <returns>Whether the strip is abbreviated baseline JPEG.</returns>
     internal static bool IsAbbreviated(ReadOnlySpan<byte> strip, ImageSize size, CancellationToken cancellationToken)
     {
-        const int SofLengthOffset = sizeof(uint);
+        const int StartOfFrameLengthOffset = sizeof(uint);
         const ushort Scan = 0xFFDA;
         var header = JpegHeader.Read(strip, sizeOnly: false, cancellationToken);
-        var sofBytes = BinaryPrimitives.ReadUInt16BigEndian(strip[SofLengthOffset..]);
+        var startOfFrameBytes = BinaryPrimitives.ReadUInt16BigEndian(strip[StartOfFrameLengthOffset..]);
         return strip.StartsWith<byte>([0xFF, 0xD8, 0xFF, 0xC0])
-            && BinaryPrimitives.ReadUInt16BigEndian(strip[(SofLengthOffset + sofBytes)..]) == Scan
+            && BinaryPrimitives.ReadUInt16BigEndian(strip[(StartOfFrameLengthOffset + startOfFrameBytes)..]) == Scan
             && header.Size == size && strip.EndsWith<byte>([0xFF, 0xD9]);
     }
 
@@ -165,7 +165,7 @@ public sealed class TiffJpegEncoderTests
         var rows = (int)fields.Scalar(TiffTag.RowsPerStrip, 0);
         var offsets = fields.Integers(TiffTag.StripOffsets);
         var lengths = fields.Integers(TiffTag.StripByteCounts);
-        var photo = gray ? TiffPhotometric.BlackIsZero : TiffPhotometric.YCbCr;
+        var photo = gray ? TiffPhotometric.BlackIsZero : TiffPhotometric.LumaChroma;
         if (fields.Scalar(TiffTag.Photometric, 0) != (uint)photo || fields.Scalar(TiffTag.Compression, 0) != TiffCompression.Jpeg
             || !HasSharedTables(fields.RawValues(TiffTag.JpegTables, TiffFieldType.Undefined)))
         {
@@ -187,7 +187,7 @@ public sealed class TiffJpegEncoderTests
     }
 
     /// <summary>Compares each TIFF strip to independent standalone framing of the same pixels.</summary>
-    /// <param name="pixels">The source RGBA raster.</param>
+    /// <param name="pixels">The source red-green-blue-alpha raster.</param>
     /// <param name="size">The complete page dimensions.</param>
     /// <param name="rowsPerStrip">The nominal stored row count.</param>
     /// <param name="decoded">The pixels decoded through the TIFF reader.</param>
@@ -205,7 +205,7 @@ public sealed class TiffJpegEncoderTests
         CancellationToken cancellationToken)
     {
         var jpeg = new ArrayBufferWriter<byte>();
-        var output = new byte[new ImageSize(size.Width, rowsPerStrip).RgbaByteCount];
+        var output = new byte[new ImageSize(size.Width, rowsPerStrip).RedGreenBlueAlphaByteCount];
         var rowBytes = size.Width * ImageSize.PixelBytes;
         while (!pixels.IsEmpty)
         {
@@ -234,7 +234,7 @@ public sealed class TiffJpegEncoderTests
     private static bool VerifyGenerated(Picture picture, JpegChromaSubsampling sampling, CancellationToken cancellationToken)
     {
         var (size, quality, seed) = picture;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(seed).NextBytes(pixels);
         var tiff = new ArrayBufferWriter<byte>();
         TiffImages.EncodeJpeg(pixels, size, tiff, quality, sampling, cancellationToken);

@@ -18,7 +18,7 @@ public class TiffStreamJpegBenchmarks
     private static readonly ImageSize Size = new(513, 257);
 
     /// <summary>The pixel buffer reused by every decode.</summary>
-    private readonly byte[] _output = new byte[Size.RgbaByteCount];
+    private readonly byte[] _output = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The seekable file reset before each decode.</summary>
     private MemoryStream? _stream;
@@ -35,7 +35,7 @@ public class TiffStreamJpegBenchmarks
         const int Quality = 90;
         const int Seed = 971;
         var segment = Tiled ? new ImageSize(TileSide, TileSide) : Size;
-        var pixels = new byte[segment.RgbaByteCount];
+        var pixels = new byte[segment.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(pixels);
         var encoded = new ArrayBufferWriter<byte>();
         if (Tiled)
@@ -43,7 +43,7 @@ public class TiffStreamJpegBenchmarks
             JpegEncoder.Encode(pixels, segment, Quality, JpegChromaSubsampling.Yuv444, encoded, CancellationToken.None);
             var tiles = (((Size.Width - 1) / TileSide) + 1) * (((Size.Height - 1) / TileSide) + 1);
             var segments = Enumerable.Repeat(encoded.WrittenSpan.ToArray(), tiles).ToArray();
-            _stream = new(TiffJpegFixtures.Wrap(Size, TileSide, TiffPhotometric.YCbCr, true, segments, []), writable: false);
+            _stream = new(TiffJpegFixtures.Wrap(Size, TileSide, TiffPhotometric.LumaChroma, true, segments, []), writable: false);
             return;
         }
 
@@ -60,7 +60,7 @@ public class TiffStreamJpegBenchmarks
     [Benchmark]
     public ValueTask<ImageSize> DecodeSeekable()
     {
-        var stream = _stream!;
+        var stream = Required.Value(_stream);
         stream.Position = 0;
         return TiffStreams.DecodeAsync(stream, _output, CancellationToken.None);
     }

@@ -13,14 +13,14 @@ internal static class Jpeg2000LayerPacket
     /// <summary>Reads the contributions in a nonempty packet using persistent tag trees and Lblock.</summary>
     /// <param name="packet">The bounded packet header and body.</param>
     /// <param name="layout">The band's geometry, the active precinct and the current layer.</param>
-    /// <param name="requiresEph">Whether the header ends with EPH.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether the header ends with EPH.</param>
     /// <param name="storage">The body's persistent state and reusable scratch.</param>
     /// <param name="token">Cancels reading code-block headers.</param>
     /// <returns>The consumed byte counts, or an incomplete result for a physical cut in the body.</returns>
     internal static Jpeg2000LayerPacketLength Read(
         scoped Jpeg2000PacketStreamPacket packet,
         scoped Jpeg2000LayerPacketLayout layout,
-        bool requiresEph,
+        bool requiresEndOfPacketHeader,
         scoped ref Jpeg2000LayerStorage storage,
         CancellationToken token)
     {
@@ -39,7 +39,7 @@ internal static class Jpeg2000LayerPacket
         {
             _ = reader.ReadBit();
             ReadHeaders(ref reader, layout, blocks, storage.Trees[layout.Precinct.FirstNode..], ref pieces, token);
-            var header = reader.EndHeader(requiresEph);
+            var header = reader.EndHeader(requiresEndOfPacketHeader);
             var body = packet.Packed ? 0 : header;
             if (packet.Abbreviated && !HasCompleteBody(packet.Body.Length - body, pieces.Items))
             {
@@ -59,6 +59,42 @@ internal static class Jpeg2000LayerPacket
         {
             pieces.Dispose();
         }
+    }
+
+    /// <summary>Reads segment lengths using the tile-component mode and the block's T.814 A.4 discriminator.</summary>
+    /// <param name="bits">The packet-header cursor at the first length bit.</param>
+    /// <param name="style">The tile-component block style.</param>
+    /// <param name="window">The new coding passes and current Lblock.</param>
+    /// <param name="cleanup">The block's prior high throughput or legacy state.</param>
+    /// <param name="pieces">The positive-length contributions in packet order.</param>
+    /// <returns>The block's updated packet state.</returns>
+    internal static Jpeg2000HighThroughputPacket.Cleanup ReadBlockSegments(
+        scoped ref Jpeg2000PacketHeaderBits bits,
+        Jpeg2000BlockStyle style,
+        SegmentWindow window,
+        Jpeg2000HighThroughputPacket.Cleanup cleanup,
+        scoped ref Jpeg2000LayerBuffer<Pending> pieces)
+    {
+        if ((style & Jpeg2000HighThroughputCoding.Style) == 0 || cleanup == Jpeg2000HighThroughputPacket.Cleanup.Legacy)
+        {
+            ReadSegments(ref bits, style & Jpeg2000BlockStyle.All, window, ref pieces);
+            return cleanup;
+        }
+
+        if ((style & Jpeg2000HighThroughputCoding.MixedStyle) == 0 || cleanup != Jpeg2000HighThroughputPacket.Cleanup.Waiting || IsHighThroughputLength(bits, window.LengthBits))
+        {
+            return ReadHighThroughputSegments(ref bits, window, cleanup, ref pieces);
+        }
+
+        // Mixed Part 1 blocks cannot use bypass or termination on each pass, so their contributions share segment zero.
+        var length = Jpeg2000Packet.ReadSegmentLength(ref bits, window.End - window.Start, window.LengthBits);
+        if (length == 0)
+        {
+            return Jpeg2000HighThroughputPacket.Cleanup.Waiting;
+        }
+
+        _ = pieces.Append(new(window.Block, 0, length));
+        return Jpeg2000HighThroughputPacket.Cleanup.Legacy;
     }
 
     /// <summary>Confirms the complete packet body is available before changing retained codeword ranges.</summary>
@@ -100,8 +136,8 @@ internal static class Jpeg2000LayerPacket
             Jpeg2000Packet.CheckBody(packet.Body, cursor, piece.Length);
             if (layout.KeepCoefficients)
             {
-                var style = Jpeg2000HtCoding.ForBlock(layout.Style, storage.Blocks[piece.Block].HtCleanup);
-                storage.AppendContribution(piece.Block, packet.Offset + cursor, piece.Length, piece.Segment, (style & Jpeg2000HtCoding.Style) != 0);
+                var style = Jpeg2000HighThroughputCoding.ForBlock(layout.Style, storage.Blocks[piece.Block].HighThroughputCleanup);
+                storage.AppendContribution(piece.Block, packet.Offset + cursor, piece.Length, piece.Segment, (style & Jpeg2000HighThroughputCoding.Style) != 0);
             }
 
             cursor += piece.Length;
@@ -211,51 +247,15 @@ internal static class Jpeg2000LayerPacket
         var lengthBits = first ? Jpeg2000Packet.InitialLengthBits : block.LengthBits;
         Jpeg2000Packet.ReadLengthIncrement(ref bits, ref lengthBits);
         var window = new SegmentWindow(block.Passes, totalPasses, cell.Index, lengthBits);
-        var cleanup = ReadBlockSegments(ref bits, layout.Style, window, block.HtCleanup, ref pieces);
+        var cleanup = ReadBlockSegments(ref bits, layout.Style, window, block.HighThroughputCleanup, ref pieces);
         block = block with { Passes = (ushort)totalPasses, PackedPlanes = Jpeg2000LayerStorageBlock.PackPlanes(planes, cleanup), LengthBits = lengthBits };
-    }
-
-    /// <summary>Reads segment lengths using the tile-component mode and the block's T.814 A.4 discriminator.</summary>
-    /// <param name="bits">The packet-header cursor at the first length bit.</param>
-    /// <param name="style">The tile-component block style.</param>
-    /// <param name="window">The new coding passes and current Lblock.</param>
-    /// <param name="cleanup">The block's prior HT or legacy state.</param>
-    /// <param name="pieces">The positive-length contributions in packet order.</param>
-    /// <returns>The block's updated packet state.</returns>
-    private static Jpeg2000HtPacket.Cleanup ReadBlockSegments(
-        scoped ref Jpeg2000PacketHeaderBits bits,
-        Jpeg2000BlockStyle style,
-        SegmentWindow window,
-        Jpeg2000HtPacket.Cleanup cleanup,
-        scoped ref Jpeg2000LayerBuffer<Pending> pieces)
-    {
-        if ((style & Jpeg2000HtCoding.Style) == 0 || cleanup == Jpeg2000HtPacket.Cleanup.Legacy)
-        {
-            ReadSegments(ref bits, style & Jpeg2000BlockStyle.All, window, ref pieces);
-            return cleanup;
-        }
-
-        if ((style & Jpeg2000HtCoding.MixedStyle) == 0 || cleanup != Jpeg2000HtPacket.Cleanup.Waiting || IsHtLength(bits, window.LengthBits))
-        {
-            return ReadHtSegments(ref bits, window, cleanup, ref pieces);
-        }
-
-        // Mixed Part 1 blocks cannot use bypass or termination on each pass, so their contributions share segment zero.
-        var length = Jpeg2000Packet.ReadSegmentLength(ref bits, window.End - window.Start, window.LengthBits);
-        if (length == 0)
-        {
-            return Jpeg2000HtPacket.Cleanup.Waiting;
-        }
-
-        _ = pieces.Append(new(window.Block, 0, length));
-        return Jpeg2000HtPacket.Cleanup.Legacy;
     }
 
     /// <summary>Checks the Part 15 condition without consuming the first bit of the length field.</summary>
     /// <param name="bits">A copy of the current packet-header cursor.</param>
     /// <param name="lengthBits">The current Lblock value.</param>
-    /// <returns>Whether the prefix and Lblock identify an HT contribution.</returns>
-    private static bool IsHtLength(Jpeg2000PacketHeaderBits bits, int lengthBits) => lengthBits > Jpeg2000Packet.InitialLengthBits && bits.ReadBit() == 0;
+    /// <returns>Whether the prefix and Lblock identify an high throughput contribution.</returns>
+    private static bool IsHighThroughputLength(Jpeg2000PacketHeaderBits bits, int lengthBits) => lengthBits > Jpeg2000Packet.InitialLengthBits && bits.ReadBit() == 0;
 
     /// <summary>Reads one length for each terminated or partial Part 1 codeword segment (T.800 B.10.7.2).</summary>
     /// <param name="bits">The packet-header cursor.</param>
@@ -280,41 +280,41 @@ internal static class Jpeg2000LayerPacket
         }
     }
 
-    /// <summary>Reads a placeholder contribution or the HT set lengths in this packet (T.814 Annex B).</summary>
+    /// <summary>Reads a placeholder contribution or the high throughput set lengths in this packet (T.814 Annex B).</summary>
     /// <param name="bits">The packet-header cursor.</param>
     /// <param name="window">The cumulative pass range and length state.</param>
     /// <param name="cleanup">The most recent cleanup state from preceding packets.</param>
     /// <param name="pieces">The positive-length pieces in packet order.</param>
     /// <returns>The most recent cleanup state, including when coefficient storage is skipped.</returns>
-    private static Jpeg2000HtPacket.Cleanup ReadHtSegments(
+    private static Jpeg2000HighThroughputPacket.Cleanup ReadHighThroughputSegments(
         scoped ref Jpeg2000PacketHeaderBits bits,
         SegmentWindow window,
-        Jpeg2000HtPacket.Cleanup cleanup,
+        Jpeg2000HighThroughputPacket.Cleanup cleanup,
         scoped ref Jpeg2000LayerBuffer<Pending> pieces)
     {
         var pass = window.Start;
-        if (cleanup == Jpeg2000HtPacket.Cleanup.Waiting)
+        if (cleanup == Jpeg2000HighThroughputPacket.Cleanup.Waiting)
         {
-            var first = Jpeg2000HtPacket.ReadFirst(ref bits, pass, window.End, window.LengthBits);
+            var first = Jpeg2000HighThroughputPacket.ReadFirst(ref bits, pass, window.End, window.LengthBits);
             if (first.Length == 0)
             {
                 return cleanup;
             }
 
-            cleanup = Jpeg2000HtPacket.CheckSegment(cleanup, first.Pass, first.Length);
+            cleanup = Jpeg2000HighThroughputPacket.CheckSegment(cleanup, first.Pass, first.Length);
             _ = pieces.Append(new(window.Block, first.Pass, first.Length));
             pass = first.Pass + 1;
         }
 
-        const Jpeg2000BlockStyle Ht = Jpeg2000HtCoding.Style;
+        const Jpeg2000BlockStyle HighThroughput = Jpeg2000HighThroughputCoding.Style;
         while (pass < window.End)
         {
-            var count = Jpeg2000CodingPasses.SegmentPasses(Ht, pass, window.End - pass);
+            var count = Jpeg2000CodingPasses.SegmentPasses(HighThroughput, pass, window.End - pass);
             var length = Jpeg2000Packet.ReadSegmentLength(ref bits, count, window.LengthBits);
-            cleanup = Jpeg2000HtPacket.CheckSegment(cleanup, pass, length);
+            cleanup = Jpeg2000HighThroughputPacket.CheckSegment(cleanup, pass, length);
             if (length != 0)
             {
-                _ = pieces.Append(new(window.Block, Jpeg2000CodingPasses.SegmentStart(Ht, pass), length));
+                _ = pieces.Append(new(window.Block, Jpeg2000CodingPasses.SegmentStart(HighThroughput, pass), length));
             }
 
             pass += count;
@@ -322,6 +322,19 @@ internal static class Jpeg2000LayerPacket
 
         return cleanup;
     }
+
+    /// <summary>A contribution whose body position follows all packet header fields.</summary>
+    /// <param name="Block">The code-block state index.</param>
+    /// <param name="Segment">The first pass of its codeword segment.</param>
+    /// <param name="Length">The byte length in this packet.</param>
+    internal readonly record struct Pending(int Block, int Segment, int Length);
+
+    /// <summary>The newly included coding pass range and its common length field state.</summary>
+    /// <param name="Start">The first newly included pass.</param>
+    /// <param name="End">The cumulative pass count after this packet.</param>
+    /// <param name="Block">The absolute code-block state index.</param>
+    /// <param name="LengthBits">The updated Lblock value.</param>
+    internal readonly record struct SegmentWindow(int Start, int End, int Block, int LengthBits);
 
     /// <summary>The packet parameters shared by one subband.</summary>
     /// <param name="Grid">The clipped grid of code-blocks.</param>
@@ -336,19 +349,6 @@ internal static class Jpeg2000LayerPacket
     /// <param name="Y">The code-block row.</param>
     /// <param name="Index">The code-block state index.</param>
     private readonly record struct Cell(int X, int Y, int Index);
-
-    /// <summary>A contribution whose body position follows all packet header fields.</summary>
-    /// <param name="Block">The code-block state index.</param>
-    /// <param name="Segment">The first pass of its codeword segment.</param>
-    /// <param name="Length">The byte length in this packet.</param>
-    private readonly record struct Pending(int Block, int Segment, int Length);
-
-    /// <summary>The newly included coding pass range and its common length field state.</summary>
-    /// <param name="Start">The first newly included pass.</param>
-    /// <param name="End">The cumulative pass count after this packet.</param>
-    /// <param name="Block">The absolute code-block state index.</param>
-    /// <param name="LengthBits">The updated Lblock value.</param>
-    private readonly record struct SegmentWindow(int Start, int End, int Block, int LengthBits);
 
     /// <summary>The two tag trees laid out with the same grid.</summary>
     /// <param name="levels">The common offsets and strides.</param>

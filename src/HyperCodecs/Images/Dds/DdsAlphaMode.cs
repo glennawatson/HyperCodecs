@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Dds;
 
-/// <summary>Identifies the alpha convention in DDS_HEADER_DXT10 or a legacy FourCC.</summary>
+/// <summary>Identifies the alpha convention in DDS_HEADER_DXT10 or a legacy four-character code.</summary>
 internal enum DdsAlphaMode
 {
     /// <summary>Uses the format default, straight alpha where present.</summary>

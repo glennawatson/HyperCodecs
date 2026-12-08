@@ -125,34 +125,34 @@ internal static class SvgRaster
     /// <returns>The conservative device-space extent.</returns>
     internal static SvgRasterSvgBounds Bounds(in SvgShape shape, Matrix3x2 transform, float strokeExtent, ImageSize size, CancellationToken cancellationToken)
     {
-        var min = new Vector2(float.PositiveInfinity);
-        var max = new Vector2(float.NegativeInfinity);
+        var minimum = new Vector2(float.PositiveInfinity);
+        var maximum = new Vector2(float.NegativeInfinity);
         if (shape.Rectangle is { } rectangle)
         {
             Span<Vector2> points = stackalloc Vector2[RectangleCorners];
             SvgGeometry.Corners(rectangle, points);
-            Extend(points, transform, ref min, ref max);
+            Extend(points, transform, ref minimum, ref maximum);
         }
         else if (shape.Contours is { } contours)
         {
             foreach (var contour in contours)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                Extend(CollectionsMarshal.AsSpan(contour.Points), transform, ref min, ref max);
+                Extend(CollectionsMarshal.AsSpan(contour.Points), transform, ref minimum, ref maximum);
             }
         }
 
         var margin = StrokeMargin(transform, strokeExtent);
-        return PixelBounds(min - margin, max + margin, size);
+        return PixelBounds(minimum - margin, maximum + margin, size);
     }
 
     /// <summary>Rounds device-space bounds to covered columns and rows.</summary>
-    /// <param name="min">The minimum pixel coordinate.</param>
-    /// <param name="max">The maximum pixel coordinate.</param>
+    /// <param name="minimum">The minimum pixel coordinate.</param>
+    /// <param name="maximum">The maximum pixel coordinate.</param>
     /// <param name="size">The size of the destination.</param>
     /// <returns>The device-space extent, clipped to the destination.</returns>
-    private static SvgRasterSvgBounds PixelBounds(Vector2 min, Vector2 max, ImageSize size) =>
-        new(Limit(MathF.Floor(min.X), size.Width), Limit(MathF.Floor(min.Y), size.Height), Limit(MathF.Ceiling(max.X), size.Width), Limit(MathF.Ceiling(max.Y), size.Height));
+    private static SvgRasterSvgBounds PixelBounds(Vector2 minimum, Vector2 maximum, ImageSize size) =>
+        new(Limit(MathF.Floor(minimum.X), size.Width), Limit(MathF.Floor(minimum.Y), size.Height), Limit(MathF.Ceiling(maximum.X), size.Width), Limit(MathF.Ceiling(maximum.Y), size.Height));
 
     /// <summary>Projects a conservative user-space stroke radius onto both device axes.</summary>
     /// <param name="transform">The local-to-device map.</param>
@@ -403,15 +403,15 @@ internal static class SvgRaster
     /// <summary>Extends device bounds with transformed points.</summary>
     /// <param name="points">Local points contributing to the bounds.</param>
     /// <param name="transform">The local-to-device map.</param>
-    /// <param name="min">The running componentwise minimum.</param>
-    /// <param name="max">The running componentwise maximum.</param>
-    private static void Extend(ReadOnlySpan<Vector2> points, Matrix3x2 transform, ref Vector2 min, ref Vector2 max)
+    /// <param name="minimum">The running componentwise minimum.</param>
+    /// <param name="maximum">The running componentwise maximum.</param>
+    private static void Extend(ReadOnlySpan<Vector2> points, Matrix3x2 transform, ref Vector2 minimum, ref Vector2 maximum)
     {
         foreach (var point in points)
         {
             var pixel = Vector2.Transform(point, transform);
-            min = Vector2.Min(min, pixel);
-            max = Vector2.Max(max, pixel);
+            minimum = Vector2.Min(minimum, pixel);
+            maximum = Vector2.Max(maximum, pixel);
         }
     }
 
@@ -546,7 +546,7 @@ internal static class SvgRaster
 
         return frame.Shape.RoundedFill is { } rounded && rounded.TryCover(samples, clip, out var covered)
             ? covered
-            : SvgFill.Coverage(frame.Shape.Contours!, samples, frame.Paint.EvenOdd);
+            : SvgFill.Coverage(frame.Shape.Contours, samples, frame.Paint.EvenOdd);
     }
 
     /// <summary>Samples the solid stroke of a rectangle or a general outline.</summary>
@@ -556,7 +556,7 @@ internal static class SvgRaster
     /// <returns>The covered lanes.</returns>
     private static uint SolidCoverage(ReadOnlySpan<Vector2> corners, SvgSamples samples, in SvgRasterFrame frame) => frame.Shape.Rectangle.HasValue
         ? SvgStroke.Contour(corners, true, samples, frame.Paint.StrokeRadius, frame.Paint.StrokeStyle)
-        : SvgStroke.Coverage(frame.Shape.Contours!, samples, frame.Paint.StrokeRadius, frame.Paint.StrokeStyle);
+        : SvgStroke.Coverage(frame.Shape.Contours, samples, frame.Paint.StrokeRadius, frame.Paint.StrokeStyle);
 
     /// <summary>Blends paint using the gradient value at the pixel centre, if present.</summary>
     /// <param name="target">The destination pixel.</param>

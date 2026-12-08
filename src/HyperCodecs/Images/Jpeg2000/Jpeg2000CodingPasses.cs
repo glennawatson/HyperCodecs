@@ -22,7 +22,7 @@ internal static class Jpeg2000CodingPasses
     /// <returns>The first pass in the same segment.</returns>
     internal static int SegmentStart(Jpeg2000BlockStyle style, int pass)
     {
-        if ((style & Jpeg2000HtCoding.Style) != 0)
+        if ((style & Jpeg2000HighThroughputCoding.Style) != 0)
         {
             return (uint)pass % PassesPerPlane == Refinement ? pass - 1 : pass;
         }
@@ -47,7 +47,7 @@ internal static class Jpeg2000CodingPasses
     /// <returns>The number of consecutive added passes before the next termination or packet boundary.</returns>
     internal static int SegmentPasses(Jpeg2000BlockStyle style, int pass, int available)
     {
-        if ((style & Jpeg2000HtCoding.Style) != 0)
+        if ((style & Jpeg2000HighThroughputCoding.Style) != 0)
         {
             return (uint)pass % PassesPerPlane == 1 ? Math.Min(available, Refinement) : 1;
         }

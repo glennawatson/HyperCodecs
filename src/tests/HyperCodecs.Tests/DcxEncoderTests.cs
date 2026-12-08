@@ -182,13 +182,13 @@ public sealed class DcxEncoderTests
         var output = new ArrayBufferWriter<byte>();
         DcxImages.Encode(pages, output, cancellationToken);
         await Assert.That(DcxImages.GetPageCount(output.WrittenSpan, cancellationToken)).IsEqualTo(pages.Length);
-        var pixels = new byte[new ImageSize(PageWidth, HeightVariations).RgbaByteCount];
+        var pixels = new byte[new ImageSize(PageWidth, HeightVariations).RedGreenBlueAlphaByteCount];
         for (var index = 0; index < pages.Length; index++)
         {
             var expectedSize = new ImageSize(PageWidth, 1 + (index % HeightVariations));
             var size = DcxImages.Decode(output.WrittenMemory, index, pixels, cancellationToken);
             await Assert.That(size).IsEqualTo(expectedSize);
-            await Assert.That(MatchesColour(pixels.AsSpan(0, size.RgbaByteCount), colours[index])).IsTrue();
+            await Assert.That(MatchesColour(pixels.AsSpan(0, size.RedGreenBlueAlphaByteCount), colours[index])).IsTrue();
         }
     }
 
@@ -226,7 +226,7 @@ public sealed class DcxEncoderTests
         const int BottomOffset = 10;
         const int PlanesOffset = 65;
         const int BytesPerLineOffset = 66;
-        const int PaletteInfoOffset = 68;
+        const int PaletteInformationOffset = 68;
         const byte RunFlag = 0xC0;
         const byte PaletteMarker = 0x0C;
         var paletteStart = PcxHeaderBytes + (height * RunBytes);
@@ -239,7 +239,7 @@ public sealed class DcxEncoderTests
         page[BottomOffset] = (byte)(height - 1);
         page[PlanesOffset] = 1;
         page[BytesPerLineOffset] = PageWidth;
-        page[PaletteInfoOffset] = 1;
+        page[PaletteInformationOffset] = 1;
 
         for (var offset = PcxHeaderBytes; offset < paletteStart; offset += RunBytes)
         {

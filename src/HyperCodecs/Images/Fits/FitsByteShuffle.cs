@@ -28,8 +28,7 @@ internal static class FitsByteShuffle
         {
             for (var channel = 0; channel < width; channel++)
             {
-                var from = BitConverter.IsLittleEndian ? width - channel - 1 : channel;
-                tile[(channel * count) + x] = native[(x * width) + from];
+                tile[(channel * count) + x] = native[(x * width) + (width - channel - 1)];
             }
         }
     }
@@ -76,8 +75,7 @@ internal static class FitsByteShuffle
     {
         ref var source = ref MemoryMarshal.GetReference(native);
         ref var destination = ref MemoryMarshal.GetReference(tile);
-        var firstPlane = BitConverter.IsLittleEndian ? count : 0;
-        var secondPlane = BitConverter.IsLittleEndian ? 0 : count;
+        var firstPlane = count;
         var lanes = Vector128<byte>.Count;
         var index = 0;
         for (; index <= count - lanes; index += lanes)
@@ -87,7 +85,7 @@ internal static class FitsByteShuffle
             var right = Vector128.LoadUnsafe(ref source, offset + (nuint)lanes);
             VectorUnzip.SeparateBytes(left, right, out var first, out var second);
             first.StoreUnsafe(ref destination, (nuint)(firstPlane + index));
-            second.StoreUnsafe(ref destination, (nuint)(secondPlane + index));
+            second.StoreUnsafe(ref destination, (nuint)index);
         }
 
         return index;
@@ -121,9 +119,9 @@ internal static class FitsByteShuffle
         Span<Vector128<byte>> input = stackalloc Vector128<byte>[sizeof(ulong)];
         Span<Vector128<byte>> output = stackalloc Vector128<byte>[sizeof(ulong)];
         ref var source = ref MemoryMarshal.GetReference(native);
-        for (var i = 0; i < width; i++)
+        for (var index = 0; index < width; index++)
         {
-            input[i] = Vector128.LoadUnsafe(ref source, (nuint)(i * Vector128<byte>.Count));
+            input[index] = Vector128.LoadUnsafe(ref source, (nuint)(index * Vector128<byte>.Count));
         }
 
         if (width == sizeof(ulong))
@@ -142,8 +140,7 @@ internal static class FitsByteShuffle
         ref var destination = ref MemoryMarshal.GetReference(tile);
         for (var channel = 0; channel < width; channel++)
         {
-            var target = BitConverter.IsLittleEndian ? width - channel - 1 : channel;
-            output[channel].StoreUnsafe(ref destination, (nuint)(target * pitch));
+            output[channel].StoreUnsafe(ref destination, (nuint)((width - channel - 1) * pitch));
         }
     }
 
@@ -201,12 +198,12 @@ internal static class FitsByteShuffle
     /// <param name="lanes">The tile's byte planes.</param>
     private static void ZipPairs(Span<Vector128<byte>> lanes)
     {
-        for (var i = 0; i < lanes.Length; i += sizeof(ushort))
+        for (var index = 0; index < lanes.Length; index += sizeof(ushort))
         {
-            var left = lanes[i];
-            var right = lanes[i + 1];
-            lanes[i] = VectorZip.LowerBytes(left, right);
-            lanes[i + 1] = VectorZip.UpperBytes(left, right);
+            var left = lanes[index];
+            var right = lanes[index + 1];
+            lanes[index] = VectorZip.LowerBytes(left, right);
+            lanes[index + 1] = VectorZip.UpperBytes(left, right);
         }
     }
 
@@ -217,16 +214,16 @@ internal static class FitsByteShuffle
         const int UpperLeft = 1;
         const int LowerRight = 2;
         const int UpperRight = 3;
-        for (var i = 0; i < lanes.Length; i += sizeof(uint))
+        for (var index = 0; index < lanes.Length; index += sizeof(uint))
         {
-            var leftLow = lanes[i];
-            var leftHigh = lanes[i + UpperLeft];
-            var rightLow = lanes[i + LowerRight];
-            var rightHigh = lanes[i + UpperRight];
-            lanes[i] = VectorZip.LowerWords(leftLow, rightLow);
-            lanes[i + UpperLeft] = VectorZip.UpperWords(leftLow, rightLow);
-            lanes[i + LowerRight] = VectorZip.LowerWords(leftHigh, rightHigh);
-            lanes[i + UpperRight] = VectorZip.UpperWords(leftHigh, rightHigh);
+            var leftLow = lanes[index];
+            var leftHigh = lanes[index + UpperLeft];
+            var rightLow = lanes[index + LowerRight];
+            var rightHigh = lanes[index + UpperRight];
+            lanes[index] = VectorZip.LowerWords(leftLow, rightLow);
+            lanes[index + UpperLeft] = VectorZip.UpperWords(leftLow, rightLow);
+            lanes[index + LowerRight] = VectorZip.LowerWords(leftHigh, rightHigh);
+            lanes[index + UpperRight] = VectorZip.UpperWords(leftHigh, rightHigh);
         }
     }
 

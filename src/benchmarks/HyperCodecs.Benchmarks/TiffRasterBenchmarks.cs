@@ -19,14 +19,14 @@ public class TiffRasterBenchmarks
     /// <summary>The grayscale page height.</summary>
     private const int GrayHeight = 257;
 
-    /// <summary>The width of the generated BGRA page.</summary>
+    /// <summary>The width of the generated blue-green-red-alpha page.</summary>
     private const int ColourWidth = 257;
 
-    /// <summary>The height of the generated BGRA page.</summary>
+    /// <summary>The height of the generated blue-green-red-alpha page.</summary>
     private const int ColourHeight = 193;
 
-    /// <summary>The generated RGBA image with predicted Deflate strips.</summary>
-    private readonly ArrayBufferWriter<byte> _rgba = new();
+    /// <summary>The generated red-green-blue-alpha image with predicted Deflate strips.</summary>
+    private readonly ArrayBufferWriter<byte> _redGreenBlueAlpha = new();
 
     /// <summary>The reusable packed output buffer.</summary>
     private readonly byte[] _output = new byte[GrayWidth * GrayHeight];
@@ -34,26 +34,26 @@ public class TiffRasterBenchmarks
     /// <summary>The uncompressed 16-bit grayscale page.</summary>
     private byte[] _gray16 = [];
 
-    /// <summary>The generated uncompressed CMYK page.</summary>
-    private byte[] _cmyk8 = [];
+    /// <summary>The generated uncompressed cyan-magenta-yellow-black page.</summary>
+    private byte[] _cyanMagentaYellowBlack8 = [];
 
-    /// <summary>The independent LZW RGB fixture.</summary>
-    private byte[] _rgb = [];
+    /// <summary>The independent LZW red-green-blue fixture.</summary>
+    private byte[] _redGreenBlue = [];
 
     /// <summary>Prepares encoded inputs outside the measured operations.</summary>
     [GlobalSetup]
     public void Setup()
     {
         _gray16 = CreateStrip(new(GrayWidth, GrayHeight), TiffPhotometric.BlackIsZero, sizeof(ushort), 1);
-        _cmyk8 = CreateStrip(new(ColourWidth, ColourHeight), TiffPhotometric.Separated, sizeof(byte), ImageSize.PixelBytes);
-        _rgb = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-lzw-le.tif"));
+        _cyanMagentaYellowBlack8 = CreateStrip(new(ColourWidth, ColourHeight), TiffPhotometric.Separated, sizeof(byte), ImageSize.PixelBytes);
+        _redGreenBlue = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-lzw-le.tif"));
         var pixels = new byte[ColourWidth * ColourHeight * ImageSize.PixelBytes];
-        for (var i = 0; i < pixels.Length; i++)
+        for (var index = 0; index < pixels.Length; index++)
         {
-            pixels[i] = unchecked((byte)(i + (i / ColourWidth)));
+            pixels[index] = unchecked((byte)(index + (index / ColourWidth)));
         }
 
-        TiffImages.Encode(pixels, new(ColourWidth, ColourHeight), _rgba, TiffEncodingCompression.Deflate, CancellationToken.None);
+        TiffImages.Encode(pixels, new(ColourWidth, ColourHeight), _redGreenBlueAlpha, TiffEncodingCompression.Deflate, CancellationToken.None);
     }
 
     /// <summary>Normalizes 16-bit input samples to packed Gray8.</summary>
@@ -66,17 +66,19 @@ public class TiffRasterBenchmarks
 
     /// <summary>Converts eight-bit ink samples to RGB24 without rounding the products.</summary>
     [Benchmark]
-    public void DecodeCmyk8Truncated() => TiffImages.OpenRasterSpan(_cmyk8, 0, TiffRasterConversion.Truncate, CancellationToken.None).Decode(_output, CancellationToken.None);
+    public void DecodeCyanMagentaYellowBlack8Truncated() =>
+        TiffImages.OpenRasterSpan(_cyanMagentaYellowBlack8, 0, TiffRasterConversion.Truncate, CancellationToken.None).Decode(_output, CancellationToken.None);
 
     /// <summary>Expands LZW and reverses horizontal differencing in the packed RGB24 buffer.</summary>
     [Benchmark]
-    public void DecodeRgbLzw() => TiffImages.OpenRaster(_rgb, 0, CancellationToken.None).Decode(_output, CancellationToken.None);
+    public void DecodeRedGreenBlueLzw() => TiffImages.OpenRaster(_redGreenBlue, 0, CancellationToken.None).Decode(_output, CancellationToken.None);
 
-    /// <summary>Inflates RGBA strips and swaps the red and blue channels in place.</summary>
+    /// <summary>Inflates red-green-blue-alpha strips and swaps the red and blue channels in place.</summary>
     [Benchmark]
-    public void DecodeBgraDeflate() => TiffImages.OpenRasterSpan(_rgba.WrittenSpan, 0, TiffRasterConversion.Truncate, CancellationToken.None).Decode(_output, CancellationToken.None);
+    public void DecodeBlueGreenRedAlphaDeflate() =>
+        TiffImages.OpenRasterSpan(_redGreenBlueAlpha.WrittenSpan, 0, TiffRasterConversion.Truncate, CancellationToken.None).Decode(_output, CancellationToken.None);
 
-    /// <summary>Builds a classic TIFF with a one-strip gray or CMYK sample ramp.</summary>
+    /// <summary>Builds a classic TIFF with a one-strip gray or cyan-magenta-yellow-black sample ramp.</summary>
     /// <param name="size">The generated image dimensions.</param>
     /// <param name="photometric">The grayscale or separated ink interpretation.</param>
     /// <param name="sampleBytes">The number of bytes per channel.</param>

@@ -33,7 +33,7 @@ public class SvgRectangleBenchmarks
         """u8.ToArray();
 
     /// <summary>The reused RGBA raster.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>Fills the viewport with a solid rectangle.</summary>
     /// <returns>The first output colour channel.</returns>

@@ -14,7 +14,7 @@ internal static class EmfEncoder
     /// <summary>The size of the fixed EMR_STRETCHDIBITS fields.</summary>
     private const int StretchRecordByteCount = 80;
 
-    /// <summary>The size of the uncompressed DIB's BITMAPINFOHEADER.</summary>
+    /// <summary>The size of the uncompressed device independent bitmap's BITMAPINFOHEADER.</summary>
     private const int BitmapHeaderByteCount = 40;
 
     /// <summary>The offset of the raster pixels from the start of the stretch record.</summary>
@@ -26,13 +26,13 @@ internal static class EmfEncoder
     /// <summary>The two control records and the intervening drawing record.</summary>
     private const uint RecordCount = 3;
 
-    /// <summary>The DIB header stores one plane and 32 bits per pixel in adjacent words.</summary>
-    private const uint OnePlaneBgrx32 = 0x00200001;
+    /// <summary>The device independent bitmap header stores one plane and 32 bits per pixel in adjacent words.</summary>
+    private const uint OnePlaneBlueGreenRedUnused32 = 0x00200001;
 
     /// <summary>The raster operation that copies the source bitmap without blending.</summary>
     private const uint SourceCopy = 0x00CC0020;
 
-    /// <summary>The number of pixels per metre at 100 DPI, rounded to the nearest integer.</summary>
+    /// <summary>The number of pixels per metre at 100 dots per inch, rounded to the nearest integer.</summary>
     private const uint ReferencePixelsPerMetre = 3_937;
 
     /// <summary>The maximum number of image bytes processed between cancellation checks.</summary>
@@ -45,11 +45,11 @@ internal static class EmfEncoder
     private const int ReservedOffset = 3;
 
     /// <summary>Keeps the colour bytes and zeroes the spare byte in each four-byte pixel.</summary>
-    private static readonly Vector128<byte> RgbMask = Vector128.Create((byte)0xFF, 0xFF, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0);
+    private static readonly Vector128<byte> RedGreenBlueMask = Vector128.Create((byte)0xFF, 0xFF, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0);
 
     /// <summary>Appends an EMF containing top-down uncompressed BGRX32. Input alpha is ignored without changing RGB.</summary>
     /// <param name="pixels">The exact top-down RGBA8 raster with straight alpha.</param>
-    /// <param name="size">The raster dimensions at a nominal 100 DPI.</param>
+    /// <param name="size">The raster dimensions at a nominal 100 dots per inch.</param>
     /// <param name="destination">The receiver of the encoded file.</param>
     /// <param name="cancellationToken">Cancels encoding. The writer may contain partial output.</param>
     /// <exception cref="ArgumentNullException">The writer is null.</exception>
@@ -90,12 +90,12 @@ internal static class EmfEncoder
         var height = (uint)size.Height;
         ReadOnlySpan<uint> fields =
         [
-            (uint)EmfCommand.StretchDibits, PixelOffset + pixelBytes,
+            (uint)EmfCommand.StretchDeviceIndependentBitmapBits, PixelOffset + pixelBytes,
             0, 0, width - 1, height - 1, // Inclusive drawing bounds.
             0, 0, 0, 0, width, height, // Destination origin, source origin and source dimensions.
             StretchRecordByteCount, BitmapHeaderByteCount, PixelOffset, pixelBytes,
             0, SourceCopy, width, height, // DIB_RGB_COLORS, SRCCOPY and destination dimensions.
-            BitmapHeaderByteCount, width, unchecked((uint)-size.Height), OnePlaneBgrx32,
+            BitmapHeaderByteCount, width, unchecked((uint)-size.Height), OnePlaneBlueGreenRedUnused32,
             0, pixelBytes, ReferencePixelsPerMetre, ReferencePixelsPerMetre, 0, 0, // BI_RGB; no color table.
         ];
         EmfContainerWriter.WriteWords(fields, destination);
@@ -107,7 +107,7 @@ internal static class EmfEncoder
     /// <param name="cancellationToken">Cancels between blocks of pixels.</param>
     private static void WritePixels(ReadOnlySpan<byte> pixels, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        // A 32-bit DIB has no scanline padding, so writes can split anywhere between pixels.
+        // A 32-bit device independent bitmap has no scanline padding, so writes can split anywhere between pixels.
         while (!pixels.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -131,7 +131,7 @@ internal static class EmfEncoder
             for (; offset <= source.Length - Vector128<byte>.Count; offset += Vector128<byte>.Count)
             {
                 var pixels = Vector128.LoadUnsafe(ref input, (nuint)offset);
-                var swapped = Vector128.Shuffle(pixels, PackedRgbaSamples.RedBlueSwap) & RgbMask;
+                var swapped = Vector128.Shuffle(pixels, PackedRedGreenBlueAlphaSamples.RedBlueSwap) & RedGreenBlueMask;
                 swapped.StoreUnsafe(ref output, (nuint)offset);
             }
         }

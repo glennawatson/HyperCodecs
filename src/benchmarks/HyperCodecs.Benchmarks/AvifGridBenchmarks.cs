@@ -39,10 +39,10 @@ public class AvifGridBenchmarks
     public void Setup()
     {
         const int TileSide = AvifGridLayout.TileSide;
-        const int Colors = Av1Palette.MaxColors;
+        const int Colors = Av1Palette.MaximumColors;
         _size = new(Width, Width + 1);
-        _pixels = new byte[_size.RgbaByteCount];
-        _decoded = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
+        _decoded = new byte[_size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(0x41564946);
         random.NextBytes(_pixels);
         for (var y = 0; y < _size.Height; y++)

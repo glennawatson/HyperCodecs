@@ -106,7 +106,6 @@ internal static class JpegXlEncodeModular
         const int LengthTwoBits = 3;
         const int Three = 3;
         const int Four = 4;
-        const int Five = 5;
         bits.Write(0, JpegXlBits.Selector); // Complex code, no initial lengths skipped.
         bits.Write(LengthTwoCode, LengthTwoBits); // Length alphabet symbol 1.
         bits.Write(0, JpegXlBits.Selector); // Length alphabet symbol 2 is absent.
@@ -121,8 +120,7 @@ internal static class JpegXlEncodeModular
                 1 => 0U,
                 Three => (uint)JpegXlBits.Selector,
                 Four => 1U,
-                Five => (uint)Three,
-                _ => 0U,
+                _ => (uint)Three,
             };
             bits.Write(code, JpegXlBits.Selector);
         }

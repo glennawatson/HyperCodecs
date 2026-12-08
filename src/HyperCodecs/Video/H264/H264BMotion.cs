@@ -21,10 +21,10 @@ internal sealed class H264BMotion
     private const int Last = 3;
 
     /// <summary>The largest size of a motion vector difference kept for the contexts.</summary>
-    private const int MaxStoredMvd = 255;
+    private const int MaxStoredMotionVectorDifference = 255;
 
     /// <summary>The range of a motion vector component, in quarter samples, that counts as no motion for direct prediction.</summary>
-    private const int ColZeroRange = 1;
+    private const int CollocatedZeroRange = 1;
 
     /// <summary>The rounding of the temporal direct scale.</summary>
     private const int ScaleRound = 128;
@@ -39,13 +39,13 @@ internal sealed class H264BMotion
     private readonly H264MotionPrediction _predict1 = new();
 
     /// <summary>The picture being decoded.</summary>
-    private H264Picture _picture = null!;
+    private H264Picture? _picture;
 
     /// <summary>The macroblock being decoded.</summary>
-    private H264CurrentMb _macroblock = null!;
+    private H264CurrentMacroblock? _macroblock;
 
     /// <summary>The two reference lists.</summary>
-    private H264RefLists _lists;
+    private H264ReferenceLists _lists;
 
     /// <summary>Whether direct prediction works from neighbours (spatial) rather than from the co-located picture (temporal).</summary>
     private bool _spatial;
@@ -54,13 +54,22 @@ internal sealed class H264BMotion
     private bool _inference;
 
     /// <summary>Predicts samples.</summary>
-    private H264InterPredictor _predictor = null!;
+    private H264InterPredictor? _predictor;
 
     /// <summary>The reference indices and vectors spatial direct prediction found for the macroblock.</summary>
     private H264DirectBlock _spatialMotion;
 
     /// <summary>Whether <see cref="_spatialMotion"/> has been worked out for the macroblock.</summary>
     private bool _directReady;
+
+    /// <summary>Gets Predicts samples.</summary>
+    private H264InterPredictor Predictor => RequiredState.Value(_predictor);
+
+    /// <summary>Gets the macroblock being decoded.</summary>
+    private H264CurrentMacroblock Macroblock => RequiredState.Value(_macroblock);
+
+    /// <summary>Gets the picture being decoded.</summary>
+    private H264Picture Picture => RequiredState.Value(_picture);
 
     /// <summary>Points the motion at a picture and slice, so one object serves every slice of a worker.</summary>
     /// <param name="picture">The picture being decoded.</param>
@@ -69,7 +78,7 @@ internal sealed class H264BMotion
     /// <param name="lists">The two reference lists.</param>
     /// <param name="predictor">Predicts samples.</param>
     /// <param name="flags">Whether direct prediction is spatial and whether it works on 8x8 blocks.</param>
-    internal void Bind(H264Picture picture, H264CurrentMb macroblock, int slice, H264RefLists lists, H264InterPredictor predictor, H264DirectFlags flags)
+    internal void Bind(H264Picture picture, H264CurrentMacroblock macroblock, int slice, H264ReferenceLists lists, H264InterPredictor predictor, H264DirectFlags flags)
     {
         _picture = picture;
         _macroblock = macroblock;
@@ -100,18 +109,18 @@ internal sealed class H264BMotion
     /// <summary>Gets the motion field of a list.</summary>
     /// <param name="list">0 or 1.</param>
     /// <returns>The field.</returns>
-    internal H264MotionField FieldOf(int list) => list == 0 ? _picture.Field0 : _picture.Field1;
+    internal H264MotionField FieldOf(int list) => list == 0 ? Picture.Field0 : Picture.Field1;
 
     /// <summary>Gets the sum of the sizes of the motion vector differences of the blocks to the left of and above a partition, for the contexts of CABAC.</summary>
     /// <param name="list">0 or 1.</param>
     /// <param name="vertical">Whether to sum the vertical components.</param>
     /// <param name="partition">The partition.</param>
     /// <returns>The sum.</returns>
-    internal int NeighbourMvd(int list, bool vertical, H264Partition partition)
+    internal int NeighbourMotionVectorDifference(int list, bool vertical, H264Partition partition)
     {
         var field = FieldOf(list);
-        var differences = vertical ? field.MvdY : field.MvdX;
-        return MvdAt(differences, partition.Column - 1, partition.Row) + MvdAt(differences, partition.Column, partition.Row - 1);
+        var differences = vertical ? field.MotionVectorDifferenceY : field.MotionVectorDifferenceX;
+        return MotionVectorDifferenceAt(differences, partition.Column - 1, partition.Row) + MotionVectorDifferenceAt(differences, partition.Column, partition.Row - 1);
     }
 
     /// <summary>Gets the reference index of the block at a position for a list.</summary>
@@ -119,12 +128,12 @@ internal sealed class H264BMotion
     /// <param name="column">The block's column relative to the current macroblock.</param>
     /// <param name="row">The block's row relative to the current macroblock.</param>
     /// <returns>The reference index, or -1 when the block is missing, intra coded or does not use the list.</returns>
-    internal int NeighbourRef(int list, int column, int row)
+    internal int NeighbourReference(int list, int column, int row)
     {
         var address = (list == 0 ? _predict0 : _predict1).MacroblockAt(column, row);
         var group = ((((row + Side) & Last) >> 1) * Half) + (((column + Side) & Last) >> 1);
-        var skip = address < 0 || ((_picture.DirectGroups[address] >> group) & 1) != 0;
-        return skip ? -1 : FieldOf(list).RefIdx[(address * H264Picture.GroupsPerMb) + group];
+        var skip = address < 0 || ((Picture.DirectGroups[address] >> group) & 1) != 0;
+        return skip ? -1 : FieldOf(list).ReferenceIndex[(address * H264Picture.GroupsPerMacroblock) + group];
     }
 
     /// <summary>Records the motion of a partition for a list.</summary>
@@ -135,20 +144,20 @@ internal sealed class H264BMotion
     internal void Store(int list, H264Partition partition, int referenceIndex, H264StoredVector motion)
     {
         var field = FieldOf(list);
-        var references = list == 0 ? _lists.L0 : _lists.L1;
-        var address = _macroblock.Address;
+        var references = list == 0 ? _lists.List0 : _lists.List1;
+        var address = Macroblock.Address;
         for (var r = partition.Row; r < partition.Row + partition.Height; r++)
         {
             for (var c = partition.Column; c < partition.Column + partition.Width; c++)
             {
-                var index = (address * H264Picture.BlocksPerMb) + (r * Side) + c;
-                field.MvX[index] = (short)motion.Vector.X;
-                field.MvY[index] = (short)motion.Vector.Y;
-                field.MvdX[index] = (byte)Math.Min(Math.Abs(motion.Difference.X), MaxStoredMvd);
-                field.MvdY[index] = (byte)Math.Min(Math.Abs(motion.Difference.Y), MaxStoredMvd);
-                var group = (address * H264Picture.GroupsPerMb) + ((r >> 1) * Half) + (c >> 1);
-                field.RefIdx[group] = (sbyte)referenceIndex;
-                field.RefUid[group] = references[referenceIndex].Picture.Uid;
+                var index = (address * H264Picture.BlocksPerMacroblock) + (r * Side) + c;
+                field.MotionVectorX[index] = (short)motion.Vector.X;
+                field.MotionVectorY[index] = (short)motion.Vector.Y;
+                field.MotionVectorDifferenceX[index] = (byte)Math.Min(Math.Abs(motion.Difference.X), MaxStoredMotionVectorDifference);
+                field.MotionVectorDifferenceY[index] = (byte)Math.Min(Math.Abs(motion.Difference.Y), MaxStoredMotionVectorDifference);
+                var group = (address * H264Picture.GroupsPerMacroblock) + ((r >> 1) * Half) + (c >> 1);
+                field.ReferenceIndex[group] = (sbyte)referenceIndex;
+                field.ReferenceUniqueIdentifier[group] = references[referenceIndex].Picture.UniqueIdentifier;
             }
         }
 
@@ -159,14 +168,14 @@ internal sealed class H264BMotion
     /// <param name="list">0 or 1.</param>
     /// <param name="partition">The partition.</param>
     /// <param name="referenceIndex">The reference index.</param>
-    internal void StoreRefIdx(int list, H264Partition partition, int referenceIndex)
+    internal void StoreReferenceIndex(int list, H264Partition partition, int referenceIndex)
     {
         var field = FieldOf(list);
         for (var r = partition.Row; r < partition.Row + partition.Height; r++)
         {
             for (var c = partition.Column; c < partition.Column + partition.Width; c++)
             {
-                field.RefIdx[(_macroblock.Address * H264Picture.GroupsPerMb) + ((r >> 1) * Half) + (c >> 1)] = (sbyte)referenceIndex;
+                field.ReferenceIndex[(Macroblock.Address * H264Picture.GroupsPerMacroblock) + ((r >> 1) * Half) + (c >> 1)] = (sbyte)referenceIndex;
             }
         }
     }
@@ -208,21 +217,21 @@ internal sealed class H264BMotion
         }
 
         WriteGroupReferences(group, block);
-        _picture.DirectGroups[_macroblock.Address] |= (byte)(1 << group);
+        Picture.DirectGroups[Macroblock.Address] |= (byte)(1 << group);
     }
 
     /// <summary>Predicts the samples of a partition from the motion recorded for it.</summary>
     /// <param name="partition">The partition; the motion must be the same all over it.</param>
     internal void Compensate(H264Partition partition)
     {
-        var address = _macroblock.Address;
-        var block = (address * H264Picture.BlocksPerMb) + (partition.Row * Side) + partition.Column;
-        var group = (address * H264Picture.GroupsPerMb) + ((partition.Row >> 1) * Half) + (partition.Column >> 1);
-        var ref0 = _picture.Field0.RefIdx[group];
-        var ref1 = _picture.Field1.RefIdx[group];
-        var first = ref0 >= 0 ? new H264ListMotion(_lists.L0[ref0], ref0, new(_picture.Field0.MvX[block], _picture.Field0.MvY[block])) : default;
-        var second = ref1 >= 0 ? new H264ListMotion(_lists.L1[ref1], ref1, new(_picture.Field1.MvX[block], _picture.Field1.MvY[block])) : default;
-        _predictor.Compensate(_macroblock, partition, new(first, second));
+        var address = Macroblock.Address;
+        var block = (address * H264Picture.BlocksPerMacroblock) + (partition.Row * Side) + partition.Column;
+        var group = (address * H264Picture.GroupsPerMacroblock) + ((partition.Row >> 1) * Half) + (partition.Column >> 1);
+        var reference0 = Picture.Field0.ReferenceIndex[group];
+        var reference1 = Picture.Field1.ReferenceIndex[group];
+        var first = reference0 >= 0 ? new H264ListMotion(_lists.List0[reference0], reference0, new(Picture.Field0.MotionVectorX[block], Picture.Field0.MotionVectorY[block])) : default;
+        var second = reference1 >= 0 ? new H264ListMotion(_lists.List1[reference1], reference1, new(Picture.Field1.MotionVectorX[block], Picture.Field1.MotionVectorY[block])) : default;
+        Predictor.Compensate(Macroblock, partition, new(first, second));
     }
 
     /// <summary>
@@ -232,7 +241,7 @@ internal sealed class H264BMotion
     /// <returns><see langword="true"/> when the macroblock was predicted; <see langword="false"/> when its groups move differently.</returns>
     internal bool CompensateUniform()
     {
-        if (!H264MotionCompare.IsUniform(_picture, _macroblock.Address) || !H264MotionCompare.HasUniformIndices(_picture, _macroblock.Address))
+        if (!H264MotionCompare.IsUniform(Picture, Macroblock.Address) || !H264MotionCompare.HasUniformIndices(Picture, Macroblock.Address))
         {
             return false;
         }
@@ -253,36 +262,36 @@ internal sealed class H264BMotion
     /// <summary>Takes a vector component away from zero when it is out of the range that direct prediction treats as still.</summary>
     /// <param name="vector">The vector.</param>
     /// <returns><see langword="true"/> when both components are within one quarter sample of zero.</returns>
-    private static bool IsStill(MotionVector vector) => Math.Abs(vector.X) <= ColZeroRange && Math.Abs(vector.Y) <= ColZeroRange;
+    private static bool IsStill(MotionVector vector) => Math.Abs(vector.X) <= CollocatedZeroRange && Math.Abs(vector.Y) <= CollocatedZeroRange;
 
     /// <summary>Gets the stored size of the motion vector difference of the block at a position.</summary>
     /// <param name="differences">The stored sizes of one component.</param>
     /// <param name="column">The block's column relative to the current macroblock.</param>
     /// <param name="row">The block's row relative to the current macroblock.</param>
     /// <returns>The size, 0 when the block is not available.</returns>
-    private int MvdAt(byte[] differences, int column, int row)
+    private int MotionVectorDifferenceAt(byte[] differences, int column, int row)
     {
         var address = _predict0.MacroblockAt(column, row);
-        return address < 0 ? 0 : differences[(address * H264Picture.BlocksPerMb) + (((row + Side) & Last) * Side) + ((column + Side) & Last)];
+        return address < 0 ? 0 : differences[(address * H264Picture.BlocksPerMacroblock) + (((row + Side) & Last) * Side) + ((column + Side) & Last)];
     }
 
     /// <summary>Works out the reference indices and vectors spatial direct prediction gives the whole macroblock (clause 8.4.1.2.2).</summary>
     /// <returns>The motion; blocks later zero the vectors where the co-located block is still.</returns>
     private H264DirectBlock SpatialMotion()
     {
-        var around0 = _predict0.NeighbourRefs();
-        var around1 = _predict1.NeighbourRefs();
-        var ref0 = MinPositive(around0.A, MinPositive(around0.B, around0.C));
-        var ref1 = MinPositive(around1.A, MinPositive(around1.B, around1.C));
-        if (ref0 < 0 && ref1 < 0)
+        var around0 = _predict0.NeighbourReferences();
+        var around1 = _predict1.NeighbourReferences();
+        var reference0 = MinPositive(around0.A, MinPositive(around0.B, around0.C));
+        var reference1 = MinPositive(around1.A, MinPositive(around1.B, around1.C));
+        if (reference0 < 0 && reference1 < 0)
         {
             return new(0, 0, default, default);
         }
 
         var whole = new H264Partition(0, 0, Side, Side, H264MotionPrediction.Plain);
-        var vector0 = ref0 >= 0 ? _predict0.Predict(whole, ref0) : default;
-        var vector1 = ref1 >= 0 ? _predict1.Predict(whole, ref1) : default;
-        return new(ref0, ref1, vector0, vector1);
+        var vector0 = reference0 >= 0 ? _predict0.Predict(whole, reference0) : default;
+        var vector1 = reference1 >= 0 ? _predict1.Predict(whole, reference1) : default;
+        return new(reference0, reference1, vector0, vector1);
     }
 
     /// <summary>Works out the motion direct prediction gives a 4x4 block of an 8x8 group.</summary>
@@ -294,49 +303,49 @@ internal sealed class H264BMotion
     {
         var column = _inference ? (group & 1) * Last : ((group & 1) * Half) + groupColumn;
         var row = _inference ? (group >> 1) * Last : ((group >> 1) * Half) + groupRow;
-        var col = Colocated(column, row);
-        return _spatial ? SpatialBlock(col) : TemporalBlock(col);
+        var collocated = Colocated(column, row);
+        return _spatial ? SpatialBlock(collocated) : TemporalBlock(collocated);
     }
 
     /// <summary>Gives the motion of a block under spatial direct prediction.</summary>
-    /// <param name="col">The co-located block.</param>
+    /// <param name="collocated">The co-located block.</param>
     /// <returns>The motion.</returns>
-    private H264DirectBlock SpatialBlock(H264ColBlock col)
+    private H264DirectBlock SpatialBlock(H264CollocatedBlock collocated)
     {
-        var still = !_lists.L1[0].IsLongTerm && !col.Intra && col.RefIdx == 0 && IsStill(col.Vector);
+        var still = !_lists.List1[0].IsLongTerm && !collocated.Intra && collocated.ReferenceIndex == 0 && IsStill(collocated.Vector);
         var motion = _spatialMotion;
-        var vector0 = motion.Ref0 < 0 || (motion.Ref0 == 0 && still) ? default : motion.Mv0;
-        var vector1 = motion.Ref1 < 0 || (motion.Ref1 == 0 && still) ? default : motion.Mv1;
-        return new(motion.Ref0, motion.Ref1, vector0, vector1);
+        var vector0 = motion.Reference0 < 0 || (motion.Reference0 == 0 && still) ? default : motion.MotionVector0;
+        var vector1 = motion.Reference1 < 0 || (motion.Reference1 == 0 && still) ? default : motion.MotionVector1;
+        return new(motion.Reference0, motion.Reference1, vector0, vector1);
     }
 
     /// <summary>Gives the motion of a block under temporal direct prediction (clause 8.4.1.2.3).</summary>
-    /// <param name="col">The co-located block.</param>
+    /// <param name="collocated">The co-located block.</param>
     /// <returns>The motion.</returns>
-    private H264DirectBlock TemporalBlock(H264ColBlock col)
+    private H264DirectBlock TemporalBlock(H264CollocatedBlock collocated)
     {
-        var ref0 = col.Intra ? 0 : MapToList0(col.RefUid);
-        var vector = col.Intra ? default : col.Vector;
-        var first = _lists.L0[ref0];
-        var second = _lists.L1[0];
-        if (first.IsLongTerm || second.Picture.Poc == first.Picture.Poc)
+        var reference0 = collocated.Intra ? 0 : MapToList0(collocated.ReferenceUniqueIdentifier);
+        var vector = collocated.Intra ? default : collocated.Vector;
+        var first = _lists.List0[reference0];
+        var second = _lists.List1[0];
+        if (first.IsLongTerm || second.PictureOrderCount == first.PictureOrderCount)
         {
-            return new(ref0, 0, vector, default);
+            return new(reference0, 0, vector, default);
         }
 
-        var factor = H264InterPredictor.DistScaleFactor(_picture.Poc, first.Picture.Poc, second.Picture.Poc);
+        var factor = H264InterPredictor.DistanceScaleFactor(Picture.PictureOrderCount, first.PictureOrderCount, second.PictureOrderCount);
         var scaled = new MotionVector(((factor * vector.X) + ScaleRound) >> ScaleShift, ((factor * vector.Y) + ScaleRound) >> ScaleShift);
-        return new(ref0, 0, scaled, new(scaled.X - vector.X, scaled.Y - vector.Y));
+        return new(reference0, 0, scaled, new(scaled.X - vector.X, scaled.Y - vector.Y));
     }
 
     /// <summary>Finds the lowest index in list 0 of the frame a co-located block referred to.</summary>
-    /// <param name="uid">The frame's identity.</param>
+    /// <param name="uniqueIdentifier">The frame's identity.</param>
     /// <returns>The index; 0 when the frame is not in the list.</returns>
-    private int MapToList0(int uid)
+    private int MapToList0(int uniqueIdentifier)
     {
-        for (var index = 0; index < _lists.L0.Length; index++)
+        for (var index = 0; index < _lists.List0.Length; index++)
         {
-            if (_lists.L0[index].Picture.Uid == uid)
+            if (_lists.List0[index].Picture.UniqueIdentifier == uniqueIdentifier)
             {
                 return index;
             }
@@ -349,26 +358,21 @@ internal sealed class H264BMotion
     /// <param name="column">The block's column in the macroblock.</param>
     /// <param name="row">The block's row in the macroblock.</param>
     /// <returns>The co-located block's motion.</returns>
-    private H264ColBlock Colocated(int column, int row)
+    private H264CollocatedBlock Colocated(int column, int row)
     {
-        var col = _lists.L1[0].Picture;
-        col.WaitForDecodedRow(_macroblock.Y, _predictor.Tokens);
-        var address = _macroblock.Address;
-        var group = (address * H264Picture.GroupsPerMb) + ((row >> 1) * Half) + (column >> 1);
-        var block = (address * H264Picture.BlocksPerMb) + (row * Side) + column;
-        if (col.Kinds[address] != H264MbKind.Inter)
+        var collocated = _lists.List1[0].Picture;
+        collocated.WaitForDecodedRow(Macroblock.Y, Predictor.Tokens);
+        var address = Macroblock.Address;
+        var group = (address * H264Picture.GroupsPerMacroblock) + ((row >> 1) * Half) + (column >> 1);
+        var block = (address * H264Picture.BlocksPerMacroblock) + (row * Side) + column;
+        if (collocated.Kinds[address] != H264MacroblockKind.Inter)
         {
             return new(true, -1, -1, default);
         }
 
-        if (col.Field0.RefIdx[group] >= 0)
-        {
-            return new(false, col.Field0.RefIdx[group], col.Field0.RefUid[group], new(col.Field0.MvX[block], col.Field0.MvY[block]));
-        }
-
-        return col.Field1.RefIdx[group] >= 0
-            ? new(false, col.Field1.RefIdx[group], col.Field1.RefUid[group], new(col.Field1.MvX[block], col.Field1.MvY[block]))
-            : new(true, -1, -1, default);
+        // A decoded inter macroblock predicts from at least one list, so list 1 is used when list 0 is not.
+        var field = collocated.Field0.ReferenceIndex[group] >= 0 ? collocated.Field0 : collocated.Field1;
+        return new(false, field.ReferenceIndex[group], field.ReferenceUniqueIdentifier[group], new(field.MotionVectorX[block], field.MotionVectorY[block]));
     }
 
     /// <summary>Records the vectors direct prediction gave a 4x4 block.</summary>
@@ -377,11 +381,11 @@ internal sealed class H264BMotion
     /// <param name="block">The motion.</param>
     private void WriteDirect(int column, int row, H264DirectBlock block)
     {
-        var index = (_macroblock.Address * H264Picture.BlocksPerMb) + (row * Side) + column;
-        _picture.Field0.MvX[index] = (short)block.Mv0.X;
-        _picture.Field0.MvY[index] = (short)block.Mv0.Y;
-        _picture.Field1.MvX[index] = (short)block.Mv1.X;
-        _picture.Field1.MvY[index] = (short)block.Mv1.Y;
+        var index = (Macroblock.Address * H264Picture.BlocksPerMacroblock) + (row * Side) + column;
+        Picture.Field0.MotionVectorX[index] = (short)block.MotionVector0.X;
+        Picture.Field0.MotionVectorY[index] = (short)block.MotionVector0.Y;
+        Picture.Field1.MotionVectorX[index] = (short)block.MotionVector1.X;
+        Picture.Field1.MotionVectorY[index] = (short)block.MotionVector1.Y;
     }
 
     /// <summary>Records the reference indices direct prediction gave an 8x8 group.</summary>
@@ -389,10 +393,10 @@ internal sealed class H264BMotion
     /// <param name="block">The motion of the group's last block, which has the group's references.</param>
     private void WriteGroupReferences(int group, H264DirectBlock block)
     {
-        var index = (_macroblock.Address * H264Picture.GroupsPerMb) + group;
-        _picture.Field0.RefIdx[index] = (sbyte)block.Ref0;
-        _picture.Field0.RefUid[index] = block.Ref0 >= 0 ? _lists.L0[block.Ref0].Picture.Uid : H264Picture.NoReference;
-        _picture.Field1.RefIdx[index] = (sbyte)block.Ref1;
-        _picture.Field1.RefUid[index] = block.Ref1 >= 0 ? _lists.L1[block.Ref1].Picture.Uid : H264Picture.NoReference;
+        var index = (Macroblock.Address * H264Picture.GroupsPerMacroblock) + group;
+        Picture.Field0.ReferenceIndex[index] = (sbyte)block.Reference0;
+        Picture.Field0.ReferenceUniqueIdentifier[index] = block.Reference0 >= 0 ? _lists.List0[block.Reference0].Picture.UniqueIdentifier : H264Picture.NoReference;
+        Picture.Field1.ReferenceIndex[index] = (sbyte)block.Reference1;
+        Picture.Field1.ReferenceUniqueIdentifier[index] = block.Reference1 >= 0 ? _lists.List1[block.Reference1].Picture.UniqueIdentifier : H264Picture.NoReference;
     }
 }

@@ -49,7 +49,7 @@ public sealed class DcxImagesTests
         var source = await File.ReadAllBytesAsync(Fixture, cancellationToken);
         var hashes = await File.ReadAllLinesAsync($"{Fixture}.sha256", cancellationToken);
         var size = DcxImages.GetSize(source, pageIndex, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
 
         var decoded = DcxImages.Decode(source, pageIndex, output, cancellationToken);
 
@@ -69,7 +69,7 @@ public sealed class DcxImagesTests
         var hashes = await File.ReadAllLinesAsync($"{Fixture}.sha256", cancellationToken);
         var compact = CompactDirectory(source, includeTerminator: true);
         var size = DcxImages.GetSize(compact, 0, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
 
         _ = DcxImages.Decode(compact, 0, output, cancellationToken);
 
@@ -87,7 +87,7 @@ public sealed class DcxImagesTests
         var hashes = await File.ReadAllLinesAsync($"{Fixture}.sha256", cancellationToken);
         source[(int)ReadOffset(source, sizeof(uint))] = 0;
         var size = DcxImages.GetSize(source, 1, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
 
         _ = DcxImages.Decode(source, 1, output, cancellationToken);
 
@@ -102,7 +102,7 @@ public sealed class DcxImagesTests
     {
         var source = await File.ReadAllBytesAsync(Fixture, cancellationToken);
         var size = DcxImages.GetSize(source, 0, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var firstPage = ReadOffset(source, sizeof(uint));
         BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(SecondPageWord), firstPage + PcxHeaderBytes);
 
@@ -267,7 +267,7 @@ public sealed class DcxImagesTests
     /// <param name="cancellationToken">Cancels header parsing.</param>
     /// <returns>The shared fuzz output buffer.</returns>
     private static byte[] MakeFuzzOutput(ReadOnlySpan<byte> source, CancellationToken cancellationToken) =>
-        new byte[DcxImages.GetSize(source, PageCount - 1, cancellationToken).RgbaByteCount];
+        new byte[DcxImages.GetSize(source, PageCount - 1, cancellationToken).RedGreenBlueAlphaByteCount];
 
     /// <summary>Attempts to decode a mutation without allowing it to choose the output allocation.</summary>
     /// <param name="input">The altered or truncated fixture.</param>
@@ -280,7 +280,7 @@ public sealed class DcxImagesTests
         {
             var lastPage = DcxImages.GetPageCount(input.Span, cancellationToken) - 1;
             var size = DcxImages.GetSize(input.Span, lastPage, cancellationToken);
-            if (size.RgbaByteCount <= output.Length)
+            if (size.RedGreenBlueAlphaByteCount <= output.Length)
             {
                 _ = DcxImages.Decode(input, lastPage, output, cancellationToken);
             }

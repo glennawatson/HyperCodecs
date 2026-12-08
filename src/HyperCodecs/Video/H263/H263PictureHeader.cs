@@ -68,6 +68,9 @@ internal readonly record struct H263PictureHeader(
     /// <summary>Gets the optional reference warping parameters.</summary>
     internal H263WarpSignal Warp { get; init; }
 
+    /// <summary>Gets whether this is a Sorenson Spark disposable picture, which no later picture uses as its reference.</summary>
+    internal bool IsDisposable { get; init; }
+
     /// <summary>Gets whether a predicted size change may invoke implicit resampling.</summary>
     internal bool CanResampleReference => IsPredictive && Options.MotionMode >= H263MotionMode.ExtendedBounded;
 
@@ -78,7 +81,7 @@ internal readonly record struct H263PictureHeader(
     /// <returns>The picture header.</returns>
     /// <exception cref="InvalidDataException">The packet does not start with a complete H.263 header.</exception>
     /// <exception cref="NotSupportedException">The picture requires an optional coding mode.</exception>
-    internal static H263PictureHeader Read(scoped ref MsbBitReader bits, in H263ExtendedOptions previous, CancellationToken cancellationToken)
+    internal static H263PictureHeader Read(scoped ref MostSignificantBitReader bits, in H263ExtendedOptions previous, CancellationToken cancellationToken)
     {
         var header = ReadFixed(ref bits, previous);
         while (bits.ReadBit())
@@ -106,7 +109,7 @@ internal readonly record struct H263PictureHeader(
     /// <returns>The format, temporal reference, coding mode and quantizer.</returns>
     /// <exception cref="InvalidDataException">The header is invalid or truncated.</exception>
     /// <exception cref="NotSupportedException">The picture requires an optional coding mode.</exception>
-    internal static H263PictureHeader ReadFixed(scoped ref MsbBitReader bits, in H263ExtendedOptions previous)
+    internal static H263PictureHeader ReadFixed(scoped ref MostSignificantBitReader bits, in H263ExtendedOptions previous)
     {
         if (bits.Read(StartCodeBits) != PictureStart)
         {
@@ -135,7 +138,7 @@ internal readonly record struct H263PictureHeader(
     /// <param name="motion">The motion vector and interpolation rules for predictive pictures.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Write(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263SourceFormat format,
         H263EncodeTime time,
         int quantizer,
@@ -150,7 +153,7 @@ internal readonly record struct H263PictureHeader(
     /// <param name="predictive">Whether inter macroblocks may occur.</param>
     /// <param name="coding">The motion, resampling and quantization flags.</param>
     internal static void WriteWithCoding(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263SourceFormat format,
         H263EncodeTime time,
         int quantizer,
@@ -185,7 +188,7 @@ internal readonly record struct H263PictureHeader(
     /// <param name="predictive">Whether the picture uses predictive macroblock syntax.</param>
     /// <param name="cancellationToken">Cancels while reading terminal stuffing.</param>
     /// <exception cref="InvalidDataException">The packet is truncated or contains unrelated bits after its picture.</exception>
-    internal static void VerifyEnd(scoped ref MsbBitReader bits, bool predictive, CancellationToken cancellationToken)
+    internal static void VerifyEnd(scoped ref MostSignificantBitReader bits, bool predictive, CancellationToken cancellationToken)
     {
         const int IntraStuffingBits = 9;
         var stuffingBits = predictive ? IntraStuffingBits + 1 : IntraStuffingBits;
@@ -214,7 +217,7 @@ internal readonly record struct H263PictureHeader(
     /// <returns>The header before PEI.</returns>
     /// <exception cref="NotSupportedException">The picture requires an unsupported optional mode.</exception>
     /// <exception cref="InvalidDataException">The picture header is incomplete.</exception>
-    private static H263PictureHeader ReadClassic(scoped ref MsbBitReader bits, int temporalReference, in H263SourceFormat format)
+    private static H263PictureHeader ReadClassic(scoped ref MostSignificantBitReader bits, int temporalReference, in H263SourceFormat format)
     {
         var predictive = bits.ReadBit();
         var optionalModes = bits.Read(OptionalModes);
@@ -223,11 +226,6 @@ internal readonly record struct H263PictureHeader(
         if ((optionalModes & ~(UnrestrictedMotionFlag | AdvancedPredictionFlag)) != 0 || multipoint)
         {
             throw new NotSupportedException("The H.263 picture requires an optional coding mode.");
-        }
-
-        if (bits.IsOverrun)
-        {
-            throw new InvalidDataException("Truncated H.263 picture header.");
         }
 
         var motionMode = (optionalModes & UnrestrictedMotionFlag) != 0 ? H263MotionMode.Unrestricted : H263MotionMode.Bounded;
@@ -243,7 +241,7 @@ internal readonly record struct H263PictureHeader(
     /// <summary>Reads the end-of-sequence marker, allowing its optional preceding zero fill.</summary>
     /// <param name="bits">The packet reader before the end marker.</param>
     /// <exception cref="InvalidDataException">The expected end code or its padding is invalid.</exception>
-    private static void ReadEndMarker(scoped ref MsbBitReader bits)
+    private static void ReadEndMarker(scoped ref MostSignificantBitReader bits)
     {
         if (bits.Peek(StartCodeBits) != EndOfSequence && !H263GroupHeader.TrySkipAlignment(ref bits))
         {

@@ -39,9 +39,9 @@ public sealed class FitsRiceImagesTests
             : [0x2A, (byte)0, (byte)0];
         var file = ReplaceTile(payload, Samples, token);
         var values = new byte[Samples];
-        var info = FitsImages.ReadRaw(file, values, token);
+        var information = FitsImages.ReadRaw(file, values, token);
         var expected = Enumerable.Range(0, Samples).Select(index => (byte)(First + (increasing ? index : 0)));
-        await Assert.That(info.Size).IsEqualTo(new(Samples, 1));
+        await Assert.That(information.Size).IsEqualTo(new(Samples, 1));
         await Assert.That(values.SequenceEqual(expected)).IsTrue();
     }
 
@@ -183,7 +183,7 @@ public sealed class FitsRiceImagesTests
                 && RoundTrip(values.Select(static value => (byte)value).ToArray(), token),
             iter: Cases,
             threads: 1);
-        var ramps = Gen.Int[1, MaximumSamples].SelectMany(static count => Gen.Int.Select(value => Enumerable.Range(0, count).Select(i => unchecked(value + i)).ToArray()));
+        var ramps = Gen.Int[1, MaximumSamples].SelectMany(static count => Gen.Int.Select(value => Enumerable.Range(0, count).Select(index => unchecked(value + index)).ToArray()));
         ramps.Sample(values => RoundTrip(values, token), iter: Cases, threads: 1);
     }
 

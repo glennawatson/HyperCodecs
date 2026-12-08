@@ -36,7 +36,7 @@ internal static class WebpImage
     internal static ImageSize Decode(ReadOnlyMemory<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         var layout = WebpContainer.Read(source.Span, cancellationToken);
-        var length = layout.Canvas.RgbaByteCount;
+        var length = layout.Canvas.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
 
         DecodeLayout(source.Span, layout, destination[..length], cancellationToken);
@@ -74,7 +74,7 @@ internal static class WebpImage
         {
             cancellationToken.ThrowIfCancellationRequested();
             var row = pixels.Slice(y * size.Width, size.Width);
-            WebpArgb.ToRgba(row);
+            WebpAlphaRedGreenBlue.ToRedGreenBlueAlpha(row);
             WebpAnimation.BlendOverTransparent(MemoryMarshal.AsBytes(row), layout.Blend);
         }
     }
@@ -92,7 +92,7 @@ internal static class WebpImage
             return;
         }
 
-        var length = layout.Size.RgbaByteCount;
+        var length = layout.Size.RedGreenBlueAlphaByteCount;
         var rented = ArrayPool<byte>.Shared.Rent(length);
         try
         {

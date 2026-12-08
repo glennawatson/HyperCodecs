@@ -65,7 +65,7 @@ public sealed class H263AdvancedIntraTests
         picture.V.AsSpan().Fill(PredictedSample);
         var data = new ArrayBufferWriter<byte>();
         _ = encoder.Encode(picture, false, data, cancellationToken);
-        var reader = new MsbBitReader(data.WrittenSpan);
+        var reader = new MostSignificantBitReader(data.WrittenSpan);
         var header = H263PictureHeader.Read(ref reader, default, cancellationToken);
         var quantizer = header.Quantizer;
         var macroblock = H263Macroblock.Read(ref reader, predictive: false, header.Options, ref quantizer);
@@ -89,7 +89,7 @@ public sealed class H263AdvancedIntraTests
         const int FromLeftCode = 0b11;
         const int FromAboveCode = 0b10;
         Span<byte> output = stackalloc byte[BufferLength];
-        var writer = new MsbBitWriter(output);
+        var writer = new MostSignificantBitWriter(output);
         var format = H263CustomFormat.ForEncoding(PictureSide, PictureSide, default, H263MotionMode.ExtendedBounded);
         var coding = new H263PictureCoding(new(H263MotionMode.ExtendedBounded, false), default, changeQuantizer) { UsesAdvancedIntra = true };
         H263PictureHeader.WriteWithCoding(ref writer, format, default, PictureQuantizer, predictive: false, coding);
@@ -120,7 +120,7 @@ public sealed class H263AdvancedIntraTests
     /// <param name="last">Whether this event terminates the block.</param>
     /// <param name="run">The preceding zero coefficients.</param>
     /// <param name="level">The signed wire level.</param>
-    private static void WriteEscapedLevel(scoped ref MsbBitWriter writer, bool last, uint run, uint level)
+    private static void WriteEscapedLevel(scoped ref MostSignificantBitWriter writer, bool last, uint run, uint level)
     {
         const int EscapeCode = 0b0000011;
         const int EscapeBits = 7;
@@ -136,7 +136,7 @@ public sealed class H263AdvancedIntraTests
     /// <param name="writer">The picture bit writer.</param>
     /// <param name="directionCode">The two-bit Table I.1 predictor code.</param>
     /// <param name="changeQuantizer">Whether to write an absolute quantizer update after the block flags.</param>
-    private static void WriteUncodedMacroblock(scoped ref MsbBitWriter writer, uint directionCode, bool changeQuantizer)
+    private static void WriteUncodedMacroblock(scoped ref MostSignificantBitWriter writer, uint directionCode, bool changeQuantizer)
     {
         const int DirectionBits = 2;
         const int IntraQuantizerModeBits = 4;

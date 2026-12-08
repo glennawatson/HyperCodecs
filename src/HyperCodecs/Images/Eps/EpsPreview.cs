@@ -22,8 +22,8 @@ internal readonly record struct EpsPreview(ImageSize Size, int Depth, EpsRange D
     /// <summary>The supported two-bit grayscale preview depth.</summary>
     private const int TwoBits = 2;
 
-    /// <summary>The maximum DSC comment line length without its terminator.</summary>
-    private const int MaxLineLength = 255;
+    /// <summary>The maximum document structuring conventions comment line length without its terminator.</summary>
+    private const int MaximumLineLength = 255;
 
     /// <summary>The maximum scalar scan length between cancellation checks.</summary>
     private const int BytesPerCheck = 4096;
@@ -31,7 +31,7 @@ internal readonly record struct EpsPreview(ImageSize Size, int Depth, EpsRange D
     /// <summary>The hexadecimal digits accepted in an EPSI comment.</summary>
     private static readonly SearchValues<byte> HexDigits = SearchValues.Create("0123456789ABCDEFabcdef"u8);
 
-    /// <summary>Validates one preview section and advances to the next DSC line.</summary>
+    /// <summary>Validates one preview section and advances to the next document structuring conventions line.</summary>
     /// <param name="header">The preview comment arguments.</param>
     /// <param name="remaining">The PostScript starting at the first hex line.</param>
     /// <param name="offset">The offset of the first hex line.</param>
@@ -41,7 +41,7 @@ internal readonly record struct EpsPreview(ImageSize Size, int Depth, EpsRange D
     internal static EpsPreview Read(scoped ReadOnlySpan<byte> header, ref ReadOnlySpan<byte> remaining, int offset, CancellationToken cancellationToken)
     {
         var size = new ImageSize(EpsText.ReadInteger(ref header), EpsText.ReadInteger(ref header));
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         var depth = EpsText.ReadInteger(ref header);
         var lines = EpsText.ReadInteger(ref header);
         if (depth <= 0 || lines <= 0 || !EpsText.TrimStart(header).IsEmpty)
@@ -106,7 +106,7 @@ internal readonly record struct EpsPreview(ImageSize Size, int Depth, EpsRange D
         {
             cancellationToken.ThrowIfCancellationRequested();
             var line = EpsText.ReadLine(ref remaining);
-            if (line.IsEmpty || line[0] != '%' || line.Length > MaxLineLength || line.SequenceEqual("%%EndPreview"u8))
+            if (line.IsEmpty || line[0] != '%' || line.Length > MaximumLineLength || line.SequenceEqual("%%EndPreview"u8))
             {
                 throw new InvalidDataException("Invalid EPSI preview comment line.");
             }

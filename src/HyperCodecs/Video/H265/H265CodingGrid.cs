@@ -36,10 +36,10 @@ internal static class H265CodingGrid
             {
                 var index = offset + column;
                 picture.Kind[index] = kind;
-                picture.CtDepth[index] = (byte)depth;
+                picture.CodingTreeDepth[index] = (byte)depth;
                 picture.IntraMode[index] = H265IntraModes.NeighbourAverage;
                 picture.Flags[index] = (byte)(flags | EdgeFlags(row, column));
-                picture.Motion[index] = H265PuMotion.None;
+                picture.Motion[index] = H265PredictionUnitMotion.None;
             }
         }
     }
@@ -54,10 +54,10 @@ internal static class H265CodingGrid
         var start = picture.GridIndex(unit.X, unit.Y);
         for (var row = 0; row < blocks; row++)
         {
-            picture.QpY.AsSpan(start + (row * picture.GridWidth), blocks).Fill((sbyte)context.QpY);
+            picture.QuantiserLuma.AsSpan(start + (row * picture.GridWidth), blocks).Fill((sbyte)context.QuantiserLuma);
         }
 
-        context.LastQpY = context.QpY;
+        context.LastQuantiserLuma = context.QuantiserLuma;
     }
 
     /// <summary>Sets the luma intra prediction mode of a square area of the picture.</summary>

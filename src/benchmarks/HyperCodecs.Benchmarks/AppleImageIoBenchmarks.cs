@@ -37,7 +37,7 @@ public class AppleImageIoBenchmarks
     public void Setup()
     {
         _size = new(Side, Side);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         _decoded = new byte[_pixels.Length];
         FillRaster(_pixels);
         if (!PlatformImageCodecs.TryEncode(ImageFileFormat.Png, _pixels, _size, _writer, out var reason, CancellationToken.None))

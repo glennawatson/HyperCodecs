@@ -8,22 +8,22 @@ namespace HyperCodecs.Images.Dds;
 internal enum DdsDxgi : uint
 {
     /// <summary>The graphics format R16G16B16A16_UNORM.</summary>
-    Rgba16 = 11,
+    RedGreenBlueAlpha16 = 11,
 
     /// <summary>The graphics format R10G10B10A2_UNORM.</summary>
-    Rgb10A2 = 24,
+    RedGreenBlue10A2 = 24,
 
     /// <summary>The graphics format R8G8B8A8_UNORM.</summary>
-    Rgba8 = 28,
+    RedGreenBlueAlpha8 = 28,
 
     /// <summary>The graphics format R8G8B8A8_UNORM_SRGB.</summary>
-    Rgba8Srgb = 29,
+    RedGreenBlueAlpha8Srgb = 29,
 
     /// <summary>The graphics format R16G16_UNORM.</summary>
-    Rg16 = 35,
+    RedGreen16 = 35,
 
     /// <summary>The graphics format R8G8_UNORM.</summary>
-    Rg8 = 49,
+    RedGreen8 = 49,
 
     /// <summary>The graphics format R16_UNORM.</summary>
     R16 = 56,
@@ -65,22 +65,22 @@ internal enum DdsDxgi : uint
     Bc5Signed = 84,
 
     /// <summary>The graphics format B5G6R5_UNORM.</summary>
-    Bgr565 = 85,
+    BlueGreenRed565 = 85,
 
     /// <summary>The graphics format B5G5R5A1_UNORM.</summary>
-    Bgr555A1 = 86,
+    BlueGreenRed555A1 = 86,
 
     /// <summary>The graphics format B8G8R8A8_UNORM.</summary>
-    Bgra8 = 87,
+    BlueGreenRedAlpha8 = 87,
 
     /// <summary>The graphics format B8G8R8X8_UNORM.</summary>
-    Bgrx8 = 88,
+    BlueGreenRedUnused8 = 88,
 
     /// <summary>The graphics format B8G8R8A8_UNORM_SRGB.</summary>
-    Bgra8Srgb = 91,
+    BlueGreenRedAlpha8Srgb = 91,
 
     /// <summary>The graphics format B8G8R8X8_UNORM_SRGB.</summary>
-    Bgrx8Srgb = 93,
+    BlueGreenRedUnused8Srgb = 93,
 
     /// <summary>The graphics format BC7_UNORM.</summary>
     Bc7 = 98,
@@ -89,5 +89,5 @@ internal enum DdsDxgi : uint
     Bc7Srgb = 99,
 
     /// <summary>The graphics format B4G4R4A4_UNORM.</summary>
-    Bgra4444 = 115,
+    BlueGreenRedAlpha4444 = 115,
 }

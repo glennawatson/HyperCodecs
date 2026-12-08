@@ -14,7 +14,7 @@ internal static unsafe partial class NativeMethods
     /// <param name="deleteOnRelease">Nonzero to transfer ownership of the memory to the stream.</param>
     /// <param name="stream">Receives the IStream reference.</param>
     /// <returns>The COM status.</returns>
-    [LibraryImport("ole32.dll")]
+    [LibraryImport("ole32.dll", EntryPoint = "CreateStreamOnHGlobal")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    internal static partial int CreateStreamOnHGlobal(nint memory, int deleteOnRelease, void** stream);
+    internal static partial int CreateStreamOnGlobalMemoryHandle(nint memory, int deleteOnRelease, void** stream);
 }

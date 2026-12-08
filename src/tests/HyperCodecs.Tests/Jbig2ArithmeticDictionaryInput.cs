@@ -43,12 +43,12 @@ internal static class Jbig2ArithmeticDictionaryInput
         identifiers.Clear();
         WriteInteger(ref writer, integers, IntegerContext.Height, Jbig2DictionaryContextInput.Rows);
         var refined = options.Mode == Jbig2DictionaryContextInput.Coding.Refinement;
-        for (var at = 0; at < definition.Count; at++)
+        for (var index = 0; index < definition.Count; index++)
         {
             token.ThrowIfCancellationRequested();
-            var width = at == 0 ? Jbig2DictionaryContextInput.GlyphWidth : 0;
+            var width = index == 0 ? Jbig2DictionaryContextInput.GlyphWidth : 0;
             WriteInteger(ref writer, integers, IntegerContext.Width, width);
-            var seed = definition.Seed + at;
+            var seed = definition.Seed + index;
             if (!refined)
             {
                 WriteGeneric(ref writer, options.WideGeneric, seed, contexts);
@@ -149,9 +149,9 @@ internal static class Jbig2ArithmeticDictionaryInput
     /// <param name="writer">The shared arithmetic stream.</param>
     /// <param name="states">The separate identifier contexts.</param>
     /// <param name="total">The number of symbols declared for the full dictionary.</param>
-    /// <param name="id">The referenced symbol number.</param>
-    private static void WriteIdentifier(scoped ref Jpeg2000MqWriter writer, scoped Span<byte> states, int total, int id) =>
-        WriteTree(ref writer, states, id, BitOperations.Log2((uint)(total - 1)) + 1);
+    /// <param name="identifier">The referenced symbol number.</param>
+    private static void WriteIdentifier(scoped ref Jpeg2000MqWriter writer, scoped Span<byte> states, int total, int identifier) =>
+        WriteTree(ref writer, states, identifier, BitOperations.Log2((uint)(total - 1)) + 1);
 
     /// <summary>Walks the initial binary-tree contexts shared by both short integer and identifier codes.</summary>
     /// <param name="writer">The shared arithmetic stream.</param>
@@ -212,9 +212,9 @@ internal static class Jbig2ArithmeticDictionaryInput
             for (var x = 0; x < Jbig2DictionaryContextInput.GlyphWidth; x++)
             {
                 var context = 0;
-                for (var at = 0; at < offsets.Length; at += sizeof(ushort))
+                for (var index = 0; index < offsets.Length; index += sizeof(ushort))
                 {
-                    context = (context << 1) | Jbig2HuffmanRefinementInput.GlyphPixel(seed, x + offsets[at], y + offsets[at + 1]);
+                    context = (context << 1) | Jbig2HuffmanRefinementInput.GlyphPixel(seed, x + offsets[index], y + offsets[index + 1]);
                 }
 
                 writer.Write(ref states[context], Jbig2HuffmanRefinementInput.GlyphPixel(seed, x, y));

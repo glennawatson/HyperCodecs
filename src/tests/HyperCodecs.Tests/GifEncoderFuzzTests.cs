@@ -33,7 +33,7 @@ public sealed class GifEncoderFuzzTests
         var generated = Gen.Select(
             Gen.Int[1, MaximumWidth],
             Gen.Int[1, MaximumHeight],
-            Gen.Int[1, GifColours.MaxColours],
+            Gen.Int[1, GifColours.MaximumColours],
             Gen.Int,
             static (width, height, colours, seed) => new RasterCase(new(width, height), colours, (seed & 1) != 0, seed));
         await generated.SampleAsync(image => AssertRoundtripAsync(image, cancellationToken), seed: Seed, iter: Samples, threads: 1);
@@ -58,7 +58,7 @@ public sealed class GifEncoderFuzzTests
     {
         var indices = new byte[image.Size.Width * image.Size.Height];
         var palette = new byte[image.Colours * GifColours.EntryBytes];
-        var pixels = new byte[image.Size.RgbaByteCount];
+        var pixels = new byte[image.Size.RedGreenBlueAlphaByteCount];
         var transparent = image.Transparency ? image.Colours - 1 : -1;
         WriteRaster(image, transparent, palette, indices, pixels);
         var output = new ArrayBufferWriter<byte>();
@@ -87,56 +87,56 @@ public sealed class GifEncoderFuzzTests
         var image = GifImages.OpenFirstImage(source, cancellationToken);
         if (image.IsOpaque)
         {
-            var rgb = new byte[image.Rgb24ByteCount];
-            image.DecodeRgb24(rgb, cancellationToken);
-            return MatchesRgb(rgb, palette, indices);
+            var redGreenBlue = new byte[image.RedGreenBlue24ByteCount];
+            image.DecodeRedGreenBlue24(redGreenBlue, cancellationToken);
+            return MatchesRedGreenBlue(redGreenBlue, palette, indices);
         }
 
-        var bgra = new byte[image.Size.RgbaByteCount];
-        image.DecodeBgra32(bgra, cancellationToken);
-        return MatchesBgra(bgra, palette, indices, transparent);
+        var blueGreenRedAlpha = new byte[image.Size.RedGreenBlueAlphaByteCount];
+        image.DecodeBlueGreenRedAlpha32(blueGreenRedAlpha, cancellationToken);
+        return MatchesBlueGreenRedAlpha(blueGreenRedAlpha, palette, indices, transparent);
     }
 
     /// <summary>Compares packed RGB bytes with the original palette entries.</summary>
-    /// <param name="rgb">The decoded bytes.</param>
+    /// <param name="redGreenBlue">The decoded bytes.</param>
     /// <param name="palette">The source palette.</param>
     /// <param name="indices">The original palette indices.</param>
     /// <returns>Whether the opaque colour of every pixel matches.</returns>
-    private static bool MatchesRgb(ReadOnlySpan<byte> rgb, ReadOnlySpan<byte> palette, ReadOnlySpan<byte> indices)
+    private static bool MatchesRedGreenBlue(ReadOnlySpan<byte> redGreenBlue, ReadOnlySpan<byte> palette, ReadOnlySpan<byte> indices)
     {
         foreach (var index in indices)
         {
             var colour = palette.Slice(index * GifColours.EntryBytes, GifColours.EntryBytes);
-            if (!rgb[..GifColours.EntryBytes].SequenceEqual(colour))
+            if (!redGreenBlue[..GifColours.EntryBytes].SequenceEqual(colour))
             {
                 return false;
             }
 
-            rgb = rgb[GifColours.EntryBytes..];
+            redGreenBlue = redGreenBlue[GifColours.EntryBytes..];
         }
 
         return true;
     }
 
     /// <summary>Compares straight BGRA pixels with the source palette and transparency index.</summary>
-    /// <param name="bgra">The decoded bytes.</param>
+    /// <param name="blueGreenRedAlpha">The decoded bytes.</param>
     /// <param name="palette">The source palette.</param>
     /// <param name="indices">The original palette indices.</param>
     /// <param name="transparent">The transparent palette entry, or -1.</param>
     /// <returns>Whether each colour and alpha value matches.</returns>
-    private static bool MatchesBgra(ReadOnlySpan<byte> bgra, ReadOnlySpan<byte> palette, ReadOnlySpan<byte> indices, int transparent)
+    private static bool MatchesBlueGreenRedAlpha(ReadOnlySpan<byte> blueGreenRedAlpha, ReadOnlySpan<byte> palette, ReadOnlySpan<byte> indices, int transparent)
     {
         const int LastColour = GifColours.EntryBytes - 1;
         foreach (var index in indices)
         {
             var colour = palette[(index * GifColours.EntryBytes)..];
-            if (bgra[0] != colour[LastColour] || bgra[1] != colour[1] || bgra[LastColour] != colour[0]
-                || bgra[GifColours.EntryBytes] != (index == transparent ? (byte)0 : byte.MaxValue))
+            if (blueGreenRedAlpha[0] != colour[LastColour] || blueGreenRedAlpha[1] != colour[1] || blueGreenRedAlpha[LastColour] != colour[0]
+                || blueGreenRedAlpha[GifColours.EntryBytes] != (index == transparent ? (byte)0 : byte.MaxValue))
             {
                 return false;
             }
 
-            bgra = bgra[ImageSize.PixelBytes..];
+            blueGreenRedAlpha = blueGreenRedAlpha[ImageSize.PixelBytes..];
         }
 
         return true;

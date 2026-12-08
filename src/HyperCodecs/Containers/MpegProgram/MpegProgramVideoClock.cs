@@ -15,9 +15,9 @@ internal static class MpegProgramVideoClock
     /// <param name="segments">The program's video payloads in file order.</param>
     /// <param name="cancellationToken">Cancels timestamp matching.</param>
     /// <returns>The index with adjusted times and duration.</returns>
-    internal static MpegVideoElementaryIndex Apply(in MpegVideoElementaryIndex index, List<MpegProgramVideoSegment> segments, CancellationToken cancellationToken)
+    internal static MpegVideoElementaryIndex Apply(in MpegVideoElementaryIndex index, ReadOnlySpan<MpegProgramVideoSegment> segments, CancellationToken cancellationToken)
     {
-        var capacity = Math.Min(index.Packets.Count, segments.Count);
+        var capacity = Math.Min(index.Packets.Count, segments.Length);
         var storage = ArrayPool<MpegProgramPresentationAnchor>.Shared.Rent(capacity);
         try
         {
@@ -37,6 +37,17 @@ internal static class MpegProgramVideoClock
         }
     }
 
+    /// <summary>Extends the modulo clock near a previous timestamp without discarding B-picture reordering.</summary>
+    /// <param name="timestamp">The packet's 33-bit clock value.</param>
+    /// <param name="previous">The previous unwrapped clock in packet order.</param>
+    /// <returns>The clock across wraparound.</returns>
+    internal static long Unwrap(long timestamp, long previous)
+    {
+        const long Period = MpegPacketizedElementaryStreamPayloadHeaders.ClockPeriod;
+        const long HalfPeriod = Period / 2;
+        return previous + (((timestamp - previous + HalfPeriod) & (Period - 1)) - HalfPeriod);
+    }
+
     /// <summary>Applies explicit presentation times and infers the rest from the elementary stream.</summary>
     /// <param name="packets">The pictures in decode order.</param>
     /// <param name="anchors">The explicit clock readings in display order.</param>
@@ -51,7 +62,7 @@ internal static class MpegProgramVideoClock
             cancellationToken.ThrowIfCancellationRequested();
             var packet = packets[indexInDecodeOrder];
             var anchor = FindAnchor(anchors, packet.Time);
-            var clockOffset = (double)(anchor.ClockTicks - first.ClockTicks) / MpegPesPayloadHeaders.ClockFrequency;
+            var clockOffset = (double)(anchor.ClockTicks - first.ClockTicks) / MpegPacketizedElementaryStreamPayloadHeaders.ClockFrequency;
             var time = clockOffset + (packet.Time - anchor.TimelineTime) + first.TimelineTime;
             packets[indexInDecodeOrder] = packet with { Time = time };
             duration = Math.Max(duration, time + packet.Duration);
@@ -60,7 +71,7 @@ internal static class MpegProgramVideoClock
         return duration;
     }
 
-    /// <summary>Finds the first picture start in each timestamped PES payload.</summary>
+    /// <summary>Finds the first picture start in each timestamped packetized elementary stream payload.</summary>
     /// <param name="packets">The elementary picture index in file order.</param>
     /// <param name="segments">The video payloads from the program stream.</param>
     /// <param name="anchors">Receives the explicit timestamps and the corresponding nominal times.</param>
@@ -68,7 +79,7 @@ internal static class MpegProgramVideoClock
     /// <returns>The number of anchors added.</returns>
     private static int CollectAnchors(
         List<MpegVideoFilePacket> packets,
-        List<MpegProgramVideoSegment> segments,
+        ReadOnlySpan<MpegProgramVideoSegment> segments,
         Span<MpegProgramPresentationAnchor> anchors,
         CancellationToken cancellationToken)
     {
@@ -99,17 +110,6 @@ internal static class MpegProgramVideoClock
         }
 
         return count;
-    }
-
-    /// <summary>Extends the modulo clock near a previous timestamp without discarding B-picture reordering.</summary>
-    /// <param name="timestamp">The packet's 33-bit clock value.</param>
-    /// <param name="previous">The previous unwrapped clock in packet order.</param>
-    /// <returns>The clock across wraparound.</returns>
-    private static long Unwrap(long timestamp, long previous)
-    {
-        const long Period = MpegPesPayloadHeaders.ClockPeriod;
-        const long HalfPeriod = Period / 2;
-        return previous + (((timestamp - previous + HalfPeriod) & (Period - 1)) - HalfPeriod);
     }
 
     /// <summary>Finds the last explicit clock not after a picture's nominal presentation time.</summary>

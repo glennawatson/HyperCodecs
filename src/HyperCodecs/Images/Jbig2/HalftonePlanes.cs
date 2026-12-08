@@ -24,7 +24,7 @@ internal static class HalftonePlanes
     {
         const short LongAdaptiveOffset = 3;
         const short ShortAdaptiveOffset = 2;
-        Span<short> coordinates = stackalloc short[GenericTemplate.MaxPixels * sizeof(ushort)];
+        Span<short> coordinates = stackalloc short[GenericTemplate.MaximumPixels * sizeof(ushort)];
         var offsets = GenericTemplate.PrepareImplicit(template, template < ShortTemplate ? LongAdaptiveOffset : ShortAdaptiveOffset, -1, coordinates);
         var count = 1 << (offsets.Length / sizeof(ushort));
         var contexts = ArrayPool<byte>.Shared.Rent(count);
@@ -42,19 +42,19 @@ internal static class HalftonePlanes
         }
     }
 
-    /// <summary>Decodes byte-aligned MMR planes, each ending at an EOFB (T.88 §6.2.6).</summary>
-    /// <param name="source">The concatenated MMR blocks.</param>
+    /// <summary>Decodes byte-aligned doubly modified read planes, each ending at an EOFB (T.88 §6.2.6).</summary>
+    /// <param name="source">The concatenated doubly modified read blocks.</param>
     /// <param name="size">The gray-scale grid dimensions.</param>
     /// <param name="planes">Consecutive packed planes in most-significant-bit order.</param>
     /// <param name="planeLength">The byte count of one plane.</param>
     /// <param name="token">Cancels decoding.</param>
-    /// <exception cref="InvalidDataException">Data remains after the last MMR plane.</exception>
-    internal static void DecodeMmr(ReadOnlySpan<byte> source, ImageSize size, Span<byte> planes, int planeLength, CancellationToken token)
+    /// <exception cref="InvalidDataException">Data remains after the last doubly modified read plane.</exception>
+    internal static void DecodeModifiedModifiedRead(ReadOnlySpan<byte> source, ImageSize size, Span<byte> planes, int planeLength, CancellationToken token)
     {
         for (var offset = 0; offset < planes.Length; offset += planeLength)
         {
             var plane = planes.Slice(offset, planeLength);
-            var used = CcittFax.DecodeMmrBitplane(source, plane, size, token);
+            var used = CcittFax.DecodeModifiedModifiedReadBitplane(source, plane, size, token);
             source = source[used..];
             RestoreBinaryPlane(planes, plane, offset, token);
         }
@@ -91,7 +91,7 @@ internal static class HalftonePlanes
         }
     }
 
-    /// <summary>XORs each coded plane with its already restored more-significant plane (T.88 Annex C.5).</summary>
+    /// <summary>Exclusive ors each coded plane with its already restored more-significant plane (T.88 Annex C.5).</summary>
     /// <param name="planes">All of the packed planes in stream order.</param>
     /// <param name="current">The most recently decoded plane.</param>
     /// <param name="offset">The plane start in the complete buffer.</param>
@@ -109,7 +109,7 @@ internal static class HalftonePlanes
         {
             token.ThrowIfCancellationRequested();
             var count = Math.Min(current.Length - start, BlockSize);
-            PackedRegionRows.Combine(higher.Slice(start, count), current.Slice(start, count), 0, 0, count * PackedRegionRows.BytePixels, PackedRegionRows.Xor);
+            PackedRegionRows.Combine(higher.Slice(start, count), current.Slice(start, count), 0, 0, count * PackedRegionRows.BytePixels, PackedRegionRows.ExclusiveOr);
             start += count;
         }
     }

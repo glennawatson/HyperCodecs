@@ -8,7 +8,7 @@ using HyperCodecs.Images.Netpbm;
 
 namespace HyperCodecs.Images.Fits;
 
-/// <summary>Validates and compacts opaque grayscale RGBA pixels for byte FITS arrays.</summary>
+/// <summary>Validates and compacts opaque grayscale red-green-blue-alpha pixels for byte FITS arrays.</summary>
 internal static class FitsGrayscalePixels
 {
     /// <summary>The blue component index.</summary>
@@ -17,7 +17,7 @@ internal static class FitsGrayscalePixels
     /// <summary>The alpha component index.</summary>
     private const int Alpha = ImageSize.PixelBytes - 1;
 
-    /// <summary>Replicates the first component of each pixel to its RGB positions.</summary>
+    /// <summary>Replicates the first component of each pixel to its red-green-blue positions.</summary>
     private static readonly Vector128<byte> GrayIndices =
         Vector128.Create((byte)0x00, 0x00, 0x00, 0xFF, 0x04, 0x04, 0x04, 0xFF, 0x08, 0x08, 0x08, 0xFF, 0x0C, 0x0C, 0x0C, 0xFF);
 
@@ -53,8 +53,8 @@ internal static class FitsGrayscalePixels
         {
             while (source.Length >= Vector128<byte>.Count)
             {
-                var rgba = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
-                var packed = Vector128.Shuffle(rgba, PackIndices).AsUInt32().GetElement(0);
+                var redGreenBlueAlpha = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
+                var packed = Vector128.Shuffle(redGreenBlueAlpha, PackIndices).AsUInt32().GetElement(0);
                 MemoryMarshal.Write(destination, in packed);
                 source = source[Vector128<byte>.Count..];
                 destination = destination[Vector128<uint>.Count..];
@@ -76,8 +76,8 @@ internal static class FitsGrayscalePixels
         {
             while (source.Length >= Vector128<byte>.Count)
             {
-                var rgba = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
-                if (!Vector128.EqualsAll(rgba, Vector128.Shuffle(rgba, GrayIndices) | NetpbmByteRaster.Opaque))
+                var redGreenBlueAlpha = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
+                if (!Vector128.EqualsAll(redGreenBlueAlpha, Vector128.Shuffle(redGreenBlueAlpha, GrayIndices) | NetpbmByteRaster.Opaque))
                 {
                     return false;
                 }

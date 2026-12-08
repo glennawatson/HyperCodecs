@@ -8,17 +8,17 @@ namespace HyperCodecs.Opus;
 internal sealed class SilkSynthesisScratch
 {
     /// <summary>Gets the whitened past output, which the long-term prediction reads.</summary>
-    internal short[] Whitened { get; } = new short[SilkConstants.MaxFrameLength];
+    internal short[] Whitened { get; } = new short[SilkConstants.MaximumFrameLength];
 
     /// <summary>Gets the whitened past output and the excitation of this frame, scaled to Q15.</summary>
-    internal int[] LongTermState { get; } = new int[SilkConstants.Pair * SilkConstants.MaxFrameLength];
+    internal int[] LongTermState { get; } = new int[SilkConstants.Pair * SilkConstants.MaximumFrameLength];
 
     /// <summary>Gets the residual of a subframe, in Q14.</summary>
-    internal int[] Residual { get; } = new int[SilkConstants.MaxSubframeLength];
+    internal int[] Residual { get; } = new int[SilkConstants.MaximumSubframeLength];
 
     /// <summary>Gets the state of the short-term prediction filter followed by a subframe of its output, in Q14.</summary>
-    internal int[] ShortTermState { get; } = new int[SilkConstants.MaxSubframeLength + SilkConstants.MaxLpcOrder];
+    internal int[] ShortTermState { get; } = new int[SilkConstants.MaximumSubframeLength + SilkConstants.MaximumLinearPredictionOrder];
 
     /// <summary>Gets the pulses of a frame, rounded up to a whole shell block.</summary>
-    internal int[] Pulses { get; } = new int[SilkConstants.MaxFrameLength + SilkConstants.ShellBlockLength];
+    internal int[] Pulses { get; } = new int[SilkConstants.MaximumFrameLength + SilkConstants.ShellBlockLength];
 }

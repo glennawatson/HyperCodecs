@@ -14,13 +14,13 @@ namespace HyperCodecs.Tests;
 public sealed class JpegEncoderTests
 {
     /// <summary>The APP0 marker value.</summary>
-    private const byte App0 = 0xE0;
+    private const byte Application0 = 0xE0;
 
     /// <summary>The SOI marker word.</summary>
-    private const ushort Soi = 0xFFD8;
+    private const ushort StartOfImage = 0xFFD8;
 
     /// <summary>The EOI marker word.</summary>
-    private const ushort Eoi = 0xFFD9;
+    private const ushort EndOfImage = 0xFFD9;
 
     /// <summary>The expected 4:4:4 sampling code for every component.</summary>
     private const byte FullSampling = 0x11;
@@ -53,7 +53,7 @@ public sealed class JpegEncoderTests
     public async Task Encode_WritesBaselineJfifWithFullSampling(CancellationToken cancellationToken)
     {
         var destination = new ArrayBufferWriter<byte>();
-        JpegEncoder.Encode(new byte[ReferenceSize.RgbaByteCount], ReferenceSize, destination, cancellationToken);
+        JpegEncoder.Encode(new byte[ReferenceSize.RedGreenBlueAlphaByteCount], ReferenceSize, destination, cancellationToken);
         var header = JpegHeader.Read(destination.WrittenSpan, sizeOnly: false, cancellationToken);
         await Assert.That(header.Size).IsEqualTo(ReferenceSize);
         await Assert.That(header.Process).IsEqualTo(JpegMarker.StartOfFrame0);
@@ -73,14 +73,14 @@ public sealed class JpegEncoderTests
     [Arguments(0xFF0000U, 0xFE0000U)]
     [Arguments(0x00FF00U, 0x00FF01U)]
     [Arguments(0x0000FFU, 0x0000FEU)]
-    public async Task Encode_SolidRgb_AgreesWithIndependentColourValues(uint input, uint reference, CancellationToken cancellationToken)
+    public async Task Encode_SolidRedGreenBlue_AgreesWithIndependentColourValues(uint input, uint reference, CancellationToken cancellationToken)
     {
-        var rgba = MakeSolid(input);
+        var redGreenBlueAlpha = MakeSolid(input);
         var encoded = new ArrayBufferWriter<byte>();
-        JpegEncoder.Encode(rgba, ReferenceSize, encoded, cancellationToken);
-        var decoded = new byte[ReferenceSize.RgbaByteCount];
+        JpegEncoder.Encode(redGreenBlueAlpha, ReferenceSize, encoded, cancellationToken);
+        var decoded = new byte[ReferenceSize.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(encoded.WrittenMemory, decoded, cancellationToken)).IsEqualTo(ReferenceSize);
-        await Assert.That(MaxColourError(decoded, reference)).IsLessThanOrEqualTo(ReferenceTolerance);
+        await Assert.That(MaximumColourError(decoded, reference)).IsLessThanOrEqualTo(ReferenceTolerance);
         await Assert.That(IsOpaque(decoded)).IsTrue();
     }
 
@@ -90,7 +90,7 @@ public sealed class JpegEncoderTests
     public async Task Encode_PreCancelled_WritesNothing()
     {
         var destination = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ReferenceSize.RgbaByteCount];
+        var pixels = new byte[ReferenceSize.RedGreenBlueAlphaByteCount];
         var cancelled = new CancellationToken(canceled: true);
         await Assert.That(() => JpegEncoder.Encode(pixels, ReferenceSize, destination, cancelled)).Throws<OperationCanceledException>();
         await Assert.That(destination.WrittenCount).IsEqualTo(0);
@@ -99,7 +99,7 @@ public sealed class JpegEncoderTests
     /// <summary>Checks odd dimensions, noisy colours and unchanged output when only alpha varies.</summary>
     /// <param name="cancellationToken">Cancels generation, encoding and decoding.</param>
     [Test]
-    public void Encode_GeneratedRgba_RoundTripsWithOpaqueAlpha(CancellationToken cancellationToken)
+    public void Encode_GeneratedRedGreenBlueAlpha_RoundTripsWithOpaqueAlpha(CancellationToken cancellationToken)
     {
         var generated = Gen.Select(
             Gen.Int[1, MaximumEdge],
@@ -114,17 +114,17 @@ public sealed class JpegEncoderTests
     /// <returns>Whether the expected markers and payloads are present.</returns>
     private static bool HasExpectedMarkers(ReadOnlySpan<byte> source)
     {
-        if (BinaryPrimitives.ReadUInt16BigEndian(source) != Soi || BinaryPrimitives.ReadUInt16BigEndian(source[^sizeof(ushort)..]) != Eoi)
+        if (BinaryPrimitives.ReadUInt16BigEndian(source) != StartOfImage || BinaryPrimitives.ReadUInt16BigEndian(source[^sizeof(ushort)..]) != EndOfImage)
         {
             return false;
         }
 
         var remaining = source[sizeof(ushort)..];
-        var app = JpegHeader.ReadMarker(ref remaining);
+        var application = JpegHeader.ReadMarker(ref remaining);
         var jfif = JpegHeader.ReadSegment(ref remaining);
         var table = JpegHeader.ReadMarker(ref remaining);
         var quantisation = JpegHeader.ReadSegment(ref remaining);
-        return (byte)app == App0 && jfif.StartsWith("JFIF\0"u8) && table == JpegMarker.DefineQuantisationTable
+        return (byte)application == Application0 && jfif.StartsWith("JFIF\0"u8) && table == JpegMarker.DefineQuantisationTable
             && quantisation.StartsWith("\0\u0003\u0002\u0002"u8);
     }
 
@@ -155,33 +155,33 @@ public sealed class JpegEncoderTests
     }
 
     /// <summary>Fills a reference image with one packed RGB colour and transparent alpha.</summary>
-    /// <param name="rgb">The packed RGB channels in display order.</param>
+    /// <param name="redGreenBlue">The packed RGB channels in display order.</param>
     /// <returns>The reference pixels in RGBA order.</returns>
-    private static byte[] MakeSolid(uint rgb)
+    private static byte[] MakeSolid(uint redGreenBlue)
     {
-        var rgba = new byte[ReferenceSize.RgbaByteCount];
-        for (var offset = 0; offset < rgba.Length; offset += ImageSize.PixelBytes)
+        var redGreenBlueAlpha = new byte[ReferenceSize.RedGreenBlueAlphaByteCount];
+        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += ImageSize.PixelBytes)
         {
-            BinaryPrimitives.WriteUInt32BigEndian(rgba.AsSpan(offset), rgb << BytePrecision);
+            BinaryPrimitives.WriteUInt32BigEndian(redGreenBlueAlpha.AsSpan(offset), redGreenBlue << BytePrecision);
         }
 
-        return rgba;
+        return redGreenBlueAlpha;
     }
 
     /// <summary>Measures the largest absolute RGB channel difference against a solid reference.</summary>
     /// <param name="pixels">The decoded RGBA values.</param>
     /// <param name="reference">The expected RGB colour.</param>
     /// <returns>The largest absolute channel difference, excluding alpha.</returns>
-    private static int MaxColourError(ReadOnlySpan<byte> pixels, uint reference)
+    private static int MaximumColourError(ReadOnlySpan<byte> pixels, uint reference)
     {
-        Span<byte> rgba = stackalloc byte[ImageSize.PixelBytes];
-        BinaryPrimitives.WriteUInt32BigEndian(rgba, reference << BytePrecision);
+        Span<byte> redGreenBlueAlpha = stackalloc byte[ImageSize.PixelBytes];
+        BinaryPrimitives.WriteUInt32BigEndian(redGreenBlueAlpha, reference << BytePrecision);
         var maximum = 0;
         for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
         {
             for (var channel = 0; channel < ImageSize.PixelBytes - 1; channel++)
             {
-                maximum = Math.Max(maximum, Math.Abs(pixels[offset + channel] - rgba[channel]));
+                maximum = Math.Max(maximum, Math.Abs(pixels[offset + channel] - redGreenBlueAlpha[channel]));
             }
         }
 
@@ -212,7 +212,7 @@ public sealed class JpegEncoderTests
     {
         cancellationToken.ThrowIfCancellationRequested();
         var (size, seed) = input;
-        var source = new byte[size.RgbaByteCount];
+        var source = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(seed).NextBytes(source);
         var encoded = new ArrayBufferWriter<byte>();
         JpegEncoder.Encode(source, size, encoded, cancellationToken);

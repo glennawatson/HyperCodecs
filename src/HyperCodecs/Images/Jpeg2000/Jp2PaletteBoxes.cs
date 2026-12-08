@@ -17,10 +17,10 @@ internal readonly ref struct Jp2PaletteBoxes
     internal const int MappingBytes = sizeof(ushort) + sizeof(byte) + sizeof(byte);
 
     /// <summary>The maximum number of entries in a PCLR box.</summary>
-    internal const int MaxEntries = 1024;
+    internal const int MaximumEntries = 1024;
 
     /// <summary>The maximum palette precision in Table I.13.</summary>
-    private const int MaxPrecision = 38;
+    private const int MaximumPrecision = 38;
 
     /// <summary>The sign flag in a palette column descriptor.</summary>
     private const int Signed = 0x80;
@@ -188,7 +188,7 @@ internal readonly ref struct Jp2PaletteBoxes
     {
         count = BinaryPrimitives.ReadUInt16BigEndian(palette);
         var columns = palette[sizeof(ushort)];
-        if (count is 0 or > MaxEntries || columns == 0 || palette.Length < HeaderBytes + columns)
+        if (count is 0 or > MaximumEntries || columns == 0 || palette.Length < HeaderBytes + columns)
         {
             throw new InvalidDataException("Invalid JP2 palette dimensions.");
         }
@@ -239,7 +239,7 @@ internal readonly ref struct Jp2PaletteBoxes
         foreach (var descriptor in descriptors)
         {
             var bits = GetPrecision(descriptor);
-            if (bits > MaxPrecision)
+            if (bits > MaximumPrecision)
             {
                 throw new InvalidDataException("A JP2 palette column has a reserved sample depth.");
             }

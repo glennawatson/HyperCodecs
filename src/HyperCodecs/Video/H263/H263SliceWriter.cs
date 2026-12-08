@@ -20,7 +20,7 @@ internal static class H263SliceWriter
     /// <param name="destination">Receives completed bytes.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
     internal static void Write(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263PictureToEncode picture,
         scoped Span<H263MotionVector> above,
         scoped ReadOnlySpan<float> factors,
@@ -84,7 +84,7 @@ internal static class H263SliceWriter
         CancellationToken cancellationToken)
     {
         Span<byte> scratch = stackalloc byte[H263PictureWriter.ChunkBytes];
-        var writer = new MsbBitWriter(scratch);
+        var writer = new MostSignificantBitWriter(scratch);
         H263PictureHeader.WriteWithCoding(ref writer, format, time, quantizer, predictive: true, coding);
         var layout = H263SliceLayout.Create(format.Geometry, coding.Slices);
         var sliceCount = layout.Count;

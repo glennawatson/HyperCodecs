@@ -16,7 +16,7 @@ internal static class BitHelpers
     /// <summary>Skips any number of bits.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="count">The number of bits to skip.</param>
-    internal static void Skip(ref MsbBitReader reader, int count)
+    internal static void Skip(ref MostSignificantBitReader reader, int count)
     {
         while (count > SkipStep)
         {

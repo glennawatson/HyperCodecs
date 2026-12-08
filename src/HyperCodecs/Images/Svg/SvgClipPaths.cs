@@ -31,7 +31,7 @@ internal static class SvgClipPaths
     /// <param name="element">The element referencing a clip path.</param>
     /// <param name="space">The referencing element's user space.</param>
     /// <param name="shape">The geometry used by object-bounding-box clips, when available.</param>
-    /// <param name="context">The document's ID index and active expansion state.</param>
+    /// <param name="context">The document's identifier index and active expansion state.</param>
     /// <param name="cancellationToken">Cancels expanding clip definitions.</param>
     /// <returns>The resolved geometry, or null when no local clip applies.</returns>
     private static SvgClipPath? Resolve(XmlReader element, in ClipSpace space, in SvgShape shape, scoped ref SvgSceneContext context, CancellationToken cancellationToken)
@@ -61,7 +61,7 @@ internal static class SvgClipPaths
 
     /// <summary>Extracts only a fragment-only CSS URL so other documents are never opened.</summary>
     /// <param name="value">The clip-path declaration.</param>
-    /// <returns>The local ID, or an empty span for other syntax.</returns>
+    /// <returns>The local identifier, or an empty span for other syntax.</returns>
     private static ReadOnlySpan<char> ReadFragment(ReadOnlySpan<char> value)
     {
         value = value.Trim();
@@ -178,7 +178,7 @@ internal static class SvgClipPaths
     /// <returns>True for a rectangle whose half-open edges equal the box edges.</returns>
     private static bool FillsBox(List<SvgContour>? contours, SvgViewBox bounds)
     {
-        if (bounds.Height <= float.Epsilon || contours is not [{ Points: [var a, var b, var c, var d] }])
+        if (contours is not [{ Points: [var topLeft, var topRight, var bottomRight, var bottomLeft] }])
         {
             return false;
         }
@@ -187,8 +187,8 @@ internal static class SvgClipPaths
         var top = bounds.Y;
         var right = left + bounds.Width;
         var bottom = top + bounds.Height;
-        return a == new Vector2(left, top) && b == new Vector2(right, top)
-            && c == new Vector2(right, bottom) && d == new Vector2(left, bottom);
+        return topLeft == new Vector2(left, top) && topRight == new Vector2(right, top)
+            && bottomRight == new Vector2(right, bottom) && bottomLeft == new Vector2(left, bottom);
     }
 
     /// <summary>The viewport length references and local-to-device map of a clip.</summary>

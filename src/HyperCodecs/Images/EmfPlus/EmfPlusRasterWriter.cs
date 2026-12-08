@@ -15,7 +15,7 @@ internal static class EmfPlusRasterWriter
     internal const int CommentOverhead = SettingsCommentBytes + BitmapCommentPrefixBytes + DrawingCommentBytes;
 
     /// <summary>The record type for an EMF comment.</summary>
-    private const uint EmrComment = 70;
+    private const uint EnhancedMetafileRecordComment = 70;
 
     /// <summary>The comment data identifier selecting embedded EMF+ records.</summary>
     private const uint EmfPlusIdentifier = 0x2B464D45;
@@ -36,10 +36,10 @@ internal static class EmfPlusRasterWriter
     private const uint DisplayDevice = 1;
 
     /// <summary>The object table slot assigned to the only bitmap in the file.</summary>
-    private const ushort ImageId = 0;
+    private const ushort ImageIdentifier = 0;
 
     /// <summary>The object table slot assigned to the bitmap's edge handling attributes.</summary>
-    private const ushort AttributesId = 1;
+    private const ushort AttributesIdentifier = 1;
 
     /// <summary>The outer comment's fixed bytes including its EMF+ identifier.</summary>
     private const int CommentHeaderBytes = sizeof(uint) + sizeof(uint) + sizeof(uint) + sizeof(uint);
@@ -100,7 +100,7 @@ internal static class EmfPlusRasterWriter
         BinaryPrimitives.WriteInt32LittleEndian(data[EmfPlusRasterFormat.WidthOffset..], size.Width);
         BinaryPrimitives.WriteInt32LittleEndian(data[EmfPlusRasterFormat.HeightOffset..], size.Height);
         BinaryPrimitives.WriteInt32LittleEndian(data[EmfPlusRasterFormat.StrideOffset..], size.Width * ImageSize.PixelBytes);
-        BinaryPrimitives.WriteUInt32LittleEndian(data[EmfPlusRasterFormat.PixelFormatOffset..], EmfPlusRasterFormat.Argb32);
+        BinaryPrimitives.WriteUInt32LittleEndian(data[EmfPlusRasterFormat.PixelFormatOffset..], EmfPlusRasterFormat.AlphaRedGreenBlue32);
         BinaryPrimitives.WriteUInt32LittleEndian(data[EmfPlusRasterFormat.BitmapDataTypeOffset..], EmfPlusRasterFormat.RawPixels);
         destination.Advance(BitmapCommentPrefixBytes);
     }
@@ -113,13 +113,13 @@ internal static class EmfPlusRasterWriter
         var comment = destination.GetSpan(DrawingCommentBytes)[..DrawingCommentBytes];
         comment.Clear();
         var records = WriteCommentHeader(comment, DrawingCommentBytes);
-        var attributes = WriteRecordHeader(ref records, Object, EmfPlusRasterFormat.AttributesObject | AttributesId, EmfPlusRasterFormat.AttributesBytes);
+        var attributes = WriteRecordHeader(ref records, Object, EmfPlusRasterFormat.AttributesObject | AttributesIdentifier, EmfPlusRasterFormat.AttributesBytes);
         BinaryPrimitives.WriteUInt32LittleEndian(attributes, EmfPlusRasterFormat.GraphicsVersion);
         BinaryPrimitives.WriteUInt32LittleEndian(attributes[EmfPlusRasterFormat.WrapModeOffset..], EmfPlusRasterFormat.WrapClamp);
         BinaryPrimitives.WriteUInt32LittleEndian(attributes[EmfPlusRasterFormat.ClampOptionOffset..], EmfPlusRasterFormat.BitmapClamp);
 
-        var drawing = WriteRecordHeader(ref records, EmfPlusRasterFormat.DrawImage, ImageId, DrawingDataBytes);
-        BinaryPrimitives.WriteUInt32LittleEndian(drawing, AttributesId);
+        var drawing = WriteRecordHeader(ref records, EmfPlusRasterFormat.DrawImage, ImageIdentifier, DrawingDataBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(drawing, AttributesIdentifier);
         BinaryPrimitives.WriteUInt32LittleEndian(drawing[sizeof(uint)..], EmfPlusRasterFormat.PixelUnit);
         WriteRectangleSize(drawing[EmfPlusRasterFormat.SourceRectangleOffset..], size);
         WriteRectangleSize(drawing[EmfPlusRasterFormat.DestinationRectangleOffset..], size);
@@ -133,7 +133,7 @@ internal static class EmfPlusRasterWriter
     /// <returns>The bytes available after the comment identifier.</returns>
     private static Span<byte> WriteCommentHeader(Span<byte> output, int size)
     {
-        BinaryPrimitives.WriteUInt32LittleEndian(output, EmrComment);
+        BinaryPrimitives.WriteUInt32LittleEndian(output, EnhancedMetafileRecordComment);
         BinaryPrimitives.WriteInt32LittleEndian(output[sizeof(uint)..], size);
         BinaryPrimitives.WriteInt32LittleEndian(output[(sizeof(uint) + sizeof(uint))..], size - CommentHeaderBytes + sizeof(uint));
         BinaryPrimitives.WriteUInt32LittleEndian(output[(CommentHeaderBytes - sizeof(uint))..], EmfPlusIdentifier);
@@ -144,11 +144,11 @@ internal static class EmfPlusRasterWriter
     /// <param name="data">The fixed header payload.</param>
     private static void WriteGraphicsHeader(Span<byte> data)
     {
-        const int dpiOffset = sizeof(uint) + sizeof(uint);
+        const int dotsPerInchOffset = sizeof(uint) + sizeof(uint);
         BinaryPrimitives.WriteUInt32LittleEndian(data, EmfPlusRasterFormat.GraphicsVersion);
         BinaryPrimitives.WriteUInt32LittleEndian(data[sizeof(uint)..], DisplayDevice);
-        BinaryPrimitives.WriteUInt32LittleEndian(data[dpiOffset..], EmfContainerWriter.ReferenceDpi);
-        BinaryPrimitives.WriteUInt32LittleEndian(data[(dpiOffset + sizeof(uint))..], EmfContainerWriter.ReferenceDpi);
+        BinaryPrimitives.WriteUInt32LittleEndian(data[dotsPerInchOffset..], EmfContainerWriter.ReferenceDotsPerInch);
+        BinaryPrimitives.WriteUInt32LittleEndian(data[(dotsPerInchOffset + sizeof(uint))..], EmfContainerWriter.ReferenceDotsPerInch);
     }
 
     /// <summary>Writes one record prefix, advances past it and its data, and exposes its payload.</summary>

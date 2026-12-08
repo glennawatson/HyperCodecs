@@ -19,9 +19,14 @@ internal readonly record struct SymbolBitmap(ImageSize Size, byte[] Buffer, int 
     /// <summary>Rents a bitmap for one symbol.</summary>
     /// <param name="size">The symbol dimensions.</param>
     /// <returns>The bitmap and its rental.</returns>
+    /// <exception cref="InvalidDataException">The symbol declares more pixels than a dictionary may hold.</exception>
     internal static SymbolBitmap Rent(ImageSize size)
     {
-        _ = size.RgbaByteCount;
+        if ((long)size.Width * size.Height > Jbig2Limits.MaximumSymbolPixels)
+        {
+            throw new InvalidDataException("The JBIG2 symbol is larger than the supported size.");
+        }
+
         var length = BilevelBitmap.GetStride(size.Width) * size.Height;
         return new(size, ArrayPool<byte>.Shared.Rent(length), length);
     }

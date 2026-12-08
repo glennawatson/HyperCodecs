@@ -11,10 +11,10 @@ namespace HyperCodecs.Matroska;
 internal static class Ebml
 {
     /// <summary>The most bytes of an element ID.</summary>
-    internal const int MaxIdBytes = 4;
+    internal const int MaximumIdentifierBytes = 4;
 
     /// <summary>The most bytes of a variable length number.</summary>
-    internal const int MaxNumberBytes = 8;
+    internal const int MaximumNumberBytes = 8;
 
     /// <summary>The size value that says an element's size is not known.</summary>
     internal const long UnknownSize = -1;
@@ -26,13 +26,13 @@ internal static class Ebml
     private const int ByteBits = 8;
 
     /// <summary>The shift that puts a byte at the top of a 32 bit number, so its leading zeros can be counted.</summary>
-    private const int TopShift = (MaxIdBytes * ByteBits) - ByteBits;
+    private const int TopShift = (MaximumIdentifierBytes * ByteBits) - ByteBits;
 
     /// <summary>Reads an element ID, keeping the length marker bits, as the specification writes IDs.</summary>
     /// <param name="data">The bytes.</param>
     /// <param name="length">Receives the bytes the ID takes.</param>
     /// <returns>The ID, or 0 when the bytes do not hold one.</returns>
-    internal static uint ReadId(ReadOnlySpan<byte> data, out int length)
+    internal static uint ReadIdentifier(ReadOnlySpan<byte> data, out int length)
     {
         length = 0;
         if (data.IsEmpty || data[0] == 0)
@@ -41,19 +41,28 @@ internal static class Ebml
         }
 
         var bytes = BitOperations.LeadingZeroCount((uint)data[0] << TopShift) + 1;
-        if (bytes > MaxIdBytes || data.Length < bytes)
+        if (bytes > MaximumIdentifierBytes || data.Length < bytes)
         {
             return 0;
         }
 
-        var id = 0U;
+        var identifier = 0U;
         for (var index = 0; index < bytes; index++)
         {
-            id = (id << ByteBits) | data[index];
+            identifier = (identifier << ByteBits) | data[index];
         }
 
         length = bytes;
-        return id;
+        return identifier;
+    }
+
+    /// <summary>Reads an encoded EBML identifier up to its first padding zero.</summary>
+    /// <param name="data">The element's content.</param>
+    /// <returns>The identifier bytes.</returns>
+    internal static ReadOnlySpan<byte> ReadIdentifier(ReadOnlySpan<byte> data)
+    {
+        var end = data.IndexOf((byte)0);
+        return end < 0 ? data : data[..end];
     }
 
     /// <summary>Reads a variable length number with its length marker removed, as sizes and track numbers are written.</summary>
@@ -95,26 +104,26 @@ internal static class Ebml
     internal static bool Next(ReadOnlySpan<byte> data, ref int position, int limit, out EbmlElement element)
     {
         element = default;
-        var id = ReadId(data[position..limit], out var idLength);
-        if (id == 0)
+        var identifier = ReadIdentifier(data[position..limit], out var identifierLength);
+        if (identifier == 0)
         {
             return false;
         }
 
-        var size = ReadNumber(data[(position + idLength)..limit], out var sizeLength);
+        var size = ReadNumber(data[(position + identifierLength)..limit], out var sizeLength);
         if (size == InvalidNumber)
         {
             return false;
         }
 
-        var start = position + idLength + sizeLength;
+        var start = position + identifierLength + sizeLength;
         var end = size == UnknownSize ? limit : start + size;
         if (end > limit)
         {
             return false;
         }
 
-        element = new(id, start, (int)end);
+        element = new(identifier, start, (int)end);
         position = (int)end;
         return true;
     }
@@ -125,7 +134,7 @@ internal static class Ebml
     internal static ulong ReadUnsigned(ReadOnlySpan<byte> data)
     {
         var value = 0UL;
-        foreach (var next in data[..Math.Min(data.Length, MaxNumberBytes)])
+        foreach (var next in data[..Math.Min(data.Length, MaximumNumberBytes)])
         {
             value = (value << ByteBits) | next;
         }
@@ -142,13 +151,4 @@ internal static class Ebml
         sizeof(double) => BinaryPrimitives.ReadDoubleBigEndian(data),
         _ => 0,
     };
-
-    /// <summary>Reads an encoded EBML identifier up to its first padding zero.</summary>
-    /// <param name="data">The element's content.</param>
-    /// <returns>The identifier bytes.</returns>
-    internal static ReadOnlySpan<byte> ReadIdentifier(ReadOnlySpan<byte> data)
-    {
-        var end = data.IndexOf((byte)0);
-        return end < 0 ? data : data[..end];
-    }
 }

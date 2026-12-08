@@ -18,25 +18,25 @@ public sealed class SunRasterFuzzTests
     private const int HeaderWords = 8;
 
     /// <summary>The number of bytes in a colour triplet.</summary>
-    private const int RgbBytes = 3;
+    private const int RedGreenBlueBytes = 3;
 
     /// <summary>The number of bytes in a padded colour pixel.</summary>
-    private const int RgbaBytes = 4;
+    private const int RedGreenBlueAlphaBytes = 4;
 
     /// <summary>The number of bits in one channel.</summary>
     private const int ByteBits = 8;
 
     /// <summary>The header type for RGB channel order.</summary>
-    private const int RgbEncoding = 3;
+    private const int RedGreenBlueEncoding = 3;
 
     /// <summary>The header type for BGR channel order.</summary>
-    private const int BgrEncoding = 1;
+    private const int BlueGreenRedEncoding = 1;
 
     /// <summary>The maximum width in the generated files.</summary>
-    private const int MaxWidth = 64;
+    private const int MaximumWidth = 64;
 
     /// <summary>The largest height tested.</summary>
-    private const int MaxHeight = 5;
+    private const int MaximumHeight = 5;
 
     /// <summary>The number of full and truncated inputs generated for each channel layout.</summary>
     private const int CasesPerLayout = 40;
@@ -50,17 +50,17 @@ public sealed class SunRasterFuzzTests
     /// <param name="cancellationToken">Cancels fuzz cases and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(RgbBytes, true)]
-    [Arguments(RgbBytes, false)]
-    [Arguments(RgbaBytes, true)]
-    [Arguments(RgbaBytes, false)]
+    [Arguments(RedGreenBlueBytes, true)]
+    [Arguments(RedGreenBlueBytes, false)]
+    [Arguments(RedGreenBlueAlphaBytes, true)]
+    [Arguments(RedGreenBlueAlphaBytes, false)]
     public async Task Decode_GeneratedTrueColor_PreservesChannelsAndChecksBounds(int pixelBytes, bool redFirst, CancellationToken cancellationToken)
     {
         var random = new SeededRandom(Seed);
         for (var index = 0; index < CasesPerLayout; index++)
         {
-            var size = new ImageSize(random.Next(1, MaxWidth + 1), random.Next(1, MaxHeight + 1));
-            var expected = new byte[size.RgbaByteCount];
+            var size = new ImageSize(random.Next(1, MaximumWidth + 1), random.Next(1, MaximumHeight + 1));
+            var expected = new byte[size.RedGreenBlueAlphaByteCount];
             var actual = new byte[expected.Length];
             var source = MakeRaster(random, size, pixelBytes, redFirst, expected);
             var decoded = ImageDecoders.Decode(source, actual, cancellationToken);
@@ -96,7 +96,7 @@ public sealed class SunRasterFuzzTests
         for (var row = 0; row < size.Height; row++)
         {
             var encodedRow = input.Slice(row * rowBytes, packedRowBytes);
-            var referenceRow = expected.Slice(row * size.Width * RgbaBytes, size.Width * RgbaBytes);
+            var referenceRow = expected.Slice(row * size.Width * RedGreenBlueAlphaBytes, size.Width * RedGreenBlueAlphaBytes);
             WriteRow(encodedRow, referenceRow, pixelBytes, redFirst);
         }
 
@@ -111,7 +111,7 @@ public sealed class SunRasterFuzzTests
     /// <param name="redFirst">Whether colour samples start with red.</param>
     private static void WriteHeader(Span<byte> header, ImageSize size, int pixelBytes, int dataBytes, bool redFirst)
     {
-        ReadOnlySpan<uint> words = [Magic, (uint)size.Width, (uint)size.Height, (uint)(pixelBytes * ByteBits), (uint)dataBytes, (uint)(redFirst ? RgbEncoding : BgrEncoding), 0, 0];
+        ReadOnlySpan<uint> words = [Magic, (uint)size.Width, (uint)size.Height, (uint)(pixelBytes * ByteBits), (uint)dataBytes, (uint)(redFirst ? RedGreenBlueEncoding : BlueGreenRedEncoding), 0, 0];
         for (var index = 0; index < words.Length; index++)
         {
             BinaryPrimitives.WriteUInt32BigEndian(header[(index * sizeof(uint))..], words[index]);
@@ -125,9 +125,9 @@ public sealed class SunRasterFuzzTests
     /// <param name="redFirst">Whether the stored channels start with red.</param>
     private static void WriteRow(Span<byte> encoded, Span<byte> reference, int pixelBytes, bool redFirst)
     {
-        var prefix = pixelBytes - RgbBytes;
-        const int lastColor = RgbBytes - 1;
-        const int alpha = RgbaBytes - 1;
+        var prefix = pixelBytes - RedGreenBlueBytes;
+        const int lastColor = RedGreenBlueBytes - 1;
+        const int alpha = RedGreenBlueAlphaBytes - 1;
         while (!reference.IsEmpty)
         {
             encoded[prefix] = reference[redFirst ? 0 : lastColor];
@@ -135,7 +135,7 @@ public sealed class SunRasterFuzzTests
             encoded[prefix + lastColor] = reference[redFirst ? lastColor : 0];
             reference[alpha] = byte.MaxValue;
             encoded = encoded[pixelBytes..];
-            reference = reference[RgbaBytes..];
+            reference = reference[RedGreenBlueAlphaBytes..];
         }
     }
 }

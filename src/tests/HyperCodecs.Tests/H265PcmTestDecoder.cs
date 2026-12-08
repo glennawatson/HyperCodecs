@@ -31,9 +31,9 @@ internal static class H265PcmTestDecoder
     {
         cancellationToken.ThrowIfCancellationRequested();
         List<NalRange> units = [];
-        NalUnits.ListByteStream(encoded, units);
-        var sps = units[1];
-        var configuration = DecoderConfiguration(encoded.Slice(sps.Offset, sps.Length));
+        NetworkAbstractionLayerUnits.ListByteStream(encoded, units);
+        var sequenceParameterSet = units[1];
+        var configuration = DecoderConfiguration(encoded.Slice(sequenceParameterSet.Offset, sequenceParameterSet.Length));
         MediaTrack track = new(0, MediaTrackKind.Video, MediaCodec.H265, 0, 0, 0, 0, 0, configuration);
         using var decoder = VideoDecoders.Create(track) ?? throw new InvalidOperationException("The HEVC decoder rejected the PCM sequence parameter set.");
         var packet = CreatePacket(encoded, units);
@@ -45,18 +45,18 @@ internal static class H265PcmTestDecoder
     }
 
     /// <summary>Builds the configuration input that provides an SPS and four-byte lengths to the decoder.</summary>
-    /// <param name="sps">The escaped SPS including its NAL header.</param>
+    /// <param name="sequenceParameterSet">The escaped SPS including its NAL header.</param>
     /// <returns>A decoder configuration with one SPS array.</returns>
-    private static byte[] DecoderConfiguration(ReadOnlySpan<byte> sps)
+    private static byte[] DecoderConfiguration(ReadOnlySpan<byte> sequenceParameterSet)
     {
-        var configuration = new byte[ArraysAt + ArrayHeader + sps.Length];
+        var configuration = new byte[ArraysAt + ArrayHeader + sequenceParameterSet.Length];
         configuration[0] = 1;
         configuration[LengthSizeAt] = sizeof(uint) - 1;
         configuration[ArrayCountAt] = 1;
-        configuration[ArraysAt] = H265Nal.Sps;
+        configuration[ArraysAt] = H265NetworkAbstractionLayer.SequenceParameterSet;
         BinaryPrimitives.WriteUInt16BigEndian(configuration.AsSpan(ArraysAt + 1), 1);
-        BinaryPrimitives.WriteUInt16BigEndian(configuration.AsSpan(ArraysAt + 1 + sizeof(ushort)), (ushort)sps.Length);
-        sps.CopyTo(configuration.AsSpan(ArraysAt + ArrayHeader));
+        BinaryPrimitives.WriteUInt16BigEndian(configuration.AsSpan(ArraysAt + 1 + sizeof(ushort)), (ushort)sequenceParameterSet.Length);
+        sequenceParameterSet.CopyTo(configuration.AsSpan(ArraysAt + ArrayHeader));
         return configuration;
     }
 

@@ -57,7 +57,7 @@ public class XbmEncoderBenchmarks
     public void Setup()
     {
         _size = new(Edge, Edge);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         _packed = new byte[(((Edge - 1) / BitsPerByte) + 1) * Edge];
         var random = new SeededRandom(Seed);
         random.NextBytes(_pixels);
@@ -68,7 +68,7 @@ public class XbmEncoderBenchmarks
     /// <summary>Thresholds RGBA8 and writes the bitmap declarations.</summary>
     /// <returns>The number of bytes written.</returns>
     [Benchmark]
-    public int EncodeRgba()
+    public int EncodeRedGreenBlueAlpha()
     {
         _output.ResetWrittenCount();
         XbmEncoder.Encode(_pixels, _size, _output, CancellationToken.None);

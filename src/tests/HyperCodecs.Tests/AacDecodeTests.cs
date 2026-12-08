@@ -66,7 +66,7 @@ public sealed class AacDecodeTests
         using var container = MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", name))
             ?? throw new InvalidDataException($"{name} did not open.");
         var index = container.FindTrack(MediaTrackKind.Audio);
-        using var decoder = AudioDecoders.Create(container.Tracks[index])!;
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[index]));
         var packet = new MediaPacket();
         var pcm = new PcmBuffer();
         while (container.ReadPacket(packet))

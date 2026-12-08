@@ -13,7 +13,7 @@ internal static class Vp8IntraPrediction
     /// <summary>The default value for samples to the left of the frame.</summary>
     internal const byte LeftBorder = 129;
 
-    /// <summary>The DC prediction for the top-left macroblock.</summary>
+    /// <summary>The average prediction for the top-left macroblock.</summary>
     private const byte Neutral = 128;
 
     /// <summary>Predicts an entire luma or chroma block.</summary>
@@ -22,9 +22,9 @@ internal static class Vp8IntraPrediction
     /// <param name="mode">The decoded macroblock mode.</param>
     internal static void Predict(Span<byte> pixels, Vp8Block block, Vp8BlockMode mode)
     {
-        if (mode == Vp8BlockMode.Dc)
+        if (mode == Vp8BlockMode.AveragePredictionMode)
         {
-            Fill(pixels, block, Dc(pixels, block));
+            Fill(pixels, block, AveragePrediction(pixels, block));
             return;
         }
 
@@ -69,11 +69,11 @@ internal static class Vp8IntraPrediction
     internal static byte Corner(ReadOnlySpan<byte> pixels, Vp8Block block) =>
         block.Y == 0 ? TopBorder : Left(pixels, block, -1);
 
-    /// <summary>Computes the rounded average of the available borders for DC prediction.</summary>
+    /// <summary>Computes the rounded average of the available borders for average prediction.</summary>
     /// <param name="pixels">The reconstructed plane.</param>
     /// <param name="block">The current block.</param>
-    /// <returns>The DC prediction.</returns>
-    private static byte Dc(ReadOnlySpan<byte> pixels, Vp8Block block)
+    /// <returns>The average prediction.</returns>
+    private static byte AveragePrediction(ReadOnlySpan<byte> pixels, Vp8Block block)
     {
         var sum = 0;
         var count = 0;

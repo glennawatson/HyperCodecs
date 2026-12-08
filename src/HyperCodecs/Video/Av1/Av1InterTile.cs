@@ -49,7 +49,7 @@ internal static class Av1InterTile
         cancellationToken.ThrowIfCancellationRequested();
         var block = Av1StillBlock.GetSquareBlockSize(Av1StillBlock.Pad(size));
         var context = Av1Palette.GetBlockContext(block);
-        var symbols = new Av1SymbolReader(tile, header.Tile.UpdateCdf);
+        var symbols = new Av1SymbolReader(tile, header.Tile.UpdateCumulativeDistribution);
         if (!symbols.TryReadFirst(Av1StillBlock.UnsplitProbabilities[context], Av1StillBlock.PartitionAlphabets[context])
             || symbols.ReadBit(Av1StillBlock.ResidualProbability) == 0 || symbols.ReadBit(IsInter) == 0)
         {

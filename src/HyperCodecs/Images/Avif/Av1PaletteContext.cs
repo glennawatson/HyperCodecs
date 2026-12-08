@@ -6,5 +6,5 @@ namespace HyperCodecs.Images.Avif;
 
 /// <summary>The preferred index and probability context for a two-colour AV1 palette symbol.</summary>
 /// <param name="PreferredIndex">The index represented by symbol zero.</param>
-/// <param name="ProbabilityIndex">The palette CDF row.</param>
+/// <param name="ProbabilityIndex">The palette cumulative distribution row.</param>
 internal readonly record struct Av1PaletteContext(int PreferredIndex, int ProbabilityIndex);

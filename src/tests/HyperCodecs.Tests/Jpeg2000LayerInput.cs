@@ -108,9 +108,9 @@ internal static class Jpeg2000LayerInput
         var length = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(SizeLength));
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(SizeLength), (ushort)(length + NewDescriptors));
         red.Data.AsSpan(sizes.Position, red.InitialPacket - sizes.Position).CopyTo(data.AsSpan(sizes.Position + NewDescriptors));
-        var sot = main.FirstTile + NewDescriptors;
-        BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(sot + PartLength), data.Length - sot - sizeof(ushort));
-        WriteColorPackets(data.AsSpan(start), first, refine, delayed, progression > Jpeg2000Progression.Rlcp);
+        var startOfTilePart = main.FirstTile + NewDescriptors;
+        BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(startOfTilePart + PartLength), data.Length - startOfTilePart - sizeof(ushort));
+        WriteColorPackets(data.AsSpan(start), first, refine, delayed, progression > Jpeg2000Progression.ResolutionLayerComponentPosition);
         source[^sizeof(ushort)..].CopyTo(data.AsSpan(data.Length - sizeof(ushort)));
         return data;
     }

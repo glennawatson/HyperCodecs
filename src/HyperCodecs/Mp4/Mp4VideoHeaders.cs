@@ -12,7 +12,7 @@ namespace HyperCodecs.Mp4;
 internal static class Mp4VideoHeaders
 {
     /// <summary>The first track and data reference indices.</summary>
-    internal const int TrackId = 1;
+    internal const int TrackIdentifier = 1;
 
     /// <summary>The bytes of the video media header payload.</summary>
     private const int VideoHeaderPayloadBytes = 12;
@@ -84,13 +84,13 @@ internal static class Mp4VideoHeaders
     internal static void WriteMovieHeader(IBufferWriter<byte> destination, uint timeScale, ulong duration)
     {
         const int MatrixOffset = 16;
-        const int NextTrackIdOffset = 76;
+        const int NextTrackIdentifierOffset = 76;
         var payload = Mp4BoxOutput.BeginFixedBox(destination, Mp4Boxes.Mvhd, MoviePayloadBytes(duration));
         var attributes = WriteTimedFields(payload, timeScale, duration);
         BinaryPrimitives.WriteUInt32BigEndian(attributes, UnitRate);
         BinaryPrimitives.WriteUInt16BigEndian(attributes[sizeof(uint)..], DefaultVolume);
         WriteIdentityMatrix(attributes[MatrixOffset..]);
-        BinaryPrimitives.WriteUInt32BigEndian(attributes[NextTrackIdOffset..], TrackId + 1);
+        BinaryPrimitives.WriteUInt32BigEndian(attributes[NextTrackIdentifierOffset..], TrackIdentifier + 1);
         destination.Advance(Mp4Boxes.HeaderSize + payload.Length);
     }
 
@@ -101,14 +101,14 @@ internal static class Mp4VideoHeaders
     /// <param name="duration">The track duration in movie clock units.</param>
     internal static void WriteTrackHeader(IBufferWriter<byte> destination, int width, int height, ulong duration)
     {
-        const int DurationAfterTrackId = sizeof(ulong);
+        const int DurationAfterTrackIdentifier = sizeof(ulong);
         const int MatrixAfterDuration = 16;
         const int MatrixBytes = sizeof(uint) * 9;
         var payload = Mp4BoxOutput.BeginFixedBox(destination, Mp4Boxes.Tkhd, TrackPayloadBytes(duration));
         var identifierOffset = VersionedOffset(payload, duration);
         payload[Mp4Boxes.FullBoxSize - 1] = EnabledInMovie;
-        BinaryPrimitives.WriteUInt32BigEndian(payload[identifierOffset..], TrackId);
-        var attributes = WriteDuration(payload[(identifierOffset + DurationAfterTrackId)..], duration);
+        BinaryPrimitives.WriteUInt32BigEndian(payload[identifierOffset..], TrackIdentifier);
+        var attributes = WriteDuration(payload[(identifierOffset + DurationAfterTrackIdentifier)..], duration);
         var matrix = attributes[MatrixAfterDuration..];
         WriteIdentityMatrix(matrix);
         BinaryPrimitives.WriteUInt32BigEndian(matrix[MatrixBytes..], (uint)width << IntegerShift);

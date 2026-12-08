@@ -35,10 +35,10 @@ internal static class JpegXtAlpha
             return;
         }
 
-        var alphaBuffer = ArrayPool<byte>.Shared.Rent(size.RgbaByteCount);
+        var alphaBuffer = ArrayPool<byte>.Shared.Rent(size.RedGreenBlueAlphaByteCount);
         try
         {
-            var alpha = alphaBuffer.AsSpan(0, size.RgbaByteCount);
+            var alpha = alphaBuffer.AsSpan(0, size.RedGreenBlueAlphaByteCount);
             _ = JpegImage.Decode(source, alpha, cancellationToken);
             Merge(alpha, destination, size, composition, cancellationToken);
         }
@@ -84,7 +84,7 @@ internal static class JpegXtAlpha
                     break;
                 }
 
-                case JpegXtBoxType.BaseDct or JpegXtBoxType.RefinementSpecification when content is [0]:
+                case JpegXtBoxType.BaseDiscreteCosineTransform or JpegXtBoxType.RefinementSpecification when content is [0]:
                 {
                     break;
                 }
@@ -201,12 +201,12 @@ internal static class JpegXtAlpha
     /// <param name="destination">The packed colour row.</param>
     private static void MergeStraightRow(ReadOnlySpan<byte> opacity, Span<byte> destination)
     {
-        var position = Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian
+        var position = Vector128.IsHardwareAccelerated
             ? MergeStraightVector(opacity, destination)
             : 0;
         for (; position < destination.Length; position += ImageSize.PixelBytes)
         {
-            destination[position + JpegXtRgba.Alpha] = opacity[position];
+            destination[position + JpegXtRedGreenBlueAlpha.Alpha] = opacity[position];
         }
     }
 
@@ -218,7 +218,7 @@ internal static class JpegXtAlpha
     {
         const uint ColorMask = 0x00FFFFFF;
         const int BitsPerByte = 8;
-        const int AlphaShift = JpegXtRgba.Alpha * BitsPerByte;
+        const int AlphaShift = JpegXtRedGreenBlueAlpha.Alpha * BitsPerByte;
         var source = MemoryMarshal.Cast<byte, uint>(opacity);
         var target = MemoryMarshal.Cast<byte, uint>(destination);
         ref var from = ref MemoryMarshal.GetReference(source);
@@ -248,15 +248,15 @@ internal static class JpegXtAlpha
         for (var index = 0; index < destination.Length; index += ImageSize.PixelBytes)
         {
             var alpha = opacity[index];
-            destination[index + JpegXtRgba.Alpha] = alpha;
+            destination[index + JpegXtRedGreenBlueAlpha.Alpha] = alpha;
             if (alpha == byte.MaxValue)
             {
                 continue;
             }
 
-            destination[index + JpegXtRgba.Red] = Restore(destination[index + JpegXtRgba.Red], alpha, matte.Red);
-            destination[index + JpegXtRgba.Green] = Restore(destination[index + JpegXtRgba.Green], alpha, matte.Green);
-            destination[index + JpegXtRgba.Blue] = Restore(destination[index + JpegXtRgba.Blue], alpha, matte.Blue);
+            destination[index + JpegXtRedGreenBlueAlpha.Red] = Restore(destination[index + JpegXtRedGreenBlueAlpha.Red], alpha, matte.Red);
+            destination[index + JpegXtRedGreenBlueAlpha.Green] = Restore(destination[index + JpegXtRedGreenBlueAlpha.Green], alpha, matte.Green);
+            destination[index + JpegXtRedGreenBlueAlpha.Blue] = Restore(destination[index + JpegXtRedGreenBlueAlpha.Blue], alpha, matte.Blue);
         }
     }
 

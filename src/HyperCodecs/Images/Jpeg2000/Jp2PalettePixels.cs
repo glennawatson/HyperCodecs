@@ -112,7 +112,7 @@ internal static class Jp2PalettePixels
     private static unsafe void GatherRow(ReadOnlySpan<int> indices, Span<uint> pixels, ReadOnlySpan<uint> table, GatherRange range)
     {
         var bias = Vector256.Create(range.Bias);
-        var max = Vector256.Create(range.Maximum);
+        var maximum = Vector256.Create(range.Maximum);
         var opaque = Vector256.Create(range.Opaque);
         var x = 0;
         fixed (uint* lookup = table)
@@ -120,7 +120,7 @@ internal static class Jp2PalettePixels
             for (; x <= indices.Length - Vector256<int>.Count; x += Vector256<int>.Count)
             {
                 var source = Vector256.LoadUnsafe(in indices[x]);
-                var clamped = Vector256.Clamp(source + bias, Vector256<int>.Zero, max);
+                var clamped = Vector256.Clamp(source + bias, Vector256<int>.Zero, maximum);
                 var colors = Avx2.GatherVector256(lookup, clamped, sizeof(uint));
                 (colors | opaque).StoreUnsafe(ref pixels[x]);
             }

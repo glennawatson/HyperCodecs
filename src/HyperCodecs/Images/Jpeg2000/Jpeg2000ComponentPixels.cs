@@ -189,18 +189,18 @@ internal static class Jpeg2000ComponentPixels
     /// <param name="third">Red difference, replaced with blue.</param>
     private static void RestoreWideColor(Span<double> first, Span<double> second, Span<double> third)
     {
-        const double RedCr = 1.402;
-        const double GreenCb = 0.34413;
-        const double GreenCr = 0.71414;
-        const double BlueCb = 1.772;
+        const double RedChromaRed = 1.402;
+        const double GreenChromaBlue = 0.34413;
+        const double GreenChromaRed = 0.71414;
+        const double BlueChromaBlue = 1.772;
         for (var index = 0; index < first.Length; index++)
         {
             var luma = first[index];
-            var cb = second[index];
-            var cr = third[index];
-            first[index] = luma + (RedCr * cr);
-            second[index] = (luma - (GreenCb * cb)) - (GreenCr * cr);
-            third[index] = luma + (BlueCb * cb);
+            var chromaBlue = second[index];
+            var chromaRed = third[index];
+            first[index] = luma + (RedChromaRed * chromaRed);
+            second[index] = (luma - (GreenChromaBlue * chromaBlue)) - (GreenChromaRed * chromaRed);
+            third[index] = luma + (BlueChromaBlue * chromaBlue);
         }
     }
 

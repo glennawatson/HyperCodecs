@@ -13,7 +13,7 @@ namespace HyperCodecs.Images.Ktx;
 /// <param name="Depth">The depth, or zero for one- and two-dimensional textures.</param>
 /// <param name="Layers">The layer count, or zero for non-array textures.</param>
 /// <param name="Faces">The number of cube faces, or one for non-cube textures.</param>
-/// <param name="Levels">The number of stored mip levels.</param>
+/// <param name="Levels">The number of stored mipmap levels.</param>
 internal readonly record struct KtxShape(int Width, int Height, int Depth, int Layers, int Faces, int Levels)
 {
     /// <summary>The number of images per cubemap.</summary>
@@ -22,13 +22,13 @@ internal readonly record struct KtxShape(int Width, int Height, int Depth, int L
     /// <summary>Gets the number of stored layers.</summary>
     internal int LayerCount => Math.Max(1, Layers);
 
-    /// <summary>Validates the KTX texture type and mip count.</summary>
+    /// <summary>Validates the KTX texture type and mipmap count.</summary>
     /// <param name="width">The stored width.</param>
     /// <param name="height">The stored height.</param>
     /// <param name="depth">The stored depth.</param>
     /// <param name="layers">The stored layer count.</param>
     /// <param name="faces">The stored face count.</param>
-    /// <param name="levels">The stored mip count, or zero to generate mipmaps.</param>
+    /// <param name="levels">The stored mipmap count, or zero to generate mipmaps.</param>
     /// <returns>The validated shape.</returns>
     /// <exception cref="InvalidDataException">The dimensions or face count do not form a valid texture.</exception>
     internal static KtxShape Read(uint width, uint height, uint depth, uint layers, uint faces, uint levels)
@@ -51,19 +51,19 @@ internal readonly record struct KtxShape(int Width, int Height, int Depth, int L
         return new(KtxBounds.Index(width), KtxBounds.Index(height), KtxBounds.Index(depth), KtxBounds.Index(layers), (int)faces, (int)Math.Max(1U, levels));
     }
 
-    /// <summary>Gets one subimage's dimensions at the given mip level.</summary>
-    /// <param name="level">The zero-based mip level.</param>
+    /// <summary>Gets one subimage's dimensions at the given mipmap level.</summary>
+    /// <param name="level">The zero-based mipmap level.</param>
     /// <returns>The dimensions at that level.</returns>
     internal ImageSize SizeAt(int level) => new(Math.Max(1, Width >> level), Math.Max(1, Height >> level));
 
     /// <summary>Gets the number of depth slices at the given level.</summary>
-    /// <param name="level">The zero-based mip level.</param>
+    /// <param name="level">The zero-based mipmap level.</param>
     /// <returns>The number of slices.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int SlicesAt(int level) => Math.Max(1, Depth >> level);
 
     /// <summary>Gets the number of layers, faces, and depth slices at a level.</summary>
-    /// <param name="level">The zero-based mip level.</param>
+    /// <param name="level">The zero-based mipmap level.</param>
     /// <returns>The total number of stored images.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int ImagesAt(int level) => KtxBounds.Multiply(KtxBounds.Multiply(LayerCount, Faces), SlicesAt(level));
@@ -71,12 +71,12 @@ internal readonly record struct KtxShape(int Width, int Height, int Depth, int L
     /// <summary>Gets publicly visible texture information.</summary>
     /// <param name="version">The KTX version.</param>
     /// <returns>The normalized dimensions and counts.</returns>
-    internal KtxTextureInfo Info(int version) => new(SizeAt(0), SlicesAt(0), LayerCount, Faces, Levels, version);
+    internal KtxTextureInformation Information(int version) => new(SizeAt(0), SlicesAt(0), LayerCount, Faces, Levels, version);
 
     /// <summary>Validates and maps normalized subimage coordinates to file order.</summary>
     /// <param name="image">The requested coordinates.</param>
     /// <param name="flipDepth">Whether logical depth order is reversed relative to file order.</param>
-    /// <returns>The requested image's index within its stored mip.</returns>
+    /// <returns>The requested image's index within its stored mipmap.</returns>
     internal int Select(KtxSubimage image, bool flipDepth)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)image.Level, (uint)Levels, nameof(image));

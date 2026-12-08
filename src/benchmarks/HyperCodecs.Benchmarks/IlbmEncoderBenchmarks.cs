@@ -43,7 +43,7 @@ public class IlbmEncoderBenchmarks
     public void Setup()
     {
         _size = new(Edge, Edge);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(_pixels);
         if (!Masked)
         {

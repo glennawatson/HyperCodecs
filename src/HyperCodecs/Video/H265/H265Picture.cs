@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 namespace HyperCodecs.H265;
 
 /// <summary>A decoded picture: its samples, and what the decoder keeps about every 4x4 block for the neighbours and later pictures that need it.</summary>
-[DebuggerDisplay("H265Picture: POC {Poc} {Width}x{Height}")]
+[DebuggerDisplay("H265Picture: picture order count {PictureOrderCount} {Width}x{Height}")]
 internal sealed class H265Picture
 {
     /// <summary>The side of the grid the block information is kept on.</summary>
@@ -82,59 +82,59 @@ internal sealed class H265Picture
 
     /// <summary>Initializes a new instance of the <see cref="H265Picture"/> class for a picture whose samples live in a hardware decoder, so nothing is kept here but its identity.</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set the picture uses.</param>
-    internal H265Picture(H265Sps sequenceParameterSet)
+    internal H265Picture(H265SequenceParameterSet sequenceParameterSet)
     {
         Width = sequenceParameterSet.Width;
         Height = sequenceParameterSet.Height;
         Luma = [];
-        Cb = [];
-        Cr = [];
+        ChromaBlue = [];
+        ChromaRed = [];
         Kind = [];
         Flags = [];
         IntraMode = [];
-        CtDepth = [];
-        QpY = [];
+        CodingTreeDepth = [];
+        QuantiserLuma = [];
         Motion = [];
-        SliceOfCtb = [];
-        Sao = [];
-        HeaderOfCtb = [];
-        RefsIndexOfCtb = [];
-        SliceRefs = [];
+        SliceOfCodingTreeBlock = [];
+        SampleAdaptiveOffset = [];
+        HeaderOfCodingTreeBlock = [];
+        ReferencesIndexOfCodingTreeBlock = [];
+        SliceReferences = [];
         RowsDecoded = [];
-        SaoCopied = [];
+        SampleAdaptiveOffsetCopied = [];
     }
 
     /// <summary>Initializes a new instance of the <see cref="H265Picture"/> class.</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set the picture uses.</param>
     /// <param name="layout">The layout of the picture.</param>
-    internal H265Picture(H265Sps sequenceParameterSet, H265PictureLayout layout)
+    internal H265Picture(H265SequenceParameterSet sequenceParameterSet, H265PictureLayout layout)
     {
         Width = sequenceParameterSet.Width;
         Height = sequenceParameterSet.Height;
-        ChromaWidth = sequenceParameterSet.ChromaFormat == ChromaSampling.Monochrome ? 0 : Width / sequenceParameterSet.SubWidthC;
-        ChromaHeight = sequenceParameterSet.ChromaFormat == ChromaSampling.Monochrome ? 0 : Height / sequenceParameterSet.SubHeightC;
+        ChromaWidth = sequenceParameterSet.ChromaFormat == ChromaSampling.Monochrome ? 0 : Width / sequenceParameterSet.SubWidthChroma;
+        ChromaHeight = sequenceParameterSet.ChromaFormat == ChromaSampling.Monochrome ? 0 : Height / sequenceParameterSet.SubHeightChroma;
         Luma = new ushort[Width * Height];
-        Cb = new ushort[ChromaWidth * ChromaHeight];
-        Cr = new ushort[ChromaWidth * ChromaHeight];
+        ChromaBlue = new ushort[ChromaWidth * ChromaHeight];
+        ChromaRed = new ushort[ChromaWidth * ChromaHeight];
         GridWidth = (Width + (1 << GridLog2) - 1) >> GridLog2;
         GridHeight = (Height + (1 << GridLog2) - 1) >> GridLog2;
         var grid = GridWidth * GridHeight;
         Kind = new byte[grid];
         Flags = new byte[grid];
         IntraMode = new byte[grid];
-        CtDepth = new byte[grid];
-        QpY = new sbyte[grid];
-        Motion = new H265PuMotion[grid];
-        SliceOfCtb = new int[layout.CtbCount];
-        Sao = new int[layout.CtbCount * H265SaoParams.IntsPerCtb];
-        HeaderOfCtb = new H265SliceHeader?[layout.CtbCount];
-        RefsIndexOfCtb = new int[layout.CtbCount];
-        Array.Fill(SliceOfCtb, -1);
-        Array.Fill(Motion, H265PuMotion.None);
-        SliceRefs = [];
-        RowsDecoded = new int[layout.HeightInCtbs];
-        CtbColumns = layout.WidthInCtbs;
-        SaoCopied = new int[Components];
+        CodingTreeDepth = new byte[grid];
+        QuantiserLuma = new sbyte[grid];
+        Motion = new H265PredictionUnitMotion[grid];
+        SliceOfCodingTreeBlock = new int[layout.CodingTreeBlockCount];
+        SampleAdaptiveOffset = new int[layout.CodingTreeBlockCount * H265SampleAdaptiveOffsetParameters.IntsPerCodingTreeBlock];
+        HeaderOfCodingTreeBlock = new H265SliceHeader?[layout.CodingTreeBlockCount];
+        ReferencesIndexOfCodingTreeBlock = new int[layout.CodingTreeBlockCount];
+        Array.Fill(SliceOfCodingTreeBlock, -1);
+        Array.Fill(Motion, H265PredictionUnitMotion.None);
+        SliceReferences = [];
+        RowsDecoded = new int[layout.HeightInCodingTreeBlocks];
+        CodingTreeBlockColumns = layout.WidthInCodingTreeBlocks;
+        SampleAdaptiveOffsetCopied = new int[Components];
     }
 
     /// <summary>Gets the luma width in samples.</summary>
@@ -159,10 +159,10 @@ internal sealed class H265Picture
     internal ushort[] Luma { get; }
 
     /// <summary>Gets the Cb samples, row after row.</summary>
-    internal ushort[] Cb { get; }
+    internal ushort[] ChromaBlue { get; }
 
     /// <summary>Gets the Cr samples, row after row.</summary>
-    internal ushort[] Cr { get; }
+    internal ushort[] ChromaRed { get; }
 
     /// <summary>Gets how each 4x4 block was predicted: not decoded, intra or inter.</summary>
     internal byte[] Kind { get; }
@@ -174,46 +174,46 @@ internal sealed class H265Picture
     internal byte[] IntraMode { get; }
 
     /// <summary>Gets the coding quadtree depth of each 4x4 block.</summary>
-    internal byte[] CtDepth { get; }
+    internal byte[] CodingTreeDepth { get; }
 
     /// <summary>Gets the luma quantiser of each 4x4 block.</summary>
-    internal sbyte[] QpY { get; }
+    internal sbyte[] QuantiserLuma { get; }
 
     /// <summary>Gets the motion of each 4x4 block.</summary>
-    internal H265PuMotion[] Motion { get; }
+    internal H265PredictionUnitMotion[] Motion { get; }
 
     /// <summary>Gets the slice address of each coding tree block, or -1 for a block not decoded.</summary>
-    internal int[] SliceOfCtb { get; }
+    internal int[] SliceOfCodingTreeBlock { get; }
 
     /// <summary>Gets the header of the slice segment each coding tree block belongs to, or <see langword="null"/> for a block not decoded.</summary>
-    internal H265SliceHeader?[] HeaderOfCtb { get; }
+    internal H265SliceHeader?[] HeaderOfCodingTreeBlock { get; }
 
-    /// <summary>Gets the index in <see cref="SliceRefs"/> of the slice each coding tree block belongs to.</summary>
-    internal int[] RefsIndexOfCtb { get; }
+    /// <summary>Gets the index in <see cref="SliceReferences"/> of the slice each coding tree block belongs to.</summary>
+    internal int[] ReferencesIndexOfCodingTreeBlock { get; }
 
-    /// <summary>Gets the sample adaptive offset parameters of each coding tree block, in the layout of <see cref="H265SaoParams"/>.</summary>
-    internal int[] Sao { get; }
+    /// <summary>Gets the sample adaptive offset parameters of each coding tree block, in the layout of <see cref="H265SampleAdaptiveOffsetParameters"/>.</summary>
+    internal int[] SampleAdaptiveOffset { get; }
 
-    /// <summary>Gets the reference picture lists of each slice of the picture, which a later picture needs to follow the motion. The first <see cref="SliceRefCount"/> are in use.</summary>
-    internal List<H265SliceRefs> SliceRefs { get; }
+    /// <summary>Gets the reference picture lists of each slice of the picture, which a later picture needs to follow the motion. The first <see cref="SliceReferenceCount"/> are in use.</summary>
+    internal List<H265SliceReferences> SliceReferences { get; }
 
-    /// <summary>Gets the number of entries of <see cref="SliceRefs"/> in use.</summary>
-    internal int SliceRefCount { get; private set; }
+    /// <summary>Gets the number of entries of <see cref="SliceReferences"/> in use.</summary>
+    internal int SliceReferenceCount { get; private set; }
 
     /// <summary>Gets how many coding tree blocks of each row have been decoded, which the filtering and the pictures that refer to this one follow.</summary>
     internal int[] RowsDecoded { get; }
 
     /// <summary>Gets the coding tree blocks in a row.</summary>
-    internal int CtbColumns { get; }
+    internal int CodingTreeBlockColumns { get; }
 
     /// <summary>Gets or sets the rows of coding tree blocks whose edges the deblocking filter has been run on. Only the thread decoding the picture uses this.</summary>
     internal int DeblockedRows { get; set; }
 
     /// <summary>Gets or sets the rows of coding tree blocks that sample adaptive offset has been applied to. Only the thread decoding the picture uses this.</summary>
-    internal int SaoRows { get; set; }
+    internal int SampleAdaptiveOffsetRows { get; set; }
 
     /// <summary>Gets the lines of each colour component whose deblocked samples have been copied for sample adaptive offset to read. Only the thread decoding the picture reads this.</summary>
-    internal int[] SaoCopied { get; }
+    internal int[] SampleAdaptiveOffsetCopied { get; }
 
     /// <summary>Gets or sets a value indicating whether the reference picture set being derived keeps the picture.</summary>
     internal bool IsKept { get; set; }
@@ -228,7 +228,7 @@ internal sealed class H265Picture
     internal VideoFrame? OutputFrame { get; set; }
 
     /// <summary>Gets or sets the picture order count.</summary>
-    internal int Poc { get; set; }
+    internal int PictureOrderCount { get; set; }
 
     /// <summary>Gets or sets how the picture is kept for reference: 0 not at all, 1 as a short-term picture, 2 as a long-term picture.</summary>
     internal int ReferenceState { get; set; }
@@ -246,18 +246,18 @@ internal sealed class H265Picture
     internal bool IsGenerated { get; set; }
 
     /// <summary>Gets or sets the number of the sequence parameter set the picture was decoded with.</summary>
-    internal H265Sps? Sps { get; set; }
+    internal H265SequenceParameterSet? SequenceParameterSet { get; set; }
 
     /// <summary>Finds whether the picture has the sizes a picture of a sequence and layout needs.</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <param name="layout">The layout of the picture.</param>
     /// <returns><see langword="true"/> when the picture can be recycled for it.</returns>
-    internal bool Fits(H265Sps sequenceParameterSet, H265PictureLayout layout) =>
+    internal bool Fits(H265SequenceParameterSet sequenceParameterSet, H265PictureLayout layout) =>
         Width == sequenceParameterSet.Width
         && Height == sequenceParameterSet.Height
-        && ChromaWidth == (sequenceParameterSet.ChromaFormat == ChromaSampling.Monochrome ? 0 : sequenceParameterSet.Width / sequenceParameterSet.SubWidthC)
-        && ChromaHeight == (sequenceParameterSet.ChromaFormat == ChromaSampling.Monochrome ? 0 : sequenceParameterSet.Height / sequenceParameterSet.SubHeightC)
-        && SliceOfCtb.Length == layout.CtbCount;
+        && ChromaWidth == (sequenceParameterSet.ChromaFormat == ChromaSampling.Monochrome ? 0 : sequenceParameterSet.Width / sequenceParameterSet.SubWidthChroma)
+        && ChromaHeight == (sequenceParameterSet.ChromaFormat == ChromaSampling.Monochrome ? 0 : sequenceParameterSet.Height / sequenceParameterSet.SubHeightChroma)
+        && SliceOfCodingTreeBlock.Length == layout.CodingTreeBlockCount;
 
     /// <summary>
     /// Clears what decoding the picture before left in its arrays, so they hold what a new picture's do. This is the larger part of getting a picture ready
@@ -266,53 +266,53 @@ internal sealed class H265Picture
     internal void ClearData()
     {
         // Decoding writes every sample of a coding tree block, so the planes of a picture whose blocks were all decoded hold nothing that needs clearing.
-        if (Array.IndexOf(SliceOfCtb, -1) >= 0)
+        if (Array.IndexOf(SliceOfCodingTreeBlock, -1) >= 0)
         {
             Array.Clear(Luma);
-            Array.Clear(Cb);
-            Array.Clear(Cr);
+            Array.Clear(ChromaBlue);
+            Array.Clear(ChromaRed);
         }
 
         Array.Clear(Kind);
         Array.Clear(Flags);
         Array.Clear(IntraMode);
-        Array.Clear(CtDepth);
-        Array.Clear(QpY);
-        Array.Clear(Sao);
-        Array.Clear(HeaderOfCtb);
-        Array.Clear(RefsIndexOfCtb);
-        Array.Fill(SliceOfCtb, -1);
-        Array.Fill(Motion, H265PuMotion.None);
+        Array.Clear(CodingTreeDepth);
+        Array.Clear(QuantiserLuma);
+        Array.Clear(SampleAdaptiveOffset);
+        Array.Clear(HeaderOfCodingTreeBlock);
+        Array.Clear(ReferencesIndexOfCodingTreeBlock);
+        Array.Fill(SliceOfCodingTreeBlock, -1);
+        Array.Fill(Motion, H265PredictionUnitMotion.None);
     }
 
     /// <summary>Returns the picture's state to the state a new one has, so a picture nothing refers to any more can be decoded into again. <see cref="ClearData"/> does the rest.</summary>
     internal void Recycle()
     {
-        SliceRefCount = 0;
+        SliceReferenceCount = 0;
         Array.Clear(RowsDecoded);
-        Array.Clear(SaoCopied);
+        Array.Clear(SampleAdaptiveOffsetCopied);
         DeblockedRows = 0;
-        SaoRows = 0;
+        SampleAdaptiveOffsetRows = 0;
         Volatile.Write(ref _finalLines, 0);
         Volatile.Write(ref _decoding, Running);
         Time = 0;
-        Poc = 0;
+        PictureOrderCount = 0;
         ReferenceState = 0;
         NeededForOutput = false;
         LatencyCount = 0;
         IsGenerated = false;
-        Sps = null;
+        SequenceParameterSet = null;
     }
 
     /// <summary>Records that a coding tree block has been decoded. Only the thread decoding the picture calls this.</summary>
     /// <param name="rasterAddress">The raster scan address of the block.</param>
     /// <returns><see langword="true"/> when the block was the last of its row to be decoded.</returns>
-    internal bool CtbDecoded(int rasterAddress)
+    internal bool CodingTreeBlockDecoded(int rasterAddress)
     {
-        ref var count = ref RowsDecoded[rasterAddress / CtbColumns];
+        ref var count = ref RowsDecoded[rasterAddress / CodingTreeBlockColumns];
         var next = count + 1;
         Volatile.Write(ref count, next);
-        if (next != CtbColumns)
+        if (next != CodingTreeBlockColumns)
         {
             return false;
         }
@@ -324,7 +324,7 @@ internal sealed class H265Picture
     /// <summary>Tells whether the deblocking filter can run on a row: the row and the one below it are decoded, and the one below holds the last reads of the row's samples.</summary>
     /// <param name="row">The row of coding tree blocks.</param>
     /// <returns><see langword="true"/> when it can.</returns>
-    internal bool CanDeblock(int row) => RowsDecoded[row] >= CtbColumns && RowsDecoded[Math.Min(row + 1, RowsDecoded.Length - 1)] >= CtbColumns;
+    internal bool CanDeblock(int row) => RowsDecoded[row] >= CodingTreeBlockColumns && RowsDecoded[Math.Min(row + 1, RowsDecoded.Length - 1)] >= CodingTreeBlockColumns;
 
     /// <summary>Says how many lines of luma, from the top, are final. Only the thread decoding the picture calls this.</summary>
     /// <param name="lines">The number of lines.</param>
@@ -382,7 +382,7 @@ internal sealed class H265Picture
     /// <exception cref="InvalidDataException">The picture failed to decode.</exception>
     internal void WaitForDecodedRow(int row, WorkTokens? tokens)
     {
-        if (RowsDecoded.Length == 0 || Volatile.Read(ref RowsDecoded[row]) >= CtbColumns)
+        if (RowsDecoded.Length == 0 || Volatile.Read(ref RowsDecoded[row]) >= CodingTreeBlockColumns)
         {
             return;
         }
@@ -390,18 +390,18 @@ internal sealed class H265Picture
         _gate.Wait(new RowDecoded(this, row), tokens);
     }
 
-    /// <summary>Takes the next entry of <see cref="SliceRefs"/> for a new slice, adding one only when the picture has not held this many slices before.</summary>
+    /// <summary>Takes the next entry of <see cref="SliceReferences"/> for a new slice, adding one only when the picture has not held this many slices before.</summary>
     /// <returns>The entry, which still holds the lists of an earlier use.</returns>
-    internal H265SliceRefs NextSliceRefs()
+    internal H265SliceReferences NextSliceReferences()
     {
-        if (SliceRefCount == SliceRefs.Count)
+        if (SliceReferenceCount == SliceReferences.Count)
         {
-            SliceRefs.Add(new());
+            SliceReferences.Add(new());
         }
 
-        var refs = SliceRefs[SliceRefCount];
-        SliceRefCount++;
-        return refs;
+        var references = SliceReferences[SliceReferenceCount];
+        SliceReferenceCount++;
+        return references;
     }
 
     /// <summary>Gets the offset in the 4x4 grid of a luma position.</summary>
@@ -420,7 +420,7 @@ internal sealed class H265Picture
             return Luma;
         }
 
-        return component == 1 ? Cb : Cr;
+        return component == 1 ? ChromaBlue : ChromaRed;
     }
 
     /// <summary>Gets the samples in a row of a colour component.</summary>
@@ -464,7 +464,7 @@ internal sealed class H265Picture
         /// <inheritdoc/>
         public bool IsMet()
         {
-            if (Volatile.Read(ref Picture.RowsDecoded[Row]) >= Picture.CtbColumns || Volatile.Read(ref Picture._decoding) == Finished)
+            if (Volatile.Read(ref Picture.RowsDecoded[Row]) >= Picture.CodingTreeBlockColumns || Volatile.Read(ref Picture._decoding) == Finished)
             {
                 return true;
             }

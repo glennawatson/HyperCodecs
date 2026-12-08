@@ -115,11 +115,7 @@ internal sealed class Vp9Decoder : VideoDecoder
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (!disposing || _disposed)
-        {
-            return;
-        }
-
+        // The class has no finalizer, so this only runs from Dispose(). Releasing twice is harmless.
         _disposed = true;
         _hasReference = false;
         _resizedSpare = null;
@@ -156,16 +152,8 @@ internal sealed class Vp9Decoder : VideoDecoder
         }
 
         var frame = RentDisplay(time);
-        try
-        {
-            _picture.Display(frame, cancellationToken);
-            output.Add(frame);
-        }
-        catch (OperationCanceledException)
-        {
-            Recycle(frame);
-            throw;
-        }
+        _picture.Display(frame, cancellationToken);
+        output.Add(frame);
     }
 
     /// <summary>Reuses display storage at the current coded size.</summary>

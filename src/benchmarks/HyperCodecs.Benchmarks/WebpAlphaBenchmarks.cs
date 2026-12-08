@@ -27,7 +27,7 @@ public class WebpAlphaBenchmarks
     private readonly byte[] _payload = new byte[(Edge * Edge) + 1];
 
     /// <summary>The reusable output canvas.</summary>
-    private readonly byte[] _output = new byte[Size.RgbaByteCount];
+    private readonly byte[] _output = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>Gets or sets the compression and filter header byte.</summary>
     [Params((byte)0, Vertical, Gradient)]

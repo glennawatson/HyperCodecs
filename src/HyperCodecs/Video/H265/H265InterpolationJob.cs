@@ -9,8 +9,8 @@ namespace HyperCodecs.H265;
 /// <param name="PlaneWidth">The width of the plane in samples.</param>
 /// <param name="PlaneHeight">The height of the plane in samples.</param>
 /// <param name="Source">The block's position in the plane at whole sample precision, and its size.</param>
-/// <param name="FracX">The horizontal fraction: quarter samples for luma, eighth samples for chroma.</param>
-/// <param name="FracY">The vertical fraction.</param>
+/// <param name="FractionX">The horizontal fraction: quarter samples for luma, eighth samples for chroma.</param>
+/// <param name="FractionY">The vertical fraction.</param>
 /// <param name="BitDepth">The bit depth of the plane.</param>
 /// <param name="Chroma">Whether the block is chroma, which uses the four tap filter.</param>
-internal readonly record struct H265InterpolationJob(ushort[] Plane, int PlaneWidth, int PlaneHeight, BlockRect Source, int FracX, int FracY, int BitDepth, bool Chroma);
+internal readonly record struct H265InterpolationJob(ushort[] Plane, int PlaneWidth, int PlaneHeight, BlockRect Source, int FractionX, int FractionY, int BitDepth, bool Chroma);

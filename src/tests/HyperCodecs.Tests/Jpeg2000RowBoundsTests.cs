@@ -59,7 +59,7 @@ public sealed class Jpeg2000RowBoundsTests
         var precision = new Jpeg2000SamplePrecision(Jpeg2000SamplePrecision.ByteBits, false);
         var raw = JpxMetadataInput.Codestream([precision], token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(raw, token);
-        var layout = new Jpeg2000PlanarInfo(new(Extent, Extent), 1, Spacing * Spacing, 1, 1);
+        var layout = new Jpeg2000PlanarInformation(new(Extent, Extent), 1, Spacing * Spacing, 1, 1);
         Span<Jpeg2000ComponentPlane> planes = [new(new(Spacing, Spacing), 0, 1, 1, Spacing, Spacing, precision)];
         ReadOnlySpan<int> native = [0x11, 0x22, 0x33, 0x44];
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, native, [], token);
@@ -91,11 +91,11 @@ public sealed class Jpeg2000RowBoundsTests
         precisions[wideChannel] = wide;
         var raw = JpxMetadataInput.Codestream(precisions, token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(raw, token);
-        var samples = new int[size.RgbaSampleCount];
+        var samples = new int[size.RedGreenBlueAlphaSampleCount];
         var planes = new Jpeg2000ComponentPlane[ImageSize.PixelBytes];
         PreparePlanes(precisions, planes, samples, Middle, MiddleWide);
         var rows = Jpeg2000SampleRows.Create(metadata, new(size, ImageSize.PixelBytes, samples.Length, 0, 0), planes, samples, [], token);
-        var color = new byte[size.RgbaSampleCount];
+        var color = new byte[size.RedGreenBlueAlphaSampleCount];
         var mask = new byte[Width];
         rows.CopyRow(0, [0, 1, 0x02, 0x03], color, token);
         rows.CopyChromaKeyMask(0, mask, token);
@@ -156,7 +156,7 @@ public sealed class Jpeg2000RowBoundsTests
         const int ColorChannelAlias = 2;
         var metadata = Jpeg2000Decoder.GetFileMetadata(source, token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(source, planes, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(source, planes, token);
         Span<int> samples = [1];
         Span<int> channels = [0];
         var channelBytes = MemoryMarshal.AsBytes(channels);
@@ -174,7 +174,7 @@ public sealed class Jpeg2000RowBoundsTests
     {
         var metadata = Jpeg2000Decoder.GetFileMetadata(source, setup);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(source, planes, setup);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(source, planes, setup);
         Span<byte> destination = [0];
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, new int[1], [], setup);
         rows.CopyRow(0, [0], destination, cancelled);

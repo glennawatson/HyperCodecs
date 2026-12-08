@@ -55,7 +55,7 @@ internal readonly record struct WindowsIconBitmapLayout(
         }
 
         // Some 32-bit writers omit the AND mask when the DIB carries its own alpha.
-        if (source.Length != maskOffset || (header.Depth != WindowsIconBitmapHeader.BgraDepth && channels.Alpha == 0))
+        if (source.Length != maskOffset || (header.Depth != WindowsIconBitmapHeader.BlueGreenRedAlphaDepth && channels.Alpha == 0))
         {
             throw new InvalidDataException("The Windows image bitmap opacity mask is truncated.");
         }
@@ -63,14 +63,14 @@ internal readonly record struct WindowsIconBitmapLayout(
         return new(paletteOffset, pixelOffset, maskOffset, pixelStride, 0, channels);
     }
 
-    /// <summary>Rounds the row width to the next DWORD boundary.</summary>
+    /// <summary>Rounds the row width to the next double word boundary.</summary>
     /// <param name="width">The row width in pixels.</param>
     /// <param name="depth">The bits per pixel.</param>
     /// <returns>The row width in bytes.</returns>
     internal static int Stride(int width, int depth)
     {
-        const int BitsPerDword = sizeof(uint) * BitsPerByte;
-        return ((((width * depth) + BitsPerDword) - 1) / BitsPerDword) * sizeof(uint);
+        const int BitsPerDoubleWord = sizeof(uint) * BitsPerByte;
+        return ((((width * depth) + BitsPerDoubleWord) - 1) / BitsPerDoubleWord) * sizeof(uint);
     }
 
     /// <summary>Reads explicit channel masks or selects the implicit RGB555 layout.</summary>
@@ -81,24 +81,24 @@ internal readonly record struct WindowsIconBitmapLayout(
     /// <exception cref="InvalidDataException">The channel masks do not fit in the bitmap.</exception>
     private static WindowsIconChannelsMasks ReadChannels(ReadOnlySpan<byte> source, WindowsIconBitmapHeader header, out int paletteOffset)
     {
-        const int RgbMasksLength = 12;
-        const int RgbaMasksLength = 16;
+        const int RedGreenBlueMasksLength = 12;
+        const int RedGreenBlueAlphaMasksLength = 16;
         paletteOffset = header.HeaderLength;
-        if (header.Compression == WindowsIconBitmapHeader.Rgb)
+        if (header.Compression == WindowsIconBitmapHeader.RedGreenBlue)
         {
-            return header.Depth == WindowsIconBitmapHeader.WordDepth ? WindowsIconChannels.Rgb555 : default;
+            return header.Depth == WindowsIconBitmapHeader.WordDepth ? WindowsIconChannels.RedGreenBlue555 : default;
         }
 
         var hasAlpha = header.Compression == WindowsIconBitmapHeader.AlphaBitfields || header.HeaderLength >= WindowsIconBitmapHeader.V3Length;
-        var maskLength = hasAlpha ? RgbaMasksLength : RgbMasksLength;
-        var endOfMasks = WindowsIconBitmapHeader.InfoLength + maskLength;
+        var maskLength = hasAlpha ? RedGreenBlueAlphaMasksLength : RedGreenBlueMasksLength;
+        var endOfMasks = WindowsIconBitmapHeader.InformationLength + maskLength;
         if (endOfMasks > source.Length || (hasAlpha && header.HeaderLength == WindowsIconBitmapHeader.V2Length))
         {
             throw new InvalidDataException("The Windows image bitmap channel masks are truncated.");
         }
 
         paletteOffset = Math.Max(paletteOffset, endOfMasks);
-        return WindowsIconChannels.Read(source.Slice(WindowsIconBitmapHeader.InfoLength, maskLength), header.Depth, hasAlpha);
+        return WindowsIconChannels.Read(source.Slice(WindowsIconBitmapHeader.InformationLength, maskLength), header.Depth, hasAlpha);
     }
 
     /// <summary>Reads the palette length including the default table length for indexed depths.</summary>

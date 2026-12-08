@@ -153,7 +153,7 @@ internal sealed class VorbisSetup
             throw new InvalidDataException("The Vorbis setup header is not valid.");
         }
 
-        var reader = new LsbBitReader(packet[MarkerLength..]);
+        var reader = new LeastSignificantBitReader(packet[MarkerLength..]);
         Codebooks = new VorbisCodebook[(int)reader.Read(BookCountBits) + 1];
         for (var index = 0; index < Codebooks.Length; index++)
         {
@@ -179,14 +179,14 @@ internal sealed class VorbisSetup
     /// <summary>Reads the floors.</summary>
     /// <param name="reader">The bits.</param>
     /// <exception cref="InvalidDataException">A floor uses an undefined floor type.</exception>
-    private void ReadFloors(ref LsbBitReader reader)
+    private void ReadFloors(ref LeastSignificantBitReader reader)
     {
         Floors = new VorbisFloorModel[(int)reader.Read(CountBits) + 1];
         for (var index = 0; index < Floors.Length; index++)
         {
             Floors[index] = reader.Read(TypeBits) switch
             {
-                0 => new(VorbisLspFloors.Read(ref reader, Codebooks, ShortBlock >> 1, LongBlock >> 1), null),
+                0 => new(VorbisLineSpectralPairFloors.Read(ref reader, Codebooks, ShortBlock >> 1, LongBlock >> 1), null),
                 1 => new(null, VorbisFloor.Read(ref reader, Codebooks.Length)),
                 _ => throw new InvalidDataException("A Vorbis floor uses an undefined floor type."),
             };
@@ -196,7 +196,7 @@ internal sealed class VorbisSetup
     /// <summary>Reads the residues.</summary>
     /// <param name="reader">The bits.</param>
     /// <exception cref="InvalidDataException">A residue has an unknown type.</exception>
-    private void ReadResidues(ref LsbBitReader reader)
+    private void ReadResidues(ref LeastSignificantBitReader reader)
     {
         Residues = new VorbisResidue[(int)reader.Read(CountBits) + 1];
         for (var index = 0; index < Residues.Length; index++)
@@ -214,7 +214,7 @@ internal sealed class VorbisSetup
     /// <summary>Reads the mappings.</summary>
     /// <param name="reader">The bits.</param>
     /// <exception cref="InvalidDataException">A mapping has an unknown type.</exception>
-    private void ReadMappings(ref LsbBitReader reader)
+    private void ReadMappings(ref LeastSignificantBitReader reader)
     {
         Mappings = new VorbisMapping[(int)reader.Read(CountBits) + 1];
         for (var index = 0; index < Mappings.Length; index++)
@@ -231,7 +231,7 @@ internal sealed class VorbisSetup
     /// <summary>Reads the modes.</summary>
     /// <param name="reader">The bits.</param>
     /// <exception cref="InvalidDataException">A mode is not valid.</exception>
-    private void ReadModes(ref LsbBitReader reader)
+    private void ReadModes(ref LeastSignificantBitReader reader)
     {
         Modes = new VorbisMode[(int)reader.Read(CountBits) + 1];
         for (var index = 0; index < Modes.Length; index++)

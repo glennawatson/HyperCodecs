@@ -58,13 +58,13 @@ public sealed class Jpeg2000ResolutionEncoderTests
         ReadOnlySpan<byte> quantization = [0xFF, 0x5C, 0x00, 0x0A, 0x40, 0x40, 0x48, 0x48, 0x50, 0x48, 0x48, 0x50];
         var size = new ImageSize(Side, Side);
         var writer = new ArrayBufferWriter<byte>();
-        Jpeg2000Encoder.EncodeCodestream(new byte[size.RgbaByteCount], size, Levels, writer, token);
-        var cod = writer.WrittenSpan.IndexOf(coding);
+        Jpeg2000Encoder.EncodeCodestream(new byte[size.RedGreenBlueAlphaByteCount], size, Levels, writer, token);
+        var codingStyleDefault = writer.WrittenSpan.IndexOf(coding);
         var quantizer = writer.WrittenSpan.IndexOf(quantization);
-        var data = writer.WrittenMemory[cod..];
-        await Assert.That(quantizer).IsGreaterThan(cod);
+        var data = writer.WrittenMemory[codingStyleDefault..];
+        await Assert.That(quantizer).IsGreaterThan(codingStyleDefault);
         await Assert.That((int)data.Span[FlagOffset]).IsEqualTo(Levels);
-        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(data.Span[sizeof(ushort)..])).IsEqualTo((ushort)(quantizer - cod - sizeof(ushort)));
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(data.Span[sizeof(ushort)..])).IsEqualTo((ushort)(quantizer - codingStyleDefault - sizeof(ushort)));
     }
 
     /// <summary>Round-trips independently generated pixels with up to 32 decompositions.</summary>
@@ -79,8 +79,8 @@ public sealed class Jpeg2000ResolutionEncoderTests
         const int MaximumSide = Jpeg2000Encoder.TileSide + 11;
         const int Cases = 96;
         const string Seed = "0N0XIzNsQ0O2";
-        var layouts = Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], Gen.Int[1, MaximumLevels], static (w, h, levels) => new Layout(new(w, h), levels));
-        var inputs = layouts.SelectMany(static layout => Gen.Byte.Array[layout.Size.RgbaByteCount].Select(pixels => new Input(layout, pixels)));
+        var layouts = Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], Gen.Int[1, MaximumLevels], static (width, height, levels) => new Layout(new(width, height), levels));
+        var inputs = layouts.SelectMany(static layout => Gen.Byte.Array[layout.Size.RedGreenBlueAlphaByteCount].Select(pixels => new Input(layout, pixels)));
         return inputs.SampleAsync(input => VerifyAsync(input, jp2, token), seed: Seed, iter: Cases, threads: 1);
     }
 
@@ -98,7 +98,7 @@ public sealed class Jpeg2000ResolutionEncoderTests
     {
         const byte Midpoint = 128;
         var size = new ImageSize(width, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(Midpoint);
         pixels[0] = byte.MaxValue;
         return VerifyAsync(new(new(size, MaximumLevels), pixels), true, token);
@@ -109,9 +109,9 @@ public sealed class Jpeg2000ResolutionEncoderTests
     /// <param name="token">Cancels coding and decoding.</param>
     /// <returns>The reconstructed component assertion.</returns>
     [Test]
-    [Arguments(Jpeg2000Progression.Rpcl)]
-    [Arguments(Jpeg2000Progression.Pcrl)]
-    [Arguments(Jpeg2000Progression.Cprl)]
+    [Arguments(Jpeg2000Progression.ResolutionPositionComponentLayer)]
+    [Arguments(Jpeg2000Progression.PositionComponentResolutionLayer)]
+    [Arguments(Jpeg2000Progression.ComponentPositionResolutionLayer)]
     public async Task EncodePackedCodestream_ThirtyTwoLevelsWithPrecincts_PreservesComponents(Jpeg2000Progression progression, CancellationToken token)
     {
         const int Width = 13;
@@ -239,16 +239,16 @@ public sealed class Jpeg2000ResolutionEncoderTests
         var options = Jpeg2000EncodingOptions.Default with { QualityLayers = TwoLayers, PacketMarkers = Jpeg2000PacketMarkers.Start | Jpeg2000PacketMarkers.EndHeader };
         Jpeg2000Encoder.EncodePackedCodestream(input, new(new(Side, Side), 1, Jpeg2000SamplePrecision.ByteBits), options, writer, token);
         var bytes = writer.WrittenSpan;
-        ReadOnlySpan<byte> sop = [0xFF, 0x91];
-        var firstPacket = bytes.IndexOf(sop);
-        var secondPacket = firstPacket + 1 + bytes[(firstPacket + 1)..].IndexOf(sop);
+        ReadOnlySpan<byte> startOfPacket = [0xFF, 0x91];
+        var firstPacket = bytes.IndexOf(startOfPacket);
+        var secondPacket = firstPacket + 1 + bytes[(firstPacket + 1)..].IndexOf(startOfPacket);
         var reference = new byte[secondPacket + sizeof(ushort)];
         bytes[..secondPacket].CopyTo(reference);
         bytes[^sizeof(ushort)..].CopyTo(reference.AsSpan(secondPacket));
-        var cod = reference.AsSpan().IndexOf<byte>([0xFF, 0x52]);
-        BinaryPrimitives.WriteUInt16BigEndian(reference.AsSpan(cod + LayerCount), 1);
-        var sot = reference.AsSpan().IndexOf<byte>([0xFF, 0x90]);
-        BinaryPrimitives.WriteInt32BigEndian(reference.AsSpan(sot + TileLength), secondPacket - sot);
+        var codingStyleDefault = reference.AsSpan().IndexOf<byte>([0xFF, 0x52]);
+        BinaryPrimitives.WriteUInt16BigEndian(reference.AsSpan(codingStyleDefault + LayerCount), 1);
+        var startOfTilePart = reference.AsSpan().IndexOf<byte>([0xFF, 0x90]);
+        BinaryPrimitives.WriteInt32BigEndian(reference.AsSpan(startOfTilePart + TileLength), secondPacket - startOfTilePart);
         var expected = new int[input.Length];
         _ = Jpeg2000Decoder.DecodePlanar(reference, expected, token);
 
@@ -256,8 +256,8 @@ public sealed class Jpeg2000ResolutionEncoderTests
         var tail = bytes[..end].ToArray();
         if (partBoundary)
         {
-            BinaryPrimitives.WriteInt32BigEndian(tail.AsSpan(sot + TileLength), secondPacket - sot);
-            tail[sot + TilePartCount] = 0;
+            BinaryPrimitives.WriteInt32BigEndian(tail.AsSpan(startOfTilePart + TileLength), secondPacket - startOfTilePart);
+            tail[startOfTilePart + TilePartCount] = 0;
         }
 
         var actual = new int[input.Length];
@@ -306,9 +306,9 @@ public sealed class Jpeg2000ResolutionEncoderTests
         else
         {
             Jpeg2000Encoder.EncodeCodestream(pixels, layout.Size, layout.Levels, writer, token);
-            for (var i = ImageSize.PixelBytes - 1; i < pixels.Length; i += ImageSize.PixelBytes)
+            for (var index = ImageSize.PixelBytes - 1; index < pixels.Length; index += ImageSize.PixelBytes)
             {
-                pixels[i] = byte.MaxValue;
+                pixels[index] = byte.MaxValue;
             }
         }
 

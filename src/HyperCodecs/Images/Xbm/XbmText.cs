@@ -128,11 +128,11 @@ internal static class XbmText
         const int NibbleBits = 4;
         const int HighDigitShift = 16;
         const int LowDigitShift = 24;
-        const uint HexPrefix = (uint)'0' | ((uint)'x' << XbmPack.ByteBits);
+        const uint HexadecimalPrefix = (uint)'0' | ((uint)'x' << XbmPack.ByteBits);
         var digits = "0123456789abcdef"u8;
         var high = (uint)digits[value >> NibbleBits];
         var low = (uint)digits[value & 0x0F];
-        BinaryPrimitives.WriteUInt32LittleEndian(output, HexPrefix | (high << HighDigitShift) | (low << LowDigitShift));
+        BinaryPrimitives.WriteUInt32LittleEndian(output, HexadecimalPrefix | (high << HighDigitShift) | (low << LowDigitShift));
         ", "u8.CopyTo(output[sizeof(uint)..]);
     }
 

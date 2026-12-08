@@ -47,19 +47,19 @@ public class Jpeg2000NativeSamplesBenchmarks
     {
         _encoded = CreateSample(Lossy, 1);
         _transformed = WithComponentTransform(_encoded);
-        Span<Jpeg2000SamplePrecision> precisions = stackalloc Jpeg2000SamplePrecision[Jpeg2000Header.MaxComponents];
-        _destination = new int[Jpeg2000Decoder.GetComponentInfo(_encoded, precisions, Reduction, CancellationToken.None).SampleCount];
+        Span<Jpeg2000SamplePrecision> precisions = stackalloc Jpeg2000SamplePrecision[Jpeg2000Header.MaximumComponents];
+        _destination = new int[Jpeg2000Decoder.GetComponentInformation(_encoded, precisions, Reduction, CancellationToken.None).SampleCount];
     }
 
     /// <summary>Decodes all planes without projecting them into RGBA.</summary>
     /// <returns>The native component layout.</returns>
     [Benchmark]
-    public Jpeg2000ComponentInfo Decode() => Jpeg2000Decoder.DecodeComponents(_encoded, _destination, Reduction, CancellationToken.None);
+    public Jpeg2000ComponentInformation Decode() => Jpeg2000Decoder.DecodeComponents(_encoded, _destination, Reduction, CancellationToken.None);
 
     /// <summary>Decodes all planes and applies the reversible or irreversible component transform.</summary>
     /// <returns>The native component layout.</returns>
     [Benchmark]
-    public Jpeg2000ComponentInfo DecodeWithComponentTransform() => Jpeg2000Decoder.DecodeComponents(_transformed, _destination, Reduction, CancellationToken.None);
+    public Jpeg2000ComponentInformation DecodeWithComponentTransform() => Jpeg2000Decoder.DecodeComponents(_transformed, _destination, Reduction, CancellationToken.None);
 
     /// <summary>Builds a tiled sample with three gradient colour planes and a distinct opacity plane.</summary>
     /// <param name="lossy">Whether to encode with the irreversible transform.</param>
@@ -68,7 +68,7 @@ public class Jpeg2000NativeSamplesBenchmarks
     internal static byte[] CreateSample(bool lossy, ushort layers)
     {
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var y = 0; y < Height; y++)
         {
             for (var x = 0; x < Width; x++)

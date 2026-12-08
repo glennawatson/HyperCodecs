@@ -63,16 +63,16 @@ public sealed class ExifMetadataReaderTests
     {
         var source = Convert.FromHexString("4578696600004D4D002A00000008000000000000");
         var metadata = ExifMetadataReader.Read(source, cancellationToken);
-        var hasGpsTag = metadata.TryGetTag(ExifDirectory.Gps, 1, cancellationToken, out _);
+        var hasGlobalPositioningSystemTag = metadata.TryGetTag(ExifDirectory.GlobalPositioningSystem, 1, cancellationToken, out _);
         await Assert.That(metadata.Orientation).IsEqualTo(ExifOrientation.TopLeft);
-        await Assert.That(hasGpsTag).IsFalse();
+        await Assert.That(hasGlobalPositioningSystemTag).IsFalse();
     }
 
     /// <summary>Checks that XMP in an APP1 segment is not mistaken for Exif.</summary>
     /// <param name="cancellationToken">Cancels metadata parsing.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task TryReadJpeg_SkipsApp1WithoutExifIdentifier(CancellationToken cancellationToken)
+    public async Task TryReadJpeg_SkipsApplication1WithoutExifIdentifier(CancellationToken cancellationToken)
     {
         var source = Convert.FromHexString("FFD8FFE10006686F7374FFD9");
         var found = ExifMetadataReader.TryReadJpeg(source, cancellationToken, out _);
@@ -80,7 +80,7 @@ public sealed class ExifMetadataReaderTests
     }
 
     /// <summary>Checks handling of malformed TIFF headers, directories and field values.</summary>
-    /// <param name="hex">The invalid TIFF metadata.</param>
+    /// <param name="hexadecimal">The invalid TIFF metadata.</param>
     /// <param name="cancellationToken">Cancels metadata parsing.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -91,9 +91,9 @@ public sealed class ExifMetadataReaderTests
     [Arguments("49492A0008000000000008000000")]
     [Arguments("49492A0008000000FFFF00000000")]
     [Arguments("49492A0008000000010012010300010000000900000000000000")]
-    public async Task Read_RejectsInvalidTiff(string hex, CancellationToken cancellationToken)
+    public async Task Read_RejectsInvalidTiff(string hexadecimal, CancellationToken cancellationToken)
     {
-        var source = Convert.FromHexString(hex);
+        var source = Convert.FromHexString(hexadecimal);
         await Assert.That(() => ExifMetadataReader.Read(source, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -126,7 +126,7 @@ public sealed class ExifMetadataReaderTests
     /// <param name="cancellationToken">Cancels metadata parsing.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task TryReadJpeg_RejectsTruncatedApp1Payload(CancellationToken cancellationToken)
+    public async Task TryReadJpeg_RejectsTruncatedApplication1Payload(CancellationToken cancellationToken)
     {
         var source = Convert.FromHexString("FFD8FFE1000845786966000049492A0008000000000000000000FFD9");
         await Assert.That(() => ExifMetadataReader.TryReadJpeg(source, cancellationToken, out _)).Throws<InvalidDataException>();
@@ -151,14 +151,14 @@ public sealed class ExifMetadataReaderTests
     {
         const ushort MakeTag = 0x010F;
         const ushort ExposureTag = 0x829A;
-        const ushort GpsLatitudeRefTag = 0x0001;
-        const ushort InteropIndexTag = 0x0001;
+        const ushort GlobalPositioningSystemLatitudeReferenceTag = 0x0001;
+        const ushort InteroperabilityIndexTag = 0x0001;
         const uint ExposureDenominator = 125;
         var make = metadata.TryGetTag(ExifDirectory.Primary, MakeTag, cancellationToken, out var camera);
         var exposure = metadata.TryGetTag(ExifDirectory.Exif, ExposureTag, cancellationToken, out var time);
-        var latitude = metadata.TryGetTag(ExifDirectory.Gps, GpsLatitudeRefTag, cancellationToken, out var direction);
-        var interop = metadata.TryGetTag(ExifDirectory.Interoperability, InteropIndexTag, cancellationToken, out var index);
-        await Assert.That(make && exposure && latitude && interop).IsTrue();
+        var latitude = metadata.TryGetTag(ExifDirectory.GlobalPositioningSystem, GlobalPositioningSystemLatitudeReferenceTag, cancellationToken, out var direction);
+        var interoperability = metadata.TryGetTag(ExifDirectory.Interoperability, InteroperabilityIndexTag, cancellationToken, out var index);
+        await Assert.That(make && exposure && latitude && interoperability).IsTrue();
         await Assert.That(Convert.ToHexString(camera.Data.Span)).IsEqualTo(Convert.ToHexString("HyperCodecs Fixture Camera\0"u8));
         await Assert.That(time.Type).IsEqualTo(ExifFieldType.Rational);
         await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(time.Data.Span)).IsEqualTo(1U);

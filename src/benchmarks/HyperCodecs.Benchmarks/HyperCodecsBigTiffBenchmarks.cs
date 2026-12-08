@@ -29,7 +29,7 @@ public class HyperCodecsBigTiffBenchmarks
     {
         _source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", FileName));
         _stream = new(_source, writable: false);
-        _pixels = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Closes the input view.</summary>
@@ -46,7 +46,7 @@ public class HyperCodecsBigTiffBenchmarks
     [Benchmark]
     public ValueTask<ImageSize> DecodeSeekable()
     {
-        var source = _stream!;
+        var source = Required.Value(_stream);
         source.Position = 0;
         return TiffStreams.DecodeAsync(source, _pixels, CancellationToken.None);
     }

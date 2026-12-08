@@ -22,10 +22,10 @@ internal static class PsdPrediction
 
         // The 32-bit predictor runs across all four byte planes of the row.
         byte previous = 0;
-        for (var i = 0; i < samples.Length; i++)
+        for (var index = 0; index < samples.Length; index++)
         {
-            previous = unchecked((byte)(previous + samples[i]));
-            samples[i] = previous;
+            previous = unchecked((byte)(previous + samples[index]));
+            samples[index] = previous;
         }
     }
 
@@ -34,9 +34,9 @@ internal static class PsdPrediction
     private static void DecodeWords(Span<byte> samples)
     {
         ushort previous = 0;
-        for (var i = 0; i < samples.Length; i += sizeof(ushort))
+        for (var index = 0; index < samples.Length; index += sizeof(ushort))
         {
-            var word = samples[i..];
+            var word = samples[index..];
             previous = unchecked((ushort)(previous + BinaryPrimitives.ReadUInt16BigEndian(word)));
             BinaryPrimitives.WriteUInt16BigEndian(word, previous);
         }

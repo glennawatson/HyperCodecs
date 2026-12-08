@@ -15,6 +15,21 @@ internal static class JpegLsScanDecoder
     /// <summary>The number of distinct restart marker codes.</summary>
     private const int RestartCycle = 8;
 
+    /// <summary>Gets the length of the prediction row buffer for a scan.</summary>
+    /// <param name="stride">The samples in one row of one component, including the borders.</param>
+    /// <param name="channels">The number of components in the scan.</param>
+    /// <returns>The number of samples that the buffer holds.</returns>
+    /// <exception cref="InvalidDataException">The prediction rows do not fit in a single buffer.</exception>
+    internal static int GetBufferLength(int stride, int channels)
+    {
+        if (stride > Array.MaxLength / channels / RowBuffers)
+        {
+            throw new InvalidDataException("The JPEG-LS prediction rows exceed the buffer size limit.");
+        }
+
+        return stride * channels * RowBuffers;
+    }
+
     /// <summary>Writes the components in this scan and leaves the reader at the next marker.</summary>
     /// <param name="entropy">The reader at the first entropy byte.</param>
     /// <param name="destination">The packed frame output.</param>
@@ -24,12 +39,7 @@ internal static class JpegLsScanDecoder
     internal static void Decode(scoped ref JpegLsEntropy entropy, Span<byte> destination, in JpegLsScan scan, CancellationToken cancellationToken)
     {
         var stride = scan.Size.Width + JpegLsRows.BorderSamples;
-        if (stride > Array.MaxLength / scan.Channels.Count / RowBuffers)
-        {
-            throw new InvalidDataException("The JPEG-LS prediction rows exceed the buffer size limit.");
-        }
-
-        var bufferLength = stride * scan.Channels.Count * RowBuffers;
+        var bufferLength = GetBufferLength(stride, scan.Channels.Count);
         var buffer = ArrayPool<ushort>.Shared.Rent(bufferLength);
         try
         {
@@ -56,7 +66,7 @@ internal static class JpegLsScanDecoder
         CancellationToken cancellationToken)
     {
         Span<JpegLsContext> contexts = stackalloc JpegLsContext[JpegLsPrediction.ContextCount];
-        Span<int> runIndices = stackalloc int[JpegLsFrame.RgbComponents];
+        Span<int> runIndices = stackalloc int[JpegLsFrame.RedGreenBlueComponents];
         var rows = initialRows;
         var height = scan.Size.Height;
         var interval = scan.RestartInterval == 0 ? height : (int)Math.Min((uint)height, scan.RestartInterval);
@@ -175,7 +185,7 @@ internal static class JpegLsScanDecoder
         scoped ref int runIndex,
         in JpegLsParameters parameters)
     {
-        Span<int> contextIndices = stackalloc int[JpegLsFrame.RgbComponents];
+        Span<int> contextIndices = stackalloc int[JpegLsFrame.RedGreenBlueComponents];
         var count = rows.Count;
         contextIndices = contextIndices[..count];
         var column = 1;

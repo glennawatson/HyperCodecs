@@ -19,14 +19,17 @@ internal sealed class SilkChannel
     /// <summary>The state of the 2x upsampler, one for each rate.</summary>
     private readonly SilkResampler?[] _resamplers = new SilkResampler?[3];
 
+    /// <summary>Initializes a new instance of the <see cref="SilkChannel"/> class.</summary>
+    internal SilkChannel() => Resampler = GetResampler(SilkConstants.NarrowbandKilohertz);
+
     /// <summary>Gets or sets the previous gain, in Q16.</summary>
-    internal int PreviousGainQ16 { get; set; }
+    internal int PreviousGainFixedPoint16 { get; set; }
 
     /// <summary>Gets the excitation of the frame, in Q14.</summary>
-    internal int[] Excitation { get; } = new int[SilkConstants.MaxFrameLength];
+    internal int[] Excitation { get; } = new int[SilkConstants.MaximumFrameLength];
 
     /// <summary>Gets the state of the short-term prediction filter, in Q14.</summary>
-    internal int[] LpcState { get; } = new int[SilkConstants.MaxLpcOrder];
+    internal int[] LinearPredictionState { get; } = new int[SilkConstants.MaximumLinearPredictionOrder];
 
     /// <summary>Gets the output of the frames before, which the long-term prediction reads.</summary>
     internal short[] OutputBuffer { get; } = new short[SilkConstants.OutputBufferLength];
@@ -38,10 +41,10 @@ internal sealed class SilkChannel
     internal int LastGainIndex { get; set; }
 
     /// <summary>Gets or sets the internal sampling rate in kHz, or zero before the first frame.</summary>
-    internal int SampleRateKhz { get; set; }
+    internal int SampleRateKilohertz { get; set; }
 
     /// <summary>Gets or sets the output sampling rate in Hz, or zero before the first frame.</summary>
-    internal int ApiRateHz { get; set; }
+    internal int OutputRateHertz { get; set; }
 
     /// <summary>Gets or sets the number of subframes in a frame.</summary>
     internal int SubframeCount { get; set; }
@@ -53,13 +56,13 @@ internal sealed class SilkChannel
     internal int SubframeLength { get; set; }
 
     /// <summary>Gets or sets the samples of output the long-term prediction reads.</summary>
-    internal int LtpMemoryLength { get; set; }
+    internal int LongTermPredictionMemoryLength { get; set; }
 
     /// <summary>Gets or sets the order of the short-term prediction filter.</summary>
-    internal int LpcOrder { get; set; }
+    internal int LinearPredictionOrder { get; set; }
 
     /// <summary>Gets the line spectral frequencies of the frame before, in Q15.</summary>
-    internal short[] PreviousNlsf { get; } = new short[SilkConstants.MaxLpcOrder];
+    internal short[] PreviousNormalisedLineSpectralFrequency { get; } = new short[SilkConstants.MaximumLinearPredictionOrder];
 
     /// <summary>Gets or sets a value indicating whether no frame has been decoded since the state was reset.</summary>
     internal bool FirstFrameAfterReset { get; set; }
@@ -77,16 +80,16 @@ internal sealed class SilkChannel
     internal int EntropyPreviousLagIndex { get; set; }
 
     /// <summary>Gets the voice activity flag of each frame of the packet.</summary>
-    internal bool[] VadFlags { get; } = new bool[SilkConstants.MaxFramesPerPacket];
+    internal bool[] VoiceActivityDetectionFlags { get; } = new bool[SilkConstants.MaximumFramesPerPacket];
 
     /// <summary>Gets or sets a value indicating whether the packet has redundancy frames for this channel.</summary>
-    internal bool LbrrFlag { get; set; }
+    internal bool LowBitRateRedundancyFlag { get; set; }
 
     /// <summary>Gets the redundancy flag of each frame of the packet.</summary>
-    internal bool[] LbrrFlags { get; } = new bool[SilkConstants.MaxFramesPerPacket];
+    internal bool[] LowBitRateRedundancyFlags { get; } = new bool[SilkConstants.MaximumFramesPerPacket];
 
-    /// <summary>Gets or sets the resampler for the current rate.</summary>
-    internal SilkResampler? Resampler { get; set; }
+    /// <summary>Gets the resampler for the current rate. Before the first frame it is the narrowband one, which a frame resets before it is used.</summary>
+    internal SilkResampler Resampler { get; private set; }
 
     /// <summary>Gets or sets the codebook of the line spectral frequencies.</summary>
     internal SilkCodebook Codebook { get; set; }
@@ -95,7 +98,7 @@ internal sealed class SilkChannel
     internal SilkIndices Indices { get; } = new();
 
     /// <summary>Gets the comfort noise state.</summary>
-    internal SilkCngState Cng { get; } = new();
+    internal SilkComfortNoiseGenerationState ComfortNoiseGeneration { get; } = new();
 
     /// <summary>Gets or sets the frames lost in a row.</summary>
     internal int LossCount { get; set; }
@@ -104,89 +107,89 @@ internal sealed class SilkChannel
     internal int PreviousSignalType { get; set; }
 
     /// <summary>Gets the concealment state.</summary>
-    internal SilkPlcState Plc { get; } = new();
+    internal SilkPacketLossConcealmentState PacketLossConcealment { get; } = new();
 
     /// <summary>Gets the parameters of the frame being decoded.</summary>
     internal SilkFrameParameters Parameters { get; } = new();
 
     /// <summary>Gets the inverse cumulative frequencies of the low bits of the pitch lag.</summary>
-    internal ReadOnlySpan<byte> PitchLagLowBitsIcdf => SampleRateKhz switch
+    internal ReadOnlySpan<byte> PitchLagLowBitsProbabilityTable => SampleRateKilohertz switch
     {
-        SilkConstants.WidebandKhz => SilkTables.Uniform8Icdf,
-        SilkConstants.MediumbandKhz => SilkTables.Uniform6Icdf,
-        _ => SilkTables.Uniform4Icdf,
+        SilkConstants.WidebandKilohertz => SilkTables.Uniform8ProbabilityTable,
+        SilkConstants.MediumbandKilohertz => SilkTables.Uniform6ProbabilityTable,
+        _ => SilkTables.Uniform4ProbabilityTable,
     };
 
     /// <summary>Gets the inverse cumulative frequencies of the pitch contour.</summary>
-    internal ReadOnlySpan<byte> PitchContourIcdf => SampleRateKhz == SilkConstants.NarrowbandKhz ? NarrowContourIcdf : WideContourIcdf;
+    internal ReadOnlySpan<byte> PitchContourProbabilityTable => SampleRateKilohertz == SilkConstants.NarrowbandKilohertz ? NarrowContourProbabilityTable : WideContourProbabilityTable;
 
     /// <summary>Gets the inverse cumulative frequencies of the pitch contour at 8 kHz.</summary>
-    private ReadOnlySpan<byte> NarrowContourIcdf =>
-        SubframeCount == SilkConstants.MaxSubframes ? SilkTables.PitchContourNarrowIcdf : SilkTables.PitchContour10MsNarrowIcdf;
+    private ReadOnlySpan<byte> NarrowContourProbabilityTable =>
+        SubframeCount == SilkConstants.MaximumSubframes ? SilkTables.PitchContourNarrowProbabilityTable : SilkTables.PitchContour10MillisecondsNarrowProbabilityTable;
 
     /// <summary>Gets the inverse cumulative frequencies of the pitch contour at 12 and 16 kHz.</summary>
-    private ReadOnlySpan<byte> WideContourIcdf =>
-        SubframeCount == SilkConstants.MaxSubframes ? SilkTables.PitchContourIcdf : SilkTables.PitchContour10MsIcdf;
+    private ReadOnlySpan<byte> WideContourProbabilityTable =>
+        SubframeCount == SilkConstants.MaximumSubframes ? SilkTables.PitchContourProbabilityTable : SilkTables.PitchContour10MillisecondsProbabilityTable;
 
     /// <summary>Puts the state back to what it is before the first frame, like a newly made decoder.</summary>
     internal void Initialize()
     {
-        PreviousGainQ16 = UnityGain;
+        PreviousGainFixedPoint16 = UnityGain;
         Array.Clear(Excitation);
-        Array.Clear(LpcState);
+        Array.Clear(LinearPredictionState);
         Array.Clear(OutputBuffer);
-        Array.Clear(PreviousNlsf);
+        Array.Clear(PreviousNormalisedLineSpectralFrequency);
         PreviousLag = 0;
         LastGainIndex = 0;
-        SampleRateKhz = 0;
-        ApiRateHz = 0;
+        SampleRateKilohertz = 0;
+        OutputRateHertz = 0;
         SubframeCount = 0;
         FrameLength = 0;
         SubframeLength = 0;
-        LtpMemoryLength = 0;
-        LpcOrder = 0;
+        LongTermPredictionMemoryLength = 0;
+        LinearPredictionOrder = 0;
         FirstFrameAfterReset = true;
         FramesDecoded = 0;
         FramesPerPacket = 0;
         EntropyPreviousSignalType = 0;
         EntropyPreviousLagIndex = 0;
-        Array.Clear(VadFlags);
-        Array.Clear(LbrrFlags);
-        LbrrFlag = false;
-        Resampler = null;
+        Array.Clear(VoiceActivityDetectionFlags);
+        Array.Clear(LowBitRateRedundancyFlags);
+        LowBitRateRedundancyFlag = false;
+        Resampler = GetResampler(SilkConstants.NarrowbandKilohertz);
         LossCount = 0;
         PreviousSignalType = SilkConstants.TypeNoVoiceActivity;
-        SilkCng.Reset(this);
-        SilkPlc.Reset(this);
-        Plc.SampleRateKhz = 0;
-        Cng.SampleRateKhz = 0;
+        SilkComfortNoiseGeneration.Reset(this);
+        SilkPacketLossConcealment.Reset(this);
+        PacketLossConcealment.SampleRateKilohertz = 0;
+        ComfortNoiseGeneration.SampleRateKilohertz = 0;
     }
 
     /// <summary>Sets the size of the frames from the sampling rate and the subframes in a frame, resetting what depends on the rate when it changes.</summary>
-    /// <param name="rateKhz">The internal sampling rate in kHz: 8, 12 or 16.</param>
-    /// <param name="apiRateHz">The output sampling rate in Hz.</param>
-    internal void SetSampleRate(int rateKhz, int apiRateHz)
+    /// <param name="rateKilohertz">The internal sampling rate in kHz: 8, 12 or 16.</param>
+    /// <param name="outputRateHertz">The output sampling rate in Hz.</param>
+    internal void SetSampleRate(int rateKilohertz, int outputRateHertz)
     {
-        SubframeLength = SilkConstants.SubframeMs * rateKhz;
+        SubframeLength = SilkConstants.SubframeMilliseconds * rateKilohertz;
         var frameLength = SubframeCount * SubframeLength;
-        if (SampleRateKhz != rateKhz || ApiRateHz != apiRateHz)
+        if (SampleRateKilohertz != rateKilohertz || OutputRateHertz != outputRateHertz)
         {
-            Resampler = GetResampler(rateKhz);
+            Resampler = GetResampler(rateKilohertz);
             Resampler.Reset();
-            ApiRateHz = apiRateHz;
+            OutputRateHertz = outputRateHertz;
         }
 
-        if (SampleRateKhz == rateKhz && frameLength == FrameLength)
+        if (SampleRateKilohertz == rateKilohertz && frameLength == FrameLength)
         {
             return;
         }
 
-        if (SampleRateKhz != rateKhz)
+        if (SampleRateKilohertz != rateKilohertz)
         {
-            ResetForNewRate(rateKhz);
+            ResetForNewRate(rateKilohertz);
         }
 
-        SampleRateKhz = rateKhz;
+        SampleRateKilohertz = rateKilohertz;
         FrameLength = frameLength;
     }
 
@@ -194,30 +197,30 @@ internal sealed class SilkChannel
     /// <param name="other">The channel to copy from.</param>
     internal void CopyResamplerFrom(SilkChannel other)
     {
-        if (Resampler is not null && other.Resampler is not null && Resampler.InputKhz == other.Resampler.InputKhz)
+        if (Resampler.InputKilohertz == other.Resampler.InputKilohertz)
         {
             Resampler.CopyFrom(other.Resampler);
         }
     }
 
     /// <summary>Gets the resampler for an internal rate, making it the first time.</summary>
-    /// <param name="rateKhz">The internal rate in kHz.</param>
+    /// <param name="rateKilohertz">The internal rate in kHz.</param>
     /// <returns>The resampler.</returns>
-    private SilkResampler GetResampler(int rateKhz) => _resamplers[SilkConstants.RateIndex(rateKhz)] ??= new SilkResampler(rateKhz);
+    private SilkResampler GetResampler(int rateKilohertz) => _resamplers[SilkConstants.RateIndex(rateKilohertz)] ??= new SilkResampler(rateKilohertz);
 
     /// <summary>Resets what depends on the internal rate: the memory lengths, the codebook and the history.</summary>
-    /// <param name="rateKhz">The new internal rate in kHz.</param>
-    private void ResetForNewRate(int rateKhz)
+    /// <param name="rateKilohertz">The new internal rate in kHz.</param>
+    private void ResetForNewRate(int rateKilohertz)
     {
-        LtpMemoryLength = SilkConstants.LtpMemoryMs * rateKhz;
-        var wide = rateKhz == SilkConstants.WidebandKhz;
-        LpcOrder = wide ? SilkConstants.MaxLpcOrder : SilkConstants.MinLpcOrder;
+        LongTermPredictionMemoryLength = SilkConstants.LongTermPredictionMemoryMilliseconds * rateKilohertz;
+        var wide = rateKilohertz == SilkConstants.WidebandKilohertz;
+        LinearPredictionOrder = wide ? SilkConstants.MaximumLinearPredictionOrder : SilkConstants.MinimumLinearPredictionOrder;
         Codebook = new(wide);
         FirstFrameAfterReset = true;
         PreviousLag = InitialLag;
         LastGainIndex = InitialGainIndex;
         PreviousSignalType = SilkConstants.TypeNoVoiceActivity;
         Array.Clear(OutputBuffer);
-        Array.Clear(LpcState);
+        Array.Clear(LinearPredictionState);
     }
 }

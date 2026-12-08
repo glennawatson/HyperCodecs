@@ -14,9 +14,9 @@ internal enum TiffPhotometric
     BlackIsZero = 1,
 
     /// <summary>Red, green and blue components.</summary>
-    Rgb = 2,
+    RedGreenBlue = 2,
 
-    /// <summary>Indices into an RGB color map.</summary>
+    /// <summary>Indices into a red-green-blue color map.</summary>
     Palette = 3,
 
     /// <summary>One-bit coverage for another page.</summary>
@@ -26,7 +26,7 @@ internal enum TiffPhotometric
     Separated = 5,
 
     /// <summary>Luma and two chroma components.</summary>
-    YCbCr = 6,
+    LumaChroma = 6,
 
     /// <summary>Lightness and optional signed a* and b* components.</summary>
     CieLab = 8,

@@ -51,25 +51,25 @@ internal static class H265IntraModes
     /// <param name="context">The slice context.</param>
     /// <param name="x">The column of the block's top-left luma sample.</param>
     /// <param name="y">The row of the block's top-left luma sample.</param>
-    /// <param name="mpmFlag">The prev_intra_luma_pred_flag.</param>
+    /// <param name="mostProbableModeFlag">The prev_intra_luma_pred_flag.</param>
     /// <param name="value">The mpm_idx when the flag is set, otherwise the rem_intra_luma_pred_mode.</param>
     /// <returns>The mode, from 0 to 34.</returns>
-    internal static int DeriveLuma(H265SliceContext context, int x, int y, bool mpmFlag, int value)
+    internal static int DeriveLuma(H265SliceContext context, int x, int y, bool mostProbableModeFlag, int value)
     {
-        var candA = Candidate(context, x, y, x - 1, y, false);
-        var candB = Candidate(context, x, y, x, y - 1, true);
+        var candidateA = Candidate(context, x, y, x - 1, y, false);
+        var candidateB = Candidate(context, x, y, x, y - 1, true);
         Span<int> list = stackalloc int[CandidateCount];
-        BuildList(candA, candB, list);
-        if (mpmFlag)
+        BuildList(candidateA, candidateB, list);
+        if (mostProbableModeFlag)
         {
             return list[value];
         }
 
         list.Sort();
         var mode = value;
-        for (var i = 0; i < CandidateCount; i++)
+        for (var index = 0; index < CandidateCount; index++)
         {
-            if (mode >= list[i])
+            if (mode >= list[index])
             {
                 mode++;
             }
@@ -120,19 +120,19 @@ internal static class H265IntraModes
             return NeighbourAverage;
         }
 
-        var ctbTop = (y >> context.Layout.CtbLog2) << context.Layout.CtbLog2;
-        return above && neighbourY < ctbTop ? NeighbourAverage : picture.IntraMode[index];
+        var codingTreeBlockTop = (y >> context.Layout.CodingTreeBlockLog2) << context.Layout.CodingTreeBlockLog2;
+        return above && neighbourY < codingTreeBlockTop ? NeighbourAverage : picture.IntraMode[index];
     }
 
     /// <summary>Builds the list of most probable modes (8-21 to 8-28).</summary>
-    /// <param name="candA">The mode offered by the left neighbour.</param>
-    /// <param name="candB">The mode offered by the upper neighbour.</param>
+    /// <param name="candidateA">The mode offered by the left neighbour.</param>
+    /// <param name="candidateB">The mode offered by the upper neighbour.</param>
     /// <param name="list">Receives the three modes.</param>
-    private static void BuildList(int candA, int candB, Span<int> list)
+    private static void BuildList(int candidateA, int candidateB, Span<int> list)
     {
-        if (candA == candB)
+        if (candidateA == candidateB)
         {
-            if (candA < FirstAngular)
+            if (candidateA < FirstAngular)
             {
                 list[0] = Planar;
                 list[1] = NeighbourAverage;
@@ -140,21 +140,21 @@ internal static class H265IntraModes
                 return;
             }
 
-            list[0] = candA;
-            list[1] = FirstAngular + ((candA + WrapDown) % AngularModes);
-            list[2] = FirstAngular + ((candA - FirstAngular + 1) % AngularModes);
+            list[0] = candidateA;
+            list[1] = FirstAngular + ((candidateA + WrapDown) % AngularModes);
+            list[2] = FirstAngular + ((candidateA - FirstAngular + 1) % AngularModes);
             return;
         }
 
-        list[0] = candA;
-        list[1] = candB;
-        if (candA != Planar && candB != Planar)
+        list[0] = candidateA;
+        list[1] = candidateB;
+        if (candidateA != Planar && candidateB != Planar)
         {
             list[2] = Planar;
         }
         else
         {
-            list[2] = candA != NeighbourAverage && candB != NeighbourAverage ? NeighbourAverage : Vertical;
+            list[2] = candidateA != NeighbourAverage && candidateB != NeighbourAverage ? NeighbourAverage : Vertical;
         }
     }
 }

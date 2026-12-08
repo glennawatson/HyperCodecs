@@ -88,7 +88,7 @@ internal static class WebpAnimationPlayback
             return WebpImage.Decode(source, destination, token);
         }
 
-        var length = animation.Canvas.RgbaByteCount;
+        var length = animation.Canvas.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length);
         var plan = Select(data, animation, frameIndex, token);
         var output = destination[..length];
@@ -108,7 +108,7 @@ internal static class WebpAnimationPlayback
     /// <param name="token">Cancels the scan.</param>
     /// <returns>The replay range and required reusable scratch.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The frame index is not present.</exception>
-    private static ReplayPlan Select(ReadOnlySpan<byte> data, WebpAnimationInfo animation, int frameIndex, CancellationToken token)
+    private static ReplayPlan Select(ReadOnlySpan<byte> data, WebpAnimationInformation animation, int frameIndex, CancellationToken token)
     {
         var position = animation.Start;
         var plan = new ReplayPlan(position, 0, 0, Clear: true);
@@ -139,7 +139,7 @@ internal static class WebpAnimationPlayback
     /// <returns>The updated replay plan.</returns>
     private static ReplayPlan AddFrame(ReplayPlan prior, in WebpAnimationPacket frame) => ReplacesCanvas(frame.Layout)
         ? new(frame.Start, 0, 0, Clear: false)
-        : prior with { ScratchBytes = Math.Max(prior.ScratchBytes, frame.Layout.Size.RgbaByteCount) };
+        : prior with { ScratchBytes = Math.Max(prior.ScratchBytes, frame.Layout.Size.RedGreenBlueAlphaByteCount) };
 
     /// <summary>Decodes the frames that leave content in the requested display.</summary>
     /// <param name="data">The bounded WebP form.</param>
@@ -147,14 +147,16 @@ internal static class WebpAnimationPlayback
     /// <param name="plan">The range, clear operation and workspace size.</param>
     /// <param name="output">The caller-owned canvas.</param>
     /// <param name="token">Cancels replay.</param>
-    private static void Replay(ReadOnlySpan<byte> data, WebpAnimationInfo animation, ReplayPlan plan, Span<byte> output, CancellationToken token)
+    private static void Replay(ReadOnlySpan<byte> data, WebpAnimationInformation animation, ReplayPlan plan, Span<byte> output, CancellationToken token)
     {
         var rented = plan.ScratchBytes == 0 ? null : ArrayPool<byte>.Shared.Rent(plan.ScratchBytes);
         try
         {
             var position = plan.Start;
-            while (WebpAnimation.TryRead(data, ref position, animation.Canvas, token, out var frame))
+            while (true)
             {
+                // Select found the last frame in this same data, so the walk always reaches it before the end.
+                _ = WebpAnimation.TryRead(data, ref position, animation.Canvas, token, out var frame);
                 if (frame.Start == plan.Last)
                 {
                     Render(data, frame.Layout, output, rented, token);
@@ -195,7 +197,7 @@ internal static class WebpAnimationPlayback
             return;
         }
 
-        var rectangle = buffer.AsSpan(0, layout.Size.RgbaByteCount);
+        var rectangle = buffer.AsSpan(0, layout.Size.RedGreenBlueAlphaByteCount);
         WebpImage.DecodeFrame(data, raw, rectangle, token);
         WebpFrameComposite.Draw(rectangle, output, layout, token);
     }

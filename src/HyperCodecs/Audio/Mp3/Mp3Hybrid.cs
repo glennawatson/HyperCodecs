@@ -39,20 +39,20 @@ internal static class Mp3Hybrid
 
     /// <summary>Runs the filterbank for one channel of one granule.</summary>
     /// <param name="header">The frame header.</param>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="widths">The widths of the scale factor entries.</param>
     /// <param name="used">The number of coefficients up to the last one that is not zero.</param>
     /// <param name="coefficients">The 576 coefficients; reordered and de-aliased in place.</param>
     /// <param name="overlap">The second half of the last granule's transforms, 576 values; replaced.</param>
     /// <param name="slots">Receives the samples, 32 for each of the 18 time steps, one for each subband.</param>
-    internal static void Run(in Mp3FrameHeader header, Mp3GranuleChannel info, ReadOnlySpan<byte> widths, int used, Span<float> coefficients, Span<float> overlap, Span<float> slots)
+    internal static void Run(in Mp3FrameHeader header, Mp3GranuleChannel information, ReadOnlySpan<byte> widths, int used, Span<float> coefficients, Span<float> overlap, Span<float> slots)
     {
-        if (info.IsShort)
+        if (information.IsShort)
         {
-            Reorder(widths, info.MixedBlock ? Mp3Dequantizer.MixedLongEntries(header) : 0, coefficients);
+            Reorder(widths, information.MixedBlock ? Mp3Dequantizer.MixedLongEntries(header) : 0, coefficients);
         }
 
-        var plan = PlanOf(info, used);
+        var plan = PlanOf(information, used);
         ReduceAliasing(coefficients, Math.Min(plan.LongSubbands, plan.UsedSubbands + 1));
         Span<float> output = stackalloc float[Mp3Tables.LongRowLength];
         for (var subband = 0; subband < Mp3Tables.Subbands; subband++)
@@ -72,12 +72,12 @@ internal static class Mp3Hybrid
     }
 
     /// <summary>Works out which transform each subband of a granule gets.</summary>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="used">The number of coefficients up to the last one coded.</param>
     /// <returns>The plan.</returns>
-    private static SubbandPlan PlanOf(Mp3GranuleChannel info, int used)
+    private static SubbandPlan PlanOf(Mp3GranuleChannel information, int used)
     {
-        var shape = info.BlockType switch
+        var shape = information.BlockType switch
         {
             StartBlock => 1,
             StopBlock => StopShape,
@@ -85,11 +85,11 @@ internal static class Mp3Hybrid
         };
         var longSubbands = Mp3Tables.Subbands;
         var usedSubbands = (used + Overlap - 1) / Overlap;
-        if (info.IsShort)
+        if (information.IsShort)
         {
             // Putting the windows in time order spreads the lines of a band over the whole width of the band's three windows, so any
             // subband above the last coded line may hold data.
-            longSubbands = info.MixedBlock ? MixedLongSubbands : 0;
+            longSubbands = information.MixedBlock ? MixedLongSubbands : 0;
             usedSubbands = Mp3Tables.Subbands - 1;
         }
 

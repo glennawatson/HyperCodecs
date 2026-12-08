@@ -25,9 +25,9 @@ public sealed class Ffv1WideTests
     [Test]
     public Task Decode_GeneratedHighPrecisionPackets_PreservesEveryBit(CancellationToken cancellationToken)
     {
-        const int MaxEdge = 73;
+        const int MaximumEdge = 73;
         const int Cases = 128;
-        return Gen.Select(Gen.Int[1, MaxEdge], Gen.Int[1, MaxEdge], Gen.Int[Minimum, Ffv1WideSamples.MaximumBits], Gen.Bool, MakeFormat)
+        return Gen.Select(Gen.Int[1, MaximumEdge], Gen.Int[1, MaximumEdge], Gen.Int[Minimum, Ffv1WideSamples.MaximumBits], Gen.Bool, MakeFormat)
             .SampleAsync(format => CheckRoundTripAsync(format, cancellationToken), seed: Seed, iter: Cases, threads: 1);
     }
 
@@ -76,7 +76,7 @@ public sealed class Ffv1WideTests
     /// <param name="cancellationToken">Cancels the test and codec operations.</param>
     /// <returns>The pending assertions.</returns>
     [Test]
-    public async Task Decode_TruncatedWideSymbolsWithValidCrc_RejectsPacket(CancellationToken cancellationToken)
+    public async Task Decode_TruncatedWideSymbolsWithValidCyclicRedundancyCheck_RejectsPacket(CancellationToken cancellationToken)
     {
         const int Size = 21;
         const int FooterSize = sizeof(uint) + sizeof(uint);
@@ -102,7 +102,7 @@ public sealed class Ffv1WideTests
     [Test]
     [Arguments(0)]
     [Arguments(1)]
-    public async Task ToBgra_HighPrecisionFrame_ConvertsUsingMostSignificantBits(int chromaShift)
+    public async Task ToBlueGreenRedAlpha_HighPrecisionFrame_ConvertsUsingMostSignificantBits(int chromaShift)
     {
         const int Width = 71;
         const int Height = 5;
@@ -122,10 +122,10 @@ public sealed class Ffv1WideTests
         var matrix = ColorMatrix.For(Height);
         var expected = new byte[Width * Height * sizeof(int)];
         var actual = new byte[expected.Length];
-        YuvConverter.ToBgra(bytes, matrix, expected);
-        YuvConverter.ToBgra(wide, matrix, actual);
+        LumaChromaConverter.ToBlueGreenRedAlpha(bytes, matrix, expected);
+        LumaChromaConverter.ToBlueGreenRedAlpha(wide, matrix, actual);
         await Assert.That(actual.AsSpan().SequenceEqual(expected)).IsTrue();
-        await Assert.That(() => YuvConverter.ToBgra(wide, matrix, [])).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => LumaChromaConverter.ToBlueGreenRedAlpha(wide, matrix, [])).Throws<ArgumentOutOfRangeException>();
 
         var scaler = new VideoScaler(Smaller, Smaller);
         var scaledWide = new byte[scaler.ByteCount];
@@ -179,7 +179,7 @@ public sealed class Ffv1WideTests
     /// <param name="chroma">Whether to code the color difference planes.</param>
     /// <returns>The format shared by the configuration and packet.</returns>
     private static Ffv1Format MakeFormat(int width, int height, int bits, bool chroma) =>
-        new(width, height, chroma ? Ffv1PixelFormat.YCbCr444 : Ffv1PixelFormat.Gray16) { BitsPerSample = bits };
+        new(width, height, chroma ? Ffv1PixelFormat.LumaChroma444 : Ffv1PixelFormat.Gray16) { BitsPerSample = bits };
 
     /// <summary>Writes and reads one frame and compares the native planes.</summary>
     /// <param name="format">The coded format to exercise.</param>
@@ -188,13 +188,13 @@ public sealed class Ffv1WideTests
     private static async Task CheckRoundTripAsync(Ffv1Format format, CancellationToken cancellationToken)
     {
         var y = MakePlane(format, 0);
-        var chroma = format.PixelFormat == Ffv1PixelFormat.YCbCr444;
-        var cb = chroma ? MakePlane(format, 1) : [];
-        var cr = chroma ? MakePlane(format, -1) : [];
+        var chroma = format.PixelFormat == Ffv1PixelFormat.LumaChroma444;
+        var chromaBlue = chroma ? MakePlane(format, 1) : [];
+        var chromaRed = chroma ? MakePlane(format, -1) : [];
         var writer = new ArrayBufferWriter<byte>();
         if (chroma)
         {
-            Ffv1Encoder.EncodeHighPrecision(format, y, cb, cr, writer, cancellationToken);
+            Ffv1Encoder.EncodeHighPrecision(format, y, chromaBlue, chromaRed, writer, cancellationToken);
         }
         else
         {
@@ -210,7 +210,7 @@ public sealed class Ffv1WideTests
         await Assert.That(frame.BitsPerSample).IsEqualTo(format.BitsPerSample);
         await Assert.That(frame.Y.Length).IsEqualTo(0);
         await Assert.That(frame.Y16.AsSpan().SequenceEqual(y)).IsTrue();
-        await CheckChromaAsync(frame, chroma, cb, cr);
+        await CheckChromaAsync(frame, chroma, chromaBlue, chromaRed);
         frames.Clear();
         decoder.Recycle(frame);
         decoder.Decode(packet, frames, cancellationToken);
@@ -220,15 +220,15 @@ public sealed class Ffv1WideTests
     /// <summary>Verifies the encoded chroma or the synthesized neutral display samples.</summary>
     /// <param name="frame">The decoded frame.</param>
     /// <param name="chroma">Whether both chroma planes were present.</param>
-    /// <param name="cb">The expected blue-difference samples.</param>
-    /// <param name="cr">The expected red-difference samples.</param>
+    /// <param name="chromaBlue">The expected blue-difference samples.</param>
+    /// <param name="chromaRed">The expected red-difference samples.</param>
     /// <returns>The pending assertions.</returns>
-    private static async Task CheckChromaAsync(VideoFrame frame, bool chroma, ushort[] cb, ushort[] cr)
+    private static async Task CheckChromaAsync(VideoFrame frame, bool chroma, ushort[] chromaBlue, ushort[] chromaRed)
     {
         if (chroma)
         {
-            await Assert.That(frame.U16.AsSpan().SequenceEqual(cb)).IsTrue();
-            await Assert.That(frame.V16.AsSpan().SequenceEqual(cr)).IsTrue();
+            await Assert.That(frame.U16.AsSpan().SequenceEqual(chromaBlue)).IsTrue();
+            await Assert.That(frame.V16.AsSpan().SequenceEqual(chromaRed)).IsTrue();
             return;
         }
 

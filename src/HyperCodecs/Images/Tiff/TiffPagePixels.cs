@@ -13,7 +13,7 @@ internal static class TiffPagePixels
     /// <summary>Writes the page without decoding pixels of any other page.</summary>
     /// <param name="source">The complete TIFF file.</param>
     /// <param name="layout">The selected page's layout.</param>
-    /// <param name="output">The exact packed RGBA output buffer.</param>
+    /// <param name="output">The exact packed red-green-blue-alpha output buffer.</param>
     /// <param name="cancellationToken">Cancels segment decoding or row conversion.</param>
     /// <exception cref="InvalidDataException">A decoded segment cannot fit in one sample buffer.</exception>
     internal static void Decode(ReadOnlySpan<byte> source, TiffPageLayout layout, Span<byte> output, CancellationToken cancellationToken)
@@ -24,9 +24,9 @@ internal static class TiffPagePixels
             return;
         }
 
-        if (layout.Samples.Photo == TiffPhotometric.YCbCr)
+        if (layout.Samples.Photo == TiffPhotometric.LumaChroma)
         {
-            TiffYCbCrPixels.Decode(source, layout, output, cancellationToken);
+            TiffLumaChromaPixels.Decode(source, layout, output, cancellationToken);
             return;
         }
 
@@ -37,7 +37,7 @@ internal static class TiffPagePixels
     /// <param name="source">The complete TIFF file.</param>
     /// <param name="layout">The selected page's layout.</param>
     /// <param name="output">The exact packed page buffer.</param>
-    /// <param name="raster">The packed output description, or null for RGBA.</param>
+    /// <param name="raster">The packed output description, or null for red-green-blue-alpha.</param>
     /// <param name="cancellationToken">Cancels decoding and row conversion.</param>
     /// <exception cref="InvalidDataException">A decoded segment cannot fit in one sample buffer.</exception>
     internal static void DecodeSamples(ReadOnlySpan<byte> source, TiffPageLayout layout, Span<byte> output, TiffRasterOutput? raster, CancellationToken cancellationToken)
@@ -78,7 +78,7 @@ internal static class TiffPagePixels
     /// <param name="source">The complete TIFF file.</param>
     /// <param name="layout">The selected page's layout.</param>
     /// <param name="output">The packed page buffer.</param>
-    /// <param name="format">The packed raster format, or null for RGBA.</param>
+    /// <param name="format">The packed raster format, or null for red-green-blue-alpha.</param>
     /// <returns>Whether the direct strip reader can write this raster.</returns>
     private static bool CanDecodeDirectStrips(ReadOnlySpan<byte> source, TiffPageLayout layout, Span<byte> output, TiffRasterFormat? format) =>
         !layout.Geometry.Tiled && TiffNativeRows.CanTransfer(layout.Samples, format)
@@ -89,7 +89,7 @@ internal static class TiffPagePixels
     /// <param name="layout">The matching packed-strip layout.</param>
     /// <param name="output">The exact packed page buffer.</param>
     /// <param name="rowBytes">The number of bytes in each encoded and output row.</param>
-    /// <param name="format">The packed raster format, or null for RGBA.</param>
+    /// <param name="format">The packed raster format, or null for red-green-blue-alpha.</param>
     /// <param name="cancellationToken">Cancels segment decoding or conversion.</param>
     private static void DecodeDirectStrips(ReadOnlySpan<byte> source, TiffPageLayout layout, Span<byte> output, int rowBytes, TiffRasterFormat? format, CancellationToken cancellationToken)
     {
@@ -116,9 +116,9 @@ internal static class TiffPagePixels
     /// <summary>Converts packed rows of uncompressed interleaved segments in place.</summary>
     /// <param name="source">The complete TIFF file.</param>
     /// <param name="layout">The selected page's layout.</param>
-    /// <param name="output">The packed RGBA page.</param>
+    /// <param name="output">The packed red-green-blue-alpha page.</param>
     /// <param name="rowBytes">The byte stride of a stored row.</param>
-    /// <param name="raster">The packed output description, or null for RGBA.</param>
+    /// <param name="raster">The packed output description, or null for red-green-blue-alpha.</param>
     /// <param name="cancellationToken">Cancels row conversion.</param>
     /// <exception cref="InvalidDataException">An uncompressed segment is truncated.</exception>
     private static void DecodePacked(ReadOnlySpan<byte> source, TiffPageLayout layout, Span<byte> output, int rowBytes, TiffRasterOutput? raster, CancellationToken cancellationToken)
@@ -135,10 +135,10 @@ internal static class TiffPagePixels
     /// <summary>Uses one reusable buffer for the decompressed planes of each segment.</summary>
     /// <param name="source">The complete TIFF file.</param>
     /// <param name="layout">The selected page's layout.</param>
-    /// <param name="output">The packed RGBA page.</param>
+    /// <param name="output">The packed red-green-blue-alpha page.</param>
     /// <param name="rowBytes">The byte stride of a stored row.</param>
     /// <param name="buffer">Space for the full encoded dimensions of one segment.</param>
-    /// <param name="raster">The packed output description, or null for RGBA.</param>
+    /// <param name="raster">The packed output description, or null for red-green-blue-alpha.</param>
     /// <param name="cancellationToken">Cancels expansion, prediction and conversion.</param>
     private static void DecodeBuffered(
         ReadOnlySpan<byte> source,
@@ -211,8 +211,8 @@ internal static class TiffPagePixels
     /// <param name="layout">The selected page's layout.</param>
     /// <param name="rectangle">The placement and visible size of the segment.</param>
     /// <param name="rowBytes">The byte stride in one packed plane.</param>
-    /// <param name="output">The packed RGBA page.</param>
-    /// <param name="raster">The packed output description, or null for RGBA.</param>
+    /// <param name="output">The packed red-green-blue-alpha page.</param>
+    /// <param name="raster">The packed output description, or null for red-green-blue-alpha.</param>
     /// <param name="cancellationToken">Cancels row conversion.</param>
     private static void WriteSegment(
         ReadOnlySpan<byte> data,

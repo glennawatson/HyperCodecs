@@ -33,13 +33,13 @@ internal readonly record struct PsdHeader(ImageSize Size, int Channels, int Dept
     private const ushort LargeVersion = 2;
 
     /// <summary>The largest number of colour and extra channels.</summary>
-    private const int MaxChannels = 56;
+    private const int MaximumChannels = 56;
 
     /// <summary>The maximum PSD dimension.</summary>
-    private const int MaxPsdDimension = 30_000;
+    private const int MaximumPsdDimension = 30_000;
 
     /// <summary>The maximum PSB dimension.</summary>
-    private const int MaxPsbDimension = 300_000;
+    private const int MaximumPsbDimension = 300_000;
 
     /// <summary>The offset of the reserved bytes.</summary>
     private const int ReservedOffset = 6;
@@ -59,10 +59,10 @@ internal readonly record struct PsdHeader(ImageSize Size, int Channels, int Dept
     /// <summary>The offset of the colour mode.</summary>
     private const int ColorOffset = 24;
 
-    /// <summary>The number of RGB and Lab planes.</summary>
+    /// <summary>The number of red-green-blue and Lab planes.</summary>
     private const int ThreeComponents = 3;
 
-    /// <summary>The number of CMYK planes.</summary>
+    /// <summary>The number of cyan-magenta-yellow-black planes.</summary>
     private const int FourComponents = 4;
 
     /// <summary>Gets the stored scanline length in bytes.</summary>
@@ -71,8 +71,8 @@ internal readonly record struct PsdHeader(ImageSize Size, int Channels, int Dept
     /// <summary>Gets the number of components preceding any extra channels.</summary>
     internal int ColorChannels => Color switch
     {
-        PsdColor.Rgb or PsdColor.Lab => ThreeComponents,
-        PsdColor.Cmyk => FourComponents,
+        PsdColor.RedGreenBlue or PsdColor.Lab => ThreeComponents,
+        PsdColor.CyanMagentaYellowBlack => FourComponents,
         _ => 1,
     };
 
@@ -108,7 +108,7 @@ internal readonly record struct PsdHeader(ImageSize Size, int Channels, int Dept
         }
 
         var large = version == LargeVersion;
-        var maximum = large ? MaxPsbDimension : MaxPsdDimension;
+        var maximum = large ? MaximumPsbDimension : MaximumPsdDimension;
         var width = BinaryPrimitives.ReadUInt32BigEndian(source[WidthOffset..]);
         var height = BinaryPrimitives.ReadUInt32BigEndian(source[HeightOffset..]);
         var channels = BinaryPrimitives.ReadUInt16BigEndian(source[ChannelsOffset..]);
@@ -145,7 +145,7 @@ internal readonly record struct PsdHeader(ImageSize Size, int Channels, int Dept
             throw new InvalidDataException("Invalid Photoshop colour mode.");
         }
 
-        if (!HasValidDepth() || Channels < ColorChannels || Channels > MaxChannels)
+        if (!HasValidDepth() || Channels < ColorChannels || Channels > MaximumChannels)
         {
             throw new InvalidDataException("Invalid Photoshop sample layout.");
         }
@@ -158,7 +158,7 @@ internal readonly record struct PsdHeader(ImageSize Size, int Channels, int Dept
         1 => Color == PsdColor.Bitmap,
         ByteDepth => Color != PsdColor.Bitmap,
         WordDepth => Color is not (PsdColor.Bitmap or PsdColor.Indexed),
-        FloatDepth => Color is PsdColor.Gray or PsdColor.Rgb,
+        FloatDepth => Color is PsdColor.Gray or PsdColor.RedGreenBlue,
         _ => false,
     };
 }

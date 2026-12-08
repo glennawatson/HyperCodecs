@@ -12,7 +12,7 @@ namespace HyperCodecs.Images.Png;
 internal static class PngFilters
 {
     /// <summary>The byte stride of a sixteen-bit RGB pixel.</summary>
-    private const int Rgb48Bytes = 6;
+    private const int RedGreenBlue48Bytes = 6;
 
     /// <summary>Reconstructs a scanline for filter method 0 in PNG (2003) section 9.2.</summary>
     /// <param name="filter">The filter byte.</param>
@@ -224,9 +224,9 @@ internal static class PngFilters
                     return;
                 }
 
-                case PngPaethRgb24.PixelBytes:
+                case PngPaethRedGreenBlue24.PixelBytes:
                 {
-                    PngPaethRgb24.Decode(row, above, start);
+                    PngPaethRedGreenBlue24.Decode(row, above, start);
                     return;
                 }
 
@@ -236,9 +236,9 @@ internal static class PngFilters
                     return;
                 }
 
-                case Rgb48Bytes:
+                case RedGreenBlue48Bytes:
                 {
-                    PaethRgb48(row, above, start);
+                    PaethRedGreenBlue48(row, above, start);
                     return;
                 }
 
@@ -292,12 +292,12 @@ internal static class PngFilters
     /// <param name="row">The six-byte pixels to reconstruct.</param>
     /// <param name="above">The reconstructed row above it.</param>
     /// <param name="start">The offset of the first pixel still encoded.</param>
-    private static void PaethRgb48(Span<byte> row, ReadOnlySpan<byte> above, int start)
+    private static void PaethRedGreenBlue48(Span<byte> row, ReadOnlySpan<byte> above, int start)
     {
-        var left = start == 0 ? Vector128<short>.Zero : PixelLanes(MemoryMarshal.Read<ulong>(row[(start - Rgb48Bytes)..]));
-        var corner = start == 0 ? Vector128<short>.Zero : PixelLanes(MemoryMarshal.Read<ulong>(above[(start - Rgb48Bytes)..]));
+        var left = start == 0 ? Vector128<short>.Zero : PixelLanes(MemoryMarshal.Read<ulong>(row[(start - RedGreenBlue48Bytes)..]));
+        var corner = start == 0 ? Vector128<short>.Zero : PixelLanes(MemoryMarshal.Read<ulong>(above[(start - RedGreenBlue48Bytes)..]));
         var offset = start;
-        for (; offset <= row.Length - sizeof(ulong); offset += Rgb48Bytes)
+        for (; offset <= row.Length - sizeof(ulong); offset += RedGreenBlue48Bytes)
         {
             var pixel = row[offset..];
             var up = PixelLanes(MemoryMarshal.Read<ulong>(above[offset..]));
@@ -314,7 +314,7 @@ internal static class PngFilters
         }
         else
         {
-            PaethTail(row, above, Rgb48Bytes, offset);
+            PaethTail(row, above, RedGreenBlue48Bytes, offset);
         }
     }
 

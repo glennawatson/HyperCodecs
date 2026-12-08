@@ -155,8 +155,8 @@ internal static class TiffDirectoryReader
     {
         TiffFieldType.Byte => source[0],
         TiffFieldType.Short => header.ReadUInt16(source),
-        TiffFieldType.Long or TiffFieldType.Ifd => header.ReadUInt32(source),
-        TiffFieldType.Long8 or TiffFieldType.Ifd8 => header.ReadUInt64(source),
+        TiffFieldType.Long or TiffFieldType.ImageFileDirectory => header.ReadUInt32(source),
+        TiffFieldType.Long8 or TiffFieldType.ImageFileDirectory8 => header.ReadUInt64(source),
         _ => throw new InvalidDataException("Expected an unsigned TIFF integer."),
     };
 

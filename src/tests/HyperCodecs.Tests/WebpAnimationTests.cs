@@ -71,7 +71,7 @@ public sealed class WebpAnimationTests
             new(Pack([White]), tile, 0, 0, default, false, false),
         ];
         var animation = Encode(frames, screen, Background, token);
-        var output = new byte[screen.RgbaByteCount];
+        var output = new byte[screen.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageFrames.GetSize(animation, token)).IsEqualTo(screen);
         _ = ImageFrames.Decode(animation, 1, output, token);
         await Assert.That(output.AsSpan().SequenceEqual(Pack([Black, Black, Blended]))).IsTrue();
@@ -94,10 +94,10 @@ public sealed class WebpAnimationTests
             new(Pack([White]), new(1, 1), 0, 0, default, true, false),
         ];
         var animation = Encode(frames, screen, Background, token);
-        var output = new byte[screen.RgbaByteCount + 1];
+        var output = new byte[screen.RedGreenBlueAlphaByteCount + 1];
         output[^1] = Guard;
         _ = ImageFrames.Decode(animation, 1, output, token);
-        await Assert.That(output.AsSpan(0, screen.RgbaByteCount).SequenceEqual(Pack([White, Blue, Blue, Blue]))).IsTrue();
+        await Assert.That(output.AsSpan(0, screen.RedGreenBlueAlphaByteCount).SequenceEqual(Pack([White, Blue, Blue, Blue]))).IsTrue();
         await Assert.That(output[^1]).IsEqualTo(Guard);
     }
 
@@ -105,7 +105,7 @@ public sealed class WebpAnimationTests
     /// <param name="token">Cancels the operation.</param>
     /// <returns>The pending assertion.</returns>
     [Test]
-    public async Task Decode_MixedAlphaRow_PreservesOpaqueAndClearsHiddenTransparentRgb(CancellationToken token)
+    public async Task Decode_MixedAlphaRow_PreservesOpaqueAndClearsHiddenTransparentRedGreenBlue(CancellationToken token)
     {
         const int Width = 6;
         const uint Hidden = 0x0000FF00;
@@ -115,7 +115,7 @@ public sealed class WebpAnimationTests
             new(Pack([Black, Black, Black, Black, Blue, Hidden]), size, default),
             new(Pack([White, White, White, White, Hidden, Hidden]), size, 0, 0, default, true, false),
         ];
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         _ = ImageFrames.Decode(Encode(frames, size, 0, token), 1, output, token);
         await Assert.That(output.AsSpan().SequenceEqual(Pack([White, White, White, White, Blue, 0]))).IsTrue();
     }
@@ -137,7 +137,7 @@ public sealed class WebpAnimationTests
             new(Pack([Black, QuarterBlack]), size, default),
             new(Pack([HalfWhite, HalfWhite]), size, 0, 0, default, true, false),
         ];
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         _ = ImageFrames.Decode(Encode(frames, size, 0, token), 1, output, token);
         await Assert.That(output.AsSpan().SequenceEqual(Pack([OpaqueBlend, TranslucentBlend]))).IsTrue();
     }
@@ -152,7 +152,7 @@ public sealed class WebpAnimationTests
         const int Small = 9;
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, Small], Gen.Int[1, Small], static (width, height) => new ImageSize(width, height));
-        var input = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount << 1].Select(bytes => new Input(size, bytes)));
+        var input = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount << 1].Select(bytes => new Input(size, bytes)));
         return input.SampleAsync(item => VerifyAsync(item, token), seed: Seed, iter: Cases, threads: 1);
     }
 
@@ -233,7 +233,7 @@ public sealed class WebpAnimationTests
             ? new WebpAnimationFrame(Pack([White, Hidden, Blue]), size, 0, 0, default, blend, false)
             : new WebpAnimationFrame(Pack([Hidden]), new(1, 1), Right, 0, default, blend, false);
         var encoded = Encode([frame], size, Background, token);
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(encoded, decoded, token);
         var expected = fullCanvas ? Pack([White, 0, Blue]) : Pack([0, 0, blend ? 0 : Hidden]);
         await Assert.That(decoded.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -263,7 +263,7 @@ public sealed class WebpAnimationTests
         var size = new ImageSize(1, 1);
         var source = Pack([White]);
         ImageEncoders.Encode("webp", source, size, writer, token);
-        var destination = new byte[size.RgbaByteCount];
+        var destination = new byte[size.RedGreenBlueAlphaByteCount];
         _ = ImageFrames.Decode(writer.WrittenMemory, 0, destination, token);
         await Assert.That(ImageFrames.GetCount(writer.WrittenSpan, token)).IsEqualTo(1);
         await Assert.That(ImageFrames.GetDelay(writer.WrittenSpan, 0, token)).IsEqualTo(TimeSpan.Zero);
@@ -277,7 +277,7 @@ public sealed class WebpAnimationTests
     private static async Task VerifyAsync(Input input, CancellationToken token)
     {
         var size = input.Size;
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         var first = input.Pixels.AsMemory(0, length);
         var second = input.Pixels.AsMemory(length);
         var encoded = Encode([new(first, size, default), new(second, size, default)], size, 0, token);

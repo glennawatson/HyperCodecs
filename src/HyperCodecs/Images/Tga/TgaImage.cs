@@ -35,7 +35,7 @@ internal static class TgaImage
     {
         cancellationToken.ThrowIfCancellationRequested();
         var header = ReadHeader(source);
-        var length = header.Size.RgbaByteCount;
+        var length = header.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
 
         var footer = TgaFooter.Read(source, header);

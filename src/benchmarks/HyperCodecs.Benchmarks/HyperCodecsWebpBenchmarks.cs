@@ -17,7 +17,7 @@ public class HyperCodecsWebpBenchmarks
     private const int Height = 193;
 
     /// <summary>The output buffer reused across operations.</summary>
-    private readonly byte[] _pixels = new byte[new ImageSize(Width, Height).RgbaByteCount];
+    private readonly byte[] _pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
 
     /// <summary>The VP8L image with alpha.</summary>
     private byte[] _lossless = [];

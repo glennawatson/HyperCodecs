@@ -33,8 +33,8 @@ internal readonly record struct TiffStreamJpegLayout(TiffStreamSegmentGrid Grid,
 
         var scratch = directory.Scratch;
         await TiffStreamSamples.RequireEightBitAsync(directory, (int)count, scratch, cancellationToken).ConfigureAwait(false);
-        var sampling = color == JpegColor.YCbCr
-            ? await ReadYCbCrAsync(directory, scratch, cancellationToken).ConfigureAwait(false)
+        var sampling = color == JpegColor.LumaChroma
+            ? await ReadLumaChromaAsync(directory, scratch, cancellationToken).ConfigureAwait(false)
             : new ImageSize(1, 1);
         return new(grid, geometry, color, sampling);
     }
@@ -56,20 +56,20 @@ internal readonly record struct TiffStreamJpegLayout(TiffStreamSegmentGrid Grid,
     /// <param name="scratch">Separate space for the two rational arrays.</param>
     /// <param name="cancellationToken">Cancels tag reads.</param>
     /// <returns>The declared factors, or the TIFF default of 2 by 2.</returns>
-    private static async ValueTask<ImageSize> ReadYCbCrAsync(TiffStreamDirectory directory, Memory<byte> scratch, CancellationToken cancellationToken)
+    private static async ValueTask<ImageSize> ReadLumaChromaAsync(TiffStreamDirectory directory, Memory<byte> scratch, CancellationToken cancellationToken)
     {
-        const int CoefficientBytes = TiffRgb8.Components * sizeof(ulong);
-        var coefficients = await directory.ReadValuesAsync(TiffStreamTag.YCbCrCoefficients, TiffFieldType.Rational, scratch[..CoefficientBytes], cancellationToken)
+        const int CoefficientBytes = TiffRedGreenBlue8.Components * sizeof(ulong);
+        var coefficients = await directory.ReadValuesAsync(TiffStreamTag.LumaChromaCoefficients, TiffFieldType.Rational, scratch[..CoefficientBytes], cancellationToken)
             .ConfigureAwait(false);
         var references = await directory.ReadValuesAsync(TiffStreamTag.ReferenceBlackWhite, TiffFieldType.Rational, scratch[CoefficientBytes..], cancellationToken)
             .ConfigureAwait(false);
-        TiffJpegLayout.CheckYCbCr(directory.Header, directory.GetScalar(TiffStreamTag.YCbCrPositioning, 1), coefficients.Span, references.Span);
+        TiffJpegLayout.CheckLumaChroma(directory.Header, directory.GetScalar(TiffStreamTag.LumaChromaPositioning, 1), coefficients.Span, references.Span);
 
         const int FactorCount = 2;
-        var factors = await directory.ReadValuesAsync(TiffStreamTag.YCbCrSubsampling, TiffFieldType.Short, scratch[..(FactorCount * sizeof(ushort))], cancellationToken)
+        var factors = await directory.ReadValuesAsync(TiffStreamTag.LumaChromaSubsampling, TiffFieldType.Short, scratch[..(FactorCount * sizeof(ushort))], cancellationToken)
             .ConfigureAwait(false);
         return factors.IsEmpty
-            ? new(TiffYCbCrFormat.DefaultSampling, TiffYCbCrFormat.DefaultSampling)
+            ? new(TiffLumaChromaFormat.DefaultSampling, TiffLumaChromaFormat.DefaultSampling)
             : TiffJpegLayout.ValidateSampling(directory.Header.ReadUInt16(factors.Span), directory.Header.ReadUInt16(factors.Span[sizeof(ushort)..]));
     }
 }

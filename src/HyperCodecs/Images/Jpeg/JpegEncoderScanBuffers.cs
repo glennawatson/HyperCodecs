@@ -8,7 +8,7 @@ namespace HyperCodecs.Images.Jpeg;
 /// <param name="samples">The centered samples of each full-resolution block.</param>
 /// <param name="chroma">The two reduced chroma blocks.</param>
 /// <param name="coefficients">The quantised coefficients of one block.</param>
-/// <param name="predictors">The DC history for each component.</param>
+/// <param name="predictors">The average history for each component.</param>
 /// <param name="factors">The reciprocal quantisation steps in coefficient order.</param>
 internal readonly ref struct JpegEncoderScanBuffers(
     Span<float> samples,
@@ -26,7 +26,7 @@ internal readonly ref struct JpegEncoderScanBuffers(
     /// <summary>Gets the quantised coefficients of one block.</summary>
     internal Span<int> Coefficients { get; } = coefficients;
 
-    /// <summary>Gets the preceding DC coefficient for each component.</summary>
+    /// <summary>Gets the preceding average coefficient for each component.</summary>
     internal Span<int> Predictors { get; } = predictors;
 
     /// <summary>Gets the reciprocal quantisation steps in coefficient order.</summary>

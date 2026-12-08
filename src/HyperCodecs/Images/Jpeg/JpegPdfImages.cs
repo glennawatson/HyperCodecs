@@ -22,22 +22,22 @@ public static class JpegPdfImages
     private const int FourComponents = ThreeComponents + 1;
 
     /// <summary>The Adobe APP14 code for YCbCrK conversion.</summary>
-    private const int AdobeYcck = 2;
+    private const int AdobeLumaChromaBlack = 2;
 
     /// <summary>Reads the output dimensions and component count without decoding the image.</summary>
     /// <param name="source">The stream bytes after any enclosing PDF filters have been decoded.</param>
     /// <param name="cancellationToken">Cancels frame parsing.</param>
     /// <returns>The byte plane layout.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static JpegPdfInfo GetInfo(ReadOnlySpan<byte> source, CancellationToken cancellationToken) =>
-        GetInfo(source, JpegPdfReadMode.Strict, cancellationToken);
+    public static JpegPdfInformation GetInformation(ReadOnlySpan<byte> source, CancellationToken cancellationToken) =>
+        GetInformation(source, JpegPdfReadMode.Strict, cancellationToken);
 
     /// <summary>Reads the byte plane layout for the selected PDF JPEG read mode.</summary>
     /// <param name="source">The stream bytes after any enclosing PDF filters have been decoded.</param>
     /// <param name="mode">Whether to accept legacy frame layouts.</param>
     /// <param name="cancellationToken">Cancels frame parsing.</param>
     /// <returns>The byte plane layout.</returns>
-    public static JpegPdfInfo GetInfo(ReadOnlySpan<byte> source, JpegPdfReadMode mode, CancellationToken cancellationToken)
+    public static JpegPdfInformation GetInformation(ReadOnlySpan<byte> source, JpegPdfReadMode mode, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)mode, (uint)JpegPdfReadMode.Compatible);
         var header = ReadHeader(source, mode, cancellationToken);
@@ -53,10 +53,10 @@ public static class JpegPdfImages
     /// <exception cref="ArgumentException">The output planes overlap the encoded source.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The output is too short or the transform value is undefined.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static JpegPdfInfo Decode(ReadOnlySpan<byte> source, Span<byte> destination, JpegPdfColorTransform colorTransform, CancellationToken cancellationToken) =>
+    public static JpegPdfInformation Decode(ReadOnlySpan<byte> source, Span<byte> destination, JpegPdfColorTransform colorTransform, CancellationToken cancellationToken) =>
         Decode(source, destination, colorTransform, JpegPdfReadMode.Strict, cancellationToken);
 
-    /// <summary>Writes contiguous eight-bit component planes, optionally accepting legacy or incomplete DCT frames.</summary>
+    /// <summary>Writes contiguous eight-bit component planes, optionally accepting legacy or incomplete discrete cosine transform frames.</summary>
     /// <param name="source">The stream bytes after any enclosing PDF filters have been decoded.</param>
     /// <param name="destination">The caller's separate byte planes. Excess bytes are unchanged.</param>
     /// <param name="colorTransform">The transform to apply before interpreting the PDF colour space.</param>
@@ -65,14 +65,14 @@ public static class JpegPdfImages
     /// <returns>The decoded byte plane layout.</returns>
     /// <exception cref="ArgumentException">The output planes overlap the encoded source.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The output is too short or a mode or transform is undefined.</exception>
-    public static JpegPdfInfo Decode(ReadOnlySpan<byte> source, Span<byte> destination, JpegPdfColorTransform colorTransform, JpegPdfReadMode mode, CancellationToken cancellationToken)
+    public static JpegPdfInformation Decode(ReadOnlySpan<byte> source, Span<byte> destination, JpegPdfColorTransform colorTransform, JpegPdfReadMode mode, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)mode, (uint)JpegPdfReadMode.Compatible);
         ArgumentOutOfRangeException.ThrowIfLessThan((int)colorTransform, (int)JpegPdfColorTransform.Automatic, nameof(colorTransform));
         ArgumentOutOfRangeException.ThrowIfGreaterThan((int)colorTransform, (int)JpegPdfColorTransform.Convert, nameof(colorTransform));
         var header = ReadHeader(source, mode, cancellationToken);
-        var info = new JpegPdfInfo(header.Size, header.Components);
-        var length = info.ByteCount;
+        var information = new JpegPdfInformation(header.Size, header.Components);
+        var length = information.ByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
         var planes = destination[..length];
         if (source.Overlaps(planes))
@@ -81,14 +81,29 @@ public static class JpegPdfImages
         }
 
         var convert = UsesTransform(header, colorTransform, mode);
-        JpegDct.Decode(source, planes, header, [], mode == JpegPdfReadMode.Compatible, cancellationToken);
+        JpegDiscreteCosineTransform.Decode(source, planes, header, [], mode == JpegPdfReadMode.Compatible, cancellationToken);
         if (convert)
         {
             JpegPixels.TransformPdfPlanes(planes, header.Size, header.Components == FourComponents, cancellationToken);
         }
 
-        return info;
+        return information;
     }
+
+    /// <summary>Applies marker, dictionary and default transform precedence (ISO 32000-2, 7.4.8, Table 13).</summary>
+    /// <param name="header">The component count and Adobe marker value.</param>
+    /// <param name="requested">The transform from the PDF dictionary.</param>
+    /// <param name="mode">Whether unmarked RGB component identifiers may override the PDF default.</param>
+    /// <returns>Whether the components require colour conversion.</returns>
+    /// <exception cref="NotSupportedException">The marker uses an unknown transform for this component count.</exception>
+    internal static bool UsesTransform(in JpegHeader header, JpegPdfColorTransform requested, JpegPdfReadMode mode) => header switch
+    {
+        { Components: <= TwoComponents } or { AdobeTransform: 0 } => false,
+        { AdobeTransform: -1, Color: JpegColor.RedGreenBlue, HasJfif: false } when mode == JpegPdfReadMode.Compatible && requested == JpegPdfColorTransform.Automatic => false,
+        { AdobeTransform: -1 } => requested == JpegPdfColorTransform.Convert || (requested == JpegPdfColorTransform.Automatic && header.Components == ThreeComponents),
+        { Components: ThreeComponents, AdobeTransform: 1 } or { Components: FourComponents, AdobeTransform: AdobeLumaChromaBlack } => true,
+        _ => throw new NotSupportedException("The Adobe transform does not match the JPEG components."),
+    };
 
     /// <summary>Validates the frame procedure and applies the selected PDF sample layout rules.</summary>
     /// <param name="source">The encoded JPEG.</param>
@@ -108,19 +123,4 @@ public static class JpegPdfImages
             ? header
             : throw new NotSupportedException("PDF DCTDecode requires an eight-bit DCT frame with one, three or four components.");
     }
-
-    /// <summary>Applies marker, dictionary and default transform precedence (ISO 32000-2, 7.4.8, Table 13).</summary>
-    /// <param name="header">The component count and Adobe marker value.</param>
-    /// <param name="requested">The transform from the PDF dictionary.</param>
-    /// <param name="mode">Whether unmarked RGB component identifiers may override the PDF default.</param>
-    /// <returns>Whether the components require colour conversion.</returns>
-    /// <exception cref="NotSupportedException">The marker uses an unknown transform for this component count.</exception>
-    private static bool UsesTransform(in JpegHeader header, JpegPdfColorTransform requested, JpegPdfReadMode mode) => header switch
-    {
-        { Components: <= TwoComponents } or { AdobeTransform: 0 } => false,
-        { AdobeTransform: -1, Color: JpegColor.Rgb, HasJfif: false } when mode == JpegPdfReadMode.Compatible && requested == JpegPdfColorTransform.Automatic => false,
-        { AdobeTransform: -1 } => requested == JpegPdfColorTransform.Convert || (requested == JpegPdfColorTransform.Automatic && header.Components == ThreeComponents),
-        { Components: ThreeComponents, AdobeTransform: 1 } or { Components: FourComponents, AdobeTransform: AdobeYcck } => true,
-        _ => throw new NotSupportedException("The Adobe transform does not match the JPEG components."),
-    };
 }

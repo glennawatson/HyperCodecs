@@ -13,10 +13,10 @@ namespace HyperCodecs.Images.Jpeg2000;
 internal static class Jpeg2000LayeredTile
 {
     /// <summary>The maximum number of resolutions within the supported decomposition count.</summary>
-    private const int MaxResolutions = Jpeg2000Header.MaxLevels + 1;
+    private const int MaximumResolutions = Jpeg2000Header.MaximumLevels + 1;
 
     /// <summary>The number of component-resolution grids kept on the stack.</summary>
-    private const int StackResolutionGrids = MaxResolutions * Jpeg2000Header.MaxComponents;
+    private const int StackResolutionGrids = MaximumResolutions * Jpeg2000Header.MaximumComponents;
 
     /// <summary>The number of band layouts kept on the stack.</summary>
     private const int StackBands = StackResolutionGrids * Jpeg2000Subbands.DetailBands;
@@ -188,22 +188,22 @@ internal static class Jpeg2000LayeredTile
         var bands = geometry.Bands;
         var sampled = geometry.Sampled;
         var target = geometry.Target;
-        var maxSlots = packets.RemainingBytes() / plan.Coding.Layers;
-        var availableSlots = packets.CanRecover ? int.MaxValue : maxSlots;
+        var maximumSlots = packets.RemainingBytes() / plan.Coding.Layers;
+        var availableSlots = packets.CanRecover ? int.MaxValue : maximumSlots;
         var slots = sampled.IsEmpty
             ? PrepareLayout(quantization, plan, resolutions, bands, availableSlots)
             : PrepareSampledLayout(quantization, plan, resolutions, bands, sampled, availableSlots);
 
-        if (!sampled.IsEmpty && PrepareSampledPackets(ref packets, plan.Coding, slots, maxSlots, target.Planes))
+        if (!sampled.IsEmpty && PrepareSampledPackets(ref packets, plan.Coding, slots, maximumSlots, target.Planes))
         {
             return false;
         }
 
         // With only one precinct address, all five progressions put its layers together.
-        var groupsLayers = !packets.HasProgressionChanges && (slots == 1 || plan.Coding.Progression > Jpeg2000Progression.Rlcp);
+        var groupsLayers = !packets.HasProgressionChanges && (slots == 1 || plan.Coding.Progression > Jpeg2000Progression.ResolutionLayerComponentPosition);
         var retain = !target.Bands.IsEmpty;
         var order = new Jpeg2000PositionSequence(plan.Bounds, plan.Components, plan.Coding.Progression);
-        var layout = new TileLayout(order, plan, resolutions, bands, sampled) { Retain = retain, ComponentMask = target.ComponentMask, Sparse = slots > maxSlots ? new() : null };
+        var layout = new TileLayout(order, plan, resolutions, bands, sampled) { Retain = retain, ComponentMask = target.ComponentMask, Sparse = slots > maximumSlots ? new() : null };
         if (CanReadDirect(ref packets, layout, quantization.NeedsWideTrees, target.Planes.IsWide))
         {
             var sequence = new Jpeg2000PacketSequence(layout.Markers);
@@ -224,12 +224,12 @@ internal static class Jpeg2000LayeredTile
     /// <param name="packets">The tile-part packet stream.</param>
     /// <param name="coding">The layer count and packet marker options.</param>
     /// <param name="slots">The expected precinct addresses.</param>
-    /// <param name="maxSlots">The maximum addresses that the packet bytes can hold.</param>
+    /// <param name="maximumSlots">The maximum addresses that the packet bytes can hold.</param>
     /// <param name="planes">The coefficient storage, when writing complete planes.</param>
     /// <returns>Whether a complete empty run was consumed.</returns>
-    private static bool PrepareSampledPackets(scoped ref Jpeg2000PacketStream packets, in Jpeg2000HeaderCoding coding, int slots, int maxSlots, scoped Jpeg2000TileCoefficientBuffer planes)
+    private static bool PrepareSampledPackets(scoped ref Jpeg2000PacketStream packets, in Jpeg2000HeaderCoding coding, int slots, int maximumSlots, scoped Jpeg2000TileCoefficientBuffer planes)
     {
-        if (slots <= maxSlots && SkipEmptyTile(ref packets, coding.Markers, slots * coding.Layers))
+        if (slots <= maximumSlots && SkipEmptyTile(ref packets, coding.Markers, slots * coding.Layers))
         {
             return true;
         }
@@ -264,7 +264,7 @@ internal static class Jpeg2000LayeredTile
     /// <returns>Whether the inline single-layer reader can handle the tile.</returns>
     private static bool CanReadDirect(scoped ref Jpeg2000PacketStream packets, scoped TileLayout layout, bool wideTrees, bool wideSamples) =>
         !layout.Retain && !packets.UsesPackedHeaders && !packets.HasProgressionChanges && !wideTrees && !wideSamples
-        && layout.Layers == 1 && layout.Order.Progression <= Jpeg2000Progression.Rlcp && layout.UsesDefaultBlockCoding;
+        && layout.Layers == 1 && layout.Order.Progression <= Jpeg2000Progression.ResolutionLayerComponentPosition && layout.UsesDefaultBlockCoding;
 
     /// <summary>Decodes layers with only the required number of active precinct addresses.</summary>
     /// <param name="packets">The tile's packet stream.</param>
@@ -344,7 +344,7 @@ internal static class Jpeg2000LayeredTile
         scoped ref Jpeg2000LayerStorage storage,
         CancellationToken token)
     {
-        const int Groups = (Jpeg2000Header.MaximumDecodedLevels + 1) * Jpeg2000Header.MaxNativeComponents;
+        const int Groups = (Jpeg2000Header.MaximumDecodedLevels + 1) * Jpeg2000Header.MaximumNativeComponents;
         var components = layout.Order.Components;
         Span<ushort> working = stackalloc ushort[Groups];
         using var layerStorage = new Jpeg2000LayerBuffer<ushort>(working);
@@ -367,7 +367,7 @@ internal static class Jpeg2000LayeredTile
                 continue;
             }
 
-            if (volume.Order <= Jpeg2000Progression.Rlcp)
+            if (volume.Order <= Jpeg2000Progression.ResolutionLayerComponentPosition)
             {
                 ReadLinearWindow(ref packets, layout, window, firstLayer, ref sequence, ref storage, token);
             }
@@ -424,7 +424,7 @@ internal static class Jpeg2000LayeredTile
         CancellationToken token)
     {
         var volume = window.Volume;
-        var resolutionFirst = volume.Order == Jpeg2000Progression.Rlcp;
+        var resolutionFirst = volume.Order == Jpeg2000Progression.ResolutionLayerComponentPosition;
         var first = resolutionFirst ? volume.FirstResolution : firstLayer;
         var end = resolutionFirst ? volume.EndResolution : volume.EndLayer;
         var minorFirst = resolutionFirst ? firstLayer : volume.FirstResolution;
@@ -596,7 +596,7 @@ internal static class Jpeg2000LayeredTile
     /// <param name="plan">The tile bounds and coding parameters.</param>
     /// <param name="resolutions">The per-resolution layouts to fill.</param>
     /// <param name="bands">The full subband rectangles to fill.</param>
-    /// <param name="maxSlots">The maximum possible number of packet addresses from the available bytes and layer count.</param>
+    /// <param name="maximumSlots">The maximum possible number of packet addresses from the available bytes and layer count.</param>
     /// <returns>The number of precinct addresses across all components and resolutions.</returns>
     /// <exception cref="InvalidDataException">There are too few packet bytes for the declared layout.</exception>
     private static int PrepareLayout(
@@ -604,7 +604,7 @@ internal static class Jpeg2000LayeredTile
         in Jpeg2000TilePlan plan,
         Span<Resolution> resolutions,
         Span<Jpeg2000TileBand> bands,
-        int maxSlots)
+        int maximumSlots)
     {
         var slots = 0;
         var groupLength = bands.Length / resolutions.Length;
@@ -617,7 +617,7 @@ internal static class Jpeg2000LayeredTile
                 continue;
             }
 
-            var resolution = PrepareResolution(current, plan.Coding, level, slots, plan.Components, maxSlots);
+            var resolution = PrepareResolution(current, plan.Coding, level, slots, plan.Components, maximumSlots);
             resolutions[level] = resolution;
             Jpeg2000Subbands.PrepareComponents(current, level, quantization, resolution.BlockSize, bands.Slice(level * groupLength, groupLength));
             slots += resolution.Cells * plan.Components;
@@ -632,7 +632,7 @@ internal static class Jpeg2000LayeredTile
     /// <param name="resolutions">The component grids in resolution-major order.</param>
     /// <param name="bands">The subband groups in the same order.</param>
     /// <param name="sampled">The full-resolution component geometry.</param>
-    /// <param name="maxSlots">The largest possible number of packet addresses.</param>
+    /// <param name="maximumSlots">The largest possible number of packet addresses.</param>
     /// <returns>The number of precinct addresses across all components and resolutions.</returns>
     private static int PrepareSampledLayout(
         scoped in Jpeg2000QuantizationSet quantization,
@@ -640,7 +640,7 @@ internal static class Jpeg2000LayeredTile
         Span<Resolution> resolutions,
         Span<Jpeg2000TileBand> bands,
         ReadOnlySpan<Jpeg2000SampledTileComponent> sampled,
-        int maxSlots)
+        int maximumSlots)
     {
         var slots = 0;
         for (var level = 0; level <= plan.Coding.Levels; level++)
@@ -656,7 +656,7 @@ internal static class Jpeg2000LayeredTile
                     continue;
                 }
 
-                var resolution = PrepareResolution(bounds, channel.Coding, level, slots, 1, maxSlots);
+                var resolution = PrepareResolution(bounds, channel.Coding, level, slots, 1, maximumSlots);
                 resolutions[index] = resolution;
                 _ = Jpeg2000Subbands.PrepareComponent(bounds, level, quantization, component, resolution.BlockSize, bands.Slice(index * DetailBands, DetailBands));
                 slots += resolution.Cells;
@@ -672,14 +672,14 @@ internal static class Jpeg2000LayeredTile
     /// <param name="level">The zero-based resolution index.</param>
     /// <param name="start">The first entry in the address map.</param>
     /// <param name="gridUsers">The number of components sharing the grid.</param>
-    /// <param name="maxSlots">The largest possible number of packet addresses.</param>
+    /// <param name="maximumSlots">The largest possible number of packet addresses.</param>
     /// <returns>The verified precinct and code-block geometry.</returns>
     /// <exception cref="InvalidDataException">There are too few packet bytes for the precincts.</exception>
-    private static Resolution PrepareResolution(Jpeg2000Bounds bounds, in Jpeg2000HeaderCoding coding, int level, int start, int gridUsers, int maxSlots)
+    private static Resolution PrepareResolution(Jpeg2000Bounds bounds, in Jpeg2000HeaderCoding coding, int level, int start, int gridUsers, int maximumSlots)
     {
         var grid = Jpeg2000PrecinctGrid.Create(bounds, coding.Precincts.Get(level));
         var cells = (long)grid.Count.Width * grid.Count.Height;
-        if (cells > (maxSlots - start) / gridUsers)
+        if (cells > (maximumSlots - start) / gridUsers)
         {
             throw new InvalidDataException("Not enough JPEG 2000 packet headers for the declared quality layers.");
         }
@@ -702,7 +702,7 @@ internal static class Jpeg2000LayeredTile
         scoped ref Jpeg2000LayerStorage storage,
         CancellationToken token)
     {
-        if (layout.Layers == 1 || layout.Order.Progression == Jpeg2000Progression.Rlcp)
+        if (layout.Layers == 1 || layout.Order.Progression == Jpeg2000Progression.ResolutionLayerComponentPosition)
         {
             ReadResolutionFirst(ref packets, layout, planes, ref sequence, ref storage, token);
             return;
@@ -999,7 +999,7 @@ internal static class Jpeg2000LayeredTile
         }
 
         var packet = packets.Open(ref sequence);
-        var empty = Jpeg2000Packet.EmptyHeaderLength(packet.Header, sequence.RequiresEph, packet.Abbreviated);
+        var empty = Jpeg2000Packet.EmptyHeaderLength(packet.Header, sequence.RequiresEndOfPacketHeader, packet.Abbreviated);
         if (empty != 0)
         {
             packets.AdvancePacket(packet, new(empty, 0));
@@ -1018,7 +1018,7 @@ internal static class Jpeg2000LayeredTile
 
         var entry = FindPrecinct(layout, address, resolution, grids, ref storage);
         var work = new Jpeg2000LayerPacketLayout(bands, grids, storage.Precincts[entry - 1], layer, resolution.Style, layout.KeepResolution(address.Resolution, address.Component));
-        var used = Jpeg2000LayerPacket.Read(packet, work, sequence.RequiresEph, ref storage, token);
+        var used = Jpeg2000LayerPacket.Read(packet, work, sequence.RequiresEndOfPacketHeader, ref storage, token);
         packets.AdvancePacket(packet, used);
     }
 
@@ -1152,7 +1152,7 @@ internal static class Jpeg2000LayeredTile
                 var bounds = Jpeg2000Subbands.Block(band, x, row, target.BlockSize.Width);
                 var segments = storage.OpenSegments(source, block);
                 var packet = new Jpeg2000Packet(0, 0, block.Passes, block.Planes);
-                var style = Jpeg2000HtCoding.ForBlock(target.Style, block.HtCleanup);
+                var style = Jpeg2000HighThroughputCoding.ForBlock(target.Style, block.HighThroughputCleanup);
                 if (plane.WideSamples.IsEmpty)
                 {
                     Jpeg2000Block.Decode(ref segments, packet, bounds, plane.Samples, plane.Width, style, token);
@@ -1198,10 +1198,10 @@ internal static class Jpeg2000LayeredTile
             {
                 var grid = Jpeg2000Subbands.Grid(bands[index], resolution.BlockSize);
                 var target = new BandTarget(grid, resolution.BlockSize, start, resolution.Style);
-                var id = bandIndex + index;
+                var identifier = bandIndex + index;
                 var top = GetBandTop(resolution.Grid.Bounds, bands[index].Kind);
-                metadata[id] = new(top, full[index].Width, full[index].Height, resolution.BlockSize.Height, full[index].Inset.Height);
-                IndexBand(bands[index], full[index], target, id, storage.Blocks, ref catalog);
+                metadata[identifier] = new(top, full[index].Width, full[index].Height, resolution.BlockSize.Height, full[index].Inset.Height);
+                IndexBand(bands[index], full[index], target, identifier, storage.Blocks, ref catalog);
                 start += grid.Width * grid.Height;
             }
         }
@@ -1213,14 +1213,14 @@ internal static class Jpeg2000LayeredTile
     /// <param name="band">The precinct-clipped subband.</param>
     /// <param name="full">The complete subband within the tile.</param>
     /// <param name="target">The clipped grid and coding settings used for these blocks.</param>
-    /// <param name="id">The component-major subband index.</param>
+    /// <param name="identifier">The component-major subband index.</param>
     /// <param name="blocks">The retained packet block states.</param>
     /// <param name="catalog">The catalog receiving nonempty blocks.</param>
     private static void IndexBand(
         in Jpeg2000TileBand band,
         in Jpeg2000TileBand full,
         in BandTarget target,
-        int id,
+        int identifier,
         scoped ReadOnlySpan<Jpeg2000LayerStorageBlock> blocks,
         scoped ref Jpeg2000RowBlockIndex catalog)
     {
@@ -1239,8 +1239,8 @@ internal static class Jpeg2000LayeredTile
                 }
 
                 var bounds = Jpeg2000Subbands.Block(band, x, row, target.BlockSize.Width);
-                var style = Jpeg2000HtCoding.ForBlock(target.Style, block.HtCleanup);
-                catalog.Add(id, group, bounds with { Left = bounds.Left - full.Left, Top = offset }, entry, style, block.Scratch);
+                var style = Jpeg2000HighThroughputCoding.ForBlock(target.Style, block.HighThroughputCleanup);
+                catalog.Add(identifier, group, bounds with { Left = bounds.Left - full.Left, Top = offset }, entry, style, block.Scratch);
             }
         }
     }
@@ -1345,7 +1345,7 @@ internal static class Jpeg2000LayeredTile
         /// <param name="component">The component in packet order.</param>
         /// <returns>Whether the packet belongs to a retained resolution.</returns>
         internal bool KeepResolution(int resolution, int component) =>
-            (ComponentMask == 0 || (component < Jpeg2000Header.MaxNativeComponents && (ComponentMask & (1U << component)) != 0))
+            (ComponentMask == 0 || (component < Jpeg2000Header.MaximumNativeComponents && (ComponentMask & (1U << component)) != 0))
             && resolution <= (_sampled.IsEmpty ? Levels - 1 : _sampled[component].Coding.Levels) - Reduction;
 
         /// <summary>Finds the shared or component-specific geometry of one resolution.</summary>

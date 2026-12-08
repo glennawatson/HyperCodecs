@@ -13,6 +13,12 @@ internal readonly record struct Jpeg2000HeaderMarkerOffsets(int Coding, int Quan
     /// <summary>Gets the POC length-field position, or zero when absent.</summary>
     internal int Progression { get; init; }
 
+    /// <summary>Gets the first NLT marker position, or zero when absent.</summary>
+    internal int Nonlinearity { get; init; }
+
+    /// <summary>Gets the first Annex J marker position, or zero when absent.</summary>
+    internal int Decorrelation { get; init; }
+
     /// <summary>Gets whether the header has no overrides.</summary>
     internal bool IsEmpty => (Coding | Quantization | ComponentOffset) == 0;
 }

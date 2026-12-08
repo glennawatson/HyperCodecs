@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Buffers.Binary;
 using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.SunRaster;
@@ -11,7 +10,7 @@ namespace HyperCodecs.Images.SunRaster;
 internal static class SunRasterPixels
 {
     /// <summary>The maximum number of entries in a Sun rasterfile colour map.</summary>
-    internal const int MaxColors = 1 << SunRasterHeader.ByteDepth;
+    internal const int MaximumColors = 1 << SunRasterHeader.ByteDepth;
 
     /// <summary>The number of bits before the blue output channel.</summary>
     private const int BlueShift = 16;
@@ -42,15 +41,15 @@ internal static class SunRasterPixels
             return count;
         }
 
-        var maxIndex = (1 << depth) - 1;
-        var scale = byte.MaxValue / maxIndex;
-        for (var index = 0; index <= maxIndex; index++)
+        var maximumIndex = (1 << depth) - 1;
+        var scale = byte.MaxValue / maximumIndex;
+        for (var index = 0; index <= maximumIndex; index++)
         {
-            var value = (byte)((depth == SunRasterHeader.MonoDepth ? maxIndex - index : index) * scale);
+            var value = (byte)((depth == SunRasterHeader.MonochromeDepth ? maximumIndex - index : index) * scale);
             palette[index] = Pack(value, value, value);
         }
 
-        return maxIndex + 1;
+        return maximumIndex + 1;
     }
 
     /// <summary>Converts one stored scanline, excluding its alignment padding.</summary>
@@ -68,7 +67,7 @@ internal static class SunRasterPixels
                 break;
             }
 
-            case SunRasterHeader.MonoDepth or SunRasterHeader.NibbleDepth:
+            case SunRasterHeader.MonochromeDepth or SunRasterHeader.NibbleDepth:
             {
                 ConvertPackedIndices(source, destination, header.Depth, palette);
                 break;
@@ -76,9 +75,28 @@ internal static class SunRasterPixels
 
             default:
             {
-                ConvertTrueColor(source, destination, header.Depth / SunRasterHeader.ByteDepth, header.Encoding == SunRasterHeader.Rgb);
+                ConvertTrueColor(source, destination, header.Depth / SunRasterHeader.ByteDepth, header.Encoding == SunRasterHeader.RedGreenBlue, Vector128.IsHardwareAccelerated);
                 break;
             }
+        }
+    }
+
+    /// <summary>Reads RGB or BGR triplets, ignoring the leading spare byte in a 32-bit pixel.</summary>
+    /// <param name="source">The stored row bytes.</param>
+    /// <param name="destination">The packed RGBA pixels to fill.</param>
+    /// <param name="pixelBytes">The stored bytes per pixel.</param>
+    /// <param name="redFirst">Whether the first colour byte is red.</param>
+    /// <param name="vectorize">Whether to convert the leading pixels with vectors.</param>
+    internal static void ConvertTrueColor(ReadOnlySpan<byte> source, Span<uint> destination, int pixelBytes, bool redFirst, bool vectorize)
+    {
+        var red = redFirst ? 0 : LastColor;
+        var blue = LastColor - red;
+        var converted = vectorize ? SunRasterColorVectors.Convert(source, destination, pixelBytes, redFirst) : 0;
+        var input = (converted * pixelBytes) + (pixelBytes - SunRasterHeader.ColorPlanes);
+        for (var index = converted; index < destination.Length; index++)
+        {
+            destination[index] = Pack(source[input + red], source[input + 1], source[input + blue]);
+            input += pixelBytes;
         }
     }
 
@@ -119,24 +137,6 @@ internal static class SunRasterPixels
         }
     }
 
-    /// <summary>Reads RGB or BGR triplets, ignoring the leading spare byte in a 32-bit pixel.</summary>
-    /// <param name="source">The stored row bytes.</param>
-    /// <param name="destination">The packed RGBA pixels to fill.</param>
-    /// <param name="pixelBytes">The stored bytes per pixel.</param>
-    /// <param name="redFirst">Whether the first colour byte is red.</param>
-    private static void ConvertTrueColor(ReadOnlySpan<byte> source, Span<uint> destination, int pixelBytes, bool redFirst)
-    {
-        var red = redFirst ? 0 : LastColor;
-        var blue = LastColor - red;
-        var converted = Vector128.IsHardwareAccelerated ? SunRasterColorVectors.Convert(source, destination, pixelBytes, redFirst) : 0;
-        var input = (converted * pixelBytes) + (pixelBytes - SunRasterHeader.ColorPlanes);
-        for (var index = converted; index < destination.Length; index++)
-        {
-            destination[index] = Pack(source[input + red], source[input + 1], source[input + blue]);
-            input += pixelBytes;
-        }
-    }
-
     /// <summary>Rejects a palette index outside the stored colour map.</summary>
     /// <param name="palette">The valid palette entries.</param>
     /// <param name="index">The stored index.</param>
@@ -154,6 +154,6 @@ internal static class SunRasterPixels
     private static uint Pack(byte red, byte green, byte blue)
     {
         var pixel = (uint)red | ((uint)green << SunRasterHeader.ByteDepth) | ((uint)blue << BlueShift) | ((uint)byte.MaxValue << AlphaShift);
-        return BitConverter.IsLittleEndian ? pixel : BinaryPrimitives.ReverseEndianness(pixel);
+        return NativeWords.Reorder(pixel);
     }
 }

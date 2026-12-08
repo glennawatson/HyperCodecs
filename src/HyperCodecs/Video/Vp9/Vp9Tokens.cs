@@ -23,7 +23,7 @@ internal static class Vp9Tokens
     private const int Contexts = 6;
 
     /// <summary>The number of neighbor contexts for the DC band.</summary>
-    private const int DcContexts = 3;
+    private const int AverageContexts = 3;
 
     /// <summary>The number of model probabilities in one Pareto row.</summary>
     private const int ParetoWidth = 8;
@@ -73,12 +73,12 @@ internal static class Vp9Tokens
     {
         Span<byte> cache = stackalloc byte[Count];
         var checkEnd = true;
-        var i = 0;
-        for (; i < Count; i++)
+        var index = 0;
+        for (; index < Count; index++)
         {
-            var position = Scan[i];
-            var context = i == 0 ? initialContext : CoefficientContext(position, cache);
-            var model = probabilities[ModelOffset(Bands[i], context)..];
+            var position = Scan[index];
+            var context = index == 0 ? initialContext : CoefficientContext(position, cache);
+            var model = probabilities[ModelOffset(Bands[index], context)..];
             if (checkEnd && !reader.Read(model[0]))
             {
                 break;
@@ -90,12 +90,44 @@ internal static class Vp9Tokens
             coefficients[position] = checkEnd ? ReadValue(ref reader, token) : 0;
         }
 
-        for (var end = i; end < Count; end++)
+        for (var end = index; end < Count; end++)
         {
             coefficients[Scan[end]] = 0;
         }
 
-        return i != 0;
+        return index != 0;
+    }
+
+    /// <summary>Decodes the signed dequantized value represented by a nonzero token.</summary>
+    /// <param name="reader">The bounded tile decoder.</param>
+    /// <param name="token">The nonzero token classification.</param>
+    /// <returns>The signed coefficient scaled for the inverse transform.</returns>
+    /// <exception cref="InvalidDataException">The dequantized coefficient exceeds the supported precision.</exception>
+    internal static int ReadValue(ref Vp9BoolReader reader, int token)
+    {
+        var value = token;
+        if (token >= FirstCategory)
+        {
+            var category = token - FirstCategory;
+            var extra = 0;
+            foreach (var probability in Extra[CategoryOffsets[category]..CategoryOffsets[category + 1]])
+            {
+                extra = (extra << 1) | (reader.Read(probability) ? 1 : 0);
+            }
+
+            value = CategoryBases[category] + extra;
+        }
+
+        value *= LosslessQuantizer;
+        var signed = reader.ReadBit() ? -value : value;
+
+        // One unsigned comparison covers both ends of the 16-bit range.
+        if ((uint)(signed - short.MinValue) > ushort.MaxValue)
+        {
+            throw new InvalidDataException("A VP9 coefficient exceeds the profile-0 reconstruction range.");
+        }
+
+        return signed;
     }
 
     /// <summary>Combines the already decoded neighboring energy classes.</summary>
@@ -114,7 +146,7 @@ internal static class Vp9Tokens
     /// <param name="context">The energy context.</param>
     /// <returns>The offset of the end, zero, and one probabilities.</returns>
     private static int ModelOffset(int band, int context) =>
-        ((band == 0 ? 0 : DcContexts + ((band - 1) * Contexts)) + context) * Nodes;
+        ((band == 0 ? 0 : AverageContexts + ((band - 1) * Contexts)) + context) * Nodes;
 
     /// <summary>Decodes a token after reaching a coded coefficient position.</summary>
     /// <param name="reader">The bounded tile decoder.</param>
@@ -146,35 +178,5 @@ internal static class Vp9Tokens
         while (node > 0);
 
         return -node;
-    }
-
-    /// <summary>Decodes the signed dequantized value represented by a nonzero token.</summary>
-    /// <param name="reader">The bounded tile decoder.</param>
-    /// <param name="token">The nonzero token classification.</param>
-    /// <returns>The signed coefficient scaled for the inverse transform.</returns>
-    /// <exception cref="InvalidDataException">The dequantized coefficient exceeds the supported precision.</exception>
-    private static int ReadValue(ref Vp9BoolReader reader, int token)
-    {
-        var value = token;
-        if (token >= FirstCategory)
-        {
-            var category = token - FirstCategory;
-            var extra = 0;
-            foreach (var probability in Extra[CategoryOffsets[category]..CategoryOffsets[category + 1]])
-            {
-                extra = (extra << 1) | (reader.Read(probability) ? 1 : 0);
-            }
-
-            value = CategoryBases[category] + extra;
-        }
-
-        value *= LosslessQuantizer;
-        var signed = reader.ReadBit() ? -value : value;
-        if (signed is < short.MinValue or > short.MaxValue)
-        {
-            throw new InvalidDataException("A VP9 coefficient exceeds the profile-0 reconstruction range.");
-        }
-
-        return signed;
     }
 }

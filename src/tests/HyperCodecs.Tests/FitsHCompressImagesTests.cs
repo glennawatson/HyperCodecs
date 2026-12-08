@@ -41,8 +41,8 @@ public sealed class FitsHCompressImagesTests
         var actual = new short[Width * Height];
         var expected = new short[actual.Length];
         expected[0] = Impulse;
-        var info = FitsImages.ReadRaw(file, actual, token);
-        await Assert.That(info.Size).IsEqualTo(new(Width, Height));
+        var information = FitsImages.ReadRaw(file, actual, token);
+        await Assert.That(information.Size).IsEqualTo(new(Width, Height));
         await Assert.That(actual.AsSpan().SequenceEqual(expected)).IsTrue();
 
         var calibrated = new double[expected.Length];

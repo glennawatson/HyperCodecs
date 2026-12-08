@@ -10,8 +10,8 @@ namespace HyperCodecs.Images.Pict;
 /// <summary>Streams one CopyBits raster operation into the QuickDraw destination.</summary>
 internal static class PictBitmaps
 {
-    /// <summary>The first bitmap opcode, for uncompressed bitmap rectangles.</summary>
-    internal const ushort BitsRect = 0x90;
+    /// <summary>The first bitmap operation code, for uncompressed bitmap rectangles.</summary>
+    internal const ushort BitsRectangle = 0x90;
 
     /// <summary>The number of bits carried by one encoded byte.</summary>
     private const int ByteBits = 8;
@@ -26,16 +26,16 @@ internal static class PictBitmaps
     private const int WordCountMinimumStride = 251;
 
     /// <summary>The channel count of RGB and the stride of unpacked 24-bit samples.</summary>
-    private const int RgbBytes = 3;
+    private const int RedGreenBlueBytes = 3;
 
     /// <summary>The pixel width of QuickDraw's RGB555 layout.</summary>
-    private const int RgbWordBits = 16;
+    private const int RedGreenBlueWordBits = 16;
 
     /// <summary>The width of each color channel in an RGB555 word.</summary>
-    private const int RgbWordComponentBits = 5;
+    private const int RedGreenBlueWordComponentBits = 5;
 
     /// <summary>The pixel width of QuickDraw's ARGB and padded RGB layouts.</summary>
-    private const int ArgbBits = 32;
+    private const int AlphaRedGreenBlueBits = 32;
 
     /// <summary>The PixMap type for pixels representing components rather than indices.</summary>
     private const int DirectPixelType = 16;
@@ -44,31 +44,31 @@ internal static class PictBitmaps
     private const int DitherCopy = 64;
 
     /// <summary>The row-word bit distinguishing a PixMap from a BitMap.</summary>
-    private const int PixMapFlag = 0x8000;
+    private const int PixelMapFlag = 0x8000;
 
     /// <summary>Selects the stride without either high flag bit.</summary>
     private const int RowBytesMask = 0x3FFF;
 
-    /// <summary>The QuickDraw opcode for uncompressed BitMaps or PixMaps with a region mask.</summary>
+    /// <summary>The QuickDraw operation code for uncompressed BitMaps or PixMaps with a region mask.</summary>
     private const ushort BitsRegion = 0x91;
 
-    /// <summary>The QuickDraw opcode for direct-color PixMap rectangles.</summary>
-    private const ushort DirectBitsRect = 0x9A;
+    /// <summary>The QuickDraw operation code for direct-color PixMap rectangles.</summary>
+    private const ushort DirectBitsRectangle = 0x9A;
 
-    /// <summary>The QuickDraw opcode for direct-color PixMaps with a region mask.</summary>
+    /// <summary>The QuickDraw operation code for direct-color PixMaps with a region mask.</summary>
     private const ushort DirectBitsRegion = 0x9B;
 
-    /// <summary>Clears the packed and masked flags of a monochrome or indexed bitmap opcode.</summary>
-    private const int IndexedOpcodeMask = 0xFFF6;
+    /// <summary>Clears the packed and masked flags of a monochrome or indexed bitmap operation code.</summary>
+    private const int IndexedOperationCodeMask = 0xFFF6;
 
-    /// <summary>Clears the masked flag of a direct bitmap opcode.</summary>
-    private const int DirectOpcodeMask = 0xFFFE;
+    /// <summary>Clears the masked flag of a direct bitmap operation code.</summary>
+    private const int DirectOperationCodeMask = 0xFFFE;
 
     /// <summary>The packType value for unpadded RGB triplets.</summary>
     private const int RemovePixelPadding = 2;
 
     /// <summary>The packType value for word runs.</summary>
-    private const int PackRgbWords = 3;
+    private const int PackRedGreenBlueWords = 3;
 
     /// <summary>The packType value for component plane runs.</summary>
     private const int PackComponents = 4;
@@ -79,24 +79,24 @@ internal static class PictBitmaps
     /// <summary>The indexed-pixel depth allowing sixteen values.</summary>
     private const int NibbleBits = 4;
 
-    /// <summary>Recognizes bitmap opcodes, including direct pixels in version 2.</summary>
-    /// <param name="opcode">The possible CopyBits opcode.</param>
+    /// <summary>Recognizes bitmap operation codes, including direct pixels in version 2.</summary>
+    /// <param name="operationCode">The possible CopyBits operation code.</param>
     /// <param name="versionTwo">Whether DirectBits is permitted.</param>
-    /// <returns>Whether the opcode starts a bitmap payload.</returns>
-    internal static bool Matches(ushort opcode, bool versionTwo) =>
-        (opcode & IndexedOpcodeMask) == BitsRect || (versionTwo && (opcode & DirectOpcodeMask) == DirectBitsRect);
+    /// <returns>Whether the operation code starts a bitmap payload.</returns>
+    internal static bool Matches(ushort operationCode, bool versionTwo) =>
+        (operationCode & IndexedOperationCodeMask) == BitsRectangle || (versionTwo && (operationCode & DirectOperationCodeMask) == DirectBitsRectangle);
 
-    /// <summary>Decodes one CopyBits opcode and applies its clipping mask.</summary>
-    /// <param name="opcode">The selected bitmap opcode.</param>
-    /// <param name="reader">The reader positioned at the start of the opcode payload.</param>
+    /// <summary>Decodes one CopyBits operation code and applies its clipping mask.</summary>
+    /// <param name="operationCode">The selected bitmap operation code.</param>
+    /// <param name="reader">The reader positioned at the start of the operation code payload.</param>
     /// <param name="canvas">The current ports, colors and output.</param>
-    /// <param name="versionTwo">Whether the opcode can be followed by a PixMap.</param>
-    internal static void Play(ushort opcode, ref PictReader reader, ref PictCanvas canvas, bool versionTwo)
+    /// <param name="versionTwo">Whether the operation code can be followed by a PixMap.</param>
+    internal static void Play(ushort operationCode, ref PictReader reader, ref PictCanvas canvas, bool versionTwo)
     {
-        var map = ReadMap(opcode, ref reader, versionTwo);
+        var map = ReadMap(operationCode, ref reader, versionTwo);
         Span<uint> palette = stackalloc uint[PaletteCapacity];
         ReadColors(ref reader, ref canvas, map, palette);
-        var area = ReadArea(opcode, ref reader, ref canvas, map.Bounds);
+        var area = ReadArea(operationCode, ref reader, ref canvas, map.Bounds);
         var scratch = map.IsPacked ? ArrayPool<byte>.Shared.Rent(map.DecodedBytes) : null;
         try
         {
@@ -112,24 +112,24 @@ internal static class PictBitmaps
     }
 
     /// <summary>Reads a bitmap header, validates its bounds and selects a row decoder.</summary>
-    /// <param name="opcode">The opcode identifying the stored bitmap variant.</param>
+    /// <param name="operationCode">The operation code identifying the stored bitmap variant.</param>
     /// <param name="reader">The input reader at the beginning of the bitmap header.</param>
     /// <param name="versionTwo">Whether the picture can declare a PixMap.</param>
     /// <returns>The geometry and storage layout of the source raster.</returns>
     /// <exception cref="InvalidDataException">A DirectBits record does not contain a PixMap.</exception>
-    private static Map ReadMap(ushort opcode, ref PictReader reader, bool versionTwo)
+    private static Map ReadMap(ushort operationCode, ref PictReader reader, bool versionTwo)
     {
-        var direct = opcode is DirectBitsRect or DirectBitsRegion;
+        var direct = operationCode is DirectBitsRectangle or DirectBitsRegion;
         if (direct)
         {
-            // DirectBits is the only bitmap opcode that stores the PixMap baseAddr placeholder.
+            // DirectBits is the only bitmap operation code that stores the PixMap baseAddr placeholder.
             reader.Skip(sizeof(uint));
         }
 
         var rowWord = reader.ReadWord();
         var stride = rowWord & RowBytesMask;
-        var bounds = reader.ReadRect();
-        var pixelMap = versionTwo && (rowWord & PixMapFlag) != 0;
+        var bounds = reader.ReadRectangle();
+        var pixelMap = versionTwo && (rowWord & PixelMapFlag) != 0;
         if (direct && !pixelMap)
         {
             throw new InvalidDataException("A PICT DirectBits record must contain a PixMap.");
@@ -137,7 +137,7 @@ internal static class PictBitmaps
 
         var format = pixelMap ? ReadFormat(ref reader) : new Format(0, 0, 1, 1, 1);
         ValidateMap(format, bounds, stride, direct);
-        var packing = GetPacking(format, stride, opcode, direct);
+        var packing = GetPacking(format, stride, operationCode, direct);
         return new(bounds, stride, packing, format.Bits, format.Components, pixelMap && !direct);
     }
 
@@ -148,9 +148,9 @@ internal static class PictBitmaps
     {
         reader.Skip(sizeof(ushort));
         var packing = reader.ReadWord();
-        reader.Skip(sizeof(uint) * RgbBytes);
+        reader.Skip(sizeof(uint) * RedGreenBlueBytes);
         var format = new Format(packing, reader.ReadWord(), reader.ReadWord(), reader.ReadWord(), reader.ReadWord());
-        reader.Skip(sizeof(uint) * RgbBytes);
+        reader.Skip(sizeof(uint) * RedGreenBlueBytes);
         return format;
     }
 
@@ -161,7 +161,7 @@ internal static class PictBitmaps
     /// <param name="direct">Whether pixels store channels instead of palette indices.</param>
     /// <exception cref="InvalidDataException">The row stride does not cover the pixel bounds.</exception>
     /// <exception cref="NotSupportedException">The indexed layout is not supported.</exception>
-    private static void ValidateMap(Format format, PictRect bounds, int stride, bool direct)
+    private static void ValidateMap(Format format, PictRectangle bounds, int stride, bool direct)
     {
         if (bounds.IsEmpty || stride <= 0 || stride * ByteBits < bounds.Width * format.Bits)
         {
@@ -203,8 +203,8 @@ internal static class PictBitmaps
     /// <returns>Whether the pixel layout and packing match.</returns>
     private static bool HasSupportedDirectLayout(Format format, int stride) => format.Bits switch
     {
-        RgbWordBits => IsRgbWordLayout(format, stride),
-        ArgbBits => IsArgbLayout(format, stride),
+        RedGreenBlueWordBits => IsRedGreenBlueWordLayout(format, stride),
+        AlphaRedGreenBlueBits => IsAlphaRedGreenBlueLayout(format, stride),
         _ => false,
     };
 
@@ -212,27 +212,27 @@ internal static class PictBitmaps
     /// <param name="format">The declared direct-color format.</param>
     /// <param name="stride">The row stride in bytes.</param>
     /// <returns>Whether rows are word-aligned and use a compatible packing scheme.</returns>
-    private static bool IsRgbWordLayout(Format format, int stride) =>
-        format.Components == RgbBytes && format.ComponentBits == RgbWordComponentBits
-        && format.Packing is 0 or 1 or PackRgbWords && stride % sizeof(ushort) == 0;
+    private static bool IsRedGreenBlueWordLayout(Format format, int stride) =>
+        format.Components == RedGreenBlueBytes && format.ComponentBits == RedGreenBlueWordComponentBits
+        && format.Packing is 0 or 1 or PackRedGreenBlueWords && stride % sizeof(ushort) == 0;
 
     /// <summary>Checks that a direct long stores RGB or ARGB byte samples.</summary>
     /// <param name="format">The declared direct-color format.</param>
     /// <param name="stride">The row stride in bytes.</param>
     /// <returns>Whether rows are long-aligned and use a compatible packing scheme.</returns>
-    private static bool IsArgbLayout(Format format, int stride) =>
-        format.Components is RgbBytes or ImageSize.PixelBytes && format.ComponentBits == ByteBits
+    private static bool IsAlphaRedGreenBlueLayout(Format format, int stride) =>
+        format.Components is RedGreenBlueBytes or ImageSize.PixelBytes && format.ComponentBits == ByteBits
         && format.Packing is 0 or 1 or RemovePixelPadding or PackComponents && stride % ImageSize.PixelBytes == 0;
 
     /// <summary>Selects raw rows or the appropriate PackBits sample layout.</summary>
     /// <param name="format">The declared pixel format.</param>
     /// <param name="stride">The row stride before compression.</param>
-    /// <param name="opcode">The bitmap opcode that selected the layout.</param>
+    /// <param name="operationCode">The bitmap operation code that selected the layout.</param>
     /// <param name="direct">Whether the pixel map has explicit direct-color packing.</param>
     /// <returns>The stored row layout.</returns>
-    private static PictPacking GetPacking(Format format, int stride, ushort opcode, bool direct)
+    private static PictPacking GetPacking(Format format, int stride, ushort operationCode, bool direct)
     {
-        if (stride < PackBitsMinimumStride || opcode is BitsRect or BitsRegion)
+        if (stride < PackBitsMinimumStride || operationCode is BitsRectangle or BitsRegion)
         {
             return PictPacking.Raw;
         }
@@ -246,10 +246,10 @@ internal static class PictBitmaps
     private static PictPacking GetDirectPacking(Format format) => format.Packing switch
     {
         1 => PictPacking.Raw,
-        RemovePixelPadding => PictPacking.Rgb,
-        PackRgbWords => PictPacking.Words,
+        RemovePixelPadding => PictPacking.RedGreenBlue,
+        PackRedGreenBlueWords => PictPacking.Words,
         PackComponents => PictPacking.Planes,
-        _ => format.Bits == RgbWordBits ? PictPacking.Words : PictPacking.Planes,
+        _ => format.Bits == RedGreenBlueWordBits ? PictPacking.Words : PictPacking.Planes,
     };
 
     /// <summary>Builds a palette with zero marking indices missing from the file.</summary>
@@ -280,28 +280,28 @@ internal static class PictBitmaps
         for (var i = 0; i < entries; i++)
         {
             var index = reader.ReadWord();
-            var address = (flags & PixMapFlag) != 0 ? i : index;
+            var address = (flags & PixelMapFlag) != 0 ? i : index;
             if (address >= paletteSize || colors[address] != 0)
             {
                 throw new InvalidDataException("Invalid PICT color table index.");
             }
 
-            colors[address] = reader.ReadRgb();
+            colors[address] = reader.ReadRedGreenBlue();
         }
     }
 
     /// <summary>Finds the source crop and the destination after both clips are applied.</summary>
-    /// <param name="opcode">The bitmap opcode that indicates whether there is an explicit mask.</param>
+    /// <param name="operationCode">The bitmap operation code that indicates whether there is an explicit mask.</param>
     /// <param name="reader">The reader at the source rectangle.</param>
     /// <param name="canvas">The canvas and graphics port clip.</param>
     /// <param name="bounds">The bounds of the decoded bitmap.</param>
     /// <returns>The validated source, target and visible rectangles.</returns>
     /// <exception cref="NotSupportedException">The transfer mode is neither srcCopy nor ditherCopy.</exception>
     /// <exception cref="InvalidDataException">The source rectangle is empty or extends beyond the pixel map.</exception>
-    private static Area ReadArea(ushort opcode, ref PictReader reader, ref PictCanvas canvas, PictRect bounds)
+    private static Area ReadArea(ushort operationCode, ref PictReader reader, ref PictCanvas canvas, PictRectangle bounds)
     {
-        var source = reader.ReadRect();
-        var target = reader.ReadRect();
+        var source = reader.ReadRectangle();
+        var target = reader.ReadRectangle();
         var transfer = reader.ReadWord();
         if (transfer is not (0 or DitherCopy))
         {
@@ -314,9 +314,9 @@ internal static class PictBitmaps
         }
 
         var visible = target.Intersect(canvas.Clip);
-        if ((opcode & 1) != 0)
+        if ((operationCode & 1) != 0)
         {
-            visible = visible.Intersect(reader.ReadRectRegion());
+            visible = visible.Intersect(reader.ReadRectangleRegion());
         }
 
         return new(source, target, visible);
@@ -434,7 +434,7 @@ internal static class PictBitmaps
         var first = area.Source.Left - map.Bounds.Left + area.Visible.Left - area.Target.Left;
         var width = area.Visible.Width;
         var alpha = map.Components == ImageSize.PixelBytes ? source.Slice(first, width) : ReadOnlySpan<byte>.Empty;
-        var red = first + ((map.Components - RgbBytes) * stride);
+        var red = first + ((map.Components - RedGreenBlueBytes) * stride);
         PictPixelPlanes.Copy(
             source.Slice(red, width),
             source.Slice(red + stride, width),
@@ -453,12 +453,12 @@ internal static class PictBitmaps
     {
         switch (map.Bits)
         {
-            case RgbWordBits:
+            case RedGreenBlueWordBits:
             {
-                return PictColor.FromRgb555(BinaryPrimitives.ReadUInt16BigEndian(row[(x * sizeof(ushort))..]));
+                return PictColor.FromRedGreenBlue555(BinaryPrimitives.ReadUInt16BigEndian(row[(x * sizeof(ushort))..]));
             }
 
-            case ArgbBits:
+            case AlphaRedGreenBlueBits:
             {
                 return ReadDirect32(map, row, x);
             }
@@ -494,9 +494,9 @@ internal static class PictBitmaps
         const int blueIndex = 2;
         switch (map.Packing)
         {
-            case PictPacking.Rgb:
+            case PictPacking.RedGreenBlue:
             {
-                var pixel = row[(x * RgbBytes)..];
+                var pixel = row[(x * RedGreenBlueBytes)..];
                 return PictColor.Pack(pixel[0], pixel[1], pixel[blueIndex]);
             }
 
@@ -504,7 +504,7 @@ internal static class PictBitmaps
             {
                 var stride = map.Stride / ImageSize.PixelBytes;
                 var alpha = map.Components == ImageSize.PixelBytes ? row[x] : byte.MaxValue;
-                var red = x + ((map.Components - RgbBytes) * stride);
+                var red = x + ((map.Components - RedGreenBlueBytes) * stride);
                 return PictColor.Pack(row[red], row[red + stride], row[red + (stride * blueIndex)], alpha);
             }
 
@@ -512,7 +512,7 @@ internal static class PictBitmaps
             {
                 var pixel = row[(x * ImageSize.PixelBytes)..];
                 var alpha = map.Components == ImageSize.PixelBytes ? pixel[0] : byte.MaxValue;
-                return PictColor.Pack(pixel[1], pixel[blueIndex], pixel[RgbBytes], alpha);
+                return PictColor.Pack(pixel[1], pixel[blueIndex], pixel[RedGreenBlueBytes], alpha);
             }
         }
     }
@@ -529,7 +529,7 @@ internal static class PictBitmaps
     /// <param name="Source">The crop in the source raster.</param>
     /// <param name="Target">The full destination rectangle before clipping.</param>
     /// <param name="Visible">The destination rectangle after both clips are applied.</param>
-    private readonly record struct Area(PictRect Source, PictRect Target, PictRect Visible);
+    private readonly record struct Area(PictRectangle Source, PictRectangle Target, PictRectangle Visible);
 
     /// <summary>A validated source raster layout.</summary>
     /// <param name="Bounds">The pixel map bounds in source coordinates.</param>
@@ -538,7 +538,7 @@ internal static class PictBitmaps
     /// <param name="Bits">The source pixel width in bits.</param>
     /// <param name="Components">The number of samples per pixel.</param>
     /// <param name="HasPalette">Whether an indexed ColorTable follows the pixel map.</param>
-    private readonly record struct Map(PictRect Bounds, int Stride, PictPacking Packing, int Bits, int Components, bool HasPalette)
+    private readonly record struct Map(PictRectangle Bounds, int Stride, PictPacking Packing, int Bits, int Components, bool HasPalette)
     {
         /// <summary>Gets a value indicating whether rows use length-prefixed PackBits.</summary>
         internal bool IsPacked => Packing >= PictPacking.Bytes;
@@ -546,7 +546,7 @@ internal static class PictBitmaps
         /// <summary>Gets the row size in bytes after any PackBits expansion.</summary>
         internal int DecodedBytes => Packing switch
         {
-            PictPacking.Rgb => RgbBytes * (Stride / ImageSize.PixelBytes),
+            PictPacking.RedGreenBlue => RedGreenBlueBytes * (Stride / ImageSize.PixelBytes),
             PictPacking.Planes => Components * (Stride / ImageSize.PixelBytes),
             _ => Stride,
         };

@@ -30,7 +30,7 @@ internal sealed unsafe class VaDecoderSession : IDisposable
     private const int ImageSize = 120;
 
     /// <summary>The offset in a <c>VAImage</c> of its identity.</summary>
-    private const int ImageIdAt = 0;
+    private const int ImageIdentifierAt = 0;
 
     /// <summary>The offset in a <c>VAImage</c> of its buffer.</summary>
     private const int ImageBufferAt = 52;
@@ -57,7 +57,7 @@ internal sealed unsafe class VaDecoderSession : IDisposable
     private readonly List<uint> _buffers = [];
 
     /// <summary>The configuration.</summary>
-    private uint _config;
+    private uint _configuration;
 
     /// <summary>The context.</summary>
     private uint _context;
@@ -74,24 +74,21 @@ internal sealed unsafe class VaDecoderSession : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (!_display.IsInvalid)
-        {
-            DestroyAll();
-        }
-
+        DestroyAll();
         _display.Dispose();
     }
 
-    /// <summary>Opens a display and makes a context that decodes pictures of a profile.</summary>
+    /// <summary>Opens a display on a folder of render nodes and makes a context that decodes pictures of a profile.</summary>
+    /// <param name="folder">The folder of the render node files.</param>
     /// <param name="profile">The VA-API profile.</param>
     /// <param name="width">The coded width in pixels.</param>
     /// <param name="height">The coded height in pixels.</param>
     /// <param name="surfaceCount">The number of surfaces.</param>
     /// <param name="failure">Receives why no session was made, when none was.</param>
     /// <returns>The session, or <see langword="null"/> when this system cannot decode the profile.</returns>
-    internal static VaDecoderSession? TryOpen(int profile, int width, int height, int surfaceCount, out DecoderFailure failure)
+    internal static VaDecoderSession? TryOpen(string folder, int profile, int width, int height, int surfaceCount, out DecoderFailure failure)
     {
-        var display = VaDisplay.TryOpen(out failure);
+        var display = VaDisplay.TryOpen(folder, out failure);
         if (display is null)
         {
             return null;
@@ -176,7 +173,7 @@ internal sealed unsafe class VaDecoderSession : IDisposable
     /// <exception cref="InvalidDataException">The picture could not be read back.</exception>
     internal void Read(uint surface, VideoFrame frame, int left, int top)
     {
-        Require(NativeMethods.SyncSurface(_display.Display, surface), "wait for a picture");
+        Require(NativeMethods.SynchronisationSurface(_display.Display, surface), "wait for a picture");
         var image = stackalloc byte[ImageSize];
         Require(NativeMethods.DeriveImage(_display.Display, surface, image), "read a picture");
         try
@@ -195,7 +192,7 @@ internal sealed unsafe class VaDecoderSession : IDisposable
         }
         finally
         {
-            _ = NativeMethods.DestroyImage(_display.Display, *(uint*)(image + ImageIdAt));
+            _ = NativeMethods.DestroyImage(_display.Display, *(uint*)(image + ImageIdentifierAt));
         }
     }
 
@@ -249,9 +246,9 @@ internal sealed unsafe class VaDecoderSession : IDisposable
             _ = NativeMethods.DestroySurfaces(_display.Display, pointer, _surfaces.Length);
         }
 
-        if (_config != 0)
+        if (_configuration != 0)
         {
-            _ = NativeMethods.DestroyConfig(_display.Display, _config);
+            _ = NativeMethods.DestroyConfiguration(_display.Display, _configuration);
         }
     }
 
@@ -263,16 +260,16 @@ internal sealed unsafe class VaDecoderSession : IDisposable
     /// <returns><see langword="true"/> when the context is ready.</returns>
     private bool Start(int profile, int width, int height, out DecoderFailure failure)
     {
-        var attribute = new ConfigAttribute(RenderTargetFormat, Yuv420);
-        uint config;
-        var status = NativeMethods.CreateConfig(_display.Display, profile, DecodeEntrypoint, &attribute, 1, &config);
+        var attribute = new ConfigurationAttribute(RenderTargetFormat, Yuv420);
+        uint configuration;
+        var status = NativeMethods.CreateConfiguration(_display.Display, profile, DecodeEntrypoint, &attribute, 1, &configuration);
         if (status != 0)
         {
             failure = new("The graphics driver cannot decode this coding", status);
             return false;
         }
 
-        _config = config;
+        _configuration = configuration;
         fixed (uint* surfaces = _surfaces)
         {
             status = NativeMethods.CreateSurfaces(_display.Display, Yuv420, (uint)width, (uint)height, surfaces, (uint)_surfaces.Length, null, 0);
@@ -283,7 +280,7 @@ internal sealed unsafe class VaDecoderSession : IDisposable
             }
 
             uint context;
-            status = NativeMethods.CreateContext(_display.Display, _config, width, height, 0, surfaces, _surfaces.Length, &context);
+            status = NativeMethods.CreateContext(_display.Display, _configuration, width, height, 0, surfaces, _surfaces.Length, &context);
             if (status != 0)
             {
                 failure = new("The graphics driver could not make a decoding context", status);

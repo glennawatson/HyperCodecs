@@ -11,7 +11,7 @@ internal static class H265TransformUnit
     private const int SmallestLog2 = 2;
 
     /// <summary>The longest prefix of cu_qp_delta_abs before the Exp-Golomb suffix.</summary>
-    private const int QpDeltaPrefixMax = 5;
+    private const int QuantiserDeltaPrefixMaximum = 5;
 
     /// <summary>The index of the last block of a group of four, which carries the shared chroma.</summary>
     private const int LastBlock = 3;
@@ -29,10 +29,10 @@ internal static class H265TransformUnit
     {
         if (flags.Luma || flags.Chroma.Any)
         {
-            ReadDeltaQp(ref engine, context);
+            ReadDeltaQuantiser(ref engine, context);
             if (flags.Chroma.Any && !unit.Bypass)
             {
-                ReadChromaQpOffset(ref engine, context);
+                ReadChromaQuantiserOffset(ref engine, context);
             }
         }
 
@@ -58,14 +58,14 @@ internal static class H265TransformUnit
     /// <param name="unit">The coding unit.</param>
     /// <param name="node">The transform tree node.</param>
     /// <param name="chroma">The chroma coded block flags.</param>
-    private static void DecodeChroma(ref CabacEngine engine, H265SliceContext context, in H265CodingUnit unit, H265TreeNode node, H265ChromaCbf chroma)
+    private static void DecodeChroma(ref CabacEngine engine, H265SliceContext context, in H265CodingUnit unit, H265TreeNode node, H265ChromaCodedBlockFlag chroma)
     {
-        var sequenceParameterSet = context.Sps;
+        var sequenceParameterSet = context.SequenceParameterSet;
         var chromaType = sequenceParameterSet.ChromaArrayType;
 
         // A 4x4 luma block has no chroma of its own: the last of the four codes the chroma of the whole 8x8 area.
         var own = chromaType == ChromaSampling.Yuv444 || node.Log2Size > SmallestLog2;
-        if (!own && node.BlkIdx != LastBlock)
+        if (!own && node.BlockIndex != LastBlock)
         {
             return;
         }
@@ -75,7 +75,7 @@ internal static class H265TransformUnit
         var log2 = ChromaLog2(chromaType, node, own);
         var mode = ChromaModeFor(context, unit, x, y);
         var blocks = chromaType == ChromaSampling.Yuv422 ? Yuv422Blocks : 1;
-        for (var component = H265Component.Cb; component <= H265Component.Cr; component++)
+        for (var component = H265Component.ChromaBlue; component <= H265Component.ChromaRed; component++)
         {
             for (var index = 0; index < blocks; index++)
             {
@@ -83,7 +83,7 @@ internal static class H265TransformUnit
                     ref engine,
                     context,
                     unit,
-                    new(component, x / sequenceParameterSet.SubWidthC, (y / sequenceParameterSet.SubHeightC) + (index << log2), log2, mode),
+                    new(component, x / sequenceParameterSet.SubWidthChroma, (y / sequenceParameterSet.SubHeightChroma) + (index << log2), log2, mode),
                     chroma.Of(component, index));
             }
         }
@@ -117,7 +117,7 @@ internal static class H265TransformUnit
             return 0;
         }
 
-        if (context.Sps.ChromaArrayType != ChromaSampling.Yuv444 || !unit.IntraSplit)
+        if (context.SequenceParameterSet.ChromaArrayType != ChromaSampling.Yuv444 || !unit.IntraSplit)
         {
             return context.ChromaModes[0];
         }
@@ -132,7 +132,7 @@ internal static class H265TransformUnit
     /// <param name="unit">The coding unit.</param>
     /// <param name="block">The block.</param>
     /// <param name="coded">Whether the block has coefficients.</param>
-    private static void ReconstructBlock(ref CabacEngine engine, H265SliceContext context, in H265CodingUnit unit, H265TuBlock block, bool coded)
+    private static void ReconstructBlock(ref CabacEngine engine, H265SliceContext context, in H265CodingUnit unit, H265TransformUnitBlock block, bool coded)
     {
         if (unit.Intra)
         {
@@ -152,23 +152,23 @@ internal static class H265TransformUnit
     /// <summary>Reads the quantiser change of a quantisation group (7.3.8.14).</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="context">The slice context.</param>
-    private static void ReadDeltaQp(ref CabacEngine engine, H265SliceContext context)
+    private static void ReadDeltaQuantiser(ref CabacEngine engine, H265SliceContext context)
     {
-        if (!context.Pps.Quant.CuQpDeltaEnabled || context.IsCuQpDeltaCoded)
+        if (!context.PictureParameterSet.Quantization.CodingUnitQuantiserDeltaEnabled || context.IsCodingUnitQuantiserDeltaCoded)
         {
             return;
         }
 
-        context.IsCuQpDeltaCoded = true;
+        context.IsCodingUnitQuantiserDeltaCoded = true;
         var value = 0;
-        while (value < QpDeltaPrefixMax && engine.DecodeDecision(H265CabacContexts.CuQpDeltaAbs + (value == 0 ? 0 : 1)) == 1)
+        while (value < QuantiserDeltaPrefixMaximum && engine.DecodeDecision(H265CabacContexts.CodingUnitQuantiserDeltaAbsolute + (value == 0 ? 0 : 1)) == 1)
         {
             value++;
         }
 
-        if (value == QpDeltaPrefixMax)
+        if (value == QuantiserDeltaPrefixMaximum)
         {
-            value += H265Bins.ReadExpGolombBypass(ref engine, 0);
+            value += H265Bins.ReadExponentGolombBypass(ref engine, 0);
         }
 
         if (value != 0 && engine.DecodeBypass() == 1)
@@ -176,33 +176,33 @@ internal static class H265TransformUnit
             value = -value;
         }
 
-        context.CuQpDeltaVal = value;
-        context.QpY = H265QuantGroup.Combine(context);
+        context.CodingUnitQuantiserDeltaValue = value;
+        context.QuantiserLuma = H265QuantizationGroup.Combine(context);
     }
 
     /// <summary>Reads the chroma quantiser offset of a group (7.3.8.15).</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="context">The slice context.</param>
-    private static void ReadChromaQpOffset(ref CabacEngine engine, H265SliceContext context)
+    private static void ReadChromaQuantiserOffset(ref CabacEngine engine, H265SliceContext context)
     {
-        if (!context.Header.Quant.CuChromaQpOffsetEnabled || context.IsCuChromaQpOffsetCoded)
+        if (!context.Header.Quantization.CodingUnitChromaQuantiserOffsetEnabled || context.IsCodingUnitChromaQuantiserOffsetCoded)
         {
             return;
         }
 
-        var flag = engine.DecodeDecision(H265CabacContexts.CuChromaQpOffsetFlag) == 1;
-        var range = context.Pps.Range;
+        var flag = engine.DecodeDecision(H265CabacContexts.CodingUnitChromaQuantiserOffsetFlag) == 1;
+        var range = context.PictureParameterSet.Range;
         var index = 0;
-        if (flag && range.CbQpOffsetList.Length > 1)
+        if (flag && range.ChromaBlueQuantiserOffsetList.Length > 1)
         {
-            while (index < range.CbQpOffsetList.Length - 1 && engine.DecodeDecision(H265CabacContexts.CuChromaQpOffsetIdx) == 1)
+            while (index < range.ChromaBlueQuantiserOffsetList.Length - 1 && engine.DecodeDecision(H265CabacContexts.CodingUnitChromaQuantiserOffsetIndex) == 1)
             {
                 index++;
             }
         }
 
-        context.IsCuChromaQpOffsetCoded = true;
-        context.CuQpOffsetCb = flag ? range.CbQpOffsetList[index] : 0;
-        context.CuQpOffsetCr = flag ? range.CrQpOffsetList[index] : 0;
+        context.IsCodingUnitChromaQuantiserOffsetCoded = true;
+        context.CodingUnitQuantiserOffsetChromaBlue = flag ? range.ChromaBlueQuantiserOffsetList[index] : 0;
+        context.CodingUnitQuantiserOffsetChromaRed = flag ? range.ChromaRedQuantiserOffsetList[index] : 0;
     }
 }

@@ -12,10 +12,10 @@ namespace HyperCodecs.Images.Qoi;
 internal static class QoiEncoder
 {
     /// <summary>The largest output chunk, an RGBA literal with its tag.</summary>
-    private const int MaxChunkLength = ImageSize.PixelBytes + 1;
+    private const int MaximumChunkLength = ImageSize.PixelBytes + 1;
 
     /// <summary>The largest legal run; the last two run tags encode literals instead.</summary>
-    private const int MaxRun = QoiImage.RgbTag - QoiImage.RunStart;
+    private const int MaximumRun = QoiImage.RedGreenBlueTag - QoiImage.RunStart;
 
     /// <summary>The maximum number of chunks to write between cancellation checks.</summary>
     private const int BatchChunks = 1024;
@@ -28,7 +28,7 @@ internal static class QoiEncoder
     internal static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         WriteHeader(size, destination);
         var remaining = MemoryMarshal.Cast<byte, uint>(pixels);
         Span<uint> index = stackalloc uint[QoiImage.IndexLength];
@@ -37,7 +37,7 @@ internal static class QoiEncoder
         while (!remaining.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var capacity = Math.Min(BatchChunks, remaining.Length) * MaxChunkLength;
+            var capacity = Math.Min(BatchChunks, remaining.Length) * MaximumChunkLength;
             var output = destination.GetSpan(capacity);
             var written = WriteBatch(ref remaining, ref previous, index, output);
             destination.Advance(written);
@@ -73,7 +73,7 @@ internal static class QoiEncoder
         for (var chunk = 0; chunk < BatchChunks && !pixels.IsEmpty; chunk++)
         {
             var nativePixel = pixels[0];
-            var pixel = BitConverter.IsLittleEndian ? nativePixel : BinaryPrimitives.ReverseEndianness(nativePixel);
+            var pixel = NativeWords.Reorder(nativePixel);
             var slot = QoiPixel.Hash(pixel) & QoiImage.ShortPayload;
             var cached = index[slot];
             index[slot] = pixel;
@@ -100,7 +100,7 @@ internal static class QoiEncoder
     /// <returns>The number of pixels to encode in this run.</returns>
     private static int CountRun(ReadOnlySpan<uint> pixels, uint pixel)
     {
-        var length = Math.Min(pixels.Length, MaxRun);
+        var length = Math.Min(pixels.Length, MaximumRun);
 
         // IndexOfAnyExcept uses SIMD for longer spans and scalar code for the tail.
         var different = pixels[1..length].IndexOfAnyExcept(pixel);
@@ -124,11 +124,11 @@ internal static class QoiEncoder
 
         if (!QoiPixel.AlphaChanged(previous, pixel))
         {
-            return QoiPixel.WriteRgbChange(previous, pixel, output);
+            return QoiPixel.WriteRedGreenBlueChange(previous, pixel, output);
         }
 
-        output[0] = QoiImage.RgbaTag;
+        output[0] = QoiImage.RedGreenBlueAlphaTag;
         BinaryPrimitives.WriteUInt32LittleEndian(output[1..], pixel);
-        return MaxChunkLength;
+        return MaximumChunkLength;
     }
 }

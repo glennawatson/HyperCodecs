@@ -13,5 +13,5 @@ namespace HyperCodecs.Tests;
 internal readonly record struct Jpeg2000TileDefaultInputSample(byte[] Data, byte[] ModifiedReference, int First, int Continuation, int MarkersLength)
 {
     /// <summary>Gets the start of the first tile-part's parameter markers.</summary>
-    internal int MarkersStart => First + Jpeg2000TileDefaultInput.SotLength;
+    internal int MarkersStart => First + Jpeg2000TileDefaultInput.StartOfTilePartLength;
 }

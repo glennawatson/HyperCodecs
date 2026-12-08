@@ -17,7 +17,7 @@ internal static class IccBlackPoint
     private const double HalfLightnessRoot = (50.0 + 16.0) / 116.0;
 
     /// <summary>Estimates the neutral source black luminance for one ICC rendering intent.</summary>
-    /// <param name="profile">The source profile supplying device-to-PCS data.</param>
+    /// <param name="profile">The source profile supplying device-to-profile connection space data.</param>
     /// <param name="intent">A non-absolute rendering intent.</param>
     /// <param name="token">Cancels parsing or evaluation.</param>
     /// <returns>The Y component of the source black point in the D50 connection space.</returns>
@@ -25,7 +25,8 @@ internal static class IccBlackPoint
     internal static double Source(IccProfile profile, IccLookupIntent intent, CancellationToken token)
     {
         var colorSpace = profile.Header.ColorSpace;
-        if (colorSpace is not (IccDeviceSpace.Gray or IccDeviceSpace.Rgb or IccDeviceSpace.Cmyk or IccLookupPcs.Lab))
+        ReadOnlySpan<uint> supported = [IccDeviceSpace.Gray, IccDeviceSpace.RedGreenBlue, IccDeviceSpace.CyanMagentaYellowBlack, IccLookupProfileConnectionSpace.Lab];
+        if (!supported.Contains(colorSpace))
         {
             throw new NotSupportedException("ICC source black estimation requires a Gray, RGB, CMYK, or Lab device space.");
         }
@@ -40,16 +41,16 @@ internal static class IccBlackPoint
     }
 
     /// <summary>Checks the black and white device endpoints, including inverse polarity curves.</summary>
-    /// <param name="transform">The validated grayscale or RGB matrix transform.</param>
+    /// <param name="transform">The validated grayscale or red-green-blue matrix transform.</param>
     /// <param name="token">Cancels colour conversion.</param>
     /// <returns>The Y coordinate of the darker endpoint.</returns>
     [SkipLocalsInit]
     private static double EstimateMatrix(scoped IccMatrixTransform transform, CancellationToken token)
     {
-        const int Rgb = IccLookupClut.PcsChannels;
+        const int RedGreenBlue = IccLookupColorLookupTable.ProfileConnectionSpaceChannels;
         const int Endpoints = 2;
         var channels = transform.ChannelCount;
-        Span<byte> data = stackalloc byte[Rgb * Endpoints];
+        Span<byte> data = stackalloc byte[RedGreenBlue * Endpoints];
         data[..channels].Clear();
         data.Slice(channels, channels).Fill(byte.MaxValue);
         Span<IccXyz> output = stackalloc IccXyz[Endpoints];
@@ -59,7 +60,7 @@ internal static class IccBlackPoint
 
     /// <summary>Evaluates the appropriate device endpoints or the printer's perceptual black recipe.</summary>
     /// <param name="profile">The source profile.</param>
-    /// <param name="intent">The intent used to map the given device point to PCS.</param>
+    /// <param name="intent">The intent used to map the given device point to profile connection space.</param>
     /// <param name="space">The profile's device colour space signature.</param>
     /// <param name="legacyLab">Whether a Lab device input uses legacy lut16Type codes.</param>
     /// <param name="token">Cancels profile evaluation.</param>
@@ -70,33 +71,33 @@ internal static class IccBlackPoint
         var input = IccLookupTransform.Read(profile, intent, token);
         Span<float> storage = stackalloc float[IccDeviceSpace.InkChannels];
         var values = storage[..input.ChannelCount];
-        if (space == IccLookupPcs.Lab)
+        if (space == IccLookupProfileConnectionSpace.Lab)
         {
-            var black = IccLookupPcs.Encode(default, lab: true, byteXyz: false, legacyLab);
+            var black = IccLookupProfileConnectionSpace.Encode(default, lab: true, byteXyz: false, legacyLab);
             black.CopyTo(storage);
             return input.ToXyz(values, token).Y;
         }
 
-        if (space == IccDeviceSpace.Cmyk && !profile.GetTag(IccRenderingTags.PerceptualOutput, token).IsEmpty)
+        if (space == IccDeviceSpace.CyanMagentaYellowBlack && !profile.GetTag(IccRenderingTags.PerceptualOutput, token).IsEmpty)
         {
             IccOutputLookup.Read(profile, IccLookupIntent.Perceptual, token).FromXyz(default, values, token);
             return input.ToXyz(values, token).Y;
         }
 
-        return EvaluateCorners(input, values, space == IccDeviceSpace.Cmyk, token);
+        return EvaluateCorners(input, values, space == IccDeviceSpace.CyanMagentaYellowBlack, token);
     }
 
     /// <summary>Chooses the darkest specified device vertex, without assuming normal polarity.</summary>
     /// <param name="input">The selected lookup into the connection space.</param>
     /// <param name="values">Scratch for a device coordinate.</param>
-    /// <param name="cmyk">Whether to include black-only and CMY-only vertices.</param>
+    /// <param name="cyanMagentaYellowBlack">Whether to include black-only and cyan-magenta-yellow-only vertices.</param>
     /// <param name="token">Cancels evaluation.</param>
     /// <returns>The darkest Y coordinate.</returns>
-    private static double EvaluateCorners(scoped IccLookupTransform input, Span<float> values, bool cmyk, CancellationToken token)
+    private static double EvaluateCorners(scoped IccLookupTransform input, Span<float> values, bool cyanMagentaYellowBlack, CancellationToken token)
     {
         values.Fill(1);
         var darker = input.ToXyz(values, token).Y;
-        if (cmyk)
+        if (cyanMagentaYellowBlack)
         {
             values[^1] = 0;
             darker = Math.Min(darker, input.ToXyz(values, token).Y);
@@ -104,7 +105,7 @@ internal static class IccBlackPoint
 
         values.Clear();
         darker = Math.Min(darker, input.ToXyz(values, token).Y);
-        if (cmyk)
+        if (cyanMagentaYellowBlack)
         {
             values[^1] = 1;
             darker = Math.Min(darker, input.ToXyz(values, token).Y);

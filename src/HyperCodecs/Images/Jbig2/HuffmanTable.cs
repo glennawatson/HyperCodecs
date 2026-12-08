@@ -12,7 +12,7 @@ namespace HyperCodecs.Images.Jbig2;
 internal readonly record struct HuffmanTable
 {
     /// <summary>The maximum suffix width in Annex B.</summary>
-    internal const int MaxRangeBits = 32;
+    internal const int MaximumRangeBits = 32;
 
     /// <summary>The number of possible code lengths in a byte.</summary>
     private const int LengthSlots = byte.MaxValue + 1;
@@ -68,7 +68,7 @@ internal readonly record struct HuffmanTable
     /// <param name="count">The number of bits to read.</param>
     /// <returns>The unsigned field value.</returns>
     /// <exception cref="InvalidDataException">The requested bits are not present.</exception>
-    internal static uint ReadBits(scoped ref MsbBitReader reader, int count)
+    internal static uint ReadBits(scoped ref MostSignificantBitReader reader, int count)
     {
         if (reader.BitsLeft < count)
         {
@@ -84,7 +84,7 @@ internal readonly record struct HuffmanTable
     /// <param name="lines">The total number of assigned prefixes.</param>
     /// <returns>The selected line's canonical index.</returns>
     /// <exception cref="InvalidDataException">The prefix is unassigned.</exception>
-    internal static int ReadCanonicalIndex(scoped ref MsbBitReader reader, scoped ReadOnlySpan<int> counts, int lines)
+    internal static int ReadCanonicalIndex(scoped ref MostSignificantBitReader reader, scoped ReadOnlySpan<int> counts, int lines)
     {
         uint residual = 0;
         var first = 0;
@@ -138,7 +138,7 @@ internal readonly record struct HuffmanTable
     /// <param name="reader">The Huffman bitstream.</param>
     /// <returns>The decoded signed value.</returns>
     /// <exception cref="InvalidDataException">The field uses an out-of-band code.</exception>
-    internal int ReadRequired(scoped ref MsbBitReader reader) =>
+    internal int ReadRequired(scoped ref MostSignificantBitReader reader) =>
         Read(ref reader) ?? throw new InvalidDataException("A required JBIG2 Huffman value was coded out of band.");
 
     /// <summary>Reads one canonical prefix and its suffix.</summary>
@@ -146,7 +146,7 @@ internal readonly record struct HuffmanTable
     /// <returns>The decoded value, or null for out of band.</returns>
     /// <exception cref="InvalidDataException">The prefix is unassigned.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal int? Read(scoped ref MsbBitReader reader) =>
+    internal int? Read(scoped ref MostSignificantBitReader reader) =>
         ReadValue(ref reader, _ordered[ReadCanonicalIndex(ref reader, _counts.AsSpan(0, _countLength), _lineCount)]);
 
     /// <summary>Returns the pooled arrays of a custom table after its last page use.</summary>
@@ -202,19 +202,12 @@ internal readonly record struct HuffmanTable
             return new(counts.ToArray(), permanent, countLength, lineCount, overflow);
         }
 
+        // Only cancellation can interrupt the fill, and a rental that is not returned to the pool is simply replaced later.
         var ordered = ArrayPool<HuffmanLine>.Shared.Rent(lineCount);
-        try
-        {
-            var hasOutOfBand = FillOrdered(lines, positions, ordered, cancellationToken);
-            var rental = ArrayPool<int>.Shared.Rent(countLength);
-            counts.CopyTo(rental);
-            return new(rental, ordered, countLength, lineCount, hasOutOfBand);
-        }
-        catch
-        {
-            ArrayPool<HuffmanLine>.Shared.Return(ordered);
-            throw;
-        }
+        var hasOutOfBand = FillOrdered(lines, positions, ordered, cancellationToken);
+        var rental = ArrayPool<int>.Shared.Rent(countLength);
+        counts.CopyTo(rental);
+        return new(rental, ordered, countLength, lineCount, hasOutOfBand);
     }
 
     /// <summary>Collects assigned lines by prefix length while preserving ties in the input order.</summary>
@@ -255,7 +248,7 @@ internal readonly record struct HuffmanTable
         foreach (var line in lines)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (line.RangeLength > MaxRangeBits)
+            if (line.RangeLength > MaximumRangeBits)
             {
                 throw new InvalidDataException("A JBIG2 Huffman range exceeds 32 bits.");
             }
@@ -272,7 +265,7 @@ internal readonly record struct HuffmanTable
     /// <param name="line">The selected line.</param>
     /// <returns>An integer or the out-of-band signal.</returns>
     /// <exception cref="InvalidDataException">The suffix selects a value outside the signed range.</exception>
-    private static int? ReadValue(scoped ref MsbBitReader reader, HuffmanLine line)
+    private static int? ReadValue(scoped ref MostSignificantBitReader reader, HuffmanLine line)
     {
         if (line.Kind == HuffmanLineKind.OutOfBand)
         {

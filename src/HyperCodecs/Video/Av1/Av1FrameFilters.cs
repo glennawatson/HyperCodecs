@@ -26,10 +26,10 @@ internal static class Av1FrameFilters
     private const int SharpnessBits = 3;
 
     /// <summary>The width of the CDEF damping and strength-count fields.</summary>
-    private const int CdefOptionBits = 2;
+    private const int ConstrainedDirectionalEnhancementFilterOptionBits = 2;
 
     /// <summary>The combined width of the primary and secondary CDEF strength.</summary>
-    private const int CdefStrengthBits = 6;
+    private const int ConstrainedDirectionalEnhancementFilterStrengthBits = 6;
 
     /// <summary>The width of the per-plane loop-restoration type.</summary>
     private const int RestorationBits = 2;
@@ -40,7 +40,7 @@ internal static class Av1FrameFilters
     /// <param name="picture">The picture classification.</param>
     /// <param name="control">The frame tool flags.</param>
     /// <returns>The flags needed for transforming a decoded tile.</returns>
-    internal static Av1StillFrame Read(ref MsbBitReader bits, in Av1VideoSequence sequence, Av1FramePicture picture, Av1FrameControl control)
+    internal static Av1StillFrame Read(ref MostSignificantBitReader bits, in Av1VideoSequence sequence, Av1FramePicture picture, Av1FrameControl control)
     {
         bits.Skip(1); // Both tile spacings infer one tile from one superblock.
         var quantizer = ReadQuantizer(ref bits);
@@ -61,13 +61,13 @@ internal static class Av1FrameFilters
         }
 
         Av1Syntax.Check(ref bits);
-        return new(0, quantizer, selectTransform, control.ScreenTools, control.UpdateCdf);
+        return new(0, quantizer, selectTransform, control.ScreenTools, control.UpdateCumulativeDistributionFunction);
     }
 
     /// <summary>Reads the base quantizer and rejects per-block quantization or segmentation.</summary>
     /// <param name="bits">The raw quantizer and segmentation fields.</param>
     /// <returns>The base quantizer.</returns>
-    private static int ReadQuantizer(ref MsbBitReader bits)
+    private static int ReadQuantizer(ref MostSignificantBitReader bits)
     {
         var quantizer = (int)bits.Read(QuantizerBits);
         var delta = bits.ReadBit() ? bits.ReadSigned(FilterLevelBits + 1) : 0;
@@ -80,12 +80,12 @@ internal static class Av1FrameFilters
     /// <param name="bits">The raw filter and transform-size fields.</param>
     /// <param name="sequence">The sequence post-processing flags.</param>
     /// <returns>Whether transform sizes are selected per block.</returns>
-    private static bool ReadLossyTools(ref MsbBitReader bits, in Av1VideoSequence sequence)
+    private static bool ReadLossyTools(ref MostSignificantBitReader bits, in Av1VideoSequence sequence)
     {
         ReadLoopFilter(ref bits);
-        if ((sequence.Tools & Av1VideoTools.Cdef) != 0)
+        if ((sequence.Tools & Av1VideoTools.ConstrainedDirectionalEnhancementFilter) != 0)
         {
-            ReadCdef(ref bits);
+            ReadConstrainedDirectionalEnhancementFilter(ref bits);
         }
 
         var restoration = (sequence.Tools & Av1VideoTools.Restoration) != 0 && bits.Read(RestorationBits) != 0;
@@ -95,7 +95,7 @@ internal static class Av1FrameFilters
 
     /// <summary>Reads luma loop-filter levels and consumes delta updates when filtering is inactive.</summary>
     /// <param name="bits">The raw loop-filter fields.</param>
-    private static void ReadLoopFilter(ref MsbBitReader bits)
+    private static void ReadLoopFilter(ref MostSignificantBitReader bits)
     {
         Av1Syntax.Reject(ref bits, bits.Read(FilterLevelBits + FilterLevelBits) != 0, "Managed AV1 video decoding does not implement deblocking.");
         bits.Skip(SharpnessBits);
@@ -113,16 +113,16 @@ internal static class Av1FrameFilters
 
     /// <summary>Validates that all signalled directional filter strengths are zero.</summary>
     /// <param name="bits">The raw CDEF fields.</param>
-    private static void ReadCdef(ref MsbBitReader bits)
+    private static void ReadConstrainedDirectionalEnhancementFilter(ref MostSignificantBitReader bits)
     {
-        bits.Skip(CdefOptionBits);
-        Av1Syntax.Reject(ref bits, bits.Read(CdefOptionBits) != 0, "Managed AV1 video decoding does not implement per-block CDEF strength selection.");
-        Av1Syntax.Reject(ref bits, bits.Read(CdefStrengthBits) != 0, "Managed AV1 video decoding does not implement CDEF filtering.");
+        bits.Skip(ConstrainedDirectionalEnhancementFilterOptionBits);
+        Av1Syntax.Reject(ref bits, bits.Read(ConstrainedDirectionalEnhancementFilterOptionBits) != 0, "Managed AV1 video decoding does not implement per-block CDEF strength selection.");
+        Av1Syntax.Reject(ref bits, bits.Read(ConstrainedDirectionalEnhancementFilterStrengthBits) != 0, "Managed AV1 video decoding does not implement CDEF filtering.");
     }
 
     /// <summary>Reads the global motion switches, requiring identity for every reference.</summary>
     /// <param name="bits">The raw global-motion flags.</param>
-    private static void CheckGlobalMotion(ref MsbBitReader bits)
+    private static void CheckGlobalMotion(ref MostSignificantBitReader bits)
     {
         for (var reference = 0; reference < Av1InterFrame.Count; reference++)
         {

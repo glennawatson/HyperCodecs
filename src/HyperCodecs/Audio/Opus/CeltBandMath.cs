@@ -10,10 +10,10 @@ namespace HyperCodecs.Opus;
 internal static class CeltBandMath
 {
     /// <summary>The multiplier of the linear congruential noise generator.</summary>
-    private const uint LcgMultiplier = 1_664_525;
+    private const uint LinearCongruentialGeneratorMultiplier = 1_664_525;
 
     /// <summary>The increment of the linear congruential noise generator.</summary>
-    private const uint LcgIncrement = 1_013_904_223;
+    private const uint LinearCongruentialGeneratorIncrement = 1_013_904_223;
 
     /// <summary>The square root of a half.</summary>
     private const float HalfRoot = 0.70710678F;
@@ -43,13 +43,13 @@ internal static class CeltBandMath
     private const int CosineTerm3 = -626;
 
     /// <summary>The slope of the logarithm polynomial.</summary>
-    private const int LogSlope = -2597;
+    private const int LogarithmSlope = -2597;
 
     /// <summary>The offset of the logarithm polynomial.</summary>
-    private const int LogOffset = 7932;
+    private const int LogarithmOffset = 7932;
 
     /// <summary>The fractional bits of the logarithm.</summary>
-    private const int LogBits = 11;
+    private const int LogarithmBits = 11;
 
     /// <summary>The blocks, or entries, that a pair is made of.</summary>
     private const int Pair = 2;
@@ -69,59 +69,54 @@ internal static class CeltBandMath
     /// <summary>Steps the noise generator.</summary>
     /// <param name="seed">The seed.</param>
     /// <returns>The next seed.</returns>
-    internal static uint NextRandom(uint seed) => unchecked((LcgMultiplier * seed) + LcgIncrement);
+    internal static uint NextRandom(uint seed) => unchecked((LinearCongruentialGeneratorMultiplier * seed) + LinearCongruentialGeneratorIncrement);
 
     /// <summary>Multiplies two numbers of 15 fractional bits, rounding.</summary>
-    /// <param name="a">The first number.</param>
-    /// <param name="b">The second number.</param>
+    /// <param name="first">The first number.</param>
+    /// <param name="second">The second number.</param>
     /// <returns>The product.</returns>
-    internal static int FractionMultiply(int a, int b) => (RoundingHalf + ((short)a * (short)b)) >> AngleBits;
+    internal static int FractionMultiply(int first, int second) => (RoundingHalf + ((short)first * (short)second)) >> AngleBits;
 
     /// <summary>A cosine that gives the same result on every machine (RFC 6716 section 4.3.4.2).</summary>
-    /// <param name="x">The angle, 0 to 16384 for a quarter turn.</param>
+    /// <param name="angle">The angle, 0 to 16384 for a quarter turn.</param>
     /// <returns>The cosine scaled to 32768.</returns>
-    internal static int BitExactCosine(int x)
+    internal static int BitExactCosine(int angle)
     {
-        var x2 = (CosineRounding + (x * x)) >> CosineShift;
-        x2 = (CosinePeak - x2) + FractionMultiply(x2, CosineTerm1 + FractionMultiply(x2, CosineTerm2 + FractionMultiply(CosineTerm3, x2)));
-        return 1 + x2;
+        var angleSquared = (CosineRounding + (angle * angle)) >> CosineShift;
+        angleSquared = (CosinePeak - angleSquared) + FractionMultiply(angleSquared, CosineTerm1 + FractionMultiply(angleSquared, CosineTerm2 + FractionMultiply(CosineTerm3, angleSquared)));
+        return 1 + angleSquared;
     }
 
     /// <summary>The logarithm of the tangent of an angle, from its sine and cosine, in a form that is identical on every machine.</summary>
     /// <param name="sine">The sine, scaled to 32768.</param>
     /// <param name="cosine">The cosine, scaled to 32768.</param>
     /// <returns>The log2 of the tangent, in units of 1/2048.</returns>
-    internal static int BitExactLog2Tangent(int sine, int cosine)
+    internal static int BitExactLogarithm2Tangent(int sine, int cosine)
     {
-        var lc = BitLength((uint)cosine);
-        var ls = BitLength((uint)sine);
-        cosine <<= AngleBits - lc;
-        sine <<= AngleBits - ls;
-        return ((ls - lc) * (1 << LogBits))
-            + FractionMultiply(sine, FractionMultiply(sine, LogSlope) + LogOffset)
-            - FractionMultiply(cosine, FractionMultiply(cosine, LogSlope) + LogOffset);
+        var cosineLength = BitLength((uint)cosine);
+        var sineLength = BitLength((uint)sine);
+        cosine <<= AngleBits - cosineLength;
+        sine <<= AngleBits - sineLength;
+        return ((sineLength - cosineLength) * (1 << LogarithmBits))
+            + FractionMultiply(sine, FractionMultiply(sine, LogarithmSlope) + LogarithmOffset)
+            - FractionMultiply(cosine, FractionMultiply(cosine, LogarithmSlope) + LogarithmOffset);
     }
 
     /// <summary>Gets the floor of a square root exactly.</summary>
-    /// <param name="value">The number.</param>
+    /// <param name="value">The number, which is at least 1.</param>
     /// <returns>The root.</returns>
     internal static uint SquareRoot(uint value)
     {
-        if (value == 0)
-        {
-            return 0;
-        }
-
         uint root = 0;
         var shift = (BitLength(value) - 1) >> 1;
         var bit = 1U << shift;
         do
         {
-            var t = ((root << 1) + bit) << shift;
-            if (t <= value)
+            var trial = ((root << 1) + bit) << shift;
+            if (trial <= value)
             {
                 root += bit;
-                value -= t;
+                value -= trial;
             }
 
             bit >>= 1;
@@ -138,16 +133,16 @@ internal static class CeltBandMath
     internal static void Haar(Span<float> values, int length, int stride)
     {
         var pairs = length >> 1;
-        for (var i = 0; i < stride; i++)
+        for (var strideIndex = 0; strideIndex < stride; strideIndex++)
         {
-            for (var j = 0; j < pairs; j++)
+            for (var pairIndex = 0; pairIndex < pairs; pairIndex++)
             {
-                var first = (stride * Pair * j) + i;
+                var first = (stride * Pair * pairIndex) + strideIndex;
                 var second = first + stride;
-                var a = HalfRoot * values[first];
-                var b = HalfRoot * values[second];
-                values[first] = a + b;
-                values[second] = a - b;
+                var firstValue = HalfRoot * values[first];
+                var secondValue = HalfRoot * values[second];
+                values[first] = firstValue + secondValue;
+                values[second] = firstValue - secondValue;
             }
         }
     }
@@ -160,18 +155,19 @@ internal static class CeltBandMath
     internal static void Deinterleave(Span<float> values, int blockSize, int stride, bool hadamard)
     {
         var length = blockSize * stride;
-        Span<float> temp = length <= StackLimit ? stackalloc float[length] : new float[length];
+        Span<float> scratch = stackalloc float[StackLimit];
+        scratch = scratch[..length];
         var order = HadamardOrder[(stride - Pair)..];
-        for (var i = 0; i < stride; i++)
+        for (var strideIndex = 0; strideIndex < stride; strideIndex++)
         {
-            var target = hadamard ? order[i] : i;
-            for (var j = 0; j < blockSize; j++)
+            var target = hadamard ? order[strideIndex] : strideIndex;
+            for (var blockIndex = 0; blockIndex < blockSize; blockIndex++)
             {
-                temp[(target * blockSize) + j] = values[(j * stride) + i];
+                scratch[(target * blockSize) + blockIndex] = values[(blockIndex * stride) + strideIndex];
             }
         }
 
-        temp.CopyTo(values);
+        scratch.CopyTo(values);
     }
 
     /// <summary>Undoes <see cref="Deinterleave"/>.</summary>
@@ -182,18 +178,19 @@ internal static class CeltBandMath
     internal static void Interleave(Span<float> values, int blockSize, int stride, bool hadamard)
     {
         var length = blockSize * stride;
-        Span<float> temp = length <= StackLimit ? stackalloc float[length] : new float[length];
+        Span<float> scratch = stackalloc float[StackLimit];
+        scratch = scratch[..length];
         var order = HadamardOrder[(stride - Pair)..];
-        for (var i = 0; i < stride; i++)
+        for (var strideIndex = 0; strideIndex < stride; strideIndex++)
         {
-            var source = hadamard ? order[i] : i;
-            for (var j = 0; j < blockSize; j++)
+            var source = hadamard ? order[strideIndex] : strideIndex;
+            for (var blockIndex = 0; blockIndex < blockSize; blockIndex++)
             {
-                temp[(j * stride) + i] = values[(source * blockSize) + j];
+                scratch[(blockIndex * stride) + strideIndex] = values[(source * blockSize) + blockIndex];
             }
         }
 
-        temp.CopyTo(values);
+        scratch.CopyTo(values);
     }
 
     /// <summary>Gets the number of bits needed to write a positive number.</summary>

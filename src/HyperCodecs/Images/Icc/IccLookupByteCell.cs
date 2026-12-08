@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Icc;
 
-/// <summary>Describes a device byte's contribution to the CLUT cell address and interpolation.</summary>
+/// <summary>Describes a device byte's contribution to the colour lookup table cell address and interpolation.</summary>
 /// <param name="Offset">The byte offset contributed by the lower node.</param>
 /// <param name="Axis">The selected interval and fraction.</param>
 internal readonly record struct IccLookupByteCell(int Offset, IccLookupAxis Axis);

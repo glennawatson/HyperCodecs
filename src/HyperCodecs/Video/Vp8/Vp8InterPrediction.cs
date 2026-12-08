@@ -30,7 +30,7 @@ internal static class Vp8InterPrediction
     internal static void Whole(scoped Vp8Planes source, scoped Vp8Planes target, Vp8Block luma, Vp8MotionVector motion, int version)
     {
         var bicubic = version == 0;
-        Vp8Interpolate.Predict(source.Y, target.Y, luma, motion, bicubic);
+        Vp8Interpolate.Predict(source.Luma, target.Luma, luma, motion, bicubic);
         var chroma = ChromaBlock(target, luma);
         var vector = ChromaVector(motion, motion, motion, motion, version);
         PredictChroma(source, target, chroma, vector, bicubic);
@@ -50,7 +50,7 @@ internal static class Vp8InterPrediction
             for (var x = 0; x < LumaBlocks; x++)
             {
                 var block = new Vp8Block(luma.X + (x * Subblock), luma.Y + (y * Subblock), Subblock, luma.Stride);
-                Vp8Interpolate.Predict(source.Y, target.Y, block, vectors[(y * LumaBlocks) + x], bicubic);
+                Vp8Interpolate.Predict(source.Luma, target.Luma, block, vectors[(y * LumaBlocks) + x], bicubic);
             }
         }
 
@@ -86,8 +86,8 @@ internal static class Vp8InterPrediction
     /// <param name="bicubic">Whether to use the six-tap interpolation instead of the bilinear kernel.</param>
     private static void PredictChroma(scoped Vp8Planes source, scoped Vp8Planes target, Vp8Block block, Vp8MotionVector motion, bool bicubic)
     {
-        Vp8Interpolate.Predict(source.U, target.U, block, motion, bicubic);
-        Vp8Interpolate.Predict(source.V, target.V, block, motion, bicubic);
+        Vp8Interpolate.Predict(source.ChromaBlue, target.ChromaBlue, block, motion, bicubic);
+        Vp8Interpolate.Predict(source.ChromaRed, target.ChromaRed, block, motion, bicubic);
     }
 
     /// <summary>Maps the luma rectangle to the corresponding 4:2:0 chroma rectangle.</summary>

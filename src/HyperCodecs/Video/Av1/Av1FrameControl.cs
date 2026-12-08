@@ -11,5 +11,5 @@ namespace HyperCodecs.Video.Av1;
 /// <param name="SizeOverride">Whether frame dimensions may be supplied explicitly.</param>
 /// <param name="ScreenTools">Whether the frame may use palette coding.</param>
 /// <param name="IntegerMotion">Whether integer motion prediction is forced.</param>
-/// <param name="UpdateCdf">Whether the tile adapts cumulative probabilities.</param>
-internal readonly record struct Av1FrameControl(int OrderHint, int Refresh, int Primary, bool SizeOverride, bool ScreenTools, bool IntegerMotion, bool UpdateCdf);
+/// <param name="UpdateCumulativeDistributionFunction">Whether the tile adapts cumulative probabilities.</param>
+internal readonly record struct Av1FrameControl(int OrderHint, int Refresh, int Primary, bool SizeOverride, bool ScreenTools, bool IntegerMotion, bool UpdateCumulativeDistributionFunction);

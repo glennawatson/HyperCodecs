@@ -38,15 +38,15 @@ internal static class JpegLsInput
     /// <returns>The required number of frame components.</returns>
     internal static int GetComponentCount(ReadOnlySpan<byte> pixels, ImageSize size, CancellationToken cancellationToken)
     {
-        var isRgb = false;
+        var isRedGreenBlue = false;
         var rowBytes = size.Width * ImageSize.PixelBytes;
         for (var offset = 0; offset < pixels.Length; offset += rowBytes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            isRgb |= ContainsColour(pixels.Slice(offset, rowBytes));
+            isRedGreenBlue |= ContainsColour(pixels.Slice(offset, rowBytes));
         }
 
-        return isRgb ? JpegLsFrame.RgbComponents : 1;
+        return isRedGreenBlue ? JpegLsFrame.RedGreenBlueComponents : 1;
     }
 
     /// <summary>Extracts one component into the caller's sample row without writing its virtual edges.</summary>
@@ -74,7 +74,7 @@ internal static class JpegLsInput
     private static bool ContainsColour(ReadOnlySpan<byte> pixels)
     {
         var offset = 0;
-        var isRgb = false;
+        var isRedGreenBlue = false;
         if (Vector128.IsHardwareAccelerated)
         {
             var alpha = Vector128.Create(AlphaPositions);
@@ -83,17 +83,17 @@ internal static class JpegLsInput
             {
                 var block = Vector128.Create(pixels[offset..]);
                 EnsureOpacity((block & alpha) == alpha);
-                isRgb |= block != Vector128.Shuffle(block, gray);
+                isRedGreenBlue |= block != Vector128.Shuffle(block, gray);
             }
         }
 
         for (; offset < pixels.Length; offset += ImageSize.PixelBytes)
         {
             EnsureOpacity(pixels[offset + Alpha] == byte.MaxValue);
-            isRgb |= pixels[offset] != pixels[offset + 1] || pixels[offset] != pixels[offset + Blue];
+            isRedGreenBlue |= pixels[offset] != pixels[offset + 1] || pixels[offset] != pixels[offset + Blue];
         }
 
-        return isRgb;
+        return isRedGreenBlue;
     }
 
     /// <summary>Rejects a pixel without full opacity before header output.</summary>

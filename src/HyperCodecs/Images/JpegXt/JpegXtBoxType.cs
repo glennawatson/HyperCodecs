@@ -34,8 +34,8 @@ internal enum JpegXtBoxType : uint
     /// <summary>The base colour refinement scans.</summary>
     Refinement = 0x46494E45,
 
-    /// <summary>The base DCT selector.</summary>
-    BaseDct = 0x4C444354,
+    /// <summary>The base discrete cosine transform selector.</summary>
+    BaseDiscreteCosineTransform = 0x4C444354,
 
     /// <summary>The base nonlinear lookup table selectors.</summary>
     BasePointTables = 0x4C505453,

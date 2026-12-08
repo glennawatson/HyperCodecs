@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -22,12 +23,20 @@ internal static class XbmPack
     /// <summary>Writes each black pixel into the corresponding low-first bit.</summary>
     /// <param name="pixels">The RGBA8 pixels, possibly ending in an incomplete group.</param>
     /// <param name="packed">Receives the packed bytes with zero padding.</param>
-    internal static void FromRgba(ReadOnlySpan<byte> pixels, Span<byte> packed)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void FromRedGreenBlueAlpha(ReadOnlySpan<byte> pixels, Span<byte> packed) =>
+        FromRedGreenBlueAlpha(pixels, packed, Vector256.IsHardwareAccelerated);
+
+    /// <summary>Writes each black pixel into the corresponding low-first bit with a chosen vector width.</summary>
+    /// <param name="pixels">The RGBA8 pixels, possibly ending in an incomplete group.</param>
+    /// <param name="packed">Receives the packed bytes with zero padding.</param>
+    /// <param name="wide">Whether to classify eight pixels at once instead of two groups of four.</param>
+    internal static void FromRedGreenBlueAlpha(ReadOnlySpan<byte> pixels, Span<byte> packed, bool wide)
     {
-        if (BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated)
+        if (Vector128.IsHardwareAccelerated)
         {
             var words = MemoryMarshal.Cast<byte, uint>(pixels);
-            var groups = Vector256.IsHardwareAccelerated ? PackWide(words, packed) : PackNarrow(words, packed);
+            var groups = wide ? PackWide(words, packed) : PackNarrow(words, packed);
             pixels = pixels[(groups * ByteBits * ImageSize.PixelBytes)..];
             packed = packed[groups..];
         }

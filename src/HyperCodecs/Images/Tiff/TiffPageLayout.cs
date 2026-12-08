@@ -44,8 +44,8 @@ internal readonly ref struct TiffPageLayout(
     /// <summary>Gets the shared JPEG settings for a Compression 7 page.</summary>
     internal TiffJpegLayout Jpeg { get; } = jpeg;
 
-    /// <summary>Gets the placement and conversion for non-JPEG YCbCr samples.</summary>
-    internal TiffYCbCrFormat Chroma { get; private init; }
+    /// <summary>Gets the placement and conversion for non-JPEG luma-chroma samples.</summary>
+    internal TiffLumaChromaFormat Chroma { get; private init; }
 
     /// <summary>Gets the number of spatial segments per plane.</summary>
     internal int Segments => Geometry.Across * Geometry.Down;
@@ -86,8 +86,8 @@ internal readonly ref struct TiffPageLayout(
         ValidatePalette(samples, palette);
         var coding = ReadCoding(fields, geometry.Width, samples);
         var jpeg = coding.Compression == TiffCompression.Jpeg ? TiffJpegLayout.Read(fields, samples, coding) : default;
-        var chroma = samples.Photo == TiffPhotometric.YCbCr && coding.Compression != TiffCompression.Jpeg
-            ? TiffYCbCrFormat.Read(fields, samples, geometry)
+        var chroma = samples.Photo == TiffPhotometric.LumaChroma && coding.Compression != TiffCompression.Jpeg
+            ? TiffLumaChromaFormat.Read(fields, samples, geometry)
             : default;
         return new(geometry, samples, coding, offsets, lengths, palette, jpeg) { Chroma = chroma };
     }
@@ -127,7 +127,7 @@ internal readonly ref struct TiffPageLayout(
     /// <exception cref="InvalidDataException">The color map size does not match the index depth.</exception>
     private static void ValidatePalette(TiffSampleLayout samples, TiffIntegerField palette)
     {
-        if (samples.Photo == TiffPhotometric.Palette && palette.Count != TiffRgb8.Components * (1 << samples.Bits))
+        if (samples.Photo == TiffPhotometric.Palette && palette.Count != TiffRedGreenBlue8.Components * (1 << samples.Bits))
         {
             throw new InvalidDataException("The TIFF color map does not contain one RGB color per index.");
         }

@@ -8,13 +8,13 @@ namespace HyperCodecs.Images;
 public enum DdsEncoding
 {
     /// <summary>Writes legacy mask-based RGBA8 with lossless colour and alpha.</summary>
-    Rgba32 = 0,
+    RedGreenBlueAlpha32 = 0,
 
     /// <summary>Writes legacy mask-based BGRA8 with lossless colour and alpha.</summary>
-    Bgra32 = 1,
+    BlueGreenRedAlpha32 = 1,
 
     /// <summary>Writes DX10 RGBA8 UNORM with straight alpha.</summary>
-    Rgba32Dx10 = 2,
+    RedGreenBlueAlpha32Dx10 = 2,
 
     /// <summary>Writes BC1 (DXT1) colour with one-bit alpha, thresholded at 128.</summary>
     Bc1 = 3,

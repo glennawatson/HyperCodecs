@@ -16,6 +16,9 @@ public sealed class Vp9DecoderTests
     /// <summary>The odd fixture width in samples.</summary>
     private const int OddWidth = 15;
 
+    /// <summary>The sample precision that no VP9 picture here uses.</summary>
+    private const int TenBits = 10;
+
     /// <summary>The odd fixture height in samples.</summary>
     private const int OddHeight = 13;
 
@@ -69,17 +72,17 @@ public sealed class Vp9DecoderTests
 
     /// <summary>Rejects profile 1 color flags that are invalid or not representable by YCbCr planes.</summary>
     /// <param name="color">The first byte of the profile 1 colour configuration.</param>
-    /// <param name="rgb">Whether the colour space represents RGB instead of invalid YCbCr.</param>
+    /// <param name="redGreenBlue">Whether the colour space represents RGB instead of invalid YCbCr.</param>
     /// <returns>A task tracking the expected failure.</returns>
     [Test]
     [Arguments((byte)0x0C, false)]
     [Arguments((byte)0x02, false)]
     [Arguments((byte)0xE0, true)]
-    public async Task Read_ProfileOne_RejectsInvalidOrRgbColor(byte color, bool rgb)
+    public async Task Read_ProfileOne_RejectsInvalidOrRedGreenBlueColor(byte color, bool redGreenBlue)
     {
         var packet = Convert.FromHexString(Vp9DecoderFixtures.ProfileOne444);
         packet[sizeof(uint)] = color;
-        if (rgb)
+        if (redGreenBlue)
         {
             await Assert.That(() => Vp9HeaderReader.Read(packet)).Throws<NotSupportedException>();
             return;
@@ -87,6 +90,13 @@ public sealed class Vp9DecoderTests
 
         await Assert.That(() => Vp9HeaderReader.Read(packet)).Throws<InvalidDataException>();
     }
+
+    /// <summary>Checks that every picture of a libvpx lossless clip with partitions cut by the image edge matches FFmpeg sample for sample.</summary>
+    /// <param name="name">The fixture and hash list name, without the extension.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("vp9-lossless-partitions")]
+    public Task Decode_LosslessClip_MatchesTheReferenceSampleForSample(string name) => VideoFixtures.AssertPicturesMatchAsync(name, ".webm");
 
     /// <summary>Checks all three planes, including coded bounds that do not align to a mode-info cell.</summary>
     /// <param name="packetHex">The independent encoder's packet in hex.</param>
@@ -100,8 +110,8 @@ public sealed class Vp9DecoderTests
     public async Task Decode_ConstantColor_ReconstructsAllPlanes(string packetHex, int width, int height)
     {
         const byte Luma = 81;
-        const byte Cb = 90;
-        const byte Cr = 240;
+        const byte ChromaBlue = 90;
+        const byte ChromaRed = 240;
         using var decoder = Open(width, height);
         List<VideoFrame> frames = [];
         decoder.Decode(Packet(Convert.FromHexString(packetHex), 0), frames);
@@ -109,8 +119,8 @@ public sealed class Vp9DecoderTests
         await Assert.That(frame.Width).IsEqualTo(width);
         await Assert.That(frame.Height).IsEqualTo(height);
         await Assert.That(frame.Y.AsSpan().IndexOfAnyExcept(Luma)).IsEqualTo(-1);
-        await Assert.That(frame.U.AsSpan().IndexOfAnyExcept(Cb)).IsEqualTo(-1);
-        await Assert.That(frame.V.AsSpan().IndexOfAnyExcept(Cr)).IsEqualTo(-1);
+        await Assert.That(frame.U.AsSpan().IndexOfAnyExcept(ChromaBlue)).IsEqualTo(-1);
+        await Assert.That(frame.V.AsSpan().IndexOfAnyExcept(ChromaRed)).IsEqualTo(-1);
     }
 
     /// <summary>Checks entropy decoding and spatial reconstruction across nonuniform planes.</summary>
@@ -236,6 +246,129 @@ public sealed class Vp9DecoderTests
         frames.Clear();
         decoder.Decode(packet, frames);
         await Assert.That(ReferenceEquals(first, frames.Single())).IsTrue();
+    }
+
+    /// <summary>Checks that flushing never produces pictures and that a null output list is refused.</summary>
+    /// <returns>A task tracking the assertions.</returns>
+    [Test]
+    public async Task Flush_AnyState_AddsNothing()
+    {
+        using var decoder = Open(Side, Side);
+        List<VideoFrame> frames = [];
+        decoder.Flush(frames);
+        await Assert.That(frames.Count).IsEqualTo(0);
+        await Assert.That(() => decoder.Flush(TestArguments.Null<List<VideoFrame>>())).Throws<ArgumentNullException>();
+    }
+
+    /// <summary>Checks that a keyframe that is not shown gives no picture until a later packet displays it.</summary>
+    /// <returns>A task tracking the assertions.</returns>
+    [Test]
+    public async Task Decode_HiddenKeyframe_OutputsNothingUntilDisplayed()
+    {
+        const byte HiddenKeyframeFirstByte = 0x80;
+        const byte DisplayFirstSlot = 0x88;
+        var key = Convert.FromHexString(Vp9DecoderFixtures.Red);
+        key[0] = HiddenKeyframeFirstByte;
+        using var decoder = Open(Side, Side);
+        List<VideoFrame> frames = [];
+        decoder.Decode(Packet(key, 0), frames);
+        await Assert.That(frames.Count).IsEqualTo(0);
+        decoder.Decode(Packet([DisplayFirstSlot], 0), frames);
+        await Assert.That(frames.Count).IsEqualTo(1);
+    }
+
+    /// <summary>Checks that disposing twice is harmless and that a disposed decoder refuses packets and ignores recycled pictures.</summary>
+    /// <returns>A task tracking the assertions.</returns>
+    [Test]
+    public async Task Dispose_Twice_RefusesFurtherUse()
+    {
+        var decoder = Open(Side, Side);
+        decoder.Dispose();
+        decoder.Dispose();
+        decoder.Recycle(new(Side, Side, 0));
+        await Assert.That(() => decoder.Decode(Packet(Convert.FromHexString(Vp9DecoderFixtures.Red), 0), [])).Throws<ObjectDisposedException>();
+    }
+
+    /// <summary>Checks that a picture with other sample precision or a different layout is not kept for reuse.</summary>
+    /// <returns>A task tracking the reuse assertions.</returns>
+    [Test]
+    public async Task Recycle_PicturesThatDoNotFit_AreNotReused()
+    {
+        using var decoder = Open(Side, Side);
+        List<VideoFrame> frames = [];
+        decoder.Decode(Packet(Convert.FromHexString(OddRed), 0), frames);
+        var shown = frames.Single();
+        decoder.Recycle(new(OddWidth, OddHeight, 0, 1, 1, TenBits));
+        decoder.Recycle(new(OddWidth + 1, OddHeight, 0));
+        decoder.Recycle(new(OddWidth, OddHeight + 1, 0));
+        decoder.Recycle(new(OddWidth, OddHeight, 0, 0, 1));
+        decoder.Recycle(new(OddWidth, OddHeight, 0, 1, 0));
+        decoder.Recycle(shown);
+        frames.Clear();
+        decoder.Decode(Packet(Convert.FromHexString(OddRed), 0), frames);
+        await Assert.That(ReferenceEquals(shown, frames.Single())).IsTrue();
+    }
+
+    /// <summary>Checks that a recycled picture with other dimensions than the coded picture is replaced by a new one.</summary>
+    /// <returns>A task tracking the allocation assertion.</returns>
+    [Test]
+    public async Task Decode_SpareOfAnotherSize_AllocatesANewPicture()
+    {
+        using var decoder = Open(Side, Side);
+        List<VideoFrame> frames = [];
+        decoder.Decode(Packet(Convert.FromHexString(OddRed), 0), frames);
+        var shown = frames.Single();
+        decoder.Recycle(shown);
+        frames.Clear();
+        decoder.Decode(Packet(Convert.FromHexString(Vp9DecoderFixtures.TiledRed), 0), frames);
+        await Assert.That(ReferenceEquals(shown, frames.Single())).IsFalse();
+        await Assert.That(frames.Single().Width).IsEqualTo(Vp9DecoderFixtures.TileWidth);
+    }
+
+    /// <summary>Checks which tracks get a decoder and the reorder depth that goes with it.</summary>
+    /// <param name="kind">The track kind.</param>
+    /// <param name="codec">The track codec.</param>
+    /// <param name="width">The width.</param>
+    /// <param name="height">The height.</param>
+    /// <param name="supported">Whether the track is a usable VP9 picture track.</param>
+    /// <returns>A task tracking the assertions.</returns>
+    [Test]
+    [Arguments(MediaTrackKind.Video, MediaCodec.Vp9, Side, Side, true)]
+    [Arguments(MediaTrackKind.Audio, MediaCodec.Vp9, Side, Side, false)]
+    [Arguments(MediaTrackKind.Video, MediaCodec.H264, Side, Side, false)]
+    [Arguments(MediaTrackKind.Video, MediaCodec.Vp9, 0, Side, false)]
+    [Arguments(MediaTrackKind.Video, MediaCodec.Vp9, Side, 0, false)]
+    public async Task Create_TrackMetadata_DecidesSupport(MediaTrackKind kind, MediaCodec codec, int width, int height, bool supported)
+    {
+        MediaTrack track = new(0, kind, codec, 0, 0, 0, width, height, default);
+        using var decoder = Vp9Decoder.Create(track);
+        await Assert.That(decoder is not null).IsEqualTo(supported);
+        await Assert.That(Vp9Decoder.ReorderDepth(track)).IsEqualTo(supported ? 0 : -1);
+    }
+
+    /// <summary>Checks that a multi-column frame without room for the first tile size is refused.</summary>
+    /// <param name="tiles">The bytes after the compressed header.</param>
+    /// <returns>A task tracking the rejection.</returns>
+    [Test]
+    [Arguments(new byte[] { 1, 2, 3, 4 })]
+    [Arguments(new byte[] { 0, 0, 0, 0, 1, 2, 3 })]
+    [Arguments(new byte[] { 255, 255, 255, 255, 1, 2, 3 })]
+    public async Task Decode_BadTileLength_ThrowsInvalidData(byte[] tiles)
+    {
+        var frame = new Vp9TestHeader { Width = Vp9DecoderFixtures.TileWidth, TileColumnBits = { true } }.BuildFrame(tiles);
+        using var decoder = Open(Side, Side);
+        await Assert.That(() => decoder.Decode(Packet(frame, 0), [])).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Checks that a picture with more luma samples than the decoder allows is refused before any memory is reserved.</summary>
+    /// <returns>A task tracking the rejection.</returns>
+    [Test]
+    public async Task Decode_TooManySamples_ThrowsInvalidData()
+    {
+        const int HugeSide = 8000;
+        var frame = new Vp9TestHeader { Width = HugeSide, Height = HugeSide, TileColumnBits = { false } }.BuildFrame(Convert.FromHexString("01020304"));
+        using var decoder = Open(Side, Side);
+        await Assert.That(() => decoder.Decode(Packet(frame, 0), [])).Throws<InvalidDataException>();
     }
 
     /// <summary>Copies one VP9 payload into a reusable packet shape.</summary>

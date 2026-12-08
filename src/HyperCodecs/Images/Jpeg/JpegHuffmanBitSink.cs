@@ -10,7 +10,7 @@ namespace HyperCodecs.Images.Jpeg;
 /// <summary>Writes each scan symbol using the active canonical codes.</summary>
 /// <typeparam name="TWriter">The destination of the packed bytes.</typeparam>
 /// <param name="writer">The packed entropy output with its scratch reservation.</param>
-/// <param name="codes">The bank of DC tables followed by AC tables.</param>
+/// <param name="codes">The bank of average tables followed by detail tables.</param>
 internal ref struct JpegHuffmanBitSink<TWriter>(JpegEntropyWriter<TWriter> writer, ReadOnlySpan<uint> codes) : IJpegHuffmanSink, IJpegEncoderBlockSink
     where TWriter : IBufferWriter<byte>, allows ref struct
 {
@@ -20,7 +20,7 @@ internal ref struct JpegHuffmanBitSink<TWriter>(JpegEntropyWriter<TWriter> write
     /// <summary>The current bit register and output buffers.</summary>
     private JpegEntropyWriter<TWriter> _writer = writer;
 
-    /// <summary>The AC lookup table selected for this block.</summary>
+    /// <summary>The detail lookup table selected for this block.</summary>
     private ReadOnlySpan<uint> _remainingCoefficientCodes;
 
     /// <inheritdoc/>
@@ -32,7 +32,7 @@ internal ref struct JpegHuffmanBitSink<TWriter>(JpegEntropyWriter<TWriter> write
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    void IJpegHuffmanSink.WriteDc(int pair, int category, int value)
+    void IJpegHuffmanSink.WriteAverage(int pair, int category, int value)
     {
         var code = _codes[(pair * JpegEncoderTables.Alphabet) + category];
         _writer.Write(code, JpegEncoderBlock.Magnitude(value, category), category);
@@ -40,12 +40,12 @@ internal ref struct JpegHuffmanBitSink<TWriter>(JpegEntropyWriter<TWriter> write
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    void IJpegHuffmanSink.SelectAc(int pair) =>
+    void IJpegHuffmanSink.SelectDetail(int pair) =>
         _remainingCoefficientCodes = _codes.Slice((pair + JpegEncoderTables.TablePairs) * JpegEncoderTables.Alphabet, JpegEncoderTables.Alphabet);
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    void IJpegHuffmanSink.WriteAc(int symbol, int value, int category) =>
+    void IJpegHuffmanSink.WriteDetail(int symbol, int value, int category) =>
         _writer.Write(_remainingCoefficientCodes[symbol], JpegEncoderBlock.Magnitude(value, category), category);
 
     /// <inheritdoc/>

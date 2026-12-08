@@ -13,7 +13,7 @@ namespace HyperCodecs.Benchmarks;
 public class HyperCodecsJp2OpacityBenchmarks
 {
     /// <summary>The published four-component image with image-wide straight opacity.</summary>
-    private const string RgbaFixture = "image-jpeg2000-alpha.jp2";
+    private const string RedGreenBlueAlphaFixture = "image-jpeg2000-alpha.jp2";
 
     /// <summary>The published grayscale codeword used to construct a two-component JP2.</summary>
     private const string GrayFixture = "image-jpeg2000.j2k";
@@ -41,7 +41,7 @@ public class HyperCodecsJp2OpacityBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        var fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures", Layout == Gray ? GrayFixture : RgbaFixture);
+        var fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures", Layout == Gray ? GrayFixture : RedGreenBlueAlphaFixture);
         var source = File.ReadAllBytes(fixture);
         _encoded = Layout == Gray ? Jp2OpacityInput.BuildGray(source, empty: false, premultiplied: false, CancellationToken.None) : source;
         if (Layout == Premultiplied)
@@ -51,7 +51,7 @@ public class HyperCodecsJp2OpacityBenchmarks
             BinaryPrimitives.WriteUInt16BigEndian(_encoded.AsSpan(opacity + Jp2OpacityInput.TypeOffset), PremultipliedType);
         }
 
-        _pixels = new byte[ImageDecoders.GetSize(_encoded, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_encoded, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes the image with opacity into a caller-owned raster.</summary>

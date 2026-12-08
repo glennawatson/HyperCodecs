@@ -6,19 +6,19 @@ namespace HyperCodecs.Images.Jpeg2000;
 
 /// <summary>Holds one row of mapped CIELab and opacity samples.</summary>
 /// <param name="lightness">The L* codes.</param>
-/// <param name="a">The a* codes.</param>
-/// <param name="b">The b* codes.</param>
+/// <param name="greenRed">The a* codes.</param>
+/// <param name="blueYellow">The b* codes.</param>
 /// <param name="alpha">The optional opacity samples.</param>
-internal readonly ref struct Jpeg2000LabRowChannels(Jpeg2000RowChannel lightness, Jpeg2000RowChannel a, Jpeg2000RowChannel b, Jpeg2000RowChannel alpha)
+internal readonly ref struct Jpeg2000LabRowChannels(Jpeg2000RowChannel lightness, Jpeg2000RowChannel greenRed, Jpeg2000RowChannel blueYellow, Jpeg2000RowChannel alpha)
 {
     /// <summary>Gets the L* codes.</summary>
     internal Jpeg2000RowChannel Lightness { get; } = lightness;
 
     /// <summary>Gets the a* codes.</summary>
-    internal Jpeg2000RowChannel A { get; } = a;
+    internal Jpeg2000RowChannel GreenRed { get; } = greenRed;
 
     /// <summary>Gets the b* codes.</summary>
-    internal Jpeg2000RowChannel B { get; } = b;
+    internal Jpeg2000RowChannel BlueYellow { get; } = blueYellow;
 
     /// <summary>Gets the opacity samples.</summary>
     internal Jpeg2000RowChannel Alpha { get; } = alpha;

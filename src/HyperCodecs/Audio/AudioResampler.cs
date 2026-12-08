@@ -67,6 +67,9 @@ public sealed class AudioResampler
     /// <summary>The number of channels in the input.</summary>
     private readonly int _inputChannels;
 
+    /// <summary>What the input channels are.</summary>
+    private readonly ChannelLayout _layout;
+
     /// <summary>How far the position moves for each output sample, as 32.32 fixed point input samples; zero when the sound is not resampled.</summary>
     private readonly ulong _step;
 
@@ -91,7 +94,19 @@ public sealed class AudioResampler
     /// <param name="outputRate">The samples a second of the output.</param>
     /// <exception cref="ArgumentOutOfRangeException">A rate or the channel count is below 1.</exception>
     public AudioResampler(int inputRate, int inputChannels, int outputRate)
+        : this(inputRate, inputChannels, ChannelLayout.Standard, outputRate)
     {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="AudioResampler"/> class.</summary>
+    /// <param name="inputRate">The samples a second of the input.</param>
+    /// <param name="inputChannels">The number of channels of the input.</param>
+    /// <param name="layout">What the input channels are.</param>
+    /// <param name="outputRate">The samples a second of the output.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A rate or the channel count is below 1.</exception>
+    public AudioResampler(int inputRate, int inputChannels, ChannelLayout layout, int outputRate)
+    {
+        _layout = layout;
         ArgumentOutOfRangeException.ThrowIfLessThan(inputRate, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(inputChannels, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(outputRate, 1);
@@ -137,7 +152,7 @@ public sealed class AudioResampler
         }
 
         Ensure(_filled + frames);
-        ChannelMixer.Mix(input, _inputChannels, _left.AsSpan(_filled, frames), _right.AsSpan(_filled, frames));
+        ChannelMixer.Mix(input, _inputChannels, _layout, _left.AsSpan(_filled, frames), _right.AsSpan(_filled, frames));
         _filled += frames;
         Convert(output);
         Compact();
@@ -249,7 +264,7 @@ public sealed class AudioResampler
         }
 
         Ensure(frames);
-        ChannelMixer.Mix(input, _inputChannels, _left.AsSpan(0, frames), _right.AsSpan(0, frames));
+        ChannelMixer.Mix(input, _inputChannels, _layout, _left.AsSpan(0, frames), _right.AsSpan(0, frames));
         var samples = output.Append(count);
         for (var frame = 0; frame < frames; frame++)
         {

@@ -30,7 +30,7 @@ public sealed class OpenExrTests
     private const string Raw = "none";
 
     /// <summary>A one-row RLE FFmpeg fixture.</summary>
-    private const string Rle = "rle";
+    private const string RunLength = "rle";
 
     /// <summary>A one-row ZIP FFmpeg fixture.</summary>
     private const string Zips = "zip1";
@@ -46,29 +46,29 @@ public sealed class OpenExrTests
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(Raw)]
-    [Arguments(Rle)]
+    [Arguments(RunLength)]
     [Arguments(Zips)]
     [Arguments(Zip)]
     public Task Decode_ScanlineCompression_MatchesReference(string fixture) =>
-        VerifyHdrAsync(fixture, new(Width, Height), CancellationToken.None);
+        VerifyHighDynamicRangeAsync(fixture, new(Width, Height), CancellationToken.None);
 
     /// <summary>Checks clipped tiles, shuffled physical chunk order, UINT, HALF and FLOAT samples.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     public Task Decode_TiledDataWindow_MatchesReference() =>
-        VerifyHdrAsync(Tiled, new(TileImageWidth, TileImageHeight), CancellationToken.None);
+        VerifyHighDynamicRangeAsync(Tiled, new(TileImageWidth, TileImageHeight), CancellationToken.None);
 
     /// <summary>Checks that the generic image path clamps HDR values and unassociates alpha.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_Rgba8_UsesClampedStraightAlpha()
+    public async Task Decode_RedGreenBlueAlpha8_UsesClampedStraightAlpha()
     {
         const byte Quarter = 64;
         const byte Half = 128;
         var token = CancellationToken.None;
         var source = await File.ReadAllBytesAsync(Fixture(Zip), token);
         var size = ImageDecoders.GetSize(source, token);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
 
         var decoded = ImageDecoders.Decode(source, pixels, token);
 
@@ -84,7 +84,7 @@ public sealed class OpenExrTests
     public async Task Decode_ShortDestination_ThrowsBeforeWriting(CancellationToken cancellationToken)
     {
         var source = await File.ReadAllBytesAsync(Fixture(Zip), cancellationToken);
-        var length = OpenExrImages.GetSize(source, cancellationToken).RgbaByteCount - 1;
+        var length = OpenExrImages.GetSize(source, cancellationToken).RedGreenBlueAlphaByteCount - 1;
         var floats = new float[length];
         var bytes = new byte[length];
         floats[0] = float.MaxValue;
@@ -104,7 +104,7 @@ public sealed class OpenExrTests
         var token = CancellationToken.None;
         var source = await File.ReadAllBytesAsync(Fixture(Zip), token);
         var header = OpenExrHeader.Read(source, token);
-        var output = new float[header.Size.RgbaByteCount];
+        var output = new float[header.Size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(() => OpenExrImages.Decode(source.AsMemory(0, header.OffsetTable), output, token)).Throws<InvalidDataException>();
         await Assert.That(() => OpenExrImages.Decode(source.AsMemory(0, source.Length - 1), output, token)).Throws<InvalidDataException>();
@@ -125,7 +125,7 @@ public sealed class OpenExrTests
     /// <param name="fixture">The compressed fixture to mutate.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(Rle)]
+    [Arguments(RunLength)]
     [Arguments(Zip)]
     public async Task Decode_MutatedChunks_OnlyRejectsInvalidData(string fixture)
     {
@@ -137,7 +137,7 @@ public sealed class OpenExrTests
         var token = budget.Token;
         var source = await File.ReadAllBytesAsync(Fixture(fixture), token);
         var header = OpenExrHeader.Read(source, token);
-        var output = new float[header.Size.RgbaByteCount];
+        var output = new float[header.Size.RedGreenBlueAlphaByteCount];
         var mutated = new byte[source.Length];
         var random = new SeededRandom(InitialSeed);
         var rejections = 0;
@@ -198,7 +198,7 @@ public sealed class OpenExrTests
 
         BoundedZlibSession? zlib = null;
         var actual = new byte[length];
-        OpenExrPackedChunk.Expand(payload, OpenExrCompression.Rle, new byte[length], actual, ref zlib, cancellationToken);
+        OpenExrPackedChunk.Expand(payload, OpenExrCompression.RunLength, new byte[length], actual, ref zlib, cancellationToken);
         await Assert.That(actual.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 
@@ -207,12 +207,12 @@ public sealed class OpenExrTests
     /// <param name="size">The expected data-window size.</param>
     /// <param name="cancellationToken">Cancels fixture I/O and decoding.</param>
     /// <returns>A task representing verification.</returns>
-    private static async Task VerifyHdrAsync(string fixture, ImageSize size, CancellationToken cancellationToken)
+    private static async Task VerifyHighDynamicRangeAsync(string fixture, ImageSize size, CancellationToken cancellationToken)
     {
         var path = Fixture(fixture);
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
-        var pixels = new float[size.RgbaByteCount];
+        var pixels = new float[size.RedGreenBlueAlphaByteCount];
 
         var actual = OpenExrImages.Decode(source, pixels, cancellationToken);
 

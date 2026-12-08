@@ -17,7 +17,7 @@ public sealed class Jpeg2000EncoderTests
     /// <param name="token">Cancels encoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task EncodeCodestream_MidpointRgb_MatchesEmptyPacketVector(CancellationToken token)
+    public async Task EncodeCodestream_MidpointRedGreenBlue_MatchesEmptyPacketVector(CancellationToken token)
     {
         const string Expected =
             "FF4FFF51002F000000000001000000010000000000000000000000400000004000000000000000000003070101070101070101"
@@ -74,7 +74,7 @@ public sealed class Jpeg2000EncoderTests
         const int Samples = 32;
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], static (width, height) => new ImageSize(width, height));
-        var cases = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Input(size, pixels)));
+        var cases = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Input(size, pixels)));
         await cases.SampleAsync(input => AssertRoundtripAsync(input, jp2, token), seed: Seed, iter: Samples, threads: 1);
     }
 
@@ -85,11 +85,11 @@ public sealed class Jpeg2000EncoderTests
     public async Task EncodeJp2_FourTiles_PreservesTransparentColor(CancellationToken token)
     {
         var size = new ImageSize(Jpeg2000Encoder.TileSide + 1, Jpeg2000Encoder.TileSide + 1);
-        var pixels = new byte[size.RgbaByteCount];
-        for (var i = 0; i < pixels.Length; i += ImageSize.PixelBytes)
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
+        for (var index = 0; index < pixels.Length; index += ImageSize.PixelBytes)
         {
-            pixels[i] = (byte)i;
-            pixels[i + 1] = (byte)(i / ImageSize.PixelBytes);
+            pixels[index] = (byte)index;
+            pixels[index + 1] = (byte)(index / ImageSize.PixelBytes);
         }
 
         await AssertRoundtripAsync(new(size, pixels), true, token);
@@ -105,7 +105,7 @@ public sealed class Jpeg2000EncoderTests
         const int Samples = 32;
         const string Seed = "0N0XIzNsQ0O2";
         var size = new ImageSize(Side, Side);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Gen.Int[0, pixels.Length - 1].SampleAsync(
             async length =>
         {
@@ -160,10 +160,10 @@ public sealed class Jpeg2000EncoderTests
     /// <returns>Whether the rasters match.</returns>
     private static bool Matches(ReadOnlySpan<byte> source, ReadOnlySpan<byte> output, bool jp2)
     {
-        for (var i = 0; i < source.Length; i++)
+        for (var index = 0; index < source.Length; index++)
         {
-            var expected = jp2 || ((uint)i % ImageSize.PixelBytes) != ImageSize.PixelBytes - 1 ? source[i] : byte.MaxValue;
-            if (output[i] != expected)
+            var expected = jp2 || ((uint)index % ImageSize.PixelBytes) != ImageSize.PixelBytes - 1 ? source[index] : byte.MaxValue;
+            if (output[index] != expected)
             {
                 return false;
             }

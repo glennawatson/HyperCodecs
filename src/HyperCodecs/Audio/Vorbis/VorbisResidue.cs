@@ -65,7 +65,7 @@ internal sealed class VorbisResidue
     /// <param name="bookCount">The number of codebooks.</param>
     /// <returns>The residue.</returns>
     /// <exception cref="InvalidDataException">The residue is damaged.</exception>
-    internal static VorbisResidue Read(ref LsbBitReader reader, int type, int bookCount)
+    internal static VorbisResidue Read(ref LeastSignificantBitReader reader, int type, int bookCount)
     {
         var begin = (int)reader.Read(PositionBits);
         var end = (int)reader.Read(PositionBits);
@@ -105,7 +105,7 @@ internal sealed class VorbisResidue
     /// <param name="skip">Which channels carry no residue in this packet.</param>
     /// <param name="size">The number of values in each vector that the residue covers.</param>
     /// <param name="classes">Working room for the class of each partition of each channel.</param>
-    internal void Decode(ref LsbBitReader reader, VorbisCodebook[] books, scoped Span<float[]> vectors, scoped ReadOnlySpan<bool> skip, int size, int[] classes)
+    internal void Decode(ref LeastSignificantBitReader reader, VorbisCodebook[] books, scoped Span<float[]> vectors, scoped ReadOnlySpan<bool> skip, int size, int[] classes)
     {
         var begin = Math.Min(Begin, size);
         var partitions = (Math.Min(End, size) - begin) / PartitionSize;
@@ -126,7 +126,7 @@ internal sealed class VorbisResidue
     /// <param name="classes">The classes of the partitions.</param>
     /// <param name="start">Which pass, and where the residue starts; the partition is ignored.</param>
     /// <returns><see langword="false"/> when the packet runs out.</returns>
-    private bool RunPass(ref LsbBitReader reader, VorbisCodebook[] books, scoped Span<float[]> vectors, scoped ReadOnlySpan<bool> skip, int[] classes, PartitionAt start)
+    private bool RunPass(ref LeastSignificantBitReader reader, VorbisCodebook[] books, scoped Span<float[]> vectors, scoped ReadOnlySpan<bool> skip, int[] classes, PartitionAt start)
     {
         var classBook = books[ClassBook];
         var partition = 0;
@@ -160,7 +160,7 @@ internal sealed class VorbisResidue
     /// <param name="partition">The first partition of the group.</param>
     /// <param name="partitions">The number of partitions.</param>
     /// <returns><see langword="false"/> when the packet runs out.</returns>
-    private bool ReadClasses(ref LsbBitReader reader, VorbisCodebook classBook, int channels, scoped ReadOnlySpan<bool> skip, int[] classes, int partition, int partitions)
+    private bool ReadClasses(ref LeastSignificantBitReader reader, VorbisCodebook classBook, int channels, scoped ReadOnlySpan<bool> skip, int[] classes, int partition, int partitions)
     {
         var perCodeword = classBook.Dimensions;
         for (var channel = 0; channel < channels; channel++)
@@ -199,7 +199,7 @@ internal sealed class VorbisResidue
     /// <param name="classes">The classes of the partitions.</param>
     /// <param name="at">Which partition and pass.</param>
     /// <returns><see langword="false"/> when the packet runs out.</returns>
-    private bool DecodePartition(ref LsbBitReader reader, VorbisCodebook[] books, scoped Span<float[]> vectors, scoped ReadOnlySpan<bool> skip, int[] classes, PartitionAt at)
+    private bool DecodePartition(ref LeastSignificantBitReader reader, VorbisCodebook[] books, scoped Span<float[]> vectors, scoped ReadOnlySpan<bool> skip, int[] classes, PartitionAt at)
     {
         for (var channel = 0; channel < vectors.Length; channel++)
         {
@@ -229,13 +229,15 @@ internal sealed class VorbisResidue
     /// <param name="book">The codebook.</param>
     /// <param name="target">The values of the partition.</param>
     /// <returns><see langword="false"/> when the packet holds a code the book does not have.</returns>
-    private bool ReadValues(ref LsbBitReader reader, VorbisCodebook book, Span<float> target)
+    private bool ReadValues(ref LeastSignificantBitReader reader, VorbisCodebook book, Span<float> target)
     {
-        var dimensions = book.Dimensions;
-        if (!book.HasVectors || dimensions == 0)
+        // A book with vectors always has dimensions: the codebook reader rejects a lookup without them.
+        if (!book.HasVectors)
         {
             return false;
         }
+
+        var dimensions = book.Dimensions;
 
         var steps = target.Length / dimensions;
         for (var step = 0; step < steps; step++)

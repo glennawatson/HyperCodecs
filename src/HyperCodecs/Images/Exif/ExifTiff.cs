@@ -18,7 +18,7 @@ internal static class ExifTiff
     /// <summary>The offset of the first directory pointer in the header.</summary>
     internal const int PrimaryPointerOffset = 4;
 
-    /// <summary>The length of one IFD field descriptor.</summary>
+    /// <summary>The length of one image file directory field descriptor.</summary>
     internal const int EntryLength = 12;
 
     /// <summary>The offset of a field's value count.</summary>

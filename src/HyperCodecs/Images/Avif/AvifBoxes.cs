@@ -18,7 +18,7 @@ internal static class AvifBoxes
     internal const uint ImageSequenceBrand = 0x61766973;
 
     /// <summary>The metadata container.</summary>
-    internal const uint Meta = 0x6D657461;
+    internal const uint Metadata = 0x6D657461;
 
     /// <summary>The primary item identifier.</summary>
     internal const uint PrimaryItem = 0x7069746D;
@@ -159,8 +159,8 @@ internal static class AvifBoxes
     private static bool MatchesCompatibleBrand(ReadOnlySpan<byte> brands, CancellationToken cancellationToken)
     {
         var compatible = MemoryMarshal.Cast<byte, uint>(brands);
-        var stillImage = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(StillImageBrand) : StillImageBrand;
-        var sequence = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(ImageSequenceBrand) : ImageSequenceBrand;
+        var stillImage = BinaryPrimitives.ReverseEndianness(StillImageBrand);
+        var sequence = BinaryPrimitives.ReverseEndianness(ImageSequenceBrand);
         while (!compatible.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();

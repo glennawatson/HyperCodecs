@@ -37,6 +37,9 @@ internal sealed unsafe class PulseStreamingAudioOutput : IStreamingAudioOutput
     /// <summary>Serialises calls to the simple API.</summary>
     private readonly Lock _gate = new();
 
+    /// <summary>The library whose loading says PulseAudio's client library is installed.</summary>
+    private readonly string _library;
+
     /// <summary>The open stream.</summary>
     private PulseStreamHandle? _stream;
 
@@ -49,8 +52,18 @@ internal sealed unsafe class PulseStreamingAudioOutput : IStreamingAudioOutput
     /// <summary>The time stamp of the last measurement.</summary>
     private long _measuredAt;
 
+    /// <summary>Initializes a new instance of the <see cref="PulseStreamingAudioOutput"/> class that uses libpulse-simple.</summary>
+    internal PulseStreamingAudioOutput()
+        : this(NativeMethods.Library)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="PulseStreamingAudioOutput"/> class that starts only when a library loads.</summary>
+    /// <param name="library">The name of the library whose loading says the sound server's client library is installed.</param>
+    internal PulseStreamingAudioOutput(string library) => _library = library;
+
     /// <summary>Gets a value indicating whether libpulse-simple loads.</summary>
-    public bool IsAvailable => NativeMethods.LibraryLoads();
+    public bool IsAvailable => NativeMethods.LibraryLoads(_library);
 
     /// <inheritdoc/>
     public TimeSpan Latency
@@ -74,14 +87,14 @@ internal sealed unsafe class PulseStreamingAudioOutput : IStreamingAudioOutput
         {
             _stream?.Dispose();
             _chunk = Math.Max(1, (int)(sampleRate * ChunkSeconds)) * channels;
-            var spec = new PulseSampleSpec(Float32LittleEndian, (uint)sampleRate, (byte)channels);
+            var specification = new PulseSampleSpecification(Float32LittleEndian, (uint)sampleRate, (byte)channels);
             var target = (uint)(sampleRate * channels * sizeof(float) * TargetSeconds);
             var attributes = new PulseBufferAttributes(uint.MaxValue, target, uint.MaxValue, uint.MaxValue, uint.MaxValue);
             fixed (byte* name = "HyperCodecs\0"u8)
             {
                 fixed (byte* description = "Media\0"u8)
                 {
-                    var stream = NativeMethods.PaSimpleNew(null, name, Playback, null, description, &spec, null, &attributes, out _);
+                    var stream = NativeMethods.PulseAudioSimpleNew(null, name, Playback, null, description, &specification, null, &attributes, out _);
                     if (stream.IsInvalid)
                     {
                         stream.Dispose();
@@ -117,7 +130,7 @@ internal sealed unsafe class PulseStreamingAudioOutput : IStreamingAudioOutput
                 var piece = samples.Slice(offset, Math.Min(_chunk, samples.Length - offset));
                 fixed (float* data = piece)
                 {
-                    if (NativeMethods.PaSimpleWrite(stream, data, (nuint)(piece.Length * sizeof(float)), out _) != 0)
+                    if (NativeMethods.PulseAudioSimpleWrite(stream, data, (nuint)(piece.Length * sizeof(float)), out _) != 0)
                     {
                         return false;
                     }
@@ -137,7 +150,7 @@ internal sealed unsafe class PulseStreamingAudioOutput : IStreamingAudioOutput
         {
             if (_stream is { } stream)
             {
-                _ = NativeMethods.PaSimpleFlush(stream, out _);
+                _ = NativeMethods.PulseAudioSimpleFlush(stream, out _);
                 Measure(stream);
             }
         }
@@ -158,11 +171,10 @@ internal sealed unsafe class PulseStreamingAudioOutput : IStreamingAudioOutput
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Dispose() => Close();
 
-    /// <summary>Reads how long the written sound takes to be heard. Callers hold the gate.</summary>
-    /// <param name="stream">The stream.</param>
-    private void Measure(PulseStreamHandle stream)
+    /// <summary>Keeps a latency the sound server reported, so the latency can be counted down by the clock until the next report.</summary>
+    /// <param name="latency">The latency in microseconds, or the value the server gives on error, which is ignored.</param>
+    internal void Record(ulong latency)
     {
-        var latency = NativeMethods.PaSimpleGetLatency(stream, out _);
         if (latency == LatencyError)
         {
             return;
@@ -171,4 +183,9 @@ internal sealed unsafe class PulseStreamingAudioOutput : IStreamingAudioOutput
         Volatile.Write(ref _measuredAt, Stopwatch.GetTimestamp());
         Volatile.Write(ref _measuredLatency, latency / Microseconds);
     }
+
+    /// <summary>Reads how long the written sound takes to be heard. Callers hold the gate.</summary>
+    /// <param name="stream">The stream.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void Measure(PulseStreamHandle stream) => Record(NativeMethods.PulseAudioSimpleGetLatency(stream, out _));
 }

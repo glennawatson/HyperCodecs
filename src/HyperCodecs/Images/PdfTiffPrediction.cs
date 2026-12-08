@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using HyperCodecs.Images.Tiff;
@@ -12,6 +13,9 @@ namespace HyperCodecs.Images;
 /// <summary>Handles PDF TIFF prediction, including packed components and big-endian words.</summary>
 internal static class PdfTiffPrediction
 {
+    /// <summary>Gets the byte selector that swaps each word on little-endian machines and keeps it on big-endian machines.</summary>
+    private static readonly Vector128<byte> NativeOrder = Vector128.Create((ushort)0x0001, 0x0203, 0x0405, 0x0607, 0x0809, 0x0A0B, 0x0C0D, 0x0E0F).AsByte();
+
     /// <summary>Writes each row's unsigned modular differences.</summary>
     /// <param name="samples">The original rows.</param>
     /// <param name="destination">Receives the rows of differences.</param>
@@ -181,7 +185,6 @@ internal static class PdfTiffPrediction
     /// <summary>Converts words between big-endian and native order.</summary>
     /// <param name="words">The words to convert.</param>
     /// <returns>The words with the appropriate byte order.</returns>
-    private static Vector128<ushort> NativeWords(Vector128<ushort> words) => BitConverter.IsLittleEndian
-        ? TiffRgbWordPrediction.SwapBytes(words)
-        : words;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<ushort> NativeWords(Vector128<ushort> words) => Vector128.Shuffle(words.AsByte(), NativeOrder).AsUInt16();
 }

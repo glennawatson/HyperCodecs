@@ -95,7 +95,7 @@ internal static class KtxVersion1
         var sizesOffset = KtxBounds.Add(HeaderLength, metadataLength);
         var payload = ReadLevels(source, sizesOffset, shape, format, new(image.Level, index), bigEndian, token);
         var size = shape.SizeAt(image.Level);
-        return new(shape.Info(1), size, format, transform, format.RowStride(size.Width, true), payload, bigEndian);
+        return new(shape.Information(1), size, format, transform, format.RowStride(size.Width, true), payload, bigEndian);
     }
 
     /// <summary>Writes one top-left straight RGBA8 or BC7 image using KTX 1.</summary>
@@ -123,7 +123,7 @@ internal static class KtxVersion1
     /// <exception cref="InvalidDataException">The stored type size does not match the texel format.</exception>
     private static KtxPixelFormat ReadFormat(ReadOnlySpan<byte> header, bool bigEndian)
     {
-        var format = KtxGlFormats.Resolve(
+        var format = KtxOpenGlFormats.Resolve(
             KtxMetadata.ReadWord(header[TypeOffset..], bigEndian),
             KtxMetadata.ReadWord(header[FormatOffset..], bigEndian),
             KtxMetadata.ReadWord(header[InternalFormatOffset..], bigEndian));
@@ -135,7 +135,7 @@ internal static class KtxVersion1
         return format;
     }
 
-    /// <summary>Reads the texture dimensions and mip, array and face counts.</summary>
+    /// <summary>Reads the texture dimensions and mipmap, array and face counts.</summary>
     /// <param name="header">The complete file header.</param>
     /// <param name="bigEndian">Whether fields are big-endian.</param>
     /// <returns>The texture shape.</returns>
@@ -153,11 +153,11 @@ internal static class KtxVersion1
     /// <param name="offset">The offset of the first size field.</param>
     /// <param name="shape">The texture shape.</param>
     /// <param name="format">The texel format.</param>
-    /// <param name="selection">The requested mip level and subimage.</param>
+    /// <param name="selection">The requested mipmap level and subimage.</param>
     /// <param name="bigEndian">Whether size fields are big-endian.</param>
     /// <param name="token">Cancels validation.</param>
     /// <returns>The selected image location.</returns>
-    /// <exception cref="InvalidDataException">The mip level sizes do not match the texture layout.</exception>
+    /// <exception cref="InvalidDataException">The mipmap level sizes do not match the texture layout.</exception>
     private static KtxPayload ReadLevels(
         ReadOnlySpan<byte> source,
         int offset,
@@ -178,7 +178,7 @@ internal static class KtxVersion1
             var imageLength = KtxBounds.Multiply(format.RowStride(size.Width, true), format.Units(size.Height));
             var levelLength = KtxBounds.Multiply(imageLength, shape.ImagesAt(level));
 
-            // Supported rows and blocks already meet the four-byte cube and mip alignment.
+            // Supported rows and blocks already meet the four-byte cube and mipmap alignment.
             if (declaredSize != (uint)(perFace ? imageLength : levelLength))
             {
                 throw new InvalidDataException("KTX 1 imageSize does not match its mip level.");
@@ -207,11 +207,11 @@ internal static class KtxVersion1
     private static void WriteHeader(Span<byte> header, ImageSize size, bool bc7)
     {
         BinaryPrimitives.WriteUInt32LittleEndian(header[EndianOffset..], LittleEndian);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[TypeOffset..], bc7 ? 0 : KtxGlFormats.UnsignedByte);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[TypeOffset..], bc7 ? 0 : KtxOpenGlFormats.UnsignedByte);
         BinaryPrimitives.WriteUInt32LittleEndian(header[TypeSizeOffset..], 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[FormatOffset..], bc7 ? 0 : KtxGlFormats.Rgba);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[InternalFormatOffset..], bc7 ? KtxGlFormats.Bc7Srgb : KtxGlFormats.Srgb8Alpha8);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[BaseFormatOffset..], KtxGlFormats.Rgba);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[FormatOffset..], bc7 ? 0 : KtxOpenGlFormats.RedGreenBlueAlpha);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[InternalFormatOffset..], bc7 ? KtxOpenGlFormats.Bc7Srgb : KtxOpenGlFormats.Srgb8Alpha8);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[BaseFormatOffset..], KtxOpenGlFormats.RedGreenBlueAlpha);
         BinaryPrimitives.WriteUInt32LittleEndian(header[WidthOffset..], (uint)size.Width);
         BinaryPrimitives.WriteUInt32LittleEndian(header[HeightOffset..], (uint)size.Height);
         BinaryPrimitives.WriteUInt32LittleEndian(header[FacesOffset..], 1);

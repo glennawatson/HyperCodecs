@@ -7,19 +7,19 @@ using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.Jbig2;
 
-/// <summary>Composes black-one region bits onto an opaque RGBA page.</summary>
+/// <summary>Composes black-one region bits onto an opaque red-green-blue-alpha page.</summary>
 internal static class RegionComposition
 {
     /// <summary>The exclusive OR operator.</summary>
-    private const byte Xor = 0x02;
+    private const byte ExclusiveOr = 0x02;
 
     /// <summary>The exclusive NOR operator.</summary>
-    private const byte Xnor = 0x03;
+    private const byte ExclusiveNor = 0x03;
 
     /// <summary>The number of pixels in a packed source byte.</summary>
     private const int BytePixels = 8;
 
-    /// <summary>The number of RGBA pixels in one vector.</summary>
+    /// <summary>The number of red-green-blue-alpha pixels in one vector.</summary>
     private const int VectorPixels = 4;
 
     /// <summary>The lowest nibble of a source byte.</summary>
@@ -28,17 +28,17 @@ internal static class RegionComposition
     /// <summary>The mask for checking cancellation within a large row.</summary>
     private const int CancellationMask = 0xFFF;
 
-    /// <summary>Gets opaque black as native byte order RGBA.</summary>
+    /// <summary>Gets opaque black as native byte order red-green-blue-alpha.</summary>
     internal static uint OpaqueBlack => BitConverter.IsLittleEndian ? 0xFF00_0000U : 0x0000_00FFU;
 
     /// <summary>Gets the four source-bit masks in pixel order.</summary>
     private static Vector128<uint> PixelMasks => Vector128.Create(0x08U, 0x04U, 0x02U, 0x01U);
 
-    /// <summary>Combines the visible part of a region with the caller's RGBA buffer.</summary>
+    /// <summary>Combines the visible part of a region with the caller's red-green-blue-alpha buffer.</summary>
     /// <param name="bitmap">The packed region.</param>
     /// <param name="region">The region position and composition operator.</param>
     /// <param name="page">The page dimensions.</param>
-    /// <param name="pixels">The opaque RGBA page pixels.</param>
+    /// <param name="pixels">The opaque red-green-blue-alpha page pixels.</param>
     /// <param name="cancellationToken">Cancels composition.</param>
     internal static void Draw(ReadOnlySpan<byte> bitmap, GenericRegion region, ImageSize page, Span<byte> pixels, CancellationToken cancellationToken)
     {
@@ -62,42 +62,35 @@ internal static class RegionComposition
     /// <summary>Packs a page rectangle for use as a direct refinement reference.</summary>
     /// <param name="region">The rectangle and its location on the page.</param>
     /// <param name="page">The page dimensions.</param>
-    /// <param name="pixels">The current RGBA page.</param>
+    /// <param name="pixels">The current red-green-blue-alpha page.</param>
     /// <param name="cancellationToken">Cancels copying.</param>
     /// <returns>The packed reference and its rental.</returns>
     internal static RegionBitmap Snapshot(GenericRegion region, ImageSize page, ReadOnlySpan<byte> pixels, CancellationToken cancellationToken)
     {
+        // Only cancellation can interrupt the copy, and a rental that is not returned to the pool is simply replaced later.
         var bitmap = RegionBitmap.Rent(region);
-        try
-        {
-            SnapshotCore(region, page, MemoryMarshal.Cast<byte, uint>(pixels), bitmap.Pixels, cancellationToken);
-            return bitmap;
-        }
-        catch
-        {
-            bitmap.Release();
-            throw;
-        }
+        SnapshotCore(region, page, MemoryMarshal.Cast<byte, uint>(pixels), bitmap.Pixels, cancellationToken);
+        return bitmap;
     }
 
     /// <summary>Applies the operator to black-one source and destination values.</summary>
-    /// <param name="dest">The page's current pixel.</param>
+    /// <param name="destination">The page's current pixel.</param>
     /// <param name="source">The region's pixel.</param>
     /// <param name="operation">The composition operator.</param>
     /// <returns>The combined black-one pixel.</returns>
-    internal static bool Combine(bool dest, bool source, byte operation) => operation switch
+    internal static bool Combine(bool destination, bool source, byte operation) => operation switch
     {
-        0 => dest || source,
-        1 => dest && source,
-        Xor => dest ^ source,
-        Xnor => dest == source,
+        0 => destination || source,
+        1 => destination && source,
+        ExclusiveOr => destination ^ source,
+        ExclusiveNor => destination == source,
         _ => source,
     };
 
     /// <summary>Writes black-one bits for the visible part of the reference rectangle.</summary>
     /// <param name="region">The rectangle and its location.</param>
     /// <param name="page">The page dimensions.</param>
-    /// <param name="pixels">The page's native-order RGBA pixels.</param>
+    /// <param name="pixels">The page's native-order red-green-blue-alpha pixels.</param>
     /// <param name="bitmap">The packed reference output.</param>
     /// <param name="cancellationToken">Cancels copying.</param>
     private static void SnapshotCore(
@@ -125,7 +118,7 @@ internal static class RegionComposition
         }
     }
 
-    /// <summary>Converts opaque RGBA pixels to packed black-one bits.</summary>
+    /// <summary>Converts opaque red-green-blue-alpha pixels to packed black-one bits.</summary>
     /// <param name="pixels">The visible source pixels.</param>
     /// <param name="row">The zero-initialized reference row.</param>
     /// <param name="cancellationToken">Cancels copying.</param>
@@ -144,7 +137,7 @@ internal static class RegionComposition
 
     /// <summary>Composes byte-aligned groups of eight pixels and a scalar tail.</summary>
     /// <param name="source">One packed region row.</param>
-    /// <param name="destination">The visible part of the RGBA row.</param>
+    /// <param name="destination">The visible part of the red-green-blue-alpha row.</param>
     /// <param name="operation">The composition operator.</param>
     /// <param name="cancellationToken">Cancels composition.</param>
     private static void DrawRow(ReadOnlySpan<byte> source, Span<uint> destination, byte operation, CancellationToken cancellationToken)
@@ -165,7 +158,7 @@ internal static class RegionComposition
 
     /// <summary>Composes two four-pixel vectors for each complete packed source byte.</summary>
     /// <param name="source">The packed row.</param>
-    /// <param name="destination">The RGBA row.</param>
+    /// <param name="destination">The red-green-blue-alpha row.</param>
     /// <param name="operation">The composition operator.</param>
     /// <param name="cancellationToken">Cancels composition.</param>
     /// <returns>The number of pixels processed.</returns>
@@ -188,7 +181,7 @@ internal static class RegionComposition
         return vectorEnd;
     }
 
-    /// <summary>Composes a nibble of region pixels and writes four opaque RGBA pixels.</summary>
+    /// <summary>Composes a nibble of region pixels and writes four opaque red-green-blue-alpha pixels.</summary>
     /// <param name="nibble">Four black-one source bits from high to low.</param>
     /// <param name="destination">The first pixel in the output row.</param>
     /// <param name="column">The first column in the vector.</param>
@@ -202,8 +195,8 @@ internal static class RegionComposition
         {
             0 => previous | incoming,
             1 => previous & incoming,
-            Xor => previous ^ incoming,
-            Xnor => ~(previous ^ incoming),
+            ExclusiveOr => previous ^ incoming,
+            ExclusiveNor => ~(previous ^ incoming),
             _ => incoming,
         };
         (~combined | alpha).StoreUnsafe(ref destination, (nuint)column);

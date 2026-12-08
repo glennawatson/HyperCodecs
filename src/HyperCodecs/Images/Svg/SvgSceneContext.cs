@@ -26,8 +26,8 @@ internal ref struct SvgSceneContext(ReadOnlyMemory<byte> source, Span<int> activ
     /// <summary>The allocated slots for the active reference chain.</summary>
     private readonly Span<int> _active = active;
 
-    /// <summary>The ID index, containing no XML nodes.</summary>
-    private Dictionary<string, SvgDefinition>? _ids = definitions;
+    /// <summary>The identifier index, containing no XML nodes.</summary>
+    private Dictionary<string, SvgDefinition>? _identifiers = definitions;
 
     /// <summary>The first rectangle recipe, kept with the paint state.</summary>
     private SvgRectangleInstance _firstRectangle;
@@ -89,14 +89,14 @@ internal ref struct SvgSceneContext(ReadOnlyMemory<byte> source, Span<int> activ
         }
     }
 
-    /// <summary>Finds the first element with the requested ID.</summary>
-    /// <param name="id">The same-document ID without its fragment prefix.</param>
+    /// <summary>Finds the first element with the requested identifier.</summary>
+    /// <param name="identifier">The same-document identifier without its fragment prefix.</param>
     /// <param name="cancellationToken">Cancels building the document index.</param>
     /// <returns>The matching definition, if any.</returns>
-    internal SvgDefinition? Find(ReadOnlySpan<char> id, CancellationToken cancellationToken)
+    internal SvgDefinition? Find(ReadOnlySpan<char> identifier, CancellationToken cancellationToken)
     {
-        _ids ??= SvgDefinitionIndex.Read(source, cancellationToken);
-        return _ids.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(id, out var definition) ? definition : null;
+        _identifiers ??= SvgDefinitionIndex.Read(source, cancellationToken);
+        return _identifiers.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(identifier, out var definition) ? definition : null;
     }
 
     /// <summary>Gets a rectangle previously computed for the specified use viewport and inheritance.</summary>

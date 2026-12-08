@@ -10,13 +10,13 @@ namespace HyperCodecs.H265;
 internal static class H265InterUnits
 {
     /// <summary>The prediction block width plus height that allows only uni-directional prediction.</summary>
-    private const int NoBiSize = 12;
+    private const int NoBidirectionalSize = 12;
 
     /// <summary>The inter_pred_idc value that selects both lists.</summary>
-    private const int PredBi = 2;
+    private const int PredictionBidirectional = 2;
 
     /// <summary>The context increment of the second bin of inter_pred_idc.</summary>
-    private const int InterPredSecondBin = 4;
+    private const int InterPredictionSecondBin = 4;
 
     /// <summary>The prediction blocks of a unit divided into four.</summary>
     private const int QuarterParts = 4;
@@ -25,16 +25,16 @@ internal static class H265InterUnits
     private const int HalfParts = 2;
 
     /// <summary>The bins of merge_idx that the context coded bin and the unary end take off the bypass coded length.</summary>
-    private const int MergeIdxBypassReduction = 2;
+    private const int MergeIndexBypassReduction = 2;
 
     /// <summary>The contexts of the leading bins of ref_idx.</summary>
-    private const int RefIdxContexts = 2;
+    private const int ReferenceIndexContexts = 2;
 
     /// <summary>The Exp-Golomb order of the motion vector difference magnitude.</summary>
-    private const int MvdOrder = 1;
+    private const int MotionVectorDifferenceOrder = 1;
 
     /// <summary>The smallest magnitude that the extra bins of a motion vector difference code.</summary>
-    private const int MvdExtraBase = 2;
+    private const int MotionVectorDifferenceExtraBase = 2;
 
     /// <summary>Reads and predicts the prediction units of an inter coding unit, and the rqt_root_cbf that follows.</summary>
     /// <param name="engine">The arithmetic decoder.</param>
@@ -47,12 +47,12 @@ internal static class H265InterUnits
         var firstMerged = false;
         for (var index = 0; index < count; index++)
         {
-            var block = new H265PuBlock(unit, PartArea(unit, index), index);
+            var block = new H265PredictionUnitBlock(unit, PartArea(unit, index), index);
             var merged = DecodeBlock(ref engine, context, block, false);
             firstMerged = index == 0 ? merged : firstMerged;
         }
 
-        return (unit.PartMode == H265PartMode.Part2Nx2N && firstMerged) || engine.DecodeDecision(H265CabacContexts.RqtRootCbf) == 1;
+        return (unit.PartMode == H265PartMode.Part2Nx2N && firstMerged) || engine.DecodeDecision(H265CabacContexts.ResidualQuadtreeRootCodedBlockFlag) == 1;
     }
 
     /// <summary>Reads and predicts a skipped coding unit.</summary>
@@ -103,15 +103,15 @@ internal static class H265InterUnits
     /// <param name="block">The prediction block.</param>
     /// <param name="skipped">Whether the coding unit is skipped, which implies merge mode.</param>
     /// <returns>Whether the block was coded in merge mode.</returns>
-    private static bool DecodeBlock(ref CabacEngine engine, H265SliceContext context, in H265PuBlock block, bool skipped)
+    private static bool DecodeBlock(ref CabacEngine engine, H265SliceContext context, in H265PredictionUnitBlock block, bool skipped)
     {
         var merged = skipped || engine.DecodeDecision(H265CabacContexts.MergeFlag) == 1;
-        H265PuMotion motion;
+        H265PredictionUnitMotion motion;
         if (merged)
         {
-            var maxCandidates = context.Header.Refs.MaxMergeCand;
-            var mergeIdx = maxCandidates > 1 ? ReadMergeIdx(ref engine, maxCandidates) : 0;
-            motion = H265MergeCandidates.Derive(context, block, mergeIdx);
+            var maximumCandidates = context.Header.References.MaximumMergeCandidate;
+            var mergeIndex = maximumCandidates > 1 ? ReadMergeIndex(ref engine, maximumCandidates) : 0;
+            motion = H265MergeCandidates.Derive(context, block, mergeIndex);
         }
         else
         {
@@ -125,40 +125,40 @@ internal static class H265InterUnits
 
     /// <summary>Reads merge_idx: a truncated unary code whose first bin has a context.</summary>
     /// <param name="engine">The arithmetic decoder.</param>
-    /// <param name="maxCandidates">The most merging candidates.</param>
+    /// <param name="maximumCandidates">The most merging candidates.</param>
     /// <returns>The index.</returns>
-    private static int ReadMergeIdx(ref CabacEngine engine, int maxCandidates) =>
-        engine.DecodeDecision(H265CabacContexts.MergeIdx) == 0
+    private static int ReadMergeIndex(ref CabacEngine engine, int maximumCandidates) =>
+        engine.DecodeDecision(H265CabacContexts.MergeIndex) == 0
             ? 0
-            : 1 + H265Bins.ReadTruncatedUnaryBypass(ref engine, maxCandidates - MergeIdxBypassReduction);
+            : 1 + H265Bins.ReadTruncatedUnaryBypass(ref engine, maximumCandidates - MergeIndexBypassReduction);
 
     /// <summary>Reads the explicitly coded motion of a prediction unit and derives the vectors.</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="context">The slice context.</param>
     /// <param name="block">The prediction block.</param>
     /// <returns>The motion.</returns>
-    private static H265PuMotion ReadExplicit(ref CabacEngine engine, H265SliceContext context, in H265PuBlock block)
+    private static H265PredictionUnitMotion ReadExplicit(ref CabacEngine engine, H265SliceContext context, in H265PredictionUnitBlock block)
     {
         var header = context.Header;
-        var predictionDirection = header.SliceType == H265SliceType.B ? ReadInterPredIdc(ref engine, context, block) : 0;
+        var predictionDirection = header.SliceType == H265SliceType.B ? ReadInterPredictionIndicator(ref engine, context, block) : 0;
         var vector0 = default(MotionVector);
         var vector1 = default(MotionVector);
         var list0ReferenceIndex = -1;
         var list1ReferenceIndex = -1;
         if (predictionDirection != 1)
         {
-            list0ReferenceIndex = header.Refs.NumRefIdxL0 > 1 ? ReadRefIdx(ref engine, header.Refs.NumRefIdxL0) : 0;
-            var motionVectorDifference = ReadMvd(ref engine);
-            var flag = engine.DecodeDecision(H265CabacContexts.MvpFlag);
-            vector0 = Add(H265MvPredictor.Derive(context, block, new(0, list0ReferenceIndex, flag)), motionVectorDifference);
+            list0ReferenceIndex = header.References.NumberReferenceIndexL0 > 1 ? ReadReferenceIndex(ref engine, header.References.NumberReferenceIndexL0) : 0;
+            var motionVectorDifference = ReadMotionVectorDifference(ref engine);
+            var flag = engine.DecodeDecision(H265CabacContexts.MotionVectorPredictorFlag);
+            vector0 = Add(H265MotionVectorPredictor.Derive(context, block, new(0, list0ReferenceIndex, flag)), motionVectorDifference);
         }
 
         if (predictionDirection != 0)
         {
-            list1ReferenceIndex = header.Refs.NumRefIdxL1 > 1 ? ReadRefIdx(ref engine, header.Refs.NumRefIdxL1) : 0;
-            var motionVectorDifference = header.Refs.MvdL1Zero && predictionDirection == PredBi ? default : ReadMvd(ref engine);
-            var flag = engine.DecodeDecision(H265CabacContexts.MvpFlag);
-            vector1 = Add(H265MvPredictor.Derive(context, block, new(1, list1ReferenceIndex, flag)), motionVectorDifference);
+            list1ReferenceIndex = header.References.NumberReferenceIndexL1 > 1 ? ReadReferenceIndex(ref engine, header.References.NumberReferenceIndexL1) : 0;
+            var motionVectorDifference = header.References.MotionVectorDifferenceL1Zero && predictionDirection == PredictionBidirectional ? default : ReadMotionVectorDifference(ref engine);
+            var flag = engine.DecodeDecision(H265CabacContexts.MotionVectorPredictorFlag);
+            vector1 = Add(H265MotionVectorPredictor.Derive(context, block, new(1, list1ReferenceIndex, flag)), motionVectorDifference);
         }
 
         return new(vector0, vector1, (sbyte)list0ReferenceIndex, (sbyte)list1ReferenceIndex);
@@ -176,32 +176,32 @@ internal static class H265InterUnits
     /// <param name="context">The slice context.</param>
     /// <param name="block">The prediction block.</param>
     /// <returns>0 for list 0, 1 for list 1, 2 for both.</returns>
-    private static int ReadInterPredIdc(ref CabacEngine engine, H265SliceContext context, in H265PuBlock block)
+    private static int ReadInterPredictionIndicator(ref CabacEngine engine, H265SliceContext context, in H265PredictionUnitBlock block)
     {
-        if (block.Area.Width + block.Area.Height != NoBiSize)
+        if (block.Area.Width + block.Area.Height != NoBidirectionalSize)
         {
-            var depth = context.Picture.CtDepth[context.Picture.GridIndex(block.Unit.X, block.Unit.Y)];
-            if (engine.DecodeDecision(H265CabacContexts.InterPredIdc + depth) == 1)
+            var depth = context.Picture.CodingTreeDepth[context.Picture.GridIndex(block.Unit.X, block.Unit.Y)];
+            if (engine.DecodeDecision(H265CabacContexts.InterPredictionIndicator + depth) == 1)
             {
-                return PredBi;
+                return PredictionBidirectional;
             }
         }
 
-        return engine.DecodeDecision(H265CabacContexts.InterPredIdc + InterPredSecondBin);
+        return engine.DecodeDecision(H265CabacContexts.InterPredictionIndicator + InterPredictionSecondBin);
     }
 
     /// <summary>Reads ref_idx_l0 or ref_idx_l1: a truncated unary code whose first two bins have contexts.</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="count">The pictures in the list.</param>
     /// <returns>The index.</returns>
-    private static int ReadRefIdx(ref CabacEngine engine, int count)
+    private static int ReadReferenceIndex(ref CabacEngine engine, int count)
     {
         var maximum = count - 1;
         var value = 0;
         while (value < maximum)
         {
-            var bin = value < RefIdxContexts
-                ? engine.DecodeDecision(H265CabacContexts.RefIdx + value)
+            var bin = value < ReferenceIndexContexts
+                ? engine.DecodeDecision(H265CabacContexts.ReferenceIndex + value)
                 : engine.DecodeBypass();
             if (bin == 0)
             {
@@ -217,14 +217,14 @@ internal static class H265InterUnits
     /// <summary>Reads a motion vector difference, mvd_coding() (7.3.8.9).</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <returns>The difference.</returns>
-    private static MotionVector ReadMvd(ref CabacEngine engine)
+    private static MotionVector ReadMotionVectorDifference(ref CabacEngine engine)
     {
-        var greater0X = engine.DecodeDecision(H265CabacContexts.AbsMvdGreater0) == 1;
-        var greater0Y = engine.DecodeDecision(H265CabacContexts.AbsMvdGreater0) == 1;
-        var greater1X = greater0X && engine.DecodeDecision(H265CabacContexts.AbsMvdGreater1) == 1;
-        var greater1Y = greater0Y && engine.DecodeDecision(H265CabacContexts.AbsMvdGreater1) == 1;
-        var x = ReadMvdComponent(ref engine, greater0X, greater1X);
-        var y = ReadMvdComponent(ref engine, greater0Y, greater1Y);
+        var greater0X = engine.DecodeDecision(H265CabacContexts.AbsoluteMotionVectorDifferenceGreater0) == 1;
+        var greater0Y = engine.DecodeDecision(H265CabacContexts.AbsoluteMotionVectorDifferenceGreater0) == 1;
+        var greater1X = greater0X && engine.DecodeDecision(H265CabacContexts.AbsoluteMotionVectorDifferenceGreater1) == 1;
+        var greater1Y = greater0Y && engine.DecodeDecision(H265CabacContexts.AbsoluteMotionVectorDifferenceGreater1) == 1;
+        var x = ReadMotionVectorDifferenceComponent(ref engine, greater0X, greater1X);
+        var y = ReadMotionVectorDifferenceComponent(ref engine, greater0Y, greater1Y);
         return new(x, y);
     }
 
@@ -233,14 +233,14 @@ internal static class H265InterUnits
     /// <param name="greater0">Whether the magnitude is above 0.</param>
     /// <param name="greater1">Whether the magnitude is above 1.</param>
     /// <returns>The component.</returns>
-    private static int ReadMvdComponent(ref CabacEngine engine, bool greater0, bool greater1)
+    private static int ReadMotionVectorDifferenceComponent(ref CabacEngine engine, bool greater0, bool greater1)
     {
         if (!greater0)
         {
             return 0;
         }
 
-        var magnitude = greater1 ? MvdExtraBase + H265Bins.ReadExpGolombBypass(ref engine, MvdOrder) : 1;
+        var magnitude = greater1 ? MotionVectorDifferenceExtraBase + H265Bins.ReadExponentGolombBypass(ref engine, MotionVectorDifferenceOrder) : 1;
         return engine.DecodeBypass() == 1 ? -magnitude : magnitude;
     }
 
@@ -248,7 +248,7 @@ internal static class H265InterUnits
     /// <param name="context">The slice context.</param>
     /// <param name="area">The block.</param>
     /// <param name="motion">The motion.</param>
-    private static void Store(H265SliceContext context, BlockRect area, H265PuMotion motion)
+    private static void Store(H265SliceContext context, BlockRect area, H265PredictionUnitMotion motion)
     {
         var picture = context.Picture;
         var columns = area.Width >> H265Picture.GridLog2;

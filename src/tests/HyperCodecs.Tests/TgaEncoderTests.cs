@@ -55,7 +55,7 @@ public sealed class TgaEncoderTests
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task EncodeRle_MixedPixels_WritesExactTypeTenPackets(CancellationToken cancellationToken)
+    public async Task EncodeRunLength_MixedPixels_WritesExactTypeTenPackets(CancellationToken cancellationToken)
     {
         const int Width = 9;
         const int ExtensionOffset = 46;
@@ -63,7 +63,7 @@ public sealed class TgaEncoderTests
         const string ExpectedImage = "00000A000000000000000000090001002028010302010003020180810C0B0A0D011514131621201F22822B2A292C";
         const string ExpectedFooter = "2E0000000000000054525545564953494F4E2D5846494C452E00";
         var output = new ArrayBufferWriter<byte>();
-        TgaEncoder.EncodeRle(Convert.FromHexString(Input), new(Width, 1), output, cancellationToken);
+        TgaEncoder.EncodeRunLength(Convert.FromHexString(Input), new(Width, 1), output, cancellationToken);
         var encoded = output.WrittenMemory;
 
         await Assert.That(encoded.Length).IsEqualTo(ExtensionOffset + ExtensionLength + FooterLength);
@@ -75,14 +75,14 @@ public sealed class TgaEncoderTests
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task EncodeRle_ConstantRows_SplitsAt128PixelsAndEachRow(CancellationToken cancellationToken)
+    public async Task EncodeRunLength_ConstantRows_SplitsAt128PixelsAndEachRow(CancellationToken cancellationToken)
     {
         const int Width = 130;
         const int Height = 2;
         const int EncodedRasterLength = 20;
         const string ExpectedPackets = "FF030201808103020180FF030201808103020180";
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var sample = Convert.FromHexString("01020380");
         for (var index = 0; index < pixels.Length; index += ImageSize.PixelBytes)
         {
@@ -90,7 +90,7 @@ public sealed class TgaEncoderTests
         }
 
         var output = new ArrayBufferWriter<byte>();
-        TgaEncoder.EncodeRle(pixels, size, output, cancellationToken);
+        TgaEncoder.EncodeRunLength(pixels, size, output, cancellationToken);
 
         await Assert.That(Convert.ToHexString(output.WrittenSpan.Slice(HeaderLength, EncodedRasterLength))).IsEqualTo(ExpectedPackets);
         await Assert.That(output.WrittenCount).IsEqualTo(HeaderLength + EncodedRasterLength + ExtensionLength + FooterLength);
@@ -100,20 +100,20 @@ public sealed class TgaEncoderTests
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task EncodeRle_DistinctPixels_SplitsRawPacketAt128Pixels(CancellationToken cancellationToken)
+    public async Task EncodeRunLength_DistinctPixels_SplitsRawPacketAt128Pixels(CancellationToken cancellationToken)
     {
         const int RawLimit = 128;
         const byte FirstHeader = 0x7F;
         const int NextPacketOffset = HeaderLength + 1 + (RawLimit * ImageSize.PixelBytes);
         var size = new ImageSize(RawLimit + 1, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var column = 0; column < size.Width; column++)
         {
             pixels[column * ImageSize.PixelBytes] = (byte)column;
         }
 
         var output = new ArrayBufferWriter<byte>();
-        TgaEncoder.EncodeRle(pixels, size, output, cancellationToken);
+        TgaEncoder.EncodeRunLength(pixels, size, output, cancellationToken);
 
         await Assert.That(output.WrittenSpan[HeaderLength]).IsEqualTo(FirstHeader);
         await Assert.That(output.WrittenSpan[NextPacketOffset]).IsEqualTo((byte)0);
@@ -127,7 +127,7 @@ public sealed class TgaEncoderTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task Encode_GeneratedRgba_RoundtripsExactly(bool runLength, CancellationToken cancellationToken)
+    public async Task Encode_GeneratedRedGreenBlueAlpha_RoundtripsExactly(bool runLength, CancellationToken cancellationToken)
     {
         const int SampleCount = 128;
         const int MaximumWidth = 257;
@@ -135,7 +135,7 @@ public sealed class TgaEncoderTests
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
         var rasters = sizes.SelectMany(static size => Gen.Select(
-            Gen.Byte.Array[size.RgbaByteCount],
+            Gen.Byte.Array[size.RedGreenBlueAlphaByteCount],
             Gen.Bool,
             (pixels, repeat) => CreateRaster(size, pixels, repeat)));
         await rasters.SampleAsync(raster => AssertRoundtripAsync(raster, runLength, cancellationToken), seed: Seed, iter: SampleCount, threads: 1);
@@ -152,7 +152,7 @@ public sealed class TgaEncoderTests
     {
         const int Oversized = ushort.MaxValue + 1;
         var size = oversizedWidth ? new ImageSize(Oversized, 1) : new ImageSize(1, Oversized);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var output = new ArrayBufferWriter<byte>();
         await Assert.That(() => TgaEncoder.Encode(pixels, size, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
@@ -204,7 +204,7 @@ public sealed class TgaEncoderTests
         var output = new ArrayBufferWriter<byte>();
         if (runLength)
         {
-            TgaEncoder.EncodeRle(raster.Pixels, raster.Size, output, cancellationToken);
+            TgaEncoder.EncodeRunLength(raster.Pixels, raster.Size, output, cancellationToken);
         }
         else
         {

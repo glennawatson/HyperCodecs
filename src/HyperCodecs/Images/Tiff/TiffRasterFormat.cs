@@ -14,8 +14,8 @@ public enum TiffRasterFormat
     Gray8 = 1,
 
     /// <summary>Three consecutive red, green, and blue bytes per pixel.</summary>
-    Rgb24 = 2,
+    RedGreenBlue24 = 2,
 
     /// <summary>Four consecutive blue, green, red, and straight-alpha bytes per pixel.</summary>
-    Bgra32 = 3,
+    BlueGreenRedAlpha32 = 3,
 }

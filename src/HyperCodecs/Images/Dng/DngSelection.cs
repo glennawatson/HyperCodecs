@@ -17,11 +17,11 @@ internal readonly record struct DngSelection(TiffDirectoryHeader Root, DngVersio
     /// <summary>The TIFF photometric value for grayscale previews.</summary>
     internal const ulong Grayscale = 1;
 
-    /// <summary>The TIFF photometric value for RGB previews.</summary>
-    internal const ulong Rgb = 2;
+    /// <summary>The TIFF photometric value for red-green-blue previews.</summary>
+    internal const ulong RedGreenBlue = 2;
 
     /// <summary>The TIFF photometric value for luma and chroma previews.</summary>
-    internal const ulong YCbCr = 6;
+    internal const ulong LumaChroma = 6;
 
     /// <summary>The TIFF-EP photometric value for color filter arrays.</summary>
     internal const ulong ColorFilterArray = 32_803;
@@ -121,7 +121,7 @@ internal readonly record struct DngSelection(TiffDirectoryHeader Root, DngVersio
         return selection;
     }
 
-    /// <summary>Reads the child images listed in SubIFDs, not the unrelated EXIF or GPS directories.</summary>
+    /// <summary>Reads the child images listed in SubIFDs, not the unrelated EXIF or global positioning system directories.</summary>
     /// <param name="parent">The directory containing the SubIFDs field.</param>
     /// <param name="selection">The images selected before examining these children.</param>
     /// <param name="cancellationToken">Cancels traversal of the SubIFDs field.</param>
@@ -129,7 +129,7 @@ internal readonly record struct DngSelection(TiffDirectoryHeader Root, DngVersio
     /// <exception cref="InvalidDataException">A child pointer refers to its parent or the root directory.</exception>
     private static DngSelection SelectChildren(DngDirectory parent, DngSelection selection, CancellationToken cancellationToken)
     {
-        var children = parent.Find(DngTags.SubIfds);
+        var children = parent.Find(DngTags.SubImageFileDirectories);
         for (var index = 0; index < children.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -159,7 +159,7 @@ internal readonly record struct DngSelection(TiffDirectoryHeader Root, DngVersio
             return selection with { RawOffset = directory.Offset };
         }
 
-        if (subfile != 1 || photometric is not (Grayscale or Rgb or YCbCr))
+        if (subfile != 1 || photometric is not (Grayscale or RedGreenBlue or LumaChroma))
         {
             return selection;
         }

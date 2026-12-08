@@ -7,7 +7,7 @@ namespace HyperCodecs.Images.Jpeg;
 /// <summary>The arithmetic probability estimates and transitions in T.81 Table D.3.</summary>
 internal static class JpegArithmeticProbabilities
 {
-    /// <summary>The non-adapting estimate used to code AC signs (T.81 F.1.4.4.2).</summary>
+    /// <summary>The non-adapting estimate used to code detail signs (T.81 F.1.4.4.2).</summary>
     internal const byte Fixed = 0x71;
 
     /// <summary>Gets the packed Qe, next MPS index, and next LPS index with its optional MPS flip.</summary>

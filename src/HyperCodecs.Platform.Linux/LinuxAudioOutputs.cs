@@ -11,7 +11,7 @@ namespace HyperCodecs.Platform.Audio;
 public static class LinuxAudioOutputs
 {
     /// <summary>Makes the output.</summary>
-    /// <returns>The output, or <see langword="null"/> when the system is not Linux.</returns>
+    /// <returns>The output, which starts only when libpulse-simple loads and a sound server answers.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static IStreamingAudioOutput? Create() => OperatingSystem.IsLinux() ? new PulseStreamingAudioOutput() : null;
+    public static IStreamingAudioOutput Create() => new PulseStreamingAudioOutput();
 }

@@ -22,10 +22,10 @@ public class HyperCodecsJpeg2000ConfiguredEncoderBenchmarks
     private static readonly ImageSize Size = new(Width, Height);
 
     /// <summary>The packed RGBA input.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The reusable output buffer.</summary>
-    private readonly ArrayBufferWriter<byte> _destination = new(Size.RgbaByteCount);
+    private readonly ArrayBufferWriter<byte> _destination = new(Size.RedGreenBlueAlphaByteCount);
 
     /// <summary>The selected transform, precinct and layer settings.</summary>
     private Jpeg2000EncodingOptions _options;

@@ -23,9 +23,9 @@ internal static class JpegEncoderInk
     /// <param name="samples">One or four full-resolution component blocks.</param>
     internal static void ReadBlock(JpegEncoderRaster raster, int left, int top, Span<float> samples)
     {
-        const int Side = JpegDctOrder.Side;
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
         const int Channels = JpegEncoderSampling.InkComponents;
-        var first = samples.Length == JpegDctOrder.Coefficients ? JpegEncoderSampling.BlackComponent : 0;
+        var first = samples.Length == JpegDiscreteCosineTransformOrder.Coefficients ? JpegEncoderSampling.BlackComponent : 0;
         left = Math.Min(left, raster.Size.Width - 1);
         var width = Math.Min(raster.Size.Width - left, Side);
         var rowBytes = width * Channels;
@@ -59,7 +59,7 @@ internal static class JpegEncoderInk
             return;
         }
 
-        const int Block = JpegDctOrder.Coefficients;
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
         ref var source = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, uint>(input));
         ref var target = ref MemoryMarshal.GetReference(output);
         var lower = Vector128.LoadUnsafe(ref source);
@@ -81,7 +81,7 @@ internal static class JpegEncoderInk
     /// <param name="first">The first requested channel.</param>
     private static void ReadWide(ReadOnlySpan<byte> input, Span<float> output, int first)
     {
-        const int Block = JpegDctOrder.Coefficients;
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
         var packed = Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, uint>(input)));
         ref var target = ref MemoryMarshal.GetReference(output);
         var mask = Vector256.Create((uint)byte.MaxValue);
@@ -100,10 +100,10 @@ internal static class JpegEncoderInk
     /// <param name="width">The number of available pixels.</param>
     private static void ReadScalar(ReadOnlySpan<byte> input, Span<float> output, int first, int width)
     {
-        const int Block = JpegDctOrder.Coefficients;
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
         for (var component = first; component < JpegEncoderSampling.InkComponents; component++)
         {
-            var row = output.Slice((component - first) * Block, JpegDctOrder.Side);
+            var row = output.Slice((component - first) * Block, JpegDiscreteCosineTransformOrder.Side);
             for (var x = 0; x < width; x++)
             {
                 row[x] = Center - input[(x * JpegEncoderSampling.InkComponents) + component];

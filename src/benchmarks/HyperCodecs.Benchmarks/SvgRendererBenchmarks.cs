@@ -55,7 +55,7 @@ public class SvgRendererBenchmarks
         """u8.ToArray();
 
     /// <summary>The caller-owned output retained across invocations.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>Renders reused curves and clips them at each transformed symbol viewport.</summary>
     /// <returns>One channel of the rendered artwork.</returns>
@@ -88,7 +88,7 @@ public class SvgRendererBenchmarks
     /// <returns>An SVG image document with deterministic pixels.</returns>
     private static byte[] CreateRasterArtwork()
     {
-        var pixels = new byte[Size.RgbaByteCount];
+        var pixels = new byte[Size.RedGreenBlueAlphaByteCount];
         for (var position = 0; position < pixels.Length; position += ImageSize.PixelBytes)
         {
             pixels[position] = (byte)position;

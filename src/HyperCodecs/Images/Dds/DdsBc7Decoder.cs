@@ -76,9 +76,9 @@ internal static class DdsBc7Decoder
         const int Edge = DdsBlockDecoder.Edge;
         var colors = 1 << layout.Width;
         Span<uint> palette = stackalloc uint[MaximumColors];
-        for (var i = 0; i < endpoints.Length; i += sizeof(ushort))
+        for (var index = 0; index < endpoints.Length; index += sizeof(ushort))
         {
-            DdsBc7Palette.Build(palette.Slice(i / sizeof(ushort) * colors, colors), endpoints[i], endpoints[i + 1]);
+            DdsBc7Palette.Build(palette.Slice(index / sizeof(ushort) * colors, colors), endpoints[index], endpoints[index + 1]);
         }
 
         var flags = layout.Partition;
@@ -113,7 +113,7 @@ internal static class DdsBc7Decoder
         DdsBc7Palette.Build(secondary, endpoints[0], endpoints[1]);
         var first = (ulong)bits;
         var second = (ulong)(bits >> ((layout.PrimaryWidth * DdsBlockDecoder.Pixels) - 1));
-        var rgbMask = layout.SecondaryIsColor == 0 ? ~OpaqueAlpha : OpaqueAlpha;
+        var redGreenBlueMask = layout.SecondaryIsColor == 0 ? ~OpaqueAlpha : OpaqueAlpha;
         for (var y = 0; y < Edge; y++)
         {
             var row = destination.Slice(y * stride, DdsBlockDecoder.RowBytes);
@@ -122,27 +122,27 @@ internal static class DdsBc7Decoder
                 var anchor = (x | y) == 0 ? 1 : 0;
                 var primaryColor = primary[TakeIndex(ref first, layout.PrimaryWidth - anchor)];
                 var secondaryColor = secondary[TakeIndex(ref second, layout.SecondaryWidth - anchor)];
-                var color = (primaryColor & rgbMask) | (secondaryColor & ~rgbMask);
+                var color = (primaryColor & redGreenBlueMask) | (secondaryColor & ~redGreenBlueMask);
                 BinaryPrimitives.WriteUInt32LittleEndian(row[(x * ImageSize.PixelBytes)..], Rotate(color, layout.Rotation));
             }
         }
     }
 
     /// <summary>Swaps alpha with the specified colour byte after interpolation.</summary>
-    /// <param name="rgba">The packed RGBA value.</param>
+    /// <param name="redGreenBlueAlpha">The packed RGBA value.</param>
     /// <param name="rotation">Zero for unchanged, or one through three for red through blue.</param>
     /// <returns>The rotated RGBA value.</returns>
-    private static uint Rotate(uint rgba, int rotation)
+    private static uint Rotate(uint redGreenBlueAlpha, int rotation)
     {
         if (rotation == 0)
         {
-            return rgba;
+            return redGreenBlueAlpha;
         }
 
         const int AlphaShift = DdsBc7Endpoints.AlphaChannel * DdsBc7Endpoints.ChannelBits;
         var shift = (rotation - 1) * DdsBc7Endpoints.ChannelBits;
-        var difference = ((rgba >> shift) ^ (rgba >> AlphaShift)) & byte.MaxValue;
-        return rgba ^ (difference << shift) ^ (difference << AlphaShift);
+        var difference = ((redGreenBlueAlpha >> shift) ^ (redGreenBlueAlpha >> AlphaShift)) & byte.MaxValue;
+        return redGreenBlueAlpha ^ (difference << shift) ^ (difference << AlphaShift);
     }
 
     /// <summary>Reads the next index from one plane.</summary>

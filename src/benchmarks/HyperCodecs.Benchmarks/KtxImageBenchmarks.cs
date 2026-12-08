@@ -47,7 +47,7 @@ public class KtxImageBenchmarks
     private const int AlphaOffset = 3;
 
     /// <summary>The specified bgra format for this layout.</summary>
-    private const uint BgraFormat = 0x80E1;
+    private const uint BlueGreenRedAlphaFormat = 0x80E1;
 
     /// <summary>The specified zlib scheme for this layout.</summary>
     private const uint ZlibScheme = 3;
@@ -59,13 +59,13 @@ public class KtxImageBenchmarks
     private static readonly ImageSize Size = new(RasterWidth, RasterHeight);
 
     /// <summary>The reusable output writer.</summary>
-    private readonly ArrayBufferWriter<byte> _writer = new(Size.RgbaByteCount + WriterAllowance);
+    private readonly ArrayBufferWriter<byte> _writer = new(Size.RedGreenBlueAlphaByteCount + WriterAllowance);
 
     /// <summary>The packed source pixels.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The reusable decoded pixel buffer.</summary>
-    private readonly byte[] _decoded = new byte[Size.RgbaByteCount];
+    private readonly byte[] _decoded = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The uncompressed KTX 1 input file.</summary>
     private byte[] _version1 = [];
@@ -74,7 +74,7 @@ public class KtxImageBenchmarks
     private byte[] _version2 = [];
 
     /// <summary>The KTX 1 file using BGRA texel order.</summary>
-    private byte[] _bgra = [];
+    private byte[] _blueGreenRedAlpha = [];
 
     /// <summary>The KTX 2 file with horizontal reflection metadata.</summary>
     private byte[] _reflected = [];
@@ -104,7 +104,7 @@ public class KtxImageBenchmarks
         _version1 = _writer.WrittenSpan.ToArray();
         _ = EncodeVersion2();
         _version2 = _writer.WrittenSpan.ToArray();
-        _bgra = MakeBgra(_version1);
+        _blueGreenRedAlpha = MakeBlueGreenRedAlpha(_version1);
         _reflected = [.. _version2];
         _reflected[Ktx2OrientationOffset] = (byte)'l';
         _reflected[Ktx2OrientationOffset + 1] = (byte)'u';
@@ -140,24 +140,24 @@ public class KtxImageBenchmarks
     public int EncodeVersion2Zstandard()
     {
         _writer.ResetWrittenCount();
-        KtxImages.EncodeVersion2Zstandard(_pixels, Size, KtxTextureEncoding.Rgba8, _writer, CancellationToken.None);
+        KtxImages.EncodeVersion2Zstandard(_pixels, Size, KtxTextureEncoding.RedGreenBlueAlpha8, _writer, CancellationToken.None);
         return _writer.WrittenCount;
     }
 
     /// <summary>Reads a KTX 1 raster already in the destination channel order.</summary>
     /// <returns>The decoded dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodeVersion1Rgba() => KtxImages.Decode(_version1, _decoded, CancellationToken.None);
+    public ImageSize DecodeVersion1RedGreenBlueAlpha() => KtxImages.Decode(_version1, _decoded, CancellationToken.None);
 
     /// <summary>Reads KTX 1 BGRA rows, including the scalar tail after SIMD shuffling.</summary>
     /// <returns>The decoded dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodeVersion1Bgra() => KtxImages.Decode(_bgra, _decoded, CancellationToken.None);
+    public ImageSize DecodeVersion1BlueGreenRedAlpha() => KtxImages.Decode(_blueGreenRedAlpha, _decoded, CancellationToken.None);
 
     /// <summary>Reads uncompressed KTX 2 pixels using the direct-copy path.</summary>
     /// <returns>The decoded dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodeVersion2Rgba() => KtxImages.Decode(_version2, _decoded, CancellationToken.None);
+    public ImageSize DecodeVersion2RedGreenBlueAlpha() => KtxImages.Decode(_version2, _decoded, CancellationToken.None);
 
     /// <summary>Reads KTX 2 scanlines with both axes reversed.</summary>
     /// <returns>The decoded dimensions.</returns>
@@ -177,10 +177,10 @@ public class KtxImageBenchmarks
     /// <summary>Creates a KTX 1 texture with a BGRA transfer layout.</summary>
     /// <param name="version1">A KTX 1 straight RGBA8 texture.</param>
     /// <returns>The texture in BGRA order.</returns>
-    private static byte[] MakeBgra(byte[] version1)
+    private static byte[] MakeBlueGreenRedAlpha(byte[] version1)
     {
         byte[] result = [.. version1];
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(Ktx1FormatOffset), BgraFormat);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(Ktx1FormatOffset), BlueGreenRedAlphaFormat);
         for (var offset = Ktx1HeaderBytes; offset < result.Length; offset += ImageSize.PixelBytes)
         {
             result[offset] = version1[offset + BlueOffset];

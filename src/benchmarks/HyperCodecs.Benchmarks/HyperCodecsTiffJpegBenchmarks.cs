@@ -46,7 +46,7 @@ public class HyperCodecsTiffJpegBenchmarks
     public void Setup()
     {
         var size = new ImageSize(Edge, Edge);
-        _pixels = new byte[size.RgbaByteCount];
+        _pixels = new byte[size.RedGreenBlueAlphaByteCount];
         SetPixels(_pixels, size);
         var encoded = new ArrayBufferWriter<byte>();
         JpegEncoder.Encode(_pixels, size, encoded, CancellationToken.None);

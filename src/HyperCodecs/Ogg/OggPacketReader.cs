@@ -14,7 +14,7 @@ namespace HyperCodecs.Ogg;
 /// than 255 ends a packet, so a packet can span pages. The reader joins the pieces of a packet in a buffer and skips the pages of
 /// other streams.
 /// </summary>
-[DebuggerDisplay("OggPacketReader: page at {_pageOffset}")]
+[DebuggerDisplay("OggPacketReader: stream {Serial}, next page at {_nextPage}")]
 internal sealed class OggPacketReader : IDisposable
 {
     /// <summary>The bytes of a page header before its segment table.</summary>
@@ -56,9 +56,6 @@ internal sealed class OggPacketReader : IDisposable
     /// <summary>The bytes in the buffer.</summary>
     private int _length;
 
-    /// <summary>The file offset of the current page.</summary>
-    private long _pageOffset;
-
     /// <summary>The file offset of the next page.</summary>
     private long _nextPage;
 
@@ -98,9 +95,6 @@ internal sealed class OggPacketReader : IDisposable
     /// <summary>Gets the file offset of the page after the one being read.</summary>
     internal long NextPageOffset => _nextPage;
 
-    /// <summary>Gets the file offset of the page the last packet ended on.</summary>
-    internal long PageOffset => _pageOffset;
-
     /// <summary>Gets the last packet.</summary>
     internal ReadOnlySpan<byte> Packet => _buffer.AsSpan(0, _length);
 
@@ -115,10 +109,6 @@ internal sealed class OggPacketReader : IDisposable
             ArrayPool<byte>.Shared.Return(buffer);
         }
     }
-
-    /// <summary>Follows one stream, or the first stream seen.</summary>
-    /// <param name="serial">The stream number.</param>
-    internal void Follow(uint serial) => Serial = serial;
 
     /// <summary>Moves to a page, dropping any packet being joined.</summary>
     /// <param name="offset">The file offset of the page.</param>
@@ -211,7 +201,6 @@ internal sealed class OggPacketReader : IDisposable
                 continue;
             }
 
-            _pageOffset = header.Offset;
             _bodyOffset = header.Offset + header.HeaderLength;
             _segments = header.Segments;
             _segment = 0;
@@ -262,6 +251,14 @@ internal sealed class OggPacketReader : IDisposable
             }
 
             var body = _window.Get(_bodyOffset + _used, size);
+            if (body.Length < size)
+            {
+                // The file ends inside the page body, so the packet being joined is lost.
+                _segment = _segments;
+                _length = 0;
+                return false;
+            }
+
             body[..size].CopyTo(_buffer.AsSpan(_length));
             _length += size;
             _used += size;

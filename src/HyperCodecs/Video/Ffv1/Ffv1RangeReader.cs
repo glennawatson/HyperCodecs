@@ -67,7 +67,7 @@ internal ref struct Ffv1RangeReader
     /// <summary>Consumes the RFC 9043 §3.8.1.1.1 sentinel and reuses its lookahead byte as Rice input.</summary>
     /// <returns>The bit reader at the first Golomb-Rice code in the slice.</returns>
     /// <exception cref="InvalidDataException">The range header has no valid transition to sample data.</exception>
-    internal MsbBitReader ReadRiceTail()
+    internal MostSignificantBitReader ReadRiceTail()
     {
         var sentinel = (byte)(Ffv1RangeStates.Initial + 1);
         _ = ReadBit(ref sentinel);

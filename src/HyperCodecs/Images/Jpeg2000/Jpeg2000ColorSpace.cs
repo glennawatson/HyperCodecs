@@ -11,7 +11,7 @@ public enum Jpeg2000ColorSpace : uint
     Automatic = 0,
 
     /// <summary>Four cyan, magenta, yellow and black ink planes (JPX only).</summary>
-    Cmyk = 12,
+    CyanMagentaYellowBlack = 12,
 
     /// <summary>Three CIELab lightness and opponent-colour planes (JPX only).</summary>
     CieLab = 14,
@@ -29,7 +29,7 @@ public enum Jpeg2000ColorSpace : uint
     ExtendedSrgb = 20,
 
     /// <summary>Three D50 reference-output RGB planes using ISO 22028-2 (JPX only).</summary>
-    RommRgb = 21,
+    RommRedGreenBlue = 21,
 
     /// <summary>Three luma and chroma planes in the PIMA e-sYCC colour space (JPX only).</summary>
     ExtendedSycc = 24,

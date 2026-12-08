@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -12,7 +11,7 @@ namespace HyperCodecs.Images.Gif;
 internal ref struct GifEncoderPalette
 {
     /// <summary>The power-of-two lookup size, keeping the table at most half full.</summary>
-    internal const int Slots = GifColours.MaxColours * 2;
+    internal const int Slots = GifColours.MaximumColours * 2;
 
     /// <summary>The bit offset of the green channel in a little-endian RGBA word.</summary>
     private const int GreenShift = 8;
@@ -78,17 +77,17 @@ internal ref struct GifEncoderPalette
     /// <param name="token">Cancels palette construction between rows.</param>
     internal void IndexPixels(ReadOnlySpan<byte> pixels, int width, Span<byte> indices, CancellationToken token)
     {
-        var rgba = MemoryMarshal.Cast<byte, uint>(pixels);
-        for (var offset = 0; offset < rgba.Length; offset += width)
+        var redGreenBlueAlpha = MemoryMarshal.Cast<byte, uint>(pixels);
+        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += width)
         {
             token.ThrowIfCancellationRequested();
-            IndexRow(rgba.Slice(offset, width), indices.IsEmpty ? default : indices.Slice(offset, width));
+            IndexRow(redGreenBlueAlpha.Slice(offset, width), indices.IsEmpty ? default : indices.Slice(offset, width));
         }
     }
 
     /// <summary>Writes the unpadded RGB colour table.</summary>
     /// <param name="output">Space for three bytes per occupied entry.</param>
-    internal readonly void WriteRgb(Span<byte> output)
+    internal readonly void WriteRedGreenBlue(Span<byte> output)
     {
         for (var index = 0; index < Count; index++)
         {
@@ -139,7 +138,7 @@ internal ref struct GifEncoderPalette
         for (var offset = 0; offset < row.Length;)
         {
             var pixel = row[offset];
-            var entry = Add(BitConverter.IsLittleEndian ? pixel : BinaryPrimitives.ReverseEndianness(pixel));
+            var entry = Add(NativeWords.Reorder(pixel));
             var run = RunLength(row[offset..], pixel);
             if (!indices.IsEmpty)
             {
@@ -177,7 +176,7 @@ internal ref struct GifEncoderPalette
             return (byte)(entry - 1);
         }
 
-        if (Count == GifColours.MaxColours)
+        if (Count == GifColours.MaximumColours)
         {
             throw new ArgumentException("GIF needs at most 256 colours including transparency; quantize explicitly before encoding.");
         }

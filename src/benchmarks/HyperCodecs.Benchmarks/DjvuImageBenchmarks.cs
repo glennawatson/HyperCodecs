@@ -22,7 +22,7 @@ public class DjvuImageBenchmarks
     {
         _source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-group4.djvu"));
         var size = DjvuImages.GetSize(_source, 0, CancellationToken.None);
-        _destination = new byte[size.RgbaByteCount];
+        _destination = new byte[size.RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Reads the stored dimensions without decompressing the mask.</summary>

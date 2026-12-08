@@ -10,7 +10,7 @@ namespace HyperCodecs.ProRes;
 internal static class ProResCoefficientWriter
 {
     /// <summary>The initial DC difference selecting the order-three codebook.</summary>
-    private const int InitialDcDifference = 3;
+    private const int InitialAverageDifference = 3;
 
     /// <summary>The initial run selecting the order-zero codebook.</summary>
     private const int InitialRun = 4;
@@ -19,10 +19,10 @@ internal static class ProResCoefficientWriter
     private const int InitialLevel = 1;
 
     /// <summary>The order of the first DC symbol.</summary>
-    private static readonly ProResGolombCode FirstDc = ProResGolombCode.Exponential(5);
+    private static readonly ProResGolombCode FirstAverage = ProResGolombCode.Exponential(5);
 
     /// <summary>Codebooks indexed by the saturated absolute value of the last DC difference, RDD 36 Table 9.</summary>
-    private static readonly ProResGolombCode[] DcCodes =
+    private static readonly ProResGolombCode[] AverageCodes =
     [
         ProResGolombCode.Exponential(0),
         ProResGolombCode.Exponential(1),
@@ -58,24 +58,24 @@ internal static class ProResCoefficientWriter
     /// <returns>The number of bytes written.</returns>
     internal static int Write(ReadOnlySpan<int> coefficients, int blocks, Span<byte> destination)
     {
-        var writer = new MsbBitWriter(destination);
-        WriteDc(coefficients[..blocks], ref writer);
-        WriteAc(coefficients[blocks..], ref writer);
+        var writer = new MostSignificantBitWriter(destination);
+        WriteAverage(coefficients[..blocks], ref writer);
+        WriteDetail(coefficients[blocks..], ref writer);
         return writer.Complete();
     }
 
     /// <summary>Writes DC coefficients using the last difference to choose the code and sign convention.</summary>
     /// <param name="coefficients">The DC coefficient of each component block.</param>
     /// <param name="writer">The component bitstream.</param>
-    private static void WriteDc(ReadOnlySpan<int> coefficients, scoped ref MsbBitWriter writer)
+    private static void WriteAverage(ReadOnlySpan<int> coefficients, scoped ref MostSignificantBitWriter writer)
     {
         var previous = coefficients[0];
-        var previousDifference = InitialDcDifference;
-        FirstDc.Write(ref writer, SignedSymbol(previous));
+        var previousDifference = InitialAverageDifference;
+        FirstAverage.Write(ref writer, SignedSymbol(previous));
         foreach (var coefficient in coefficients[1..])
         {
             var difference = coefficient - previous;
-            var codebook = DcCodes[Math.Min(Math.Abs(previousDifference), DcCodes.Length - 1)];
+            var codebook = AverageCodes[Math.Min(Math.Abs(previousDifference), AverageCodes.Length - 1)];
             codebook.Write(ref writer, SignedSymbol(previousDifference < 0 ? -difference : difference));
             previous = coefficient;
             previousDifference = difference;
@@ -85,7 +85,7 @@ internal static class ProResCoefficientWriter
     /// <summary>Writes each nonzero AC coefficient, leaving the trailing zero run implicit.</summary>
     /// <param name="coefficients">The coefficients after the DC values.</param>
     /// <param name="writer">The component bitstream.</param>
-    private static void WriteAc(ReadOnlySpan<int> coefficients, scoped ref MsbBitWriter writer)
+    private static void WriteDetail(ReadOnlySpan<int> coefficients, scoped ref MostSignificantBitWriter writer)
     {
         var previousRun = InitialRun;
         var previousLevel = InitialLevel;

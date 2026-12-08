@@ -69,7 +69,7 @@ internal static class PictEncoder
     /// <param name="width">The number of samples in one plane of a scan line.</param>
     /// <param name="destination">The writer positioned at the first row.</param>
     /// <param name="cancellationToken">Cancels before processing each scan line.</param>
-    /// <returns>The byte count of the prefixed raster, for aligning the end opcode.</returns>
+    /// <returns>The byte count of the prefixed raster, for aligning the end operation code.</returns>
     private static int WritePackedRows(ReadOnlySpan<byte> pixels, int width, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         var stride = width * ImageSize.PixelBytes;

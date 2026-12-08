@@ -21,7 +21,7 @@ internal static class SgiImage
     internal static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         var header = SgiHeader.Read(source, cancellationToken);
-        var byteCount = header.Size.RgbaByteCount;
+        var byteCount = header.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
 
         var tableBytes = ValidateRows(source, header);
@@ -72,8 +72,8 @@ internal static class SgiImage
             var red = source.Slice(offset, width);
             var green = header.Channels == 1 ? red : source.Slice(offset + planeBytes, width);
             var blue = header.Channels == 1 ? red : source.Slice(offset + planeBytes + planeBytes, width);
-            var alpha = header.Channels == ImageSize.PixelBytes ? source.Slice(offset + (SgiHeader.RgbChannels * planeBytes), width) : [];
-            PlanarRgba8.Write(red, green, blue, alpha, destination.Slice(y * rowBytes, rowBytes));
+            var alpha = header.Channels == ImageSize.PixelBytes ? source.Slice(offset + (SgiHeader.RedGreenBlueChannels * planeBytes), width) : [];
+            PlanarRedGreenBlueAlpha8.Write(red, green, blue, alpha, destination.Slice(y * rowBytes, rowBytes));
         }
     }
 
@@ -155,7 +155,7 @@ internal static class SgiImage
             }
         }
 
-        for (var position = SgiHeader.RgbChannels; position < row.Length; position += ImageSize.PixelBytes)
+        for (var position = SgiHeader.RedGreenBlueChannels; position < row.Length; position += ImageSize.PixelBytes)
         {
             row[position] = byte.MaxValue;
         }

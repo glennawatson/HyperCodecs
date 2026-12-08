@@ -23,11 +23,11 @@ internal readonly ref struct EmfPlusSurface(Span<uint> pixels, ImageSize size, M
     private readonly Span<uint> _pixels = pixels;
 
     /// <summary>Replaces the destination with one color, regardless of the world transform.</summary>
-    /// <param name="argb">The EMF+ background color.</param>
+    /// <param name="alphaRedGreenBlue">The EMF+ background color.</param>
     /// <param name="cancellationToken">Cancels row writes.</param>
-    internal void Clear(uint argb, CancellationToken cancellationToken)
+    internal void Clear(uint alphaRedGreenBlue, CancellationToken cancellationToken)
     {
-        var nativeColor = EmfPlusColor.ToOtherByteOrder(EmfPlusColor.ToRgba(argb));
+        var nativeColor = EmfPlusColor.ToOtherByteOrder(EmfPlusColor.ToRedGreenBlueAlpha(alphaRedGreenBlue));
         for (var y = 0; y < size.Height; y++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -73,7 +73,7 @@ internal readonly ref struct EmfPlusSurface(Span<uint> pixels, ImageSize size, M
 
         if (solidRows)
         {
-            FillRows(bounds, paint.Rgba, cancellationToken);
+            FillRows(bounds, paint.RedGreenBlueAlpha, cancellationToken);
         }
         else if (Matrix3x2.Invert(transform, out var inverse))
         {
@@ -134,11 +134,11 @@ internal readonly ref struct EmfPlusSurface(Span<uint> pixels, ImageSize size, M
 
     /// <summary>Writes a solid rectangle without testing individual pixels.</summary>
     /// <param name="bounds">The clipped area to fill.</param>
-    /// <param name="rgba">The logical source pixel.</param>
+    /// <param name="redGreenBlueAlpha">The logical source pixel.</param>
     /// <param name="cancellationToken">Cancels row writes.</param>
-    private void FillRows(EmfPlusPixelBounds bounds, uint rgba, CancellationToken cancellationToken)
+    private void FillRows(EmfPlusPixelBounds bounds, uint redGreenBlueAlpha, CancellationToken cancellationToken)
     {
-        var nativeColor = EmfPlusColor.ToOtherByteOrder(rgba);
+        var nativeColor = EmfPlusColor.ToOtherByteOrder(redGreenBlueAlpha);
         for (var y = bounds.Top; y < bounds.Bottom; y++)
         {
             cancellationToken.ThrowIfCancellationRequested();

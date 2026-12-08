@@ -75,8 +75,8 @@ internal static class WebpHuffmanLengths
         var branch = firstBranch;
         while (count > 1)
         {
-            var left = RemoveMin(heap, ref count, weights);
-            var right = RemoveMin(heap, ref count, weights);
+            var left = RemoveMinimum(heap, ref count, weights);
+            var right = RemoveMinimum(heap, ref count, weights);
             weights[branch] = weights[left] + weights[right];
             parents[left] = branch;
             parents[right] = branch;
@@ -117,7 +117,7 @@ internal static class WebpHuffmanLengths
     /// <param name="count">The number of nodes, decreased by one.</param>
     /// <param name="weights">The node weights by index.</param>
     /// <returns>The minimum-cost node index.</returns>
-    private static int RemoveMin(Span<int> heap, ref int count, ReadOnlySpan<int> weights)
+    private static int RemoveMinimum(Span<int> heap, ref int count, ReadOnlySpan<int> weights)
     {
         var minimum = heap[0];
         count--;

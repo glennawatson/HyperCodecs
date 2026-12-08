@@ -24,10 +24,10 @@ public sealed class JpegLsImageTests
     private const int Grey16Height = 17;
 
     /// <summary>The width of the RGB fixture.</summary>
-    private const int RgbWidth = 257;
+    private const int RedGreenBlueWidth = 257;
 
     /// <summary>The height of the RGB fixture.</summary>
-    private const int RgbHeight = 193;
+    private const int RedGreenBlueHeight = 193;
 
     /// <summary>The width of the near-lossless fixture.</summary>
     private const int NearWidth = 73;
@@ -110,7 +110,7 @@ public sealed class JpegLsImageTests
     [Test]
     [Arguments("gray", GreyWidth, GreyHeight)]
     [Arguments("gray16", Grey16Width, Grey16Height)]
-    [Arguments("line", RgbWidth, RgbHeight)]
+    [Arguments("line", RedGreenBlueWidth, RedGreenBlueHeight)]
     [Arguments("near", NearWidth, NearHeight)]
     public async Task Decode_MatchesReference(string name, int width, int height, CancellationToken cancellationToken)
     {
@@ -118,7 +118,7 @@ public sealed class JpegLsImageTests
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var expectedSize = new ImageSize(width, height);
-        var output = new byte[expectedSize.RgbaByteCount];
+        var output = new byte[expectedSize.RedGreenBlueAlphaByteCount];
         var size = ImageDecoders.GetSize(source, cancellationToken);
         var decoded = ImageDecoders.Decode(source, output, cancellationToken);
         await Assert.That(size).IsEqualTo(expectedSize);
@@ -150,7 +150,7 @@ public sealed class JpegLsImageTests
     {
         const int Height = 2;
         var size = new ImageSize(1, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         byte[] expected = [0x01, 0x01, 0x01, 0xFF, 0x01, 0x01, 0x01, 0xFF];
         await Assert.That(ImageDecoders.Decode(RestartRows.ToArray(), output, cancellationToken)).IsEqualTo(size);
         await Assert.That(output.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -164,7 +164,7 @@ public sealed class JpegLsImageTests
     {
         var source = DelayedHeight.ToArray();
         var size = new ImageSize(1, 1);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         byte[] expected = [0x02, 0x02, 0x02, 0xFF];
         await Assert.That(ImageDecoders.GetSize(source, cancellationToken)).IsEqualTo(size);
         await Assert.That(ImageDecoders.Decode(source, output, cancellationToken)).IsEqualTo(size);
@@ -219,7 +219,7 @@ public sealed class JpegLsImageTests
     {
         try
         {
-            if (JpegLsImage.GetSize(source, cancellationToken).RgbaByteCount <= output.Length)
+            if (JpegLsImage.GetSize(source, cancellationToken).RedGreenBlueAlphaByteCount <= output.Length)
             {
                 _ = JpegLsImage.Decode(source, output, cancellationToken);
             }

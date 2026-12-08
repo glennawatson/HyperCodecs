@@ -82,7 +82,7 @@ internal static class WebpLosslessPixels
             var red = trees.Read(ref bits, group.Red);
             var blue = trees.Read(ref bits, group.Blue);
             var alpha = trees.Read(ref bits, group.Alpha);
-            buffer.Pixels[position] = WebpArgb.Pack(alpha, red, symbol, blue);
+            buffer.Pixels[position] = WebpAlphaRedGreenBlue.Pack(alpha, red, symbol, blue);
             return 1;
         }
 

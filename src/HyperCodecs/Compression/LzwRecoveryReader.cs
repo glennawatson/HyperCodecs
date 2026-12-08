@@ -24,7 +24,7 @@ internal static class LzwRecoveryReader
         cancellationToken.ThrowIfCancellationRequested();
         Span<LzwDecodedString> entries = stackalloc LzwDecodedString[LzwCode.TableSize];
         var dictionary = new LzwReadDictionary(entries, earlyChange);
-        var bits = new MsbBitReader(source);
+        var bits = new MostSignificantBitReader(source);
         var written = destination.WrittenSpan.Length;
         while (bits.BitsLeft >= dictionary.Width)
         {

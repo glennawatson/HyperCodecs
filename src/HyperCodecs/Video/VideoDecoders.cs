@@ -8,7 +8,10 @@ using HyperCodecs.Mjpeg;
 using HyperCodecs.Video.Av1;
 using HyperCodecs.Video.Ffv1;
 using HyperCodecs.Video.H263;
+using HyperCodecs.Video.Mpeg4;
 using HyperCodecs.Video.MpegVideo;
+using HyperCodecs.Video.ScreenVideo;
+using HyperCodecs.Video.Vp6;
 using HyperCodecs.Video.Vp8;
 using HyperCodecs.Video.Vp9;
 
@@ -30,11 +33,14 @@ public static class VideoDecoders
             MediaCodec.Ffv1 => Ffv1Decoder.ReorderDepth(track),
             MediaCodec.Vp8 => Vp8Decoder.ReorderDepth(track),
             MediaCodec.Vp9 => Vp9Decoder.ReorderDepth(track),
-            MediaCodec.H263 => H263Decoder.ReorderDepth(track),
+            MediaCodec.H263 or MediaCodec.SorensonSpark => H263Decoder.ReorderDepth(track),
             MediaCodec.Av1 => Av1Decoder.ReorderDepth(track),
             MediaCodec.MotionJpeg => MotionJpegDecoder.ReorderDepth(track),
             MediaCodec.MotionJpeg2000 => MotionJpeg2000Decoder.ReorderDepth(track),
             MediaCodec.Mpeg1Video or MediaCodec.Mpeg2Video => MpegVideoDecoder.ReorderDepth(track),
+            MediaCodec.Vp6 or MediaCodec.Vp6Flash or MediaCodec.Vp6Alpha => Vp6Decoder.ReorderDepth(track),
+            MediaCodec.Mpeg4Visual => Mpeg4Decoder.ReorderDepth(track),
+            MediaCodec.ScreenVideo or MediaCodec.ScreenVideo2 => ScreenVideoDecoder.ReorderDepth(track),
             _ => -1,
         };
     }
@@ -59,11 +65,14 @@ public static class VideoDecoders
                 MediaCodec.Ffv1 => Ffv1Decoder.Create(track),
                 MediaCodec.Vp8 => Vp8Decoder.Create(track),
                 MediaCodec.Vp9 => Vp9Decoder.Create(track),
-                MediaCodec.H263 => H263Decoder.Create(track),
+                MediaCodec.H263 or MediaCodec.SorensonSpark => H263Decoder.Create(track),
                 MediaCodec.Av1 => Av1Decoder.Create(track),
                 MediaCodec.MotionJpeg => MotionJpegDecoder.Create(track),
                 MediaCodec.MotionJpeg2000 => MotionJpeg2000Decoder.Create(track),
                 MediaCodec.Mpeg1Video or MediaCodec.Mpeg2Video => MpegVideoDecoder.Create(track),
+                MediaCodec.Vp6 or MediaCodec.Vp6Flash or MediaCodec.Vp6Alpha => Vp6Decoder.Create(track),
+                MediaCodec.Mpeg4Visual => Mpeg4Decoder.Create(track),
+                MediaCodec.ScreenVideo or MediaCodec.ScreenVideo2 => ScreenVideoDecoder.Create(track),
                 _ => null,
             };
         }

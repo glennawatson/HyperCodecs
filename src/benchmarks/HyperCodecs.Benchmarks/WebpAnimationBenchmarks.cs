@@ -41,7 +41,7 @@ public class WebpAnimationBenchmarks
     public void Setup()
     {
         _size = new(Side, Side);
-        _canvas = new byte[_size.RgbaByteCount];
+        _canvas = new byte[_size.RedGreenBlueAlphaByteCount];
         _frames = CreateFrames();
         _ = Encode();
         _animation = _stream.ToArray();
@@ -86,7 +86,7 @@ public class WebpAnimationBenchmarks
         const int Green = 1;
         const int Blue = 2;
         const int Alpha = ImageSize.PixelBytes - 1;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
         {
             var index = offset / ImageSize.PixelBytes;

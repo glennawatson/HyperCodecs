@@ -16,7 +16,7 @@ internal static class Mp4SampleTables
     private const int PairSize = 8;
 
     /// <summary>The most samples one track may have, which keeps a damaged table from using all the memory.</summary>
-    private const int MaxSamples = 50_000_000;
+    private const int MaximumSamples = 50_000_000;
 
     /// <summary>Adds the samples of a track.</summary>
     /// <param name="data">The bytes of the movie box.</param>
@@ -42,7 +42,7 @@ internal static class Mp4SampleTables
         var fixedSize = BinaryPrimitives.ReadInt32BigEndian(data[sizeHeader..]);
         var count = BinaryPrimitives.ReadInt32BigEndian(data[(sizeHeader + CountSize)..]);
         var sizesAt = sizeHeader + PairSize;
-        if (count is < 0 or > MaxSamples || (fixedSize == 0 && sizeBox.End - sizesAt < (long)count * CountSize))
+        if (count is < 0 or > MaximumSamples || (fixedSize == 0 && sizeBox.End - sizesAt < (long)count * CountSize))
         {
             return false;
         }

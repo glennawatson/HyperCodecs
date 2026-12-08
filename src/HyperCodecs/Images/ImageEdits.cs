@@ -21,7 +21,7 @@ public static class ImageEdits
     /// <returns>The cropped image.</returns>
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The crop lies outside the image.</exception>
-    public static RgbaImage Crop(RgbaImage source, int x, int y, ImageSize size, CancellationToken cancellationToken)
+    public static RedGreenBlueAlphaImage Crop(RedGreenBlueAlphaImage source, int x, int y, ImageSize size, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentOutOfRangeException.ThrowIfNegative(x);
@@ -36,7 +36,7 @@ public static class ImageEdits
             return source;
         }
 
-        var output = GC.AllocateUninitializedArray<byte>(size.RgbaByteCount);
+        var output = GC.AllocateUninitializedArray<byte>(size.RedGreenBlueAlphaByteCount);
         var input = source.Pixels.Span;
         var sourceStride = source.Size.Width * ImageSize.PixelBytes;
         var rowBytes = size.Width * ImageSize.PixelBytes;
@@ -55,7 +55,7 @@ public static class ImageEdits
     /// <param name="source">The image to mirror.</param>
     /// <param name="cancellationToken">Cancels row processing.</param>
     /// <returns>The mirrored image.</returns>
-    public static RgbaImage FlipHorizontal(RgbaImage source, CancellationToken cancellationToken)
+    public static RedGreenBlueAlphaImage FlipHorizontal(RedGreenBlueAlphaImage source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
@@ -81,7 +81,7 @@ public static class ImageEdits
     /// <param name="source">The image to mirror.</param>
     /// <param name="cancellationToken">Cancels row copying.</param>
     /// <returns>The mirrored image.</returns>
-    public static RgbaImage FlipVertical(RgbaImage source, CancellationToken cancellationToken)
+    public static RedGreenBlueAlphaImage FlipVertical(RedGreenBlueAlphaImage source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
@@ -106,7 +106,7 @@ public static class ImageEdits
     /// <param name="source">The image to rotate.</param>
     /// <param name="cancellationToken">Cancels row processing.</param>
     /// <returns>The rotated image, with its width and height swapped.</returns>
-    public static RgbaImage RotateClockwise(RgbaImage source, CancellationToken cancellationToken)
+    public static RedGreenBlueAlphaImage RotateClockwise(RedGreenBlueAlphaImage source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
@@ -133,7 +133,7 @@ public static class ImageEdits
     /// <param name="size">The output dimensions.</param>
     /// <param name="cancellationToken">Cancels row processing.</param>
     /// <returns>The resized image.</returns>
-    public static RgbaImage ResizeNearest(RgbaImage source, ImageSize size, CancellationToken cancellationToken)
+    public static RedGreenBlueAlphaImage ResizeNearest(RedGreenBlueAlphaImage source, ImageSize size, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
@@ -147,7 +147,7 @@ public static class ImageEdits
     /// <returns>The resized image, or the original if the dimensions are unchanged.</returns>
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The target dimensions do not fit in an RGBA buffer.</exception>
-    public static RgbaImage ResizeBilinear(RgbaImage source, ImageSize size, CancellationToken cancellationToken)
+    public static RedGreenBlueAlphaImage ResizeBilinear(RedGreenBlueAlphaImage source, ImageSize size, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
@@ -156,9 +156,9 @@ public static class ImageEdits
             return source;
         }
 
-        var length = BilinearImageResize.ByteCount(size, ImageResampleLayout.Rgba8);
+        var length = BilinearImageResize.ByteCount(size, ImageResampleLayout.RedGreenBlueAlpha8);
         var destination = GC.AllocateUninitializedArray<byte>(length);
-        BilinearImageResize.Run(source.Pixels.Span, source.Size, size, ImageResampleLayout.Rgba8, destination, cancellationToken);
+        BilinearImageResize.Run(source.Pixels.Span, source.Size, size, ImageResampleLayout.RedGreenBlueAlpha8, destination, cancellationToken);
         return new(size, destination);
     }
 
@@ -201,17 +201,17 @@ public static class ImageEdits
     /// <returns>The reduced image, or the original if its dimensions are unchanged.</returns>
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The reduction level is invalid.</exception>
-    public static RgbaImage ReduceArea(RgbaImage source, int levels, CancellationToken cancellationToken)
+    public static RedGreenBlueAlphaImage ReduceArea(RedGreenBlueAlphaImage source, int levels, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
-        var plan = ImageAreaPlan.Create(source.Size, levels, ImageAreaLayout.Rgba8);
+        var plan = ImageAreaPlan.Create(source.Size, levels, ImageAreaLayout.RedGreenBlueAlpha8);
         if (plan.Destination == source.Size)
         {
             return source;
         }
 
-        var output = GC.AllocateUninitializedArray<byte>(plan.Destination.RgbaByteCount);
+        var output = GC.AllocateUninitializedArray<byte>(plan.Destination.RedGreenBlueAlphaByteCount);
         ImageAreaReduction.Run(source.Pixels.Span, output, plan, cancellationToken);
         return new(plan.Destination, output);
     }

@@ -6,8 +6,8 @@ namespace HyperCodecs.Images.OpenExr;
 
 /// <summary>A caller-owned OpenEXR output buffer for either floating-point or RGBA8 pixels.</summary>
 /// <param name="floatingPoint">The HDR destination, or an empty span for RGBA8 output.</param>
-/// <param name="rgba">The RGBA8 destination, or an empty span for HDR output.</param>
-internal readonly ref struct OpenExrOutput(Span<float> floatingPoint, Span<byte> rgba)
+/// <param name="redGreenBlueAlpha">The RGBA8 destination, or an empty span for HDR output.</param>
+internal readonly ref struct OpenExrOutput(Span<float> floatingPoint, Span<byte> redGreenBlueAlpha)
 {
     /// <summary>The green component index.</summary>
     private const int GreenIndex = 1;
@@ -22,10 +22,10 @@ internal readonly ref struct OpenExrOutput(Span<float> floatingPoint, Span<byte>
     private readonly Span<float> _floatPixels = floatingPoint;
 
     /// <summary>The output span for RGBA8 samples.</summary>
-    private readonly Span<byte> _rgbaPixels = rgba;
+    private readonly Span<byte> _redGreenBlueAlphaPixels = redGreenBlueAlpha;
 
     /// <summary>Gets the number of interleaved channel samples the output buffer can hold.</summary>
-    internal int Capacity => _floatPixels.IsEmpty ? _rgbaPixels.Length : _floatPixels.Length;
+    internal int Capacity => _floatPixels.IsEmpty ? _redGreenBlueAlphaPixels.Length : _floatPixels.Length;
 
     /// <summary>Writes the scanlines covered by a decoded chunk into their final positions.</summary>
     /// <param name="raw">The validated planar pixel bytes for the chunk.</param>
@@ -56,7 +56,7 @@ internal readonly ref struct OpenExrOutput(Span<float> floatingPoint, Span<byte>
     /// <param name="green">The stored green sample.</param>
     /// <param name="blue">The stored blue sample.</param>
     /// <param name="alpha">The stored alpha sample.</param>
-    private static void WriteRgba8(Span<byte> pixel, float red, float green, float blue, float alpha)
+    private static void WriteRedGreenBlueAlpha8(Span<byte> pixel, float red, float green, float blue, float alpha)
     {
         // Zero-alpha EXR pixels may carry emitted light, so leave their RGB values intact.
         var divisor = alpha > 0 && float.IsFinite(alpha) ? alpha : 1;
@@ -94,7 +94,7 @@ internal readonly ref struct OpenExrOutput(Span<float> floatingPoint, Span<byte>
             }
             else
             {
-                WriteRgba8(_rgbaPixels[output..], red, green, blue, alpha);
+                WriteRedGreenBlueAlpha8(_redGreenBlueAlphaPixels[output..], red, green, blue, alpha);
             }
 
             output += ImageSize.PixelBytes;

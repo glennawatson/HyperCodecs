@@ -16,7 +16,7 @@ internal readonly ref struct JpegProgressiveOutput(IBufferWriter<byte> destinati
     /// <summary>The entropy scratch space lent to each scan.</summary>
     private readonly Span<byte> _entropy = entropy;
 
-    /// <summary>The DC and AC tables shared by the scans.</summary>
+    /// <summary>The average and detail tables shared by the scans.</summary>
     private readonly ReadOnlySpan<uint> _codes = codes;
 
     /// <summary>Writes a scan header and opens its entropy stream.</summary>

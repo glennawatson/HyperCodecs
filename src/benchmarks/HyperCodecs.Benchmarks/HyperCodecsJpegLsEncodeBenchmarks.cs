@@ -31,7 +31,7 @@ public class HyperCodecsJpegLsEncodeBenchmarks
     private static readonly ImageSize Size = new(Width, Height);
 
     /// <summary>The source pixels reused on each invocation.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The output writer retaining its capacity between invocations.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();

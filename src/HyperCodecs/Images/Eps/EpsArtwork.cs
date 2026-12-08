@@ -27,12 +27,12 @@ internal static class EpsArtwork
             return;
         }
 
-        var sx = (float)size.Width / extent.Width;
-        var sy = (float)size.Height / extent.Height;
+        var scaleX = (float)size.Width / extent.Width;
+        var scaleY = (float)size.Height / extent.Height;
         destination.Clear();
         Span<float> storage = stackalloc float[MaximumOperands];
         var operands = new EpsOperands(storage);
-        scoped var state = new EpsDrawingState(new(sx, 0, 0, -sy, -(float)bounds.Left * sx, bounds.Top * sy), new(size, destination, cancellationToken));
+        scoped var state = new EpsDrawingState(new(scaleX, 0, 0, -scaleY, -(float)bounds.Left * scaleX, bounds.Top * scaleY), new(size, destination, cancellationToken));
         ReadCommands(source, ref state, ref operands, cancellationToken);
     }
 

@@ -26,7 +26,7 @@ internal static class AacStereo
         for (var group = 0; group < right.GroupCount; group++)
         {
             var length = right.GroupLength[group];
-            for (var band = 0; band < right.MaxSfb; band++)
+            for (var band = 0; band < right.MaximumScaleFactorBand; band++)
             {
                 var index = (group * AacChannel.BandStride) + band;
                 var sideBand = mode == AllBands || (mode == MaskedBands && mask[index]);

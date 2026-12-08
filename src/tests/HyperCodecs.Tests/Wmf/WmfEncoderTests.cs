@@ -42,7 +42,7 @@ public sealed class WmfEncoderTests
     /// <param name="cancellationToken">Cancels encoding and rendering.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task RenderRgba32_EmbeddedBitmap_ScalesBothAxes(CancellationToken cancellationToken)
+    public async Task RenderRedGreenBlueAlpha32_EmbeddedBitmap_ScalesBothAxes(CancellationToken cancellationToken)
     {
         const int SourceWidth = 2;
         const int OutputWidth = 4;
@@ -50,10 +50,10 @@ public sealed class WmfEncoderTests
         const string Row = "112233FF112233FFAABBCCFFAABBCCFF";
         var source = Convert.FromHexString("11223300AABBCC80");
         var output = new ArrayBufferWriter<byte>();
-        var pixels = new byte[new ImageSize(OutputWidth, OutputHeight).RgbaByteCount];
+        var pixels = new byte[new ImageSize(OutputWidth, OutputHeight).RedGreenBlueAlphaByteCount];
 
         WmfEncoder.Encode(source, new(SourceWidth, 1), output, cancellationToken);
-        WmfImage.RenderRgba32(output.WrittenSpan, OutputWidth, OutputHeight, pixels, cancellationToken);
+        WmfImage.RenderRedGreenBlueAlpha32(output.WrittenSpan, OutputWidth, OutputHeight, pixels, cancellationToken);
 
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo(Row + Row);
     }
@@ -62,7 +62,7 @@ public sealed class WmfEncoderTests
     /// <param name="cancellationToken">Cancels rendering.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_BottomUpBgr24_IgnoresPaddingAndReordersRows(CancellationToken cancellationToken)
+    public async Task Decode_BottomUpBlueGreenRed24_IgnoresPaddingAndReordersRows(CancellationToken cancellationToken)
     {
         const int Side = 2;
         const string Source = "D7CDC69A000000000000020002006000000000007157"
@@ -74,7 +74,7 @@ public sealed class WmfEncoderTests
             + "FF0000FFFFFFE19A0000FF00FF00FCAB"
             + "030000000000";
         var size = new ImageSize(Side, Side);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
 
         var actual = ImageDecoders.Decode(Convert.FromHexString(Source), pixels, cancellationToken);
 
@@ -93,7 +93,7 @@ public sealed class WmfEncoderTests
     {
         const int TooLarge = short.MaxValue + 1;
         var size = oversizedWidth ? new ImageSize(TooLarge, 1) : new ImageSize(1, TooLarge);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var output = new ArrayBufferWriter<byte>();
 
         await Assert.That(() => WmfEncoder.Encode(pixels, size, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
@@ -117,14 +117,14 @@ public sealed class WmfEncoderTests
     /// <param name="cancellationToken">Cancels generation and codec operations.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_GeneratedRasters_RoundTripsRgb(CancellationToken cancellationToken)
+    public async Task Encode_GeneratedRasters_RoundTripsRedGreenBlue(CancellationToken cancellationToken)
     {
         const int Samples = 128;
         const int MaximumWidth = 71;
         const int MaximumHeight = 19;
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
-        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Raster(size, pixels)));
+        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Raster(size, pixels)));
         await rasters.SampleAsync(raster => AssertRoundtripAsync(raster, cancellationToken), seed: Seed, iter: Samples, threads: 1);
     }
 
@@ -139,7 +139,7 @@ public sealed class WmfEncoderTests
         const int Blue = ImageSize.PixelBytes - sizeof(ushort);
         const int Alpha = ImageSize.PixelBytes - 1;
         var size = new ImageSize(0x1F, 0x12);
-        var source = new byte[size.RgbaByteCount];
+        var source = new byte[size.RedGreenBlueAlphaByteCount];
         for (var offset = Alpha; offset < source.Length; offset += ImageSize.PixelBytes)
         {
             source[offset] = byte.MaxValue;

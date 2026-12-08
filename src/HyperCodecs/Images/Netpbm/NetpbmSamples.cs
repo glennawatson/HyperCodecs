@@ -11,10 +11,10 @@ namespace HyperCodecs.Images.Netpbm;
 internal static class NetpbmSamples
 {
     /// <summary>The blue channel index in RGB and RGBA.</summary>
-    private const int BlueChannel = NetpbmLayout.RgbDepth - 1;
+    private const int BlueChannel = NetpbmLayout.RedGreenBlueDepth - 1;
 
     /// <summary>The alpha channel index in RGBA.</summary>
-    private const int AlphaChannel = NetpbmLayout.RgbDepth;
+    private const int AlphaChannel = NetpbmLayout.RedGreenBlueDepth;
 
     /// <summary>The divisor for rounding a normalized sample to its nearest byte.</summary>
     private const int Half = 2;
@@ -29,8 +29,8 @@ internal static class NetpbmSamples
         for (var offset = 0; offset < destination.Length; offset += ImageSize.PixelBytes)
         {
             var red = ReadPlainSample(ref source, layout.Maximum, cancellationToken);
-            var green = layout.Tuple == NetpbmTuple.Rgb ? ReadPlainSample(ref source, layout.Maximum, cancellationToken) : red;
-            var blue = layout.Tuple == NetpbmTuple.Rgb ? ReadPlainSample(ref source, layout.Maximum, cancellationToken) : red;
+            var green = layout.Tuple == NetpbmTuple.RedGreenBlue ? ReadPlainSample(ref source, layout.Maximum, cancellationToken) : red;
+            var blue = layout.Tuple == NetpbmTuple.RedGreenBlue ? ReadPlainSample(ref source, layout.Maximum, cancellationToken) : red;
             WritePixel(destination[offset..], red, green, blue, byte.MaxValue);
         }
     }
@@ -61,8 +61,8 @@ internal static class NetpbmSamples
             return;
         }
 
-        var colorChannels = layout.Tuple is NetpbmTuple.Rgb or NetpbmTuple.RgbAlpha ? NetpbmLayout.RgbDepth : NetpbmLayout.GrayDepth;
-        var hasAlpha = layout.Tuple is NetpbmTuple.RgbAlpha or NetpbmTuple.GrayAlpha or NetpbmTuple.BlackAndWhiteAlpha;
+        var colorChannels = layout.Tuple is NetpbmTuple.RedGreenBlue or NetpbmTuple.RedGreenBlueAlpha ? NetpbmLayout.RedGreenBlueDepth : NetpbmLayout.GrayDepth;
+        var hasAlpha = layout.Tuple is NetpbmTuple.RedGreenBlueAlpha or NetpbmTuple.GrayAlpha or NetpbmTuple.BlackAndWhiteAlpha;
         var samples = new RawLayout(layout.Depth * sampleBytes, sampleBytes, layout.Maximum, colorChannels, hasAlpha);
         DecodeRawRows(source, destination, layout.Size, samples, cancellationToken);
     }
@@ -110,8 +110,8 @@ internal static class NetpbmSamples
     private static void DecodeRawPixel(ReadOnlySpan<byte> source, Span<byte> destination, RawLayout layout)
     {
         var red = ReadRawSample(source, 0, layout);
-        var green = layout.ColorChannels == NetpbmLayout.RgbDepth ? ReadRawSample(source, 1, layout) : red;
-        var blue = layout.ColorChannels == NetpbmLayout.RgbDepth ? ReadRawSample(source, BlueChannel, layout) : red;
+        var green = layout.ColorChannels == NetpbmLayout.RedGreenBlueDepth ? ReadRawSample(source, 1, layout) : red;
+        var blue = layout.ColorChannels == NetpbmLayout.RedGreenBlueDepth ? ReadRawSample(source, BlueChannel, layout) : red;
         var alpha = layout.HasAlpha ? ReadRawSample(source, layout.ColorChannels, layout) : byte.MaxValue;
         WritePixel(destination, red, green, blue, alpha);
     }

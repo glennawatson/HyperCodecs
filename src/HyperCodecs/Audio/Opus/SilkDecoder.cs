@@ -17,22 +17,22 @@ internal sealed class SilkDecoder
     private const int FrameHistory = 2;
 
     /// <summary>The most samples of 48 kHz output in a frame of 20 ms.</summary>
-    private const int MaxOutput = 20 * SilkResampler.OutputKhz;
+    private const int MaximumOutput = 20 * SilkResampler.OutputKilohertz;
 
     /// <summary>The rate the output is resampled to, in Hz.</summary>
-    private const int OutputRateHz = SilkResampler.OutputKhz * SilkConstants.HertzPerKilohertz;
+    private const int OutputRateHertz = SilkResampler.OutputKilohertz * SilkConstants.HertzPerKilohertz;
 
     /// <summary>The bits a rate in Hz is shifted down by to find its kHz less one.</summary>
     private const int RateShift = 10;
 
     /// <summary>The milliseconds of a 10 ms frame.</summary>
-    private const int ShortFrameMs = 10;
+    private const int ShortFrameMilliseconds = 10;
 
     /// <summary>The milliseconds of a 40 ms packet, which holds two frames.</summary>
-    private const int TwoFramesMs = 40;
+    private const int TwoFramesMilliseconds = 40;
 
     /// <summary>The milliseconds of a 60 ms packet, which holds three frames.</summary>
-    private const int ThreeFramesMs = 60;
+    private const int ThreeFramesMilliseconds = 60;
 
     /// <summary>The frames in a packet of 40 ms.</summary>
     private const int TwoFrames = 2;
@@ -50,13 +50,10 @@ internal sealed class SilkDecoder
     private readonly SilkSynthesisScratch _scratch = new();
 
     /// <summary>The decoded frame of each channel, with two samples of history in front.</summary>
-    private readonly short[][] _frames = [new short[SilkConstants.MaxFrameLength + FrameHistory], new short[SilkConstants.MaxFrameLength + FrameHistory]];
+    private readonly short[][] _frames = [new short[SilkConstants.MaximumFrameLength + FrameHistory], new short[SilkConstants.MaximumFrameLength + FrameHistory]];
 
     /// <summary>Room for the resampled frame of a channel when the output is stereo.</summary>
-    private readonly short[] _resampled = new short[MaxOutput];
-
-    /// <summary>The channels of the output of the last packet.</summary>
-    private int _outputChannels;
+    private readonly short[] _resampled = new short[MaximumOutput];
 
     /// <summary>The channels the stream coded in the last packet.</summary>
     private int _streamChannels;
@@ -76,7 +73,6 @@ internal sealed class SilkDecoder
         }
 
         _stereo.Reset();
-        _outputChannels = 0;
         _streamChannels = 0;
         _previousMidOnly = false;
     }
@@ -108,23 +104,23 @@ internal sealed class SilkDecoder
     /// <param name="channel">The channel.</param>
     private static void ReadRedundancyFlags(ref OpusRangeDecoder decoder, SilkChannel channel)
     {
-        Array.Clear(channel.LbrrFlags);
-        if (!channel.LbrrFlag)
+        Array.Clear(channel.LowBitRateRedundancyFlags);
+        if (!channel.LowBitRateRedundancyFlag)
         {
             return;
         }
 
         if (channel.FramesPerPacket == 1)
         {
-            channel.LbrrFlags[0] = true;
+            channel.LowBitRateRedundancyFlags[0] = true;
             return;
         }
 
-        var table = channel.FramesPerPacket == TwoFrames ? SilkTables.Lbrr2Icdf : SilkTables.Lbrr3Icdf;
+        var table = channel.FramesPerPacket == TwoFrames ? SilkTables.LowBitRateRedundancy2ProbabilityTable : SilkTables.LowBitRateRedundancy3ProbabilityTable;
         var symbol = decoder.ReadSymbol(table, TotalBits) + 1;
-        for (var i = 0; i < channel.FramesPerPacket; i++)
+        for (var index = 0; index < channel.FramesPerPacket; index++)
         {
-            channel.LbrrFlags[i] = ((symbol >> i) & 1) != 0;
+            channel.LowBitRateRedundancyFlags[index] = ((symbol >> index) & 1) != 0;
         }
     }
 
@@ -133,7 +129,7 @@ internal sealed class SilkDecoder
     private static void ResetSideChannel(SilkChannel channel)
     {
         Array.Clear(channel.OutputBuffer);
-        Array.Clear(channel.LpcState);
+        Array.Clear(channel.LinearPredictionState);
         channel.PreviousLag = SilkChannel.InitialLag;
         channel.LastGainIndex = SilkChannel.InitialGainIndex;
         channel.PreviousSignalType = SilkConstants.TypeNoVoiceActivity;
@@ -141,12 +137,12 @@ internal sealed class SilkDecoder
     }
 
     /// <summary>Gets how many frames a packet of a duration holds.</summary>
-    /// <param name="payloadMs">The milliseconds of sound in the packet.</param>
+    /// <param name="payloadMilliseconds">The milliseconds of sound in the packet.</param>
     /// <returns>1, 2 or 3.</returns>
-    private static int GetFrameCount(int payloadMs) => payloadMs switch
+    private static int GetFrameCount(int payloadMilliseconds) => payloadMilliseconds switch
     {
-        TwoFramesMs => TwoFrames,
-        ThreeFramesMs => ThreeFrames,
+        TwoFramesMilliseconds => TwoFrames,
+        ThreeFramesMilliseconds => ThreeFrames,
         _ => 1,
     };
 
@@ -174,9 +170,9 @@ internal sealed class SilkDecoder
         var internalChannels = control.InternalChannels;
         if (firstFrame)
         {
-            for (var n = 0; n < internalChannels; n++)
+            for (var internalChannelIndex = 0; internalChannelIndex < internalChannels; internalChannelIndex++)
             {
-                _channels[n].FramesDecoded = 0;
+                _channels[internalChannelIndex].FramesDecoded = 0;
             }
         }
 
@@ -197,7 +193,6 @@ internal sealed class SilkDecoder
             _channels[1].CopyResamplerFrom(_channels[0]);
         }
 
-        _outputChannels = control.Channels;
         _streamChannels = internalChannels;
         return stereoToMono;
     }
@@ -207,25 +202,25 @@ internal sealed class SilkDecoder
     /// <returns><see langword="true"/> for such a change.</returns>
     private bool IsStereoToMono(SilkControl control) =>
         control.InternalChannels == 1 && _streamChannels == SilkConstants.Pair
-        && control.InternalRateHz == SilkConstants.HertzPerKilohertz * _channels[0].SampleRateKhz;
+        && control.InternalRateHertz == SilkConstants.HertzPerKilohertz * _channels[0].SampleRateKilohertz;
 
     /// <summary>Tells whether the output is stereo and the stream has just started to code both channels.</summary>
     /// <param name="control">What the packet is like.</param>
     /// <returns><see langword="true"/> for such a change.</returns>
     private bool IsMonoToStereo(SilkControl control) =>
-        control.Channels == SilkConstants.Pair && control.InternalChannels == SilkConstants.Pair && (_outputChannels == 1 || _streamChannels == 1);
+        control.Channels == SilkConstants.Pair && control.InternalChannels == SilkConstants.Pair && _streamChannels == 1;
 
     /// <summary>Sets up the channels for a packet: how many frames and subframes, and the sampling rate.</summary>
     /// <param name="control">What the packet is like.</param>
     private void Configure(SilkControl control)
     {
-        var rateKhz = (control.InternalRateHz >> RateShift) + 1;
-        for (var n = 0; n < control.InternalChannels; n++)
+        var rateKilohertz = (control.InternalRateHertz >> RateShift) + 1;
+        for (var internalChannelIndex = 0; internalChannelIndex < control.InternalChannels; internalChannelIndex++)
         {
-            var channel = _channels[n];
-            channel.FramesPerPacket = GetFrameCount(control.PayloadMs);
-            channel.SubframeCount = control.PayloadMs <= ShortFrameMs ? SilkConstants.MaxSubframes >> 1 : SilkConstants.MaxSubframes;
-            channel.SetSampleRate(rateKhz, OutputRateHz);
+            var channel = _channels[internalChannelIndex];
+            channel.FramesPerPacket = GetFrameCount(control.PayloadMilliseconds);
+            channel.SubframeCount = control.PayloadMilliseconds <= ShortFrameMilliseconds ? SilkConstants.MaximumSubframes >> 1 : SilkConstants.MaximumSubframes;
+            channel.SetSampleRate(rateKilohertz, OutputRateHertz);
         }
     }
 
@@ -234,27 +229,27 @@ internal sealed class SilkDecoder
     /// <param name="internalChannels">The channels the stream codes.</param>
     private void ReadFrameFlags(ref OpusRangeDecoder decoder, int internalChannels)
     {
-        for (var n = 0; n < internalChannels; n++)
+        for (var internalChannelIndex = 0; internalChannelIndex < internalChannels; internalChannelIndex++)
         {
-            var channel = _channels[n];
-            for (var i = 0; i < channel.FramesPerPacket; i++)
+            var channel = _channels[internalChannelIndex];
+            for (var index = 0; index < channel.FramesPerPacket; index++)
             {
-                channel.VadFlags[i] = decoder.ReadBit(1);
+                channel.VoiceActivityDetectionFlags[index] = decoder.ReadBit(1);
             }
 
-            channel.LbrrFlag = decoder.ReadBit(1);
+            channel.LowBitRateRedundancyFlag = decoder.ReadBit(1);
         }
 
-        for (var n = 0; n < internalChannels; n++)
+        for (var internalChannelIndex = 0; internalChannelIndex < internalChannels; internalChannelIndex++)
         {
-            ReadRedundancyFlags(ref decoder, _channels[n]);
+            ReadRedundancyFlags(ref decoder, _channels[internalChannelIndex]);
         }
 
-        for (var i = 0; i < _channels[0].FramesPerPacket; i++)
+        for (var index = 0; index < _channels[0].FramesPerPacket; index++)
         {
-            for (var n = 0; n < internalChannels; n++)
+            for (var internalChannelIndex = 0; internalChannelIndex < internalChannels; internalChannelIndex++)
             {
-                SkipRedundancyFrame(ref decoder, i, n, internalChannels);
+                SkipRedundancyFrame(ref decoder, index, internalChannelIndex, internalChannels);
             }
         }
     }
@@ -262,29 +257,29 @@ internal sealed class SilkDecoder
     /// <summary>Reads past one redundancy frame, which a decoder that is not recovering from a loss does not use.</summary>
     /// <param name="decoder">The range decoder.</param>
     /// <param name="frame">The index of the frame in the packet.</param>
-    /// <param name="n">The channel.</param>
+    /// <param name="channelIndex">The channel.</param>
     /// <param name="internalChannels">The channels the stream codes.</param>
-    private void SkipRedundancyFrame(ref OpusRangeDecoder decoder, int frame, int n, int internalChannels)
+    private void SkipRedundancyFrame(ref OpusRangeDecoder decoder, int frame, int channelIndex, int internalChannels)
     {
-        var channel = _channels[n];
-        if (!channel.LbrrFlags[frame])
+        var channel = _channels[channelIndex];
+        if (!channel.LowBitRateRedundancyFlags[frame])
         {
             return;
         }
 
-        if (internalChannels == SilkConstants.Pair && n == 0)
+        if (internalChannels == SilkConstants.Pair && channelIndex == 0)
         {
             Span<int> ignored = stackalloc int[SilkConstants.Pair];
             SilkStereo.ReadPredictors(ref decoder, ignored);
-            if (!_channels[1].LbrrFlags[frame])
+            if (!_channels[1].LowBitRateRedundancyFlags[frame])
             {
                 _ = SilkStereo.ReadMidOnly(ref decoder);
             }
         }
 
-        var coding = frame > 0 && channel.LbrrFlags[frame - 1] ? SilkConstants.CodeConditionally : SilkConstants.CodeIndependently;
+        var coding = frame > 0 && channel.LowBitRateRedundancyFlags[frame - 1] ? SilkConstants.CodeConditionally : SilkConstants.CodeIndependently;
         SilkIndexReader.Read(channel, ref decoder, frame, redundant: true, coding);
-        SilkPulses.Decode(ref decoder, _scratch.Pulses, channel.Indices.SignalType, channel.Indices.QuantOffsetType, channel.FrameLength);
+        SilkPulses.Decode(ref decoder, _scratch.Pulses, channel.Indices.SignalType, channel.Indices.QuantisationOffsetType, channel.FrameLength);
     }
 
     /// <summary>Reads the weights that predict the side channel from the mid channel, and whether the side is left out.</summary>
@@ -307,7 +302,7 @@ internal sealed class SilkDecoder
         }
 
         SilkStereo.ReadPredictors(ref decoder, predictors);
-        return !_channels[1].VadFlags[_channels[0].FramesDecoded] && SilkStereo.ReadMidOnly(ref decoder);
+        return !_channels[1].VoiceActivityDetectionFlags[_channels[0].FramesDecoded] && SilkStereo.ReadMidOnly(ref decoder);
     }
 
     /// <summary>Decodes the frame of each channel.</summary>
@@ -325,44 +320,44 @@ internal sealed class SilkDecoder
 
         var hasSide = lost ? !_previousMidOnly : !midOnly;
         var samples = 0;
-        for (var n = 0; n < internalChannels; n++)
+        for (var internalChannelIndex = 0; internalChannelIndex < internalChannels; internalChannelIndex++)
         {
-            var frame = _frames[n].AsSpan(FrameHistory);
-            if (n == 0 || hasSide)
+            var frame = _frames[internalChannelIndex].AsSpan(FrameHistory);
+            if (internalChannelIndex == 0 || hasSide)
             {
-                samples = SilkFrame.Decode(_channels[n], ref decoder, frame, lost, GetCodingMode(n), _scratch);
+                samples = SilkFrame.Decode(_channels[internalChannelIndex], ref decoder, frame, lost, GetCodingMode(internalChannelIndex), _scratch);
             }
             else
             {
                 frame[..samples].Clear();
             }
 
-            _channels[n].FramesDecoded++;
+            _channels[internalChannelIndex].FramesDecoded++;
         }
 
         return samples;
     }
 
     /// <summary>Works out how a frame is coded: on its own when nothing came before it, otherwise depending on the frame before.</summary>
-    /// <param name="n">The channel.</param>
+    /// <param name="channelIndex">The channel.</param>
     /// <returns>The coding mode.</returns>
-    private int GetCodingMode(int n)
+    private int GetCodingMode(int channelIndex)
     {
-        if (_channels[0].FramesDecoded <= n)
+        if (_channels[0].FramesDecoded <= channelIndex)
         {
             return SilkConstants.CodeIndependently;
         }
 
-        return n > 0 && _previousMidOnly ? SilkConstants.CodeIndependentlyNoLtpScaling : SilkConstants.CodeConditionally;
+        return channelIndex > 0 && _previousMidOnly ? SilkConstants.CodeIndependentlyNoLongTermPredictionScaling : SilkConstants.CodeConditionally;
     }
 
     /// <summary>After a lost packet, lets the gain of the next frame rise freely instead of being held to the one before.</summary>
     /// <param name="internalChannels">The channels the stream codes.</param>
     private void ForgetGains(int internalChannels)
     {
-        for (var n = 0; n < internalChannels; n++)
+        for (var internalChannelIndex = 0; internalChannelIndex < internalChannels; internalChannelIndex++)
         {
-            _channels[n].LastGainIndex = SilkChannel.InitialGainIndex;
+            _channels[internalChannelIndex].LastGainIndex = SilkChannel.InitialGainIndex;
         }
     }
 
@@ -375,10 +370,10 @@ internal sealed class SilkDecoder
     /// <returns>The samples of each channel written.</returns>
     private int Emit(SilkControl control, ReadOnlySpan<int> predictors, int samples, bool stereoToMono, Span<short> output)
     {
-        var rateKhz = _channels[0].SampleRateKhz;
+        var rateKilohertz = _channels[0].SampleRateKilohertz;
         if (control.Channels == SilkConstants.Pair && control.InternalChannels == SilkConstants.Pair)
         {
-            _stereo.ToLeftRight(_frames[0], _frames[1], predictors, rateKhz, samples);
+            _stereo.ToLeftRight(_frames[0], _frames[1], predictors, rateKilohertz, samples);
         }
         else
         {
@@ -386,11 +381,11 @@ internal sealed class SilkDecoder
             _frames[0].AsSpan(samples, FrameHistory).CopyTo(_stereo.MidHistory);
         }
 
-        var written = samples * OutputRateHz / (rateKhz * SilkConstants.HertzPerKilohertz);
+        var written = samples * OutputRateHertz / (rateKilohertz * SilkConstants.HertzPerKilohertz);
         var channels = Math.Min(control.Channels, control.InternalChannels);
-        for (var n = 0; n < channels; n++)
+        for (var channelIndex = 0; channelIndex < channels; channelIndex++)
         {
-            ResampleChannel(n, _frames[n].AsSpan(1, samples), control.Channels, written, output);
+            ResampleChannel(channelIndex, _frames[channelIndex].AsSpan(1, samples), control.Channels, written, output);
         }
 
         if (control.Channels == SilkConstants.Pair && control.InternalChannels == 1)
@@ -402,14 +397,14 @@ internal sealed class SilkDecoder
     }
 
     /// <summary>Resamples one channel and, when the output is stereo, interleaves it.</summary>
-    /// <param name="n">The channel.</param>
+    /// <param name="channelIndex">The channel.</param>
     /// <param name="input">The channel's decoded samples.</param>
     /// <param name="outputChannels">The channels of the output.</param>
     /// <param name="written">The samples of output for each channel.</param>
     /// <param name="output">Receives the samples.</param>
-    private void ResampleChannel(int n, ReadOnlySpan<short> input, int outputChannels, int written, Span<short> output)
+    private void ResampleChannel(int channelIndex, ReadOnlySpan<short> input, int outputChannels, int written, Span<short> output)
     {
-        var resampler = _channels[n].Resampler!;
+        var resampler = _channels[channelIndex].Resampler;
         if (outputChannels != SilkConstants.Pair)
         {
             resampler.Resample(output, input);
@@ -417,9 +412,9 @@ internal sealed class SilkDecoder
         }
 
         resampler.Resample(_resampled, input);
-        for (var i = 0; i < written; i++)
+        for (var writtenIndex = 0; writtenIndex < written; writtenIndex++)
         {
-            output[n + (SilkConstants.Pair * i)] = _resampled[i];
+            output[channelIndex + (SilkConstants.Pair * writtenIndex)] = _resampled[writtenIndex];
         }
     }
 
@@ -432,18 +427,18 @@ internal sealed class SilkDecoder
     {
         if (stereoToMono)
         {
-            _channels[1].Resampler!.Resample(_resampled, _frames[0].AsSpan(1, samples));
-            for (var i = 0; i < written; i++)
+            _channels[1].Resampler.Resample(_resampled, _frames[0].AsSpan(1, samples));
+            for (var writtenIndex = 0; writtenIndex < written; writtenIndex++)
             {
-                output[1 + (SilkConstants.Pair * i)] = _resampled[i];
+                output[1 + (SilkConstants.Pair * writtenIndex)] = _resampled[writtenIndex];
             }
 
             return;
         }
 
-        for (var i = 0; i < written; i++)
+        for (var writtenIndex = 0; writtenIndex < written; writtenIndex++)
         {
-            output[1 + (SilkConstants.Pair * i)] = output[SilkConstants.Pair * i];
+            output[1 + (SilkConstants.Pair * writtenIndex)] = output[SilkConstants.Pair * writtenIndex];
         }
     }
 }

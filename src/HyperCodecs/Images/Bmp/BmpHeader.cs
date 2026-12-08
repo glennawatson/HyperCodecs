@@ -18,7 +18,7 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
     internal const int CoreLength = 12;
 
     /// <summary>The size of a BITMAPINFOHEADER.</summary>
-    internal const int InfoLength = 40;
+    internal const int InformationLength = 40;
 
     /// <summary>The size of a BITMAPV2INFOHEADER.</summary>
     internal const int V2Length = 52;
@@ -30,7 +30,7 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
     internal const int V5Length = 124;
 
     /// <summary>The pixel depth of a monochrome bitmap.</summary>
-    internal const int MonoDepth = 1;
+    internal const int MonochromeDepth = 1;
 
     /// <summary>The pixel depth of a nibble-indexed bitmap.</summary>
     internal const int NibbleDepth = 4;
@@ -42,10 +42,10 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
     internal const int WordDepth = 16;
 
     /// <summary>The pixel depth of a 24-bit direct-colour bitmap.</summary>
-    internal const int BgrDepth = 24;
+    internal const int BlueGreenRedDepth = 24;
 
     /// <summary>The pixel depth of a 32-bit direct-colour bitmap.</summary>
-    internal const int DwordDepth = 32;
+    internal const int DoubleWordDepth = 32;
 
     /// <summary>The size of a BITMAPV4HEADER.</summary>
     private const int V4Length = 108;
@@ -72,7 +72,7 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
     private const int CompressionField = 16;
 
     /// <summary>Gets the storage length of a palette entry.</summary>
-    internal int PaletteStride => HeaderLength == CoreLength ? BgrDepth / IndexDepth : sizeof(uint);
+    internal int PaletteStride => HeaderLength == CoreLength ? BlueGreenRedDepth / IndexDepth : sizeof(uint);
 
     /// <summary>Reads the Windows core, info or extended header.</summary>
     /// <param name="source">The DIB header and optional payload.</param>
@@ -89,13 +89,13 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
 
         var length = BinaryPrimitives.ReadUInt32LittleEndian(source);
         ValidateLength(length, source.Length);
-        return length == CoreLength ? ReadCore(source) : ReadInfo(source, (int)length);
+        return length == CoreLength ? ReadCore(source) : ReadInformation(source, (int)length);
     }
 
     /// <summary>Checks whether the bitmap uses a palette to describe pixels.</summary>
     /// <param name="header">The bitmap format.</param>
     /// <returns>Whether pixels refer to colour table entries.</returns>
-    internal static bool IsIndexed(BmpHeader header) => header.BitsPerPixel is MonoDepth or NibbleDepth or IndexDepth;
+    internal static bool IsIndexed(BmpHeader header) => header.BitsPerPixel is MonochromeDepth or NibbleDepth or IndexDepth;
 
     /// <summary>Checks the header size before accessing any fields.</summary>
     /// <param name="length">The declared header size.</param>
@@ -109,7 +109,7 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
             throw new InvalidDataException("The BMP information header is truncated.");
         }
 
-        if (length is not (CoreLength or InfoLength or V2Length or V3Length or V4Length or V5Length))
+        if (length is not (CoreLength or InformationLength or V2Length or V3Length or V4Length or V5Length))
         {
             throw new NotSupportedException("Unrecognised BMP information header version.");
         }
@@ -125,19 +125,19 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
         var height = BinaryPrimitives.ReadUInt16LittleEndian(source[CoreHeightField..]);
         var depth = BinaryPrimitives.ReadUInt16LittleEndian(source[CoreDepthField..]);
         ValidatePlanesAndSize(BinaryPrimitives.ReadUInt16LittleEndian(source[CorePlanesField..]), width, height);
-        if (depth is not (MonoDepth or NibbleDepth or IndexDepth or BgrDepth))
+        if (depth is not (MonochromeDepth or NibbleDepth or IndexDepth or BlueGreenRedDepth))
         {
             throw new InvalidDataException("The core BMP pixel depth is invalid.");
         }
 
-        return new(new(width, height), CoreLength, depth, BmpCompression.Rgb, TopDown: false);
+        return new(new(width, height), CoreLength, depth, BmpCompression.RedGreenBlue, TopDown: false);
     }
 
     /// <summary>Reads an information header with 32-bit dimensions.</summary>
     /// <param name="source">The information header bytes.</param>
     /// <param name="length">The declared header size.</param>
     /// <returns>The bitmap format.</returns>
-    private static BmpHeader ReadInfo(ReadOnlySpan<byte> source, int length)
+    private static BmpHeader ReadInformation(ReadOnlySpan<byte> source, int length)
     {
         var width = BinaryPrimitives.ReadInt32LittleEndian(source[sizeof(uint)..]);
         var height = BinaryPrimitives.ReadInt32LittleEndian(source[HeightField..]);
@@ -176,7 +176,7 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
             throw new NotSupportedException("Unrecognised BMP compression method.");
         }
 
-        if (!HasValidDepth(compression, depth) || (topDown && compression is not (BmpCompression.Rgb or BmpCompression.BitFields or BmpCompression.AlphaBitFields)))
+        if (!HasValidDepth(compression, depth) || (topDown && compression is not (BmpCompression.RedGreenBlue or BmpCompression.BitFields or BmpCompression.AlphaBitFields)))
         {
             throw new InvalidDataException("The BMP pixel depth or storage order does not match its compression method.");
         }
@@ -186,17 +186,30 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
     /// <param name="compression">The compression code.</param>
     /// <param name="depth">The pixel depth.</param>
     /// <returns>Whether the depth is valid for the compression method.</returns>
-    private static bool HasValidDepth(BmpCompression compression, int depth) => compression switch
+    private static bool HasValidDepth(BmpCompression compression, int depth)
     {
-        BmpCompression.Rgb => IsRgbDepth(depth),
-        BmpCompression.Rle8 => depth == IndexDepth,
-        BmpCompression.Rle4 => depth == NibbleDepth,
-        BmpCompression.BitFields or BmpCompression.AlphaBitFields => depth is WordDepth or DwordDepth,
-        _ => depth == 0,
-    };
+        if (compression == BmpCompression.RedGreenBlue)
+        {
+            return IsRedGreenBlueDepth(depth);
+        }
+
+        if (compression == BmpCompression.RunLength8)
+        {
+            return depth == IndexDepth;
+        }
+
+        if (compression == BmpCompression.RunLength4)
+        {
+            return depth == NibbleDepth;
+        }
+
+        return compression is BmpCompression.BitFields or BmpCompression.AlphaBitFields
+            ? depth is WordDepth or DoubleWordDepth
+            : depth == 0;
+    }
 
     /// <summary>Checks the valid pixel depths of an uncompressed bitmap.</summary>
     /// <param name="depth">The pixel depth.</param>
     /// <returns>Whether the pixel layout is supported.</returns>
-    private static bool IsRgbDepth(int depth) => depth is MonoDepth or NibbleDepth or IndexDepth or WordDepth or BgrDepth or DwordDepth;
+    private static bool IsRedGreenBlueDepth(int depth) => depth is MonochromeDepth or NibbleDepth or IndexDepth or WordDepth or BlueGreenRedDepth or DoubleWordDepth;
 }

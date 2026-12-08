@@ -10,7 +10,7 @@ using HyperCodecs.Images.Bmp;
 
 namespace HyperCodecs.Images.Wmf;
 
-/// <summary>Writes a placeable WMF with one top-down, uncompressed 32-bit DIB.</summary>
+/// <summary>Writes a placeable WMF with one top-down, uncompressed 32-bit device independent bitmap.</summary>
 internal static class WmfEncoder
 {
     /// <summary>The container and record overhead in bytes, excluding pixels.</summary>
@@ -26,7 +26,7 @@ internal static class WmfEncoder
     private const int TransferOffset = WmfHeader.CombinedBytes + MapModeBytes + WindowExtentBytes;
 
     /// <summary>The number of bytes before the embedded pixel payload.</summary>
-    private const int PrefixBytes = TransferOffset + WmfStretchDib.HeaderBytes;
+    private const int PrefixBytes = TransferOffset + WmfStretchDeviceIndependentBitmap.HeaderBytes;
 
     /// <summary>The full META_SETMAPMODE function word.</summary>
     private const ushort MapModeFunction = 0x0103;
@@ -47,7 +47,7 @@ internal static class WmfEncoder
     private const int ReservedOffset = 3;
 
     /// <summary>Clears the unused fourth byte in each stored sample.</summary>
-    private static readonly Vector128<byte> BgrxMask =
+    private static readonly Vector128<byte> BlueGreenRedUnusedMask =
         Vector128.Create((byte)0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0x00);
 
     /// <summary>Appends a 96-dpi metafile with an embedded RGB raster; source alpha is not stored.</summary>
@@ -63,7 +63,7 @@ internal static class WmfEncoder
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, (int)short.MaxValue);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, (int)short.MaxValue);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(pixels.Length, int.MaxValue - FileOverhead, nameof(pixels));
 
         WritePrefix(destination, size, pixels.Length);
@@ -80,10 +80,10 @@ internal static class WmfEncoder
     private static void WritePrefix(IBufferWriter<byte> destination, ImageSize size, int pixelBytes)
     {
         var prefix = destination.GetSpan(PrefixBytes)[..PrefixBytes];
-        var transferWords = (uint)((WmfStretchDib.HeaderBytes + pixelBytes) / sizeof(ushort));
+        var transferWords = (uint)((WmfStretchDeviceIndependentBitmap.HeaderBytes + pixelBytes) / sizeof(ushort));
         WmfHeader.Write(prefix, size, FileOverhead - WmfHeader.CombinedBytes + pixelBytes, transferWords);
         WriteMapping(prefix[WmfHeader.CombinedBytes..], size);
-        WmfStretchDib.WriteHeader(prefix[TransferOffset..], size, transferWords);
+        WmfStretchDeviceIndependentBitmap.WriteHeader(prefix[TransferOffset..], size, transferWords);
         destination.Advance(PrefixBytes);
     }
 
@@ -102,16 +102,16 @@ internal static class WmfEncoder
 
     /// <summary>Writes top-down pixels in bounded blocks, retaining RGB even when source alpha is zero.</summary>
     /// <param name="pixels">The packed source raster.</param>
-    /// <param name="destination">The output writer at the start of the DIB pixels.</param>
+    /// <param name="destination">The output writer at the start of the device independent bitmap pixels.</param>
     /// <param name="cancellationToken">Cancels conversion and output between blocks.</param>
     private static void WritePixels(ReadOnlySpan<byte> pixels, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        var vectorize = BmpBgrRows.IsShuffleAccelerated;
+        var vectorize = BmpBlueGreenRedRows.IsShuffleAccelerated;
         while (!pixels.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var length = Math.Min(pixels.Length, OutputBlockBytes);
-            WriteBgrx(pixels[..length], destination.GetSpan(length), vectorize);
+            WriteBlueGreenRedUnused(pixels[..length], destination.GetSpan(length), vectorize);
             destination.Advance(length);
             pixels = pixels[length..];
         }
@@ -121,15 +121,15 @@ internal static class WmfEncoder
     /// <param name="source">A complete block of packed RGBA8 samples.</param>
     /// <param name="destination">The BGRX output block.</param>
     /// <param name="vectorize">Whether the runtime provides hardware byte shuffles.</param>
-    private static void WriteBgrx(ReadOnlySpan<byte> source, Span<byte> destination, bool vectorize)
+    private static void WriteBlueGreenRedUnused(ReadOnlySpan<byte> source, Span<byte> destination, bool vectorize)
     {
         if (vectorize)
         {
             while (source.Length >= Vector128<byte>.Count)
             {
-                var rgba = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
-                var bgrx = Vector128.Shuffle(rgba, PackedRgbaSamples.RedBlueSwap) & BgrxMask;
-                bgrx.StoreUnsafe(ref MemoryMarshal.GetReference(destination));
+                var redGreenBlueAlpha = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
+                var blueGreenRedUnused = Vector128.Shuffle(redGreenBlueAlpha, PackedRedGreenBlueAlphaSamples.RedBlueSwap) & BlueGreenRedUnusedMask;
+                blueGreenRedUnused.StoreUnsafe(ref MemoryMarshal.GetReference(destination));
                 source = source[Vector128<byte>.Count..];
                 destination = destination[Vector128<byte>.Count..];
             }

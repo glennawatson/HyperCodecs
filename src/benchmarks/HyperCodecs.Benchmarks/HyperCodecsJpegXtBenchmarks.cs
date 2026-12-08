@@ -8,7 +8,7 @@ using HyperCodecs.TestImages;
 
 namespace HyperCodecs.Benchmarks;
 
-/// <summary>Compares compatible JPEG decoding with JPEG XT detection, alpha and HDR reconstruction.</summary>
+/// <summary>Compares compatible JPEG decoding with JPEG XT detection, alpha and high dynamic range reconstruction.</summary>
 public class HyperCodecsJpegXtBenchmarks
 {
     /// <summary>The side of the square benchmark fixture.</summary>
@@ -20,8 +20,8 @@ public class HyperCodecsJpegXtBenchmarks
     /// <summary>The caller-owned RGBA8 destination.</summary>
     private readonly byte[] _pixels = new byte[SampleCount];
 
-    /// <summary>The caller-owned HDR destination.</summary>
-    private readonly Half[] _hdrPixels = new Half[SampleCount];
+    /// <summary>The caller-owned high dynamic range destination.</summary>
+    private readonly Half[] _highDynamicRangePixels = new Half[SampleCount];
 
     /// <summary>The compatible JPEG without extension markers.</summary>
     private byte[] _legacy = [];
@@ -30,7 +30,7 @@ public class HyperCodecsJpegXtBenchmarks
     private byte[] _alpha = [];
 
     /// <summary>The same compatible JPEG carrying Profile D inverse tone mapping.</summary>
-    private byte[] _hdr = [];
+    private byte[] _highDynamicRange = [];
 
     /// <summary>Prepares the encoded comparison inputs outside the timed regions.</summary>
     [GlobalSetup]
@@ -38,7 +38,7 @@ public class HyperCodecsJpegXtBenchmarks
     {
         _legacy = JpegXtTestImages.GrayJpeg(Side, dark: false, CancellationToken.None);
         _alpha = JpegXtTestImages.Alpha(Side, CancellationToken.None);
-        _hdr = JpegXtTestImages.Hdr(Side, CancellationToken.None);
+        _highDynamicRange = JpegXtTestImages.HighDynamicRange(Side, CancellationToken.None);
     }
 
     /// <summary>Decodes the compatible JPEG without looking for extensions.</summary>
@@ -72,9 +72,9 @@ public class HyperCodecsJpegXtBenchmarks
     /// <summary>Decodes the compatible JPEG and applies Profile D inverse tone mapping.</summary>
     /// <returns>The first reconstructed half-float sample.</returns>
     [Benchmark]
-    public Half DecodeHdr()
+    public Half DecodeHighDynamicRange()
     {
-        _ = JpegXtImages.DecodeHdr(_hdr, _hdrPixels, CancellationToken.None);
-        return _hdrPixels[0];
+        _ = JpegXtImages.DecodeHighDynamicRange(_highDynamicRange, _highDynamicRangePixels, CancellationToken.None);
+        return _highDynamicRangePixels[0];
     }
 }

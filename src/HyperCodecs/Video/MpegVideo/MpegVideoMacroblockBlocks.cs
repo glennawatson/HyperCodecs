@@ -25,14 +25,14 @@ internal static class MpegVideoMacroblockBlocks
     /// <param name="predictors">The current DC predictor for each of the three components.</param>
     /// <exception cref="InvalidDataException">An MPEG-1 D macroblock has no end marker.</exception>
     internal static void Read(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         VideoFrame frame,
         in MpegVideoSlicePlan plan,
         in MpegVideoMacroblockPlan macroblock,
         scoped ReadOnlySpan<byte> weights,
         scoped Span<int> predictors)
     {
-        Span<int> values = stackalloc int[JpegDctOrder.Coefficients];
+        Span<int> values = stackalloc int[JpegDiscreteCosineTransformOrder.Coefficients];
         var count = Count(plan.Sequence);
         var usesConstantCoefficientsOnly = plan.Header.Type == MpegVideoPictureType.ConstantCoefficientsOnly;
         for (var block = 0; block < count; block++)
@@ -43,7 +43,7 @@ internal static class MpegVideoMacroblockBlocks
             }
 
             var component = block < LumaBlocks ? 0 : 1 + (block & 1);
-            var blockId = component == 0 ? block : (block - LumaBlocks) >> 1;
+            var blockIdentifier = component == 0 ? block : (block - LumaBlocks) >> 1;
             var matrix = MpegVideoQuantization.GetMatrix(weights, macroblock.Intra, component == 0 || plan.Sequence.Chroma == ChromaSampling.Yuv420);
             var blockPlan = new MpegVideoBlockPlan(matrix, macroblock.Scale, plan.Picture, plan.Sequence.Mpeg2, usesConstantCoefficientsOnly);
             if (macroblock.Intra)
@@ -55,7 +55,7 @@ internal static class MpegVideoMacroblockBlocks
                 MpegVideoCoefficients.ReadInter(ref bits, values, blockPlan);
             }
 
-            Write(values, frame, macroblock, plan.Picture, blockId, component);
+            Write(values, frame, macroblock, plan.Picture, blockIdentifier, component);
         }
 
         if (usesConstantCoefficientsOnly && !bits.ReadBit())
@@ -103,11 +103,11 @@ internal static class MpegVideoMacroblockBlocks
         var vertical = luma ? 0 : frame.VerticalChromaShift;
         const int MacroblockSide = MpegVideoSequence.MacroblockSide;
         var columns = frame.Width / MacroblockSide;
-        var rowShift = macroblock.FieldDct && vertical == 0 ? 1 : 0;
+        var rowShift = macroblock.FieldDiscreteCosineTransform && vertical == 0 ? 1 : 0;
         rowStep = 1 << rowShift;
-        var blockRowDistance = rowShift == 0 ? JpegDctOrder.Side : 1;
+        var blockRowDistance = rowShift == 0 ? JpegDiscreteCosineTransformOrder.Side : 1;
         var left = (macroblock.Address % columns) * (MacroblockSide >> horizontal);
-        left += horizontal == 0 ? (block & 1) * JpegDctOrder.Side : 0;
+        left += horizontal == 0 ? (block & 1) * JpegDiscreteCosineTransformOrder.Side : 0;
         var top = ((macroblock.Address / columns) * (MacroblockSide >> vertical)) + ((block >> (1 - horizontal)) * blockRowDistance);
         if (picture.IsField)
         {

@@ -13,7 +13,7 @@ namespace HyperCodecs.Images.Ktx;
 /// <param name="Payload">The stored bytes holding the image.</param>
 /// <param name="BigEndian">Whether uncompressed multibyte samples are big-endian.</param>
 internal readonly record struct KtxLayout(
-    KtxTextureInfo Texture,
+    KtxTextureInformation Texture,
     ImageSize Size,
     KtxPixelFormat Format,
     KtxTransform Transform,

@@ -27,7 +27,7 @@ internal static class JpegLsWritePrediction
         ref var context = ref contexts[Math.Abs(index)];
         var sign = index < 0 ? -1 : 1;
         var estimate = JpegLsPrediction.Predictor(current[column - 1], previous[column], previous[column - 1]);
-        var prediction = JpegLsPrediction.CorrectPrediction(estimate, sign, context.Correction, parameters.MaxValue);
+        var prediction = JpegLsPrediction.CorrectPrediction(estimate, sign, context.Correction, parameters.MaximumValue);
 
         // Converting to a signed byte wraps the residual into the interval [-128, 127].
         var error = unchecked((sbyte)((current[column] - prediction) * sign));

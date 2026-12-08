@@ -30,4 +30,7 @@ internal readonly record struct Jpeg2000HeaderCoding(
 
     /// <summary>Gets the code-block coding style.</summary>
     internal Jpeg2000BlockStyle BlockStyle => (Jpeg2000BlockStyle)BlockOptions;
+
+    /// <summary>Gets whether COD selects the Annex J array transform instead of the Part 1 transform.</summary>
+    internal bool ArrayTransform { get; init; }
 }

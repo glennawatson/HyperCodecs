@@ -47,9 +47,9 @@ public class H265PcmEncoderBenchmarks
         _frame = new(Width, Width * AspectHeight / AspectWidth, 0);
         if (!EscapeHeavy)
         {
-            for (var i = 0; i < _frame.Y.Length; i++)
+            for (var index = 0; index < _frame.Y.Length; index++)
             {
-                _frame.Y[i] = (byte)(LumaMinimum + (i % LumaLevels));
+                _frame.Y[index] = (byte)(LumaMinimum + (index % LumaLevels));
             }
 
             _frame.U.AsSpan().Fill(Neutral);

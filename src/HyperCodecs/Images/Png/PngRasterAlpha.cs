@@ -37,9 +37,9 @@ internal static class PngRasterAlpha
     internal static void Write(ReadOnlySpan<byte> source, Span<byte> row, in PngDecodedRaster output, ReadOnlySpan<uint> palette, PngPassScanline scanline)
     {
         var target = row[(scanline.X * ImageSize.PixelBytes)..];
-        if (output.Header.Color == PngHeader.Rgba)
+        if (output.Header.Color == PngHeader.RedGreenBlueAlpha)
         {
-            WriteRgba(source, target, output.Header.Depth, scanline);
+            WriteRedGreenBlueAlpha(source, target, output.Header.Depth, scanline);
             return;
         }
 
@@ -62,19 +62,19 @@ internal static class PngRasterAlpha
     /// <param name="target">The BGRA output beginning with the first pixel of this pass.</param>
     /// <param name="depth">The original channel precision.</param>
     /// <param name="scanline">The number and spacing of samples.</param>
-    private static void WriteRgba(ReadOnlySpan<byte> source, Span<byte> target, int depth, PngPassScanline scanline)
+    private static void WriteRedGreenBlueAlpha(ReadOnlySpan<byte> source, Span<byte> target, int depth, PngPassScanline scanline)
     {
         var sampleBytes = depth / PngHeader.ByteBits;
         if (scanline.Step != 1)
         {
-            WriteRgbaPixels(source, target, sampleBytes, scanline.Step * ImageSize.PixelBytes);
+            WriteRedGreenBlueAlphaPixels(source, target, sampleBytes, scanline.Step * ImageSize.PixelBytes);
             return;
         }
 
         target = target[..(scanline.Width * ImageSize.PixelBytes)];
         if (sampleBytes == 1)
         {
-            TgaBgr.SwapRedBlue(source, target);
+            TgaBlueGreenRed.SwapRedBlue(source, target);
             return;
         }
 
@@ -82,14 +82,14 @@ internal static class PngRasterAlpha
         {
             while (source.Length >= PngRasterRows.WideBlockBytes)
             {
-                var rgba = PngRasterRows.ReadHighBytes(source);
-                Vector128.Shuffle(rgba, PackedRgbaSamples.RedBlueSwap).StoreUnsafe(ref MemoryMarshal.GetReference(target));
+                var redGreenBlueAlpha = PngRasterRows.ReadHighBytes(source);
+                Vector128.Shuffle(redGreenBlueAlpha, PackedRedGreenBlueAlphaSamples.RedBlueSwap).StoreUnsafe(ref MemoryMarshal.GetReference(target));
                 source = source[PngRasterRows.WideBlockBytes..];
                 target = target[Vector128<byte>.Count..];
             }
         }
 
-        WriteRgbaPixels(source, target, sizeof(ushort), ImageSize.PixelBytes);
+        WriteRedGreenBlueAlphaPixels(source, target, sizeof(ushort), ImageSize.PixelBytes);
     }
 
     /// <summary>Writes the high bytes at each pass position without unpacking full-width samples.</summary>
@@ -97,7 +97,7 @@ internal static class PngRasterAlpha
     /// <param name="target">The output beginning with the first pixel of the pass.</param>
     /// <param name="sampleBytes">The original bytes per channel.</param>
     /// <param name="step">The distance in bytes between output pixels of this pass.</param>
-    private static void WriteRgbaPixels(ReadOnlySpan<byte> source, Span<byte> target, int sampleBytes, int step)
+    private static void WriteRedGreenBlueAlphaPixels(ReadOnlySpan<byte> source, Span<byte> target, int sampleBytes, int step)
     {
         var sourceStride = ImageSize.PixelBytes * sampleBytes;
         var blue = Blue * sampleBytes;
@@ -125,8 +125,8 @@ internal static class PngRasterAlpha
         {
             case PngHeader.Indexed:
             {
-                var rgba = PngPixelFormat.PalettePixel(palette, first);
-                return (rgba & GreenAlpha) | ((rgba & PaletteBlue) >> PngHeader.WideDepth) | ((rgba & byte.MaxValue) << PngHeader.WideDepth);
+                var redGreenBlueAlpha = PngPixelFormat.PalettePixel(palette, first);
+                return (redGreenBlueAlpha & GreenAlpha) | ((redGreenBlueAlpha & PaletteBlue) >> PngHeader.WideDepth) | ((redGreenBlueAlpha & byte.MaxValue) << PngHeader.WideDepth);
             }
 
             case PngHeader.Gray:

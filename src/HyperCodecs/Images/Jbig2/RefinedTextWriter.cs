@@ -46,10 +46,10 @@ internal static class RefinedTextWriter
     {
         Span<byte> integers = stackalloc byte[ArithmeticIntegers.StateCount];
         Span<byte> refinement = stackalloc byte[RefinementBitmaps.CompactContextCount];
-        Span<byte> idStorage = stackalloc byte[ArithmeticSymbolIds.InlineCount];
+        Span<byte> identifierStorage = stackalloc byte[ArithmeticSymbolIdentifiers.InlineCount];
         integers.Clear();
         refinement.Clear();
-        using var ids = new ArithmeticSymbolIds(layout.DictionaryCount, idStorage);
+        using var identifiers = new ArithmeticSymbolIdentifiers(layout.DictionaryCount, identifierStorage);
         ArithmeticIntegers.Write(ref encoder, integers, IntegerContext.Strip, 1);
         var previousY = -1;
         var firstX = 0;
@@ -74,9 +74,9 @@ internal static class RefinedTextWriter
                 ArithmeticIntegers.Write(ref encoder, integers, IntegerContext.Next, instance.X - endX);
             }
 
-            ArithmeticSymbolIds.Write(ref encoder, ids, layout.Ids[instance.Id]);
-            WriteRefinement(ref encoder, layout, instance.Id, integers, refinement, cancellationToken);
-            endX = instance.X + layout.Symbols[instance.Id].Size.Width - 1;
+            ArithmeticSymbolIdentifiers.Write(ref encoder, identifiers, layout.Identifiers[instance.Identifier]);
+            WriteRefinement(ref encoder, layout, instance.Identifier, integers, refinement, cancellationToken);
+            endX = instance.X + layout.Symbols[instance.Identifier].Size.Width - 1;
         }
 
         ArithmeticIntegers.Write(ref encoder, integers, IntegerContext.Next, null);
@@ -85,19 +85,19 @@ internal static class RefinedTextWriter
     /// <summary>Writes the optional refinement without resetting the shared arithmetic contexts.</summary>
     /// <param name="encoder">The stream after the current symbol identifier.</param>
     /// <param name="layout">The dictionary identifiers and glyph bitmaps.</param>
-    /// <param name="id">The original glyph identifier.</param>
+    /// <param name="identifier">The original glyph identifier.</param>
     /// <param name="integers">The integer probability states.</param>
     /// <param name="refinement">The bitmap probability states.</param>
     /// <param name="cancellationToken">Cancels bitmap coding.</param>
     private static void WriteRefinement(
         scoped ref ArithmeticEncoder encoder,
         scoped BilevelSymbolLayout layout,
-        int id,
+        int identifier,
         scoped Span<byte> integers,
         scoped Span<byte> refinement,
         CancellationToken cancellationToken)
     {
-        var bitmap = layout.GetRefinement(id);
+        var bitmap = layout.GetRefinement(identifier);
         ArithmeticIntegers.Write(ref encoder, integers, IntegerContext.Refined, bitmap.IsEmpty ? 0 : 1);
         if (bitmap.IsEmpty)
         {
@@ -110,6 +110,6 @@ internal static class RefinedTextWriter
             ArithmeticIntegers.Write(ref encoder, integers, kind, 0);
         }
 
-        RefinementBitmaps.EncodeCompact(ref encoder, layout.Symbols[id].Size, bitmap, layout.GetRepresentative(id), refinement, cancellationToken);
+        RefinementBitmaps.EncodeCompact(ref encoder, layout.Symbols[identifier].Size, bitmap, layout.GetRepresentative(identifier), refinement, cancellationToken);
     }
 }

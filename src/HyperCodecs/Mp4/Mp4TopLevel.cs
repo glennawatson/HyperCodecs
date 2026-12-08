@@ -10,7 +10,7 @@ namespace HyperCodecs.Mp4;
 internal static class Mp4TopLevel
 {
     /// <summary>The most top level boxes listed, which keeps a damaged file from filling the memory.</summary>
-    private const int MaxBoxes = 1_000_000;
+    private const int MaximumBoxes = 1_000_000;
 
     /// <summary>Lists the top level boxes from the stream's position.</summary>
     /// <param name="stream">The file; it must be able to seek.</param>
@@ -21,7 +21,7 @@ internal static class Mp4TopLevel
         var length = stream.Length;
         var position = stream.Position;
         Span<byte> header = stackalloc byte[Mp4Boxes.LargeHeaderSize];
-        while (position + Mp4Boxes.HeaderSize <= length && boxes.Count < MaxBoxes)
+        while (position + Mp4Boxes.HeaderSize <= length && boxes.Count < MaximumBoxes)
         {
             stream.Position = position;
             var read = stream.ReadAtLeast(header, Mp4Boxes.HeaderSize, false);

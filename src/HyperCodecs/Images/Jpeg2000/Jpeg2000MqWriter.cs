@@ -69,41 +69,41 @@ internal ref struct Jpeg2000MqWriter : IJpeg2000SymbolWriter
     internal void Write(scoped ref byte context, int value)
     {
         var state = context >> 1;
-        var mps = context & 1;
-        uint qe = Jpeg2000Mq.Probability[state];
-        _interval -= qe;
-        if (value != mps)
+        var moreProbableSymbol = context & 1;
+        uint probabilityEstimate = Jpeg2000Mq.Probability[state];
+        _interval -= probabilityEstimate;
+        if (value != moreProbableSymbol)
         {
-            if (_interval < qe)
+            if (_interval < probabilityEstimate)
             {
-                _code += qe;
+                _code += probabilityEstimate;
             }
             else
             {
-                _interval = qe;
+                _interval = probabilityEstimate;
             }
 
-            context = (byte)(Jpeg2000Mq.LpsStates[state] ^ mps);
+            context = (byte)(Jpeg2000Mq.LessProbableSymbolStates[state] ^ moreProbableSymbol);
             Normalize();
             return;
         }
 
         if (_interval >= Normalized)
         {
-            _code += qe;
+            _code += probabilityEstimate;
             return;
         }
 
-        if (_interval < qe)
+        if (_interval < probabilityEstimate)
         {
-            _interval = qe;
+            _interval = probabilityEstimate;
         }
         else
         {
-            _code += qe;
+            _code += probabilityEstimate;
         }
 
-        context = (byte)(Jpeg2000Mq.MpsStates[state] ^ mps);
+        context = (byte)(Jpeg2000Mq.MoreProbableSymbolStates[state] ^ moreProbableSymbol);
         Normalize();
     }
 

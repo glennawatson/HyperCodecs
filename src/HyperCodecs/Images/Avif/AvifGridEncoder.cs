@@ -28,7 +28,7 @@ internal static class AvifGridEncoder
     /// <exception cref="ArgumentOutOfRangeException">The input length does not match the raster dimensions.</exception>
     internal static void Encode(ReadOnlySpan<byte> pixels, AvifGridLayout layout, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, layout.Size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, layout.Size.RedGreenBlueAlphaByteCount, nameof(pixels));
         int[]? rented = null;
         Span<int> lengths = layout.Count <= StackTileCount ? stackalloc int[StackTileCount] : rented = ArrayPool<int>.Shared.Rent(layout.Count);
         try

@@ -40,7 +40,7 @@ public class AvifEncoderBenchmarks
     private byte[] _decoded = [];
 
     /// <summary>Gets or sets the square width in pixels.</summary>
-    [Params(Av1StillHeaderWriter.MinLevelDimension, Av1Palette.MaxBlock)]
+    [Params(Av1StillHeaderWriter.MinimumLevelDimension, Av1Palette.MaximumBlock)]
     public int Width { get; set; }
 
     /// <summary>Creates uniform, binary and eight-color images outside the measured region.</summary>
@@ -48,13 +48,13 @@ public class AvifEncoderBenchmarks
     public void Setup()
     {
         _size = new(Width, Width);
-        _uniform = new byte[_size.RgbaByteCount];
+        _uniform = new byte[_size.RedGreenBlueAlphaByteCount];
         _uniform.AsSpan().Fill(byte.MaxValue);
-        _pattern = new byte[_size.RgbaByteCount];
-        _palette = new byte[_size.RgbaByteCount];
-        _decoded = new byte[_size.RgbaByteCount];
+        _pattern = new byte[_size.RedGreenBlueAlphaByteCount];
+        _palette = new byte[_size.RedGreenBlueAlphaByteCount];
+        _decoded = new byte[_size.RedGreenBlueAlphaByteCount];
         const int Seed = 0x415631;
-        const int ColorStep = byte.MaxValue / (Av1Palette.MaxColors - 1);
+        const int ColorStep = byte.MaxValue / (Av1Palette.MaximumColors - 1);
         var random = new SeededRandom(Seed);
         random.NextBytes(_palette);
         for (var row = 0; row < Width; row++)
@@ -64,7 +64,7 @@ public class AvifEncoderBenchmarks
                 var offset = ((row * Width) + column) * ImageSize.PixelBytes;
                 _pattern.AsSpan(offset, Alpha).Fill(((row + column) & 1) == 0 ? (byte)0 : byte.MaxValue);
                 _pattern[offset + Alpha] = byte.MaxValue;
-                var luma = (byte)((_palette[offset] & (Av1Palette.MaxColors - 1)) * ColorStep);
+                var luma = (byte)((_palette[offset] & (Av1Palette.MaximumColors - 1)) * ColorStep);
                 _palette.AsSpan(offset, Alpha).Fill(luma);
                 _palette[offset + Alpha] = byte.MaxValue;
             }

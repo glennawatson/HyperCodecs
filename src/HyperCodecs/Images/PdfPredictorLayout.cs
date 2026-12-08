@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Numerics;
+
 namespace HyperCodecs.Images;
 
 /// <summary>Holds validated byte strides and the unpadded sample count.</summary>
@@ -26,11 +28,9 @@ internal readonly record struct PdfPredictorLayout(int RowBytes, int EncodedRowB
     /// <exception cref="ArgumentOutOfRangeException">The sample layout or predictor is not supported.</exception>
     internal static PdfPredictorLayout Create(PdfPredictorOptions options)
     {
-        const int TwoBits = 2;
-        const int FourBits = 4;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Columns);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Colors);
-        if (options.BitsPerComponent is not (1 or TwoBits or FourBits or ByteBits or WordBits))
+        if ((uint)(options.BitsPerComponent - 1) >= WordBits || !BitOperations.IsPow2(options.BitsPerComponent))
         {
             throw new ArgumentOutOfRangeException(nameof(options), "The component depth must be 1, 2, 4, 8 or 16 bits.");
         }

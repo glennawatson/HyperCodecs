@@ -26,7 +26,7 @@ public class HyperCodecsTgaBenchmarks
         var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         _raw = File.ReadAllBytes(Path.Combine(fixtures, "image-tga-color-raw.tga"));
         _rle = File.ReadAllBytes(Path.Combine(fixtures, "image-tga-color-rle.tga"));
-        _pixels = new byte[ImageDecoders.GetSize(_raw, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_raw, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes the uncompressed BGR raster.</summary>

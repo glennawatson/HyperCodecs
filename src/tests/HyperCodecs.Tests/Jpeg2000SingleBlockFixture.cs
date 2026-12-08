@@ -24,7 +24,7 @@ internal static class Jpeg2000SingleBlockFixture
         Span<Jpeg2000Packet> original = stackalloc Jpeg2000Packet[1];
         var size = layout.Size;
         var band = new Jpeg2000TileBand(0, 0, size.Width, size.Height, Jpeg2000Tile.BandKind.Low, quantization, default);
-        _ = Jpeg2000Packet.Read(source.Slice(tile.Offset, tile.Length), [band], original, requiresEph: false);
+        _ = Jpeg2000Packet.Read(source.Slice(tile.Offset, tile.Length), [band], original, requiresEndOfPacketHeader: false);
         var coding = Jpeg2000PrecinctInput.FindCoding(source, layout.Position) + sizeof(uint);
         return new(size, main.Coding.BlockSize, coding, main.FirstTile, tile.Offset, quantization.BitPlanes, original[0]);
     }

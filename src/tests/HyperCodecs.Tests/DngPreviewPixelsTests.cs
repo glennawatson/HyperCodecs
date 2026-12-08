@@ -13,8 +13,8 @@ public sealed class DngPreviewPixelsTests
     /// <summary>The width includes room for vectors and a scalar tail.</summary>
     private const int Width = 35;
 
-    /// <summary>The number of RGB source bytes per pixel.</summary>
-    private const int RgbChannels = 3;
+    /// <summary>The number of red-green-blue source bytes per pixel.</summary>
+    private const int RedGreenBlueChannels = 3;
 
     /// <summary>The offset of the third output color byte.</summary>
     private const int Blue = 2;
@@ -22,17 +22,17 @@ public sealed class DngPreviewPixelsTests
     /// <summary>The offset of the output alpha byte.</summary>
     private const int Alpha = 3;
 
-    /// <summary>Expands both grayscale and RGB preview rows against explicit RGBA order.</summary>
+    /// <summary>Expands both grayscale and red-green-blue preview rows against explicit red-green-blue-alpha order.</summary>
     /// <param name="channels">The number of encoded channels.</param>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the test.</returns>
     [Test]
     [Arguments(1)]
-    [Arguments(RgbChannels)]
-    public async Task Expand_CompleteVectorsAndTail_WritesExactRgba(int channels, CancellationToken cancellationToken)
+    [Arguments(RedGreenBlueChannels)]
+    public async Task Expand_CompleteVectorsAndTail_WritesExactRedGreenBlueAlpha(int channels, CancellationToken cancellationToken)
     {
         var input = new byte[Width * channels];
-        var output = new byte[new ImageSize(Width, 1).RgbaByteCount];
+        var output = new byte[new ImageSize(Width, 1).RedGreenBlueAlphaByteCount];
         var expected = new byte[output.Length];
         for (var index = 0; index < input.Length; index++)
         {

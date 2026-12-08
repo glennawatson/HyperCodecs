@@ -6,10 +6,10 @@ using System.Buffers.Binary;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Writes original ICC v4 test pipelines with an analytically predictable CLUT.</summary>
+/// <summary>Writes original ICC v4 test pipelines with an analytically predictable colour lookup table.</summary>
 internal static class IccAToBTestInput
 {
-    /// <summary>The stored byte precision and channel layout for the CLUT.</summary>
+    /// <summary>The stored byte precision and channel layout for the colour lookup table.</summary>
     private const int GridHeader = 20;
 
     /// <summary>The size of a curveType with no samples.</summary>
@@ -21,14 +21,14 @@ internal static class IccAToBTestInput
     /// <summary>The size of a sampled curveType with three samples and padding.</summary>
     private const int Sampled = 20;
 
-    /// <summary>The offset of the PCS channel count.</summary>
+    /// <summary>The offset of the profile connection space channel count.</summary>
     private const int OutputsOffset = 9;
 
     /// <summary>The position of the B curves after the header.</summary>
-    private const int B = 32;
+    private const int BCurveOffset = 32;
 
     /// <summary>The position following the B set.</summary>
-    private const int AfterB = B + Gamma + Identity + Identity;
+    private const int AfterB = BCurveOffset + Gamma + Identity + Identity;
 
     /// <summary>The byte length of the three matrix rows and translations.</summary>
     private const int MatrixLength = 48;
@@ -36,19 +36,19 @@ internal static class IccAToBTestInput
     /// <summary>The byte length of the M curves.</summary>
     private const int MLength = Identity + Sampled + Identity;
 
-    /// <summary>The number of PCS channels.</summary>
+    /// <summary>The number of profile connection space channels.</summary>
     private const int Outputs = IccLookupTestInput.Outputs;
 
-    /// <summary>The number of device channels with a CLUT.</summary>
+    /// <summary>The number of device channels with a colour lookup table.</summary>
     private const int Channels = IccLookupTestInput.Channels;
 
-    /// <summary>The number of entries in each precision of the CLUT.</summary>
+    /// <summary>The number of entries in each precision of the colour lookup table.</summary>
     private const int GridCodes = 24 * Outputs;
 
     /// <summary>The position of the B curve's offset field.</summary>
     private const byte FirstOffsetField = 12;
 
-    /// <summary>Gets the header positions of the B, matrix, M, CLUT and A offsets.</summary>
+    /// <summary>Gets the header positions of the B, matrix, M, colour lookup table and A offsets.</summary>
     internal static ReadOnlySpan<byte> StageFields => [
         FirstOffsetField,
         FirstOffsetField + sizeof(uint),
@@ -57,10 +57,10 @@ internal static class IccAToBTestInput
         FirstOffsetField + sizeof(ulong) + sizeof(ulong),
     ];
 
-    /// <summary>Creates a CMYK pipeline with variable grid geometry and optional matrix stages.</summary>
-    /// <param name="wide">Whether the CLUT stores 16-bit values.</param>
+    /// <summary>Creates a cyan-magenta-yellow-black pipeline with variable grid geometry and optional matrix stages.</summary>
+    /// <param name="wide">Whether the colour lookup table stores 16-bit values.</param>
     /// <param name="matrix">Whether to include the M curves and affine matrix.</param>
-    /// <param name="lab">Whether the PCS encodes neutral Lab.</param>
+    /// <param name="lab">Whether the profile connection space encodes neutral Lab.</param>
     /// <returns>The complete ICC file.</returns>
     internal static byte[] Create(bool wide, bool matrix, bool lab)
     {
@@ -71,21 +71,21 @@ internal static class IccAToBTestInput
         var tag = profile.AsSpan(IccLookupTestInput.TagOffset);
         WriteHeader(tag, Channels, matrix, gridOffset, inputOffset);
         WriteCurves(tag[inputOffset..], square: !lab, Channels);
-        WriteCurves(tag[B..], square: !lab, Outputs);
+        WriteCurves(tag[BCurveOffset..], square: !lab, Outputs);
         WriteGrid(tag[gridOffset..inputOffset], precision, lab);
         return profile;
     }
 
-    /// <summary>Creates a three-channel tag with no A curves or CLUT.</summary>
+    /// <summary>Creates a three-channel tag with no A curves or colour lookup table.</summary>
     /// <param name="matrix">Whether the tag includes matrix and M stages.</param>
     /// <returns>The complete ICC file.</returns>
-    internal static byte[] CreateRgb(bool matrix)
+    internal static byte[] CreateRedGreenBlue(bool matrix)
     {
         var length = matrix ? AfterB + MatrixLength + MLength : AfterB;
         var profile = IccLookupTestInput.CreateProfile(length, "RGB "u8, lab: false);
         var tag = profile.AsSpan(IccLookupTestInput.TagOffset);
         WriteHeader(tag, Outputs, matrix, 0, 0);
-        WriteCurves(tag[B..], square: true, Outputs);
+        WriteCurves(tag[BCurveOffset..], square: true, Outputs);
         return profile;
     }
 
@@ -93,17 +93,17 @@ internal static class IccAToBTestInput
     /// <param name="tag">The ICC payload.</param>
     /// <param name="inputs">The device colour channel count.</param>
     /// <param name="matrix">Whether to write the M curves and matrix.</param>
-    /// <param name="grid">The CLUT start, or zero.</param>
+    /// <param name="grid">The colour lookup table start, or zero.</param>
     /// <param name="input">The A curve start, or zero.</param>
     private static void WriteHeader(Span<byte> tag, byte inputs, bool matrix, int grid, int input)
     {
         "mAB "u8.CopyTo(tag);
         tag[OutputsOffset - 1] = inputs;
         tag[OutputsOffset] = Outputs;
-        ReadOnlySpan<int> offsets = [B, matrix ? AfterB : 0, matrix ? AfterB + MatrixLength : 0, grid, input];
-        for (var i = 0; i < offsets.Length; i++)
+        ReadOnlySpan<int> offsets = [BCurveOffset, matrix ? AfterB : 0, matrix ? AfterB + MatrixLength : 0, grid, input];
+        for (var index = 0; index < offsets.Length; index++)
         {
-            BinaryPrimitives.WriteInt32BigEndian(tag[StageFields[i]..], offsets[i]);
+            BinaryPrimitives.WriteInt32BigEndian(tag[StageFields[index]..], offsets[index]);
         }
 
         if (matrix)
@@ -120,9 +120,9 @@ internal static class IccAToBTestInput
         const int Eighth = One / 8;
         const int ThirdCurve = MatrixLength + Identity + Sampled;
         ReadOnlySpan<int> entries = [One, 0, 0, 0, One, 0, 0, 0, One, Eighth, 0, -Eighth];
-        for (var i = 0; i < entries.Length; i++)
+        for (var index = 0; index < entries.Length; index++)
         {
-            BinaryPrimitives.WriteInt32BigEndian(stage[(i * sizeof(int))..], entries[i]);
+            BinaryPrimitives.WriteInt32BigEndian(stage[(index * sizeof(int))..], entries[index]);
         }
 
         var curves = stage[MatrixLength..];
@@ -150,14 +150,14 @@ internal static class IccAToBTestInput
             count--;
         }
 
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
-            "curv"u8.CopyTo(stage[(i * Identity)..]);
+            "curv"u8.CopyTo(stage[(index * Identity)..]);
         }
     }
 
     /// <summary>Writes the 3-by-2-by-2-by-2 grid in last-input-fastest order.</summary>
-    /// <param name="grid">The CLUT element.</param>
+    /// <param name="grid">The colour lookup table element.</param>
     /// <param name="precision">The number of bytes in each sample.</param>
     /// <param name="lab">Whether to write neutral Lab chroma.</param>
     private static void WriteGrid(Span<byte> grid, int precision, bool lab)
@@ -183,7 +183,7 @@ internal static class IccAToBTestInput
         }
     }
 
-    /// <summary>Writes an 8-bit value normalized to the selected CLUT precision.</summary>
+    /// <summary>Writes an 8-bit value normalized to the selected colour lookup table precision.</summary>
     /// <param name="destination">The location of the sample.</param>
     /// <param name="precision">The number of storage bytes.</param>
     /// <param name="code">The normalized 8-bit value.</param>

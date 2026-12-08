@@ -72,7 +72,7 @@ internal static class WebpEncoder
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, MaximumDimension);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, MaximumDimension);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
         _ = EncodeImage(pixels, size, default, new(destination), cancellationToken);
     }
@@ -105,7 +105,7 @@ internal static class WebpEncoder
     /// <param name="frame">The framing to write around the VP8L image.</param>
     /// <param name="destination">The output writer.</param>
     /// <param name="cancellationToken">Cancels before any output is written.</param>
-    private static void WriteConstant(ImageSize size, WebpEncodePixelInfo image, WebpImageOutput frame, scoped WebpEncodeOutput destination, CancellationToken cancellationToken)
+    private static void WriteConstant(ImageSize size, WebpEncodePixelInformation image, WebpImageOutput frame, scoped WebpEncodeOutput destination, CancellationToken cancellationToken)
     {
         scoped var counter = new WebpEncodeBits(default);
         WritePrefix(ref counter, predict: false);

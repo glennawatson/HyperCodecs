@@ -138,12 +138,12 @@ internal readonly record struct TiffSampleLayout(
     /// <exception cref="NotSupportedException">The photometric interpretation is not supported.</exception>
     private static int ColorChannels(TiffPhotometric photo, int samples, int extras, TiffPageFields fields)
     {
-        const int CmykChannels = 4;
+        const int CyanMagentaYellowBlackChannels = 4;
         return photo switch
         {
             TiffPhotometric.WhiteIsZero or TiffPhotometric.BlackIsZero or TiffPhotometric.Palette or TiffPhotometric.Mask => 1,
-            TiffPhotometric.Rgb or TiffPhotometric.YCbCr => TiffRgb8.Components,
-            TiffPhotometric.Separated when fields.Scalar(TiffTag.InkSet, 1) == 1 => CmykChannels,
+            TiffPhotometric.RedGreenBlue or TiffPhotometric.LumaChroma => TiffRedGreenBlue8.Components,
+            TiffPhotometric.Separated when fields.Scalar(TiffTag.InkSet, 1) == 1 => CyanMagentaYellowBlackChannels,
             TiffPhotometric.CieLab => samples - extras,
             _ => throw new NotSupportedException("This TIFF photometric interpretation is not supported."),
         };
@@ -250,7 +250,7 @@ internal readonly record struct TiffSampleLayout(
             }
         }
 
-        // Some writers omit ExtraSamples when they store RGBA or gray with alpha.
+        // Some writers omit ExtraSamples when they store red-green-blue-alpha or gray with alpha.
         return new(extras.Count == 0 && colors < samples && photo != TiffPhotometric.Mask ? colors : -1, false);
     }
 

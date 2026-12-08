@@ -78,36 +78,36 @@ internal static class Mp3Scalefactors
     /// <summary>Reads the scale factors of one channel of one granule.</summary>
     /// <param name="reader">The bits, positioned at the scale factors.</param>
     /// <param name="header">The frame header.</param>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="granule">The granule, 0 or 1.</param>
     /// <param name="channel">The channel.</param>
     /// <param name="scalefactors">Receives the scale factors; for the second granule of MPEG 1 it holds the first granule's on the way in.</param>
-    internal static void Read(ref MsbBitReader reader, in Mp3FrameHeader header, Mp3GranuleChannel info, int granule, int channel, Span<int> scalefactors)
+    internal static void Read(ref MostSignificantBitReader reader, in Mp3FrameHeader header, Mp3GranuleChannel information, int granule, int channel, Span<int> scalefactors)
     {
         if (header.IsMpeg1)
         {
-            ReadMpeg1(ref reader, info, granule, scalefactors);
+            ReadMpeg1(ref reader, information, granule, scalefactors);
         }
         else
         {
-            ReadMpeg2(ref reader, header, info, channel, scalefactors);
+            ReadMpeg2(ref reader, header, information, channel, scalefactors);
         }
     }
 
     /// <summary>Reads the scale factors of an MPEG 1 granule.</summary>
     /// <param name="reader">The bits.</param>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="granule">The granule.</param>
     /// <param name="scalefactors">Receives the scale factors.</param>
-    private static void ReadMpeg1(ref MsbBitReader reader, Mp3GranuleChannel info, int granule, Span<int> scalefactors)
+    private static void ReadMpeg1(ref MostSignificantBitReader reader, Mp3GranuleChannel information, int granule, Span<int> scalefactors)
     {
-        var first = Mpeg1Sizes[info.ScalefacCompress * SizesPerCode];
-        var second = Mpeg1Sizes[(info.ScalefacCompress * SizesPerCode) + 1];
-        if (!info.IsShort)
+        var first = Mpeg1Sizes[information.ScalefactorCompression * SizesPerCode];
+        var second = Mpeg1Sizes[(information.ScalefactorCompression * SizesPerCode) + 1];
+        if (!information.IsShort)
         {
             for (var group = 0; group < Groups; group++)
             {
-                var repeats = granule == 1 && (info.Scfsi & (1 << group)) != 0;
+                var repeats = granule == 1 && (information.ScalefactorSharing & (1 << group)) != 0;
                 if (!repeats)
                 {
                     ReadRun(ref reader, scalefactors, GroupStarts[group], GroupStarts[group + 1], group < FirstSizeGroups ? first : second);
@@ -118,8 +118,8 @@ internal static class Mp3Scalefactors
             return;
         }
 
-        var total = info.MixedBlock ? MixedCount : ShortCount;
-        var firstCount = info.MixedBlock ? MixedFirstSize : ShortFirstSize;
+        var total = information.MixedBlock ? MixedCount : ShortCount;
+        var firstCount = information.MixedBlock ? MixedFirstSize : ShortFirstSize;
         ReadRun(ref reader, scalefactors, 0, firstCount, first);
         ReadRun(ref reader, scalefactors, firstCount, total, second);
         scalefactors[total..].Clear();
@@ -131,7 +131,7 @@ internal static class Mp3Scalefactors
     /// <param name="from">The first index.</param>
     /// <param name="to">The index after the last.</param>
     /// <param name="bits">The bits of each.</param>
-    private static void ReadRun(ref MsbBitReader reader, Span<int> scalefactors, int from, int to, int bits)
+    private static void ReadRun(ref MostSignificantBitReader reader, Span<int> scalefactors, int from, int to, int bits)
     {
         for (var index = from; index < to; index++)
         {
@@ -142,15 +142,15 @@ internal static class Mp3Scalefactors
     /// <summary>Reads the scale factors of an MPEG 2 or 2.5 granule, whose sizes and counts depend on the scale factor code.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="header">The frame header.</param>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="channel">The channel.</param>
     /// <param name="scalefactors">Receives the scale factors.</param>
-    private static void ReadMpeg2(ref MsbBitReader reader, in Mp3FrameHeader header, Mp3GranuleChannel info, int channel, Span<int> scalefactors)
+    private static void ReadMpeg2(ref MostSignificantBitReader reader, in Mp3FrameHeader header, Mp3GranuleChannel information, int channel, Span<int> scalefactors)
     {
         var intensity = channel == 1 && header.ChannelMode == Mp3FrameHeader.JointStereoMode && (header.ModeExtension & 1) != 0;
         Span<int> sizes = stackalloc int[Partitions];
-        var scheme = SplitCode(info.ScalefacCompress >> (intensity ? 1 : 0), intensity ? IntensitySchemes : 0, sizes);
-        var counts = PartitionCounts.Slice(((KindOf(info) * SchemesPerBlock) + scheme) * Partitions, Partitions);
+        var scheme = SplitCode(information.ScalefactorCompression >> (intensity ? 1 : 0), intensity ? IntensitySchemes : 0, sizes);
+        var counts = PartitionCounts.Slice(((KindOf(information) * SchemesPerBlock) + scheme) * Partitions, Partitions);
         var index = 0;
         for (var partition = 0; partition < Partitions; partition++)
         {
@@ -162,16 +162,16 @@ internal static class Mp3Scalefactors
     }
 
     /// <summary>Tells which table of partitions a granule uses.</summary>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <returns>0 for a long block, 1 for a mixed block, 2 for short windows.</returns>
-    private static int KindOf(Mp3GranuleChannel info)
+    private static int KindOf(Mp3GranuleChannel information)
     {
-        if (!info.IsShort)
+        if (!information.IsShort)
         {
             return 0;
         }
 
-        return info.MixedBlock ? MixedKind : ShortKind;
+        return information.MixedBlock ? MixedKind : ShortKind;
     }
 
     /// <summary>Splits an MPEG 2 scale factor code into the four sizes, and says which scheme it used.</summary>

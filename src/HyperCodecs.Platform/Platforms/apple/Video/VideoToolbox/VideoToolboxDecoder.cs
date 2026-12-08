@@ -81,7 +81,7 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
     public override void Flush(List<VideoFrame> output)
     {
         ArgumentNullException.ThrowIfNull(output);
-        Require(NativeMethods.VTDecompressionSessionWaitForAsynchronousFrames(_session.Pointer), "finish decoding pictures");
+        Require(NativeMethods.VideoToolboxDecompressionSessionWaitForAsynchronousFrames(_session.Pointer), "finish decoding pictures");
         ThrowIfFailed();
         Release(output, 0);
     }
@@ -89,7 +89,7 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
     /// <inheritdoc/>
     public override void Reset()
     {
-        _ = NativeMethods.VTDecompressionSessionWaitForAsynchronousFrames(_session.Pointer);
+        _ = NativeMethods.VideoToolboxDecompressionSessionWaitForAsynchronousFrames(_session.Pointer);
         lock (_gate)
         {
             _pending.Clear();
@@ -171,25 +171,25 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
     /// <returns>Why the picture could not be read, or <see langword="null"/> when it was copied.</returns>
     private static string? TryCopy(void* image, VideoFrame frame)
     {
-        var layout = NativeMethods.CVPixelBufferGetPixelFormatType(image);
+        var layout = NativeMethods.CoreVideoPixelBufferGetPixelFormatType(image);
         if (layout is not (PixelBufferRequest.VideoRangeNv12 or PixelBufferRequest.FullRangeNv12))
         {
             return $"VideoToolbox gave pictures in a layout that is not read (0x{layout:X8}).";
         }
 
-        if (NativeMethods.CVPixelBufferLockBaseAddress(image, ReadOnlyLock) != 0)
+        if (NativeMethods.CoreVideoPixelBufferLockBaseAddress(image, ReadOnlyLock) != 0)
         {
             return "VideoToolbox gave a picture that cannot be read.";
         }
 
         try
         {
-            var luma = NativeMethods.CVPixelBufferGetBaseAddressOfPlane(image, LumaPlane);
-            var colour = NativeMethods.CVPixelBufferGetBaseAddressOfPlane(image, ColourPlane);
-            var lumaStride = (int)NativeMethods.CVPixelBufferGetBytesPerRowOfPlane(image, LumaPlane);
-            var colourStride = (int)NativeMethods.CVPixelBufferGetBytesPerRowOfPlane(image, ColourPlane);
-            var lumaRows = (int)NativeMethods.CVPixelBufferGetHeightOfPlane(image, LumaPlane);
-            var colourRows = (int)NativeMethods.CVPixelBufferGetHeightOfPlane(image, ColourPlane);
+            var luma = NativeMethods.CoreVideoPixelBufferGetBaseAddressOfPlane(image, LumaPlane);
+            var colour = NativeMethods.CoreVideoPixelBufferGetBaseAddressOfPlane(image, ColourPlane);
+            var lumaStride = (int)NativeMethods.CoreVideoPixelBufferGetBytesPerRowOfPlane(image, LumaPlane);
+            var colourStride = (int)NativeMethods.CoreVideoPixelBufferGetBytesPerRowOfPlane(image, ColourPlane);
+            var lumaRows = (int)NativeMethods.CoreVideoPixelBufferGetHeightOfPlane(image, LumaPlane);
+            var colourRows = (int)NativeMethods.CoreVideoPixelBufferGetHeightOfPlane(image, ColourPlane);
             Nv12Planes.Copy(new(luma, lumaStride * lumaRows), lumaStride, new(colour, colourStride * colourRows), colourStride, frame);
             return null;
         }
@@ -199,7 +199,7 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
         }
         finally
         {
-            _ = NativeMethods.CVPixelBufferUnlockBaseAddress(image, ReadOnlyLock);
+            _ = NativeMethods.CoreVideoPixelBufferUnlockBaseAddress(image, ReadOnlyLock);
         }
     }
 
@@ -233,7 +233,7 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
         callback[0] = (nint)(delegate* unmanaged<void*, void*, int, uint, void*, CoreMediaTime, CoreMediaTime, void>)&OnPicture;
         callback[1] = GCHandle.ToIntPtr(_self);
         void* session;
-        var status = NativeMethods.VTDecompressionSessionCreate(null, _description.Pointer, null, request.Pointer, callback, &session);
+        var status = NativeMethods.VideoToolboxDecompressionSessionCreate(null, _description.Pointer, null, request.Pointer, callback, &session);
         if (status != 0)
         {
             failure = new("VideoToolbox has no decoder for the coding", status);
@@ -256,12 +256,12 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
         }
 
         void* block;
-        var status = NativeMethods.CMBlockBufferCreateWithMemoryBlock(null, null, data.Length, null, null, 0, data.Length, AssureMemoryNow, &block);
+        var status = NativeMethods.CoreMediaBlockBufferCreateWithMemoryBlock(null, null, data.Length, null, null, 0, data.Length, AssureMemoryNow, &block);
         Require(status, "make a buffer");
         using CoreFoundationHandle blockHandle = new(block);
         fixed (byte* bytes = data)
         {
-            Require(NativeMethods.CMBlockBufferReplaceDataBytes(bytes, block, 0, data.Length), "fill a buffer");
+            Require(NativeMethods.CoreMediaBlockBufferReplaceDataBytes(bytes, block, 0, data.Length), "fill a buffer");
         }
 
         var timing = new SampleTiming(
@@ -270,11 +270,11 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
             CoreMediaTime.Invalid);
         nint size = data.Length;
         void* sample;
-        Require(NativeMethods.CMSampleBufferCreateReady(null, block, _description.Pointer, 1, 1, &timing, 1, &size, &sample), "make a sample");
+        Require(NativeMethods.CoreMediaSampleBufferCreateReady(null, block, _description.Pointer, 1, 1, &timing, 1, &size, &sample), "make a sample");
         using CoreFoundationHandle sampleHandle = new(sample);
         uint info;
-        Require(NativeMethods.VTDecompressionSessionDecodeFrame(_session.Pointer, sample, 0, null, &info), "decode a picture");
-        Require(NativeMethods.VTDecompressionSessionWaitForAsynchronousFrames(_session.Pointer), "finish decoding a picture");
+        Require(NativeMethods.VideoToolboxDecompressionSessionDecodeFrame(_session.Pointer, sample, 0, null, &info), "decode a picture");
+        Require(NativeMethods.VideoToolboxDecompressionSessionWaitForAsynchronousFrames(_session.Pointer), "finish decoding a picture");
     }
 
     /// <summary>Stores a decoded picture, or the reason there is none.</summary>
@@ -323,9 +323,9 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
         {
             _pending.Sort(static (first, second) => first.Time.CompareTo(second.Time));
             var count = Math.Max(0, _pending.Count - keep);
-            for (var i = 0; i < count; i++)
+            for (var index = 0; index < count; index++)
             {
-                output.Add(_pending[i]);
+                output.Add(_pending[index]);
             }
 
             _pending.RemoveRange(0, count);

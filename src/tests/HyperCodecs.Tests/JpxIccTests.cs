@@ -23,12 +23,12 @@ public sealed class JpxIccTests
     [Test]
     [Arguments(false, false)]
     [Arguments(true, true)]
-    public async Task Decode_CmykProfile_AppliesChannelOrderAndOpacity(bool staged, bool associated, CancellationToken token)
+    public async Task Decode_CyanMagentaYellowBlackProfile_AppliesChannelOrderAndOpacity(bool staged, bool associated, CancellationToken token)
     {
         var profile = staged ? IccAToBTestInput.Create(wide: true, matrix: false, lab: false) : IccLookupTestInput.Create(wide: true, lab: true);
-        var file = WrapCmyk(profile, associated, token);
+        var file = WrapCyanMagentaYellowBlack(profile, associated, token);
         var actual = ImageDecoders.Load(file, token);
-        var expected = new byte[actual.Size.RgbaByteCount];
+        var expected = new byte[actual.Size.RedGreenBlueAlphaByteCount];
         FillExpected(IccLookupTransform.Read(IccProfile.Read(profile, token), token), expected, associated, token);
         await Assert.That(actual.Pixels.Span.SequenceEqual(expected)).IsTrue();
     }
@@ -82,7 +82,7 @@ public sealed class JpxIccTests
     /// <param name="associated">Whether the alpha association is premultiplied.</param>
     /// <param name="token">Cancels encoding the samples.</param>
     /// <returns>The wrapped JPX bytes.</returns>
-    private static byte[] WrapCmyk(ReadOnlySpan<byte> profile, bool associated, CancellationToken token)
+    private static byte[] WrapCyanMagentaYellowBlack(ReadOnlySpan<byte> profile, bool associated, CancellationToken token)
     {
         const int Width = 37;
         const byte Color = 0;
@@ -141,7 +141,7 @@ public sealed class JpxIccTests
             }
 
             var destination = expected.Slice(column * ImageSize.PixelBytes, ImageSize.PixelBytes);
-            IccSrgb.WriteRgb(lookup.ToXyz(values, token), destination);
+            IccSrgb.WriteRedGreenBlue(lookup.ToXyz(values, token), destination);
             destination[^1] = opacity;
         }
     }

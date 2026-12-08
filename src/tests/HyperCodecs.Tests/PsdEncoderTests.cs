@@ -36,17 +36,17 @@ public sealed class PsdEncoderTests
     /// <summary>Gets the two opaque source pixels.</summary>
     private static ReadOnlySpan<byte> OpaquePixels => [0x11, 0x22, 0x33, 0xFF, 0x44, 0x55, 0x66, 0xFF];
 
-    /// <summary>Gets the two transparent source pixels, including hidden RGB.</summary>
+    /// <summary>Gets the two transparent source pixels, including hidden red-green-blue.</summary>
     private static ReadOnlySpan<byte> TransparentPixels => [0x11, 0x22, 0x33, 0, 0, 0x80, 0xFF, 0x80];
 
-    /// <summary>Gets the standard RGB header and the empty colour and resource section lengths.</summary>
+    /// <summary>Gets the standard red-green-blue header and the empty colour and resource section lengths.</summary>
     private static ReadOnlySpan<byte> OpaquePrefix =>
     [
         0x38, 0x42, 0x50, 0x53, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0x03, 0, 0, 0, 1, 0, 0, 0, 0x02, 0, 0x08, 0, 0x03,
         0, 0, 0, 0, 0, 0, 0, 0,
     ];
 
-    /// <summary>Gets the standard 16-bit RGB-plus-alpha header with empty colour and resource sections.</summary>
+    /// <summary>Gets the standard 16-bit red-green-blue-plus-alpha header with empty colour and resource sections.</summary>
     private static ReadOnlySpan<byte> TransparentPrefix =>
     [
         0x38, 0x42, 0x50, 0x53, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0x04, 0, 0, 0, 1, 0, 0, 0, 0x02, 0, 0x10, 0, 0x03,
@@ -73,7 +73,7 @@ public sealed class PsdEncoderTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task Encode_OpaquePixels_WritesExactRawRgbPlanes(bool large, CancellationToken cancellationToken)
+    public async Task Encode_OpaquePixels_WritesExactRawRedGreenBluePlanes(bool large, CancellationToken cancellationToken)
     {
         var writer = new ArrayBufferWriter<byte>();
         Encode(OpaquePixels, new(ExampleWidth, 1), writer, large, cancellationToken);
@@ -128,10 +128,10 @@ public sealed class PsdEncoderTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public Task Encode_GeneratedRgba8_RoundTripsEverySample(bool large, CancellationToken cancellationToken) =>
+    public Task Encode_GeneratedRedGreenBlueAlpha8_RoundTripsEverySample(bool large, CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height))
             .SelectMany(static size => Gen.Select(
-                Gen.Byte.Array[size.RgbaByteCount],
+                Gen.Byte.Array[size.RedGreenBlueAlphaByteCount],
                 Gen.Bool,
                 (pixels, opaque) => new SampleImage(size, pixels, opaque)))
             .SampleAsync(sample => AssertRoundTripAsync(sample, large, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);
@@ -144,12 +144,12 @@ public sealed class PsdEncoderTests
     {
         const int Width = byte.MaxValue + 1;
         var size = new ImageSize(Width, 1);
-        var pixels = new byte[size.RgbaByteCount];
-        for (var i = 0; i < Width; i++)
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
+        for (var index = 0; index < Width; index++)
         {
-            var offset = i * ImageSize.PixelBytes;
-            pixels[offset] = (byte)i;
-            pixels[offset + 1] = (byte)(byte.MaxValue - i);
+            var offset = index * ImageSize.PixelBytes;
+            pixels[offset] = (byte)index;
+            pixels[offset + 1] = (byte)(byte.MaxValue - index);
             pixels[offset + ImageSize.PixelBytes - 1] = 1;
         }
 

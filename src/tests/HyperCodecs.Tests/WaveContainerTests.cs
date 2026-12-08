@@ -153,7 +153,7 @@ public sealed class WaveContainerTests
     public async Task Container_ReportsTrackAndSplitsIntoPackets()
     {
         await using var stream = new MemoryStream(WaveFile.Build(Whole, 1, Rate, Sixteen, new byte[LongFrames * TwoBytes]));
-        using var container = MediaContainers.Open(stream)!;
+        using var container = Required.Value(MediaContainers.Open(stream));
         var packet = new MediaPacket();
         var packets = 0;
         var frames = 0;
@@ -179,7 +179,7 @@ public sealed class WaveContainerTests
     public async Task Seek_MovesToThePosition()
     {
         await using var stream = new MemoryStream(WaveFile.Build(Whole, 1, Rate, Sixteen, new byte[LongFrames * TwoBytes]));
-        using var container = MediaContainers.Open(stream)!;
+        using var container = Required.Value(MediaContainers.Open(stream));
         var packet = new MediaPacket();
 
         var moved = container.Seek(TimeSpan.FromSeconds(HalfSecond));
@@ -223,7 +223,7 @@ public sealed class WaveContainerTests
     {
         var file = WaveFile.Build(Whole, 1, Rate, Sixteen, [0x41, 0x08, 0xBF, 0xF8]);
         await using var stream = new MemoryStream(file);
-        using var wave = WaveContainer.TryOpen(stream)!;
+        using var wave = Required.Value(WaveContainer.TryOpen(stream));
         stream.SetLength(stream.Position + (frames * sizeof(short)));
         var packet = new MediaPacket();
         await Assert.That(wave.ReadPacket(packet)).IsEqualTo(frames > 0);
@@ -302,8 +302,8 @@ public sealed class WaveContainerTests
     private static float[] DecodeAll(byte[] file)
     {
         using var stream = new MemoryStream(file);
-        using var container = MediaContainers.Open(stream)!;
-        using var decoder = AudioDecoders.Create(container.Tracks[0])!;
+        using var container = Required.Value(MediaContainers.Open(stream));
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
         var packet = new MediaPacket();
         var output = new PcmBuffer();
         while (container.ReadPacket(packet))

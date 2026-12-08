@@ -49,6 +49,26 @@ public sealed class H263ModifiedQuantizationTests
         await Assert.That(result.V[0]).IsEqualTo(DarkSample);
     }
 
+    /// <summary>Checks that intra pictures with quantizer changes of one step down, one step up and a long jump are written.</summary>
+    /// <param name="first">The quantizer of the first macroblock.</param>
+    /// <param name="second">The quantizer of the second macroblock.</param>
+    /// <param name="cancellationToken">Cancels writing the picture.</param>
+    /// <returns>The size check.</returns>
+    [Test]
+    [Arguments(7, 8)]
+    [Arguments(9, 30)]
+    public async Task Encode_IntraPictureWithQuantizerChanges_IsWritten(byte first, byte second, CancellationToken cancellationToken)
+    {
+        const int Height = H263Format.MacroblockSide;
+        const int Width = Height + Height;
+        const byte Sample = 100;
+        var encoder = new H263Encoder(Width, Height, PictureQuantizer, H263MotionMode.ExtendedBounded, default, default, useModifiedQuantization: true);
+        var bytes = new ArrayBufferWriter<byte>();
+        ReadOnlySpan<byte> quantizers = [first, second];
+        _ = encoder.Encode(FlatPicture(Width, Height, Sample), true, quantizers, bytes, cancellationToken);
+        await Assert.That(bytes.WrittenCount).IsGreaterThan(0);
+    }
+
     /// <summary>Checks Annex T's rejection of reserved or redundant escapes.</summary>
     /// <param name="level">The value represented by the escape.</param>
     /// <param name="quantizer">The component's quantizer.</param>
@@ -68,14 +88,14 @@ public sealed class H263ModifiedQuantizationTests
     /// <returns>The mode, quantizer updates, and first coefficient.</returns>
     private static QuantizerInspection InspectPrediction(ReadOnlySpan<byte> data, CancellationToken cancellationToken)
     {
-        var reader = new MsbBitReader(data);
+        var reader = new MostSignificantBitReader(data);
         var header = H263PictureHeader.Read(ref reader, default, cancellationToken);
         var quantizer = header.Quantizer;
         var firstMacroblock = H263Macroblock.Read(ref reader, predictive: true, header.Options, ref quantizer);
         var firstQuantizer = quantizer;
         const int ZeroVectorBits = 2;
         reader.Skip(ZeroVectorBits);
-        Span<int> coefficients = stackalloc int[JpegDctOrder.Coefficients];
+        Span<int> coefficients = stackalloc int[JpegDiscreteCosineTransformOrder.Coefficients];
         var firstCoefficient = 0;
         for (var block = 0; block < H263ResidualBlocks.TotalBlocks; block++)
         {
@@ -108,7 +128,7 @@ public sealed class H263ModifiedQuantizationTests
         const int ExtendedBits = 11;
         const int Rotation = 5;
         Span<byte> bytes = stackalloc byte[BufferBytes];
-        var writer = new MsbBitWriter(bytes);
+        var writer = new MostSignificantBitWriter(bytes);
         writer.Write(EscapeCode, EscapeBits);
         writer.Write(1, 1);
         writer.Write(0, RunBits);
@@ -121,8 +141,8 @@ public sealed class H263ModifiedQuantizationTests
             writer.Write(((signedBits << RemainingBits) | (signedBits >> Rotation)) & LevelMask, ExtendedBits);
         }
 
-        var reader = new MsbBitReader(bytes[..writer.Complete()]);
-        Span<int> coefficients = stackalloc int[JpegDctOrder.Coefficients];
+        var reader = new MostSignificantBitReader(bytes[..writer.Complete()]);
+        Span<int> coefficients = stackalloc int[JpegDiscreteCosineTransformOrder.Coefficients];
         _ = H263Coefficients.Read(ref reader, coefficients, quantizer, 0, modifiedQuantization: true);
     }
 

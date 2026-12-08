@@ -48,6 +48,15 @@ internal readonly record struct SvgStyle(
     /// <summary>The visibility and overflow keyword that permits painting.</summary>
     private const string VisibleKeyword = "visible";
 
+    /// <summary>The opacity property name.</summary>
+    private const string OpacityName = "opacity";
+
+    /// <summary>The start of the stroke property names.</summary>
+    private const string StrokePrefix = "stroke-";
+
+    /// <summary>The start of the fill property names.</summary>
+    private const string FillPrefix = "fill-";
+
     /// <summary>The presentation properties consumed by the renderer's style state.</summary>
     internal enum Property
     {
@@ -126,26 +135,101 @@ internal readonly record struct SvgStyle(
     /// <summary>Identifies style properties before reading their values from XML.</summary>
     /// <param name="name">The attribute or CSS property name.</param>
     /// <returns>The presentation property handled here, or Other.</returns>
-    internal static Property FindProperty(ReadOnlySpan<char> name) => name switch
+    internal static Property FindProperty(ReadOnlySpan<char> name)
     {
-        "fill" => Property.Fill,
-        "stroke" => Property.Stroke,
-        "color" => Property.Color,
-        "stroke-width" => Property.StrokeWidth,
-        "stroke-opacity" => Property.StrokeOpacity,
-        "fill-opacity" => Property.FillOpacity,
-        "opacity" => Property.Opacity,
-        "fill-rule" => Property.FillRule,
-        "display" => Property.Display,
-        "visibility" => Property.Visibility,
-        "overflow" => Property.Overflow,
-        "stroke-linecap" => Property.LineCap,
-        "stroke-linejoin" => Property.LineJoin,
-        "stroke-miterlimit" => Property.MiterLimit,
-        "stroke-dasharray" => Property.DashArray,
-        "stroke-dashoffset" => Property.DashOffset,
-        _ => Property.Other,
-    };
+        if (name.StartsWith(StrokePrefix))
+        {
+            return FindStrokeProperty(name[StrokePrefix.Length..]);
+        }
+
+        if (name.StartsWith(FillPrefix))
+        {
+            return FindFillProperty(name[FillPrefix.Length..]);
+        }
+
+        if (name.SequenceEqual("fill"))
+        {
+            return Property.Fill;
+        }
+
+        if (name.SequenceEqual("stroke"))
+        {
+            return Property.Stroke;
+        }
+
+        if (name.SequenceEqual("color"))
+        {
+            return Property.Color;
+        }
+
+        if (name.SequenceEqual(OpacityName))
+        {
+            return Property.Opacity;
+        }
+
+        if (name.SequenceEqual("display"))
+        {
+            return Property.Display;
+        }
+
+        if (name.SequenceEqual("visibility"))
+        {
+            return Property.Visibility;
+        }
+
+        return name.SequenceEqual("overflow") ? Property.Overflow : Property.Other;
+    }
+
+    /// <summary>Identifies the properties whose names start with stroke and a hyphen.</summary>
+    /// <param name="name">The name after the prefix.</param>
+    /// <returns>The stroke property, or Other.</returns>
+    internal static Property FindStrokeProperty(ReadOnlySpan<char> name)
+    {
+        if (name.SequenceEqual("width"))
+        {
+            return Property.StrokeWidth;
+        }
+
+        if (name.SequenceEqual(OpacityName))
+        {
+            return Property.StrokeOpacity;
+        }
+
+        if (name.SequenceEqual("linecap"))
+        {
+            return Property.LineCap;
+        }
+
+        if (name.SequenceEqual("linejoin"))
+        {
+            return Property.LineJoin;
+        }
+
+        if (name.SequenceEqual("miterlimit"))
+        {
+            return Property.MiterLimit;
+        }
+
+        if (name.SequenceEqual("dasharray"))
+        {
+            return Property.DashArray;
+        }
+
+        return name.SequenceEqual("dashoffset") ? Property.DashOffset : Property.Other;
+    }
+
+    /// <summary>Identifies the properties whose names start with fill and a hyphen.</summary>
+    /// <param name="name">The name after the prefix.</param>
+    /// <returns>The fill property, or Other.</returns>
+    internal static Property FindFillProperty(ReadOnlySpan<char> name)
+    {
+        if (name.SequenceEqual(OpacityName))
+        {
+            return Property.FillOpacity;
+        }
+
+        return name.SequenceEqual("rule") ? Property.FillRule : Property.Other;
+    }
 
     /// <summary>Excludes invalid or unsupported paint values before they can win the cascade.</summary>
     /// <param name="property">The presentation property.</param>
@@ -322,8 +406,7 @@ internal readonly record struct SvgStyle(
         Property.LineJoin => this with { LineJoin = origin.LineJoin },
         Property.MiterLimit => this with { MiterLimit = origin.MiterLimit },
         Property.DashArray => this with { DashArray = origin.DashArray },
-        Property.DashOffset => this with { DashOffset = origin.DashOffset },
-        _ => this,
+        _ => this with { DashOffset = origin.DashOffset },
     };
 
     /// <summary>Dispatches a recognized property to its value parser.</summary>
@@ -348,7 +431,6 @@ internal readonly record struct SvgStyle(
         Property.LineJoin => this with { LineJoin = ReadLineJoin(value.Span) },
         Property.MiterLimit => this with { MiterLimit = MathF.Max(1, SvgLengths.Read(value.Span, 1, MiterLimit)) },
         Property.DashArray => this with { DashArray = SvgDashArray.Read(value, DashArray) },
-        Property.DashOffset => this with { DashOffset = SvgDashLength.Read(value.Span, DashOffset) },
-        _ => this,
+        _ => this with { DashOffset = SvgDashLength.Read(value.Span, DashOffset) },
     };
 }

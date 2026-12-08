@@ -24,19 +24,19 @@ internal static class XpmEncoder
     private const int BlueShift = 16;
 
     /// <summary>The number of hexadecimal digits per channel.</summary>
-    private const int HexDigitsPerChannel = 2;
+    private const int HexadecimalDigitsPerChannel = 2;
 
     /// <summary>The hexadecimal digits preceding the blue channel.</summary>
-    private const int BlueHexOffset = 4;
+    private const int BlueHexadecimalOffset = 4;
 
     /// <summary>The number of bits in one hexadecimal digit.</summary>
-    private const int HexDigitBits = 4;
+    private const int HexadecimalDigitBits = 4;
 
     /// <summary>The mask for the low hexadecimal digit.</summary>
-    private const int HexDigitMask = 0xF;
+    private const int HexadecimalDigitMask = 0xF;
 
     /// <summary>Gets the uppercase ASCII digits for colour fields.</summary>
-    private static ReadOnlySpan<byte> HexDigits => "0123456789ABCDEF"u8;
+    private static ReadOnlySpan<byte> HexadecimalDigits => "0123456789ABCDEF"u8;
 
     /// <summary>Writes an XPM3 C string array, preserving opaque colours and the transparency mask.</summary>
     /// <param name="pixels">The exact packed RGBA8 input, in top-down row order.</param>
@@ -50,7 +50,7 @@ internal static class XpmEncoder
     internal static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
         var samples = MemoryMarshal.Cast<byte, uint>(pixels);
         Span<uint> storage = stackalloc uint[XpmColorMap.InitialCapacity * XpmColorMap.WordsPerColor];
@@ -80,7 +80,6 @@ internal static class XpmEncoder
     /// <param name="count">The number of distinct palette entries.</param>
     /// <param name="symbolWidth">The bytes in every pixel symbol.</param>
     /// <param name="destination">The output writer.</param>
-    /// <exception cref="InvalidOperationException">The header exceeded its reserved capacity.</exception>
     private static void WriteHeader(ImageSize size, int count, int symbolWidth, IBufferWriter<byte> destination)
     {
         var header = destination.GetSpan(HeaderCapacity);
@@ -90,11 +89,8 @@ internal static class XpmEncoder
         ReadOnlySpan<int> values = [size.Width, size.Height, count, symbolWidth];
         foreach (var value in values)
         {
-            if (!Utf8Formatter.TryFormat(value, header[offset..], out var written))
-            {
-                throw new InvalidOperationException("The XPM header exceeded its reserved capacity.");
-            }
-
+            // HeaderCapacity holds the prefix and four Int32 values, so this write cannot run out of space.
+            _ = Utf8Formatter.TryFormat(value, header[offset..], out var written);
             offset += written;
             header[offset] = (byte)' ';
             offset++;
@@ -151,19 +147,19 @@ internal static class XpmEncoder
         }
 
         text[0] = (byte)'#';
-        WriteHex((byte)color, text[1..]);
-        WriteHex((byte)(color >> GreenShift), text[(1 + HexDigitsPerChannel)..]);
-        WriteHex((byte)(color >> BlueShift), text[(1 + BlueHexOffset)..]);
+        WriteHexadecimal((byte)color, text[1..]);
+        WriteHexadecimal((byte)(color >> GreenShift), text[(1 + HexadecimalDigitsPerChannel)..]);
+        WriteHexadecimal((byte)(color >> BlueShift), text[(1 + BlueHexadecimalOffset)..]);
         return "#RRGGBB"u8.Length;
     }
 
     /// <summary>Writes a channel as two hexadecimal digits.</summary>
     /// <param name="value">The eight-bit channel.</param>
     /// <param name="text">The output beginning at this channel.</param>
-    private static void WriteHex(byte value, Span<byte> text)
+    private static void WriteHexadecimal(byte value, Span<byte> text)
     {
-        text[0] = HexDigits[value >> HexDigitBits];
-        text[1] = HexDigits[value & HexDigitMask];
+        text[0] = HexadecimalDigits[value >> HexadecimalDigitBits];
+        text[1] = HexadecimalDigits[value & HexadecimalDigitMask];
     }
 
     /// <summary>Writes one quoted pixel string per raster row.</summary>

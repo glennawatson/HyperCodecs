@@ -27,10 +27,10 @@ internal sealed class AacFilterbank
     private const int LongStop = 3;
 
     /// <summary>The transform of a long window.</summary>
-    private readonly InverseMdct _long = new(AacChannel.LongSize);
+    private readonly InverseModifiedDiscreteCosineTransform _long = new(AacChannel.LongSize);
 
     /// <summary>The transform of a short window.</summary>
-    private readonly InverseMdct _short = new(AacChannel.ShortSize);
+    private readonly InverseModifiedDiscreteCosineTransform _short = new(AacChannel.ShortSize);
 
     /// <summary>The output of the transform.</summary>
     private readonly float[] _transformed = new float[LongWindow];

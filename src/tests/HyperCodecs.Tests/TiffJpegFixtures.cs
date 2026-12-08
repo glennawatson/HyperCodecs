@@ -39,9 +39,9 @@ internal static class TiffJpegFixtures
     /// <param name="components">The JPEG component count.</param>
     /// <param name="hasTables">Whether to include local table definitions.</param>
     /// <param name="neutral">Whether every component is 128.</param>
-    /// <param name="rgbIds">Whether to name the components R, G and B rather than 1, 2 and 3.</param>
+    /// <param name="redGreenBlueIdentifiers">Whether to name the components R, G and B rather than 1, 2 and 3.</param>
     /// <returns>A complete or abbreviated JPEG datastream.</returns>
-    internal static byte[] Jpeg(ImageSize size, int components, bool hasTables, bool neutral, bool rgbIds)
+    internal static byte[] Jpeg(ImageSize size, int components, bool hasTables, bool neutral, bool redGreenBlueIdentifiers)
     {
         var writer = new ArrayBufferWriter<byte>();
         writer.Write([byte.MaxValue, (byte)JpegMarker.StartOfImage]);
@@ -50,7 +50,7 @@ internal static class TiffJpegFixtures
             WriteTableMarkers(writer);
         }
 
-        WriteHeaders(writer, size, components, rgbIds);
+        WriteHeaders(writer, size, components, redGreenBlueIdentifiers);
         WriteEntropy(writer, size, components, neutral);
         writer.Write([byte.MaxValue, (byte)JpegMarker.EndOfImage]);
         return writer.WrittenSpan.ToArray();
@@ -79,14 +79,14 @@ internal static class TiffJpegFixtures
     /// <returns>An in-memory little-endian TIFF file.</returns>
     internal static byte[] Wrap(ImageSize size, int side, TiffPhotometric photo, bool tiled, byte[][] segments, byte[] tables)
     {
-        const int YCbCrEntries = 2;
+        const int LumaChromaEntries = 2;
         const int ReferenceBytes = 48;
-        var ycbcr = photo == TiffPhotometric.YCbCr;
-        var color = photo is TiffPhotometric.Rgb or TiffPhotometric.YCbCr;
-        var count = BaseEntries + (tiled ? 1 : 0) + (tables.Length == 0 ? 0 : 1) + (ycbcr ? YCbCrEntries : 0);
+        var lumaChroma = photo == TiffPhotometric.LumaChroma;
+        var color = photo is TiffPhotometric.RedGreenBlue or TiffPhotometric.LumaChroma;
+        var count = BaseEntries + (tiled ? 1 : 0) + (tables.Length == 0 ? 0 : 1) + (lumaChroma ? LumaChromaEntries : 0);
         var bits = FirstEntry + (count * EntryBytes) + sizeof(uint);
         var reference = bits + (color ? ColorComponents * sizeof(ushort) : 0);
-        var offsets = reference + (ycbcr ? ReferenceBytes : 0);
+        var offsets = reference + (lumaChroma ? ReferenceBytes : 0);
         var tableBytes = segments.Length > 1 ? segments.Length * sizeof(uint) : 0;
         var counts = offsets + tableBytes;
         var jpegTables = counts + tableBytes;
@@ -97,7 +97,7 @@ internal static class TiffJpegFixtures
         BinaryPrimitives.WriteUInt16LittleEndian(fixture.AsSpan(sizeof(ulong)), (ushort)count);
         var tablesSlot = TablesSlot(tables, jpegTables);
         WriteEntries(fixture.AsSpan(FirstEntry), size, side, photo, tiled, new(bits, reference, offsets, counts, tablesSlot, pixels, segments.Length, segments[0].Length, tables.Length));
-        WriteOutOfLine(fixture, color, ycbcr, bits, reference, tables, jpegTables);
+        WriteOutOfLine(fixture, color, lumaChroma, bits, reference, tables, jpegTables);
         WriteSegments(fixture, offsets, counts, pixels, segments);
         return fixture;
     }
@@ -111,7 +111,7 @@ internal static class TiffJpegFixtures
     /// <param name="storage">The locations of out-of-line values and JPEG segments.</param>
     private static void WriteEntries(Span<byte> entry, ImageSize size, int side, TiffPhotometric photo, bool tiled, in FixtureStorage storage)
     {
-        var samples = photo is TiffPhotometric.Rgb or TiffPhotometric.YCbCr ? ColorComponents : 1;
+        var samples = photo is TiffPhotometric.RedGreenBlue or TiffPhotometric.LumaChroma ? ColorComponents : 1;
         entry = Long(entry, TiffTag.Width, 1, size.Width);
         entry = Long(entry, TiffTag.Height, 1, size.Height);
         entry = Field(entry, TiffTag.BitsPerSample, TiffFieldType.Short, samples, samples == 1 ? SampleBits : storage.Bits);
@@ -123,7 +123,7 @@ internal static class TiffJpegFixtures
             entry = Field(entry, TiffTag.JpegTables, TiffFieldType.Undefined, storage.TablesLength, storage.Tables);
         }
 
-        if (photo != TiffPhotometric.YCbCr)
+        if (photo != TiffPhotometric.LumaChroma)
         {
             return;
         }
@@ -131,7 +131,7 @@ internal static class TiffJpegFixtures
         const int NoSubsampling = (1 << (sizeof(ushort) * SampleBits)) | 1;
         const int SamplingAxes = 2;
         const int ReferenceValues = 6;
-        entry = Field(entry, TiffTag.YCbCrSubsampling, TiffFieldType.Short, SamplingAxes, NoSubsampling);
+        entry = Field(entry, TiffTag.LumaChromaSubsampling, TiffFieldType.Short, SamplingAxes, NoSubsampling);
         _ = Field(entry, TiffTag.ReferenceBlackWhite, TiffFieldType.Rational, ReferenceValues, storage.Reference);
     }
 
@@ -208,12 +208,12 @@ internal static class TiffJpegFixtures
     /// <summary>Writes shared JPEG tables and the color fields that do not fit inline.</summary>
     /// <param name="fixture">The complete fixture.</param>
     /// <param name="color">Whether the frame has three components.</param>
-    /// <param name="ycbcr">Whether the page uses full-range Rec. 601 levels.</param>
+    /// <param name="lumaChroma">Whether the page uses full-range Rec. 601 levels.</param>
     /// <param name="bits">The out-of-line BitsPerSample offset.</param>
     /// <param name="reference">The ReferenceBlackWhite offset.</param>
     /// <param name="tables">The default JPEG tables stream.</param>
     /// <param name="jpegTables">The location of the tables stream.</param>
-    private static void WriteOutOfLine(byte[] fixture, bool color, bool ycbcr, int bits, int reference, byte[] tables, int jpegTables)
+    private static void WriteOutOfLine(byte[] fixture, bool color, bool lumaChroma, int bits, int reference, byte[] tables, int jpegTables)
     {
         if (color)
         {
@@ -223,7 +223,7 @@ internal static class TiffJpegFixtures
             }
         }
 
-        if (ycbcr)
+        if (lumaChroma)
         {
             ReadOnlySpan<uint> levels = [0, byte.MaxValue, 128, byte.MaxValue, 128, byte.MaxValue];
             foreach (var level in levels)
@@ -315,33 +315,33 @@ internal static class TiffJpegFixtures
     /// <param name="writer">The JPEG destination.</param>
     /// <param name="size">The frame dimensions.</param>
     /// <param name="components">The component count.</param>
-    /// <param name="rgbIds">Whether the component identifiers resemble direct RGB.</param>
-    private static void WriteHeaders(ArrayBufferWriter<byte> writer, ImageSize size, int components, bool rgbIds)
+    /// <param name="redGreenBlueIdentifiers">Whether the component identifiers resemble direct RGB.</param>
+    private static void WriteHeaders(ArrayBufferWriter<byte> writer, ImageSize size, int components, bool redGreenBlueIdentifiers)
     {
         const int FrameFields = 6;
         const int ScanFields = 4;
         const int SelectorSize = 2;
         const byte FullSampling = 0x11;
         const byte LastCoefficient = 63;
-        var ids = rgbIds ? "RGB"u8 : "\u0001\u0002\u0003"u8;
+        var identifiers = redGreenBlueIdentifiers ? "RGB"u8 : "\u0001\u0002\u0003"u8;
         WriteMarker(writer, JpegMarker.StartOfFrame0, FrameFields + (components * JpegHeader.ComponentBytes));
         writer.Write([Precision, (byte)(size.Height >> SampleBits), (byte)size.Height, (byte)(size.Width >> SampleBits), (byte)size.Width, (byte)components]);
-        foreach (var id in ids[..components])
+        foreach (var identifier in identifiers[..components])
         {
-            writer.Write<byte>([id, FullSampling, 0]);
+            writer.Write<byte>([identifier, FullSampling, 0]);
         }
 
         WriteMarker(writer, JpegMarker.StartOfScan, ScanFields + (components * SelectorSize));
         writer.Write([(byte)components]);
-        foreach (var id in ids[..components])
+        foreach (var identifier in identifiers[..components])
         {
-            writer.Write<byte>([id, 0]);
+            writer.Write<byte>([identifier, 0]);
         }
 
         writer.Write<byte>([0, LastCoefficient, 0]);
     }
 
-    /// <summary>Writes only DC coefficients, keeping every pixel constant within the frame.</summary>
+    /// <summary>Writes only average coefficients, keeping every pixel constant within the frame.</summary>
     /// <param name="writer">The JPEG destination.</param>
     /// <param name="size">The dimensions of the synthetic frame.</param>
     /// <param name="components">The frame component count.</param>
@@ -350,8 +350,8 @@ internal static class TiffJpegFixtures
     {
         const int LargeCategory = 10;
         const uint HalfCategory = 1U << (LargeCategory - 1);
-        const uint DcCodeLength = 2;
-        const uint NonzeroDc = (1U << JpegEncoderTables.LengthBits) | DcCodeLength;
+        const uint AverageCodeLength = 2;
+        const uint NonzeroAverage = (1U << JpegEncoderTables.LengthBits) | AverageCodeLength;
         const uint EndOfBlock = 1;
         Span<byte> scratch = stackalloc byte[64];
         var entropy = new JpegEntropyWriter<IBufferWriter<byte>>(writer, scratch);
@@ -362,11 +362,11 @@ internal static class TiffJpegFixtures
             {
                 if (neutral || block != 0 || channel == 1)
                 {
-                    entropy.Write(DcCodeLength, 0, 0);
+                    entropy.Write(AverageCodeLength, 0, 0);
                 }
                 else
                 {
-                    entropy.Write(NonzeroDc, channel == 0 ? HalfCategory - 1 : HalfCategory, LargeCategory);
+                    entropy.Write(NonzeroAverage, channel == 0 ? HalfCategory - 1 : HalfCategory, LargeCategory);
                 }
 
                 entropy.Write(EndOfBlock, 0, 0);

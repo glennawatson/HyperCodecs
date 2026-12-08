@@ -42,7 +42,7 @@ internal static class BigTiffJpegStream
             throw new ArgumentException("Writing more than one tile across requires seekable pixel input.", nameof(pixels));
         }
 
-        var packing = options.Sampling.Color == JpegColor.Gray ? JpegEncoderLayout.Gray : JpegEncoderLayout.Rgbx32;
+        var packing = options.Sampling.Color == JpegColor.Gray ? JpegEncoderLayout.Gray : JpegEncoderLayout.RedGreenBlueUnused32;
         var rowBytes = (long)size.Width * packing.BytesPerPixel;
         var inputOrigin = randomRead ? pixels.Position : 0;
         ArgumentOutOfRangeException.ThrowIfGreaterThan((ulong)rowBytes * (uint)size.Height, (ulong)(long.MaxValue - inputOrigin), nameof(size));
@@ -119,7 +119,7 @@ internal static class BigTiffJpegStream
             return null;
         }
 
-        var count = sampling.TablePairs * JpegDctOrder.Coefficients;
+        var count = sampling.TablePairs * JpegDiscreteCosineTransformOrder.Coefficients;
         var factors = ArrayPool<float>.Shared.Rent(count);
         JpegEncoderTables.CreateQuantisation(quality, steps[..count], factors.AsSpan(0, count));
         return factors;

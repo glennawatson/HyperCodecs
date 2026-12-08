@@ -68,10 +68,10 @@ internal readonly record struct WmfHeader(int RecordOffset, int End, int ObjectC
     /// <summary>The standard type for metafiles stored on disk.</summary>
     private const ushort DiskMetafile = 0x0002;
 
-    /// <summary>The version without DIB support.</summary>
+    /// <summary>The version without device independent bitmap support.</summary>
     private const ushort Version100 = 0x0100;
 
-    /// <summary>The version with DIB support.</summary>
+    /// <summary>The version with device independent bitmap support.</summary>
     private const ushort Version300 = 0x0300;
 
     /// <summary>Tests the Aldus signature or the type, length and version words of a standard header.</summary>

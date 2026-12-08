@@ -23,7 +23,7 @@ public class NetpbmImageBenchmarks
     private static readonly ImageSize Size = new(Width, Height);
 
     /// <summary>The reused output span.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The packed bitmap raster.</summary>
     private byte[] _packed = [];
@@ -32,7 +32,7 @@ public class NetpbmImageBenchmarks
     private byte[] _plain = [];
 
     /// <summary>The raw RGB8 raster.</summary>
-    private byte[] _rgb = [];
+    private byte[] _redGreenBlue = [];
 
     /// <summary>The raw grayscale raster with 16-bit samples.</summary>
     private byte[] _gray16 = [];
@@ -41,7 +41,7 @@ public class NetpbmImageBenchmarks
     private byte[] _gray8 = [];
 
     /// <summary>The raw RGBA8 raster.</summary>
-    private byte[] _rgba = [];
+    private byte[] _redGreenBlueAlpha = [];
 
     /// <summary>Constructs repeatable rasters before BenchmarkDotNet starts timing.</summary>
     [GlobalSetup]
@@ -51,10 +51,10 @@ public class NetpbmImageBenchmarks
         const int bitmapBytes = ((Width + BitsPerByte - 1) / BitsPerByte) * Height;
         _packed = CreateRaster("P4\n513 257\n"u8, [0x5A], bitmapBytes);
         _plain = CreateRaster("P3\n513 257\n255\n"u8, "32 127 255\n"u8, pixels);
-        _rgb = CreateRaster("P6\n513 257\n255\n"u8, [0x20, 0x7F, 0xFF], pixels);
+        _redGreenBlue = CreateRaster("P6\n513 257\n255\n"u8, [0x20, 0x7F, 0xFF], pixels);
         _gray16 = CreateRaster("P5\n513 257\n1023\n"u8, [0x01, 0xFD], pixels);
         _gray8 = CreateRaster("P5\n513 257\n255\n"u8, [0x7F], pixels);
-        _rgba = CreateRaster("P7\nWIDTH 513\nHEIGHT 257\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n"u8, [0x20, 0x7F, 0xFF, 0xC0], pixels);
+        _redGreenBlueAlpha = CreateRaster("P7\nWIDTH 513\nHEIGHT 257\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n"u8, [0x20, 0x7F, 0xFF, 0xC0], pixels);
     }
 
     /// <summary>Decodes a packed bitmap with padding at each row boundary.</summary>
@@ -65,12 +65,12 @@ public class NetpbmImageBenchmarks
     /// <summary>Decodes RGB samples written as decimal text.</summary>
     /// <returns>The first pixel's red component.</returns>
     [Benchmark]
-    public byte DecodePlainRgb() => Decode(_plain);
+    public byte DecodePlainRedGreenBlue() => Decode(_plain);
 
     /// <summary>Decodes RGB samples written as raw bytes.</summary>
     /// <returns>The first pixel's red component.</returns>
     [Benchmark]
-    public byte DecodeRawRgb() => Decode(_rgb);
+    public byte DecodeRawRedGreenBlue() => Decode(_redGreenBlue);
 
     /// <summary>Decodes and scales raw grayscale samples wider than one byte.</summary>
     /// <returns>The first pixel's brightness.</returns>
@@ -85,7 +85,7 @@ public class NetpbmImageBenchmarks
     /// <summary>Decodes raw PAM pixels in the same layout as the output.</summary>
     /// <returns>The first pixel's red component.</returns>
     [Benchmark]
-    public byte DecodeRawRgba() => Decode(_rgba);
+    public byte DecodeRawRedGreenBlueAlpha() => Decode(_redGreenBlueAlpha);
 
     /// <summary>Repeats a sample pattern after a fixed header.</summary>
     /// <param name="header">The encoded image header.</param>

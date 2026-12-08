@@ -58,7 +58,7 @@ internal static class PngImage
     /// <exception cref="ArgumentOutOfRangeException">The destination is too short.</exception>
     internal static ImageSize Decode(ReadOnlyMemory<byte> source, Span<byte> destination, PngHeader header, int position, CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, header.Size.RgbaByteCount, nameof(destination));
+        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, header.Size.RedGreenBlueAlphaByteCount, nameof(destination));
 
         return DecodeRows(source, destination, header, position, header.Size.Width * ImageSize.PixelBytes, cancellationToken);
     }
@@ -77,7 +77,7 @@ internal static class PngImage
     {
         var data = PngData.Read(source.Span, position, header, cancellationToken);
         var alpha = data.Transparency.Data(source.Span);
-        Span<uint> palette = stackalloc uint[PngData.MaxPaletteEntries];
+        Span<uint> palette = stackalloc uint[PngData.MaximumPaletteEntries];
         palette = BuildPalette(source.Span, header, in data, alpha, palette);
         var output = new PngDecodedRaster(header, stride, PngPixelFormat.ColorKey(alpha, header), PngRowMode.Copy, palette.Length);
         PngStreamingScanlines.Decode(source, in data, destination, in output, palette, cancellationToken);

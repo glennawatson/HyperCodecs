@@ -18,7 +18,7 @@ internal static class Av1Syntax
     /// <summary>Checks for a field extending beyond the available header.</summary>
     /// <param name="bits">The raw bit stream.</param>
     /// <exception cref="InvalidDataException">The header is truncated.</exception>
-    internal static void Check(scoped ref MsbBitReader bits)
+    internal static void Check(scoped ref MostSignificantBitReader bits)
     {
         if (bits.IsOverrun)
         {
@@ -32,7 +32,7 @@ internal static class Av1Syntax
     /// <param name="message">The unsupported feature.</param>
     /// <exception cref="InvalidDataException">The header is truncated.</exception>
     /// <exception cref="NotSupportedException">The stream uses the named tool.</exception>
-    internal static void Reject(scoped ref MsbBitReader bits, bool condition, string message)
+    internal static void Reject(scoped ref MostSignificantBitReader bits, bool condition, string message)
     {
         if (!condition)
         {
@@ -47,7 +47,7 @@ internal static class Av1Syntax
     /// <param name="bits">The stream positioned at the trailing fields.</param>
     /// <param name="cancellationToken">Cancels validation of padding.</param>
     /// <exception cref="InvalidDataException">The trailing bits are absent or invalid.</exception>
-    internal static void Finish(scoped ref MsbBitReader bits, CancellationToken cancellationToken)
+    internal static void Finish(scoped ref MostSignificantBitReader bits, CancellationToken cancellationToken)
     {
         if (!bits.ReadBit() || bits.IsOverrun)
         {
@@ -68,7 +68,7 @@ internal static class Av1Syntax
     /// <param name="bits">The uncompressed frame header bit stream.</param>
     /// <returns>The byte offset immediately after the header.</returns>
     /// <exception cref="InvalidDataException">The header or its alignment is invalid.</exception>
-    internal static int AlignToTile(scoped ref MsbBitReader bits)
+    internal static int AlignToTile(scoped ref MostSignificantBitReader bits)
     {
         var padding = (int)(-bits.BitPosition & (ByteBits - 1));
         if (bits.Read(padding) != 0 || bits.IsOverrun)

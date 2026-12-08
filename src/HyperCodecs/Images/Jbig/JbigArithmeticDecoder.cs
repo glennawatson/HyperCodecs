@@ -47,29 +47,29 @@ internal ref struct JbigArithmeticDecoder
     internal int Read(int context)
     {
         var state = _states[context];
-        var mps = state & JbigTables.SymbolBit;
+        var moreProbableSymbol = state & JbigTables.SymbolBit;
         var entry = JbigTables.ProbabilityStates[state & JbigTables.StateMask];
-        var lpsInterval = entry >> JbigTables.IntervalShift;
-        _interval -= lpsInterval;
+        var lessProbableSymbolInterval = entry >> JbigTables.IntervalShift;
+        _interval -= lessProbableSymbolInterval;
 
         var inLowerInterval = _code < (_interval << FractionBits);
         if (inLowerInterval && _interval >= JbigTables.NormalizedInterval)
         {
-            return mps == 0 ? 0 : 1;
+            return moreProbableSymbol == 0 ? 0 : 1;
         }
 
-        var isMps = inLowerInterval == (_interval >= lpsInterval);
+        var isMoreProbableSymbol = inLowerInterval == (_interval >= lessProbableSymbolInterval);
         if (!inLowerInterval)
         {
             _code -= _interval << FractionBits;
-            _interval = lpsInterval;
+            _interval = lessProbableSymbolInterval;
         }
 
         // The low byte combines NLPS and the switch bit; the other transition never switches.
-        var transition = isMps ? (byte)(entry >> JbigTables.MpsShift) : (byte)entry;
-        _states[context] = (byte)(mps ^ transition);
+        var transition = isMoreProbableSymbol ? (byte)(entry >> JbigTables.MoreProbableSymbolShift) : (byte)entry;
+        _states[context] = (byte)(moreProbableSymbol ^ transition);
         Renormalize();
-        return (mps == 0) == isMps ? 0 : 1;
+        return (moreProbableSymbol == 0) == isMoreProbableSymbol ? 0 : 1;
     }
 
     /// <summary>Restores the normalized arithmetic interval, pulling whole input bytes as needed.</summary>

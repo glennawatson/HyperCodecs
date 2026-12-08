@@ -12,13 +12,13 @@ internal static class SharedSymbolDictionaryWriter
     /// <summary>Creates the transmitted symbol order and places every glyph into its height class.</summary>
     /// <param name="bitmaps">The storage for the exact glyph bitmaps.</param>
     /// <param name="symbols">The glyphs to export.</param>
-    /// <param name="ids">Receives the transmitted ID for each retained glyph.</param>
+    /// <param name="identifiers">Receives the transmitted ID for each retained glyph.</param>
     /// <param name="writer">The reusable byte-aligned segment writer.</param>
     /// <param name="cancellationToken">Cancels preparation or writing.</param>
     internal static void Write(
         scoped ReadOnlySpan<byte> bitmaps,
         scoped ReadOnlySpan<SharedSymbol> symbols,
-        scoped Span<int> ids,
+        scoped Span<int> identifiers,
         scoped ref Jbig2HuffmanWriter writer,
         CancellationToken cancellationToken)
     {
@@ -27,11 +27,11 @@ internal static class SharedSymbolDictionaryWriter
         var compressed = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
         try
         {
-            Sort(symbols, ref order, ids, cancellationToken);
-            WriteHeader(ids.Length, ref writer);
+            Sort(symbols, ref order, identifiers, cancellationToken);
+            WriteHeader(identifiers.Length, ref writer);
             WriteClasses(bitmaps, symbols, order.Values, ref collective, ref compressed, ref writer, cancellationToken);
-            StandardHuffmanTables.A.WriteStandard(ref writer, 0);
-            StandardHuffmanTables.A.WriteStandard(ref writer, ids.Length);
+            StandardHuffmanTables.TableB1.WriteStandard(ref writer, 0);
+            StandardHuffmanTables.TableB1.WriteStandard(ref writer, identifiers.Length);
             writer.Align();
         }
         finally
@@ -45,9 +45,9 @@ internal static class SharedSymbolDictionaryWriter
     /// <summary>Assigns increasing IDs by height, width and discovery order.</summary>
     /// <param name="symbols">The discovered symbol metadata.</param>
     /// <param name="order">The scratch to hold the transmission order.</param>
-    /// <param name="ids">Receives a mapping from discovery to transmission.</param>
+    /// <param name="identifiers">Receives a mapping from discovery to transmission.</param>
     /// <param name="cancellationToken">Cancels reordering.</param>
-    private static void Sort(scoped ReadOnlySpan<SharedSymbol> symbols, scoped ref DictionaryScratch<SymbolOrder> order, scoped Span<int> ids, CancellationToken cancellationToken)
+    private static void Sort(scoped ReadOnlySpan<SharedSymbol> symbols, scoped ref DictionaryScratch<SymbolOrder> order, scoped Span<int> identifiers, CancellationToken cancellationToken)
     {
         for (var index = 0; index < symbols.Length; index++)
         {
@@ -56,10 +56,10 @@ internal static class SharedSymbolDictionaryWriter
         }
 
         order.Written.Sort(Compare);
-        for (var index = 0; index < ids.Length; index++)
+        for (var index = 0; index < identifiers.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ids[order.Values[index].Id] = index;
+            identifiers[order.Values[index].Identifier] = index;
         }
     }
 
@@ -76,7 +76,7 @@ internal static class SharedSymbolDictionaryWriter
         }
 
         var width = left.Size.Width.CompareTo(right.Size.Width);
-        return width != 0 ? width : left.Id.CompareTo(right.Id);
+        return width != 0 ? width : left.Identifier.CompareTo(right.Identifier);
     }
 
     /// <summary>Writes flags and counts for one dictionary exporting all its new symbols.</summary>
@@ -84,9 +84,9 @@ internal static class SharedSymbolDictionaryWriter
     /// <param name="writer">The writer at the start of the segment.</param>
     private static void WriteHeader(int count, scoped ref Jbig2HuffmanWriter writer)
     {
-        const ushort HuffmanHeightE = 0x0005;
+        const ushort HuffmanHeightTableB5 = 0x0005;
         Span<byte> header = stackalloc byte[sizeof(ushort) + sizeof(uint) + sizeof(uint)];
-        BinaryPrimitives.WriteUInt16BigEndian(header, HuffmanHeightE);
+        BinaryPrimitives.WriteUInt16BigEndian(header, HuffmanHeightTableB5);
         BinaryPrimitives.WriteUInt32BigEndian(header[sizeof(ushort)..], (uint)count);
         BinaryPrimitives.WriteUInt32BigEndian(header[(sizeof(ushort) + sizeof(uint))..], (uint)count);
         writer.WriteAligned(header);
@@ -97,7 +97,7 @@ internal static class SharedSymbolDictionaryWriter
     /// <param name="symbols">The references to the exported glyphs.</param>
     /// <param name="order">The sorted glyphs.</param>
     /// <param name="collective">Reusable raw bitmap scratch.</param>
-    /// <param name="compressed">Reusable MMR scratch.</param>
+    /// <param name="compressed">Reusable doubly modified read scratch.</param>
     /// <param name="writer">The writer after the dictionary header.</param>
     /// <param name="cancellationToken">Cancels writing.</param>
     private static void WriteClasses(
@@ -114,7 +114,7 @@ internal static class SharedSymbolDictionaryWriter
         {
             cancellationToken.ThrowIfCancellationRequested();
             var height = order[0].Size.Height;
-            StandardHuffmanTables.E.WriteStandard(ref writer, height - previousHeight);
+            StandardHuffmanTables.TableB5.WriteStandard(ref writer, height - previousHeight);
             var group = WriteWidths(order, height, ref writer, cancellationToken);
             var pixels = Draw(bitmaps, symbols, order[..group.Count], group.Size, ref collective, cancellationToken);
             WriteBitmap(pixels, group.Size, ref compressed, ref writer, cancellationToken);
@@ -143,13 +143,13 @@ internal static class SharedSymbolDictionaryWriter
                 break;
             }
 
-            StandardHuffmanTables.B.WriteStandard(ref writer, symbol.Size.Width - previousWidth);
+            StandardHuffmanTables.TableB2.WriteStandard(ref writer, symbol.Size.Width - previousWidth);
             previousWidth = symbol.Size.Width;
             width += previousWidth;
             count++;
         }
 
-        StandardHuffmanTables.B.WriteStandard(ref writer, null);
+        StandardHuffmanTables.TableB2.WriteStandard(ref writer, null);
         return new(new(width, height), count);
     }
 
@@ -175,7 +175,7 @@ internal static class SharedSymbolDictionaryWriter
         var x = 0;
         foreach (var entry in order)
         {
-            ref readonly var symbol = ref symbols[entry.Id];
+            ref readonly var symbol = ref symbols[entry.Identifier];
             var source = bitmaps.Slice(symbol.Offset, symbol.Length);
             var sourceStride = BilevelBitmap.GetStride(symbol.Size.Width);
             for (var y = 0; y < size.Height; y++)
@@ -190,25 +190,25 @@ internal static class SharedSymbolDictionaryWriter
         return pixels;
     }
 
-    /// <summary>Writes an MMR collective bitmap, or raw rows with BMSIZE zero if those are smaller.</summary>
+    /// <summary>Writes a doubly modified read collective bitmap, or raw rows with BMSIZE zero if those are smaller.</summary>
     /// <param name="pixels">The byte-aligned black-one raster.</param>
     /// <param name="size">The visible collective dimensions.</param>
-    /// <param name="scratch">Reusable storage for the MMR candidate.</param>
+    /// <param name="scratch">Reusable storage for the doubly modified read candidate.</param>
     /// <param name="writer">The writer after the final width delta.</param>
     /// <param name="cancellationToken">Cancels compression.</param>
     private static void WriteBitmap(scoped ReadOnlySpan<byte> pixels, ImageSize size, ref FaxPayloadStorage scratch, scoped ref Jbig2HuffmanWriter writer, CancellationToken cancellationToken)
     {
         scratch.Reset();
-        var useMmr = CcittGroup4Encoder.TryEncodeAtMost(pixels, size, true, new FaxPayloadWriter(ref scratch), pixels.Length - 1L, cancellationToken);
-        var mmr = scratch.WrittenSpan;
-        StandardHuffmanTables.A.WriteStandard(ref writer, useMmr ? mmr.Length : 0);
-        writer.WriteAligned(useMmr ? mmr : pixels);
+        var useModifiedModifiedRead = CcittGroup4Encoder.TryEncodeAtMost(pixels, size, true, new FaxPayloadWriter(ref scratch), pixels.Length - 1L, cancellationToken);
+        var modifiedModifiedRead = scratch.WrittenSpan;
+        StandardHuffmanTables.TableB1.WriteStandard(ref writer, useModifiedModifiedRead ? modifiedModifiedRead.Length : 0);
+        writer.WriteAligned(useModifiedModifiedRead ? modifiedModifiedRead : pixels);
     }
 
     /// <summary>A glyph's sort key and original identifier.</summary>
     /// <param name="Size">The trimmed dimensions.</param>
-    /// <param name="Id">The discovery order identifier.</param>
-    private readonly record struct SymbolOrder(ImageSize Size, int Id);
+    /// <param name="Identifier">The discovery order identifier.</param>
+    private readonly record struct SymbolOrder(ImageSize Size, int Identifier);
 
     /// <summary>The collective bitmap and number of glyphs in the class.</summary>
     /// <param name="Size">The combined dimensions.</param>

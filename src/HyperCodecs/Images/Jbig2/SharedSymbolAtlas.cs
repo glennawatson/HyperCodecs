@@ -23,7 +23,7 @@ internal ref struct SharedSymbolAtlas(int initialBytes)
     private ImageSize _solidSize;
 
     /// <summary>The retained identifier for the most recent full black bitmap.</summary>
-    private int _solidId;
+    private int _solidIdentifier;
 
     /// <summary>Gets the known glyphs in discovery order.</summary>
     internal readonly ReadOnlySpan<SharedSymbol> Symbols => _symbols.Values;
@@ -48,18 +48,28 @@ internal ref struct SharedSymbolAtlas(int initialBytes)
         HashCode hash = default;
         hash.Add(size);
         hash.AddBytes(pixels);
-        var key = (uint)hash.ToHashCode();
+        return Intern((uint)hash.ToHashCode(), size, pixels, cancellationToken);
+    }
+
+    /// <summary>Reuses an exact glyph match among the glyphs that share a hash, or retains the bitmap as a new symbol.</summary>
+    /// <param name="key">The hash of the size and pixels.</param>
+    /// <param name="size">The trimmed bitmap dimensions.</param>
+    /// <param name="pixels">The glyph's exact byte-aligned pixels.</param>
+    /// <param name="cancellationToken">Cancels a search through hash collisions.</param>
+    /// <returns>The discovery-order identifier of the glyph.</returns>
+    internal int Intern(uint key, ImageSize size, scoped ReadOnlySpan<byte> pixels, CancellationToken cancellationToken)
+    {
         var head = _hashes.TryGetValue(key, out var existing) ? existing : -1;
-        for (var id = head; id >= 0;)
+        for (var identifier = head; identifier >= 0;)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ref readonly var symbol = ref _symbols.Values[id];
+            ref readonly var symbol = ref _symbols.Values[identifier];
             if (symbol.Size == size && GetBitmap(symbol).SequenceEqual(pixels))
             {
-                return id;
+                return identifier;
             }
 
-            id = symbol.Previous;
+            identifier = symbol.Previous;
         }
 
         var next = _symbols.Count;
@@ -89,7 +99,7 @@ internal ref struct SharedSymbolAtlas(int initialBytes)
     {
         if (size == _solidSize)
         {
-            return _solidId;
+            return _solidIdentifier;
         }
 
         const int Bits = PackedRegionRows.BytePixels;
@@ -105,9 +115,9 @@ internal ref struct SharedSymbolAtlas(int initialBytes)
             }
         }
 
-        _solidId = Intern(size, scratch, cancellationToken);
+        _solidIdentifier = Intern(size, scratch, cancellationToken);
         _solidSize = size;
-        return _solidId;
+        return _solidIdentifier;
     }
 
     /// <summary>Returns the pooled dictionary and bitmap storage after encoding.</summary>

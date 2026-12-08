@@ -14,8 +14,8 @@ public enum Png16BitLayout
     GrayAlpha = 1,
 
     /// <summary>Red, green, and blue.</summary>
-    Rgb = 2,
+    RedGreenBlue = 2,
 
     /// <summary>Red, green, blue, and straight alpha.</summary>
-    Rgba = 3,
+    RedGreenBlueAlpha = 3,
 }

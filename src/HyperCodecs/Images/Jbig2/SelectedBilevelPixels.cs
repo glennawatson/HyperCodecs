@@ -47,8 +47,8 @@ internal static class SelectedBilevelPixels
         pixels.Clear();
         foreach (var instance in layout.PageInstances(index))
         {
-            var glyph = layout.GetRepresentative(instance.Id);
-            var size = layout.Symbols[instance.Id].Size;
+            var glyph = layout.GetRepresentative(instance.Identifier);
+            var size = layout.Symbols[instance.Identifier].Size;
             SymbolComposition.Draw(glyph, size, new(instance.X, instance.Y, 0), page.Size, pixels, cancellationToken);
         }
 

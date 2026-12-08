@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Bmp;
 
-/// <summary>Copies DWORD-aligned index rows without expanding the colour table.</summary>
+/// <summary>Copies double word-aligned index rows without expanding the colour table.</summary>
 internal static class BmpPackedRows
 {
     /// <summary>Copies indexed rows in display order, excluding stored row padding.</summary>
@@ -46,7 +46,7 @@ internal static class BmpPackedRows
         }
     }
 
-    /// <summary>Checks the visible samples of a row or absolute RLE command against a short palette.</summary>
+    /// <summary>Checks the visible samples of a row or absolute run-length command against a short palette.</summary>
     /// <param name="indices">The packed source bytes, including any partial byte.</param>
     /// <param name="width">The number of indices, excluding unused bits.</param>
     /// <param name="depth">The bits per index.</param>

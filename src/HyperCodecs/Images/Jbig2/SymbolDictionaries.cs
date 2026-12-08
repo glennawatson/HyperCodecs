@@ -25,7 +25,7 @@ internal static class SymbolDictionaries
         scoped Span<byte> contexts,
         CancellationToken cancellationToken)
     {
-        Span<short> offsets = stackalloc short[GenericTemplate.MaxPixels * sizeof(ushort)];
+        Span<short> offsets = stackalloc short[GenericTemplate.MaximumPixels * sizeof(ushort)];
         var adaptive = data.Slice(sizeof(ushort), header.GenericOffsetsLength);
         var pixels = GenericTemplate.Prepare(header.GenericTemplate, adaptive, offsets);
         var prepared = offsets[..(pixels * sizeof(ushort))];
@@ -82,12 +82,12 @@ internal static class SymbolDictionaries
             ? stackalloc byte[ArithmeticIntegers.StateCount]
             : stackalloc byte[ArithmeticIntegers.DirectDictionaryStateCount];
         integers.Clear();
-        Span<byte> inlineIds = stackalloc byte[ArithmeticSymbolIds.InlineCount];
-        var idCount = refined && symbols.Count < header.Total ? header.Total : 0;
-        using var ids = new ArithmeticSymbolIds(idCount, inlineIds);
+        Span<byte> inlineIdentifiers = stackalloc byte[ArithmeticSymbolIdentifiers.InlineCount];
+        var identifierCount = refined && symbols.Count < header.Total ? header.Total : 0;
+        using var identifiers = new ArithmeticSymbolIdentifiers(identifierCount, inlineIdentifiers);
         var states = refined
-            ? new DictionaryStates(ids, integers, [], contexts, offsets)
-            : new DictionaryStates(ids, integers, contexts, [], offsets);
+            ? new DictionaryStates(identifiers, integers, [], contexts, offsets)
+            : new DictionaryStates(identifiers, integers, contexts, [], offsets);
         var height = 0;
         while (symbols.Count < header.Total)
         {
@@ -149,18 +149,11 @@ internal static class SymbolDictionaries
     /// <returns>The symbol bitmap and its rental.</returns>
     private static SymbolBitmap DecodeDirect(scoped ref ArithmeticDecoder decoder, ImageSize size, scoped DictionaryStates states, CancellationToken cancellationToken)
     {
+        // Only cancellation can interrupt the decoding, and a rental that is not returned to the pool is simply replaced later.
         var symbol = SymbolBitmap.Rent(size);
-        try
-        {
-            symbol.Pixels.Clear();
-            GenericRegions.DecodeArithmetic(ref decoder, states.Template, -1, size, symbol.Pixels, states.Generic, cancellationToken);
-            return symbol;
-        }
-        catch
-        {
-            symbol.Release();
-            throw;
-        }
+        symbol.Pixels.Clear();
+        GenericRegions.DecodeArithmetic(ref decoder, states.Template, -1, size, symbol.Pixels, states.Generic, cancellationToken);
+        return symbol;
     }
 
     /// <summary>Decodes one refined symbol or a composition of multiple symbol instances.</summary>
@@ -187,23 +180,15 @@ internal static class SymbolDictionaries
         if (instances == 1)
         {
             var original = TextArithmetic.ReadSymbol(ref decoder, states);
-            var dx = ArithmeticIntegers.ReadRequired(ref decoder, states.Integers, IntegerContext.RefinedX);
-            var dy = ArithmeticIntegers.ReadRequired(ref decoder, states.Integers, IntegerContext.RefinedY);
-            return TextArithmetic.Refine(ref decoder, original, new(size, original.Size, dx, dy), settings, states.Refinements, cancellationToken);
+            var deltaX = ArithmeticIntegers.ReadRequired(ref decoder, states.Integers, IntegerContext.RefinedX);
+            var deltaY = ArithmeticIntegers.ReadRequired(ref decoder, states.Integers, IntegerContext.RefinedY);
+            return TextArithmetic.Refine(ref decoder, original, new(size, original.Size, deltaX, deltaY), settings, states.Refinements, cancellationToken);
         }
 
+        // A rental that is not returned to the pool after a failure is simply replaced later.
         var bitmap = SymbolBitmap.Rent(size);
-        try
-        {
-            var text = TextSettings.ForAggregate(size, instances, settings);
-            TextArithmetic.Decode(ref decoder, text, states, bitmap.Pixels, cancellationToken);
-            return bitmap;
-        }
-        catch
-        {
-            bitmap.Release();
-            throw;
-        }
+        TextArithmetic.Decode(ref decoder, TextSettings.ForAggregate(size, instances, settings), states, bitmap.Pixels, cancellationToken);
+        return bitmap;
     }
 
     /// <summary>Reads alternating runs of skipped and exported symbols without a separate flag array.</summary>

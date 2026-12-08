@@ -55,9 +55,6 @@ internal static unsafe class Com
     /// <summary>The <c>IMFMediaBuffer::Unlock</c> slot.</summary>
     private const int UnlockSlot = 4;
 
-    /// <summary>The <c>IMFMediaBuffer::GetCurrentLength</c> slot.</summary>
-    private const int GetCurrentLengthSlot = 5;
-
     /// <summary>The <c>IMFMediaBuffer::SetCurrentLength</c> slot.</summary>
     private const int SetCurrentLengthSlot = 6;
 
@@ -113,9 +110,9 @@ internal static unsafe class Com
     internal static bool TryGetUInt32(void* attributes, Guid key, out uint value)
     {
         uint result;
-        var hr = ((delegate* unmanaged[Stdcall]<void*, Guid*, uint*, int>)Slot(attributes, GetUInt32Slot))(attributes, &key, &result);
-        value = hr >= 0 ? result : 0;
-        return hr >= 0;
+        var resultCode = ((delegate* unmanaged[Stdcall]<void*, Guid*, uint*, int>)Slot(attributes, GetUInt32Slot))(attributes, &key, &result);
+        value = resultCode >= 0 ? result : 0;
+        return resultCode >= 0;
     }
 
     /// <summary>Reads a 64 bit attribute.</summary>
@@ -126,9 +123,9 @@ internal static unsafe class Com
     internal static bool TryGetUInt64(void* attributes, Guid key, out ulong value)
     {
         ulong result;
-        var hr = ((delegate* unmanaged[Stdcall]<void*, Guid*, ulong*, int>)Slot(attributes, GetUInt64Slot))(attributes, &key, &result);
-        value = hr >= 0 ? result : 0;
-        return hr >= 0;
+        var resultCode = ((delegate* unmanaged[Stdcall]<void*, Guid*, ulong*, int>)Slot(attributes, GetUInt64Slot))(attributes, &key, &result);
+        value = resultCode >= 0 ? result : 0;
+        return resultCode >= 0;
     }
 
     /// <summary>Reads a GUID attribute.</summary>
@@ -139,9 +136,9 @@ internal static unsafe class Com
     internal static bool TryGetGuid(void* attributes, Guid key, out Guid value)
     {
         Guid result;
-        var hr = ((delegate* unmanaged[Stdcall]<void*, Guid*, Guid*, int>)Slot(attributes, GetGuidSlot))(attributes, &key, &result);
-        value = hr >= 0 ? result : default;
-        return hr >= 0;
+        var resultCode = ((delegate* unmanaged[Stdcall]<void*, Guid*, Guid*, int>)Slot(attributes, GetGuidSlot))(attributes, &key, &result);
+        value = resultCode >= 0 ? result : default;
+        return resultCode >= 0;
     }
 
     /// <summary>Gives a sample a presentation time and duration.</summary>
@@ -193,15 +190,6 @@ internal static unsafe class Com
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void UnlockBuffer(void* buffer) =>
         _ = ((delegate* unmanaged[Stdcall]<void*, int>)Slot(buffer, UnlockSlot))(buffer);
-
-    /// <summary>Reads the number of bytes in use in a buffer.</summary>
-    /// <param name="buffer">The buffer.</param>
-    /// <returns>The number of bytes, or 0.</returns>
-    internal static uint GetLength(void* buffer)
-    {
-        uint length;
-        return ((delegate* unmanaged[Stdcall]<void*, uint*, int>)Slot(buffer, GetCurrentLengthSlot))(buffer, &length) >= 0 ? length : 0;
-    }
 
     /// <summary>Sets the number of bytes in use in a buffer.</summary>
     /// <param name="buffer">The buffer.</param>

@@ -115,9 +115,9 @@ internal static class IccCurveReader
         }
 
         Span<double> parameters = stackalloc double[MaximumParameters];
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
-            parameters[i] = ReadFixedPoint(values[(i * sizeof(int))..]);
+            parameters[index] = ReadFixedPoint(values[(index * sizeof(int))..]);
         }
 
         length = ValuesOffset + (count * sizeof(int));

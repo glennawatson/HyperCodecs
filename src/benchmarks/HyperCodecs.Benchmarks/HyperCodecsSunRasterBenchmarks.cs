@@ -11,7 +11,7 @@ namespace HyperCodecs.Benchmarks;
 public class HyperCodecsSunRasterBenchmarks
 {
     /// <summary>The encoded uncompressed BGR rasterfile.</summary>
-    private byte[] _bgr = [];
+    private byte[] _blueGreenRed = [];
 
     /// <summary>The encoded indexed rasterfile with byte encoding.</summary>
     private byte[] _indexed = [];
@@ -24,17 +24,17 @@ public class HyperCodecsSunRasterBenchmarks
     public void Setup()
     {
         var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
-        _bgr = File.ReadAllBytes(Path.Combine(fixtures, "image-sun-bgr.ras"));
+        _blueGreenRed = File.ReadAllBytes(Path.Combine(fixtures, "image-sun-bgr.ras"));
         _indexed = File.ReadAllBytes(Path.Combine(fixtures, "image-sun-indexed-rle.ras"));
-        _pixels = new byte[ImageDecoders.GetSize(_bgr, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_blueGreenRed, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes padded BGR rows into packed RGBA pixels.</summary>
     /// <returns>The first red sample.</returns>
     [Benchmark]
-    public byte DecodeBgr()
+    public byte DecodeBlueGreenRed()
     {
-        _ = ImageDecoders.Decode(_bgr, _pixels, CancellationToken.None);
+        _ = ImageDecoders.Decode(_blueGreenRed, _pixels, CancellationToken.None);
         return _pixels[0];
     }
 

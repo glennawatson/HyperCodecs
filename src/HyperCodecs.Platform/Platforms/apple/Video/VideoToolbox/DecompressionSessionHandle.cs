@@ -29,8 +29,8 @@ internal sealed unsafe class DecompressionSessionHandle : SafeHandleZeroOrMinusO
     /// <inheritdoc/>
     protected override bool ReleaseHandle()
     {
-        NativeMethods.VTDecompressionSessionInvalidate((void*)handle);
-        NativeMethods.CFRelease((void*)handle);
+        NativeMethods.VideoToolboxDecompressionSessionInvalidate((void*)handle);
+        NativeMethods.CoreFoundationRelease((void*)handle);
         return true;
     }
 }

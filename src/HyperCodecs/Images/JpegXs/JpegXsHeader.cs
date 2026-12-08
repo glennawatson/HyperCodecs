@@ -17,10 +17,10 @@ internal static class JpegXsHeader
     internal const ushort Slice = 0xFF20;
 
     /// <summary>The maximum horizontal wavelet decomposition count.</summary>
-    internal const int MaxHorizontal = 5;
+    internal const int MaximumHorizontal = 5;
 
     /// <summary>The maximum vertical wavelet decomposition count.</summary>
-    internal const int MaxVertical = 2;
+    internal const int MaximumVertical = 2;
 
     /// <summary>The component precision and sampling pair size.</summary>
     internal const int PairSize = 2;
@@ -71,7 +71,7 @@ internal static class JpegXsHeader
     private const int SignificanceGroupSize = 8;
 
     /// <summary>The maximum component count.</summary>
-    private const int MaxComponents = 8;
+    private const int MaximumComponents = 8;
 
     /// <summary>The Bayer component transform identifier.</summary>
     private const int BayerTransform = 3;
@@ -142,7 +142,7 @@ internal static class JpegXsHeader
             throw new InvalidDataException("Invalid JPEG XS picture header length.");
         }
 
-        var bits = new MsbBitReader(body);
+        var bits = new MostSignificantBitReader(body);
         var codestreamBytes = bits.Read(LengthBits);
         bits.Skip(LengthBits); // Profile and level do not select the coding tools.
         var width = (int)bits.Read(WordBits);
@@ -160,7 +160,7 @@ internal static class JpegXsHeader
     /// <param name="bits">The remaining picture header fields.</param>
     /// <returns>The coding parameters.</returns>
     /// <exception cref="InvalidDataException">The coefficient precision is invalid.</exception>
-    private static JpegXsCoding ReadCoding(ref MsbBitReader bits)
+    private static JpegXsCoding ReadCoding(ref MostSignificantBitReader bits)
     {
         ValidateGroups(ref bits);
         var precision = (int)bits.Read(ByteBits);
@@ -181,7 +181,7 @@ internal static class JpegXsHeader
     /// <summary>Checks the required coding group sizes.</summary>
     /// <param name="bits">The picture header reader.</param>
     /// <exception cref="InvalidDataException">A coding group size is invalid.</exception>
-    private static void ValidateGroups(ref MsbBitReader bits)
+    private static void ValidateGroups(ref MostSignificantBitReader bits)
     {
         var coefficients = bits.Read(ByteBits);
         var significance = bits.Read(ByteBits);
@@ -197,7 +197,7 @@ internal static class JpegXsHeader
     private static void ValidatePicture(in JpegXsPicture picture)
     {
         if (picture.Size.Width == 0 || picture.Size.Height == 0 || picture.SliceHeight == 0
-            || picture.Components is < 1 or > MaxComponents)
+            || picture.Components is < 1 or > MaximumComponents)
         {
             throw new InvalidDataException("Invalid JPEG XS picture dimensions or component count.");
         }
@@ -210,7 +210,7 @@ internal static class JpegXsHeader
     /// <exception cref="InvalidDataException">A transform parameter is invalid.</exception>
     private static void ValidateTransform(JpegXsCoding coding)
     {
-        if (coding.Horizontal > MaxHorizontal || coding.Vertical > MaxVertical || coding.Vertical > coding.Horizontal
+        if (coding.Horizontal > MaximumHorizontal || coding.Vertical > MaximumVertical || coding.Vertical > coding.Horizontal
             || coding.Transform is not (0 or 1 or BayerTransform))
         {
             throw new InvalidDataException("Invalid JPEG XS transform parameters.");

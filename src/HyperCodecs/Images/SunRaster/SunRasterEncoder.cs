@@ -15,10 +15,10 @@ internal static class SunRasterEncoder
     private const int RedBlueOffset = SunRasterHeader.ColorPlanes - 1;
 
     /// <summary>The number of BGR bytes produced by one vector.</summary>
-    private const int VectorBgrBytes = 4 * SunRasterHeader.ColorPlanes;
+    private const int VectorBlueGreenRedBytes = 4 * SunRasterHeader.ColorPlanes;
 
     /// <summary>Compacts four RGBA pixels to BGR triples.</summary>
-    private static readonly Vector128<byte> BgrIndices =
+    private static readonly Vector128<byte> BlueGreenRedIndices =
         Vector128.Create((byte)0x02, 0x01, 0x00, 0x06, 0x05, 0x04, 0x0A, 0x09, 0x08, 0x0E, 0x0D, 0x0C, 0xFF, 0xFF, 0xFF, 0xFF);
 
     /// <summary>Writes uncompressed top-down BGR, dropping alpha without compositing.</summary>
@@ -33,16 +33,16 @@ internal static class SunRasterEncoder
         SunRasterHeader.WriteStandard(destination.GetSpan(SunRasterHeader.HeaderBytes), size, rowBytes * size.Height, cancellationToken);
         destination.Advance(SunRasterHeader.HeaderBytes);
 
-        var rgbaBytes = size.Width * ImageSize.PixelBytes;
-        var bgrBytes = size.Width * SunRasterHeader.ColorPlanes;
+        var redGreenBlueAlphaBytes = size.Width * ImageSize.PixelBytes;
+        var blueGreenRedBytes = size.Width * SunRasterHeader.ColorPlanes;
         while (!pixels.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var row = destination.GetSpan(rowBytes)[..rowBytes];
-            PackBgr(pixels[..rgbaBytes], row[..bgrBytes], Vector128.IsHardwareAccelerated);
-            row[bgrBytes..].Clear();
+            PackBlueGreenRed(pixels[..redGreenBlueAlphaBytes], row[..blueGreenRedBytes], Vector128.IsHardwareAccelerated);
+            row[blueGreenRedBytes..].Clear();
             destination.Advance(rowBytes);
-            pixels = pixels[rgbaBytes..];
+            pixels = pixels[redGreenBlueAlphaBytes..];
         }
     }
 
@@ -50,7 +50,7 @@ internal static class SunRasterEncoder
     /// <param name="source">The RGBA8 pixels, excluding row padding.</param>
     /// <param name="destination">The BGR bytes, excluding row padding.</param>
     /// <param name="vectorize">Whether to use SIMD before the scalar tail.</param>
-    internal static void PackBgr(ReadOnlySpan<byte> source, Span<byte> destination, bool vectorize)
+    internal static void PackBlueGreenRed(ReadOnlySpan<byte> source, Span<byte> destination, bool vectorize)
     {
         if (vectorize)
         {
@@ -58,9 +58,9 @@ internal static class SunRasterEncoder
             while (destination.Length >= Vector128<byte>.Count)
             {
                 var pixels = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
-                Vector128.Shuffle(pixels, BgrIndices).StoreUnsafe(ref MemoryMarshal.GetReference(destination));
+                Vector128.Shuffle(pixels, BlueGreenRedIndices).StoreUnsafe(ref MemoryMarshal.GetReference(destination));
                 source = source[Vector128<byte>.Count..];
-                destination = destination[VectorBgrBytes..];
+                destination = destination[VectorBlueGreenRedBytes..];
             }
         }
 

@@ -13,13 +13,13 @@ internal static class JpegXrImage
     private static readonly Guid Gray8 = new("6fddc324-4e03-4bfe-b185-3d77768dc908");
 
     /// <summary>The Annex A identifier of tightly packed red-first color samples.</summary>
-    private static readonly Guid Rgb24 = new("6fddc324-4e03-4bfe-b185-3d77768dc90d");
+    private static readonly Guid RedGreenBlue24 = new("6fddc324-4e03-4bfe-b185-3d77768dc90d");
 
     /// <summary>The Annex A identifier of tightly packed blue-first color samples.</summary>
-    private static readonly Guid Bgr24 = new("6fddc324-4e03-4bfe-b185-3d77768dc90c");
+    private static readonly Guid BlueGreenRed24 = new("6fddc324-4e03-4bfe-b185-3d77768dc90c");
 
     /// <summary>The Annex A identifier of blue-first color samples with a padding byte.</summary>
-    private static readonly Guid Bgr32 = new("6fddc324-4e03-4bfe-b185-3d77768dc90e");
+    private static readonly Guid BlueGreenRed32 = new("6fddc324-4e03-4bfe-b185-3d77768dc90e");
 
     /// <summary>Checks both signatures defined by T.832.</summary>
     /// <param name="source">The encoded image bytes.</param>
@@ -36,7 +36,7 @@ internal static class JpegXrImage
         var reader = JpegXrHeader.Open(source.Slice(location.ImageOffset, location.ImageLength));
         var header = JpegXrHeader.Read(ref reader);
         var orientation = ResolveOrientation(location, header);
-        return JpegXrDcPixels.Orient(header.Size, orientation);
+        return JpegXrAveragePixels.Orient(header.Size, orientation);
     }
 
     /// <summary>Decodes the first opaque 8-bit DC-only image into packed top-down RGBA.</summary>
@@ -54,15 +54,15 @@ internal static class JpegXrImage
         JpegXrHeader.CheckDecodeFeatures(header);
         CheckPixelFormat(location, header);
         var window = JpegXrHeader.ReadWindow(ref reader, header);
-        var plane = JpegXrDcPlane.Read(ref reader, header.Colour);
-        var quantizers = JpegXrDcPacket.Open(ref reader, header, plane);
+        var plane = JpegXrAveragePlane.Read(ref reader, header.Colour);
+        var quantizers = JpegXrAveragePacket.Open(ref reader, header, plane);
 
-        var size = JpegXrDcPixels.Orient(header.Size, orientation);
-        var byteCount = size.RgbaByteCount;
+        var size = JpegXrAveragePixels.Orient(header.Size, orientation);
+        var byteCount = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
 
-        var raster = new JpegXrDcRasterDescription(header.Size, orientation, window, plane, quantizers);
-        JpegXrDcRaster.Decode(ref reader, MemoryMarshal.Cast<byte, uint>(destination[..byteCount]), raster, cancellationToken);
+        var raster = new JpegXrAverageRasterDescription(header.Size, orientation, window, plane, quantizers);
+        JpegXrAverageRaster.Decode(ref reader, MemoryMarshal.Cast<byte, uint>(destination[..byteCount]), raster, cancellationToken);
         return size;
     }
 
@@ -113,7 +113,7 @@ internal static class JpegXrImage
         var format = location.PixelFormat;
         var supportedColor = header.Colour == 0
             ? format == Gray8
-            : format == Rgb24 || format == Bgr24 || format == Bgr32;
+            : format == RedGreenBlue24 || format == BlueGreenRed24 || format == BlueGreenRed32;
         if (location.AlphaLength != 0 || !supportedColor)
         {
             throw new NotSupportedException("The JPEG XR container pixel format is not opaque 8-bit grayscale or RGB.");

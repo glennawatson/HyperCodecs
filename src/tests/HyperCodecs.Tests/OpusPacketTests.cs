@@ -10,10 +10,10 @@ namespace HyperCodecs.Tests;
 public sealed class OpusPacketTests
 {
     /// <summary>The samples at 48 kHz in 20 ms.</summary>
-    private const int TwentyMs = 0x3C0;
+    private const int TwentyMilliseconds = 0x3C0;
 
     /// <summary>The samples at 48 kHz in 60 ms.</summary>
-    private const int SixtyMs = 0xB40;
+    private const int SixtyMilliseconds = 0xB40;
 
     /// <summary>A CELT full band 20 ms mono table of contents (configuration 31, one frame).</summary>
     private const byte CeltSingle = 0xF8;
@@ -36,12 +36,12 @@ public sealed class OpusPacketTests
     public async Task TryParse_SingleFrame_TakesTheRest()
     {
         byte[] packet = [CeltSingle, 0x01, 0x02, 0x03, 0x04];
-        var frames = new OpusFrame[OpusPacket.MaxFrames];
+        var frames = new OpusFrame[OpusPacket.MaximumFrames];
 
-        var ok = OpusPacket.TryParse(packet, frames, out var info);
+        var succeeded = OpusPacket.TryParse(packet, frames, out var information);
 
-        await Assert.That(ok).IsTrue();
-        await Assert.That(info).IsEqualTo(new(OpusMode.Celt, OpusBandwidth.Full, TwentyMs, false, 1));
+        await Assert.That(succeeded).IsTrue();
+        await Assert.That(information).IsEqualTo(new(OpusMode.Celt, OpusBandwidth.Full, TwentyMilliseconds, false, 1));
         await Assert.That(frames[0]).IsEqualTo(new(1, 0x04));
     }
 
@@ -50,14 +50,14 @@ public sealed class OpusPacketTests
     [Test]
     public async Task TryParse_TwoEqualFrames_SplitsInHalf()
     {
-        var frames = new OpusFrame[OpusPacket.MaxFrames];
+        var frames = new OpusFrame[OpusPacket.MaximumFrames];
 
-        var even = OpusPacket.TryParse([CeltTwoEqualStereo, 0x01, 0x02, 0x03, 0x04], frames, out var info);
+        var even = OpusPacket.TryParse([CeltTwoEqualStereo, 0x01, 0x02, 0x03, 0x04], frames, out var information);
         var odd = OpusPacket.TryParse([CeltTwoEqualStereo, 0x01, 0x02, 0x03], frames, out _);
 
         await Assert.That(even).IsTrue();
-        await Assert.That(info.Stereo).IsTrue();
-        await Assert.That(info.FrameCount).IsEqualTo(0x02);
+        await Assert.That(information.Stereo).IsTrue();
+        await Assert.That(information.FrameCount).IsEqualTo(0x02);
         await Assert.That(frames[0]).IsEqualTo(new(1, 0x02));
         await Assert.That(frames[1]).IsEqualTo(new(0x03, 0x02));
         await Assert.That(odd).IsFalse();
@@ -68,14 +68,14 @@ public sealed class OpusPacketTests
     [Test]
     public async Task TryParse_TwoUnequalFrames_ReadsTheFirstLength()
     {
-        var frames = new OpusFrame[OpusPacket.MaxFrames];
+        var frames = new OpusFrame[OpusPacket.MaximumFrames];
 
-        var ok = OpusPacket.TryParse([SilkTwoUnequal, 0x02, 0x0A, 0x0B, 0x14, 0x15, 0x16], frames, out var info);
+        var succeeded = OpusPacket.TryParse([SilkTwoUnequal, 0x02, 0x0A, 0x0B, 0x14, 0x15, 0x16], frames, out var information);
 
-        await Assert.That(ok).IsTrue();
-        await Assert.That(info.Mode).IsEqualTo(OpusMode.Silk);
-        await Assert.That(info.Bandwidth).IsEqualTo(OpusBandwidth.Wide);
-        await Assert.That(info.FrameSamples).IsEqualTo(SixtyMs);
+        await Assert.That(succeeded).IsTrue();
+        await Assert.That(information.Mode).IsEqualTo(OpusMode.Silk);
+        await Assert.That(information.Bandwidth).IsEqualTo(OpusBandwidth.Wide);
+        await Assert.That(information.FrameSamples).IsEqualTo(SixtyMilliseconds);
         await Assert.That(frames[0]).IsEqualTo(new(0x02, 0x02));
         await Assert.That(frames[1]).IsEqualTo(new(0x04, 0x03));
     }
@@ -89,11 +89,11 @@ public sealed class OpusPacketTests
         packet[0] = SilkTwoUnequal;
         packet[1] = 0xFC;
         packet[0x02] = 1;
-        var frames = new OpusFrame[OpusPacket.MaxFrames];
+        var frames = new OpusFrame[OpusPacket.MaximumFrames];
 
-        var ok = OpusPacket.TryParse(packet, frames, out _);
+        var succeeded = OpusPacket.TryParse(packet, frames, out _);
 
-        await Assert.That(ok).IsTrue();
+        await Assert.That(succeeded).IsTrue();
         await Assert.That(frames[0]).IsEqualTo(new(0x03, 0x100));
         await Assert.That(frames[1]).IsEqualTo(new(0x103, 0x03));
     }
@@ -103,14 +103,14 @@ public sealed class OpusPacketTests
     [Test]
     public async Task TryParse_ArbitraryEqualFrames_SplitsEvenly()
     {
-        var frames = new OpusFrame[OpusPacket.MaxFrames];
+        var frames = new OpusFrame[OpusPacket.MaximumFrames];
 
-        var ok = OpusPacket.TryParse([HybridArbitrary, 0x03, 0x01, 0x01, 0x02, 0x02, 0x03, 0x03], frames, out var info);
+        var succeeded = OpusPacket.TryParse([HybridArbitrary, 0x03, 0x01, 0x01, 0x02, 0x02, 0x03, 0x03], frames, out var information);
 
-        await Assert.That(ok).IsTrue();
-        await Assert.That(info.Mode).IsEqualTo(OpusMode.Hybrid);
-        await Assert.That(info.Bandwidth).IsEqualTo(OpusBandwidth.SuperWide);
-        await Assert.That(info.FrameCount).IsEqualTo(0x03);
+        await Assert.That(succeeded).IsTrue();
+        await Assert.That(information.Mode).IsEqualTo(OpusMode.Hybrid);
+        await Assert.That(information.Bandwidth).IsEqualTo(OpusBandwidth.SuperWide);
+        await Assert.That(information.FrameCount).IsEqualTo(0x03);
         await Assert.That(frames[0x02]).IsEqualTo(new(0x06, 0x02));
     }
 
@@ -119,13 +119,13 @@ public sealed class OpusPacketTests
     [Test]
     public async Task TryParse_ArbitraryVariableFramesWithPadding_LeavesThePaddingOut()
     {
-        var frames = new OpusFrame[OpusPacket.MaxFrames];
+        var frames = new OpusFrame[OpusPacket.MaximumFrames];
 
         // Three frames, the first two lengths coded as 1 and 2, then a padding length of 2, then 1, 2 and 2 bytes of frames and 2 padding bytes.
-        var ok = OpusPacket.TryParse([HybridArbitrary, VariableWithPadding, 0x02, 0x01, 0x02, 0x09, 0x09, 0x08, 0x08, 0x08, 0x07, 0x07], frames, out var info);
+        var succeeded = OpusPacket.TryParse([HybridArbitrary, VariableWithPadding, 0x02, 0x01, 0x02, 0x09, 0x09, 0x08, 0x08, 0x08, 0x07, 0x07], frames, out var information);
 
-        await Assert.That(ok).IsTrue();
-        await Assert.That(info.FrameCount).IsEqualTo(0x03);
+        await Assert.That(succeeded).IsTrue();
+        await Assert.That(information.FrameCount).IsEqualTo(0x03);
         await Assert.That(frames[0]).IsEqualTo(new(0x05, 1));
         await Assert.That(frames[1]).IsEqualTo(new(0x06, 0x02));
         await Assert.That(frames[0x02]).IsEqualTo(new(0x08, 0x02));
@@ -136,7 +136,7 @@ public sealed class OpusPacketTests
     [Test]
     public async Task TryParse_DamagedPackets_AreRefused()
     {
-        var frames = new OpusFrame[OpusPacket.MaxFrames];
+        var frames = new OpusFrame[OpusPacket.MaximumFrames];
 
         await Assert.That(OpusPacket.TryParse([], frames, out _)).IsFalse();
         await Assert.That(OpusPacket.TryParse([HybridArbitrary, 0x00], frames, out _)).IsFalse();

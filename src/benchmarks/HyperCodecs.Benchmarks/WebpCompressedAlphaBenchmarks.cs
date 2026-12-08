@@ -28,7 +28,7 @@ public class WebpCompressedAlphaBenchmarks
         var layout = WebpContainer.Read(fixture, CancellationToken.None);
         _size = layout.Size;
         _alpha = fixture.AsMemory(layout.Alpha.Offset, layout.Alpha.Length);
-        _output = new byte[_size.RgbaByteCount];
+        _output = new byte[_size.RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes the separate alpha image into the reusable RGBA buffer.</summary>

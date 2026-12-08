@@ -14,7 +14,7 @@ internal enum DdsBlockFormat
     Bc1 = 1,
 
     /// <summary>BC1 with an opaque black entry in three-colour mode.</summary>
-    Bc1Rgb = 2,
+    Bc1RedGreenBlue = 2,
 
     /// <summary>BC2 with explicit alpha.</summary>
     Bc2 = 3,

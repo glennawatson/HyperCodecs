@@ -36,7 +36,7 @@ public class WmfEncoderBenchmarks
     public void Setup()
     {
         _size = new(Side, Side);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         new SeededRandom(0).NextBytes(_pixels);
         _output = new(_pixels.Length + WmfEncoder.FileOverhead);
     }

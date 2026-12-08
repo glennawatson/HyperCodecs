@@ -115,7 +115,7 @@ public sealed class Jpeg2000PrecinctTests
     /// <param name="prefix">The start position of the nonempty precinct.</param>
     /// <param name="token">Cancels comparison.</param>
     /// <returns>Whether every pixel belongs to the expected precinct.</returns>
-    private static bool MatchesPrecincts(RgbaImage result, RgbaImage reference, ImageSize prefix, CancellationToken token)
+    private static bool MatchesPrecincts(RedGreenBlueAlphaImage result, RedGreenBlueAlphaImage reference, ImageSize prefix, CancellationToken token)
     {
         for (var row = 0; row < result.Size.Height; row++)
         {

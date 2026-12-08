@@ -16,6 +16,9 @@ public enum Jpeg2000ChannelKind
     /// <summary>The associated colours are premultiplied by the opacity samples.</summary>
     PremultipliedOpacity = 2,
 
+    /// <summary>The colour is application-defined, with an application-defined association, in a JPH file (T.814 D.6.3).</summary>
+    ApplicationDefined = 3,
+
     /// <summary>The channel has no specified role.</summary>
     Unspecified = ushort.MaxValue,
 }

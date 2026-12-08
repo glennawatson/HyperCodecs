@@ -14,13 +14,13 @@ internal static class Jp2IccInput
     internal const string GrayProfile = "image-icc-sgrey-v4.icc";
 
     /// <summary>The released CC0 sRGB ICC v2 profile.</summary>
-    internal const string RgbProfile = "image-icc-srgb-v2-magic.icc";
+    internal const string RedGreenBlueProfile = "image-icc-srgb-v2-magic.icc";
 
     /// <summary>The released JPEG 2000 codestream containing grayscale samples.</summary>
     internal const string Gray = "image-jpeg2000.j2k";
 
     /// <summary>The released JP2 container with three eight-bit RGB components.</summary>
-    internal const string Rgb = "image-jpeg2000-color.jp2";
+    internal const string RedGreenBlue = "image-jpeg2000-color.jp2";
 
     /// <summary>The first ICC tag directory entry.</summary>
     private const int FirstTag = 132;

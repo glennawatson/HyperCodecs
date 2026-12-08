@@ -31,15 +31,15 @@ public class HyperCodecsJpeg2000Wavelet97Benchmarks
     public void Setup()
     {
         const int Seed = 31_620;
-        const int MinValue = -64;
-        const int MaxValue = 64;
+        const int MinimumValue = -64;
+        const int MaximumValue = 64;
         var random = new SeededRandom(Seed);
         var area = Edge * Edge;
         _coefficients = new float[area];
         _plane = new float[area];
         for (var index = 0; index < area; index++)
         {
-            _coefficients[index] = random.Next(MinValue, MaxValue);
+            _coefficients[index] = random.Next(MinimumValue, MaximumValue);
         }
     }
 

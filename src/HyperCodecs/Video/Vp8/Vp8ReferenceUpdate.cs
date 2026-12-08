@@ -35,7 +35,7 @@ internal readonly record struct Vp8ReferenceUpdate(
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="key">Whether the frame is independently coded.</param>
     /// <returns>The decoded values for the current frame or prediction unit.</returns>
-    internal static Vp8ReferenceUpdate Read(scoped ref Vp8Bool bits, bool key)
+    internal static Vp8ReferenceUpdate Read(scoped ref Vp8Boolean bits, bool key)
     {
         if (key)
         {
@@ -62,7 +62,7 @@ internal readonly record struct Vp8ReferenceUpdate(
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <returns>The validated reference copy selector.</returns>
     /// <exception cref="InvalidDataException">The bitstream uses a reserved reference copy selector.</exception>
-    private static int ReadCopy(scoped ref Vp8Bool bits)
+    private static int ReadCopy(scoped ref Vp8Boolean bits)
     {
         var mode = bits.Literal(CopyBits);
         return mode <= CopyOther ? mode : throw new InvalidDataException("Reserved VP8 reference copy mode.");

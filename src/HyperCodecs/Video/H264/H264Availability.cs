@@ -14,7 +14,7 @@ internal static class H264Availability
     private const int ChromaPerRow = 2;
 
     /// <summary>The count of a macroblock whose samples are sent as they are.</summary>
-    private const int PcmCount = 16;
+    private const int PulseCodeModulationCount = 16;
 
     /// <summary>Finds which neighbouring macroblocks can predict the samples of a macroblock.</summary>
     /// <param name="picture">The picture.</param>
@@ -25,7 +25,7 @@ internal static class H264Availability
     /// <returns>The neighbours that can be used.</returns>
     internal static H264Neighbours ForIntra(H264Picture picture, int x, int y, int slice, bool constrainedIntra)
     {
-        var width = picture.MbWidth;
+        var width = picture.MacroblockWidth;
         var address = (y * width) + x;
         var left = x > 0 && Usable(picture, address - 1, slice, constrainedIntra);
         var top = y > 0 && Usable(picture, address - width, slice, constrainedIntra);
@@ -42,15 +42,15 @@ internal static class H264Availability
     /// <param name="blockX">The block's column in the macroblock, 0 to 3.</param>
     /// <param name="blockY">The block's row in the macroblock, 0 to 3.</param>
     /// <returns>The nC value.</returns>
-    internal static int LumaNc(H264Picture picture, int x, int y, int slice, int blockX, int blockY)
+    internal static int LumaNonzeroCount(H264Picture picture, int x, int y, int slice, int blockX, int blockY)
     {
-        var width = picture.MbWidth;
+        var width = picture.MacroblockWidth;
         var address = (y * width) + x;
         var a = blockX > 0
-            ? picture.Counts[(address * H264Picture.CountsPerMb) + (blockY * BlocksPerRow) + blockX - 1]
+            ? picture.Counts[(address * H264Picture.CountsPerMacroblock) + (blockY * BlocksPerRow) + blockX - 1]
             : NeighbourCount(picture, x > 0, address - 1, slice, (blockY * BlocksPerRow) + BlocksPerRow - 1);
         var b = blockY > 0
-            ? picture.Counts[(address * H264Picture.CountsPerMb) + ((blockY - 1) * BlocksPerRow) + blockX]
+            ? picture.Counts[(address * H264Picture.CountsPerMacroblock) + ((blockY - 1) * BlocksPerRow) + blockX]
             : NeighbourCount(picture, y > 0, address - width, slice, ((BlocksPerRow - 1) * BlocksPerRow) + blockX);
         return Combine(a, b);
     }
@@ -64,16 +64,16 @@ internal static class H264Availability
     /// <param name="blockX">The block's column in the macroblock, 0 or 1.</param>
     /// <param name="blockY">The block's row in the macroblock, 0 or 1.</param>
     /// <returns>The nC value.</returns>
-    internal static int ChromaNc(H264Picture picture, int x, int y, int slice, int component, int blockX, int blockY)
+    internal static int ChromaNonzeroCount(H264Picture picture, int x, int y, int slice, int component, int blockX, int blockY)
     {
-        var width = picture.MbWidth;
+        var width = picture.MacroblockWidth;
         var address = (y * width) + x;
         var first = H264Picture.ChromaCounts + (component * ChromaPerRow * ChromaPerRow);
         var a = blockX > 0
-            ? picture.Counts[(address * H264Picture.CountsPerMb) + first + (blockY * ChromaPerRow) + blockX - 1]
+            ? picture.Counts[(address * H264Picture.CountsPerMacroblock) + first + (blockY * ChromaPerRow) + blockX - 1]
             : NeighbourCount(picture, x > 0, address - 1, slice, first + (blockY * ChromaPerRow) + ChromaPerRow - 1);
         var b = blockY > 0
-            ? picture.Counts[(address * H264Picture.CountsPerMb) + first + ((blockY - 1) * ChromaPerRow) + blockX]
+            ? picture.Counts[(address * H264Picture.CountsPerMacroblock) + first + ((blockY - 1) * ChromaPerRow) + blockX]
             : NeighbourCount(picture, y > 0, address - width, slice, first + ((ChromaPerRow - 1) * ChromaPerRow) + blockX);
         return Combine(a, b);
     }
@@ -85,7 +85,7 @@ internal static class H264Availability
     /// <param name="constrainedIntra">Whether intra prediction may use only intra neighbours.</param>
     /// <returns><see langword="true"/> when the neighbour is in the same slice and, if needed, intra coded.</returns>
     private static bool Usable(H264Picture picture, int address, int slice, bool constrainedIntra) =>
-        picture.SliceOfMb[address] == slice && (!constrainedIntra || picture.Kinds[address] != H264MbKind.Inter);
+        picture.SliceOfMacroblock[address] == slice && (!constrainedIntra || picture.Kinds[address] != H264MacroblockKind.Inter);
 
     /// <summary>Gets the coefficient count of a block in a neighbouring macroblock, or -1 when the macroblock is not available.</summary>
     /// <param name="picture">The picture.</param>
@@ -96,12 +96,12 @@ internal static class H264Availability
     /// <returns>The count; 16 for a macroblock of raw samples.</returns>
     private static int NeighbourCount(H264Picture picture, bool exists, int address, int slice, int index)
     {
-        if (!exists || picture.SliceOfMb[address] != slice)
+        if (!exists || picture.SliceOfMacroblock[address] != slice)
         {
             return -1;
         }
 
-        return picture.Kinds[address] == H264MbKind.Pcm ? PcmCount : picture.Counts[(address * H264Picture.CountsPerMb) + index];
+        return picture.Kinds[address] == H264MacroblockKind.PulseCodeModulation ? PulseCodeModulationCount : picture.Counts[(address * H264Picture.CountsPerMacroblock) + index];
     }
 
     /// <summary>Combines the counts of the left and top blocks into nC.</summary>

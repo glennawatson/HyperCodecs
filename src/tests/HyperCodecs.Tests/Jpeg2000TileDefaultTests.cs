@@ -97,7 +97,7 @@ public sealed class Jpeg2000TileDefaultTests
     [Test]
     public async Task Inherit_WideQuantizerOffsets_PreservesUnchangedComponents()
     {
-        const int Components = Jpeg2000Header.MaxNativeComponents;
+        const int Components = Jpeg2000Header.MaximumNativeComponents;
         const byte LowerLast = (Components / 2) - 1;
         const byte UpperFirst = LowerLast + 1;
         const byte UpperLast = Components - 1;
@@ -136,7 +136,7 @@ public sealed class Jpeg2000TileDefaultTests
     /// <param name="left">The expected left tile.</param>
     /// <param name="right">The expected right tile.</param>
     /// <returns>Whether every pixel is in the correct tile.</returns>
-    private static bool MatchesTileRows(RgbaImage actual, RgbaImage left, RgbaImage right)
+    private static bool MatchesTileRows(RedGreenBlueAlphaImage actual, RedGreenBlueAlphaImage left, RedGreenBlueAlphaImage right)
     {
         var leftBytes = left.Size.Width * ImageSize.PixelBytes;
         var rightBytes = right.Size.Width * ImageSize.PixelBytes;

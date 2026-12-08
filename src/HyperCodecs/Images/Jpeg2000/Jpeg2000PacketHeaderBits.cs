@@ -45,7 +45,7 @@ internal ref struct Jpeg2000PacketHeaderBits(ReadOnlySpan<byte> source)
     internal int ReadBits(int count)
     {
         var value = 0;
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
             value = (value << 1) | ReadBit();
         }
@@ -75,17 +75,17 @@ internal ref struct Jpeg2000PacketHeaderBits(ReadOnlySpan<byte> source)
     }
 
     /// <summary>Consumes alignment padding and any required EPH (T.800 A.8.2 and B.10.1).</summary>
-    /// <param name="requiresEph">Whether COD requires the EPH delimiter.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether COD requires the EPH delimiter.</param>
     /// <returns>The packet body offset.</returns>
     /// <exception cref="InvalidDataException">The required EPH marker is missing.</exception>
-    internal int EndHeader(bool requiresEph)
+    internal int EndHeader(bool requiresEndOfPacketHeader)
     {
         if (_byte == 0xFF)
         {
             Refill();
         }
 
-        return Jpeg2000Packet.FinishHeader(_source, _offset, requiresEph, Abbreviated);
+        return Jpeg2000Packet.FinishHeader(_source, _offset, requiresEndOfPacketHeader, Abbreviated);
     }
 
     /// <summary>Reads and validates the next byte, including any stuffed bit.</summary>

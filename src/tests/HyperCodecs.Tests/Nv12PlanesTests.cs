@@ -7,7 +7,7 @@ using HyperCodecs.Video;
 namespace HyperCodecs.Tests;
 
 /// <summary>Checks that NV12 memory is split into the planes of a frame.</summary>
-public sealed class Nv12PlanesTests
+public sealed partial class Nv12PlanesTests
 {
     /// <summary>The bytes of padding at the end of each row.</summary>
     private const int Padding = 5;
@@ -128,15 +128,15 @@ public sealed class Nv12PlanesTests
             pairs[i] = (byte)(i * PatternStep);
         }
 
-        var cb = new byte[count];
-        var cr = new byte[count];
+        var chromaBlue = new byte[count];
+        var chromaRed = new byte[count];
 
-        Nv12Planes.Deinterleave(pairs, cb, cr);
+        Nv12Planes.Deinterleave(pairs, chromaBlue, chromaRed);
 
         var mismatches = 0;
         for (var i = 0; i < count; i++)
         {
-            mismatches += cb[i] == pairs[i * PairSize] && cr[i] == pairs[(i * PairSize) + 1] ? 0 : 1;
+            mismatches += chromaBlue[i] == pairs[i * PairSize] && chromaRed[i] == pairs[(i * PairSize) + 1] ? 0 : 1;
         }
 
         await Assert.That(mismatches).IsEqualTo(0);

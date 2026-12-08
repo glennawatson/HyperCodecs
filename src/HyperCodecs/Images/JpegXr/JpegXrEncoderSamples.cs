@@ -7,7 +7,7 @@ using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.JpegXr;
 
-/// <summary>Converts visible block averages to unscaled JPEG XR DC coefficients.</summary>
+/// <summary>Converts visible block averages to unscaled JPEG XR average coefficients.</summary>
 internal static class JpegXrEncoderSamples
 {
     /// <summary>The width and height of a complete macroblock.</summary>
@@ -26,15 +26,15 @@ internal static class JpegXrEncoderSamples
     private const int BlueShift = 16;
 
     /// <summary>The scale of two four-by-four inverse transforms for an exactly flat macroblock.</summary>
-    private const int DcScale = 16;
+    private const int AverageScale = 16;
 
-    /// <summary>Rounds the visible RGB average and converts it to a flat macroblock's three DC coefficients.</summary>
+    /// <summary>Rounds the visible RGB average and converts it to a flat macroblock's three average coefficients.</summary>
     /// <param name="pixels">All packed RGBA8 pixels in the source raster.</param>
     /// <param name="size">The source dimensions before crop padding.</param>
     /// <param name="column">The macroblock column within the tile.</param>
     /// <param name="row">The macroblock row within the tile.</param>
     /// <param name="cancellationToken">Cancels before averaging the macroblock.</param>
-    /// <returns>Unscaled DC values; both chroma planes have full sampling.</returns>
+    /// <returns>Unscaled average values; both chroma planes have full sampling.</returns>
     internal static JpegXrCoefficients Read(ReadOnlySpan<byte> pixels, ImageSize size, int column, int row, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -44,14 +44,14 @@ internal static class JpegXrEncoderSamples
         var totals = Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian && rectangle.Width >= Vector128<uint>.Count
             ? SumVectors(MemoryMarshal.Cast<byte, uint>(pixels), rectangle)
             : SumScalar(pixels, rectangle);
-        return ConvertToDc(totals, rectangle.Width * rectangle.Height);
+        return ConvertToAverage(totals, rectangle.Width * rectangle.Height);
     }
 
     /// <summary>Sums each color channel, ignoring alpha and any unrepresented edge padding.</summary>
     /// <param name="pixels">The packed RGBA8 source raster.</param>
     /// <param name="block">The visible rectangle of one macroblock.</param>
     /// <returns>The three independent sums.</returns>
-    private static RgbTotals SumScalar(ReadOnlySpan<byte> pixels, SampleBlock block)
+    private static RedGreenBlueTotals SumScalar(ReadOnlySpan<byte> pixels, SampleBlock block)
     {
         var red = 0;
         var green = 0;
@@ -75,7 +75,7 @@ internal static class JpegXrEncoderSamples
     /// <param name="pixels">The source reinterpreted as little-endian packed pixels.</param>
     /// <param name="block">The visible rectangle of one macroblock.</param>
     /// <returns>The three independent sums.</returns>
-    private static RgbTotals SumVectors(ReadOnlySpan<uint> pixels, SampleBlock block)
+    private static RedGreenBlueTotals SumVectors(ReadOnlySpan<uint> pixels, SampleBlock block)
     {
         var red = Vector128<uint>.Zero;
         var green = Vector128<uint>.Zero;
@@ -96,7 +96,7 @@ internal static class JpegXrEncoderSamples
             }
         }
 
-        var totals = new RgbTotals((int)Vector128.Sum(red), (int)Vector128.Sum(green), (int)Vector128.Sum(blue));
+        var totals = new RedGreenBlueTotals((int)Vector128.Sum(red), (int)Vector128.Sum(green), (int)Vector128.Sum(blue));
         if (width == block.Width)
         {
             return totals;
@@ -111,14 +111,14 @@ internal static class JpegXrEncoderSamples
     /// <param name="sums">The channel sums over the visible block.</param>
     /// <param name="count">The number of visible samples in the block.</param>
     /// <returns>The signed coefficients that reconstruct the rounded RGB averages.</returns>
-    private static JpegXrCoefficients ConvertToDc(RgbTotals sums, int count)
+    private static JpegXrCoefficients ConvertToAverage(RedGreenBlueTotals sums, int count)
     {
         var half = count >> 1;
         var red = (sums.Red + half) / count;
         var green = (sums.Green + half) / count;
-        var v = ((sums.Blue + half) / count) - red;
-        var t = red - green + ((v + 1) >> 1);
-        return new((green + (t >> 1) - SampleBias) * DcScale, -t * DcScale, v * DcScale);
+        var blueDifference = ((sums.Blue + half) / count) - red;
+        var greenDifference = red - green + ((blueDifference + 1) >> 1);
+        return new((green + (greenDifference >> 1) - SampleBias) * AverageScale, -greenDifference * AverageScale, blueDifference * AverageScale);
     }
 
     /// <summary>Identifies a block's visible rectangle within the original raster.</summary>
@@ -133,5 +133,5 @@ internal static class JpegXrEncoderSamples
     /// <param name="Red">The sum of the red samples.</param>
     /// <param name="Green">The sum of the green samples.</param>
     /// <param name="Blue">The sum of the blue samples.</param>
-    private readonly record struct RgbTotals(int Red, int Green, int Blue);
+    private readonly record struct RedGreenBlueTotals(int Red, int Green, int Blue);
 }

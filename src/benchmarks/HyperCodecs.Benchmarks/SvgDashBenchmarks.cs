@@ -50,7 +50,7 @@ public class SvgDashBenchmarks
         """u8.ToArray();
 
     /// <summary>The caller-owned raster.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>Renders repeated dashed lines and multiple subpaths.</summary>
     /// <returns>The final output byte.</returns>

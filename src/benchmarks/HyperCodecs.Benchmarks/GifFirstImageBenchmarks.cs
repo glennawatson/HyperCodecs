@@ -38,7 +38,7 @@ public class GifFirstImageBenchmarks
         _opaque = File.ReadAllBytes(Path.Combine(folder, "image-gif-benchmark.gif"));
         _transparent = File.ReadAllBytes(Path.Combine(folder, "image-gif89a.gif"));
         var size = GifImages.OpenFirstImage(_opaque, CancellationToken.None).Size;
-        _destination = new byte[size.RgbaByteCount];
+        _destination = new byte[size.RedGreenBlueAlphaByteCount];
         _clipped = _opaque.ToArray();
         BinaryPrimitives.WriteUInt16LittleEndian(_clipped.AsSpan(ScreenSizeOffset), (ushort)(size.Width / Half));
         BinaryPrimitives.WriteUInt16LittleEndian(_clipped.AsSpan(ScreenSizeOffset + sizeof(ushort)), (ushort)(size.Height / Half));
@@ -46,26 +46,26 @@ public class GifFirstImageBenchmarks
 
     /// <summary>Writes the first opaque GIF image directly to three-byte RGB pixels.</summary>
     [Benchmark]
-    public void DecodeOpaqueRgb24() =>
-        GifImages.OpenFirstImage(_opaque, CancellationToken.None).DecodeRgb24(_destination, CancellationToken.None);
+    public void DecodeOpaqueRedGreenBlue24() =>
+        GifImages.OpenFirstImage(_opaque, CancellationToken.None).DecodeRedGreenBlue24(_destination, CancellationToken.None);
 
     /// <summary>Writes the first opaque GIF image directly to BGRA pixels.</summary>
     [Benchmark]
-    public void DecodeOpaqueBgra32() =>
-        GifImages.OpenFirstImage(_opaque, CancellationToken.None).DecodeBgra32(_destination, CancellationToken.None);
+    public void DecodeOpaqueBlueGreenRedAlpha32() =>
+        GifImages.OpenFirstImage(_opaque, CancellationToken.None).DecodeBlueGreenRedAlpha32(_destination, CancellationToken.None);
 
     /// <summary>Writes a transparent interlaced first image directly to BGRA pixels.</summary>
     [Benchmark]
-    public void DecodeTransparentBgra32() =>
-        GifImages.OpenFirstImage(_transparent, CancellationToken.None).DecodeBgra32(_destination, CancellationToken.None);
+    public void DecodeTransparentBlueGreenRedAlpha32() =>
+        GifImages.OpenFirstImage(_transparent, CancellationToken.None).DecodeBlueGreenRedAlpha32(_destination, CancellationToken.None);
 
     /// <summary>Writes the visible portion of an oversized opaque frame directly to RGB24.</summary>
     [Benchmark]
-    public void DecodePdfClippedRgb24() =>
-        GifImages.OpenFirstImage(_clipped, GifFirstImageReadMode.PdfCompatible, CancellationToken.None).DecodeRgb24(_destination, CancellationToken.None);
+    public void DecodePdfClippedRedGreenBlue24() =>
+        GifImages.OpenFirstImage(_clipped, GifFirstImageReadMode.PdfCompatible, CancellationToken.None).DecodeRedGreenBlue24(_destination, CancellationToken.None);
 
     /// <summary>Writes an interlaced image through the PDF import path.</summary>
     [Benchmark]
-    public void DecodePdfTransparentBgra32() =>
-        GifImages.OpenFirstImage(_transparent, GifFirstImageReadMode.PdfCompatible, CancellationToken.None).DecodeBgra32(_destination, CancellationToken.None);
+    public void DecodePdfTransparentBlueGreenRedAlpha32() =>
+        GifImages.OpenFirstImage(_transparent, GifFirstImageReadMode.PdfCompatible, CancellationToken.None).DecodeBlueGreenRedAlpha32(_destination, CancellationToken.None);
 }

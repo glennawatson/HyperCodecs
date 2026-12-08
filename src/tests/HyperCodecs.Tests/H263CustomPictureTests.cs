@@ -154,7 +154,7 @@ public sealed class H263CustomPictureTests
         const uint InterWithoutResidual = 0b0111;
         const int DifferenceBits = 13;
         const uint PositiveThirtyTwo = 0x0554;
-        var writer = new MsbBitWriter(file.GetSpan(Capacity));
+        var writer = new MostSignificantBitWriter(file.GetSpan(Capacity));
         var motion = new H263PictureMotion(H263MotionMode.ExtendedLimited, false);
         H263PictureHeader.Write(ref writer, format, new(1, default), Quantizer, predictive: true, motion);
         writer.Write(InterWithoutResidual, InterHeaderBits);

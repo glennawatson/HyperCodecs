@@ -23,7 +23,7 @@ internal static class LzwReader
     {
         cancellationToken.ThrowIfCancellationRequested();
         Span<LzwDecodedString> entries = stackalloc LzwDecodedString[LzwCode.TableSize];
-        var bits = new MsbBitReader(source);
+        var bits = new MostSignificantBitReader(source);
         if (ReadCode(ref bits, LzwCode.InitialWidth) != LzwCode.Clear)
         {
             throw new InvalidDataException("LZW data must begin with a clear code.");
@@ -60,7 +60,7 @@ internal static class LzwReader
     /// <param name="width">The active code width.</param>
     /// <returns>The next dictionary or control code.</returns>
     /// <exception cref="InvalidDataException">The input ends before the next code is complete.</exception>
-    private static int ReadCode(ref MsbBitReader bits, int width)
+    private static int ReadCode(ref MostSignificantBitReader bits, int width)
     {
         if (bits.BitsLeft < width)
         {
@@ -73,7 +73,7 @@ internal static class LzwReader
     /// <summary>Checks the zero padding after the final code in a standalone PDF filter stream.</summary>
     /// <param name="bits">The input reader positioned after the end marker.</param>
     /// <exception cref="InvalidDataException">The end marker is followed by more than zero padding to the next byte boundary.</exception>
-    private static void ValidatePadding(ref MsbBitReader bits)
+    private static void ValidatePadding(ref MostSignificantBitReader bits)
     {
         var remaining = bits.BitsLeft;
         if (remaining >= LzwCode.ByteBits || bits.Read((int)remaining) != 0)

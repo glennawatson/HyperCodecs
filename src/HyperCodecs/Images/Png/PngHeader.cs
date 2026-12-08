@@ -17,7 +17,7 @@ internal readonly record struct PngHeader(ImageSize Size, int Depth, int Color, 
     internal const int Gray = 0;
 
     /// <summary>The truecolour colour type.</summary>
-    internal const int Rgb = 2;
+    internal const int RedGreenBlue = 2;
 
     /// <summary>The indexed colour type.</summary>
     internal const int Indexed = 3;
@@ -26,7 +26,7 @@ internal readonly record struct PngHeader(ImageSize Size, int Depth, int Color, 
     internal const int GrayAlpha = 4;
 
     /// <summary>The truecolour with alpha colour type.</summary>
-    internal const int Rgba = 6;
+    internal const int RedGreenBlueAlpha = 6;
 
     /// <summary>The number of bits in a byte.</summary>
     internal const int ByteBits = 8;
@@ -53,7 +53,7 @@ internal readonly record struct PngHeader(ImageSize Size, int Depth, int Color, 
     private const int InterlaceOffset = 12;
 
     /// <summary>The number of channels in truecolour images without an alpha channel.</summary>
-    private const int RgbChannels = 3;
+    private const int RedGreenBlueChannels = 3;
 
     /// <summary>The number of channels in grayscale images with an alpha channel.</summary>
     private const int GrayAlphaChannels = 2;
@@ -61,9 +61,9 @@ internal readonly record struct PngHeader(ImageSize Size, int Depth, int Color, 
     /// <summary>Gets the number of channels per pixel.</summary>
     internal int Channels => Color switch
     {
-        Rgb => RgbChannels,
+        RedGreenBlue => RedGreenBlueChannels,
         GrayAlpha => GrayAlphaChannels,
-        Rgba => ImageSize.PixelBytes,
+        RedGreenBlueAlpha => ImageSize.PixelBytes,
         _ => 1,
     };
 
@@ -102,13 +102,10 @@ internal readonly record struct PngHeader(ImageSize Size, int Depth, int Color, 
     private static bool IsDepthValid(int color, int depth)
     {
         const int NarrowDepths = (1 << 1) | (1 << 0x2) | (1 << 0x4) | (1 << ByteBits);
-        var subByteOrEight = depth <= ByteBits && ((1 << depth) & NarrowDepths) != 0;
-        return color switch
-        {
-            Gray => subByteOrEight || depth == WideDepth,
-            Indexed => subByteOrEight,
-            Rgb or GrayAlpha or Rgba => depth is ByteBits or WideDepth,
-            _ => false,
-        };
+        const int ByteOrWide = (1 << ByteBits) | (1 << WideDepth);
+
+        // One bit mask of allowed depths for each colour type from zero to six; undefined types allow none.
+        ReadOnlySpan<int> allowed = [NarrowDepths | (1 << WideDepth), 0, ByteOrWide, NarrowDepths, ByteOrWide, 0, ByteOrWide];
+        return (uint)color < (uint)allowed.Length && (uint)depth <= WideDepth && ((allowed[color] >> depth) & 1) != 0;
     }
 }

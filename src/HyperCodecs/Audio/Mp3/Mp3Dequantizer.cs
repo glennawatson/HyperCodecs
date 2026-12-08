@@ -34,7 +34,7 @@ internal static class Mp3Dequantizer
     private const int QuarterShift = 2;
 
     /// <summary>Gets the extra scale factor of each long band when the preflag is set.</summary>
-    private static ReadOnlySpan<byte> Pretab => [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x02, 0x02, 0x03, 0x03, 0x03, 0x02, 0x00];
+    private static ReadOnlySpan<byte> PreflagIncrements => [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x02, 0x02, 0x03, 0x03, 0x03, 0x02, 0x00];
 
     /// <summary>Gets the number of entries at the start of a mixed block that are long bands.</summary>
     /// <param name="header">The frame header.</param>
@@ -43,7 +43,7 @@ internal static class Mp3Dequantizer
 
     /// <summary>Scales the coefficients of a granule.</summary>
     /// <param name="header">The frame header.</param>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="widths">The widths of the scale factor entries.</param>
     /// <param name="scalefactors">The scale factors.</param>
     /// <param name="values">The whole numbers.</param>
@@ -51,7 +51,7 @@ internal static class Mp3Dequantizer
     /// <param name="coefficients">Receives the 576 coefficients.</param>
     internal static void Apply(
         in Mp3FrameHeader header,
-        Mp3GranuleChannel info,
+        Mp3GranuleChannel information,
         ReadOnlySpan<byte> widths,
         ReadOnlySpan<int> scalefactors,
         ReadOnlySpan<int> values,
@@ -60,14 +60,14 @@ internal static class Mp3Dequantizer
     {
         coefficients.Clear();
         var midSide = header.ChannelMode == Mp3FrameHeader.JointStereoMode && (header.ModeExtension & Mp3Stereo.MidSideBit) != 0;
-        var baseExponent = info.GlobalGain - GainBias - (midSide ? MidSideDrop : 0);
-        var longEntries = LongEntries(header, info, widths.Length);
+        var baseExponent = information.GlobalGain - GainBias - (midSide ? MidSideDrop : 0);
+        var longEntries = LongEntries(header, information, widths.Length);
         var line = 0;
         for (var entry = 0; entry < widths.Length && line < used; entry++)
         {
             var exponent = entry < longEntries
-                ? LongExponent(info, baseExponent, entry, scalefactors[entry])
-                : ShortExponent(info, baseExponent, (entry - longEntries) % ShortWindows, scalefactors[entry]);
+                ? LongExponent(information, baseExponent, entry, scalefactors[entry])
+                : ShortExponent(information, baseExponent, (entry - longEntries) % ShortWindows, scalefactors[entry]);
             Scale(values.Slice(line, widths[entry]), coefficients.Slice(line, widths[entry]), Gain(exponent));
             line += widths[entry];
         }
@@ -81,39 +81,39 @@ internal static class Mp3Dequantizer
 
     /// <summary>Gets the number of entries that are long bands.</summary>
     /// <param name="header">The frame header.</param>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="entries">All the entries.</param>
     /// <returns>The entries that use the long band formula.</returns>
-    private static int LongEntries(in Mp3FrameHeader header, Mp3GranuleChannel info, int entries)
+    private static int LongEntries(in Mp3FrameHeader header, Mp3GranuleChannel information, int entries)
     {
-        if (!info.IsShort)
+        if (!information.IsShort)
         {
             return entries;
         }
 
-        return info.MixedBlock ? MixedLongEntries(header) : 0;
+        return information.MixedBlock ? MixedLongEntries(header) : 0;
     }
 
     /// <summary>Works out the exponent of a long band.</summary>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="baseExponent">The exponent from the global gain.</param>
     /// <param name="entry">The band.</param>
     /// <param name="scalefactor">The band's scale factor.</param>
     /// <returns>The exponent, in quarter steps.</returns>
-    private static int LongExponent(Mp3GranuleChannel info, int baseExponent, int entry, int scalefactor)
+    private static int LongExponent(Mp3GranuleChannel information, int baseExponent, int entry, int scalefactor)
     {
-        var raise = info.Preflag && !info.IsShort ? Pretab[entry] : 0;
-        return baseExponent - ((scalefactor + raise) << (info.ScalefacScale + 1));
+        var raise = information.Preflag && !information.IsShort ? PreflagIncrements[entry] : 0;
+        return baseExponent - ((scalefactor + raise) << (information.ScalefactorScaleShift + 1));
     }
 
     /// <summary>Works out the exponent of a short window's band.</summary>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="baseExponent">The exponent from the global gain.</param>
     /// <param name="window">The window, 0 to 2.</param>
     /// <param name="scalefactor">The band's scale factor.</param>
     /// <returns>The exponent, in quarter steps.</returns>
-    private static int ShortExponent(Mp3GranuleChannel info, int baseExponent, int window, int scalefactor) =>
-        baseExponent - (info.SubblockGain[window] << SubblockShift) - (scalefactor << (info.ScalefacScale + 1));
+    private static int ShortExponent(Mp3GranuleChannel information, int baseExponent, int window, int scalefactor) =>
+        baseExponent - (information.SubblockGain[window] << SubblockShift) - (scalefactor << (information.ScalefactorScaleShift + 1));
 
     /// <summary>Scales one band.</summary>
     /// <param name="values">The whole numbers.</param>

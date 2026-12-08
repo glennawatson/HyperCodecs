@@ -23,16 +23,16 @@ internal readonly record struct BmpMasks(BmpChannel Red, BmpChannel Green, BmpCh
     private const int AlphaField = 12;
 
     /// <summary>The byte length of four channel masks.</summary>
-    private const int RgbaMaskLength = 16;
+    private const int RedGreenBlueAlphaMaskLength = 16;
 
     /// <summary>The red sample bits in an uncompressed 16-bit RGB bitmap.</summary>
-    private const uint Rgb555Red = 0x7C00;
+    private const uint RedGreenBlue555Red = 0x7C00;
 
     /// <summary>The green sample bits in an uncompressed 16-bit RGB bitmap.</summary>
-    private const uint Rgb555Green = 0x03E0;
+    private const uint RedGreenBlue555Green = 0x03E0;
 
     /// <summary>The blue sample bits in an uncompressed 16-bit RGB bitmap.</summary>
-    private const uint Rgb555Blue = 0x001F;
+    private const uint RedGreenBlue555Blue = 0x001F;
 
     /// <summary>Reads the default or explicit channel masks.</summary>
     /// <param name="source">The DIB starting at its header.</param>
@@ -44,7 +44,7 @@ internal readonly record struct BmpMasks(BmpChannel Red, BmpChannel Green, BmpCh
         paletteOffset = header.HeaderLength;
         if (header.Compression is not (BmpCompression.BitFields or BmpCompression.AlphaBitFields))
         {
-            return new(BmpChannel.Create(Rgb555Red), BmpChannel.Create(Rgb555Green), BmpChannel.Create(Rgb555Blue), default);
+            return new(BmpChannel.Create(RedGreenBlue555Red), BmpChannel.Create(RedGreenBlue555Green), BmpChannel.Create(RedGreenBlue555Blue), default);
         }
 
         var explicitAlpha = header.Compression == BmpCompression.AlphaBitFields;
@@ -70,15 +70,15 @@ internal readonly record struct BmpMasks(BmpChannel Red, BmpChannel Green, BmpCh
     /// <exception cref="InvalidDataException">The channel masks are truncated.</exception>
     private static ReadOnlySpan<byte> ReadFields(ReadOnlySpan<byte> source, int headerLength, bool explicitAlpha, scoped ref int paletteOffset)
     {
-        var count = explicitAlpha || headerLength >= BmpHeader.V3Length ? RgbaMaskLength : AlphaField;
-        var maskEnd = BmpHeader.InfoLength + count;
-        if (maskEnd > source.Length || (headerLength != BmpHeader.InfoLength && maskEnd > headerLength))
+        var count = explicitAlpha || headerLength >= BmpHeader.V3Length ? RedGreenBlueAlphaMaskLength : AlphaField;
+        var maskEnd = BmpHeader.InformationLength + count;
+        if (maskEnd > source.Length || (headerLength != BmpHeader.InformationLength && maskEnd > headerLength))
         {
             throw new InvalidDataException("The BMP channel masks are truncated.");
         }
 
         paletteOffset = Math.Max(paletteOffset, maskEnd);
-        return source[BmpHeader.InfoLength..maskEnd];
+        return source[BmpHeader.InformationLength..maskEnd];
     }
 
     /// <summary>Checks that the channels have distinct, representable, contiguous masks.</summary>
@@ -92,7 +92,7 @@ internal readonly record struct BmpMasks(BmpChannel Red, BmpChannel Green, BmpCh
         var red = BinaryPrimitives.ReadUInt32LittleEndian(source);
         var green = BinaryPrimitives.ReadUInt32LittleEndian(source[GreenField..]);
         var blue = BinaryPrimitives.ReadUInt32LittleEndian(source[BlueField..]);
-        var alpha = source.Length == RgbaMaskLength ? BinaryPrimitives.ReadUInt32LittleEndian(source[AlphaField..]) : 0U;
+        var alpha = source.Length == RedGreenBlueAlphaMaskLength ? BinaryPrimitives.ReadUInt32LittleEndian(source[AlphaField..]) : 0U;
         if (red == 0 || green == 0 || blue == 0 || (explicitAlpha && alpha == 0))
         {
             throw new InvalidDataException("A required BMP channel mask is empty.");
@@ -111,9 +111,9 @@ internal readonly record struct BmpMasks(BmpChannel Red, BmpChannel Green, BmpCh
     /// <exception cref="InvalidDataException">The masks overlap or exceed the pixel depth.</exception>
     private static void ValidateNonOverlapping(uint red, uint green, uint blue, uint alpha, int depth)
     {
-        var rgb = red | green | blue;
-        var overlap = (red & green) | ((red | green) & blue) | (rgb & alpha);
-        if (overlap != 0 || (depth == BmpHeader.WordDepth && (rgb | alpha) > ushort.MaxValue))
+        var redGreenBlue = red | green | blue;
+        var overlap = (red & green) | ((red | green) & blue) | (redGreenBlue & alpha);
+        if (overlap != 0 || (depth == BmpHeader.WordDepth && (redGreenBlue | alpha) > ushort.MaxValue))
         {
             throw new InvalidDataException("The BMP channel masks overlap or exceed the pixel depth.");
         }

@@ -50,7 +50,7 @@ internal enum EmfCommand : uint
     SetBackgroundMode = 0x12,
 
     /// <summary>Set Poly Fill Mode.</summary>
-    SetPolyFillMode = 0x13,
+    SetPolygonFillMode = 0x13,
 
     /// <summary>Set Raster Mode.</summary>
     SetRasterMode = 0x14,
@@ -119,7 +119,7 @@ internal enum EmfCommand : uint
     Comment = 0x46,
 
     /// <summary>Copies pixels from an embedded device-independent bitmap.</summary>
-    StretchDibits = 0x51,
+    StretchDeviceIndependentBitmapBits = 0x51,
 
     /// <summary>Fills and outlines a contour with 16-bit coordinates.</summary>
     Polygon16 = 0x56,

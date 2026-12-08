@@ -79,7 +79,7 @@ internal static class FlacSubframeEncoding
     /// <param name="samples">The samples for the selected channel.</param>
     /// <param name="bits">The bit depth of the original channel.</param>
     /// <param name="plan">The selected subframe coding.</param>
-    internal static void Write(ref MsbBitWriter writer, ReadOnlySpan<int> samples, int bits, in FlacSubframePlan plan)
+    internal static void Write(ref MostSignificantBitWriter writer, ReadOnlySpan<int> samples, int bits, in FlacSubframePlan plan)
     {
         var header = plan.Order switch
         {
@@ -168,7 +168,7 @@ internal static class FlacSubframeEncoding
     /// <param name="samples">The initial or verbatim samples.</param>
     /// <param name="depth">The coded sample depth.</param>
     /// <param name="wasted">The zero low bits removed before writing.</param>
-    private static void WriteSamples(ref MsbBitWriter writer, ReadOnlySpan<int> samples, int depth, int wasted)
+    private static void WriteSamples(ref MostSignificantBitWriter writer, ReadOnlySpan<int> samples, int depth, int wasted)
     {
         if (depth == WordBits && writer.TryWriteBigEndianWords(samples))
         {
@@ -186,7 +186,7 @@ internal static class FlacSubframeEncoding
     /// <param name="writer">The frame's bit writer.</param>
     /// <param name="samples">The channel samples used to reconstruct residuals.</param>
     /// <param name="plan">The chosen fixed-predictor plan.</param>
-    private static void WriteResidual(ref MsbBitWriter writer, ReadOnlySpan<int> samples, in FlacSubframePlan plan)
+    private static void WriteResidual(ref MostSignificantBitWriter writer, ReadOnlySpan<int> samples, in FlacSubframePlan plan)
     {
         var method = plan.RiceParameter >= Escape ? 1 : 0;
         writer.Write((uint)method, MethodBits);
@@ -217,7 +217,7 @@ internal static class FlacSubframeEncoding
     /// <param name="writer">The frame's bit writer.</param>
     /// <param name="samples">The channel samples used to reconstruct residuals.</param>
     /// <param name="plan">The chosen predictor and Rice parameter.</param>
-    private static void WriteRice(ref MsbBitWriter writer, ReadOnlySpan<int> samples, in FlacSubframePlan plan)
+    private static void WriteRice(ref MostSignificantBitWriter writer, ReadOnlySpan<int> samples, in FlacSubframePlan plan)
     {
         var parameter = plan.RiceParameter;
         var stop = 1U << parameter;
@@ -236,7 +236,7 @@ internal static class FlacSubframeEncoding
     /// <param name="suffix">The stop bit followed by the remainder.</param>
     /// <param name="suffixLength">The number of bits in the suffix.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void WriteRiceSymbol(ref MsbBitWriter writer, int quotient, uint suffix, int suffixLength)
+    private static void WriteRiceSymbol(ref MostSignificantBitWriter writer, int quotient, uint suffix, int suffixLength)
     {
         if (quotient > WordBits - suffixLength)
         {

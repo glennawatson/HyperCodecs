@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
-using HyperCodecs.Images.Jpeg;
 using HyperCodecs.Images.Jpeg2000;
 
 namespace HyperCodecs.Mjpeg;
@@ -21,7 +20,7 @@ internal static class MotionJpeg2000Planes
     private const int MaximumShift = 2;
 
     /// <summary>The Motion JPEG 2000 YPbPr colour enumeration.</summary>
-    private const uint VideoYcc = 22;
+    private const uint VideoLumaChroma = 22;
 
     /// <summary>The number of fractional bits in the RGB to BT.601 full-range conversion.</summary>
     private const int CoefficientBits = 16;
@@ -58,7 +57,7 @@ internal static class MotionJpeg2000Planes
     /// <param name="output">The frame and rows to fill.</param>
     /// <param name="planes">The native component descriptions and reference-grid origin.</param>
     /// <param name="token">Cancels sample reconstruction.</param>
-    internal static void WriteNative(ReadOnlySpan<byte> source, JpegVideoOutput output, ReadOnlySpan<Jpeg2000ComponentPlane> planes, CancellationToken token)
+    internal static void WriteNative(ReadOnlySpan<byte> source, MotionJpeg2000Output output, ReadOnlySpan<Jpeg2000ComponentPlane> planes, CancellationToken token)
     {
         var state = new NativeRowOutput(output, planes[0].Left, planes[0].Top);
         _ = Jpeg2000Decoder.DecodePlanarRows(source, 0, PlaceRow, ref state, token);
@@ -67,7 +66,7 @@ internal static class MotionJpeg2000Planes
             return;
         }
 
-        var frame = output.Frame!;
+        var frame = output.Frame;
         var blue = GetPlane(frame, 1);
         var red = GetPlane(frame, Third);
         var level = 1 << (frame.BitsPerSample - 1);
@@ -84,14 +83,12 @@ internal static class MotionJpeg2000Planes
     /// <param name="planes">The three source component layouts.</param>
     /// <param name="samples">The concatenated native component samples.</param>
     /// <param name="token">Cancels colour conversion.</param>
-    internal static void WriteRgb(in JpegVideoOutput output, ReadOnlySpan<Jpeg2000ComponentPlane> planes, ReadOnlySpan<int> samples, CancellationToken token)
+    internal static void WriteRedGreenBlue(in MotionJpeg2000Output output, ReadOnlySpan<Jpeg2000ComponentPlane> planes, ReadOnlySpan<int> samples, CancellationToken token)
     {
-        var frame = output.Frame!;
-        var firstRow = output.FirstRow;
-        var rowStep = output.RowStep;
+        var (frame, firstRow, rowStep) = output;
         var luma = GetPlane(frame, 0);
-        var cb = GetPlane(frame, 1);
-        var cr = GetPlane(frame, Third);
+        var chromaBlue = GetPlane(frame, 1);
+        var chromaRed = GetPlane(frame, Third);
         var bits = frame.BitsPerSample;
         var maximum = (1 << bits) - 1;
         var center = 1 << (bits - 1);
@@ -103,10 +100,10 @@ internal static class MotionJpeg2000Planes
             for (var column = 0; column < frame.Width; column++)
             {
                 var index = sourceOffset + column;
-                var r = ReadSample(samples[planes[0].SampleOffset + index], planes[0].Precision, bits);
-                var g = ReadSample(samples[planes[1].SampleOffset + index], planes[1].Precision, bits);
-                var b = ReadSample(samples[planes[Third].SampleOffset + index], planes[Third].Precision, bits);
-                WriteRgbSample(luma, cb, cr, destinationOffset + column, new(r, g, b), new(center, maximum));
+                var red = ReadSample(samples[planes[0].SampleOffset + index], planes[0].Precision, bits);
+                var green = ReadSample(samples[planes[1].SampleOffset + index], planes[1].Precision, bits);
+                var blue = ReadSample(samples[planes[Third].SampleOffset + index], planes[Third].Precision, bits);
+                WriteRedGreenBlueSample(luma, chromaBlue, chromaRed, destinationOffset + column, new(red, green, blue), new(center, maximum));
             }
         }
     }
@@ -141,10 +138,10 @@ internal static class MotionJpeg2000Planes
         ValidatePlane(red);
         var samplingMatches = blue.HorizontalSampling == red.HorizontalSampling && blue.VerticalSampling == red.VerticalSampling;
         var unitSampling = samplingMatches && blue is { HorizontalSampling: 1, VerticalSampling: 1 };
-        var rgb = ReadRgb(color, unitSampling);
+        var redGreenBlue = ReadRedGreenBlue(color, unitSampling);
         var bits = Precision(planes);
         var origin = planes[0];
-        return samplingMatches ? new(bits, Shift(blue.HorizontalSampling, origin.Left), Shift(blue.VerticalSampling, origin.Top), rgb) : new(bits, 0, 0, rgb);
+        return samplingMatches ? new(bits, Shift(blue.HorizontalSampling, origin.Left), Shift(blue.VerticalSampling, origin.Top), redGreenBlue) : new(bits, 0, 0, redGreenBlue);
     }
 
     /// <summary>Checks that a chroma component contains native samples.</summary>
@@ -163,11 +160,11 @@ internal static class MotionJpeg2000Planes
     /// <param name="unitSampling">Whether all three planes are full resolution.</param>
     /// <returns>Whether the planes are RGB.</returns>
     /// <exception cref="NotSupportedException">The colour space or RGB sampling is unsupported.</exception>
-    private static bool ReadRgb(uint color, bool unitSampling) => color switch
+    private static bool ReadRedGreenBlue(uint color, bool unitSampling) => color switch
     {
         0 => unitSampling,
         (uint)Jpeg2000ColorSpace.Srgb when unitSampling => true,
-        (uint)Jpeg2000ColorSpace.Sycc or VideoYcc => false,
+        (uint)Jpeg2000ColorSpace.Sycc or VideoLumaChroma => false,
         _ => throw new NotSupportedException("The Motion JPEG 2000 colour space or RGB sampling is unsupported."),
     };
 
@@ -186,7 +183,7 @@ internal static class MotionJpeg2000Planes
     private static void WriteNativeRow(scoped Jpeg2000PlanarRow row, scoped ref NativeRowOutput state, CancellationToken token)
     {
         var output = state.Output;
-        var frame = output.Frame!;
+        var frame = output.Frame;
         var luma = row.Component == 0;
         var width = luma ? frame.Width : frame.ChromaWidth;
         var height = luma ? frame.Height : frame.ChromaHeight;
@@ -265,26 +262,30 @@ internal static class MotionJpeg2000Planes
 
     /// <summary>Writes a pixel using the full-range BT.601 coefficient matrix with nearest rounding.</summary>
     /// <param name="luma">The luma plane.</param>
-    /// <param name="cb">The blue-difference plane.</param>
-    /// <param name="cr">The red-difference plane.</param>
+    /// <param name="chromaBlue">The blue-difference plane.</param>
+    /// <param name="chromaRed">The red-difference plane.</param>
     /// <param name="index">The location within the output plane.</param>
-    /// <param name="rgb">The source components.</param>
+    /// <param name="redGreenBlue">The source components.</param>
     /// <param name="range">The chroma midpoint and upper sample bound.</param>
-    private static void WriteRgbSample(Plane luma, Plane cb, Plane cr, int index, Rgb rgb, SampleRange range)
+    private static void WriteRedGreenBlueSample(Plane luma, Plane chromaBlue, Plane chromaRed, int index, RedGreenBlue redGreenBlue, SampleRange range)
     {
-        const int Yr = 19_595;
-        const int Yg = 38_470;
-        const int Yb = 7_471;
-        const int Cbr = -11_058;
-        const int Cbg = -21_710;
-        const int Cbb = 32_768;
-        const int Crr = 32_768;
-        const int Crg = -27_439;
-        const int Crb = -5_329;
-        var (r, g, b) = rgb;
-        luma.Write(index, (int)(((Yr * (long)r) + (Yg * (long)g) + (Yb * (long)b) + Round) >> CoefficientBits));
-        cb.Write(index, Math.Clamp(range.Center + (int)(((Cbr * (long)r) + (Cbg * (long)g) + (Cbb * (long)b) + Round) >> CoefficientBits), 0, range.Maximum));
-        cr.Write(index, Math.Clamp(range.Center + (int)(((Crr * (long)r) + (Crg * (long)g) + (Crb * (long)b) + Round) >> CoefficientBits), 0, range.Maximum));
+        const int LumaFromRed = 19_595;
+        const int LumaFromGreen = 38_470;
+        const int LumaFromBlue = 7_471;
+        const int ChromaBlueFromRed = -11_058;
+        const int ChromaBlueFromGreen = -21_710;
+        const int ChromaBlueFromBlue = 32_768;
+        const int ChromaRedFromRed = 32_768;
+        const int ChromaRedFromGreen = -27_439;
+        const int ChromaRedFromBlue = -5_329;
+        var (red, green, blue) = redGreenBlue;
+        luma.Write(index, (int)(((LumaFromRed * (long)red) + (LumaFromGreen * (long)green) + (LumaFromBlue * (long)blue) + Round) >> CoefficientBits));
+        chromaBlue.Write(
+            index,
+            Math.Clamp(range.Center + (int)(((ChromaBlueFromRed * (long)red) + (ChromaBlueFromGreen * (long)green) + (ChromaBlueFromBlue * (long)blue) + Round) >> CoefficientBits), 0, range.Maximum));
+        chromaRed.Write(
+            index,
+            Math.Clamp(range.Center + (int)(((ChromaRedFromRed * (long)red) + (ChromaRedFromGreen * (long)green) + (ChromaRedFromBlue * (long)blue) + Round) >> CoefficientBits), 0, range.Maximum));
     }
 
     /// <summary>Gets one output plane in its byte or word representation.</summary>
@@ -345,7 +346,7 @@ internal static class MotionJpeg2000Planes
     /// <param name="Red">The red sample.</param>
     /// <param name="Green">The green sample.</param>
     /// <param name="Blue">The blue sample.</param>
-    private readonly record struct Rgb(int Red, int Green, int Blue);
+    private readonly record struct RedGreenBlue(int Red, int Green, int Blue);
 
     /// <summary>The unsigned output level range for conversion.</summary>
     /// <param name="Center">The neutral chroma value.</param>
@@ -356,5 +357,5 @@ internal static class MotionJpeg2000Planes
     /// <param name="Output">The video field placement.</param>
     /// <param name="Left">The reference-grid horizontal origin.</param>
     /// <param name="Top">The reference-grid vertical origin.</param>
-    private readonly record struct NativeRowOutput(JpegVideoOutput Output, uint Left, uint Top);
+    private readonly record struct NativeRowOutput(MotionJpeg2000Output Output, uint Left, uint Top);
 }

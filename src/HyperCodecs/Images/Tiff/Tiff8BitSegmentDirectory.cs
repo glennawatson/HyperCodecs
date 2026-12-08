@@ -9,7 +9,7 @@ using static HyperCodecs.Images.Tiff.ClassicTiffFields;
 
 namespace HyperCodecs.Images.Tiff;
 
-/// <summary>Writes the classic TIFF directory for grayscale or YCbCr segments and any shared JPEG tables.</summary>
+/// <summary>Writes the classic TIFF directory for grayscale or luma-chroma segments and any shared JPEG tables.</summary>
 internal static class Tiff8BitSegmentDirectory
 {
     /// <summary>The number of reference black and white values.</summary>
@@ -94,7 +94,7 @@ internal static class Tiff8BitSegmentDirectory
 
         WriteResolution(metadata[offsets.XResolution..], 1);
         WriteResolution(metadata[offsets.YResolution..], 1);
-        if (layout.Photometric == TiffPhotometric.YCbCr)
+        if (layout.Photometric == TiffPhotometric.LumaChroma)
         {
             WriteReferenceCodes(metadata[offsets.References..]);
         }
@@ -102,7 +102,7 @@ internal static class Tiff8BitSegmentDirectory
         destination.Advance(offsets.FixedBytes);
     }
 
-    /// <summary>Writes sorted IFD entries and the terminal directory pointer.</summary>
+    /// <summary>Writes sorted image file directory entries and the terminal directory pointer.</summary>
     /// <param name="entry">The output starting at the first field.</param>
     /// <param name="layout">The dimensions and compression.</param>
     /// <param name="lengths">The compressed sizes, if applicable.</param>
@@ -149,7 +149,7 @@ internal static class Tiff8BitSegmentDirectory
             entry = WriteEntry(entry, TiffTag.JpegTables, TiffFieldType.Undefined, (uint)offsets.JpegTableBytes, (uint)offsets.FixedBytes);
         }
 
-        if (layout.Photometric == TiffPhotometric.YCbCr)
+        if (layout.Photometric == TiffPhotometric.LumaChroma)
         {
             entry = WriteChromaEntries(entry, layout.Sampling, (uint)offsets.References);
         }
@@ -157,7 +157,7 @@ internal static class Tiff8BitSegmentDirectory
         BinaryPrimitives.WriteUInt32LittleEndian(entry, 0);
     }
 
-    /// <summary>Writes the Section 21 YCbCr directory fields.</summary>
+    /// <summary>Writes the Section 21 luma-chroma directory fields.</summary>
     /// <param name="entries">The destination at the first chroma field.</param>
     /// <param name="sampling">The horizontal and vertical spacing.</param>
     /// <param name="referenceOffset">The file offset of the reference code pairs.</param>
@@ -166,8 +166,8 @@ internal static class Tiff8BitSegmentDirectory
     {
         const int Factors = 2;
         var packed = (uint)sampling.Width | ((uint)sampling.Height << TiffSampleLayout.ShortBits);
-        entries = WriteEntry(entries, TiffTag.YCbCrSubsampling, TiffFieldType.Short, Factors, packed);
-        entries = WriteEntry(entries, TiffTag.YCbCrPositioning, TiffFieldType.Short, 1, 1);
+        entries = WriteEntry(entries, TiffTag.LumaChromaSubsampling, TiffFieldType.Short, Factors, packed);
+        entries = WriteEntry(entries, TiffTag.LumaChromaPositioning, TiffFieldType.Short, 1, 1);
         return WriteEntry(entries, TiffTag.ReferenceBlackWhite, TiffFieldType.Rational, ReferenceCount, referenceOffset);
     }
 
@@ -231,10 +231,10 @@ internal static class Tiff8BitSegmentDirectory
         int JpegTableBytes,
         uint TableBytes)
     {
-        /// <summary>The entries common to grayscale and YCbCr.</summary>
+        /// <summary>The entries common to grayscale and luma-chroma.</summary>
         private const int BaseEntryCount = 13;
 
-        /// <summary>Subsampling, positioning and reference values required for YCbCr.</summary>
+        /// <summary>Subsampling, positioning and reference values required for luma-chroma.</summary>
         private const int ChromaEntryCount = 3;
 
         /// <summary>Gets the position of the horizontal image resolution.</summary>
@@ -243,7 +243,7 @@ internal static class Tiff8BitSegmentDirectory
         /// <summary>Gets the position of the vertical image resolution.</summary>
         internal int YResolution => XResolution + RationalBytes;
 
-        /// <summary>Gets the position of the reference value array for YCbCr.</summary>
+        /// <summary>Gets the position of the reference value array for luma-chroma.</summary>
         internal int References => YResolution + RationalBytes;
 
         /// <summary>Gets the position of the non-inline strip offset array.</summary>
@@ -257,13 +257,13 @@ internal static class Tiff8BitSegmentDirectory
         /// <returns>The bounded classic TIFF metadata offsets.</returns>
         internal static DirectoryOffsets Create(in Tiff8BitSegmentLayout layout)
         {
-            var lumaOnly = layout.Photometric != TiffPhotometric.YCbCr;
+            var lumaOnly = layout.Photometric != TiffPhotometric.LumaChroma;
             var jpeg = layout.Compression == TiffCompression.Jpeg;
             var componentPairs = lumaOnly ? 1 : JpegEncoderTables.TablePairs;
             var pairs = jpeg ? componentPairs : 0;
             var count = BaseEntryCount + (lumaOnly ? 0 : ChromaEntryCount) + (jpeg ? 1 : 0) + (layout.Geometry.Tiled ? 1 : 0);
             var bits = FirstEntry + (count * EntryBytes) + sizeof(uint);
-            var depthBytes = lumaOnly ? 0 : TiffRgb8.Components * sizeof(ushort);
+            var depthBytes = lumaOnly ? 0 : TiffRedGreenBlue8.Components * sizeof(ushort);
             const int Resolutions = 2;
             var fixedBytes = bits + depthBytes + (RationalBytes * Resolutions) + (lumaOnly ? 0 : ReferenceCount * RationalBytes);
             var jpegBytes = jpeg ? JpegEncoderMarkers.SharedTablesLength(pairs) : 0;

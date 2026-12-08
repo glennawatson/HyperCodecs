@@ -49,11 +49,7 @@ internal static class SystemImageCodecs
             return false;
         }
 
-        if (!WicCom.TryEnter(out var uninitialize, out reason))
-        {
-            return false;
-        }
-
+        var uninitialize = WicCom.Enter();
         try
         {
             return WicEncoder.TryWrite(encoding, pixels, size, destination, out reason, cancellationToken);
@@ -82,11 +78,7 @@ internal static class SystemImageCodecs
             return false;
         }
 
-        if (!WicCom.TryEnter(out var uninitialize, out reason))
-        {
-            return false;
-        }
-
+        var uninitialize = WicCom.Enter();
         try
         {
             return WicDecoder.TryRead(decoder, source, destination, copyPixels, out size, out reason, cancellationToken);

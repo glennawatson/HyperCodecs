@@ -40,7 +40,7 @@ internal static class CeltTables
     ];
 
     /// <summary>Gets the log2 size of each band times 8 for the short block size.</summary>
-    internal static ReadOnlySpan<short> BandLogSizes =>
+    internal static ReadOnlySpan<short> BandLogarithmSizes =>
     [
         0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0008, 0x0008, 0x0008, 0x0008,
         0x0010, 0x0010, 0x0010, 0x0015, 0x0015, 0x0018, 0x001D, 0x0022, 0x0024,
@@ -181,19 +181,19 @@ internal static class CeltTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the allocation trim.</summary>
-    internal static ReadOnlySpan<byte> TrimIcdf =>
+    internal static ReadOnlySpan<byte> TrimProbabilityTable =>
     [
         0x7E, 0x7C, 0x77, 0x6D, 0x57, 0x29, 0x13, 0x09, 0x04, 0x02, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the spreading decision.</summary>
-    internal static ReadOnlySpan<byte> SpreadIcdf =>
+    internal static ReadOnlySpan<byte> SpreadProbabilityTable =>
     [
         0x19, 0x17, 0x02, 0x00,
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the post-filter tap set.</summary>
-    internal static ReadOnlySpan<byte> TapSetIcdf =>
+    internal static ReadOnlySpan<byte> TapSetProbabilityTable =>
     [
         0x02, 0x01, 0x00,
     ];
@@ -207,7 +207,7 @@ internal static class CeltTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of a small energy residual.</summary>
-    internal static ReadOnlySpan<byte> SmallEnergyIcdf =>
+    internal static ReadOnlySpan<byte> SmallEnergyProbabilityTable =>
     [
         0x02, 0x01, 0x00,
     ];

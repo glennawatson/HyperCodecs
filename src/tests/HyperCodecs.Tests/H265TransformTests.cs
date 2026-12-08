@@ -19,7 +19,7 @@ public sealed class H265TransformTests
     private const int ShiftTotal = 20;
 
     /// <summary>The base 2 logarithm of the side of the 4x4 block.</summary>
-    private const int DstLog2 = 2;
+    private const int DiscreteSineTransformLog2 = 2;
 
     /// <summary>The base 2 logarithm of the side of the 8x8 block.</summary>
     private const int Log2Of8 = 3;
@@ -46,8 +46,8 @@ public sealed class H265TransformTests
     /// <returns>The cases.</returns>
     public static IEnumerable<Func<H265TransformTestsTransformCase>> Cases()
     {
-        yield return static () => new(DstLog2, true, EightBits);
-        yield return static () => new(DstLog2, false, EightBits);
+        yield return static () => new(DiscreteSineTransformLog2, true, EightBits);
+        yield return static () => new(DiscreteSineTransformLog2, false, EightBits);
         yield return static () => new(Log2Of8, false, EightBits);
         yield return static () => new(Log2Of16, false, EightBits);
         yield return static () => new(Log2Of32, false, EightBits);
@@ -77,7 +77,7 @@ public sealed class H265TransformTests
 
             var expected = Reference(coefficients, side, testCase);
             var actual = new int[side * side];
-            H265Transform.Inverse(coefficients, actual, testCase.Log2Size, testCase.Dst, testCase.BitDepth, new(extentSide - 1, extentSide - 1), new int[Largest * Largest]);
+            H265Transform.Inverse(coefficients, actual, testCase.Log2Size, testCase.DiscreteSineTransform, testCase.BitDepth, new(extentSide - 1, extentSide - 1), new int[Largest * Largest]);
             mismatches += expected.AsSpan().SequenceEqual(actual) ? 0 : 1;
         }
 
@@ -91,18 +91,18 @@ public sealed class H265TransformTests
     /// <returns>The residual.</returns>
     private static int[] Reference(int[] coefficients, int side, H265TransformTestsTransformCase testCase)
     {
-        var matrix = testCase.Dst ? H265TransformMatrix.Dst() : H265TransformMatrix.Dct();
-        var rowStride = testCase.Dst ? side : H265TransformMatrix.Side;
-        var step = testCase.Dst ? 1 : H265TransformMatrix.Side / side;
+        var matrix = testCase.DiscreteSineTransform ? H265TransformMatrix.DiscreteSineTransform() : H265TransformMatrix.DiscreteCosineTransform();
+        var rowStride = testCase.DiscreteSineTransform ? side : H265TransformMatrix.Side;
+        var step = testCase.DiscreteSineTransform ? 1 : H265TransformMatrix.Side / side;
         var middle = new int[side * side];
         for (var x = 0; x < side; x++)
         {
             for (var output = 0; output < side; output++)
             {
                 long sum = 0;
-                for (var j = 0; j < side; j++)
+                for (var innerIndex = 0; innerIndex < side; innerIndex++)
                 {
-                    sum += (long)matrix[(j * step * rowStride) + output] * coefficients[(j * side) + x];
+                    sum += (long)matrix[(innerIndex * step * rowStride) + output] * coefficients[(innerIndex * side) + x];
                 }
 
                 middle[(output * side) + x] = (int)Math.Clamp((sum + (1 << (FirstShift - 1))) >> FirstShift, short.MinValue, short.MaxValue);
@@ -116,9 +116,9 @@ public sealed class H265TransformTests
             for (var output = 0; output < side; output++)
             {
                 long sum = 0;
-                for (var j = 0; j < side; j++)
+                for (var secondIndex = 0; secondIndex < side; secondIndex++)
                 {
-                    sum += (long)matrix[(j * step * rowStride) + output] * middle[(y * side) + j];
+                    sum += (long)matrix[(secondIndex * step * rowStride) + output] * middle[(y * side) + secondIndex];
                 }
 
                 result[(y * side) + output] = (int)((sum + (1 << (shift - 1))) >> shift);

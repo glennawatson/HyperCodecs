@@ -11,8 +11,8 @@ public enum BmpRasterFormat
     Bilevel1 = 0,
 
     /// <summary>Three consecutive red, green, and blue bytes per pixel.</summary>
-    Rgb24 = 1,
+    RedGreenBlue24 = 1,
 
     /// <summary>Four consecutive blue, green, red, and straight-alpha bytes per pixel.</summary>
-    Bgra32 = 2,
+    BlueGreenRedAlpha32 = 2,
 }

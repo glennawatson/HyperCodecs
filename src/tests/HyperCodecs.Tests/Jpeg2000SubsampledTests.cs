@@ -35,14 +35,14 @@ public sealed class Jpeg2000SubsampledTests
         const ushort Layers = 2;
         const float Step = 0.5F;
         const int Tolerance = 1;
-        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Side, Side), 1, Layers, Jpeg2000Progression.Lrcp, false, false) { QuantizationStep = Step };
+        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Side, Side), 1, Layers, Jpeg2000Progression.LayerResolutionComponentPosition, false, false) { QuantizationStep = Step };
         var encoded = Jpeg2000SubsampledInput.Build(shape, Mixed, token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[PlaneCapacity];
-        var info = Jpeg2000Decoder.GetPlanarInfo(encoded, planes, token);
-        var samples = new int[info.SampleCount];
+        var information = Jpeg2000Decoder.GetPlanarInformation(encoded, planes, token);
+        var samples = new int[information.SampleCount];
         var actual = Jpeg2000Decoder.DecodePlanar(encoded, samples, token);
         var maximum = 0;
-        for (var component = 0; component < info.Components; component++)
+        for (var component = 0; component < information.Components; component++)
         {
             var plane = planes[component];
             var expected = Jpeg2000SubsampledInput.Sample(0, 0, component, false) + Jpeg2000SubsampledInput.Midpoint;
@@ -52,7 +52,7 @@ public sealed class Jpeg2000SubsampledTests
             }
         }
 
-        await Assert.That(actual).IsEqualTo(info);
+        await Assert.That(actual).IsEqualTo(information);
         await Assert.That(maximum).IsLessThanOrEqualTo(Tolerance);
     }
 
@@ -78,13 +78,13 @@ public sealed class Jpeg2000SubsampledTests
         var encoded = Jpeg2000SubsampledInput.Build(shape, Mixed, token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[PlaneCapacity];
         planes.Clear();
-        var info = Jpeg2000Decoder.GetPlanarInfo(encoded, planes, token);
-        var samples = new int[info.SampleCount + 1];
+        var information = Jpeg2000Decoder.GetPlanarInformation(encoded, planes, token);
+        var samples = new int[information.SampleCount + 1];
         samples[^1] = Sentinel;
         var decoded = Jpeg2000Decoder.DecodePlanar(encoded, samples, token);
-        var matches = Matches(samples, info, planes, new(shape, 0), Mixed);
+        var matches = Matches(samples, information, planes, new(shape, 0), Mixed);
         var spare = planes[^1];
-        await Assert.That(decoded).IsEqualTo(info);
+        await Assert.That(decoded).IsEqualTo(information);
         await Assert.That(matches).IsTrue();
         await Assert.That(samples[^1]).IsEqualTo(Sentinel);
         await Assert.That(spare).IsEqualTo(default);
@@ -117,15 +117,15 @@ public sealed class Jpeg2000SubsampledTests
 
         var volume = new Jpeg2000ProgressionVolumesVolume(0, shape.Levels + 1, 0, sampling.Length, Layers, shape.Order);
         var source = explicitProgression
-            ? Jpeg2000SubsampledInput.Build(shape with { Order = Jpeg2000Progression.Lrcp }, sampling, null, new([volume], false), token)
+            ? Jpeg2000SubsampledInput.Build(shape with { Order = Jpeg2000Progression.LayerResolutionComponentPosition }, sampling, null, new([volume], false), token)
             : Jpeg2000SubsampledInput.Build(shape, sampling, token);
         var planes = new Jpeg2000ComponentPlane[sampling.Length];
-        var info = Jpeg2000Decoder.GetPlanarInfo(source, planes, token);
-        var pixels = new int[info.SampleCount];
+        var information = Jpeg2000Decoder.GetPlanarInformation(source, planes, token);
+        var pixels = new int[information.SampleCount];
         var decoded = Jpeg2000Decoder.DecodePlanar(source, pixels, token);
 
-        await Assert.That(decoded).IsEqualTo(info);
-        await Assert.That(Matches(pixels, info, planes, new(shape, 0), sampling)).IsTrue();
+        await Assert.That(decoded).IsEqualTo(information);
+        await Assert.That(Matches(pixels, information, planes, new(shape, 0), sampling)).IsTrue();
     }
 
     /// <summary>Checks the shared-grid forwarder without changing the existing equal-plane result layout.</summary>
@@ -138,7 +138,7 @@ public sealed class Jpeg2000SubsampledTests
         const int Tile = 37;
         const int ColorComponents = 3;
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> sampling = [new(1, 1), new(1, 1), new(1, 1)];
-        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Tile, Tile), 0, 1, Jpeg2000Progression.Cprl, true, true);
+        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Tile, Tile), 0, 1, Jpeg2000Progression.ComponentPositionResolutionLayer, true, true);
         var encoded = Jpeg2000SubsampledInput.Build(shape, sampling, token);
         var samples = new int[Side * Side * ColorComponents];
         var legacy = new int[samples.Length];
@@ -158,19 +158,19 @@ public sealed class Jpeg2000SubsampledTests
         const int Fourth = 3;
         const int GreenUpdateShift = 2;
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> sampling = [new(1, 1), new(1, 1), new(1, 1), new(Half, Half)];
-        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Side, Side), 1, 1, Jpeg2000Progression.Pcrl, false, false);
+        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Side, Side), 1, 1, Jpeg2000Progression.PositionComponentResolutionLayer, false, false);
         var encoded = Jpeg2000SubsampledInput.Build(shape, sampling, token);
         var layout = Jpeg2000Header.ReadSize(encoded);
         encoded[layout.Position + Jpeg2000SubsampledInput.TransformOffset] = 1;
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[PlaneCapacity];
-        var info = Jpeg2000Decoder.GetPlanarInfo(encoded, planes, token);
-        var samples = new int[info.SampleCount];
+        var information = Jpeg2000Decoder.GetPlanarInformation(encoded, planes, token);
+        var samples = new int[information.SampleCount];
         _ = Jpeg2000Decoder.DecodePlanar(encoded, samples, token);
         var y = Jpeg2000SubsampledInput.Sample(0, 0, 0, false);
-        var cb = Jpeg2000SubsampledInput.Sample(0, 0, 1, false);
-        var cr = Jpeg2000SubsampledInput.Sample(0, 0, Jpeg2000Header.ColorComponents - 1, false);
-        var green = y - ((cb + cr) >> GreenUpdateShift) + Jpeg2000SubsampledInput.Midpoint;
-        var correct = MatchesConstants(samples, planes, [green + cr, green, green + cb, Jpeg2000SubsampledInput.Sample(0, 0, Fourth, false) + Jpeg2000SubsampledInput.Midpoint]);
+        var chromaBlue = Jpeg2000SubsampledInput.Sample(0, 0, 1, false);
+        var chromaRed = Jpeg2000SubsampledInput.Sample(0, 0, Jpeg2000Header.ColorComponents - 1, false);
+        var green = y - ((chromaBlue + chromaRed) >> GreenUpdateShift) + Jpeg2000SubsampledInput.Midpoint;
+        var correct = MatchesConstants(samples, planes, [green + chromaRed, green, green + chromaBlue, Jpeg2000SubsampledInput.Sample(0, 0, Fourth, false) + Jpeg2000SubsampledInput.Midpoint]);
         await Assert.That(correct).IsTrue();
     }
 
@@ -184,31 +184,31 @@ public sealed class Jpeg2000SubsampledTests
         const int ZeroSampling = 43;
         const int UnsupportedSignedPrecision = 0x80 | Jpeg2000SamplePrecision.MaximumNativeBits;
         const int NonPowerOfTwo = 3;
-        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Side, Side), 0, 1, Jpeg2000Progression.Lrcp, true, false);
+        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Side, Side), 0, 1, Jpeg2000Progression.LayerResolutionComponentPosition, true, false);
         var encoded = Jpeg2000SubsampledInput.Build(shape, Mixed, token);
         var planes = new Jpeg2000ComponentPlane[Jpeg2000Decoder.MaximumComponents];
-        var info = Jpeg2000Decoder.GetPlanarInfo(encoded, planes, token);
-        var samples = new int[info.SampleCount];
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(encoded, [], token)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => Jpeg2000Decoder.GetComponentInfo(encoded, new Jpeg2000SamplePrecision[PlaneCapacity], token)).Throws<NotSupportedException>();
+        var information = Jpeg2000Decoder.GetPlanarInformation(encoded, planes, token);
+        var samples = new int[information.SampleCount];
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(encoded, [], token)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => Jpeg2000Decoder.GetComponentInformation(encoded, new Jpeg2000SamplePrecision[PlaneCapacity], token)).Throws<NotSupportedException>();
         await Assert.That(() => Jpeg2000Decoder.DecodePlanar(encoded, [], token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Jpeg2000Decoder.DecodePlanar(encoded, samples, 1, token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Jpeg2000Decoder.DecodePlanar(encoded.AsSpan(0, encoded.Length - 1), samples, token)).Throws<InvalidDataException>();
-        await Assert.That(() => DecodeOverlapping(encoded, info.SampleCount, token)).Throws<ArgumentException>();
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(encoded, MemoryMarshal.Cast<byte, Jpeg2000ComponentPlane>(encoded.AsSpan()), token)).Throws<ArgumentException>();
+        await Assert.That(() => DecodeOverlapping(encoded, information.SampleCount, token)).Throws<ArgumentException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(encoded, MemoryMarshal.Cast<byte, Jpeg2000ComponentPlane>(encoded.AsSpan()), token)).Throws<ArgumentException>();
 
-        var cod = Jpeg2000Header.ReadSize(encoded).Position;
-        encoded[cod + Jpeg2000SubsampledInput.TransformOffset] = 1;
+        var codingStyleDefault = Jpeg2000Header.ReadSize(encoded).Position;
+        encoded[codingStyleDefault + Jpeg2000SubsampledInput.TransformOffset] = 1;
         await Assert.That(() => Jpeg2000Decoder.DecodePlanar(encoded, samples, token)).Throws<InvalidDataException>();
-        encoded[cod + Jpeg2000SubsampledInput.TransformOffset] = 0;
-        encoded[cod + Jpeg2000SubsampledInput.ProgressionOffset] = (byte)Jpeg2000Progression.Rpcl;
+        encoded[codingStyleDefault + Jpeg2000SubsampledInput.TransformOffset] = 0;
+        encoded[codingStyleDefault + Jpeg2000SubsampledInput.ProgressionOffset] = (byte)Jpeg2000Progression.ResolutionPositionComponentLayer;
         encoded[ZeroSampling] = NonPowerOfTwo;
         await Assert.That(() => Jpeg2000Decoder.DecodePlanar(encoded, samples, token)).Throws<InvalidDataException>();
         encoded[ZeroSampling] = 0;
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(encoded, planes, token)).Throws<InvalidDataException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(encoded, planes, token)).Throws<InvalidDataException>();
         encoded[ZeroSampling] = 1;
         encoded[ZeroSampling - 1] = UnsupportedSignedPrecision;
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(encoded, planes, token)).Throws<NotSupportedException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(encoded, planes, token)).Throws<NotSupportedException>();
     }
 
     /// <summary>Rejects extra packets inside the tile-part and dimensions that cannot fit a native output buffer.</summary>
@@ -222,11 +222,11 @@ public sealed class Jpeg2000SubsampledTests
         const int TileExtent = 24;
         const uint LargeExtent = 32_769;
         const int PartLengthOffset = sizeof(uint) + sizeof(ushort);
-        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Side, Side), 0, 1, Jpeg2000Progression.Rlcp, false, true);
+        var shape = new Jpeg2000SubsampledInputOptions(new(Side, Side), new(Side, Side), 0, 1, Jpeg2000Progression.ResolutionLayerComponentPosition, false, true);
         var encoded = Jpeg2000SubsampledInput.Build(shape, Mixed, token);
         var planes = new Jpeg2000ComponentPlane[PlaneCapacity];
-        var info = Jpeg2000Decoder.GetPlanarInfo(encoded, planes, token);
-        var samples = new int[info.SampleCount];
+        var information = Jpeg2000Decoder.GetPlanarInformation(encoded, planes, token);
+        var samples = new int[information.SampleCount];
         var layout = Jpeg2000Header.ReadSize(encoded);
         var main = Jpeg2000Header.ReadMainHeader(encoded, layout, true, token);
         var extra = new byte[encoded.Length + 1];
@@ -240,7 +240,7 @@ public sealed class Jpeg2000SubsampledTests
         BinaryPrimitives.WriteUInt32BigEndian(encoded.AsSpan(ImageEnd + sizeof(uint)), LargeExtent);
         BinaryPrimitives.WriteUInt32BigEndian(encoded.AsSpan(TileExtent), LargeExtent);
         BinaryPrimitives.WriteUInt32BigEndian(encoded.AsSpan(TileExtent + sizeof(uint)), LargeExtent);
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(encoded, planes, token)).Throws<InvalidDataException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(encoded, planes, token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Checks empty reduced tile-components, mixed dimensions and odd-origin output over generated inputs.</summary>
@@ -254,7 +254,7 @@ public sealed class Jpeg2000SubsampledTests
         const int MaximumReduction = 2;
         const int MinimumSize = 6;
         const int MinimumTile = 3;
-        const int LastOrder = (int)Jpeg2000Progression.Cprl;
+        const int LastOrder = (int)Jpeg2000Progression.ComponentPositionResolutionLayer;
         var size = Gen.Select(Gen.Int[MinimumSize, MaximumSize], Gen.Int[MinimumSize, MaximumSize], static (width, height) => new ImageSize(width, height));
         Gen.Select(size, Gen.Int[MinimumTile, MaximumTile], Gen.Int[0, MaximumReduction], Gen.Int[0, LastOrder], Gen.Bool, static (image, tile, reduction, order, odd) =>
                 new SampleCase(new(image, new(tile, tile), reduction, 1, (Jpeg2000Progression)order, odd, false), reduction))
@@ -269,10 +269,10 @@ public sealed class Jpeg2000SubsampledTests
     {
         var stream = Jpeg2000SubsampledInput.Build(sample.Shape, Mixed, token);
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[PlaneCapacity];
-        var info = Jpeg2000Decoder.GetPlanarInfo(stream, planes, sample.Reduction, token);
-        var samples = new int[info.SampleCount];
+        var information = Jpeg2000Decoder.GetPlanarInformation(stream, planes, sample.Reduction, token);
+        var samples = new int[information.SampleCount];
         var decoded = Jpeg2000Decoder.DecodePlanar(stream, samples, sample.Reduction, token);
-        return decoded == info && Matches(samples, info, planes, sample, Mixed);
+        return decoded == information && Matches(samples, information, planes, sample, Mixed);
     }
 
     /// <summary>Creates a destination that aliases its codestream inputs.</summary>
@@ -289,27 +289,27 @@ public sealed class Jpeg2000SubsampledTests
 
     /// <summary>Validates the geometry and exact source sample of every plane.</summary>
     /// <param name="samples">The decoded samples.</param>
-    /// <param name="info">The image dimensions and total sample count.</param>
+    /// <param name="information">The image dimensions and total sample count.</param>
     /// <param name="planes">The layout of each output plane.</param>
     /// <param name="sample">The reference shape, pattern and reduction.</param>
     /// <param name="sampling">The original component lattices.</param>
     /// <returns>Whether any sample or geometry differs.</returns>
     private static bool Matches(
         ReadOnlySpan<int> samples,
-        Jpeg2000PlanarInfo info,
+        Jpeg2000PlanarInformation information,
         ReadOnlySpan<Jpeg2000ComponentPlane> planes,
         in SampleCase sample,
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> sampling)
     {
         var start = sample.Shape.OddOrigin ? Jpeg2000SubsampledInput.Origin : 0;
         var reference = Layout(sample.Shape.Size, start, new(1, 1), sample.Reduction);
-        if (info.Size != reference.Size || info.Components != sampling.Length || info.Left != reference.Left || info.Top != reference.Top)
+        if (information.Size != reference.Size || information.Components != sampling.Length || information.Left != reference.Left || information.Top != reference.Top)
         {
             return false;
         }
 
         var offset = 0;
-        for (var component = 0; component < info.Components; component++)
+        for (var component = 0; component < information.Components; component++)
         {
             var bounds = Layout(sample.Shape.Size, start, sampling[component], sample.Reduction);
             var area = bounds.Size.Width * bounds.Size.Height;
@@ -323,7 +323,7 @@ public sealed class Jpeg2000SubsampledTests
             offset += area;
         }
 
-        return info.SampleCount == offset;
+        return information.SampleCount == offset;
     }
 
     /// <summary>Computes the expected lattice directly from reference coordinates and spacing.</summary>

@@ -69,7 +69,7 @@ public sealed class PngAnimationRectangleTests
         ];
 
         var encoded = Encode(frames, canvas, poster ? still : [], interlaced, token);
-        var output = new byte[canvas.RgbaByteCount];
+        var output = new byte[canvas.RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(encoded, output, token);
         await Assert.That(output.AsSpan().SequenceEqual(still)).IsTrue();
         await Assert.That(ImageFrames.GetCount(encoded.Span, token)).IsEqualTo(frames.Length);
@@ -155,14 +155,14 @@ public sealed class PngAnimationRectangleTests
     [Arguments(true)]
     public async Task Encode_GeneratedOffsetRectangles_MatchIndependentPlacement(bool interlaced, CancellationToken token)
     {
-        const int MaxSide = 17;
+        const int MaximumSide = 17;
         const int Iterations = 96;
         const string Seed = "0N0XIzNsQ0O2";
-        var dimensions = Gen.Select(Gen.Int[1, MaxSide], Gen.Int[1, MaxSide], static (width, height) => new ImageSize(width, height));
+        var dimensions = Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], static (width, height) => new ImageSize(width, height));
         var inputs = dimensions.SelectMany(static size => Gen.Select(
-            Gen.Byte.Array[size.RgbaByteCount],
-            Gen.Int[0, MaxSide],
-            Gen.Int[0, MaxSide],
+            Gen.Byte.Array[size.RedGreenBlueAlphaByteCount],
+            Gen.Int[0, MaximumSide],
+            Gen.Int[0, MaximumSide],
             (pixels, x, y) => new Sample(size, pixels, x, y)));
         await inputs.SampleAsync(input => VerifyGeneratedAsync(input, interlaced, token), seed: Seed, iter: Iterations, threads: 1);
     }
@@ -176,7 +176,7 @@ public sealed class PngAnimationRectangleTests
     {
         var (size, bytes, x, y) = input;
         var canvas = new ImageSize(size.Width + x, size.Height + y);
-        var output = new byte[canvas.RgbaByteCount];
+        var output = new byte[canvas.RedGreenBlueAlphaByteCount];
         var stride = canvas.Width * ImageSize.PixelBytes;
         var rowLength = size.Width * ImageSize.PixelBytes;
         for (var row = 0; row < size.Height; row++)
@@ -184,7 +184,7 @@ public sealed class PngAnimationRectangleTests
             bytes.AsSpan(row * rowLength, rowLength).CopyTo(output.AsSpan(((row + y) * stride) + (x * ImageSize.PixelBytes)));
         }
 
-        var still = new byte[canvas.RgbaByteCount];
+        var still = new byte[canvas.RedGreenBlueAlphaByteCount];
         still.AsSpan().Fill(byte.MaxValue);
         var frame = new PngAnimationRectangle(bytes, size, x, y, TimeSpan.FromSeconds(1), PngFrameBlend.Source, PngFrameDisposal.Keep);
         var encoded = Encode([frame], canvas, still, interlaced, token);
@@ -202,7 +202,7 @@ public sealed class PngAnimationRectangleTests
     private static async Task AssertDisplaysAsync(ReadOnlyMemory<byte> encoded, ImageSize canvas, CancellationToken token)
     {
         uint[][] expected = [[0, Red, 0], [Blue, Red, Blue], [Blue, Pink, Blue], [Green, Red, Blue], [0, Red, Green]];
-        var decoded = new byte[canvas.RgbaByteCount];
+        var decoded = new byte[canvas.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < expected.Length; index++)
         {
             _ = ImageFrames.Decode(encoded, index, decoded, token);

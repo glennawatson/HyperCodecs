@@ -20,7 +20,7 @@ public sealed class PngEncoderTests
     private const int InterlaceMethod = 28;
 
     /// <summary>The size limit for generated widths and heights.</summary>
-    private const int MaxDimension = 65;
+    private const int MaximumDimension = 65;
 
     /// <summary>The number of checked images in the bounded fuzz test.</summary>
     private const int FuzzIterations = 128;
@@ -32,7 +32,7 @@ public sealed class PngEncoderTests
     /// <param name="cancellationToken">Cancels encoding and PNG chunk validation.</param>
     /// <returns>A task that completes when the expected bytes match.</returns>
     [Test]
-    public async Task Encode_StraightRgba8_WritesExpectedHeaderAndScanlines(CancellationToken cancellationToken)
+    public async Task Encode_StraightRedGreenBlueAlpha8_WritesExpectedHeaderAndScanlines(CancellationToken cancellationToken)
     {
         const int Dimension = 2;
         var size = new ImageSize(Dimension, Dimension);
@@ -105,7 +105,7 @@ public sealed class PngEncoderTests
     [Arguments(1, 17)]
     [Arguments(14, 3)]
     [Arguments(4107, 3)]
-    public async Task Encode_RgbaRows_RoundTripsLosslessly(int width, int height, CancellationToken cancellationToken)
+    public async Task Encode_RedGreenBlueAlphaRows_RoundTripsLosslessly(int width, int height, CancellationToken cancellationToken)
     {
         var size = new ImageSize(width, height);
         var pixels = CreateNoisyPixels(size);
@@ -149,8 +149,8 @@ public sealed class PngEncoderTests
     {
         const string Seed = "0N0XIzNsQ0O2";
         var tested = 0;
-        var images = Gen.Select(Gen.Int[1, MaxDimension], Gen.Int[1, MaxDimension], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Sample(size, pixels)));
+        var images = Gen.Select(Gen.Int[1, MaximumDimension], Gen.Int[1, MaximumDimension], static (width, height) => new ImageSize(width, height))
+            .SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Sample(size, pixels)));
         images.Sample(
             image =>
             {
@@ -170,7 +170,7 @@ public sealed class PngEncoderTests
     private static byte[] CreateNoisyPixels(ImageSize size)
     {
         const int Seed = 17_033;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(Seed);
         random.NextBytes(pixels);
         return pixels;

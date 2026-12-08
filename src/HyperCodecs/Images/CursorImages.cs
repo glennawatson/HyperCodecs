@@ -26,10 +26,10 @@ public static class CursorImages
     /// <returns>The frame's dimensions and hotspot in pixels.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The image index is outside the directory.</exception>
     /// <exception cref="InvalidDataException">The directory, hotspot, or frame header is invalid.</exception>
-    public static CursorFrame GetFrameInfo(ReadOnlySpan<byte> source, int index, CancellationToken cancellationToken)
+    public static CursorFrame GetFrameInformation(ReadOnlySpan<byte> source, int index, CancellationToken cancellationToken)
     {
         var entry = WindowsIconDirectory.ReadEntry(source, WindowsIconDirectory.CursorType, index, cancellationToken);
-        return GetFrameInfo(source, entry, cancellationToken);
+        return GetFrameInformation(source, entry, cancellationToken);
     }
 
     /// <summary>Writes top-down, straight-alpha RGBA8 for a cursor frame. Pixels that invert the background become transparent.</summary>
@@ -59,7 +59,7 @@ public static class CursorImages
     internal static ImageSize GetDefaultSize(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
     {
         var entry = WindowsIconDirectory.SelectLargest(source, WindowsIconDirectory.CursorType, cancellationToken);
-        return GetFrameInfo(source, entry, cancellationToken).Size;
+        return GetFrameInformation(source, entry, cancellationToken).Size;
     }
 
     /// <summary>Decodes the largest cursor frame, preferring file order when areas match.</summary>
@@ -78,7 +78,7 @@ public static class CursorImages
     /// <param name="entry">The selected directory entry.</param>
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <returns>The dimensions and hotspot of the selected frame.</returns>
-    private static CursorFrame GetFrameInfo(ReadOnlySpan<byte> source, WindowsIconEntry entry, CancellationToken cancellationToken)
+    private static CursorFrame GetFrameInformation(ReadOnlySpan<byte> source, WindowsIconEntry entry, CancellationToken cancellationToken)
     {
         ValidateHotspot(entry);
         var size = WindowsIconImage.GetSize(source.Slice(entry.Offset, entry.Length), entry.Size, cancellationToken);

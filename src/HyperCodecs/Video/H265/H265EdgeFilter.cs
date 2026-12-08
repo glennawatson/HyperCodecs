@@ -84,32 +84,33 @@ internal static class H265EdgeFilter
     internal static void FilterLuma(H265EdgeSegment segment, in H265EdgeParameters parameters)
     {
         var scale = 1 << (parameters.BitDepth - BaseBitDepth);
-        var beta = H265DeblockTables.BetaOf(Math.Clamp(parameters.QpAverage + (parameters.BetaOffsetDiv2 << 1), 0, H265DeblockTables.MaxBetaIndex)) * scale;
-        var tc = H265DeblockTables.TcOf(Math.Clamp(parameters.QpAverage + (StrengthStep * (parameters.Strength - 1)) + (parameters.TcOffsetDiv2 << 1), 0, H265DeblockTables.MaxTcIndex)) * scale;
+        var beta = H265DeblockTables.BetaOf(Math.Clamp(parameters.QuantiserAverage + (parameters.BetaOffsetDividedBy2 << 1), 0, H265DeblockTables.MaximumBetaIndex)) * scale;
+        var thresholdIndex = parameters.QuantiserAverage + (StrengthStep * (parameters.Strength - 1)) + (parameters.ClippingThresholdOffsetDividedBy2 << 1);
+        var clippingThreshold = H265DeblockTables.ClippingThresholdOf(Math.Clamp(thresholdIndex, 0, H265DeblockTables.MaximumClippingThresholdIndex)) * scale;
         var plane = segment.Plane;
         var across = segment.Across;
-        var q0 = segment.Q0;
-        var last = q0 + (LastLumaSample * segment.Along);
-        var dp0 = SecondDifference(plane, q0 - across, -across);
-        var dp3 = SecondDifference(plane, last - across, -across);
-        var dq0 = SecondDifference(plane, q0, across);
-        var dq3 = SecondDifference(plane, last, across);
-        var dpq0 = dp0 + dq0;
-        var dpq3 = dp3 + dq3;
-        if (dpq0 + dpq3 >= beta)
+        var followingIndex = segment.FollowingIndex;
+        var last = followingIndex + (LastLumaSample * segment.Along);
+        var precedingBend0 = SecondDifference(plane, followingIndex - across, -across);
+        var precedingBend3 = SecondDifference(plane, last - across, -across);
+        var followingBend0 = SecondDifference(plane, followingIndex, across);
+        var followingBend3 = SecondDifference(plane, last, across);
+        var combinedBend0 = precedingBend0 + followingBend0;
+        var combinedBend3 = precedingBend3 + followingBend3;
+        if (combinedBend0 + combinedBend3 >= beta)
         {
             return;
         }
 
-        var strong = IsFlat(plane, q0, across, dpq0 << 1, beta, tc) && IsFlat(plane, last, across, dpq3 << 1, beta, tc);
+        var strong = IsFlat(plane, followingIndex, across, combinedBend0 << 1, beta, clippingThreshold) && IsFlat(plane, last, across, combinedBend3 << 1, beta, clippingThreshold);
         var limit = (beta + (beta >> 1)) >> SecondLimitShift;
-        var limits = new H265WeakLimits(tc, dp0 + dp3 < limit, dq0 + dq3 < limit, (1 << parameters.BitDepth) - 1);
-        for (var k = 0; k < LumaSegment; k++)
+        var limits = new H265WeakLimits(clippingThreshold, precedingBend0 + precedingBend3 < limit, followingBend0 + followingBend3 < limit, (1 << parameters.BitDepth) - 1);
+        for (var sampleIndex = 0; sampleIndex < LumaSegment; sampleIndex++)
         {
-            var position = q0 + (k * segment.Along);
+            var position = followingIndex + (sampleIndex * segment.Along);
             if (strong)
             {
-                StrongFilter(plane, position, across, tc, parameters);
+                StrongFilter(plane, position, across, clippingThreshold, parameters);
                 continue;
             }
 
@@ -124,25 +125,29 @@ internal static class H265EdgeFilter
     internal static void FilterChroma(H265EdgeSegment segment, int length, in H265EdgeParameters parameters)
     {
         var scale = 1 << (parameters.BitDepth - BaseBitDepth);
-        var tc = H265DeblockTables.TcOf(Math.Clamp(parameters.QpAverage + ChromaStrength + (parameters.TcOffsetDiv2 << 1), 0, H265DeblockTables.MaxTcIndex)) * scale;
+        var thresholdIndex = parameters.QuantiserAverage + ChromaStrength + (parameters.ClippingThresholdOffsetDividedBy2 << 1);
+        var clippingThreshold = H265DeblockTables.ClippingThresholdOf(Math.Clamp(thresholdIndex, 0, H265DeblockTables.MaximumClippingThresholdIndex)) * scale;
         var maximum = (1 << parameters.BitDepth) - 1;
         var plane = segment.Plane;
         var across = segment.Across;
         var secondAcross = across << 1;
-        for (var k = 0; k < length; k++)
+        for (var sampleIndex = 0; sampleIndex < length; sampleIndex++)
         {
-            var q0 = segment.Q0 + (k * segment.Along);
-            var p0Value = plane[q0 - across];
-            var q0Value = plane[q0];
-            var delta = Math.Clamp(((((q0Value - p0Value) << ChromaNearShift) + plane[q0 - secondAcross] - plane[q0 + across] + ChromaRound) >> ChromaShift), -tc, tc);
-            if (!parameters.KeepP)
+            var followingIndex = segment.FollowingIndex + (sampleIndex * segment.Along);
+            var precedingSample0 = plane[followingIndex - across];
+            var followingSample0 = plane[followingIndex];
+            var delta = Math.Clamp(
+                ((((followingSample0 - precedingSample0) << ChromaNearShift) + plane[followingIndex - secondAcross] - plane[followingIndex + across] + ChromaRound) >> ChromaShift),
+                -clippingThreshold,
+                clippingThreshold);
+            if (!parameters.KeepPreceding)
             {
-                plane[q0 - across] = (ushort)Math.Clamp(p0Value + delta, 0, maximum);
+                plane[followingIndex - across] = (ushort)Math.Clamp(precedingSample0 + delta, 0, maximum);
             }
 
-            if (!parameters.KeepQ)
+            if (!parameters.KeepFollowing)
             {
-                plane[q0] = (ushort)Math.Clamp(q0Value - delta, 0, maximum);
+                plane[followingIndex] = (ushort)Math.Clamp(followingSample0 - delta, 0, maximum);
             }
         }
     }
@@ -166,13 +171,13 @@ internal static class H265EdgeFilter
     /// <returns><see langword="true"/> when the row or column is flat.</returns>
     private static bool IsFlat(ushort[] plane, int edgeSampleIndex, int across, int combinedCurvature, int strengthThreshold, int clippingThreshold)
     {
-        var p0 = plane[edgeSampleIndex - across];
-        var p3 = plane[edgeSampleIndex - (FourthSample * across)];
-        var q0Value = plane[edgeSampleIndex];
-        var q3 = plane[edgeSampleIndex + (LastLumaSample * across)];
+        var precedingSample0 = plane[edgeSampleIndex - across];
+        var precedingSample3 = plane[edgeSampleIndex - (FourthSample * across)];
+        var followingSample0 = plane[edgeSampleIndex];
+        var followingSample3 = plane[edgeSampleIndex + (LastLumaSample * across)];
         return combinedCurvature < (strengthThreshold >> BendShift)
-            && Math.Abs(p3 - p0) + Math.Abs(q0Value - q3) < (strengthThreshold >> StepShift)
-            && Math.Abs(p0 - q0Value) < (((FlatFactor * clippingThreshold) + 1) >> 1);
+            && Math.Abs(precedingSample3 - precedingSample0) + Math.Abs(followingSample0 - followingSample3) < (strengthThreshold >> StepShift)
+            && Math.Abs(precedingSample0 - followingSample0) < (((FlatFactor * clippingThreshold) + 1) >> 1);
     }
 
     /// <summary>Applies the strong filter to one row or column of samples (8-389 to 8-394).</summary>
@@ -185,30 +190,51 @@ internal static class H265EdgeFilter
     {
         var second = across << 1;
         var third = second + across;
-        int p0 = plane[edgeSampleIndex - across];
-        int p1 = plane[edgeSampleIndex - second];
-        int p2 = plane[edgeSampleIndex - third];
-        int p3 = plane[edgeSampleIndex - (second << 1)];
-        int q0Value = plane[edgeSampleIndex];
-        int q1 = plane[edgeSampleIndex + across];
-        int q2 = plane[edgeSampleIndex + second];
-        int q3 = plane[edgeSampleIndex + third];
+        int precedingSample0 = plane[edgeSampleIndex - across];
+        int precedingSample1 = plane[edgeSampleIndex - second];
+        int precedingSample2 = plane[edgeSampleIndex - third];
+        int precedingSample3 = plane[edgeSampleIndex - (second << 1)];
+        int followingSample0 = plane[edgeSampleIndex];
+        int followingSample1 = plane[edgeSampleIndex + across];
+        int followingSample2 = plane[edgeSampleIndex + second];
+        int followingSample3 = plane[edgeSampleIndex + third];
         var range = clippingThreshold << 1;
-        if (!parameters.KeepP)
+        if (!parameters.KeepPreceding)
         {
-            plane[edgeSampleIndex - across] = (ushort)Math.Clamp((p2 + (p1 << 1) + (p0 << 1) + (q0Value << 1) + q1 + EighthRound) >> EighthShift, p0 - range, p0 + range);
-            plane[edgeSampleIndex - second] = (ushort)Math.Clamp((p2 + p1 + p0 + q0Value + QuarterRound) >> QuarterShift, p1 - range, p1 + range);
-            plane[edgeSampleIndex - third] = (ushort)Math.Clamp(((p3 << 1) + (ThirdWeight * p2) + p1 + p0 + q0Value + EighthRound) >> EighthShift, p2 - range, p2 + range);
+            plane[edgeSampleIndex
+                - across] = (ushort)Math.Clamp(
+                    (precedingSample2 + (precedingSample1 << 1) + (precedingSample0 << 1) + (followingSample0 << 1) + followingSample1 + EighthRound) >> EighthShift,
+                    precedingSample0 - range,
+                    precedingSample0 + range);
+            plane[edgeSampleIndex - second] = (ushort)Math.Clamp(
+                (precedingSample2 + precedingSample1 + precedingSample0 + followingSample0 + QuarterRound) >> QuarterShift,
+                precedingSample1 - range,
+                precedingSample1 + range);
+            plane[edgeSampleIndex
+                - third] = (ushort)Math.Clamp(
+                    ((precedingSample3 << 1) + (ThirdWeight * precedingSample2) + precedingSample1 + precedingSample0 + followingSample0 + EighthRound) >> EighthShift,
+                    precedingSample2 - range,
+                    precedingSample2 + range);
         }
 
-        if (parameters.KeepQ)
+        if (parameters.KeepFollowing)
         {
             return;
         }
 
-        plane[edgeSampleIndex] = (ushort)Math.Clamp((p1 + (p0 << 1) + (q0Value << 1) + (q1 << 1) + q2 + EighthRound) >> EighthShift, q0Value - range, q0Value + range);
-        plane[edgeSampleIndex + across] = (ushort)Math.Clamp((p0 + q0Value + q1 + q2 + QuarterRound) >> QuarterShift, q1 - range, q1 + range);
-        plane[edgeSampleIndex + second] = (ushort)Math.Clamp((p0 + q0Value + q1 + (ThirdWeight * q2) + (q3 << 1) + EighthRound) >> EighthShift, q2 - range, q2 + range);
+        plane[edgeSampleIndex] = (ushort)Math.Clamp(
+            (precedingSample1 + (precedingSample0 << 1) + (followingSample0 << 1) + (followingSample1 << 1) + followingSample2 + EighthRound) >> EighthShift,
+            followingSample0 - range,
+            followingSample0 + range);
+        plane[edgeSampleIndex + across] = (ushort)Math.Clamp(
+            (precedingSample0 + followingSample0 + followingSample1 + followingSample2 + QuarterRound) >> QuarterShift,
+            followingSample1 - range,
+            followingSample1 + range);
+        plane[edgeSampleIndex
+            + second] = (ushort)Math.Clamp(
+                (precedingSample0 + followingSample0 + followingSample1 + (ThirdWeight * followingSample2) + (followingSample3 << 1) + EighthRound) >> EighthShift,
+                followingSample2 - range,
+                followingSample2 + range);
     }
 
     /// <summary>Applies the weak filter to one row or column of samples (8-395 to 8-402).</summary>
@@ -220,41 +246,41 @@ internal static class H265EdgeFilter
     private static void WeakFilter(ushort[] plane, int edgeSampleIndex, int across, H265WeakLimits limits, in H265EdgeParameters parameters)
     {
         var second = across << 1;
-        int p0 = plane[edgeSampleIndex - across];
-        int p1 = plane[edgeSampleIndex - second];
-        int p2 = plane[edgeSampleIndex - second - across];
-        int q0Value = plane[edgeSampleIndex];
-        int q1 = plane[edgeSampleIndex + across];
-        int q2 = plane[edgeSampleIndex + second];
-        var delta = ((NearWeight * (q0Value - p0)) - (FarWeight * (q1 - p1)) + WeakRound) >> WeakShift;
-        if (Math.Abs(delta) >= limits.Tc * WeakFactor)
+        int precedingSample0 = plane[edgeSampleIndex - across];
+        int precedingSample1 = plane[edgeSampleIndex - second];
+        int precedingSample2 = plane[edgeSampleIndex - second - across];
+        int followingSample0 = plane[edgeSampleIndex];
+        int followingSample1 = plane[edgeSampleIndex + across];
+        int followingSample2 = plane[edgeSampleIndex + second];
+        var delta = ((NearWeight * (followingSample0 - precedingSample0)) - (FarWeight * (followingSample1 - precedingSample1)) + WeakRound) >> WeakShift;
+        if (Math.Abs(delta) >= limits.ClippingThreshold * WeakFactor)
         {
             return;
         }
 
-        var clippingThreshold = limits.Tc;
+        var clippingThreshold = limits.ClippingThreshold;
         delta = Math.Clamp(delta, -clippingThreshold, clippingThreshold);
         var half = clippingThreshold >> 1;
-        if (!parameters.KeepP)
+        if (!parameters.KeepPreceding)
         {
-            plane[edgeSampleIndex - across] = (ushort)Math.Clamp(p0 + delta, 0, limits.Maximum);
-            if (limits.FilterP1)
+            plane[edgeSampleIndex - across] = (ushort)Math.Clamp(precedingSample0 + delta, 0, limits.Maximum);
+            if (limits.FilterPrecedingSecond)
             {
-                var change = Math.Clamp((((p2 + p0 + 1) >> 1) - p1 + delta) >> 1, -half, half);
-                plane[edgeSampleIndex - second] = (ushort)Math.Clamp(p1 + change, 0, limits.Maximum);
+                var change = Math.Clamp((((precedingSample2 + precedingSample0 + 1) >> 1) - precedingSample1 + delta) >> 1, -half, half);
+                plane[edgeSampleIndex - second] = (ushort)Math.Clamp(precedingSample1 + change, 0, limits.Maximum);
             }
         }
 
-        if (parameters.KeepQ)
+        if (parameters.KeepFollowing)
         {
             return;
         }
 
-        plane[edgeSampleIndex] = (ushort)Math.Clamp(q0Value - delta, 0, limits.Maximum);
-        if (limits.FilterQ1)
+        plane[edgeSampleIndex] = (ushort)Math.Clamp(followingSample0 - delta, 0, limits.Maximum);
+        if (limits.FilterFollowingSecond)
         {
-            var change = Math.Clamp((((q2 + q0Value + 1) >> 1) - q1 - delta) >> 1, -half, half);
-            plane[edgeSampleIndex + across] = (ushort)Math.Clamp(q1 + change, 0, limits.Maximum);
+            var change = Math.Clamp((((followingSample2 + followingSample0 + 1) >> 1) - followingSample1 - delta) >> 1, -half, half);
+            plane[edgeSampleIndex + across] = (ushort)Math.Clamp(followingSample1 + change, 0, limits.Maximum);
         }
     }
 }

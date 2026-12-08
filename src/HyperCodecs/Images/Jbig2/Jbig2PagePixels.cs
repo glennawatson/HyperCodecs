@@ -6,13 +6,13 @@ using System.Runtime.InteropServices;
 
 namespace HyperCodecs.Images.Jbig2;
 
-/// <summary>The caller's page storage in RGBA or T.88 packed black-one form.</summary>
+/// <summary>The caller's page storage in red-green-blue-alpha or T.88 packed black-one form.</summary>
 /// <param name="data">The exact writable output span.</param>
 /// <param name="size">The visible page dimensions.</param>
 /// <param name="packed">Whether pixels occupy one bit instead of four bytes.</param>
 internal ref struct Jbig2PagePixels(Span<byte> data, ImageSize size, bool packed)
 {
-    /// <summary>The caller's packed or RGBA output.</summary>
+    /// <summary>The caller's packed or red-green-blue-alpha output.</summary>
     private readonly Span<byte> _data = data;
 
     /// <summary>The page's current pixel state.</summary>
@@ -128,17 +128,10 @@ internal ref struct Jbig2PagePixels(Span<byte> data, ImageSize size, bool packed
             return RegionComposition.Snapshot(region, size, _data, cancellationToken);
         }
 
+        // Only cancellation can interrupt the copy, and a rental that is not returned to the pool is simply replaced later.
         var bitmap = RegionBitmap.Rent(region);
-        try
-        {
-            CopyReference(bitmap, cancellationToken);
-            return bitmap;
-        }
-        catch
-        {
-            bitmap.Release();
-            throw;
-        }
+        CopyReference(bitmap, cancellationToken);
+        return bitmap;
     }
 
     /// <summary>Fills page storage in cancellation-aware blocks.</summary>

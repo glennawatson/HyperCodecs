@@ -34,7 +34,7 @@ internal readonly ref struct TiffJpegLayout(JpegColor color, ImageSize sampling,
     internal ReadOnlySpan<byte> Tables { get; } = tables;
 
     /// <summary>Gets the expected frame's component count.</summary>
-    internal int Components => Color is JpegColor.Gray or JpegColor.WhiteIsZero ? 1 : TiffRgb8.Components;
+    internal int Components => Color is JpegColor.Gray or JpegColor.WhiteIsZero ? 1 : TiffRedGreenBlue8.Components;
 
     /// <summary>Gets the default Rec. 601 luma coefficients in thousandths.</summary>
     private static ReadOnlySpan<uint> LumaCoefficients => [RedNumerator, GreenNumerator, BlueNumerator];
@@ -42,7 +42,7 @@ internal readonly ref struct TiffJpegLayout(JpegColor color, ImageSize sampling,
     /// <summary>Gets the full-range reference levels used by the JPEG converter.</summary>
     private static ReadOnlySpan<uint> FullRange => [0, byte.MaxValue, NeutralChroma, byte.MaxValue, NeutralChroma, byte.MaxValue];
 
-    /// <summary>Accepts the ordinary grayscale, RGB and YCbCr layouts in TIFF Technical Note 2.</summary>
+    /// <summary>Accepts the ordinary grayscale, red-green-blue and luma-chroma layouts in TIFF Technical Note 2.</summary>
     /// <param name="fields">The TIFF directory fields.</param>
     /// <param name="samples">The raster's sample representation.</param>
     /// <param name="coding">The TIFF compression settings.</param>
@@ -57,7 +57,7 @@ internal readonly ref struct TiffJpegLayout(JpegColor color, ImageSize sampling,
             throw new NotSupportedException("TIFF JPEG requires unsigned, 8-bit, chunky samples without prediction or bit reversal.");
         }
 
-        var sampling = color == JpegColor.YCbCr ? ReadSubsampling(fields) : new ImageSize(1, 1);
+        var sampling = color == JpegColor.LumaChroma ? ReadSubsampling(fields) : new ImageSize(1, 1);
         return new(color, sampling, fields.RawValues(TiffTag.JpegTables, TiffFieldType.Undefined));
     }
 
@@ -70,8 +70,8 @@ internal readonly ref struct TiffJpegLayout(JpegColor color, ImageSize sampling,
     {
         (ulong)TiffPhotometric.BlackIsZero when samples == 1 => JpegColor.Gray,
         (ulong)TiffPhotometric.WhiteIsZero when samples == 1 => JpegColor.WhiteIsZero,
-        (ulong)TiffPhotometric.Rgb when samples == TiffRgb8.Components => JpegColor.Rgb,
-        (ulong)TiffPhotometric.YCbCr when samples == TiffRgb8.Components => JpegColor.YCbCr,
+        (ulong)TiffPhotometric.RedGreenBlue when samples == TiffRedGreenBlue8.Components => JpegColor.RedGreenBlue,
+        (ulong)TiffPhotometric.LumaChroma when samples == TiffRedGreenBlue8.Components => JpegColor.LumaChroma,
         _ => throw new NotSupportedException("Unsupported TIFF JPEG color interpretation or extra samples."),
     };
 
@@ -90,7 +90,7 @@ internal readonly ref struct TiffJpegLayout(JpegColor color, ImageSize sampling,
     /// <param name="coefficients">Optional Rec. 601 coefficients.</param>
     /// <param name="references">Optional full-range reference codes.</param>
     /// <exception cref="NotSupportedException">The declared color conversion is not supported.</exception>
-    internal static void CheckYCbCr(TiffDirectoryHeader header, ulong position, ReadOnlySpan<byte> coefficients, ReadOnlySpan<byte> references)
+    internal static void CheckLumaChroma(TiffDirectoryHeader header, ulong position, ReadOnlySpan<byte> coefficients, ReadOnlySpan<byte> references)
     {
         const uint CoefficientScale = 1_000;
         if (position != 1 || !MatchesRationals(header, coefficients, LumaCoefficients, CoefficientScale)
@@ -100,22 +100,22 @@ internal readonly ref struct TiffJpegLayout(JpegColor color, ImageSize sampling,
         }
     }
 
-    /// <summary>Reads the JPEG luma sampling and checks that the default YCbCr transform applies.</summary>
+    /// <summary>Reads the JPEG luma sampling and checks that the default luma-chroma transform applies.</summary>
     /// <param name="fields">The TIFF directory fields.</param>
     /// <returns>The horizontal and vertical luma factors.</returns>
-    /// <exception cref="InvalidDataException">The subsampling values do not describe a valid JPEG YCbCr grid.</exception>
+    /// <exception cref="InvalidDataException">The subsampling values do not describe a valid JPEG luma-chroma grid.</exception>
     private static ImageSize ReadSubsampling(TiffPageFields fields)
     {
         const int FactorCount = 2;
-        CheckYCbCr(
+        CheckLumaChroma(
             fields.Header,
-            fields.Scalar(TiffTag.YCbCrPositioning, 1),
-            fields.RawValues(TiffTag.YCbCrCoefficients, TiffFieldType.Rational),
+            fields.Scalar(TiffTag.LumaChromaPositioning, 1),
+            fields.RawValues(TiffTag.LumaChromaCoefficients, TiffFieldType.Rational),
             fields.RawValues(TiffTag.ReferenceBlackWhite, TiffFieldType.Rational));
-        var subsampling = fields.Integers(TiffTag.YCbCrSubsampling);
+        var subsampling = fields.Integers(TiffTag.LumaChromaSubsampling);
         if (subsampling.Count == 0)
         {
-            return new(TiffYCbCrFormat.DefaultSampling, TiffYCbCrFormat.DefaultSampling);
+            return new(TiffLumaChromaFormat.DefaultSampling, TiffLumaChromaFormat.DefaultSampling);
         }
 
         if (subsampling.Count != FactorCount)
@@ -126,7 +126,7 @@ internal readonly ref struct TiffJpegLayout(JpegColor color, ImageSize sampling,
         return ValidateSampling(subsampling.Get(0), subsampling.Get(1));
     }
 
-    /// <summary>Checks a TIFF YCbCr subsampling factor.</summary>
+    /// <summary>Checks a TIFF luma-chroma subsampling factor.</summary>
     /// <param name="value">The stored factor.</param>
     /// <returns>Whether the value is 1, 2, or 4.</returns>
     private static bool IsFactor(ulong value)

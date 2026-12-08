@@ -15,7 +15,7 @@ internal static class MpegVideoQuantization
     internal const int MatrixBytes = MatrixPairBytes + MatrixPairBytes;
 
     /// <summary>The number of coefficients in the luma and chroma matrices for one mode.</summary>
-    private const int MatrixPairBytes = JpegDctOrder.Coefficients + JpegDctOrder.Coefficients;
+    private const int MatrixPairBytes = JpegDiscreteCosineTransformOrder.Coefficients + JpegDiscreteCosineTransformOrder.Coefficients;
 
     /// <summary>The H.262 default weight for an inter coefficient.</summary>
     private const byte DefaultInterWeight = 16;
@@ -53,7 +53,7 @@ internal static class MpegVideoQuantization
     /// <param name="nonlinear">Whether the picture extension selects nonlinear scaling.</param>
     /// <returns>The effective scale.</returns>
     /// <exception cref="InvalidDataException">The scale code is zero or absent.</exception>
-    internal static int ReadScale(scoped ref MsbBitReader bits, bool mpeg2, bool nonlinear)
+    internal static int ReadScale(scoped ref MostSignificantBitReader bits, bool mpeg2, bool nonlinear)
     {
         var code = (int)bits.Read(ScaleBits);
         if (code == 0 || bits.IsOverrun)
@@ -72,9 +72,9 @@ internal static class MpegVideoQuantization
     /// <summary>Reads the two optional quantizer matrices in a new sequence header.</summary>
     /// <param name="bits">The sequence header bitstream at load_intra_quantiser_matrix.</param>
     /// <param name="matrices">The writable luma and chroma weights, first for intra and then for inter blocks.</param>
-    internal static void ReadSequence(scoped ref MsbBitReader bits, scoped Span<byte> matrices)
+    internal static void ReadSequence(scoped ref MostSignificantBitReader bits, scoped Span<byte> matrices)
     {
-        var luma = matrices[..JpegDctOrder.Coefficients];
+        var luma = matrices[..JpegDiscreteCosineTransformOrder.Coefficients];
         if (bits.ReadBit())
         {
             ReadWeights(ref bits, luma);
@@ -84,8 +84,8 @@ internal static class MpegVideoQuantization
             DefaultMatrix.CopyTo(luma);
         }
 
-        luma.CopyTo(matrices[JpegDctOrder.Coefficients..MatrixPairBytes]);
-        var interLuma = matrices.Slice(MatrixPairBytes, JpegDctOrder.Coefficients);
+        luma.CopyTo(matrices[JpegDiscreteCosineTransformOrder.Coefficients..MatrixPairBytes]);
+        var interLuma = matrices.Slice(MatrixPairBytes, JpegDiscreteCosineTransformOrder.Coefficients);
         if (bits.ReadBit())
         {
             ReadWeights(ref bits, interLuma);
@@ -95,24 +95,24 @@ internal static class MpegVideoQuantization
             interLuma.Fill(DefaultInterWeight);
         }
 
-        interLuma.CopyTo(matrices[(MatrixPairBytes + JpegDctOrder.Coefficients)..]);
+        interLuma.CopyTo(matrices[(MatrixPairBytes + JpegDiscreteCosineTransformOrder.Coefficients)..]);
     }
 
     /// <summary>Updates any weights present in a quant matrix extension (H.262 6.3.11).</summary>
     /// <param name="bits">The extension following its identifier.</param>
     /// <param name="matrices">The writable luma and chroma weights, first for intra and then for inter blocks.</param>
-    internal static void ReadExtension(scoped ref MsbBitReader bits, scoped Span<byte> matrices)
+    internal static void ReadExtension(scoped ref MostSignificantBitReader bits, scoped Span<byte> matrices)
     {
         ReadLumaWeights(ref bits, matrices[..MatrixPairBytes]);
         ReadLumaWeights(ref bits, matrices[MatrixPairBytes..]);
         if (bits.ReadBit())
         {
-            ReadWeights(ref bits, matrices[JpegDctOrder.Coefficients..MatrixPairBytes]);
+            ReadWeights(ref bits, matrices[JpegDiscreteCosineTransformOrder.Coefficients..MatrixPairBytes]);
         }
 
         if (bits.ReadBit())
         {
-            ReadWeights(ref bits, matrices[(MatrixPairBytes + JpegDctOrder.Coefficients)..]);
+            ReadWeights(ref bits, matrices[(MatrixPairBytes + JpegDiscreteCosineTransformOrder.Coefficients)..]);
         }
     }
 
@@ -123,15 +123,15 @@ internal static class MpegVideoQuantization
     /// <returns>The block's weights in transform order.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ReadOnlySpan<byte> GetMatrix(ReadOnlySpan<byte> matrices, bool intra, bool luma) =>
-        matrices.Slice((intra ? 0 : MatrixPairBytes) + (luma ? 0 : JpegDctOrder.Coefficients), JpegDctOrder.Coefficients);
+        matrices.Slice((intra ? 0 : MatrixPairBytes) + (luma ? 0 : JpegDiscreteCosineTransformOrder.Coefficients), JpegDiscreteCosineTransformOrder.Coefficients);
 
     /// <summary>Reads one matrix in transmission order and stores it in transform order.</summary>
     /// <param name="bits">The transmitted weights.</param>
     /// <param name="destination">The matrix in row-major order.</param>
     /// <exception cref="InvalidDataException">A weight is zero or missing.</exception>
-    private static void ReadWeights(scoped ref MsbBitReader bits, scoped Span<byte> destination)
+    private static void ReadWeights(scoped ref MostSignificantBitReader bits, scoped Span<byte> destination)
     {
-        foreach (var position in JpegDctOrder.Zigzag)
+        foreach (var position in JpegDiscreteCosineTransformOrder.Zigzag)
         {
             var weight = (byte)bits.Read(WeightBits);
             if (weight == 0)
@@ -146,15 +146,15 @@ internal static class MpegVideoQuantization
     /// <summary>Loads updated luma weights and uses them as the default chroma weights.</summary>
     /// <param name="bits">The luma matrix-present flag and optional weights.</param>
     /// <param name="pair">The luma and chroma weights of one prediction mode.</param>
-    private static void ReadLumaWeights(scoped ref MsbBitReader bits, scoped Span<byte> pair)
+    private static void ReadLumaWeights(scoped ref MostSignificantBitReader bits, scoped Span<byte> pair)
     {
         if (!bits.ReadBit())
         {
             return;
         }
 
-        var luma = pair[..JpegDctOrder.Coefficients];
+        var luma = pair[..JpegDiscreteCosineTransformOrder.Coefficients];
         ReadWeights(ref bits, luma);
-        luma.CopyTo(pair[JpegDctOrder.Coefficients..]);
+        luma.CopyTo(pair[JpegDiscreteCosineTransformOrder.Coefficients..]);
     }
 }

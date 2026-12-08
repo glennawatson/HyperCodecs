@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -32,11 +33,20 @@ internal static class EpsGray8
     /// <param name="source">The unconsumed preview text.</param>
     /// <param name="destination">The next packed RGBA8 output pixels.</param>
     /// <returns>Whether a block was consumed and written.</returns>
-    internal static bool TryDecode(ref ReadOnlySpan<byte> source, scoped Span<byte> destination)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool TryDecode(ref ReadOnlySpan<byte> source, scoped Span<byte> destination) =>
+        TryDecode(ref source, destination, Vector128.IsHardwareAccelerated);
+
+    /// <summary>Decodes eight pixels if their sixteen characters are consecutive valid digits.</summary>
+    /// <param name="source">The unconsumed preview text.</param>
+    /// <param name="destination">The next packed RGBA8 output pixels.</param>
+    /// <param name="vectorized">Whether vector hardware is available.</param>
+    /// <returns>Whether a block was consumed and written.</returns>
+    internal static bool TryDecode(ref ReadOnlySpan<byte> source, scoped Span<byte> destination, bool vectorized)
     {
         const byte ToLowerBit = 0x20;
         const byte AlphabetOffset = 10;
-        if (!Vector128.IsHardwareAccelerated || source.Length < Vector128<byte>.Count)
+        if (!vectorized || source.Length < Vector128<byte>.Count)
         {
             return false;
         }

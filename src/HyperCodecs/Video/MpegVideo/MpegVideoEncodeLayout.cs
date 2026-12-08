@@ -67,12 +67,12 @@ internal readonly record struct MpegVideoEncodeLayout(MpegVideoSequence Sequence
     /// <exception cref="ArgumentOutOfRangeException">The dimensions or chroma layout do not fit the codec.</exception>
     private static MpegVideoEncodeProfile SelectMpeg1Profile(MpegVideoSequence sequence)
     {
-        const int MaximumVbv = 0x3FF;
+        const int MaximumVideoBufferingVerifier = 0x3FF;
         const int MaximumSliceRows = 0xAF;
         ArgumentOutOfRangeException.ThrowIfGreaterThan(sequence.Width, MaximumMpeg1Dimension, nameof(sequence));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(sequence.Rows, MaximumSliceRows, nameof(sequence));
         ArgumentOutOfRangeException.ThrowIfNotEqual(sequence.Chroma, ChromaSampling.Yuv420, nameof(sequence));
-        return new(0, Mpeg1RateUnits * BitRateUnit, MaximumVbv);
+        return new(0, Mpeg1RateUnits * BitRateUnit, MaximumVideoBufferingVerifier);
     }
 
     /// <summary>Selects a single-layer MPEG-2 profile from the sampling and VBV limits in H.262 Tables 8-11 to 8-14.</summary>

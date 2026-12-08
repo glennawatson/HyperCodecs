@@ -45,12 +45,12 @@ public sealed class ImageAreaReductionTests
     /// <param name="cancellationToken">Cancels reduction.</param>
     /// <returns>A task that completes after checking both results.</returns>
     [Test]
-    public async Task Rgba_IgnoresHiddenColorAndKeepsIdentity(CancellationToken cancellationToken)
+    public async Task RedGreenBlueAlpha_IgnoresHiddenColorAndKeepsIdentity(CancellationToken cancellationToken)
     {
         const int Width = 2;
         byte[] pixels = [255, 0, 0, 255, 0, 0, 255, 0];
         byte[] expected = [255, 0, 0, 128];
-        var source = RgbaImage.CopyFrom(new(Width, 1), pixels, cancellationToken);
+        var source = RedGreenBlueAlphaImage.CopyFrom(new(Width, 1), pixels, cancellationToken);
         var reduced = ImageEdits.ReduceArea(source, 1, cancellationToken);
 
         await Assert.That(ReferenceEquals(source, ImageEdits.ReduceArea(source, 0, cancellationToken))).IsTrue();
@@ -62,13 +62,13 @@ public sealed class ImageAreaReductionTests
     /// <param name="cancellationToken">Cancels reduction.</param>
     /// <returns>A task that completes after checking the packed bytes.</returns>
     [Test]
-    public async Task PremultipliedBgra_ReducesColorAndCoverage(CancellationToken cancellationToken)
+    public async Task PremultipliedBlueGreenRedAlpha_ReducesColorAndCoverage(CancellationToken cancellationToken)
     {
         const int Width = 2;
         byte[] source = [0, 0, 255, 255, 200, 100, 50, 0];
         byte[] expected = [0, 0, 128, 128];
         var destination = new byte[ImageSize.PixelBytes];
-        ImageEdits.ReduceArea(source, new(Width, 1), 1, ImageAreaLayout.PremultipliedBgra8, destination, cancellationToken);
+        ImageEdits.ReduceArea(source, new(Width, 1), 1, ImageAreaLayout.PremultipliedBlueGreenRedAlpha8, destination, cancellationToken);
         await Assert.That(destination.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 
@@ -104,7 +104,7 @@ public sealed class ImageAreaReductionTests
         await Assert.That(static () => ImageEdits.GetAreaReducedSize(new(1, 1), -1, ImageAreaLayout.Gray8)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(static () => ImageEdits.GetAreaReducedSize(new(1, 1), InvalidLevel, ImageAreaLayout.Gray8)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(static () => ImageEdits.GetAreaReducedSize(default, 1, ImageAreaLayout.Gray8)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(static () => ImageEdits.GetAreaReducedSize(new(int.MaxValue, 1), 1, ImageAreaLayout.Rgba8)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(static () => ImageEdits.GetAreaReducedSize(new(int.MaxValue, 1), 1, ImageAreaLayout.RedGreenBlueAlpha8)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(static () => ImageEdits.GetAreaReducedSize(new(1, 1), 1, InvalidLayout)).Throws<ArgumentOutOfRangeException>();
         var stop = new CancellationToken(canceled: true);
         byte[] destination = [byte.MaxValue];
@@ -116,13 +116,13 @@ public sealed class ImageAreaReductionTests
     /// <param name="cancellationToken">Cancels reduction.</param>
     /// <returns>A task that completes after checking the four zero output bytes.</returns>
     [Test]
-    public async Task Rgba_AlphaRoundsToZero(CancellationToken cancellationToken)
+    public async Task RedGreenBlueAlpha_AlphaRoundsToZero(CancellationToken cancellationToken)
     {
         const int Width = 3;
         const int Levels = 2;
         byte[] pixels = [255, 33, 127, 1, 0, 0, 0, 0, 255, 255, 255, 0];
         byte[] destination = [1, 1, 1, 1];
-        ImageEdits.ReduceArea(pixels, new(Width, 1), Levels, ImageAreaLayout.Rgba8, destination, cancellationToken);
+        ImageEdits.ReduceArea(pixels, new(Width, 1), Levels, ImageAreaLayout.RedGreenBlueAlpha8, destination, cancellationToken);
         await Assert.That(destination.AsSpan().SequenceEqual(new byte[ImageSize.PixelBytes])).IsTrue();
     }
 

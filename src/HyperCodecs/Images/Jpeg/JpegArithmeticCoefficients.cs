@@ -4,60 +4,60 @@
 
 namespace HyperCodecs.Images.Jpeg;
 
-/// <summary>Decodes the sequential arithmetic DC and AC decision models in T.81 F.2.4.</summary>
+/// <summary>Decodes the sequential arithmetic average and detail decision models in T.81 F.2.4.</summary>
 internal static class JpegArithmeticCoefficients
 {
-    /// <summary>The DC probability bins per table, as listed in Table F.4.</summary>
-    internal const int DcBins = 49;
+    /// <summary>The average probability bins per table, as listed in Table F.4.</summary>
+    internal const int AverageBins = 49;
 
-    /// <summary>The AC probability bins per table, as listed in Table F.5.</summary>
-    internal const int AcBins = 245;
+    /// <summary>The detail probability bins per table, as listed in Table F.5.</summary>
+    internal const int DetailBins = 245;
 
-    /// <summary>The first shared DC magnitude bin (X1 in Table F.4).</summary>
-    private const int DcMagnitude = 20;
+    /// <summary>The first shared average magnitude bin (X1 in Table F.4).</summary>
+    private const int AverageMagnitude = 20;
 
-    /// <summary>The first AC magnitude bin used at or below the spectral conditioning pivot.</summary>
-    private const int AcBelowPivotMagnitude = 189;
+    /// <summary>The first detail magnitude bin used at or below the spectral conditioning pivot.</summary>
+    private const int DetailBelowPivotMagnitude = 189;
 
-    /// <summary>The first AC magnitude bin used above the spectral conditioning pivot.</summary>
-    private const int AcAbovePivotMagnitude = 217;
+    /// <summary>The first detail magnitude bin used above the spectral conditioning pivot.</summary>
+    private const int DetailAbovePivotMagnitude = 217;
 
-    /// <summary>The first leading magnitude bit represented by the shared AC contexts.</summary>
-    private const int FirstSharedAcLeadingBit = 2;
+    /// <summary>The first leading magnitude bit represented by the shared detail contexts.</summary>
+    private const int FirstSharedDetailLeadingBit = 2;
 
     /// <summary>The offset from the final magnitude category bin to its suffix bin.</summary>
     private const int SuffixOffset = 14;
 
     /// <summary>The number of decision bins per zigzag position.</summary>
-    private const int AcPositionBins = 3;
+    private const int DetailPositionBins = 3;
 
     /// <summary>The offset from the zero decision to the first sign-conditioned magnitude decision.</summary>
-    private const int DcSignMagnitude = 2;
+    private const int AverageSignMagnitude = 2;
 
-    /// <summary>The offset from the end-of-block decision to the AC magnitude decision.</summary>
-    private const int AcPositionMagnitude = 2;
+    /// <summary>The offset from the end-of-block decision to the detail magnitude decision.</summary>
+    private const int DetailPositionMagnitude = 2;
 
-    /// <summary>The first nonzero DC conditioning context.</summary>
+    /// <summary>The first nonzero average conditioning context.</summary>
     private const int SmallPositive = 4;
 
-    /// <summary>The offset from the positive to the negative DC context.</summary>
+    /// <summary>The offset from the positive to the negative average context.</summary>
     private const int NegativeOffset = 4;
 
-    /// <summary>The offset from the small to the large DC context.</summary>
+    /// <summary>The offset from the small to the large average context.</summary>
     private const int LargeOffset = 8;
 
     /// <summary>The first leading bit outside the signed 16-bit magnitude decision tree.</summary>
     private const int MagnitudeLimit = 0x8000;
 
-    /// <summary>Reconstructs the next DC coefficient and updates the per-component prediction context.</summary>
+    /// <summary>Reconstructs the next average coefficient and updates the per-component prediction context.</summary>
     /// <param name="reader">The scan's arithmetic interval reader.</param>
-    /// <param name="statistics">The active DC table's probability bins.</param>
-    /// <param name="bounds">The active DC conditioning bounds.</param>
-    /// <param name="previous">The component's preceding DC coefficient.</param>
-    /// <param name="context">The component's preceding DC difference class.</param>
-    /// <returns>The current DC coefficient.</returns>
-    /// <exception cref="InvalidDataException">The DC coefficient exceeds the supported signed range.</exception>
-    internal static int ReadDc(
+    /// <param name="statistics">The active average table's probability bins.</param>
+    /// <param name="bounds">The active average conditioning bounds.</param>
+    /// <param name="previous">The component's preceding average coefficient.</param>
+    /// <param name="context">The component's preceding average difference class.</param>
+    /// <returns>The current average coefficient.</returns>
+    /// <exception cref="InvalidDataException">The average coefficient exceeds the supported signed range.</exception>
+    internal static int ReadAverage(
         scoped ref JpegArithmeticReader reader,
         scoped Span<byte> statistics,
         JpegArithmeticCondition bounds,
@@ -72,23 +72,23 @@ internal static class JpegArithmeticCoefficients
         }
 
         var sign = reader.Read(ref statistics[first + 1]);
-        var magnitude = ReadDcMagnitude(ref reader, statistics, first + DcSignMagnitude + sign);
+        var magnitude = ReadAverageMagnitude(ref reader, statistics, first + AverageSignMagnitude + sign);
         var suffix = ReadSuffix(ref reader, statistics, magnitude);
         context = Classify(magnitude.LeadingBit, sign, bounds);
         var constantCoefficient = previous + (sign == 0 ? suffix : -suffix);
-        return constantCoefficient is >= short.MinValue and <= short.MaxValue
+        return (uint)(constantCoefficient - short.MinValue) <= ushort.MaxValue
             ? constantCoefficient
             : throw new InvalidDataException("JPEG arithmetic DC coefficient exceeds its range.");
     }
 
-    /// <summary>Decodes AC coefficients, scanning over runs of zeros and stopping at EOB.</summary>
+    /// <summary>Decodes detail coefficients, scanning over runs of zeros and stopping at EOB.</summary>
     /// <param name="reader">The scan's arithmetic interval reader.</param>
-    /// <param name="statistics">The active AC table's probability bins.</param>
+    /// <param name="statistics">The active detail table's probability bins.</param>
     /// <param name="pivot">The last zigzag position that uses the low magnitude contexts.</param>
     /// <param name="coefficients">The cleared block coefficients in natural order.</param>
-    internal static void ReadAc(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, int pivot, scoped Span<int> coefficients)
+    internal static void ReadDetail(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, int pivot, scoped Span<int> coefficients)
     {
-        var order = JpegDctOrder.Zigzag;
+        var order = JpegDiscreteCosineTransformOrder.Zigzag;
         var position = 1;
         while (position < order.Length)
         {
@@ -98,20 +98,20 @@ internal static class JpegArithmeticCoefficients
             }
 
             position = FindNonzero(ref reader, statistics, position);
-            coefficients[order[position]] = ReadAcValue(ref reader, statistics, position, pivot);
+            coefficients[order[position]] = ReadDetailValue(ref reader, statistics, position, pivot);
             position++;
         }
     }
 
     /// <summary>Locates the next nonzero coefficient after a negative EOB decision.</summary>
     /// <param name="reader">The scan's arithmetic interval reader.</param>
-    /// <param name="statistics">The active AC probability bins.</param>
+    /// <param name="statistics">The active detail probability bins.</param>
     /// <param name="start">The first possible zigzag position.</param>
     /// <returns>The next nonzero position.</returns>
     /// <exception cref="InvalidDataException">The sequence runs out of coefficient positions.</exception>
     private static int FindNonzero(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, int start)
     {
-        for (var index = start; index < JpegDctOrder.Coefficients; index++)
+        for (var index = start; index < JpegDiscreteCosineTransformOrder.Coefficients; index++)
         {
             if (reader.Read(ref statistics[PositionBin(index) + 1]) != 0)
             {
@@ -122,37 +122,37 @@ internal static class JpegArithmeticCoefficients
         throw new InvalidDataException("JPEG arithmetic AC zero run exceeds its block.");
     }
 
-    /// <summary>Reads the AC sign from its fixed bin and determines its magnitude.</summary>
+    /// <summary>Reads the detail sign from its fixed bin and determines its magnitude.</summary>
     /// <param name="reader">The scan's arithmetic interval reader.</param>
-    /// <param name="statistics">The active AC probability bins.</param>
+    /// <param name="statistics">The active detail probability bins.</param>
     /// <param name="position">The current zigzag position.</param>
-    /// <param name="pivot">The last position using the low AC magnitude contexts.</param>
-    /// <returns>The signed nonzero AC coefficient.</returns>
-    private static int ReadAcValue(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, int position, int pivot)
+    /// <param name="pivot">The last position using the low detail magnitude contexts.</param>
+    /// <returns>The signed nonzero detail coefficient.</returns>
+    private static int ReadDetailValue(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, int position, int pivot)
     {
         var fixedContext = JpegArithmeticProbabilities.Fixed;
         var sign = reader.Read(ref fixedContext);
-        var bin = PositionBin(position) + AcPositionMagnitude;
-        var magnitude = ReadAcMagnitude(ref reader, statistics, bin, position <= pivot);
+        var bin = PositionBin(position) + DetailPositionMagnitude;
+        var magnitude = ReadDetailMagnitude(ref reader, statistics, bin, position <= pivot);
         var suffix = ReadSuffix(ref reader, statistics, magnitude);
         return sign == 0 ? suffix : -suffix;
     }
 
-    /// <summary>Reads the sign-conditioned DC prefix and the shared magnitude category.</summary>
+    /// <summary>Reads the sign-conditioned average prefix and the shared magnitude category.</summary>
     /// <param name="reader">The scan's arithmetic interval reader.</param>
-    /// <param name="statistics">The active DC probability bins.</param>
+    /// <param name="statistics">The active average probability bins.</param>
     /// <param name="bin">The first sign-conditioned decision bin.</param>
     /// <returns>The leading bit and final decision bin for the magnitude.</returns>
-    private static JpegArithmeticMagnitude ReadDcMagnitude(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, int bin) =>
-        reader.Read(ref statistics[bin]) == 0 ? new(0, bin) : ReadLargeMagnitude(ref reader, statistics, DcMagnitude, 1);
+    private static JpegArithmeticMagnitude ReadAverageMagnitude(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, int bin) =>
+        reader.Read(ref statistics[bin]) == 0 ? new(0, bin) : ReadLargeMagnitude(ref reader, statistics, AverageMagnitude, 1);
 
-    /// <summary>Reads both position-conditioned AC magnitude decisions before using the shared bins.</summary>
+    /// <summary>Reads both position-conditioned detail magnitude decisions before using the shared bins.</summary>
     /// <param name="reader">The scan's arithmetic interval reader.</param>
-    /// <param name="statistics">The active AC probability bins.</param>
+    /// <param name="statistics">The active detail probability bins.</param>
     /// <param name="bin">The position-conditioned magnitude bin.</param>
-    /// <param name="belowPivot">Whether to use the low AC magnitude contexts.</param>
+    /// <param name="belowPivot">Whether to use the low detail magnitude contexts.</param>
     /// <returns>The leading bit and final decision bin for the magnitude.</returns>
-    private static JpegArithmeticMagnitude ReadAcMagnitude(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, int bin, bool belowPivot)
+    private static JpegArithmeticMagnitude ReadDetailMagnitude(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, int bin, bool belowPivot)
     {
         if (reader.Read(ref statistics[bin]) == 0)
         {
@@ -164,7 +164,7 @@ internal static class JpegArithmeticCoefficients
             return new(1, bin);
         }
 
-        return ReadLargeMagnitude(ref reader, statistics, belowPivot ? AcBelowPivotMagnitude : AcAbovePivotMagnitude, FirstSharedAcLeadingBit);
+        return ReadLargeMagnitude(ref reader, statistics, belowPivot ? DetailBelowPivotMagnitude : DetailAbovePivotMagnitude, FirstSharedDetailLeadingBit);
     }
 
     /// <summary>Finds the leading magnitude bit using successive powers of two.</summary>
@@ -194,7 +194,7 @@ internal static class JpegArithmeticCoefficients
     /// <param name="reader">The scan's arithmetic interval reader.</param>
     /// <param name="statistics">The active table's probability bins.</param>
     /// <param name="magnitude">The leading bit and final decision bin for the magnitude.</param>
-    /// <returns>The absolute value of a nonzero coefficient or DC difference.</returns>
+    /// <returns>The absolute value of a nonzero coefficient or average difference.</returns>
     private static int ReadSuffix(scoped ref JpegArithmeticReader reader, scoped Span<byte> statistics, JpegArithmeticMagnitude magnitude)
     {
         var (leadingBit, bin) = magnitude;
@@ -210,11 +210,11 @@ internal static class JpegArithmeticCoefficients
         return value + 1;
     }
 
-    /// <summary>Returns the zero, small or large context used for the component's next DC difference.</summary>
+    /// <summary>Returns the zero, small or large context used for the component's next average difference.</summary>
     /// <param name="leadingBit">The leading bit of the last coded magnitude.</param>
     /// <param name="sign">Zero for positive or one for negative.</param>
-    /// <param name="bounds">The active DC conditioning bounds.</param>
-    /// <returns>The first bin of the next DC context.</returns>
+    /// <param name="bounds">The active average conditioning bounds.</param>
+    /// <returns>The first bin of the next average context.</returns>
     private static int Classify(int leadingBit, int sign, JpegArithmeticCondition bounds)
     {
         if (leadingBit < bounds.LowerDifferenceBound)
@@ -226,8 +226,8 @@ internal static class JpegArithmeticCoefficients
         return leadingBit > bounds.UpperDifferenceBound ? context + LargeOffset : context;
     }
 
-    /// <summary>Returns the first AC bin at the requested zigzag position.</summary>
-    /// <param name="position">A zigzag position in the AC band.</param>
+    /// <summary>Returns the first detail bin at the requested zigzag position.</summary>
+    /// <param name="position">A zigzag position in the detail band.</param>
     /// <returns>The end-of-block decision bin.</returns>
-    private static int PositionBin(int position) => (position - 1) * AcPositionBins;
+    private static int PositionBin(int position) => (position - 1) * DetailPositionBins;
 }

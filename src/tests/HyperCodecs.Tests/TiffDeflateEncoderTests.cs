@@ -34,7 +34,7 @@ public sealed class TiffDeflateEncoderTests
     {
         const int Seed = 981;
         var size = new ImageSize(width, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(pixels);
         var output = Encode(pixels, size, bigTiff, cancellationToken);
 
@@ -51,21 +51,21 @@ public sealed class TiffDeflateEncoderTests
         await Assert.That(independent).IsTrue();
     }
 
-    /// <summary>Checks round-trip parity for generated dimensions and all RGBA values.</summary>
+    /// <summary>Checks round-trip parity for generated dimensions and all red-green-blue-alpha values.</summary>
     /// <param name="bigTiff">Whether to write a BigTIFF instead of a classic TIFF.</param>
     /// <param name="cancellationToken">Cancels codec operations.</param>
     /// <returns>The pending test.</returns>
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task Encode_GeneratedRgba_RoundTrips(bool bigTiff, CancellationToken cancellationToken)
+    public async Task Encode_GeneratedRedGreenBlueAlpha_RoundTrips(bool bigTiff, CancellationToken cancellationToken)
     {
-        const int MaxWidth = 73;
-        const int MaxHeight = 223;
+        const int MaximumWidth = 73;
+        const int MaximumHeight = 223;
         const int Iterations = 96;
         const string Seed = "0N0XIzNsQ0O2";
-        var sizes = Gen.Select(Gen.Int[1, MaxWidth], Gen.Int[1, MaxHeight], static (width, height) => new ImageSize(width, height));
-        var images = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Raster(size, pixels)));
+        var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
+        var images = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Raster(size, pixels)));
         await images.SampleAsync(image => AssertRoundTripAsync(image, bigTiff, cancellationToken), seed: Seed, iter: Iterations, threads: 1);
     }
 
@@ -99,7 +99,7 @@ public sealed class TiffDeflateEncoderTests
         const int Seed = 1_777;
         const int PrefixLength = 3;
         var size = new ImageSize(width, height);
-        var prefixedPixels = new byte[PrefixLength + size.RgbaByteCount];
+        var prefixedPixels = new byte[PrefixLength + size.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(prefixedPixels);
         await using var pixels = new MemoryStream(prefixedPixels, writable: false) { Position = PrefixLength };
         await using var destination = new MemoryStream();
@@ -114,7 +114,7 @@ public sealed class TiffDeflateEncoderTests
         await Assert.That(pixels.Position).IsEqualTo(pixels.Length);
 
         destination.Position = PrefixLength;
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         var decodedSize = await TiffStreams.DecodeAsync(destination, decoded, cancellationToken);
         await Assert.That(decodedSize).IsEqualTo(size);
         await Assert.That(decoded.AsSpan().SequenceEqual(prefixedPixels.AsSpan(PrefixLength))).IsTrue();

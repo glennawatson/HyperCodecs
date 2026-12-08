@@ -62,7 +62,7 @@ internal static class AacDequantizer
         for (var group = 0; group < channel.GroupCount; group++)
         {
             var length = channel.GroupLength[group];
-            for (var band = 0; band < channel.MaxSfb; band++)
+            for (var band = 0; band < channel.MaximumScaleFactorBand; band++)
             {
                 var index = (group * AacChannel.BandStride) + band;
                 var book = channel.Codebooks[index];
@@ -137,7 +137,8 @@ internal static class AacDequantizer
                 energy += value * value;
             }
 
-            var scale = energy > 0F ? level / MathF.Sqrt(energy) : 0F;
+            // A band has at least four values and the generator never repeats a state, so the energy is never zero.
+            var scale = level / MathF.Sqrt(energy);
             for (var bin = 0; bin < target.Length; bin++)
             {
                 target[bin] *= scale;

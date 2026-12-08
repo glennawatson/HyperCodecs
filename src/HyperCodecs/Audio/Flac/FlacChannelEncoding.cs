@@ -33,7 +33,7 @@ internal static class FlacChannelEncoding
     {
         if (channels == Stereo)
         {
-            GatherStereo(samples, planes, size, stereoAlternatives);
+            GatherStereo(samples, planes, size, stereoAlternatives, Vector128.IsHardwareAccelerated);
             return;
         }
 
@@ -54,9 +54,10 @@ internal static class FlacChannelEncoding
     /// <param name="planes">The consecutive candidate planes.</param>
     /// <param name="size">Samples per plane.</param>
     /// <param name="stereoAlternatives">True if the two decorrelated planes are required.</param>
-    private static void GatherStereo(ReadOnlySpan<int> samples, Span<int> planes, int size, bool stereoAlternatives)
+    /// <param name="vectors">Whether to build whole groups with vectors before the scalar tail; tests pass both values.</param>
+    internal static void GatherStereo(ReadOnlySpan<int> samples, Span<int> planes, int size, bool stereoAlternatives, bool vectors)
     {
-        var index = Vector128.IsHardwareAccelerated ? GatherStereoVectors(samples, planes, size, stereoAlternatives) : 0;
+        var index = vectors ? GatherStereoVectors(samples, planes, size, stereoAlternatives) : 0;
         for (; index < size; index++)
         {
             var pair = index * Stereo;

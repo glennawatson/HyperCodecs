@@ -23,22 +23,22 @@ public sealed class AnnexBTests
     private const int LengthSize = 4;
 
     /// <summary>The H.264 NAL unit type of a sequence parameter set.</summary>
-    private const int H264Sps = 7;
+    private const int H264SequenceParameterSet = 7;
 
     /// <summary>The H.264 NAL unit type of a picture parameter set.</summary>
-    private const int H264Pps = 8;
+    private const int H264PictureParameterSet = 8;
 
     /// <summary>The mask of the NAL unit type in the first byte of an H.264 NAL unit.</summary>
     private const int H264TypeMask = 0x1F;
 
     /// <summary>The H.265 NAL unit type of a video parameter set.</summary>
-    private const int H265Vps = 32;
+    private const int H265VideoParameterSet = 32;
 
     /// <summary>The H.265 NAL unit type of a sequence parameter set.</summary>
-    private const int H265Sps = 33;
+    private const int H265SequenceParameterSet = 33;
 
     /// <summary>The H.265 NAL unit type of a picture parameter set.</summary>
-    private const int H265Pps = 34;
+    private const int H265PictureParameterSet = 34;
 
     /// <summary>The shift of the NAL unit type in the first byte of an H.265 NAL unit.</summary>
     private const int H265TypeShift = 1;
@@ -54,6 +54,9 @@ public sealed class AnnexBTests
 
     /// <summary>The second byte of the unit in the packets of short lengths.</summary>
     private const byte UnitBody = 0x11;
+
+    /// <summary>The offset of the length size in an H.265 record.</summary>
+    private const int HevcLengthSizeAt = 21;
 
     /// <summary>The units of a packet with four byte lengths, then the same units behind start codes.</summary>
     private static readonly byte[] TwoUnitPacket = [0, 0, 0, 3, 0x65, 0xAA, 0xBB, 0, 0, 0, 2, 0x41, 0xCC];
@@ -79,6 +82,27 @@ public sealed class AnnexBTests
     /// <summary>A record too short to hold anything.</summary>
     private static readonly byte[] ShortRecord = [1, 0xFF, 0xFE];
 
+    /// <summary>A packet whose only unit has the length 0.</summary>
+    private static readonly byte[] ZeroLengthPacket = [0, 0, 0, 0, 0x65];
+
+    /// <summary>A packet that ends in the middle of a length.</summary>
+    private static readonly byte[] CutLengthPacket = [0, 0, 0, 1, 0x65, 0, 0];
+
+    /// <summary>An AVC record with one sequence parameter set and then nothing, not even the count of picture parameter sets.</summary>
+    private static readonly byte[] SequenceSetOnlyRecord = [1, 0x42, 0, 0x0A, 0xFF, 0xE1, 0, 2, 0x67, 0x42];
+
+    /// <summary>An AVC record whose sequence parameter set ends in the middle of its length.</summary>
+    private static readonly byte[] CutSetLengthRecord = [1, 0x42, 0, 0x0A, 0xFF, 0xE1, 0];
+
+    /// <summary>An AVC record whose first sequence parameter set has the length 0.</summary>
+    private static readonly byte[] ZeroSetLengthRecord = [1, 0x42, 0, 0x0A, 0xFF, 0xE1, 0, 0];
+
+    /// <summary>An AVC record whose sequence parameter set is longer than the record.</summary>
+    private static readonly byte[] LongSetRecord = [1, 0x42, 0, 0x0A, 0xFF, 0xE1, 0, 9, 0x67];
+
+    /// <summary>The stream the sequence parameter set of <see cref="SequenceSetOnlyRecord"/> becomes.</summary>
+    private static readonly byte[] SequenceSetStream = [0, 0, 0, 1, 0x67, 0x42];
+
     /// <summary>Two NAL units with four byte lengths come out behind start codes, in order.</summary>
     /// <returns>A task.</returns>
     [Test]
@@ -90,6 +114,44 @@ public sealed class AnnexBTests
 
         await Assert.That(ok).IsTrue();
         await Assert.That(destination.WrittenSpan.ToArray()).IsEquivalentTo(TwoUnitStream);
+    }
+
+    /// <summary>A unit of length 0 and a length cut off by the end of the packet are refused.</summary>
+    /// <returns>A task.</returns>
+    [Test]
+    public async Task WriteUnits_ZeroLengthOrCutLength_IsRefused()
+    {
+        await Assert.That(AnnexB.WriteUnits(ZeroLengthPacket, LengthSize, new ArrayBufferWriter<byte>())).IsFalse();
+        await Assert.That(AnnexB.WriteUnits(CutLengthPacket, LengthSize, new ArrayBufferWriter<byte>())).IsFalse();
+        await Assert.That(AnnexB.WriteUnits(TwoUnitPacket, 0, new ArrayBufferWriter<byte>())).IsFalse();
+        await Assert.That(AnnexB.WriteUnits(TwoUnitPacket, LengthSize + LengthSize, new ArrayBufferWriter<byte>())).IsFalse();
+    }
+
+    /// <summary>Records cut off or damaged inside their parameter sets give the sets before the damage and never throw.</summary>
+    /// <returns>A task.</returns>
+    [Test]
+    public async Task WriteParameterSets_DamagedRecords_GiveTheSetsBeforeTheDamage()
+    {
+        var kept = new ArrayBufferWriter<byte>();
+
+        await Assert.That(AnnexB.WriteParameterSets(MediaCodec.H264, SequenceSetOnlyRecord, kept)).IsTrue();
+        await Assert.That(AnnexB.WriteParameterSets(MediaCodec.H264, CutSetLengthRecord, new ArrayBufferWriter<byte>())).IsFalse();
+        await Assert.That(AnnexB.WriteParameterSets(MediaCodec.H264, ZeroSetLengthRecord, new ArrayBufferWriter<byte>())).IsFalse();
+        await Assert.That(AnnexB.WriteParameterSets(MediaCodec.H264, LongSetRecord, new ArrayBufferWriter<byte>())).IsFalse();
+        await Assert.That(kept.WrittenSpan.ToArray()).IsEquivalentTo(SequenceSetStream);
+    }
+
+    /// <summary>The length size of an H.265 record is read from its own offset, and a record shorter than that gives none.</summary>
+    /// <returns>A task.</returns>
+    [Test]
+    public async Task LengthSize_H265Record_ReadsTheByteAtItsOwnOffset()
+    {
+        var record = new byte[HevcLengthSizeAt + 1];
+        record[0] = 1;
+        record[HevcLengthSizeAt] = 0xFF;
+
+        await Assert.That(AnnexB.LengthSize(MediaCodec.H265, record)).IsEqualTo(LengthSize);
+        await Assert.That(AnnexB.LengthSize(MediaCodec.H265, record.AsSpan(0, HevcLengthSizeAt))).IsEqualTo(0);
     }
 
     /// <summary>A length that runs past the end of the packet is refused.</summary>
@@ -144,8 +206,8 @@ public sealed class AnnexBTests
     {
         var types = ParameterSetTypes(H264File, MediaCodec.H264, static first => first & H264TypeMask);
 
-        await Assert.That(types).Contains(H264Sps);
-        await Assert.That(types).Contains(H264Pps);
+        await Assert.That(types).Contains(H264SequenceParameterSet);
+        await Assert.That(types).Contains(H264PictureParameterSet);
     }
 
     /// <summary>The configuration record of an H.265 file gives video, sequence and picture parameter sets.</summary>
@@ -155,9 +217,9 @@ public sealed class AnnexBTests
     {
         var types = ParameterSetTypes(H265File, MediaCodec.H265, static first => (first >> H265TypeShift) & H265TypeMask);
 
-        await Assert.That(types).Contains(H265Vps);
-        await Assert.That(types).Contains(H265Sps);
-        await Assert.That(types).Contains(H265Pps);
+        await Assert.That(types).Contains(H265VideoParameterSet);
+        await Assert.That(types).Contains(H265SequenceParameterSet);
+        await Assert.That(types).Contains(H265PictureParameterSet);
     }
 
     /// <summary>A record that is too short gives no sets and no length size.</summary>
@@ -171,6 +233,15 @@ public sealed class AnnexBTests
         await Assert.That(AnnexB.WriteParameterSets(MediaCodec.H265, ShortRecord, destination)).IsFalse();
         await Assert.That(AnnexB.LengthSize(MediaCodec.H264, ShortRecord)).IsEqualTo(0);
         await Assert.That(destination.WrittenCount).IsEqualTo(0);
+    }
+
+    /// <summary>Checks that a configuration written as a byte stream of parameter sets, which starts with a zero byte, has no length size, so system decoders decline it.</summary>
+    /// <returns>A task.</returns>
+    [Test]
+    public async Task LengthSize_ByteStreamConfiguration_IsZero()
+    {
+        byte[] configuration = [0, 0, 0, 1, 0x67, 0x42, 0x0A, 0, 0, 0, 1, 0x68, 0xCE];
+        await Assert.That(AnnexB.LengthSize(MediaCodec.H264, configuration)).IsEqualTo(0);
     }
 
     /// <summary>The length size of a real record is four bytes, and every packet of the file converts.</summary>

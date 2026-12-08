@@ -15,10 +15,10 @@ internal ref struct CeltBandReader
     private const int FractionBits = CeltAllocation.FractionBits;
 
     /// <summary>The most bands the leftover bits are shared between.</summary>
-    private const int MaxBalanceShare = 3;
+    private const int MaximumBalanceShare = 3;
 
     /// <summary>The most bits a band is given, in eighths.</summary>
-    private const int MaxBandBits = 16_383;
+    private const int MaximumBandBits = 16_383;
 
     /// <summary>Two: the channels of a stereo frame, the entries of the smallest split band and the halves of a split.</summary>
     private const int Pair = 2;
@@ -95,20 +95,20 @@ internal ref struct CeltBandReader
     internal readonly uint Seed => _seed;
 
     /// <summary>Reads every band.</summary>
-    /// <param name="x">The first channel's entries, band after band.</param>
-    /// <param name="y">The second channel's entries, or empty for mono.</param>
+    /// <param name="primary">The first channel's entries, band after band.</param>
+    /// <param name="secondary">The second channel's entries, or empty for mono.</param>
     /// <param name="masks">Receives, for each band and channel, which short blocks had a pulse.</param>
     /// <param name="totalBits">The bits of the frame, in eighths, less any reserved for the anti-collapse bit.</param>
     /// <param name="shortBlocks">Whether the frame is made of short blocks.</param>
-    internal void ReadAll(Span<float> x, Span<float> y, Span<byte> masks, int totalBits, bool shortBlocks)
+    internal void ReadAll(Span<float> primary, Span<float> secondary, Span<byte> masks, int totalBits, bool shortBlocks)
     {
         var frame = _frame;
         var scale = 1 << frame.FrameSize;
-        var layout = new BandLayout(scale, shortBlocks ? scale : 1, y.IsEmpty ? 1 : Pair);
+        var layout = new BandLayout(scale, shortBlocks ? scale : 1, secondary.IsEmpty ? 1 : Pair);
         var normSize = scale * CeltTables.BandEdges[CeltEnergy.Bands];
         var norm = frame.Norm.AsSpan(0, layout.Channels * normSize);
         var norm2 = layout.Channels == Pair ? norm[normSize..] : default;
-        var buffers = new BandBuffers(x, y, masks, norm, norm2, frame.Scratch);
+        var buffers = new BandBuffers(primary, secondary, masks, norm, norm2, frame.Scratch);
         var progress = new BandProgress(frame.Balance, new(0, true), frame.DualStereo);
         for (var band = frame.Start; band < frame.End; band++)
         {
@@ -117,17 +117,17 @@ internal ref struct CeltBandReader
     }
 
     /// <summary>Decides whether a mono band needs more bits than a single pulse vector can use and so is split in two.</summary>
-    /// <param name="args">What is known about the band.</param>
+    /// <param name="arguments">What is known about the band.</param>
     /// <param name="state">The band's state.</param>
     /// <returns><see langword="true"/> to split.</returns>
-    private static bool CanSplit(in CeltBandArgs args, BandState state)
+    private static bool CanSplit(in CeltBandArguments arguments, BandState state)
     {
         if (state.Stereo || state.FrameSize == -1 || state.Size <= Pair)
         {
             return false;
         }
 
-        var cache = CeltAllocation.GetCache(args.Band, state.FrameSize);
+        var cache = CeltAllocation.GetCache(arguments.Band, state.FrameSize);
         return state.Bits > cache[cache[0]] + SplitMargin;
     }
 
@@ -189,8 +189,8 @@ internal ref struct CeltBandReader
             dual = false;
         }
 
-        var args = new CeltBandArgs(band, width, bits, layout.Blocks, change, 0, 1F, frame.FrameSize, 0);
-        var masks = ReadChannels(args, fold, dual, buffers, start);
+        var arguments = new CeltBandArguments(band, width, bits, layout.Blocks, change, 0, 1F, frame.FrameSize, 0);
+        var masks = ReadChannels(arguments, fold, dual, buffers, start);
         buffers.Masks[band * layout.Channels] = (byte)masks.First;
         buffers.Masks[(band * layout.Channels) + layout.Channels - 1] = (byte)masks.Second;
         return new(balance + frame.Pulses[band] + tell, new(offset, bits > (width << FractionBits)), dual);
@@ -215,63 +215,63 @@ internal ref struct CeltBandReader
     /// <returns>The bits.</returns>
     private readonly int GetBandBits(int band, int balance)
     {
-        var current = balance / Math.Min(MaxBalanceShare, _frame.CodedBands - band);
-        return Math.Max(0, Math.Min(MaxBandBits, Math.Min(_remaining + 1, _frame.Pulses[band] + current)));
+        var current = balance / Math.Min(MaximumBalanceShare, _frame.CodedBands - band);
+        return Math.Max(0, Math.Min(MaximumBandBits, Math.Min(_remaining + 1, _frame.Pulses[band] + current)));
     }
 
     /// <summary>Reads the band for each channel, or for both together.</summary>
-    /// <param name="args">What is known about the band.</param>
+    /// <param name="arguments">What is known about the band.</param>
     /// <param name="fold">Where the band folds from.</param>
     /// <param name="dual">Whether the channels are coded apart.</param>
     /// <param name="buffers">The memory of the frame.</param>
     /// <param name="start">The index of the band's first entry.</param>
     /// <returns>The collapse masks of the first and second channel.</returns>
-    private MaskPair ReadChannels(in CeltBandArgs args, CeltFold fold, bool dual, in BandBuffers buffers, int start)
+    private MaskPair ReadChannels(in CeltBandArguments arguments, CeltFold fold, bool dual, in BandBuffers buffers, int start)
     {
-        var x = buffers.X.Slice(start, args.Size);
-        var y = buffers.Y.IsEmpty ? default : buffers.Y.Slice(start, args.Size);
+        var primary = buffers.Primary.Slice(start, arguments.Size);
+        var secondary = buffers.Secondary.IsEmpty ? default : buffers.Secondary.Slice(start, arguments.Size);
         var lowband = fold.Lowband == -1 ? default : buffers.Norm[fold.Lowband..];
         if (!dual)
         {
-            var both = ReadBand(args with { Fill = (int)(fold.FirstMask | fold.SecondMask) }, new(x, y, lowband, buffers.Norm[start..], buffers.Scratch));
+            var both = ReadBand(arguments with { Fill = (int)(fold.FirstMask | fold.SecondMask) }, new(primary, secondary, lowband, buffers.Norm[start..], buffers.Scratch));
             return new(both, both);
         }
 
         var lowband2 = fold.Lowband == -1 ? default : buffers.Norm2[fold.Lowband..];
-        var first = ReadBand(args with { Bits = args.Bits / Pair, Fill = (int)fold.FirstMask }, new(x, default, lowband, buffers.Norm[start..], buffers.Scratch));
-        var second = ReadBand(args with { Bits = args.Bits / Pair, Fill = (int)fold.SecondMask }, new(y, default, lowband2, buffers.Norm2[start..], buffers.Scratch));
+        var first = ReadBand(arguments with { Bits = arguments.Bits / Pair, Fill = (int)fold.FirstMask }, new(primary, default, lowband, buffers.Norm[start..], buffers.Scratch));
+        var second = ReadBand(arguments with { Bits = arguments.Bits / Pair, Fill = (int)fold.SecondMask }, new(secondary, default, lowband2, buffers.Norm2[start..], buffers.Scratch));
         return new(first, second);
     }
 
     /// <summary>Reads one band, recursively when it is split.</summary>
-    /// <param name="args">What is known about the band.</param>
+    /// <param name="arguments">What is known about the band.</param>
     /// <param name="spans">The memory of the band.</param>
     /// <returns>The collapse mask: a bit for each short block that has a pulse.</returns>
-    private uint ReadBand(in CeltBandArgs args, in CeltBandSpans spans)
+    private uint ReadBand(in CeltBandArguments arguments, in CeltBandSpans spans)
     {
-        if (args.Size == 1)
+        if (arguments.Size == 1)
         {
             return ReadSingle(spans);
         }
 
         var lowband = spans.Lowband;
-        var fill = args.Fill;
-        var reshape = new CeltReshape(args.Blocks, args.Size / args.Blocks, 0, 0, args.Blocks == 1);
-        var mono = !spans.IsStereo && args.Level == 0;
+        var fill = arguments.Fill;
+        var reshape = new CeltReshape(arguments.Blocks, arguments.Size / arguments.Blocks, 0, 0, arguments.Blocks == 1);
+        var mono = !spans.IsStereo && arguments.Level == 0;
         if (mono)
         {
-            reshape = CeltTimeFrequency.Prepare(args.Size, args.Blocks, args.TimeFrequency, ref fill, ref lowband, spans.Scratch);
+            reshape = CeltTimeFrequency.Prepare(arguments.Size, arguments.Blocks, arguments.TimeFrequency, ref fill, ref lowband, spans.Scratch);
         }
 
-        var state = new BandState(args.Size, args.Bits, reshape.Blocks, args.FrameSize, fill, spans.IsStereo, spans.IsStereo);
-        if (CanSplit(args, state))
+        var state = new BandState(arguments.Size, arguments.Bits, reshape.Blocks, arguments.FrameSize, fill, spans.IsStereo, spans.IsStereo);
+        if (CanSplit(arguments, state))
         {
             state = SplitMono(state);
         }
 
         var parts = new CeltBandSpans(spans.Shape, state.Stereo ? spans.Second : spans.Shape[state.Size..], lowband, spans.LowbandOut, spans.Scratch);
-        var collapse = state.Split ? ReadSplit(args, state, parts, reshape.Blocks) : ReadPulses(args, state, spans.Shape, lowband);
-        return mono ? CeltTimeFrequency.Finish(spans.Shape, args.Size, collapse, reshape, spans.LowbandOut) : collapse;
+        var collapse = state.Split ? ReadSplit(arguments, state, parts, reshape.Blocks) : ReadPulses(arguments, state, spans.Shape, lowband);
+        return mono ? CeltTimeFrequency.Finish(spans.Shape, arguments.Size, collapse, reshape, spans.LowbandOut) : collapse;
     }
 
     /// <summary>Reads a band of a single entry: a sign for each channel if the bits allow it.</summary>
@@ -308,18 +308,18 @@ internal ref struct CeltBandReader
     }
 
     /// <summary>Reads a band that is not split: one pulse vector, folded spectrum or noise.</summary>
-    /// <param name="args">What is known about the band.</param>
+    /// <param name="arguments">What is known about the band.</param>
     /// <param name="state">The band's state.</param>
     /// <param name="shape">The band.</param>
     /// <param name="lowband">The folded band, or empty.</param>
     /// <returns>The collapse mask.</returns>
-    private uint ReadPulses(in CeltBandArgs args, BandState state, Span<float> shape, Span<float> lowband)
+    private uint ReadPulses(in CeltBandArguments arguments, BandState state, Span<float> shape, Span<float> lowband)
     {
-        var steps = ReserveSteps(args.Band, state);
+        var steps = ReserveSteps(arguments.Band, state);
         var band = shape[..state.Size];
         if (steps != 0)
         {
-            return CeltPvq.Read(ref _decoder, band, CeltAllocation.GetPulses(steps), _spread, state.Blocks, args.Gain);
+            return CeltPyramidVectorQuantiser.Read(ref _decoder, band, CeltAllocation.GetPulses(steps), _spread, state.Blocks, arguments.Gain);
         }
 
         var mask = (1U << state.Blocks) - 1;
@@ -331,7 +331,7 @@ internal ref struct CeltBandReader
         }
 
         var collapse = lowband.IsEmpty ? FillWithNoise(band, mask) : FillWithFold(band, lowband, filled);
-        CeltPvq.Renormalise(band, args.Gain);
+        CeltPyramidVectorQuantiser.Renormalise(band, arguments.Gain);
         return collapse;
     }
 
@@ -361,10 +361,10 @@ internal ref struct CeltBandReader
     /// <returns>The collapse mask, which is all blocks.</returns>
     private uint FillWithNoise(Span<float> band, uint mask)
     {
-        for (var j = 0; j < band.Length; j++)
+        for (var bandIndex = 0; bandIndex < band.Length; bandIndex++)
         {
             _seed = CeltBandMath.NextRandom(_seed);
-            band[j] = (int)_seed >> NoiseShift;
+            band[bandIndex] = (int)_seed >> NoiseShift;
         }
 
         return mask;
@@ -377,29 +377,29 @@ internal ref struct CeltBandReader
     /// <returns>The collapse mask, which is the blocks that were filled.</returns>
     private uint FillWithFold(Span<float> band, Span<float> lowband, uint filled)
     {
-        for (var j = 0; j < band.Length; j++)
+        for (var bandIndex = 0; bandIndex < band.Length; bandIndex++)
         {
             _seed = CeltBandMath.NextRandom(_seed);
-            band[j] = lowband[j] + ((_seed & FoldSignBit) != 0 ? FoldNoise : -FoldNoise);
+            band[bandIndex] = lowband[bandIndex] + ((_seed & FoldSignBit) != 0 ? FoldNoise : -FoldNoise);
         }
 
         return filled;
     }
 
     /// <summary>Reads a band that is split into two halves, or into mid and side, coding the angle between them.</summary>
-    /// <param name="args">What is known about the band.</param>
+    /// <param name="arguments">What is known about the band.</param>
     /// <param name="state">The band's state after splitting.</param>
     /// <param name="spans">The memory of the band, whose second part is the second half.</param>
     /// <param name="originalBlocks">The short blocks the band was read with before splitting.</param>
     /// <returns>The collapse mask.</returns>
-    private uint ReadSplit(in CeltBandArgs args, BandState state, in CeltBandSpans spans, int originalBlocks)
+    private uint ReadSplit(in CeltBandArguments arguments, BandState state, in CeltBandSpans spans, int originalBlocks)
     {
-        var theta = ReadTheta(args, state, originalBlocks);
+        var theta = ReadTheta(arguments, state, originalBlocks);
         var angle = CeltTheta.Resolve(theta.Angle, state.Size, state.Fill, state.Blocks);
         var after = state with { Bits = state.Bits - theta.Allocated, Fill = angle.Fill };
         var collapse = state.Size == Pair && state.Stereo
-            ? ReadTwoEntryStereo(args, after with { Fill = state.Fill }, angle, theta.Allocated, spans)
-            : ReadHalves(args, after, new(angle, theta.Allocated), spans, originalBlocks);
+            ? ReadTwoEntryStereo(arguments, after with { Fill = state.Fill }, angle, theta.Allocated, spans)
+            : ReadHalves(arguments, after, new(angle, theta.Allocated), spans, originalBlocks);
         if (state.Stereo)
         {
             CeltStereo.Finish(spans.Shape[..state.Size], spans.Second[..state.Size], angle.MidGain, theta.Inverted);
@@ -409,15 +409,15 @@ internal ref struct CeltBandReader
     }
 
     /// <summary>Reads the angle that splits a band between its two halves.</summary>
-    /// <param name="args">What is known about the band.</param>
+    /// <param name="arguments">What is known about the band.</param>
     /// <param name="state">The band's state.</param>
     /// <param name="originalBlocks">The short blocks the band was read with before splitting.</param>
     /// <returns>The angle, the bits it cost and whether the side is inverted.</returns>
-    private ThetaResult ReadTheta(in CeltBandArgs args, BandState state, int originalBlocks)
+    private ThetaResult ReadTheta(in CeltBandArguments arguments, BandState state, int originalBlocks)
     {
-        var pulseCap = CeltTables.BandLogSizes[args.Band] + (state.FrameSize * (1 << FractionBits));
+        var pulseCap = CeltTables.BandLogarithmSizes[arguments.Band] + (state.FrameSize * (1 << FractionBits));
         var offset = (pulseCap >> 1) - (state.Stereo && state.Size == Pair ? ThetaOffsetTwoEntries : ThetaOffset);
-        var steps = state.Stereo && args.Band >= _frame.Intensity ? 1 : CeltTheta.ComputeSteps(state.Size, state.Bits, offset, pulseCap, state.Stereo);
+        var steps = state.Stereo && arguments.Band >= _frame.Intensity ? 1 : CeltTheta.ComputeSteps(state.Size, state.Bits, offset, pulseCap, state.Stereo);
         var tell = _decoder.TellFractional();
         var angle = 0;
         var inverted = false;
@@ -434,13 +434,13 @@ internal ref struct CeltBandReader
     }
 
     /// <summary>Reads a stereo band of two entries, whose side is coded with a single bit.</summary>
-    /// <param name="args">What is known about the band.</param>
+    /// <param name="arguments">What is known about the band.</param>
     /// <param name="state">The band's state, with the fill mask from before the angle cleared bits of it.</param>
     /// <param name="angle">The angle and gains.</param>
     /// <param name="allocated">The bits the angle took.</param>
     /// <param name="spans">The memory of the band.</param>
     /// <returns>The collapse mask.</returns>
-    private uint ReadTwoEntryStereo(in CeltBandArgs args, BandState state, CeltSplitAngle angle, int allocated, in CeltBandSpans spans)
+    private uint ReadTwoEntryStereo(in CeltBandArguments arguments, BandState state, CeltSplitAngle angle, int allocated, in CeltBandSpans spans)
     {
         var sideBits = angle.Angle != 0 && angle.Angle != CeltTheta.QuarterTurn ? 1 << FractionBits : 0;
         var flip = angle.Angle > CeltTheta.EighthTurn;
@@ -448,8 +448,8 @@ internal ref struct CeltBandReader
         var main = flip ? spans.Second : spans.Shape;
         var side = flip ? spans.Shape : spans.Second;
         var sign = sideBits != 0 ? 1 - (Pair * (int)_decoder.ReadRaw(1)) : 1;
-        var mainArgs = args with { Size = Pair, Bits = state.Bits - sideBits, Blocks = state.Blocks, FrameSize = state.FrameSize, Fill = state.Fill };
-        var collapse = ReadBand(mainArgs, new(main, default, spans.Lowband, spans.LowbandOut, spans.Scratch));
+        var mainArguments = arguments with { Size = Pair, Bits = state.Bits - sideBits, Blocks = state.Blocks, FrameSize = state.FrameSize, Fill = state.Fill };
+        var collapse = ReadBand(mainArguments, new(main, default, spans.Lowband, spans.LowbandOut, spans.Scratch));
         side[0] = -sign * main[1];
         side[1] = sign * main[0];
         CeltStereo.SplitTwoEntries(spans.Shape, spans.Second, angle.MidGain, angle.SideGain);
@@ -457,13 +457,13 @@ internal ref struct CeltBandReader
     }
 
     /// <summary>Reads the two halves of a split band: the first then the second, or the other way round when the second gets more bits.</summary>
-    /// <param name="args">What is known about the band.</param>
+    /// <param name="arguments">What is known about the band.</param>
     /// <param name="state">The band's state, with the bits and fill mask after the angle.</param>
     /// <param name="split">The angle and the bits it took.</param>
     /// <param name="spans">The memory of the band, whose second part is the second half.</param>
     /// <param name="originalBlocks">The short blocks the band was read with before splitting.</param>
     /// <returns>The collapse mask.</returns>
-    private uint ReadHalves(in CeltBandArgs args, BandState state, SplitBits split, in CeltBandSpans spans, int originalBlocks)
+    private uint ReadHalves(in CeltBandArguments arguments, BandState state, SplitBits split, in CeltBandSpans spans, int originalBlocks)
     {
         var angle = split.Angle;
         var delta = angle.Delta;
@@ -474,9 +474,9 @@ internal ref struct CeltBandReader
 
         var firstBits = Math.Max(0, Math.Min(state.Bits, (state.Bits - delta) / Pair));
         _remaining -= split.Allocated;
-        var next = args with { Size = state.Size, Blocks = state.Blocks, FrameSize = state.FrameSize, Level = state.Stereo ? 0 : args.Level + 1 };
+        var next = arguments with { Size = state.Size, Blocks = state.Blocks, FrameSize = state.FrameSize, Level = state.Stereo ? 0 : arguments.Level + 1 };
         var shift = state.Stereo ? 0 : originalBlocks >> HalfShift;
-        var plan = new HalfPlan(next, state.Fill, state.Stereo ? 1F : args.Gain * angle.MidGain, args.Gain * angle.SideGain, shift, state.Stereo);
+        var plan = new HalfPlan(next, state.Fill, state.Stereo ? 1F : arguments.Gain * angle.MidGain, arguments.Gain * angle.SideGain, shift, state.Stereo);
         var secondBits = state.Bits - firstBits;
         return firstBits >= secondBits
             ? ReadFirstThenSecond(plan, angle, firstBits, secondBits, spans)
@@ -493,7 +493,7 @@ internal ref struct CeltBandReader
     private uint ReadFirstThenSecond(in HalfPlan plan, CeltSplitAngle angle, int firstBits, int secondBits, in CeltBandSpans spans)
     {
         var before = _remaining;
-        var collapse = ReadBand(plan.Args with { Bits = firstBits, Gain = plan.FirstGain, Fill = plan.Fill }, FirstHalf(spans, plan.Stereo));
+        var collapse = ReadBand(plan.Arguments with { Bits = firstBits, Gain = plan.FirstGain, Fill = plan.Fill }, FirstHalf(spans, plan.Stereo));
         var rebalance = firstBits - (before - _remaining);
         if (rebalance > ReboundBits && angle.Angle != 0)
         {
@@ -520,7 +520,7 @@ internal ref struct CeltBandReader
             firstBits += rebalance - ReboundBits;
         }
 
-        return collapse | ReadBand(plan.Args with { Bits = firstBits, Gain = plan.FirstGain, Fill = plan.Fill }, FirstHalf(spans, plan.Stereo));
+        return collapse | ReadBand(plan.Arguments with { Bits = firstBits, Gain = plan.FirstGain, Fill = plan.Fill }, FirstHalf(spans, plan.Stereo));
     }
 
     /// <summary>Reads the second half of a split band, which folds from the entries after the first half's and has no scratch.</summary>
@@ -530,8 +530,8 @@ internal ref struct CeltBandReader
     /// <returns>The collapse mask, before it is shifted into place.</returns>
     private uint ReadSecondHalf(in HalfPlan plan, int bits, in CeltBandSpans spans)
     {
-        var lowband = !spans.Lowband.IsEmpty && !plan.Stereo ? spans.Lowband[plan.Args.Size..] : default;
-        return ReadBand(plan.Args with { Bits = bits, Gain = plan.SecondGain, Fill = plan.Fill >> plan.Args.Blocks }, new(spans.Second, default, lowband, default, default));
+        var lowband = !spans.Lowband.IsEmpty && !plan.Stereo ? spans.Lowband[plan.Arguments.Size..] : default;
+        return ReadBand(plan.Arguments with { Bits = bits, Gain = plan.SecondGain, Fill = plan.Fill >> plan.Arguments.Blocks }, new(spans.Second, default, lowband, default, default));
     }
 
     /// <summary>The shape of the frame.</summary>
@@ -573,13 +573,13 @@ internal ref struct CeltBandReader
     private readonly record struct SplitBits(CeltSplitAngle Angle, int Allocated);
 
     /// <summary>How to read the two halves of a split band.</summary>
-    /// <param name="Args">The arguments shared by both halves.</param>
+    /// <param name="Arguments">The arguments shared by both halves.</param>
     /// <param name="Fill">The fill mask.</param>
     /// <param name="FirstGain">The gain of the first half.</param>
     /// <param name="SecondGain">The gain of the second half.</param>
     /// <param name="Shift">How far the second half's collapse mask is shifted; zero for stereo.</param>
     /// <param name="Stereo">Whether the band is stereo.</param>
-    private readonly record struct HalfPlan(CeltBandArgs Args, int Fill, float FirstGain, float SecondGain, int Shift, bool Stereo);
+    private readonly record struct HalfPlan(CeltBandArguments Arguments, int Fill, float FirstGain, float SecondGain, int Shift, bool Stereo);
 
     /// <summary>The memory of the frame.</summary>
     private readonly ref struct BandBuffers
@@ -588,16 +588,16 @@ internal ref struct CeltBandReader
         private const float Half = 0.5F;
 
         /// <summary>Initializes a new instance of the <see cref="BandBuffers"/> struct.</summary>
-        /// <param name="x">The first channel.</param>
-        /// <param name="y">The second channel, or empty.</param>
+        /// <param name="primary">The first channel.</param>
+        /// <param name="secondary">The second channel, or empty.</param>
         /// <param name="masks">The collapse masks.</param>
         /// <param name="norm">The normalised entries of the first channel.</param>
         /// <param name="norm2">The normalised entries of the second channel, or empty.</param>
         /// <param name="scratch">The scratch space.</param>
-        internal BandBuffers(Span<float> x, Span<float> y, Span<byte> masks, Span<float> norm, Span<float> norm2, Span<float> scratch)
+        internal BandBuffers(Span<float> primary, Span<float> secondary, Span<byte> masks, Span<float> norm, Span<float> norm2, Span<float> scratch)
         {
-            X = x;
-            Y = y;
+            Primary = primary;
+            Secondary = secondary;
             Masks = masks;
             Norm = norm;
             Norm2 = norm2;
@@ -605,10 +605,10 @@ internal ref struct CeltBandReader
         }
 
         /// <summary>Gets the first channel.</summary>
-        internal Span<float> X { get; }
+        internal Span<float> Primary { get; }
 
         /// <summary>Gets the second channel, or empty.</summary>
-        internal Span<float> Y { get; }
+        internal Span<float> Secondary { get; }
 
         /// <summary>Gets the collapse masks.</summary>
         internal Span<byte> Masks { get; }
@@ -627,9 +627,9 @@ internal ref struct CeltBandReader
         /// <param name="to">One past the last entry.</param>
         internal void AverageChannels(int from, int to)
         {
-            for (var j = from; j < to; j++)
+            for (var index = from; index < to; index++)
             {
-                Norm[j] = Half * (Norm[j] + Norm2[j]);
+                Norm[index] = Half * (Norm[index] + Norm2[index]);
             }
         }
     }

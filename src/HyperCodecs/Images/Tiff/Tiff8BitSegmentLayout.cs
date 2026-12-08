@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Tiff;
 
-/// <summary>Describes forward-written 8-bit grayscale and YCbCr TIFF segments.</summary>
+/// <summary>Describes forward-written 8-bit grayscale and luma-chroma TIFF segments.</summary>
 /// <param name="Geometry">The visible raster and stored strip or tile dimensions.</param>
 /// <param name="Sampling">The luma dimensions of each chroma unit.</param>
 /// <param name="UnitRowBytes">The number of bytes for one row of interleaved units.</param>
@@ -30,12 +30,12 @@ internal readonly record struct Tiff8BitSegmentLayout(
     internal int Count => Geometry.Across * Geometry.Down;
 
     /// <summary>Gets the number of channels in the TIFF strip.</summary>
-    internal int Components => Photometric == TiffPhotometric.YCbCr ? TiffRgb8.Components : 1;
+    internal int Components => Photometric == TiffPhotometric.LumaChroma ? TiffRedGreenBlue8.Components : 1;
 
     /// <summary>Gets the complete strip's decoded byte count.</summary>
     internal int FullStripBytes => UnitRowBytes * (RowsPerStrip / Sampling.Height);
 
-    /// <summary>Gets the total input bytes in one complete strip of RGBA.</summary>
+    /// <summary>Gets the total input bytes in one complete strip of red-green-blue-alpha.</summary>
     internal int FullInputBytes => RowsPerStrip * Size.Width * ImageSize.PixelBytes;
 
     /// <summary>Builds a strip layout whose dimensions obey the Section 21 sampling-unit constraints.</summary>
@@ -61,12 +61,12 @@ internal readonly record struct Tiff8BitSegmentLayout(
         ArgumentOutOfRangeException.ThrowIfNotEqual(size.Width % sampling.Width, 0, nameof(size));
         ArgumentOutOfRangeException.ThrowIfNotEqual(size.Height % sampling.Height, 0, nameof(size));
         compression = NormalizeCompression(compression);
-        var bytesPerUnitRow = (size.Width / sampling.Width) * ((sampling.Width * sampling.Height) + TiffYCbCrSegmentSize.ChromaComponents);
+        var bytesPerUnitRow = (size.Width / sampling.Width) * ((sampling.Width * sampling.Height) + TiffLumaChromaSegmentSize.ChromaComponents);
         var target = compression is TiffEncodingCompression.Deflate or TiffEncodingCompression.Zstandard
             ? TiffDeflateRaster.TargetStripBytes
             : TargetStripBytes;
         var unitRows = Math.Clamp(target / bytesPerUnitRow, 1, size.Height / sampling.Height);
-        return new(new(size, size.Width, unitRows * sampling.Height, false), sampling, bytesPerUnitRow, (uint)compression, TiffPhotometric.YCbCr);
+        return new(new(size, size.Width, unitRows * sampling.Height, false), sampling, bytesPerUnitRow, (uint)compression, TiffPhotometric.LumaChroma);
     }
 
     /// <summary>Gets the number of sample bytes stored in an uncompressed strip.</summary>
@@ -77,11 +77,16 @@ internal readonly record struct Tiff8BitSegmentLayout(
     /// <summary>Selects an allowed non-JPEG compression without horizontal prediction.</summary>
     /// <param name="compression">The caller's requested compression.</param>
     /// <returns>The normalized tag value.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The compression is not supported by the YCbCr writer.</exception>
-    private static TiffEncodingCompression NormalizeCompression(TiffEncodingCompression compression) => compression switch
+    /// <exception cref="ArgumentOutOfRangeException">The compression is not supported by the luma-chroma writer.</exception>
+    private static TiffEncodingCompression NormalizeCompression(TiffEncodingCompression compression)
     {
-        TiffEncodingCompression.Default => TiffEncodingCompression.Uncompressed,
-        TiffEncodingCompression.Uncompressed or TiffEncodingCompression.Lzw or TiffEncodingCompression.Deflate or TiffEncodingCompression.Zstandard => compression,
-        _ => throw new ArgumentOutOfRangeException(nameof(compression)),
-    };
+        if (compression == TiffEncodingCompression.Default)
+        {
+            return TiffEncodingCompression.Uncompressed;
+        }
+
+        return compression is TiffEncodingCompression.Uncompressed or TiffEncodingCompression.Lzw or TiffEncodingCompression.Deflate or TiffEncodingCompression.Zstandard
+            ? compression
+            : throw new ArgumentOutOfRangeException(nameof(compression));
+    }
 }

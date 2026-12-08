@@ -18,10 +18,10 @@ public sealed class CcittGroup3EncoderTests
     private const int TwoRows = 2;
 
     /// <summary>The largest generated width.</summary>
-    private const int MaxWidth = 157;
+    private const int MaximumWidth = 157;
 
     /// <summary>The largest generated height.</summary>
-    private const int MaxHeight = 63;
+    private const int MaximumHeight = 63;
 
     /// <summary>The count of generated round trips for each framing choice.</summary>
     private const int GeneratedCases = 128;
@@ -98,8 +98,8 @@ public sealed class CcittGroup3EncoderTests
     [Arguments(true)]
     public Task Encode_GeneratedPixels_PreservesOnlyDeclaredSamples(bool tiffStrip, CancellationToken cancellationToken) =>
         Gen.Select(
-                Gen.Int[1, MaxWidth],
-                Gen.Int[1, MaxHeight],
+                Gen.Int[1, MaximumWidth],
+                Gen.Int[1, MaximumHeight],
                 static (width, height) => new CcittFaxOptions(new(width, height), CcittFaxCompression.Group3OneDimensional, false))
             .SelectMany(static options => Gen.Byte.Array[options.PackedByteCount].Select(pixels => new GeneratedBitmap(options.Size, pixels)))
             .SampleAsync(sample => AssertRoundTripAsync(sample, tiffStrip, cancellationToken), seed: Seed, iter: GeneratedCases, threads: 1);

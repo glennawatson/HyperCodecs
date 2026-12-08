@@ -27,7 +27,7 @@ internal static class H263CoefficientWriter
     /// <param name="writer">The picture bit writer.</param>
     /// <param name="block">Natural-order quantized coefficients.</param>
     /// <param name="last">The final nonzero zigzag index, or zero when only the constant value is present.</param>
-    internal static void WriteIntra(scoped ref MsbBitWriter writer, scoped ReadOnlySpan<int> block, int last)
+    internal static void WriteIntra(scoped ref MostSignificantBitWriter writer, scoped ReadOnlySpan<int> block, int last)
     {
         var constant = block[0] == Midpoint ? byte.MaxValue : (uint)block[0];
         writer.Write(constant, ByteBits);
@@ -40,18 +40,18 @@ internal static class H263CoefficientWriter
     /// <param name="start">The first position available to coded runs in zigzag order.</param>
     /// <param name="last">The final nonzero zigzag index.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void WriteEvents(scoped ref MsbBitWriter writer, scoped ReadOnlySpan<int> block, int start, int last) =>
-        WriteEventsCore(ref writer, block, JpegDctOrder.Zigzag, start, last, usesIntraTable: false);
+    internal static void WriteEvents(scoped ref MostSignificantBitWriter writer, scoped ReadOnlySpan<int> block, int start, int last) =>
+        WriteEventsCore(ref writer, block, JpegDiscreteCosineTransformOrder.Zigzag, start, last, usesIntraTable: false);
 
     /// <summary>Writes an inter block using the shorter distinguishable table when Annex S is enabled.</summary>
     /// <param name="writer">The picture bit writer.</param>
     /// <param name="block">Natural-order quantized coefficients.</param>
     /// <param name="last">The final nonzero position in zigzag order.</param>
     /// <param name="alternativeInterCodes">Whether to consider Table I.2 for this inter block.</param>
-    internal static void WriteInter(scoped ref MsbBitWriter writer, scoped ReadOnlySpan<int> block, int last, bool alternativeInterCodes)
+    internal static void WriteInter(scoped ref MostSignificantBitWriter writer, scoped ReadOnlySpan<int> block, int last, bool alternativeInterCodes)
     {
         var usesIntraTable = alternativeInterCodes && last > 0 && H263AlternativeInterCodes.IsShorter(block, last);
-        WriteEventsCore(ref writer, block, JpegDctOrder.Zigzag, 0, last, usesIntraTable);
+        WriteEventsCore(ref writer, block, JpegDiscreteCosineTransformOrder.Zigzag, 0, last, usesIntraTable);
     }
 
     /// <summary>Writes coded Annex I residuals, including the constant coefficient when nonzero.</summary>
@@ -60,7 +60,7 @@ internal static class H263CoefficientWriter
     /// <param name="scan">The scan order for the selected coefficient predictor.</param>
     /// <param name="last">The final nonzero position in scan order.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void WriteAdvancedIntra(scoped ref MsbBitWriter writer, scoped ReadOnlySpan<int> block, scoped ReadOnlySpan<byte> scan, int last) =>
+    internal static void WriteAdvancedIntra(scoped ref MostSignificantBitWriter writer, scoped ReadOnlySpan<int> block, scoped ReadOnlySpan<byte> scan, int last) =>
         WriteEventsCore(ref writer, block, scan, 0, last, usesIntraTable: true);
 
     /// <summary>Counts the bits of an assigned code or its ordinary or extended escape.</summary>
@@ -83,7 +83,7 @@ internal static class H263CoefficientWriter
     /// <param name="start">The first position available to coded runs in scan order.</param>
     /// <param name="last">The final nonzero position in scan order.</param>
     /// <param name="usesIntraTable">Whether the codes come from Table I.2.</param>
-    private static void WriteEventsCore(scoped ref MsbBitWriter writer, scoped ReadOnlySpan<int> block, scoped ReadOnlySpan<byte> scan, int start, int last, bool usesIntraTable)
+    private static void WriteEventsCore(scoped ref MostSignificantBitWriter writer, scoped ReadOnlySpan<int> block, scoped ReadOnlySpan<byte> scan, int start, int last, bool usesIntraTable)
     {
         var run = 0;
         for (var index = start; index <= last; index++)
@@ -106,7 +106,7 @@ internal static class H263CoefficientWriter
     /// <param name="level">The signed nonzero quantized value.</param>
     /// <param name="last">Whether this is the last event in the block.</param>
     /// <param name="usesIntraTable">Whether the code comes from Table I.2.</param>
-    private static void WriteEvent(scoped ref MsbBitWriter writer, int run, int level, bool last, bool usesIntraTable)
+    private static void WriteEvent(scoped ref MostSignificantBitWriter writer, int run, int level, bool last, bool usesIntraTable)
     {
         var packed = H263Coefficients.FindCode(run, level, last, usesIntraTable);
         if (packed != 0)

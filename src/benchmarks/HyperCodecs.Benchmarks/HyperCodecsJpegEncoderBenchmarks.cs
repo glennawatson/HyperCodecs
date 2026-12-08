@@ -31,10 +31,10 @@ public class HyperCodecsJpegEncoderBenchmarks
     private const int RestartInterval = 16;
 
     /// <summary>The number of bytes per tightly packed RGB pixel.</summary>
-    private const int RgbBytes = JpegEncoderLayout.Rgb24Bytes;
+    private const int RedGreenBlueBytes = JpegEncoderLayout.RedGreenBlue24Bytes;
 
     /// <summary>The index shared by the red channel of BGRA and the blue channel of RGBA.</summary>
-    private const int LastColour = RgbBytes - 1;
+    private const int LastColour = RedGreenBlueBytes - 1;
 
     /// <summary>The encoded output storage retained across invocations.</summary>
     private readonly ArrayBufferWriter<byte> _output = new();
@@ -66,7 +66,7 @@ public class HyperCodecsJpegEncoderBenchmarks
     public void Setup()
     {
         var size = new ImageSize(Side, Side);
-        _pixels = new byte[size.RgbaByteCount];
+        _pixels = new byte[size.RedGreenBlueAlphaByteCount];
         _gray = new byte[Side * Side];
         _detailedGray = new byte[_gray.Length];
         new SeededRandom(NoiseSeed).NextBytes(_pixels);
@@ -213,7 +213,7 @@ public class HyperCodecsJpegEncoderBenchmarks
         return _output.WrittenCount;
     }
 
-    /// <summary>Writes progressive VGA-style gradients with long runs of empty AC bands.</summary>
+    /// <summary>Writes progressive VGA-style gradients with long runs of empty detail bands.</summary>
     /// <returns>The encoded byte count.</returns>
     [Benchmark]
     public int EncodeJpegGrayProgressiveOptimized()
@@ -224,7 +224,7 @@ public class HyperCodecsJpegEncoderBenchmarks
         return _output.WrittenCount;
     }
 
-    /// <summary>Writes progressive grayscale with dense AC bands.</summary>
+    /// <summary>Writes progressive grayscale with dense detail bands.</summary>
     /// <returns>The encoded byte count.</returns>
     [Benchmark]
     public int EncodeJpegDetailedGrayProgressiveOptimized()
@@ -250,65 +250,65 @@ public class HyperCodecsJpegEncoderBenchmarks
     /// <summary>Encodes RGB24 directly, without an expanded four-byte raster.</summary>
     /// <returns>The number of JPEG bytes written.</returns>
     [Benchmark]
-    public int EncodeJpegRgb24()
+    public int EncodeJpegRedGreenBlue24()
     {
         _output.ResetWrittenCount();
-        JpegEncoder.EncodeRgb24(_threeBytePixels, new(Side, Side), DocumentQuality, JpegChromaSubsampling.Yuv420, _output, CancellationToken.None);
+        JpegEncoder.EncodeRedGreenBlue24(_threeBytePixels, new(Side, Side), DocumentQuality, JpegChromaSubsampling.Yuv420, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 
     /// <summary>Encodes BGRA with a range of alpha values, compositing over white.</summary>
     /// <returns>The number of JPEG bytes written.</returns>
     [Benchmark]
-    public int EncodeJpegBgra32()
+    public int EncodeJpegBlueGreenRedAlpha32()
     {
         _output.ResetWrittenCount();
-        JpegEncoder.EncodeBgra32(_mattePixels, new(Side, Side), DocumentQuality, JpegChromaSubsampling.Yuv420, _output, CancellationToken.None);
+        JpegEncoder.EncodeBlueGreenRedAlpha32(_mattePixels, new(Side, Side), DocumentQuality, JpegChromaSubsampling.Yuv420, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 
     /// <summary>Encodes opaque BGRA without blending any pixels.</summary>
     /// <returns>The number of JPEG bytes written.</returns>
     [Benchmark]
-    public int EncodeJpegBgra32Opaque()
+    public int EncodeJpegBlueGreenRedAlpha32Opaque()
     {
         _output.ResetWrittenCount();
-        JpegEncoder.EncodeBgra32(_opaquePixels, new(Side, Side), DocumentQuality, JpegChromaSubsampling.Yuv420, _output, CancellationToken.None);
+        JpegEncoder.EncodeBlueGreenRedAlpha32(_opaquePixels, new(Side, Side), DocumentQuality, JpegChromaSubsampling.Yuv420, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 
     /// <summary>Encodes all four ink planes at their original resolution.</summary>
     /// <returns>The number of JPEG bytes written.</returns>
     [Benchmark]
-    public int EncodeJpegCmyk32()
+    public int EncodeJpegCyanMagentaYellowBlack32()
     {
         _output.ResetWrittenCount();
-        JpegEncoder.EncodeCmyk32(_pixels, new(Side, Side), DocumentQuality, _output, CancellationToken.None);
+        JpegEncoder.EncodeCyanMagentaYellowBlack32(_pixels, new(Side, Side), DocumentQuality, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 
     /// <summary>Encodes YCCK without reducing the chroma resolution.</summary>
     /// <returns>The number of JPEG bytes written.</returns>
     [Benchmark]
-    public int EncodeJpegYcck444() => EncodeYcck(JpegChromaSubsampling.Yuv444);
+    public int EncodeJpegLumaChromaBlack444() => EncodeLumaChromaBlack(JpegChromaSubsampling.Yuv444);
 
     /// <summary>Encodes YCCK with half-resolution chroma on the horizontal axis.</summary>
     /// <returns>The number of JPEG bytes written.</returns>
     [Benchmark]
-    public int EncodeJpegYcck422() => EncodeYcck(JpegChromaSubsampling.Yuv422);
+    public int EncodeJpegLumaChromaBlack422() => EncodeLumaChromaBlack(JpegChromaSubsampling.Yuv422);
 
     /// <summary>Encodes YCCK with half-resolution chroma on both axes.</summary>
     /// <returns>The number of JPEG bytes written.</returns>
     [Benchmark]
-    public int EncodeJpegYcck420() => EncodeYcck(JpegChromaSubsampling.Yuv420);
+    public int EncodeJpegLumaChromaBlack420() => EncodeLumaChromaBlack(JpegChromaSubsampling.Yuv420);
 
     /// <summary>Encodes transformed ink with the selected resolution and reused output.</summary>
     /// <param name="subsampling">The chroma sampling profile.</param>
     /// <returns>The number of JPEG bytes written.</returns>
-    private int EncodeYcck(JpegChromaSubsampling subsampling)
+    private int EncodeLumaChromaBlack(JpegChromaSubsampling subsampling)
     {
         _output.ResetWrittenCount();
-        JpegEncoder.EncodeYcck(_pixels, new(Side, Side), DocumentQuality, subsampling, _output, CancellationToken.None);
+        JpegEncoder.EncodeLumaChromaBlack(_pixels, new(Side, Side), DocumentQuality, subsampling, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 
@@ -326,18 +326,18 @@ public class HyperCodecsJpegEncoderBenchmarks
     /// <summary>Builds the packed inputs from the same generated colour samples.</summary>
     private void SetUpPackedPixels()
     {
-        _threeBytePixels = new byte[Side * Side * RgbBytes];
+        _threeBytePixels = new byte[Side * Side * RedGreenBlueBytes];
         _mattePixels = new byte[_pixels.Length];
         _opaquePixels = new byte[_pixels.Length];
         for (var offset = 0; offset < _pixels.Length; offset += ImageSize.PixelBytes)
         {
-            _pixels.AsSpan(offset, RgbBytes).CopyTo(_threeBytePixels.AsSpan(offset / ImageSize.PixelBytes * RgbBytes));
+            _pixels.AsSpan(offset, RedGreenBlueBytes).CopyTo(_threeBytePixels.AsSpan(offset / ImageSize.PixelBytes * RedGreenBlueBytes));
             _mattePixels[offset] = _pixels[offset + LastColour];
             _mattePixels[offset + 1] = _pixels[offset + 1];
             _mattePixels[offset + LastColour] = _pixels[offset];
-            _mattePixels[offset + RgbBytes] = _pixels[offset + RgbBytes];
-            _mattePixels.AsSpan(offset, RgbBytes).CopyTo(_opaquePixels.AsSpan(offset));
-            _opaquePixels[offset + RgbBytes] = byte.MaxValue;
+            _mattePixels[offset + RedGreenBlueBytes] = _pixels[offset + RedGreenBlueBytes];
+            _mattePixels.AsSpan(offset, RedGreenBlueBytes).CopyTo(_opaquePixels.AsSpan(offset));
+            _opaquePixels[offset + RedGreenBlueBytes] = byte.MaxValue;
         }
     }
 }

@@ -57,7 +57,7 @@ public sealed class TiffJpegTileEncoderTests
         gray.AsSpan(TileWidth).Fill(byte.MaxValue);
         var encoded = new ArrayBufferWriter<byte>();
         TiffImages.EncodeJpegGrayTiles(gray, size, tile, encoded, Quality, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await using var stream = new MemoryStream(encoded.WrittenSpan.ToArray(), writable: false);
         await Assert.That(HasTileLayout(encoded.WrittenSpan, size, tile, TiffPhotometric.BlackIsZero, cancellationToken)).IsTrue();
         await Assert.That(await TiffStreams.DecodeAsync(stream, output, cancellationToken)).IsEqualTo(size);
@@ -117,17 +117,17 @@ public sealed class TiffJpegTileEncoderTests
     private static bool VerifyColor(TilePicture picture, JpegChromaSubsampling sampling, CancellationToken cancellationToken)
     {
         var (size, tile, quality, seed) = picture;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(seed).NextBytes(pixels);
         var writer = new ArrayBufferWriter<byte>();
         TiffImages.EncodeJpegTiles(pixels, size, tile, writer, quality, sampling, cancellationToken);
         var decoded = new byte[pixels.Length];
-        return HasTileLayout(writer.WrittenSpan, size, tile, TiffPhotometric.YCbCr, cancellationToken)
+        return HasTileLayout(writer.WrittenSpan, size, tile, TiffPhotometric.LumaChroma, cancellationToken)
             && TiffImages.Decode(writer.WrittenMemory, 0, decoded, cancellationToken) == size
             && MatchesStandalone(picture, sampling, pixels, decoded, cancellationToken);
     }
 
-    /// <summary>Checks tile-only IFD fields, shared tables and each independently coded SOF0 frame.</summary>
+    /// <summary>Checks tile-only image file directory fields, shared tables and each independently coded SOF0 frame.</summary>
     /// <param name="file">The encoded classic TIFF.</param>
     /// <param name="size">The visible page dimensions.</param>
     /// <param name="tile">The stored dimensions of every tile.</param>
@@ -177,14 +177,14 @@ public sealed class TiffJpegTileEncoderTests
     /// <summary>Checks each visible tile against a separately padded, encoded and decoded standalone JPEG.</summary>
     /// <param name="picture">The page layout and encoding quality.</param>
     /// <param name="sampling">The chroma spacing.</param>
-    /// <param name="pixels">The original visible RGBA bytes.</param>
+    /// <param name="pixels">The original visible red-green-blue-alpha bytes.</param>
     /// <param name="decoded">The decoded TIFF raster.</param>
     /// <param name="cancellationToken">Cancels reference coding.</param>
     /// <returns>Whether every visible tile pixel matches.</returns>
     private static bool MatchesStandalone(TilePicture picture, JpegChromaSubsampling sampling, ReadOnlySpan<byte> pixels, ReadOnlySpan<byte> decoded, CancellationToken cancellationToken)
     {
         var (size, tile, quality, _) = picture;
-        var padded = new byte[tile.RgbaByteCount];
+        var padded = new byte[tile.RedGreenBlueAlphaByteCount];
         var reference = new byte[padded.Length];
         var jpeg = new ArrayBufferWriter<byte>();
         for (var y = 0; y < size.Height; y += tile.Height)
@@ -205,19 +205,19 @@ public sealed class TiffJpegTileEncoderTests
     }
 
     /// <summary>Builds a separate padded tile by repeating the last visible row and column.</summary>
-    /// <param name="pixels">The visible RGBA source.</param>
+    /// <param name="pixels">The visible red-green-blue-alpha source.</param>
     /// <param name="size">The source size.</param>
-    /// <param name="at">The tile origin.</param>
+    /// <param name="origin">The tile origin.</param>
     /// <param name="tile">The stored tile dimensions.</param>
     /// <param name="padded">The standalone JPEG input.</param>
-    private static void PadTile(ReadOnlySpan<byte> pixels, ImageSize size, TileOrigin at, ImageSize tile, Span<byte> padded)
+    private static void PadTile(ReadOnlySpan<byte> pixels, ImageSize size, TileOrigin origin, ImageSize tile, Span<byte> padded)
     {
         for (var y = 0; y < tile.Height; y++)
         {
-            var row = Math.Min(at.Y + y, size.Height - 1);
+            var row = Math.Min(origin.Y + y, size.Height - 1);
             for (var x = 0; x < tile.Width; x++)
             {
-                var column = Math.Min(at.X + x, size.Width - 1);
+                var column = Math.Min(origin.X + x, size.Width - 1);
                 var start = ((row * size.Width) + column) * ImageSize.PixelBytes;
                 pixels.Slice(start, ImageSize.PixelBytes).CopyTo(padded[(((y * tile.Width) + x) * ImageSize.PixelBytes)..]);
             }
@@ -227,17 +227,17 @@ public sealed class TiffJpegTileEncoderTests
     /// <summary>Compares the visible part of the reference tile with its location in the page.</summary>
     /// <param name="decoded">The decoded TIFF page.</param>
     /// <param name="size">The page dimensions.</param>
-    /// <param name="at">The tile origin.</param>
+    /// <param name="origin">The tile origin.</param>
     /// <param name="tile">The stored tile dimensions.</param>
     /// <param name="reference">The standalone JPEG output.</param>
     /// <returns>Whether the visible overlap matches.</returns>
-    private static bool MatchesVisible(ReadOnlySpan<byte> decoded, ImageSize size, TileOrigin at, ImageSize tile, ReadOnlySpan<byte> reference)
+    private static bool MatchesVisible(ReadOnlySpan<byte> decoded, ImageSize size, TileOrigin origin, ImageSize tile, ReadOnlySpan<byte> reference)
     {
-        var visibleBytes = Math.Min(tile.Width, size.Width - at.X) * ImageSize.PixelBytes;
-        var visibleRows = Math.Min(tile.Height, size.Height - at.Y);
+        var visibleBytes = Math.Min(tile.Width, size.Width - origin.X) * ImageSize.PixelBytes;
+        var visibleRows = Math.Min(tile.Height, size.Height - origin.Y);
         for (var y = 0; y < visibleRows; y++)
         {
-            var start = (((at.Y + y) * size.Width) + at.X) * ImageSize.PixelBytes;
+            var start = (((origin.Y + y) * size.Width) + origin.X) * ImageSize.PixelBytes;
             if (!decoded.Slice(start, visibleBytes).SequenceEqual(reference.Slice(y * tile.Width * ImageSize.PixelBytes, visibleBytes)))
             {
                 return false;

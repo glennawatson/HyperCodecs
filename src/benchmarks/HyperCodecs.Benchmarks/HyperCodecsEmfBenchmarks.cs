@@ -12,13 +12,13 @@ namespace HyperCodecs.Benchmarks;
 public class HyperCodecsEmfBenchmarks
 {
     /// <summary>The packed output buffer reused by each decode.</summary>
-    private readonly byte[] _output = new byte[EmfFixture.Size.RgbaByteCount];
+    private readonly byte[] _output = new byte[EmfFixture.Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The recorded metafile with layered primitives and graphics state changes.</summary>
     private readonly byte[] _source = EmfFixture.Create();
 
     /// <summary>A metafile with a full-surface, uncompressed BGRX transfer.</summary>
-    private readonly byte[] _dib = EmfFixture.CreateDib(EmfFixture.Size, topDown: false);
+    private readonly byte[] _deviceIndependentBitmap = EmfFixture.CreateDeviceIndependentBitmap(EmfFixture.Size, topDown: false);
 
     /// <summary>Replays the enhanced metafile without allocating a destination.</summary>
     /// <returns>The resulting dimensions.</returns>
@@ -28,5 +28,5 @@ public class HyperCodecsEmfBenchmarks
     /// <summary>Replays an embedded bitmap through the packed pixel conversion path.</summary>
     /// <returns>The resulting dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodeEmfDib() => EmfImages.Decode(_dib, _output, CancellationToken.None);
+    public ImageSize DecodeEmfDeviceIndependentBitmap() => EmfImages.Decode(_deviceIndependentBitmap, _output, CancellationToken.None);
 }

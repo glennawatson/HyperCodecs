@@ -58,10 +58,10 @@ public sealed class XbmEncoderTests
 
         var header = "#define bitmap_width 9\n#define bitmap_height 1\nstatic unsigned char bitmap_bits[] = {\n"u8;
         var pixels = new byte[source.Length];
-        var info = XbmImages.Decode(destination.WrittenSpan, pixels, cancellationToken);
+        var information = XbmImages.Decode(destination.WrittenSpan, pixels, cancellationToken);
         var equal = pixels.AsSpan().SequenceEqual(expected);
         await Assert.That(destination.WrittenSpan.StartsWith(header)).IsTrue();
-        await Assert.That(info).IsEqualTo(new(new(Width, 1), -1, -1));
+        await Assert.That(information).IsEqualTo(new(new(Width, 1), -1, -1));
         await Assert.That(equal).IsTrue();
     }
 
@@ -75,25 +75,25 @@ public sealed class XbmEncoderTests
         var destination = new ArrayBufferWriter<byte>();
         XbmEncoder.EncodePacked([1], new(1, 1), new(new('x', NameLength), 0, 0), destination, cancellationToken);
 
-        var info = XbmImages.GetInfo(destination.WrittenSpan, cancellationToken);
+        var information = XbmImages.GetInformation(destination.WrittenSpan, cancellationToken);
         var names = CountLongSymbols(destination.WrittenSpan, NameLength);
         const int Declarations = 5;
         await Assert.That(names).IsEqualTo(Declarations);
-        await Assert.That(info).IsEqualTo(new(new(1, 1), 0, 0));
+        await Assert.That(information).IsEqualTo(new(new(1, 1), 0, 0));
     }
 
     /// <summary>Checks generated sizes, channel values, row padding and hotspot coordinates.</summary>
     /// <param name="cancellationToken">Cancels sampling and codec operations.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_GeneratedRgbaAndPackedInputs_RoundtripMatchesReference(CancellationToken cancellationToken)
+    public async Task Encode_GeneratedRedGreenBlueAlphaAndPackedInputs_RoundtripMatchesReference(CancellationToken cancellationToken)
     {
         const int Samples = 128;
         const int MaximumWidth = 137;
         const int MaximumHeight = 17;
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
-        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Raster(size, pixels)));
+        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Raster(size, pixels)));
         await rasters.SampleAsync(raster => AssertRoundtripAsync(raster, cancellationToken), seed: Seed, iter: Samples, threads: 1);
     }
 
@@ -172,15 +172,15 @@ public sealed class XbmEncoderTests
         MakeReference(raster, packedSource, expected, stride);
 
         var options = new XbmEncodeOptions("generated_sample", size.Width - 1, size.Height - 1);
-        var fromRgba = new ArrayBufferWriter<byte>();
+        var fromRedGreenBlueAlpha = new ArrayBufferWriter<byte>();
         var fromPacked = new ArrayBufferWriter<byte>();
-        XbmEncoder.Encode(raster.Pixels, size, options, fromRgba, cancellationToken);
+        XbmEncoder.Encode(raster.Pixels, size, options, fromRedGreenBlueAlpha, cancellationToken);
         XbmEncoder.EncodePacked(packedSource, size, options, fromPacked, cancellationToken);
         var decoded = new byte[expected.Length];
-        var info = XbmImages.Decode(fromRgba.WrittenSpan, decoded, cancellationToken);
+        var information = XbmImages.Decode(fromRedGreenBlueAlpha.WrittenSpan, decoded, cancellationToken);
 
-        await Assert.That(fromPacked.WrittenSpan.SequenceEqual(fromRgba.WrittenSpan)).IsTrue();
-        await Assert.That(info).IsEqualTo(new(size, options.HotspotX, options.HotspotY));
+        await Assert.That(fromPacked.WrittenSpan.SequenceEqual(fromRedGreenBlueAlpha.WrittenSpan)).IsTrue();
+        await Assert.That(information).IsEqualTo(new(size, options.HotspotX, options.HotspotY));
         await Assert.That(decoded.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 

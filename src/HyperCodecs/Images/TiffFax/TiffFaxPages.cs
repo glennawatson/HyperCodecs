@@ -71,7 +71,7 @@ internal ref struct TiffFaxPages
     /// <returns>The shared parameters to use for this page and later pages.</returns>
     private TiffFaxDirectory ReadGlobalParameters(TiffFaxDirectory page)
     {
-        var offset = page.ReadScalar(TiffFaxTag.GlobalParametersIfd, TiffFaxField.Ifd);
+        var offset = page.ReadScalar(TiffFaxTag.GlobalParametersImageFileDirectory, TiffFaxField.ImageFileDirectory);
         return offset is uint value ? new(_input, value) : GlobalParameters;
     }
 

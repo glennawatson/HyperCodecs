@@ -18,7 +18,7 @@ public sealed class Jpeg2000PlanarEncoderTests
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>The native plane and streaming row comparisons.</returns>
     [Test]
-    [Arguments(Jpeg2000Header.MaxNativeComponents + 1)]
+    [Arguments(Jpeg2000Header.MaximumNativeComponents + 1)]
     [Arguments(byte.MaxValue + 1)]
     [Arguments(byte.MaxValue + 2)]
     [Arguments(Jpeg2000Header.MaximumCodestreamComponents)]
@@ -70,7 +70,7 @@ public sealed class Jpeg2000PlanarEncoderTests
         var writer = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePlanarCodestream(samples, size, planes, options, writer, token);
         var descriptors = new Jpeg2000ComponentPlane[planes.Length];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(writer.WrittenSpan, descriptors, token);
+        var layout = Jpeg2000Decoder.GetPlanarInformation(writer.WrittenSpan, descriptors, token);
         await Assert.That(layout.Size).IsEqualTo(size);
         await Assert.That(layout.SampleCount).IsEqualTo(samples.Length);
         await Assert.That(descriptors.AsSpan().SequenceEqual(planes)).IsTrue();
@@ -337,10 +337,10 @@ public sealed class Jpeg2000PlanarEncoderTests
         var writer = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePlanarCodestream(samples, size, planes, new(levels, tile, new(Precinct, Precinct), layers, 0), writer, token);
         var output = new int[samples.Length];
-        Span<Jpeg2000ComponentPlane> descriptors = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
-        var info = Jpeg2000Decoder.GetPlanarInfo(writer.WrittenSpan, descriptors, token);
+        Span<Jpeg2000ComponentPlane> descriptors = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        var information = Jpeg2000Decoder.GetPlanarInformation(writer.WrittenSpan, descriptors, token);
         var decoded = Jpeg2000Decoder.DecodePlanar(writer.WrittenSpan, output, token);
-        return info == decoded && descriptors[..info.Components].SequenceEqual(planes) && output.AsSpan().SequenceEqual(samples);
+        return information == decoded && descriptors[..information.Components].SequenceEqual(planes) && output.AsSpan().SequenceEqual(samples);
     }
 
     /// <summary>A generated independent tile layout.</summary>

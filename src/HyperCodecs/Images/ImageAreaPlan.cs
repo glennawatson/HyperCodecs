@@ -39,8 +39,8 @@ internal readonly record struct ImageAreaPlan(ImageSize Source, ImageSize Destin
         ArgumentOutOfRangeException.ThrowIfGreaterThan(levels, MaximumLevels);
         var filter = layout switch
         {
-            ImageAreaLayout.Rgba8 => ImageAreaFilter.LinearRgba,
-            ImageAreaLayout.PremultipliedBgra8 => ImageAreaFilter.LinearPremultiplied,
+            ImageAreaLayout.RedGreenBlueAlpha8 => ImageAreaFilter.LinearRedGreenBlueAlpha,
+            ImageAreaLayout.PremultipliedBlueGreenRedAlpha8 => ImageAreaFilter.LinearPremultiplied,
             ImageAreaLayout.Gray8 => ImageAreaFilter.LinearGray,
             ImageAreaLayout.Coverage8 => ImageAreaFilter.ByteGray,
             _ => throw new ArgumentOutOfRangeException(nameof(layout)),
@@ -60,8 +60,8 @@ internal readonly record struct ImageAreaPlan(ImageSize Source, ImageSize Destin
         var filter = layout switch
         {
             ImageResampleLayout.Gray8 => ImageAreaFilter.ByteGray,
-            ImageResampleLayout.Rgba8 => ImageAreaFilter.ByteRgba,
-            ImageResampleLayout.Rgbx8 or ImageResampleLayout.PremultipliedBgra8 => ImageAreaFilter.BytePacked,
+            ImageResampleLayout.RedGreenBlueAlpha8 => ImageAreaFilter.ByteRedGreenBlueAlpha,
+            ImageResampleLayout.RedGreenBlueUnused8 or ImageResampleLayout.PremultipliedBlueGreenRedAlpha8 => ImageAreaFilter.BytePacked,
             _ => throw new ArgumentOutOfRangeException(nameof(layout)),
         };
         return CreateBlocks(size, factor, filter);

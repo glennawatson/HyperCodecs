@@ -32,12 +32,12 @@ internal static class WebpColorIndex
     /// <param name="bits">The pixel bundling exponent.</param>
     private static void ExpandRow(ReadOnlySpan<uint> compact, Span<uint> expanded, ReadOnlySpan<uint> table, int bits)
     {
-        var indexBits = WebpArgb.GreenShift >> bits;
+        var indexBits = WebpAlphaRedGreenBlue.GreenShift >> bits;
         var indexMask = (1 << indexBits) - 1;
         var bundleMask = (1 << bits) - 1;
         for (var x = expanded.Length - 1; x >= 0; x--)
         {
-            var bundle = compact[x >> bits] >> WebpArgb.GreenShift;
+            var bundle = compact[x >> bits] >> WebpAlphaRedGreenBlue.GreenShift;
             var index = (int)(bundle >> ((x & bundleMask) * indexBits)) & indexMask;
             expanded[x] = index < table.Length ? table[index] : 0;
         }

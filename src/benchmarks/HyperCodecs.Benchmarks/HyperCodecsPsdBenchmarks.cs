@@ -20,7 +20,7 @@ public class HyperCodecsPsdBenchmarks
     private static readonly ImageSize Size = new(Width, Height);
 
     /// <summary>The reused packed output buffer.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The input uncompressed PSD.</summary>
     private byte[] _psd = [];

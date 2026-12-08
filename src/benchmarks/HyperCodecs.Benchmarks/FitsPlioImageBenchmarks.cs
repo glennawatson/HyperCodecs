@@ -30,7 +30,7 @@ public class FitsPlioImageBenchmarks
     private readonly int[] _decoded = new int[Width * Height];
 
     /// <summary>The reusable grayscale preview output.</summary>
-    private readonly byte[] _rgba = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * ImageSize.PixelBytes];
 
     /// <summary>The reusable FITS file writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();
@@ -52,9 +52,9 @@ public class FitsPlioImageBenchmarks
         {
             for (var x = 0; x < Width; x++)
             {
-                var i = (y * Width) + x;
+                var index = (y * Width) + x;
                 var regionLabel = x < RegionWidth && y % RegionPeriod == 0 ? y + 1 : 0;
-                _labels[i] = Sparse ? regionLabel : (i * Step) & MaximumLabel;
+                _labels[index] = Sparse ? regionLabel : (index * Step) & MaximumLabel;
             }
         }
 
@@ -73,10 +73,10 @@ public class FitsPlioImageBenchmarks
     /// <summary>Expands the native label plane.</summary>
     /// <returns>The mask geometry and storage type.</returns>
     [Benchmark]
-    public FitsImageInfo ReadNativeTiles() => FitsImages.ReadRaw(_file, _decoded, CancellationToken.None);
+    public FitsImageInformation ReadNativeTiles() => FitsImages.ReadRaw(_file, _decoded, CancellationToken.None);
 
     /// <summary>Expands and projects the mask into a grayscale preview.</summary>
     /// <returns>The preview dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodeTilePreview() => FitsImages.Decode(_file, _rgba, CancellationToken.None);
+    public ImageSize DecodeTilePreview() => FitsImages.Decode(_file, _redGreenBlueAlpha, CancellationToken.None);
 }

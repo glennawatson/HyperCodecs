@@ -40,15 +40,15 @@ internal readonly record struct FitsRiceFormat(int SampleBits, int HeaderBits, u
     {
         const int ByteHeader = 3;
         const int ShortHeader = 4;
-        const int IntHeader = 5;
+        const int IntegerHeader = 5;
         const uint ByteDirect = 7;
         const uint ShortDirect = 15;
-        const uint IntDirect = 26;
+        const uint IntegerDirect = 26;
         return width switch
         {
             sizeof(byte) => new(ByteBits, ByteHeader, ByteDirect),
             sizeof(short) => new(sizeof(short) * ByteBits, ShortHeader, ShortDirect),
-            _ => new(WordBits, IntHeader, IntDirect),
+            _ => new(WordBits, IntegerHeader, IntegerDirect),
         };
     }
 }

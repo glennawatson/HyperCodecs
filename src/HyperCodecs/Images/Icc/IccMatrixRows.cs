@@ -9,45 +9,45 @@ namespace HyperCodecs.Images.Icc;
 /// <summary>Computes repeated byte-domain tone responses once for long ICC matrix rows.</summary>
 internal static class IccMatrixRows
 {
-    /// <summary>The minimum width at which the RGB response workspace is reused.</summary>
-    internal const int MinimumPixels = IccLookupClut.ByteDomain + IccLookupClut.ByteDomain;
+    /// <summary>The minimum width at which the red-green-blue response workspace is reused.</summary>
+    internal const int MinimumPixels = IccLookupColorLookupTable.ByteDomain + IccLookupColorLookupTable.ByteDomain;
 
     /// <summary>The number of possible packed byte values.</summary>
-    private const int Samples = IccLookupClut.ByteDomain;
+    private const int Samples = IccLookupColorLookupTable.ByteDomain;
 
-    /// <summary>The number of packed RGB device channels.</summary>
-    private const int Channels = IccLookupClut.PcsChannels;
+    /// <summary>The number of packed red-green-blue device channels.</summary>
+    private const int Channels = IccLookupColorLookupTable.ProfileConnectionSpaceChannels;
 
-    /// <summary>Converts an RGB row to XYZ using precomputed entries from its three tone curves.</summary>
-    /// <param name="transform">The borrowed RGB profile columns and curves.</param>
+    /// <summary>Converts a red-green-blue row to XYZ using precomputed entries from its three tone curves.</summary>
+    /// <param name="transform">The borrowed red-green-blue profile columns and curves.</param>
     /// <param name="source">The interleaved device RGB8 row.</param>
     /// <param name="destination">An XYZ entry per pixel.</param>
     /// <param name="adjustment">The optional XYZ mapping after the matrix.</param>
     /// <param name="token">Cancels preparation or conversion.</param>
     [SkipLocalsInit]
-    internal static void TransformRgb(
+    internal static void TransformRedGreenBlue(
         scoped in IccMatrixTransform transform,
         ReadOnlySpan<byte> source,
         Span<IccXyz> destination,
-        scoped in IccPcsAdjustment adjustment,
+        scoped in IccProfileConnectionSpaceAdjustment adjustment,
         CancellationToken token)
     {
         var red = transform.FirstColumn;
         var green = transform.GreenColumn;
         var blue = transform.BlueColumn;
-        IccRgbMatrix matrix = new(red.Colorant, green.Colorant, blue.Colorant);
+        IccRedGreenBlueMatrix matrix = new(red.Colorant, green.Colorant, blue.Colorant);
         Span<double> codes = stackalloc double[Channels * Samples];
-        var r = codes[..Samples];
-        var g = codes.Slice(Samples, Samples);
-        var b = codes[^Samples..];
-        Fill(red.Curve, r, token);
-        Fill(green.Curve, g, token);
-        Fill(blue.Curve, b, token);
+        var redCodes = codes[..Samples];
+        var greenCodes = codes.Slice(Samples, Samples);
+        var blueCodes = codes[^Samples..];
+        Fill(red.Curve, redCodes, token);
+        Fill(green.Curve, greenCodes, token);
+        Fill(blue.Curve, blueCodes, token);
         var pixel = 0;
         while (!source.IsEmpty)
         {
             token.ThrowIfCancellationRequested();
-            var xyz = matrix.Multiply(r[source[0]], g[source[1]], b[source[Channels - 1]]);
+            var xyz = matrix.Multiply(redCodes[source[0]], greenCodes[source[1]], blueCodes[source[Channels - 1]]);
             destination[pixel] = adjustment.Apply(xyz);
             source = source[Channels..];
             pixel++;
@@ -61,9 +61,9 @@ internal static class IccMatrixRows
     private static void Fill(scoped IccToneCurve curve, Span<double> destination, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        for (var i = 0; i < destination.Length; i++)
+        for (var index = 0; index < destination.Length; index++)
         {
-            destination[i] = curve.Evaluate(i / (double)byte.MaxValue);
+            destination[index] = curve.Evaluate(index / (double)byte.MaxValue);
         }
     }
 }

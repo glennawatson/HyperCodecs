@@ -10,11 +10,11 @@ namespace HyperCodecs.Platform.Video.MediaFoundation;
 
 /// <summary>Where a transform puts what it outputs (<c>MFT_OUTPUT_DATA_BUFFER</c>). The transform writes the status and events through the pointer it is given.</summary>
 [StructLayout(LayoutKind.Sequential)]
-[DebuggerDisplay("OutputDataBuffer: stream {StreamId}, status {Status}")]
+[DebuggerDisplay("OutputDataBuffer: stream {StreamIdentifier}, status {Status}")]
 internal readonly unsafe record struct OutputDataBuffer
 {
     /// <summary>The stream the output is for.</summary>
-    private readonly uint _streamId;
+    private readonly uint _streamIdentifier;
 
     /// <summary>The sample the transform fills, or 0 for it to supply one.</summary>
     private readonly nint _sample;
@@ -29,20 +29,23 @@ internal readonly unsafe record struct OutputDataBuffer
     /// <param name="sample">The sample, which stays the caller's.</param>
     internal OutputDataBuffer(ComHandle sample)
     {
-        _streamId = 0;
+        _streamIdentifier = 0;
         _sample = (nint)sample.Pointer;
         _status = 0;
         _events = 0;
     }
 
     /// <summary>Gets the stream the output is for.</summary>
-    internal uint StreamId => _streamId;
+    internal uint StreamIdentifier => _streamIdentifier;
 
     /// <summary>Gets the flags the transform set about the output.</summary>
     internal uint Status => _status;
 
     /// <summary>Gets a value indicating whether the transform is to fill a sample the caller supplied.</summary>
     internal bool HasSample => _sample != 0;
+
+    /// <summary>Gets the sample the transform is to fill.</summary>
+    internal void* Sample => (void*)_sample;
 
     /// <summary>Lets go of the events the transform raised, if any.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

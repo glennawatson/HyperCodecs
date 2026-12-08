@@ -18,20 +18,20 @@ internal static class PictPackBits
         var consumed = 0;
         while (consumed < encoded.Length)
         {
-            var opcode = (sbyte)reader.ReadByte();
+            var operationCode = (sbyte)reader.ReadByte();
             consumed++;
-            if (opcode == sbyte.MinValue)
+            if (operationCode == sbyte.MinValue)
             {
                 continue;
             }
 
-            var runBytes = (Math.Abs(opcode) + 1) * unit;
+            var runBytes = (Math.Abs(operationCode) + 1) * unit;
             if (runBytes > row.Length)
             {
                 throw new InvalidDataException("PICT PackBits overfills its scan line.");
             }
 
-            var literalBytes = opcode < 0 ? unit : runBytes;
+            var literalBytes = operationCode < 0 ? unit : runBytes;
             var data = reader.Read(literalBytes);
             consumed += literalBytes;
             ExpandRun(data, row[..runBytes]);

@@ -11,7 +11,7 @@ namespace HyperCodecs.Tests;
 internal static class Jpeg2000IrreversibleInput
 {
     /// <summary>The wire code for the COD marker.</summary>
-    private const ushort Cod = 0xFF52;
+    private const ushort CodingStyleDefault = 0xFF52;
 
     /// <summary>The high bits of the reversible exponent byte (T.800 Table A.29).</summary>
     private const byte ExponentMask = 0xF8;
@@ -26,17 +26,17 @@ internal static class Jpeg2000IrreversibleInput
     /// <returns>The adjusted codestream.</returns>
     internal static byte[] Build(ReadOnlySpan<byte> source, byte style, CancellationToken cancellationToken)
     {
-        const int LossyQcdLength = 1 + sizeof(ushort);
+        const int LossyQuantizationDefaultLength = 1 + sizeof(ushort);
         var layout = Jpeg2000Header.ReadSize(source);
         var main = Jpeg2000Header.ReadMainHeader(source, layout, cancellationToken);
-        var qcd = main.QuantizationOffset;
+        var quantizationDefault = main.QuantizationOffset;
         var output = new byte[source.Length + 1];
-        source[..qcd].CopyTo(output);
-        output[FindWaveletField(source, layout.Position, qcd, cancellationToken)] = 0;
-        BinaryPrimitives.WriteInt16BigEndian(output.AsSpan(qcd - sizeof(ushort)), sizeof(ushort) + LossyQcdLength);
-        output[qcd] = (byte)(source[qcd] | style);
-        BinaryPrimitives.WriteUInt16BigEndian(output.AsSpan(qcd + 1), (ushort)((source[qcd + 1] & ExponentMask) << ExtraByte));
-        source[(qcd + main.QuantizationLength)..].CopyTo(output.AsSpan(qcd + LossyQcdLength));
+        source[..quantizationDefault].CopyTo(output);
+        output[FindWaveletField(source, layout.Position, quantizationDefault, cancellationToken)] = 0;
+        BinaryPrimitives.WriteInt16BigEndian(output.AsSpan(quantizationDefault - sizeof(ushort)), sizeof(ushort) + LossyQuantizationDefaultLength);
+        output[quantizationDefault] = (byte)(source[quantizationDefault] | style);
+        BinaryPrimitives.WriteUInt16BigEndian(output.AsSpan(quantizationDefault + 1), (ushort)((source[quantizationDefault + 1] & ExponentMask) << ExtraByte));
+        source[(quantizationDefault + main.QuantizationLength)..].CopyTo(output.AsSpan(quantizationDefault + LossyQuantizationDefaultLength));
         return output;
     }
 
@@ -57,7 +57,7 @@ internal static class Jpeg2000IrreversibleInput
             cursor += sizeof(ushort);
             var length = BinaryPrimitives.ReadUInt16BigEndian(source[cursor..]);
             cursor += length;
-            if (marker == Cod)
+            if (marker == CodingStyleDefault)
             {
                 return cursor - 1;
             }

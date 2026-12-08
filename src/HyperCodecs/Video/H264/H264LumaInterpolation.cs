@@ -133,7 +133,7 @@ internal static class H264LumaInterpolation
         var source = new BlockRect(block.X + (vector.X >> FractionBits), block.Y + (vector.Y >> FractionBits), block.Width, block.Height);
         var first = Mix[fraction * PairSize];
         var second = Mix[(fraction * PairSize) + 1];
-        var planeHeight = reference.MbHeight * H264Picture.LumaSize;
+        var planeHeight = reference.MacroblockHeight * H264Picture.LumaSize;
         if (IsInside(source, reference.LumaStride, planeHeight, first != Whole || second != Whole))
         {
             PredictFrom(ref MemoryMarshal.GetArrayDataReference(reference.Luma), reference.LumaStride, target, source, first, second);

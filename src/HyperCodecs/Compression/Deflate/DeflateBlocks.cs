@@ -50,7 +50,7 @@ internal static class DeflateBlocks
     /// <param name="window">The allowed window size in bytes.</param>
     /// <param name="token">Cancels decoding.</param>
     /// <exception cref="InvalidDataException">The blocks are malformed or do not fill the declared output.</exception>
-    internal static void Decode(scoped ref LsbBitReader reader, scoped Span<byte> destination, int window, CancellationToken token)
+    internal static void Decode(scoped ref LeastSignificantBitReader reader, scoped Span<byte> destination, int window, CancellationToken token)
     {
         var position = 0;
         while (true)
@@ -80,7 +80,7 @@ internal static class DeflateBlocks
     /// <param name="token">Cancels decoding.</param>
     /// <exception cref="InvalidDataException">The block attempts to write past the end of the output.</exception>
     internal static void DecodeCompressed(
-        scoped ref LsbBitReader reader,
+        scoped ref LeastSignificantBitReader reader,
         scoped DeflateCodeBook literals,
         scoped DeflateCodeBook distances,
         scoped Span<byte> destination,
@@ -136,7 +136,7 @@ internal static class DeflateBlocks
     /// <param name="window">The largest allowed distance from the current position.</param>
     /// <param name="token">Cancels decoding.</param>
     /// <exception cref="InvalidDataException">BTYPE is reserved.</exception>
-    private static void DecodeBlock(scoped ref LsbBitReader reader, uint type, scoped Span<byte> destination, ref int position, int window, CancellationToken token)
+    private static void DecodeBlock(scoped ref LeastSignificantBitReader reader, uint type, scoped Span<byte> destination, ref int position, int window, CancellationToken token)
     {
         CheckOverrun(ref reader);
         switch (type)
@@ -171,7 +171,7 @@ internal static class DeflateBlocks
     /// <param name="destination">The unwritten output space.</param>
     /// <returns>The number of bytes written.</returns>
     /// <exception cref="InvalidDataException">LEN conflicts with NLEN or exceeds the output.</exception>
-    private static int ReadStored(scoped ref LsbBitReader reader, scoped Span<byte> destination)
+    private static int ReadStored(scoped ref LeastSignificantBitReader reader, scoped Span<byte> destination)
     {
         var lengths = reader.ReadAligned(sizeof(uint));
         var length = BinaryPrimitives.ReadUInt16LittleEndian(lengths);
@@ -191,7 +191,7 @@ internal static class DeflateBlocks
     /// <returns>The number of bytes to copy.</returns>
     /// <exception cref="InvalidDataException">The symbol is one of the reserved fixed codes.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int ReadLength(scoped ref LsbBitReader reader, int symbol)
+    private static int ReadLength(scoped ref LeastSignificantBitReader reader, int symbol)
     {
         const int ShortLengths = 8;
         const int GroupShift = 2;
@@ -217,7 +217,7 @@ internal static class DeflateBlocks
     /// <returns>The backward match distance.</returns>
     /// <exception cref="InvalidDataException">The distance symbol is reserved.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int ReadDistance(scoped ref LsbBitReader reader, scoped DeflateCodeBook book)
+    private static int ReadDistance(scoped ref LeastSignificantBitReader reader, scoped DeflateCodeBook book)
     {
         const int ShortDistances = 4;
         const int GroupWidth = 2;
@@ -271,7 +271,7 @@ internal static class DeflateBlocks
     /// <summary>Checks that none of the consumed bits came from past the end of the input.</summary>
     /// <param name="reader">The current bit reservoir.</param>
     /// <exception cref="InvalidDataException">The input has already ended.</exception>
-    private static void CheckOverrun(scoped ref LsbBitReader reader)
+    private static void CheckOverrun(scoped ref LeastSignificantBitReader reader)
     {
         if (reader.IsOverrun)
         {

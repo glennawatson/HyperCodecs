@@ -50,7 +50,7 @@ public sealed class Jpeg2000ComponentTests
     public async Task Decode_ComponentPriorityDoesNotDependOnMarkerOrder(CancellationToken token)
     {
         var gray = await ReadFixtureAsync(token);
-        var options = new Jpeg2000ComponentInputOptions(Jpeg2000Progression.Rlcp, true, Jpeg2000ComponentInput.Scope.TileDefault);
+        var options = new Jpeg2000ComponentInputOptions(Jpeg2000Progression.ResolutionLayerComponentPosition, true, Jpeg2000ComponentInput.Scope.TileDefault);
         var sample = Jpeg2000ComponentInput.Build(gray, options, token);
         var expected = ImageDecoders.Load(sample.Data, token);
         var tile = sample.Data.AsSpan(sample.Markers.Tile);
@@ -75,7 +75,7 @@ public sealed class Jpeg2000ComponentTests
     public async Task Decode_InvalidComponentMarkerRejectsTheCodestream(bool tile, bool duplicate, CancellationToken token)
     {
         var gray = await ReadFixtureAsync(token);
-        var options = new Jpeg2000ComponentInputOptions(Jpeg2000Progression.Pcrl, false, Jpeg2000ComponentInput.Scope.TileInherited);
+        var options = new Jpeg2000ComponentInputOptions(Jpeg2000Progression.PositionComponentResolutionLayer, false, Jpeg2000ComponentInput.Scope.TileInherited);
         var sample = Jpeg2000ComponentInput.Build(gray, options, token);
         var first = tile ? sample.Markers.Tile : sample.Markers.Main;
         sample.Data[first + Jpeg2000ComponentInput.ComponentMarkerBytes + sizeof(uint)] = duplicate ? (byte)0 : byte.MaxValue;
@@ -90,7 +90,7 @@ public sealed class Jpeg2000ComponentTests
     {
         const byte DeclaredParts = 2;
         var gray = await ReadFixtureAsync(token);
-        var sample = Jpeg2000ComponentInput.Build(gray, new(Jpeg2000Progression.Lrcp, false, Jpeg2000ComponentInput.Scope.TileInherited), token);
+        var sample = Jpeg2000ComponentInput.Build(gray, new(Jpeg2000Progression.LayerResolutionComponentPosition, false, Jpeg2000ComponentInput.Scope.TileInherited), token);
         var start = sample.Markers.Part;
         sample.Data[start + Jpeg2000TilePartInput.NumberOffset] = 1;
         sample.Data[start + Jpeg2000TilePartInput.CountOffset] = DeclaredParts;
@@ -105,7 +105,7 @@ public sealed class Jpeg2000ComponentTests
     {
         const int Trials = 160;
         var gray = await ReadFixtureAsync(token);
-        var sample = Jpeg2000ComponentInput.Build(gray, new(Jpeg2000Progression.Lrcp, true, Jpeg2000ComponentInput.Scope.TileInherited), token);
+        var sample = Jpeg2000ComponentInput.Build(gray, new(Jpeg2000Progression.LayerResolutionComponentPosition, true, Jpeg2000ComponentInput.Scope.TileInherited), token);
         var markers = sample.Markers;
         var positions = Gen.OneOf(
             Gen.Int[markers.Main, markers.Main + Jpeg2000ComponentInput.ComponentMarkerBytes - 1],

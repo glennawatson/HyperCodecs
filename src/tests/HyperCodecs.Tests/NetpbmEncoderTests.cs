@@ -35,7 +35,7 @@ public sealed class NetpbmEncoderTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task EncodePbm_TwoUnalignedRows_WritesMsbFirstAndZeroPadding(CancellationToken cancellationToken)
+    public async Task EncodePbm_TwoUnalignedRows_WritesMostSignificantBitFirstAndZeroPadding(CancellationToken cancellationToken)
     {
         const int Width = 9;
         const int Height = 2;
@@ -55,7 +55,7 @@ public sealed class NetpbmEncoderTests
         const int Width = 4097;
         const int PackedLength = 513;
         var size = new ImageSize(Width, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan(0, pixels.Length - ImageSize.PixelBytes).Fill(byte.MaxValue);
         var writer = new ArrayBufferWriter<byte>();
         NetpbmEncoder.EncodePbm(pixels, size, writer, cancellationToken);
@@ -175,15 +175,15 @@ public sealed class NetpbmEncoderTests
     [Arguments(5)]
     [Arguments(6)]
     [Arguments(17)]
-    public async Task PackRgb_VectorAndScalarKernels_ProduceIdenticalBytes(int width, CancellationToken cancellationToken)
+    public async Task PackRedGreenBlue_VectorAndScalarKernels_ProduceIdenticalBytes(int width, CancellationToken cancellationToken)
     {
-        const int RgbBytes = ImageSize.PixelBytes - 1;
+        const int RedGreenBlueBytes = ImageSize.PixelBytes - 1;
         cancellationToken.ThrowIfCancellationRequested();
         var sample = RandomData.Bytes(width, width * ImageSize.PixelBytes);
-        var fallback = new byte[width * RgbBytes];
+        var fallback = new byte[width * RedGreenBlueBytes];
         var accelerated = new byte[fallback.Length];
-        PackedRgbSamples.Copy(sample, fallback, bgr: false, vectorize: false);
-        PackedRgbSamples.Copy(sample, accelerated, bgr: false, vectorize: Vector128.IsHardwareAccelerated);
+        PackedRedGreenBlueSamples.Copy(sample, fallback, blueGreenRed: false, vectorize: false);
+        PackedRedGreenBlueSamples.Copy(sample, accelerated, blueGreenRed: false, vectorize: Vector128.IsHardwareAccelerated);
         await Assert.That(accelerated.AsSpan().SequenceEqual(fallback)).IsTrue();
     }
 
@@ -191,7 +191,7 @@ public sealed class NetpbmEncoderTests
     /// <returns>The encoder test input generator.</returns>
     private static Gen<EncoderSample> Samples() =>
         Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new EncoderSample(size, pixels)));
+            .SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new EncoderSample(size, pixels)));
 
     /// <summary>Decodes generated encoded bytes and verifies their dimensions and sample order.</summary>
     /// <param name="sample">The generated shape and pixels.</param>

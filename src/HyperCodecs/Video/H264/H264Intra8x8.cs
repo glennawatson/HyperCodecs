@@ -88,6 +88,32 @@ internal static class H264Intra8x8
         }
     }
 
+    /// <summary>Filters the sample above and to the left of the block.</summary>
+    /// <param name="neighbours">Which neighbours may be used.</param>
+    /// <param name="corner">The sample.</param>
+    /// <param name="firstTop">The first sample above.</param>
+    /// <param name="firstLeft">The first sample on the left.</param>
+    /// <returns>The filtered sample.</returns>
+    internal static int FilterCorner(H264Neighbours neighbours, int corner, int firstTop, int firstLeft)
+    {
+        if (!neighbours.TopLeft)
+        {
+            return 0;
+        }
+
+        if (neighbours.Top && neighbours.Left)
+        {
+            return Smooth3(firstTop, corner, firstLeft);
+        }
+
+        if (neighbours.Top)
+        {
+            return Smooth3(corner, corner, firstTop);
+        }
+
+        return neighbours.Left ? Smooth3(corner, corner, firstLeft) : corner;
+    }
+
     /// <summary>Loads and filters the neighbouring samples (clause 8.3.2.2.1).</summary>
     /// <param name="plane">The plane.</param>
     /// <param name="offset">The index of the block's first sample.</param>
@@ -138,32 +164,6 @@ internal static class H264Intra8x8
 
         var last = raw.Length - 1;
         filtered[last] = Smooth3(raw[last - 1], raw[last], raw[last]);
-    }
-
-    /// <summary>Filters the sample above and to the left of the block.</summary>
-    /// <param name="neighbours">Which neighbours may be used.</param>
-    /// <param name="corner">The sample.</param>
-    /// <param name="firstTop">The first sample above.</param>
-    /// <param name="firstLeft">The first sample on the left.</param>
-    /// <returns>The filtered sample.</returns>
-    private static int FilterCorner(H264Neighbours neighbours, int corner, int firstTop, int firstLeft)
-    {
-        if (!neighbours.TopLeft)
-        {
-            return 0;
-        }
-
-        if (neighbours.Top && neighbours.Left)
-        {
-            return Smooth3(firstTop, corner, firstLeft);
-        }
-
-        if (neighbours.Top)
-        {
-            return Smooth3(corner, corner, firstTop);
-        }
-
-        return neighbours.Left ? Smooth3(corner, corner, firstLeft) : corner;
     }
 
     /// <summary>Works out one predicted sample other than DC.</summary>

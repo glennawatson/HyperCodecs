@@ -104,9 +104,9 @@ public sealed class IlbmEncoderTests
     /// <param name="cancellationToken">Cancels the bounded generated cases.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public Task Encode_GeneratedRaster_PreservesRgbAndThresholdsAlpha(CancellationToken cancellationToken) =>
+    public Task Encode_GeneratedRaster_PreservesRedGreenBlueAndThresholdsAlpha(CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, GeneratedWidth], Gen.Int[1, GeneratedHeight], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new GeneratedImage(size, pixels)))
+            .SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new GeneratedImage(size, pixels)))
             .SampleAsync(sample => CheckGeneratedImageAsync(sample, cancellationToken), seed: Seed, iter: GeneratedCases, threads: 1);
 
     /// <summary>Asserts that the encoded form is readable and matches every expected sample.</summary>

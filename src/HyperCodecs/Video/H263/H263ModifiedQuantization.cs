@@ -35,7 +35,7 @@ internal static class H263ModifiedQuantization
     /// <param name="previous">The running luma quantizer.</param>
     /// <returns>The new luma quantizer.</returns>
     /// <exception cref="InvalidDataException">The quantizer is zero or the field is truncated.</exception>
-    internal static int ReadChange(scoped ref MsbBitReader bits, int previous)
+    internal static int ReadChange(scoped ref MostSignificantBitReader bits, int previous)
     {
         var quantizer = bits.ReadBit() ? GetSmallStep(previous, bits.ReadBit()) : (int)bits.Read(H263GroupHeader.QuantizerBits);
         return quantizer != 0 && !bits.IsOverrun ? quantizer : throw new InvalidDataException("Invalid H.263 modified quantizer update.");
@@ -45,7 +45,7 @@ internal static class H263ModifiedQuantization
     /// <param name="writer">The output at DQUANT.</param>
     /// <param name="previous">The running luma quantizer.</param>
     /// <param name="next">The new luma quantizer.</param>
-    internal static void WriteChange(scoped ref MsbBitWriter writer, int previous, int next)
+    internal static void WriteChange(scoped ref MostSignificantBitWriter writer, int previous, int next)
     {
         const int DifferentialBits = 2;
         const uint DifferentialPrefix = 0b10;
@@ -72,7 +72,7 @@ internal static class H263ModifiedQuantization
     /// <summary>Reads and sign-extends a level after undoing its rotation.</summary>
     /// <param name="bits">The reader at EXTENDED-LEVEL.</param>
     /// <returns>The signed transform level.</returns>
-    internal static int ReadExtendedLevel(scoped ref MsbBitReader bits)
+    internal static int ReadExtendedLevel(scoped ref MostSignificantBitReader bits)
     {
         const int LowBits = ExtendedLevelBits - Rotation;
         const int LowMask = (1 << LowBits) - 1;
@@ -85,7 +85,7 @@ internal static class H263ModifiedQuantization
     /// <summary>Writes a signed level with the rotation that prevents start code emulation.</summary>
     /// <param name="writer">The output after the extended escape marker.</param>
     /// <param name="level">The signed extended level.</param>
-    internal static void WriteExtendedLevel(scoped ref MsbBitWriter writer, int level)
+    internal static void WriteExtendedLevel(scoped ref MostSignificantBitWriter writer, int level)
     {
         const int LevelMask = (1 << ExtendedLevelBits) - 1;
         const int RotationMask = (1 << Rotation) - 1;

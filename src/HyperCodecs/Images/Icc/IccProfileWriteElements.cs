@@ -104,14 +104,7 @@ internal static class IccProfileWriteElements
     internal static void WriteBigEndianWords(ReadOnlySpan<ushort> source, Span<ushort> destination)
     {
         // The BCL reverses bulk values with SIMD where available and uses scalar writes otherwise.
-        if (BitConverter.IsLittleEndian)
-        {
-            BinaryPrimitives.ReverseEndianness(source, destination);
-        }
-        else
-        {
-            source.CopyTo(destination);
-        }
+        BinaryPrimitives.ReverseEndianness(source, destination);
     }
 
     /// <summary>Transcodes ASCII without replacement or embedded terminators.</summary>

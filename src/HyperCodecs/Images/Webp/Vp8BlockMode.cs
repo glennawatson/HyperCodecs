@@ -8,7 +8,7 @@ namespace HyperCodecs.Images.Webp;
 internal enum Vp8BlockMode
 {
     /// <summary>Average the top and left neighbors.</summary>
-    Dc = 0,
+    AveragePredictionMode = 0,
 
     /// <summary>Propagate sample differences from the top and left.</summary>
     TrueMotion = 1,

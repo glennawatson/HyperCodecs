@@ -15,7 +15,7 @@ public readonly ref struct Jpeg2000PlanarTile
     /// <param name="layout">The tile's reduced reference-grid dimensions and origin.</param>
     /// <param name="planes">Tile-local component descriptors.</param>
     /// <param name="samples">The packed tile-local planes.</param>
-    internal Jpeg2000PlanarTile(int index, Jpeg2000PlanarInfo layout, ReadOnlySpan<Jpeg2000ComponentPlane> planes, ReadOnlySpan<int> samples)
+    internal Jpeg2000PlanarTile(int index, Jpeg2000PlanarInformation layout, ReadOnlySpan<Jpeg2000ComponentPlane> planes, ReadOnlySpan<int> samples)
     {
         Index = index;
         Layout = layout;
@@ -27,7 +27,7 @@ public readonly ref struct Jpeg2000PlanarTile
     public int Index { get; }
 
     /// <summary>Gets the tile bounds at the requested wavelet resolution.</summary>
-    public Jpeg2000PlanarInfo Layout { get; }
+    public Jpeg2000PlanarInformation Layout { get; }
 
     /// <summary>Gets the component descriptors in codestream order, with offsets into this tile's sample span.</summary>
     public ReadOnlySpan<Jpeg2000ComponentPlane> Planes { get; }

@@ -23,8 +23,8 @@ internal enum PngRowMode
     Gray8 = 4,
 
     /// <summary>Writes opaque red, green and blue bytes.</summary>
-    Rgb24 = 5,
+    RedGreenBlue24 = 5,
 
     /// <summary>Writes blue, green, red and straight alpha.</summary>
-    Bgra32 = 6,
+    BlueGreenRedAlpha32 = 6,
 }

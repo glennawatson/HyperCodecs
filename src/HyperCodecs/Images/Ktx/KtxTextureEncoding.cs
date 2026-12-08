@@ -8,7 +8,7 @@ namespace HyperCodecs.Images;
 public enum KtxTextureEncoding
 {
     /// <summary>Stores straight RGBA8 samples without compression.</summary>
-    Rgba8 = 0,
+    RedGreenBlueAlpha8 = 0,
 
     /// <summary>Stores BC7 sRGB blocks using mode 6's shared RGBA indices.</summary>
     Bc7 = 1,

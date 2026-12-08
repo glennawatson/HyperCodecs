@@ -8,31 +8,31 @@ using HyperCodecs.Images.Jpeg;
 
 namespace HyperCodecs.Benchmarks;
 
-/// <summary>Measures baseline entropy coding with different numbers of nonzero AC coefficients.</summary>
+/// <summary>Measures baseline entropy coding with different numbers of nonzero detail coefficients.</summary>
 public class JpegEntropyBenchmarks
 {
     /// <summary>The number of quantised blocks in a benchmark invocation.</summary>
     private const int Blocks = 128;
 
-    /// <summary>The number of coefficients in each DCT block.</summary>
-    private const int BlockSize = JpegDctOrder.Coefficients;
+    /// <summary>The number of coefficients in each discrete cosine transform block.</summary>
+    private const int BlockSize = JpegDiscreteCosineTransformOrder.Coefficients;
 
-    /// <summary>The number of AC coefficients in a block.</summary>
-    private const int AcCount = BlockSize - 1;
+    /// <summary>The number of detail coefficients in a block.</summary>
+    private const int DetailCount = BlockSize - 1;
 
-    /// <summary>The number of nonzero AC coefficients in mostly smooth blocks.</summary>
+    /// <summary>The number of nonzero detail coefficients in mostly smooth blocks.</summary>
     private const int Sparse = 7;
 
-    /// <summary>The number of nonzero AC coefficients in detailed blocks.</summary>
+    /// <summary>The number of nonzero detail coefficients in detailed blocks.</summary>
     private const int Detailed = 25;
 
-    /// <summary>The number of nonzero AC coefficients in noisy blocks.</summary>
+    /// <summary>The number of nonzero detail coefficients in noisy blocks.</summary>
     private const int Dense = 51;
 
-    /// <summary>A walk step that visits each AC position because it is coprime with 63.</summary>
+    /// <summary>A walk step that visits each detail position because it is coprime with 63.</summary>
     private const int Step = 11;
 
-    /// <summary>Limits the magnitude of the sample AC coefficients.</summary>
+    /// <summary>Limits the magnitude of the sample detail coefficients.</summary>
     private const int Variation = 15;
 
     /// <summary>The scratch size used to batch bytes before writing them.</summary>
@@ -44,7 +44,7 @@ public class JpegEntropyBenchmarks
     /// <summary>The generated coefficients in natural order.</summary>
     private readonly int[] _coefficients = new int[Blocks * BlockSize];
 
-    /// <summary>Gets or sets the number of nonzero AC positions in every block.</summary>
+    /// <summary>Gets or sets the number of nonzero detail positions in every block.</summary>
     [Params(0, Sparse, Detailed, Dense)]
     public int Nonzero { get; set; }
 
@@ -56,11 +56,11 @@ public class JpegEntropyBenchmarks
         {
             var offset = block * BlockSize;
             _coefficients[offset] = block;
-            for (var i = 0; i < Nonzero; i++)
+            for (var index = 0; index < Nonzero; index++)
             {
-                var position = ((block + (i * Step)) % AcCount) + 1;
-                var magnitude = (i % Variation) + 1;
-                _coefficients[offset + JpegDctOrder.Zigzag[position]] = (position & 1) == 0 ? magnitude : -magnitude;
+                var position = ((block + (index * Step)) % DetailCount) + 1;
+                var magnitude = (index % Variation) + 1;
+                _coefficients[offset + JpegDiscreteCosineTransformOrder.Zigzag[position]] = (position & 1) == 0 ? magnitude : -magnitude;
             }
         }
     }

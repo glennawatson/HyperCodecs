@@ -60,13 +60,16 @@ internal sealed class SvgXmlCursor(XmlReader reader, CancellationToken cancellat
     /// <returns>True if a direct child remains.</returns>
     internal bool MoveToChild(int parentDepth)
     {
-        while (Read() && reader.Depth > parentDepth)
+        do
         {
+            // At the end of the document Read returns false and the depth falls to zero, which ends the loop.
+            _ = Read();
             if (reader.Depth == parentDepth + 1 && reader.NodeType == XmlNodeType.Element)
             {
                 return true;
             }
         }
+        while (reader.Depth > parentDepth);
 
         return false;
     }
@@ -130,9 +133,11 @@ internal sealed class SvgXmlCursor(XmlReader reader, CancellationToken cancellat
         }
 
         var depth = reader.Depth;
-        while (reader.Read() && reader.Depth > depth)
+        do
         {
             cancellationToken.ThrowIfCancellationRequested();
+            _ = reader.Read();
         }
+        while (reader.Depth > depth);
     }
 }

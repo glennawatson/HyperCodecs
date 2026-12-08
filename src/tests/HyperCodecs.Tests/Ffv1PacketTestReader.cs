@@ -85,7 +85,7 @@ internal static class Ffv1PacketTestReader
         Check(reader.ReadInteger(states, signed: false) == 1);
         Check(reader.ReadInteger(states, signed: false) == 0);
         Check(reader.ReadInteger(states, signed: false) == SamplePrecision);
-        Check(reader.ReadBit(ref states[0]) == (format.PixelFormat == Ffv1PixelFormat.YCbCr444));
+        Check(reader.ReadBit(ref states[0]) == (format.PixelFormat == Ffv1PixelFormat.LumaChroma444));
         Check(reader.ReadInteger(states, signed: false) == 0);
         Check(reader.ReadInteger(states, signed: false) == 0);
         Check(!reader.ReadBit(ref states[0]));
@@ -116,7 +116,7 @@ internal static class Ffv1PacketTestReader
         states.Fill(Ffv1RangeStates.Initial);
         var area = format.Width * format.Height;
         ReadPlane(ref reader, states, samples[..area], format.Width, slice);
-        if (format.PixelFormat == Ffv1PixelFormat.YCbCr444)
+        if (format.PixelFormat == Ffv1PixelFormat.LumaChroma444)
         {
             states.Fill(Ffv1RangeStates.Initial);
             ReadPlane(ref reader, states, samples.Slice(area, area), format.Width, slice);

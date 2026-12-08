@@ -36,10 +36,16 @@ internal static class HalftoneRegions
     /// <param name="mode">The permitted recovery for an invalid pattern index.</param>
     /// <param name="token">Cancels decoding and composition.</param>
     /// <returns>The decoded region and its rental.</returns>
+    /// <exception cref="InvalidDataException">The region or grid header is invalid, or the grid is far larger than the region.</exception>
     internal static RegionBitmap Decode(ReadOnlySpan<byte> payload, PageInformation page, in PatternDictionary dictionary, Jbig2PdfReadMode mode, CancellationToken token)
     {
         var region = GenericRegions.ReadHeader(payload, streamingLength: false, page, replaceRequired: false);
         var grid = ReadGrid(payload[SegmentPayloads.GenericHeaderLength..], region.Flags);
+        if ((long)grid.Size.Width * grid.Size.Height > (long)region.Size.Width * region.Size.Height * Jbig2Limits.GridCellsPerPixel)
+        {
+            throw new InvalidDataException("The JBIG2 halftone grid is far larger than its region.");
+        }
+
         var result = RegionBitmap.Rent(region);
         try
         {
@@ -65,7 +71,7 @@ internal static class HalftoneRegions
             throw new InvalidDataException("The JBIG2 halftone grid header is truncated.");
         }
 
-        if (GetOperator(flags) > GenericRegions.Replace || (IsMmr(flags) && (GetTemplate(flags) != 0 || (flags & EnableSkip) != 0)))
+        if (GetOperator(flags) > GenericRegions.Replace || (IsModifiedModifiedRead(flags) && (GetTemplate(flags) != 0 || (flags & EnableSkip) != 0)))
         {
             throw new InvalidDataException("The JBIG2 halftone region has invalid coding flags.");
         }
@@ -141,9 +147,9 @@ internal static class HalftoneRegions
         scoped PlaneWorkspace work,
         CancellationToken token)
     {
-        if (IsMmr(region.Flags))
+        if (IsModifiedModifiedRead(region.Flags))
         {
-            HalftonePlanes.DecodeMmr(data, grid.Size, work.Planes, work.PlaneLength, token);
+            HalftonePlanes.DecodeModifiedModifiedRead(data, grid.Size, work.Planes, work.PlaneLength, token);
             return;
         }
 
@@ -160,10 +166,10 @@ internal static class HalftoneRegions
         HalftonePlanes.DecodeArithmetic(data, grid.Size, GetTemplate(region.Flags), work.Skip, work.Planes, work.PlaneLength, token);
     }
 
-    /// <summary>Tests whether the gray-scale values use MMR.</summary>
+    /// <summary>Tests whether the gray-scale values use doubly modified read.</summary>
     /// <param name="flags">The halftone coding flags.</param>
-    /// <returns>Whether the MMR bit is set.</returns>
-    private static bool IsMmr(byte flags) => (flags & SegmentPayloads.MmrFlag) != 0;
+    /// <returns>Whether the doubly modified read bit is set.</returns>
+    private static bool IsModifiedModifiedRead(byte flags) => (flags & SegmentPayloads.ModifiedModifiedReadFlag) != 0;
 
     /// <summary>Selects the arithmetic template from the halftone flags.</summary>
     /// <param name="flags">The halftone coding flags.</param>

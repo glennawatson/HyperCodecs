@@ -2,8 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Buffers.Binary;
-
 namespace HyperCodecs.Images.Webp;
 
 /// <summary>Reads animation frame rectangles and places the first displayed image on its canvas.</summary>
@@ -42,7 +40,7 @@ internal static class WebpAnimation
     /// <exception cref="InvalidDataException">The animation has no valid header or frames.</exception>
     internal static WebpFrameLayout Read(ReadOnlySpan<byte> data, int position, ImageSize canvas, CancellationToken cancellationToken)
     {
-        var animation = ReadInfo(data, position, canvas, cancellationToken);
+        var animation = ReadInformation(data, position, canvas, cancellationToken);
         position = animation.Start;
         var first = default(WebpFrameLayout);
         while (TryRead(data, ref position, canvas, cancellationToken, out var frame))
@@ -63,7 +61,7 @@ internal static class WebpAnimation
     /// <param name="token">Cancels scanning.</param>
     /// <returns>The controls and the offset of the remaining chunks.</returns>
     /// <exception cref="InvalidDataException">The required animation header is missing or truncated.</exception>
-    internal static WebpAnimationInfo ReadInfo(ReadOnlySpan<byte> data, int position, ImageSize canvas, CancellationToken token)
+    internal static WebpAnimationInformation ReadInformation(ReadOnlySpan<byte> data, int position, ImageSize canvas, CancellationToken token)
     {
         while (position < data.Length)
         {
@@ -85,7 +83,7 @@ internal static class WebpAnimation
             }
 
             var payload = chunk.Payload(data);
-            return new(canvas, position, BackgroundRgba(payload));
+            return new(canvas, position, BackgroundRedGreenBlueAlpha(payload));
         }
 
         throw new InvalidDataException("WebP animation controls must precede the frames.");
@@ -216,14 +214,17 @@ internal static class WebpAnimation
     }
 
     /// <summary>Reads the ANIM colour in native RGBA byte order for filling the canvas.</summary>
-    /// <param name="bgra">The first four bytes of ANIM.</param>
+    /// <param name="blueGreenRedAlpha">The first four bytes of ANIM.</param>
     /// <returns>The RGBA word.</returns>
-    private static uint BackgroundRgba(ReadOnlySpan<byte> bgra)
+    private static uint BackgroundRedGreenBlueAlpha(ReadOnlySpan<byte> blueGreenRedAlpha)
     {
         const int GreenShift = 8;
         const int BlueShift = 16;
         const int AlphaShift = 24;
-        var rgba = bgra[sizeof(ushort)] | ((uint)bgra[1] << GreenShift) | ((uint)bgra[0] << BlueShift) | ((uint)bgra[AlphaOffset] << AlphaShift);
-        return BitConverter.IsLittleEndian ? rgba : BinaryPrimitives.ReverseEndianness(rgba);
+        var redGreenBlueAlpha = blueGreenRedAlpha[sizeof(ushort)]
+            | ((uint)blueGreenRedAlpha[1] << GreenShift)
+            | ((uint)blueGreenRedAlpha[0] << BlueShift)
+            | ((uint)blueGreenRedAlpha[AlphaOffset] << AlphaShift);
+        return NativeWords.Reorder(redGreenBlueAlpha);
     }
 }

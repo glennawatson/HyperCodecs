@@ -32,7 +32,7 @@ internal static class H263ReferenceWarpHeader
     /// <param name="reader">The reader at the first warping displacement accuracy bit.</param>
     /// <returns>The resampling parameters for the current picture.</returns>
     /// <exception cref="InvalidDataException">The accuracy, displacement or fill fields are invalid.</exception>
-    internal static H263ReferenceWarp Read(scoped ref MsbBitReader reader)
+    internal static H263ReferenceWarp Read(scoped ref MostSignificantBitReader reader)
     {
         var precision = reader.Read(FieldBits) switch
         {
@@ -65,7 +65,7 @@ internal static class H263ReferenceWarpHeader
     /// <summary>Writes a validated explicit warp before PQUANT.</summary>
     /// <param name="writer">The output at RPRP.</param>
     /// <param name="warp">The chosen resampling parameters.</param>
-    internal static void Write(scoped ref MsbBitWriter writer, in H263ReferenceWarp warp)
+    internal static void Write(scoped ref MostSignificantBitWriter writer, in H263ReferenceWarp warp)
     {
         writer.Write(warp.Precision == H263WarpPrecision.HalfPixel ? HalfPixelCode : SixteenthPixelCode, FieldBits);
         WriteOffset(ref writer, warp.Translation);
@@ -96,7 +96,7 @@ internal static class H263ReferenceWarpHeader
     /// <param name="reader">The reader before the pair.</param>
     /// <returns>The offset terms.</returns>
     /// <exception cref="InvalidDataException">A term is too large.</exception>
-    private static H263WarpOffset ReadOffset(scoped ref MsbBitReader reader)
+    private static H263WarpOffset ReadOffset(scoped ref MostSignificantBitReader reader)
     {
         var vector = H263ExtendedMotionCodes.Read(ref reader, default);
         var offset = new H263WarpOffset(vector.X, vector.Y);
@@ -107,14 +107,14 @@ internal static class H263ReferenceWarpHeader
     /// <param name="writer">The output before the pair.</param>
     /// <param name="offset">The offset terms.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void WriteOffset(scoped ref MsbBitWriter writer, H263WarpOffset offset) =>
+    private static void WriteOffset(scoped ref MostSignificantBitWriter writer, H263WarpOffset offset) =>
         H263ExtendedMotionCodes.Write(ref writer, new(offset.Horizontal, offset.Vertical), default);
 
     /// <summary>Reads the fill samples and validates both marker bits.</summary>
     /// <param name="reader">The reader at the luma fill sample.</param>
     /// <returns>The three fill samples.</returns>
     /// <exception cref="InvalidDataException">The required emulation prevention bits are absent.</exception>
-    private static H263WarpColor ReadColor(scoped ref MsbBitReader reader)
+    private static H263WarpColor ReadColor(scoped ref MostSignificantBitReader reader)
     {
         var luma = (byte)reader.Read(ColorBits);
         var blueMarker = reader.ReadBit();

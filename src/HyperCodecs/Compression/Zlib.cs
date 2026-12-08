@@ -24,7 +24,7 @@ internal static class Zlib
     {
         token.ThrowIfCancellationRequested();
         var window = ReadWindow(source);
-        var reader = new LsbBitReader(source[HeaderBytes..]);
+        var reader = new LeastSignificantBitReader(source[HeaderBytes..]);
         DeflateBlocks.Decode(ref reader, destination, window, token);
         var expected = BinaryPrimitives.ReadUInt32BigEndian(reader.ReadAligned(sizeof(uint)));
         if (expected != Adler32.Compute(destination, token))
@@ -42,7 +42,7 @@ internal static class Zlib
         const int DeflateMethod = 8;
         const int MethodBits = 4;
         const int MethodMask = (1 << MethodBits) - 1;
-        const int MaxWindowCode = 7;
+        const int MaximumWindowCode = 7;
         const int SmallestWindowBits = 8;
         const int HeaderDivisor = 31;
         const int DictionaryMask = 0x20;
@@ -53,7 +53,7 @@ internal static class Zlib
 
         var method = source[0];
         var window = method >> MethodBits;
-        if ((method & MethodMask) != DeflateMethod || window > MaxWindowCode || (source[1] & DictionaryMask) != 0
+        if ((method & MethodMask) != DeflateMethod || window > MaximumWindowCode || (source[1] & DictionaryMask) != 0
             || BinaryPrimitives.ReadUInt16BigEndian(source) % HeaderDivisor != 0)
         {
             throw new InvalidDataException("Invalid zlib header or unsupported preset dictionary.");

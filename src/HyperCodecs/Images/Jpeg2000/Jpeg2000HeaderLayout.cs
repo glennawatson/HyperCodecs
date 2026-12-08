@@ -11,6 +11,12 @@ namespace HyperCodecs.Images.Jpeg2000;
 /// <param name="IsFullPrecision">Whether every component uses unsigned, full-resolution, 8-bit samples.</param>
 internal readonly record struct Jpeg2000HeaderLayout(Jpeg2000TileGrid Grid, int Position, int Components, bool IsFullPrecision)
 {
+    /// <summary>Gets whether SIZ advertises an Annex K point transform.</summary>
+    internal bool HasNonlinearity { get; init; }
+
+    /// <summary>Gets whether SIZ advertises an Annex J multiple component transform.</summary>
+    internal bool HasDecorrelation { get; init; }
+
     /// <summary>Gets the image dimensions after removing the reference-grid offset.</summary>
     internal ImageSize Size => Grid.Image.Size;
 }

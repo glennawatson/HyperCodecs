@@ -11,7 +11,7 @@ namespace HyperCodecs.Images.WindowsIcons;
 internal static class WindowsIconChannels
 {
     /// <summary>Gets the layout of uncompressed 16-bit images without explicit masks.</summary>
-    internal static WindowsIconChannelsMasks Rgb555 => new(0x7C00, 0x03E0, 0x001F, 0);
+    internal static WindowsIconChannelsMasks RedGreenBlue555 => new(0x7C00, 0x03E0, 0x001F, 0);
 
     /// <summary>Reads and validates RGB masks and an optional alpha mask.</summary>
     /// <param name="source">The validated mask bytes.</param>

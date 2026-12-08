@@ -109,7 +109,7 @@ public class H263ReferenceResamplingBenchmarks
     public void EncodeAlternatingSizes()
     {
         _encoded.ResetWrittenCount();
-        _encoder!.EncodeResampled(_largeInput, _encoded, CancellationToken.None);
+        Required.Value(_encoder).EncodeResampled(_largeInput, _encoded, CancellationToken.None);
         _encoded.ResetWrittenCount();
         _encoder.EncodeResampled(_smallInput, _encoded, CancellationToken.None);
     }
@@ -178,7 +178,7 @@ public class H263ReferenceResamplingBenchmarks
     /// <param name="packet">The coded picture.</param>
     private void DecodeAndRecycle(MediaPacket packet)
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(packet, _decoded);
         decoder.Recycle(_decoded[0]);
         _decoded.Clear();

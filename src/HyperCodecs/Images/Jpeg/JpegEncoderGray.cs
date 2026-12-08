@@ -21,16 +21,16 @@ internal static class JpegEncoderGray
     internal static void ReadBlock(JpegEncoderRaster raster, int left, int top, Span<float> samples)
     {
         left = Math.Min(left, raster.Size.Width - 1);
-        var width = Math.Min(raster.Size.Width - left, JpegDctOrder.Side);
-        var vector = width == JpegDctOrder.Side && Vector128.IsHardwareAccelerated;
+        var width = Math.Min(raster.Size.Width - left, JpegDiscreteCosineTransformOrder.Side);
+        var vector = width == JpegDiscreteCosineTransformOrder.Side && Vector128.IsHardwareAccelerated;
         var firstRow = Math.Min(top, raster.Size.Height - 1);
-        var rows = Math.Min(raster.Size.Height - firstRow, JpegDctOrder.Side);
+        var rows = Math.Min(raster.Size.Height - firstRow, JpegDiscreteCosineTransformOrder.Side);
         var offset = (firstRow * raster.Stride) + left;
         for (var y = 0; y < rows; y++)
         {
             var source = raster.Pixels.Slice(offset, width);
             offset += raster.Stride;
-            var target = samples.Slice(y * JpegDctOrder.Side, JpegDctOrder.Side);
+            var target = samples.Slice(y * JpegDiscreteCosineTransformOrder.Side, JpegDiscreteCosineTransformOrder.Side);
             if (vector)
             {
                 ReadVector(source, target);
@@ -41,7 +41,7 @@ internal static class JpegEncoderGray
             }
         }
 
-        if (rows < JpegDctOrder.Side)
+        if (rows < JpegDiscreteCosineTransformOrder.Side)
         {
             JpegEncoderEdges.RepeatLastRow(samples, rows);
         }

@@ -67,7 +67,7 @@ public sealed class QoiEncoderTests
         const int Width = 3;
         const int Height = 43;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var alpha = ImageSize.PixelBytes - 1; alpha < pixels.Length; alpha += ImageSize.PixelBytes)
         {
             pixels[alpha] = byte.MaxValue;
@@ -116,9 +116,9 @@ public sealed class QoiEncoderTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public Task Encode_GeneratedRgbaImages_RoundTripsEveryByte(bool withRuns, CancellationToken cancellationToken) =>
+    public Task Encode_GeneratedRedGreenBlueAlphaImages_RoundTripsEveryByte(bool withRuns, CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumEdge], Gen.Int[1, MaximumEdge], static (width, height) => new ImageSize(width, height))
-            .SelectMany(size => Gen.Select(Gen.Byte.Array[size.RgbaByteCount], Gen.Int[1, MaximumRepeat], (pixels, repeat) => new Sample(size, pixels, repeat)))
+            .SelectMany(size => Gen.Select(Gen.Byte.Array[size.RedGreenBlueAlphaByteCount], Gen.Int[1, MaximumRepeat], (pixels, repeat) => new Sample(size, pixels, repeat)))
             .SampleAsync(sample => AssertRoundTripAsync(sample, withRuns, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);
 
     /// <summary>Checks dimensions and exact RGBA bytes for a generated sample.</summary>

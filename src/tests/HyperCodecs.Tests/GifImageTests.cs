@@ -48,14 +48,14 @@ public sealed class GifImageTests
         var source = await File.ReadAllBytesAsync(path, token);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", token);
         var size = GifImage.GetSize(source, token);
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output.AsSpan().Fill(byte.MaxValue);
 
         var decoded = GifImage.Decode(source, output, token);
 
         await Assert.That(size).IsEqualTo(new(width, height));
         await Assert.That(decoded).IsEqualTo(size);
-        await Assert.That(Convert.ToHexString(SHA256.HashData(output.AsSpan(0, size.RgbaByteCount)))).IsEqualTo(expected.Trim());
+        await Assert.That(Convert.ToHexString(SHA256.HashData(output.AsSpan(0, size.RedGreenBlueAlphaByteCount)))).IsEqualTo(expected.Trim());
         await Assert.That(output[^1]).IsEqualTo(byte.MaxValue);
     }
 
@@ -66,7 +66,7 @@ public sealed class GifImageTests
     {
         var token = CancellationToken.None;
         var source = await File.ReadAllBytesAsync(Fixture(InterlacedFile), token);
-        var output = new byte[GifImage.GetSize(source, token).RgbaByteCount];
+        var output = new byte[GifImage.GetSize(source, token).RedGreenBlueAlphaByteCount];
         for (var length = 0; length < source.Length; length++)
         {
             var prefix = source.AsMemory(0, length);
@@ -83,7 +83,7 @@ public sealed class GifImageTests
         var source = await File.ReadAllBytesAsync(Fixture(InterlacedFile), token);
         var size = GifImage.GetSize(source, token);
         var mutated = new byte[source.Length];
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = byte.MaxValue;
         var random = new SeededRandom(MutationSeed);
         var accepted = 0;
@@ -157,7 +157,7 @@ public sealed class GifImageTests
             0x02, 1, 0x8C, 1, 0x0B, 0, 0x3B,
         ];
         var token = CancellationToken.None;
-        var output = new byte[GifImage.GetSize(source, token).RgbaByteCount];
+        var output = new byte[GifImage.GetSize(source, token).RedGreenBlueAlphaByteCount];
 
         _ = GifImage.Decode(source, output, token);
 

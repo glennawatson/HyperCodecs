@@ -70,7 +70,7 @@ internal static class DdsBlockColor
         else
         {
             palette[FirstInterpolated] = Opaque | BlendEqual(color0, color1);
-            palette[LastColor] = format == DdsBlockFormat.Bc1Rgb ? Opaque : 0;
+            palette[LastColor] = format == DdsBlockFormat.Bc1RedGreenBlue ? Opaque : 0;
         }
     }
 

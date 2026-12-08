@@ -67,7 +67,7 @@ public sealed class ExifMetadataFuzzTests
             const ushort ExposureTime = 0x829A;
             _ = metadata.TryGetTag(ExifDirectory.Primary, CameraMake, cancellationToken, out _);
             _ = metadata.TryGetTag(ExifDirectory.Exif, ExposureTime, cancellationToken, out _);
-            _ = metadata.TryGetTag(ExifDirectory.Gps, 1, cancellationToken, out _);
+            _ = metadata.TryGetTag(ExifDirectory.GlobalPositioningSystem, 1, cancellationToken, out _);
             _ = metadata.TryGetTag(ExifDirectory.Interoperability, 1, cancellationToken, out _);
             for (var index = 0; index < metadata.ThumbnailStripCount; index++)
             {

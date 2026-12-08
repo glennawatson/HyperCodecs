@@ -73,7 +73,7 @@ internal static class WebpContainer
     /// <param name="token">Cancels scanning.</param>
     /// <param name="animation">The animation controls when present.</param>
     /// <returns>Whether the file declares animation.</returns>
-    internal static bool TryOpenAnimation(ReadOnlySpan<byte> data, CancellationToken token, out WebpAnimationInfo animation)
+    internal static bool TryOpenAnimation(ReadOnlySpan<byte> data, CancellationToken token, out WebpAnimationInformation animation)
     {
         animation = default;
         var position = FormBytes;
@@ -90,7 +90,7 @@ internal static class WebpContainer
                     return false;
                 }
 
-                animation = WebpAnimation.ReadInfo(data, position, canvas, token);
+                animation = WebpAnimation.ReadInformation(data, position, canvas, token);
                 return true;
             }
 
@@ -215,8 +215,8 @@ internal static class WebpContainer
         return new(width, height);
     }
 
-    /// <summary>Determines whether a FourCC is a compressed image.</summary>
-    /// <param name="type">The FourCC.</param>
+    /// <summary>Determines whether a four-character code is a compressed image.</summary>
+    /// <param name="type">The four-character code.</param>
     /// <returns>Whether the chunk carries VP8 or VP8L data.</returns>
     private static bool IsImage(uint type) => type is WebpChunk.Lossless or WebpChunk.Lossy;
 

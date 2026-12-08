@@ -31,7 +31,7 @@ internal static class MatroskaBlocks
     private const int XiphContinues = 255;
 
     /// <summary>The most frames a laced block holds: the frame count is one byte, less one.</summary>
-    private const int MaxLacedFrames = 256;
+    private const int MaximumLacedFrames = 256;
 
     /// <summary>The bits of each byte of a variable length number that carry its value.</summary>
     private const int LengthValueBits = 7;
@@ -109,7 +109,7 @@ internal static class MatroskaBlocks
         }
 
         var count = data[0] + 1;
-        Span<int> sizes = stackalloc int[MaxLacedFrames];
+        Span<int> sizes = stackalloc int[MaximumLacedFrames];
         sizes = sizes[..count];
         var used = ReadSizes(data, lacing, length, sizes);
         if (used < 0)
@@ -142,8 +142,7 @@ internal static class MatroskaBlocks
         {
             XiphLacing => ReadXiph(data, ref position, sizes[..(count - 1)]),
             EbmlLacing => ReadEbml(data, ref position, sizes[..(count - 1)]),
-            FixedLacing => true,
-            _ => false,
+            _ => true,
         };
         if (!ok)
         {

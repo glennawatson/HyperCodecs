@@ -67,16 +67,16 @@ public class HyperCodecsPlatformVideoDecodeBenchmarks
     [Benchmark]
     public int DecodeAll()
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Reset();
         var count = 0;
-        foreach (var packet in _packets!)
+        foreach (var packet in Required.Value(_packets))
         {
-            decoder.Decode(packet, _frames!);
+            decoder.Decode(packet, Required.Value(_frames));
             count += Recycle(decoder);
         }
 
-        decoder.Flush(_frames!);
+        decoder.Flush(Required.Value(_frames));
         return count + Recycle(decoder);
     }
 
@@ -90,7 +90,7 @@ public class HyperCodecsPlatformVideoDecodeBenchmarks
     /// <returns>The number of pictures.</returns>
     private int Recycle(VideoDecoder decoder)
     {
-        var count = _frames!.Count;
+        var count = Required.Value(_frames).Count;
         foreach (var frame in _frames)
         {
             decoder.Recycle(frame);

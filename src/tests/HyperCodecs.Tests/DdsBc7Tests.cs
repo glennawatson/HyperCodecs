@@ -60,7 +60,7 @@ public sealed class DdsBc7Tests
         const uint Bc7Srgb = 99;
         ImageSize size = new(0x3, 0x2);
         var writer = new ArrayBufferWriter<byte>();
-        var source = new byte[size.RgbaByteCount];
+        var source = new byte[size.RedGreenBlueAlphaByteCount];
         source.AsSpan().Fill(byte.MaxValue);
         DdsImages.Encode(source, size, DdsEncoding.Bc7, writer, token);
         var encoded = writer.WrittenSpan.ToArray();
@@ -79,8 +79,8 @@ public sealed class DdsBc7Tests
     public void Encode_Mode6PreservesFlatColors(CancellationToken token)
     {
         const int Cases = 160;
-        const int MaxSize = 11;
-        var samples = Gen.Select(Gen.Int[1, MaxSize], Gen.Int[1, MaxSize], Gen.UInt, static (width, height, color) => new FlatSample(new(width, height), color));
+        const int MaximumSize = 11;
+        var samples = Gen.Select(Gen.Int[1, MaximumSize], Gen.Int[1, MaximumSize], Gen.UInt, static (width, height, color) => new FlatSample(new(width, height), color));
         samples.Sample(sample => RoundTripsFlatColor(sample, token), iter: Cases, threads: 1);
     }
 
@@ -122,10 +122,10 @@ public sealed class DdsBc7Tests
         const int RotationAndSelection = 0b111;
         const int RotationOnly = 0b11;
         var random = (uint)((Variants * mode) + variant);
-        for (var i = 0; i < block.Length; i++)
+        for (var index = 0; index < block.Length; index++)
         {
             random = unchecked((random * Multiplier) + Increment);
-            block[i] = (byte)(random >> Shift);
+            block[index] = (byte)(random >> Shift);
         }
 
         var mask = mode switch
@@ -150,7 +150,7 @@ public sealed class DdsBc7Tests
     /// <returns>Whether each reconstructed channel lies within one byte value of the original.</returns>
     private static bool RoundTripsFlatColor(FlatSample sample, CancellationToken token)
     {
-        var pixels = new byte[sample.Size.RgbaByteCount];
+        var pixels = new byte[sample.Size.RedGreenBlueAlphaByteCount];
         for (var offset = 0; offset < pixels.Length; offset += sizeof(uint))
         {
             BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(offset), sample.Color);
@@ -168,9 +168,9 @@ public sealed class DdsBc7Tests
     /// <returns>Whether every channel passes.</returns>
     private static bool BuffersWithinOne(ReadOnlySpan<byte> source, ReadOnlySpan<byte> decoded)
     {
-        for (var i = 0; i < source.Length; i++)
+        for (var index = 0; index < source.Length; index++)
         {
-            if (Math.Abs(source[i] - decoded[i]) > 1)
+            if (Math.Abs(source[index] - decoded[index]) > 1)
             {
                 return false;
             }

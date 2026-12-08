@@ -45,13 +45,13 @@ public sealed class PsdFuzzTests
         byte[][] data = [GrayscaleRow, packBits, validZip, validZip];
         var layout = new PsdFixtureLayout(PsbVersion, RasterWidth, 1, 1, SampleDepth, PsdColor.Gray);
         var size = new ImageSize(RasterWidth, 1);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(Seed);
         var checkedFiles = 0;
         for (var mode = 0; mode < CompressionCount; mode++)
         {
             var template = PsdFixtureBytes.Make(layout, (PsdCompression)mode, data[mode], cancellationToken);
-            for (var i = 0; i < Mutations; i++)
+            for (var index = 0; index < Mutations; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var candidate = Mutate(template, random);

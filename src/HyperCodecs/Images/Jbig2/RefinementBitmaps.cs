@@ -26,7 +26,7 @@ internal static class RefinementBitmaps
     private const int OutputCoordinates = OutputContextPixels * CoordinateSize;
 
     /// <summary>The number of template coordinate bytes in the largest neighbourhood.</summary>
-    private const int MaxCoordinates = 26;
+    private const int MaximumCoordinates = 26;
 
     /// <summary>The typical context for the compact template in reading order.</summary>
     private const int CompactTypical = 0x008;
@@ -90,7 +90,7 @@ internal static class RefinementBitmaps
         CancellationToken cancellationToken)
     {
         bitmap.Clear();
-        Span<sbyte> coordinates = stackalloc sbyte[MaxCoordinates];
+        Span<sbyte> coordinates = stackalloc sbyte[MaximumCoordinates];
         var templateLength = PrepareTemplate(settings, coordinates);
         var template = coordinates[..templateLength];
         var planes = new RefinementPlanes(geometry, bitmap, reference);

@@ -24,7 +24,7 @@ public sealed class KtxEncoderTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>The assertion task.</returns>
     [Test]
-    public async Task EncodeVersion1_WritesExactRgbaTexture(CancellationToken cancellationToken)
+    public async Task EncodeVersion1_WritesExactRedGreenBlueAlphaTexture(CancellationToken cancellationToken)
     {
         var writer = new ArrayBufferWriter<byte>();
         writer.Write("outer"u8);
@@ -42,7 +42,7 @@ public sealed class KtxEncoderTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>The assertion task.</returns>
     [Test]
-    public async Task EncodeVersion2_WritesExactRgbaTexture(CancellationToken cancellationToken)
+    public async Task EncodeVersion2_WritesExactRedGreenBlueAlphaTexture(CancellationToken cancellationToken)
     {
         var writer = new ArrayBufferWriter<byte>();
         KtxImages.EncodeVersion2([0x12, 0x23, 0x34, 0x45], new(1, 1), writer, cancellationToken);
@@ -65,14 +65,14 @@ public sealed class KtxEncoderTests
     /// <param name="cancellationToken">Cancels writing or reading.</param>
     /// <returns>The file length and reconstructed sample assertions.</returns>
     [Test]
-    [Arguments(KtxTextureEncoding.Rgba8)]
+    [Arguments(KtxTextureEncoding.RedGreenBlueAlpha8)]
     [Arguments(KtxTextureEncoding.Bc7)]
     public async Task EncodeVersion2Zstandard_OddTexture_PreservesTexels(KtxTextureEncoding encoding, CancellationToken cancellationToken)
     {
         const int Width = 65;
         const int Height = 17;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var pattern = "\x25\x39\x43\x7F"u8;
         for (var offset = 0; offset < pixels.Length; offset += pattern.Length)
         {
@@ -115,7 +115,7 @@ public sealed class KtxEncoderTests
     [Arguments(true)]
     public Task Encode_GeneratedRastersRoundTrip(bool version2, CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumEdge], Gen.Int[1, MaximumEdge], static (width, height) => new ImageSize(width, height))
-            .SelectMany(size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Sample(size, pixels)))
+            .SelectMany(size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Sample(size, pixels)))
             .SampleAsync(sample => AssertRoundTripAsync(sample, version2, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);
 
     /// <summary>Checks that arbitrary truncation cannot yield an out-of-bounds read.</summary>
@@ -130,7 +130,7 @@ public sealed class KtxEncoderTests
         const int Edge = 9;
         var size = new ImageSize(Edge, Edge);
         var writer = new ArrayBufferWriter<byte>();
-        Write(new byte[size.RgbaByteCount], size, writer, version2, cancellationToken);
+        Write(new byte[size.RedGreenBlueAlphaByteCount], size, writer, version2, cancellationToken);
         var file = writer.WrittenMemory;
         return Gen.Int[0, file.Length - 1].SampleAsync(
             length => AssertTruncatedAsync(file[..length], cancellationToken),

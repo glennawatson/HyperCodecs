@@ -63,14 +63,14 @@ public sealed class Jpeg2000WaveletRowsTests
     /// <returns>The generated coefficient geometries.</returns>
     private static Gen<Shape> Shapes()
     {
-        const uint MaxOrigin = 31;
-        const uint MaxSide = 93;
+        const uint MaximumOrigin = 31;
+        const uint MaximumSide = 93;
         return Gen.Select(
-            Gen.UInt[0, MaxOrigin],
-            Gen.UInt[0, MaxOrigin],
-            Gen.UInt[1, MaxSide],
-            Gen.UInt[1, MaxSide],
-            Gen.Int[0, Jpeg2000Header.MaxLevels],
+            Gen.UInt[0, MaximumOrigin],
+            Gen.UInt[0, MaximumOrigin],
+            Gen.UInt[1, MaximumSide],
+            Gen.UInt[1, MaximumSide],
+            Gen.Int[0, Jpeg2000Header.MaximumLevels],
             static (left, top, width, height, levels) => new Shape(new(left, top, left + width, top + height), levels));
     }
 

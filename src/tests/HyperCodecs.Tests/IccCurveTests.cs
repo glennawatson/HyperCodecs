@@ -87,9 +87,9 @@ public class IccCurveTests
         var data = new byte[CoefficientsOffset + (coefficients.Length * sizeof(int))];
         "para"u8.CopyTo(data);
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(FunctionOffset), function);
-        for (var i = 0; i < coefficients.Length; i++)
+        for (var index = 0; index < coefficients.Length; index++)
         {
-            BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(CoefficientsOffset + (i * sizeof(int))), (int)(coefficients[i] * FixedPoint));
+            BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(CoefficientsOffset + (index * sizeof(int))), (int)(coefficients[index] * FixedPoint));
         }
 
         return data;

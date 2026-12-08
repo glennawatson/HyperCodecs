@@ -261,14 +261,14 @@ public sealed class SvgStylesheetTests
     private static async Task CheckCascadeAsync(byte[] flags, CancellationToken cancellationToken)
     {
         const int FirstClass = 2;
-        const int Id = 3;
+        const int Identifier = 3;
         var winner = 0;
         var xml = new StringBuilder("<svg xmlns='http://www.w3.org/2000/svg'><style>");
         Candidate[] candidates =
         [
             new("rect", "red", Red, 1),
             new(".target", "lime", Lime, FirstClass),
-            new("#element", "blue", Blue, Id),
+            new("#element", "blue", Blue, Identifier),
             new(".target", "yellow", Yellow, FirstClass),
         ];
         var expected = Black;
@@ -330,7 +330,7 @@ public sealed class SvgStylesheetTests
     /// <returns>The interpreted little-endian pixel words.</returns>
     private static uint[] Render(ReadOnlyMemory<byte> source, CancellationToken cancellationToken)
     {
-        var pixels = new byte[Size.RgbaByteCount];
+        var pixels = new byte[Size.RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(source, Size, pixels, cancellationToken);
         var words = new uint[Size.Width];
         for (var index = 0; index < words.Length; index++)

@@ -43,7 +43,7 @@ internal sealed class FlacContainer : MediaContainer
     private const int Id3HeaderLength = 10;
 
     /// <summary>The metadata block type of the stream information.</summary>
-    private const int StreamInfoType = 0;
+    private const int StreamInformationType = 0;
 
     /// <summary>The metadata block type of the seek table.</summary>
     private const int SeekTableType = 3;
@@ -70,7 +70,7 @@ internal sealed class FlacContainer : MediaContainer
     private const int SynchsafeBits = 7;
 
     /// <summary>The first sync byte of a frame.</summary>
-    private const byte SyncFirst = 0xFF;
+    private const byte SynchronisationFirst = 0xFF;
 
     /// <summary>The frame size above which a header found is taken to be a false one, when the stream does not say its largest frame.</summary>
     private const int LargestFrame = 1 << 24;
@@ -79,7 +79,7 @@ internal sealed class FlacContainer : MediaContainer
     private readonly Stream _stream;
 
     /// <summary>The stream information.</summary>
-    private readonly FlacStreamInfo _info;
+    private readonly FlacStreamInformation _information;
 
     /// <summary>The seek points, in order of their samples.</summary>
     private readonly List<SeekPoint> _seekPoints;
@@ -104,19 +104,19 @@ internal sealed class FlacContainer : MediaContainer
 
     /// <summary>Initializes a new instance of the <see cref="FlacContainer"/> class.</summary>
     /// <param name="stream">The file, which the container owns.</param>
-    /// <param name="info">The stream information.</param>
+    /// <param name="information">The stream information.</param>
     /// <param name="configuration">The bytes of the stream information block.</param>
     /// <param name="seekPoints">The seek points.</param>
     /// <param name="audioStart">Where the first frame starts.</param>
-    private FlacContainer(Stream stream, FlacStreamInfo info, byte[] configuration, List<SeekPoint> seekPoints, long audioStart)
+    private FlacContainer(Stream stream, FlacStreamInformation information, byte[] configuration, List<SeekPoint> seekPoints, long audioStart)
     {
         _stream = stream;
-        _info = info;
+        _information = information;
         _seekPoints = seekPoints;
         _audioStart = audioStart;
         _position = audioStart;
-        Tracks = [new(0, MediaTrackKind.Audio, MediaCodec.Flac, info.SampleRate, info.Channels, info.BitsPerSample, 0, 0, configuration)];
-        Duration = info.TotalSamples > 0 ? TimeSpan.FromSeconds((double)info.TotalSamples / info.SampleRate) : TimeSpan.Zero;
+        Tracks = [new(0, MediaTrackKind.Audio, MediaCodec.Flac, information.SampleRate, information.Channels, information.BitsPerSample, 0, 0, configuration)];
+        Duration = information.TotalSamples > 0 ? TimeSpan.FromSeconds((double)information.TotalSamples / information.SampleRate) : TimeSpan.Zero;
     }
 
     /// <inheritdoc/>
@@ -140,7 +140,7 @@ internal sealed class FlacContainer : MediaContainer
             if (length == 0)
             {
                 // What is here is not a frame; carry on from the next possible start.
-                _position = NextSync(_position + 1);
+                _position = NextSynchronisation(_position + 1);
                 if (_position < 0)
                 {
                     return false;
@@ -149,9 +149,9 @@ internal sealed class FlacContainer : MediaContainer
                 continue;
             }
 
-            var seconds = (double)header.FirstSample(_info.MinBlockSize) / _info.SampleRate;
+            var seconds = (double)header.FirstSample(_information.MinimumBlockSize) / _information.SampleRate;
             var window = Window(_position);
-            window[..length].CopyTo(packet.Begin(0, length, seconds, (double)header.BlockSize / _info.SampleRate, true));
+            window[..length].CopyTo(packet.Begin(0, length, seconds, (double)header.BlockSize / _information.SampleRate, true));
             _position += length;
             return true;
         }
@@ -160,7 +160,7 @@ internal sealed class FlacContainer : MediaContainer
     /// <inheritdoc/>
     public override bool Seek(TimeSpan position)
     {
-        var target = (long)(position.TotalSeconds * _info.SampleRate);
+        var target = (long)(position.TotalSeconds * _information.SampleRate);
         var found = _seekPoints.Count > 0 ? FromSeekTable(target) : Bisect(target);
         _position = found;
         return true;
@@ -184,11 +184,6 @@ internal sealed class FlacContainer : MediaContainer
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (!disposing)
-        {
-            return;
-        }
-
         ArrayPool<byte>.Shared.Return(_buffer);
         _buffer = [];
         _bufferLength = 0;
@@ -207,7 +202,7 @@ internal sealed class FlacContainer : MediaContainer
             return null;
         }
 
-        FlacStreamInfo? info = null;
+        FlacStreamInformation? information = null;
         byte[]? configuration = null;
         List<SeekPoint> points = [];
         bool last;
@@ -219,9 +214,9 @@ internal sealed class FlacContainer : MediaContainer
                 return null;
             }
 
-            if (type == StreamInfoType && info is null)
+            if (type == StreamInformationType && information is null)
             {
-                info = FlacStreamInfo.Parse(content);
+                information = FlacStreamInformation.Parse(content);
                 configuration = content;
             }
             else if (type == SeekTableType)
@@ -231,7 +226,7 @@ internal sealed class FlacContainer : MediaContainer
         }
         while (!last);
 
-        return configuration is null || info is null ? null : new(stream, info, configuration, points, stream.Position);
+        return configuration is null || information is null ? null : new(stream, information, configuration, points, stream.Position);
     }
 
     /// <summary>Reads one metadata block.</summary>
@@ -282,12 +277,12 @@ internal sealed class FlacContainer : MediaContainer
     /// <param name="points">Receives the points.</param>
     private static void ReadSeekTable(ReadOnlySpan<byte> content, List<SeekPoint> points)
     {
-        for (var at = 0; at + SeekPointLength <= content.Length; at += SeekPointLength)
+        for (var contentIndex = 0; contentIndex + SeekPointLength <= content.Length; contentIndex += SeekPointLength)
         {
-            var sample = BinaryPrimitives.ReadUInt64BigEndian(content[at..]);
+            var sample = BinaryPrimitives.ReadUInt64BigEndian(content[contentIndex..]);
             if (sample != PlaceholderSample)
             {
-                points.Add(new((long)sample, (long)BinaryPrimitives.ReadUInt64BigEndian(content[(at + SeekPointFields)..])));
+                points.Add(new((long)sample, (long)BinaryPrimitives.ReadUInt64BigEndian(content[(contentIndex + SeekPointFields)..])));
             }
         }
     }
@@ -297,7 +292,7 @@ internal sealed class FlacContainer : MediaContainer
     /// <param name="length">The length of the frame including its check.</param>
     /// <returns>Whether the check matches.</returns>
     private static bool FrameChecks(ReadOnlySpan<byte> window, int length) =>
-        length > FooterLength && Crc16.Compute(window[..(length - FooterLength)]) == BinaryPrimitives.ReadUInt16BigEndian(window[(length - FooterLength)..]);
+        CyclicRedundancyCheck16.Compute(window[..(length - FooterLength)]) == BinaryPrimitives.ReadUInt16BigEndian(window[(length - FooterLength)..]);
 
     /// <summary>Gets the bytes of the buffer from a file offset.</summary>
     /// <param name="offset">The file offset, inside the buffer.</param>
@@ -362,7 +357,7 @@ internal sealed class FlacContainer : MediaContainer
             return -1;
         }
 
-        return FlacFrameHeader.TryParse(start, _info, out header) ? FindEnd(offset, header) : 0;
+        return FlacFrameHeader.TryParse(start, _information, out header) ? FindEnd(offset, header) : 0;
     }
 
     /// <summary>Finds where a frame ends: the next valid frame header whose position makes the frame's own check come out right.</summary>
@@ -372,7 +367,7 @@ internal sealed class FlacContainer : MediaContainer
     private int FindEnd(long offset, in FlacFrameHeader header)
     {
         var from = header.Length + FooterLength;
-        var limit = _info.MaxFrameSize > 0 ? _info.MaxFrameSize : LargestFrame;
+        var limit = _information.MaximumFrameSize > 0 ? _information.MaximumFrameSize : LargestFrame;
         while (true)
         {
             var window = Window(offset);
@@ -413,7 +408,7 @@ internal sealed class FlacContainer : MediaContainer
     {
         while (from < window.Length)
         {
-            var at = window[from..].IndexOf(SyncFirst);
+            var at = window[from..].IndexOf(SynchronisationFirst);
             if (at < 0)
             {
                 return -1;
@@ -426,7 +421,7 @@ internal sealed class FlacContainer : MediaContainer
                 return -1;
             }
 
-            if (FlacFrameHeader.TryParse(window[from..], _info, out _))
+            if (FlacFrameHeader.TryParse(window[from..], _information, out _))
             {
                 return from;
             }
@@ -440,7 +435,7 @@ internal sealed class FlacContainer : MediaContainer
     /// <summary>Finds the offset of the next sync code at or after an offset.</summary>
     /// <param name="offset">The file offset.</param>
     /// <returns>The offset of a valid frame header, or -1 at the end of the file.</returns>
-    private long NextSync(long offset)
+    private long NextSynchronisation(long offset)
     {
         Position(offset);
         while (true)
@@ -493,14 +488,14 @@ internal sealed class FlacContainer : MediaContainer
         while (high - low > ReadSize)
         {
             var middle = low + ((high - low) >> 1);
-            var at = NextSync(middle);
+            var at = NextSynchronisation(middle);
             if (at < 0 || FrameLengthAt(at, out var header) <= 0)
             {
                 high = middle;
                 continue;
             }
 
-            if (header.FirstSample(_info.MinBlockSize) <= target)
+            if (header.FirstSample(_information.MinimumBlockSize) <= target)
             {
                 best = at;
                 low = at;

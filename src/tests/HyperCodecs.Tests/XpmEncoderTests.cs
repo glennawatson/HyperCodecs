@@ -58,7 +58,7 @@ public sealed class XpmEncoderTests
     public async Task Encode_PaletteCrossesRadixBoundary_UsesMinimumSymbolWidth(int colors, int symbolWidth, CancellationToken cancellationToken)
     {
         var size = new ImageSize(colors, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < colors; index++)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(index * ImageSize.PixelBytes), Opaque | (uint)index);
@@ -78,7 +78,7 @@ public sealed class XpmEncoderTests
     public async Task Encode_UniformRowExceedsChunkSize_RoundTripsAllPixels(CancellationToken cancellationToken)
     {
         var size = new ImageSize(XpmEncoderPalette.ChunkPixels + 1, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(byte.MaxValue);
         var writer = new ArrayBufferWriter<byte>();
         XpmEncoder.Encode(pixels, size, writer, cancellationToken);
@@ -122,7 +122,7 @@ public sealed class XpmEncoderTests
     [Test]
     public Task Encode_GeneratedBinaryAlpha_RoundTripsMaskAndOpaqueColors(CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new EncoderSample(size, pixels)))
+            .SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new EncoderSample(size, pixels)))
             .SampleAsync(sample => AssertGeneratedAsync(sample, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);
 
     /// <summary>Restricts generated alpha to two values and checks XPM's treatment of hidden RGB samples.</summary>

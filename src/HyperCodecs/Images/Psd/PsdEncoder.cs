@@ -8,26 +8,26 @@ using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Psd;
 
-/// <summary>Writes Photoshop documents containing a saved RGB composite without individual layers.</summary>
+/// <summary>Writes Photoshop documents containing a saved red-green-blue composite without individual layers.</summary>
 internal static class PsdEncoder
 {
     /// <summary>The PSD dimension limit from Adobe's File Header Section.</summary>
-    private const int MaxPsdDimension = 30_000;
+    private const int MaximumPsdDimension = 30_000;
 
     /// <summary>The PSB dimension limit from Adobe's File Header Section.</summary>
-    private const int MaxPsbDimension = 300_000;
+    private const int MaximumPsbDimension = 300_000;
 
     /// <summary>The PSB version number.</summary>
     private const ushort LargeVersion = 2;
 
-    /// <summary>The number of colour channels in RGB mode.</summary>
-    private const ushort RgbChannels = 3;
+    /// <summary>The number of colour channels in red-green-blue mode.</summary>
+    private const ushort RedGreenBlueChannels = 3;
 
-    /// <summary>The number of channels in a transparent RGB composite.</summary>
-    private const ushort RgbaChannels = 4;
+    /// <summary>The number of channels in a transparent red-green-blue composite.</summary>
+    private const ushort RedGreenBlueAlphaChannels = 4;
 
-    /// <summary>The header's identifier for the RGB colour mode.</summary>
-    private const ushort RgbMode = 3;
+    /// <summary>The header's identifier for the red-green-blue colour mode.</summary>
+    private const ushort RedGreenBlueMode = 3;
 
     /// <summary>Adobe's File Header Section describes a 26-byte header.</summary>
     private const int FileHeaderLength = 26;
@@ -47,7 +47,7 @@ internal static class PsdEncoder
     /// <summary>The colour mode field offset.</summary>
     private const int ColorOffset = 24;
 
-    /// <summary>The depth used for opaque RGB samples.</summary>
+    /// <summary>The depth used for opaque red-green-blue samples.</summary>
     private const ushort ByteDepth = 8;
 
     /// <summary>The depth used when unmatting an eight-bit input needs more precision.</summary>
@@ -105,12 +105,12 @@ internal static class PsdEncoder
     private static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, bool large, PsdCompression compression, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var maximum = large ? MaxPsbDimension : MaxPsdDimension;
+        var maximum = large ? MaximumPsbDimension : MaximumPsdDimension;
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, maximum);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, maximum);
-        pixels = pixels[..size.RgbaByteCount];
+        pixels = pixels[..size.RedGreenBlueAlphaByteCount];
         var alpha = PsdPlanarSamples.HasTransparency(pixels, cancellationToken);
-        var channels = alpha ? RgbaChannels : RgbChannels;
+        var channels = alpha ? RedGreenBlueAlphaChannels : RedGreenBlueChannels;
         WriteHeader(size, destination, large, channels, compression);
         if (compression == PsdCompression.PackBits)
         {
@@ -133,21 +133,21 @@ internal static class PsdEncoder
     /// <param name="compression">The composite compression marker.</param>
     private static void WriteHeader(ImageSize size, IBufferWriter<byte> destination, bool large, ushort channels, PsdCompression compression)
     {
-        var alpha = channels == RgbaChannels;
+        var alpha = channels == RedGreenBlueAlphaChannels;
         var lengthWidth = large ? sizeof(ulong) : sizeof(uint);
         var maskLength = alpha ? lengthWidth + sizeof(uint) + sizeof(ulong) + lengthWidth : 0;
         var headerLength = MaskSectionOffset + lengthWidth + maskLength + sizeof(ushort);
         var header = destination.GetSpan(headerLength)[..headerLength];
         header.Clear();
 
-        // Adobe's File Header Section and Color Mode Data Section specify an RGB header with no colour table.
+        // Adobe's File Header Section and Color Mode Data Section specify a red-green-blue header with no colour table.
         "8BPS"u8.CopyTo(header);
         BinaryPrimitives.WriteUInt16BigEndian(header[sizeof(uint)..], large ? LargeVersion : (ushort)1);
         BinaryPrimitives.WriteUInt16BigEndian(header[ChannelsOffset..], channels);
         BinaryPrimitives.WriteUInt32BigEndian(header[HeightOffset..], (uint)size.Height);
         BinaryPrimitives.WriteUInt32BigEndian(header[WidthOffset..], (uint)size.Width);
         BinaryPrimitives.WriteUInt16BigEndian(header[DepthOffset..], alpha ? WordDepth : ByteDepth);
-        BinaryPrimitives.WriteUInt16BigEndian(header[ColorOffset..], RgbMode);
+        BinaryPrimitives.WriteUInt16BigEndian(header[ColorOffset..], RedGreenBlueMode);
         if (alpha)
         {
             WriteTransparencyTag(header[MaskSectionOffset..], lengthWidth, maskLength);
@@ -180,7 +180,7 @@ internal static class PsdEncoder
     /// <summary>Copies a complete plane using bounded spans from the destination.</summary>
     /// <param name="pixels">The packed source pixels.</param>
     /// <param name="destination">The output buffer writer.</param>
-    /// <param name="channel">The RGBA byte offset within a pixel.</param>
+    /// <param name="channel">The red-green-blue-alpha byte offset within a pixel.</param>
     /// <param name="wide">Whether to write 16-bit samples.</param>
     /// <param name="cancellationToken">Cancels between writes.</param>
     private static void WritePlane(ReadOnlySpan<byte> pixels, IBufferWriter<byte> destination, int channel, bool wide, CancellationToken cancellationToken)

@@ -7,10 +7,10 @@ namespace HyperCodecs.Images.Jpeg;
 /// <summary>Builds and reads the canonical Huffman tables defined by T.81 Annex C.</summary>
 internal static class JpegHuffman
 {
-    /// <summary>The number of DC table selectors allowed in one lossless frame.</summary>
+    /// <summary>The number of average table selectors allowed in one lossless frame.</summary>
     internal const int TablesPerClass = 4;
 
-    /// <summary>The combined number of DC and AC tables.</summary>
+    /// <summary>The combined number of average and detail tables.</summary>
     internal const int TableCount = TablesPerClass * 2;
 
     /// <summary>The longest JPEG Huffman code.</summary>
@@ -56,17 +56,17 @@ internal static class JpegHuffman
 
             var counts = segment[1..TablePrefix];
             var length = TableLength(counts, segment.Length - TablePrefix);
-            var id = (tableClass * TablesPerClass) + number;
-            if ((protectedTables & (1 << id)) != 0)
+            var identifier = (tableClass * TablesPerClass) + number;
+            if ((protectedTables & (1 << identifier)) != 0)
             {
                 throw new InvalidDataException("JPEG frame redefines a container Huffman table.");
             }
 
-            Build(counts, ranges.Slice(id * CodeLengths, CodeLengths));
+            Build(counts, ranges.Slice(identifier * CodeLengths, CodeLengths));
             var values = segment.Slice(TablePrefix, length);
-            values.CopyTo(symbols.Slice(id * SymbolsPerTable, length));
-            BuildPrefixes(counts, values, prefixes.Slice(id * PrefixEntries, PrefixEntries));
-            defined |= 1 << id;
+            values.CopyTo(symbols.Slice(identifier * SymbolsPerTable, length));
+            BuildPrefixes(counts, values, prefixes.Slice(identifier * PrefixEntries, PrefixEntries));
+            defined |= 1 << identifier;
 
             segment = segment[(TablePrefix + length)..];
         }
@@ -74,7 +74,7 @@ internal static class JpegHuffman
         return defined;
     }
 
-    /// <summary>Reads a lossless sample difference after decoding its DC category.</summary>
+    /// <summary>Reads a lossless sample difference after decoding its average category.</summary>
     /// <param name="bits">The entropy reader.</param>
     /// <param name="category">The decoded difference category.</param>
     /// <returns>The signed difference to add to the predictor.</returns>

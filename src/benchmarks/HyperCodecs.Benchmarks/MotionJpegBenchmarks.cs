@@ -43,7 +43,7 @@ public class MotionJpegBenchmarks
         var pixels = new byte[Width * Height * Channels];
         new SeededRandom(Width).NextBytes(pixels);
         var output = new ArrayBufferWriter<byte>();
-        JpegEncoder.EncodeRgb24(pixels, new(Width, Height), Quality, Sampling, output, CancellationToken.None);
+        JpegEncoder.EncodeRedGreenBlue24(pixels, new(Width, Height), Quality, Sampling, output, CancellationToken.None);
         output.WrittenSpan.CopyTo(_packet.Begin(0, output.WrittenCount, 0, 0, true));
         _decoder = VideoDecoders.Create(new(0, MediaTrackKind.Video, MediaCodec.MotionJpeg, 0, 0, 0, Width, Height, default));
         _ = Decode();
@@ -54,7 +54,7 @@ public class MotionJpegBenchmarks
     [Benchmark]
     public int Decode()
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(_packet, _frames);
         var frame = _frames[0];
         var samples = frame.Y.Length + frame.U.Length + frame.V.Length;

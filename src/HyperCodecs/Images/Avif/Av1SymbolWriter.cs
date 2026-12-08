@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Avif;
 
-/// <summary>Writes fixed-CDF AV1 symbols by choosing the inverse of the normative decoding interval.</summary>
+/// <summary>Writes fixed-cumulative distribution AV1 symbols by choosing the inverse of the normative decoding interval.</summary>
 /// <param name="destination">Capacity for all arithmetic bits and the terminating one bit.</param>
 internal ref struct Av1SymbolWriter(Span<byte> destination)
 {
@@ -24,7 +24,7 @@ internal ref struct Av1SymbolWriter(Span<byte> destination)
     private const int ProbabilityShift = 6;
 
     /// <summary>The minimum width assigned to every symbol interval.</summary>
-    private const int MinWidth = 4;
+    private const int MinimumWidth = 4;
 
     /// <summary>The prefix above the precision window.</summary>
     private Av1BitSink _prefix = new(destination);
@@ -36,13 +36,13 @@ internal ref struct Av1SymbolWriter(Span<byte> destination)
     private int _range = Av1SymbolReader.Scale;
 
     /// <summary>Selects a symbol under a fixed cumulative distribution.</summary>
-    /// <param name="cdf">The cumulative probabilities in ascending order, ending in 32768.</param>
+    /// <param name="cumulativeDistribution">The cumulative probabilities in ascending order, ending in 32768.</param>
     /// <param name="value">The symbol to write.</param>
-    internal void Write(scoped ReadOnlySpan<ushort> cdf, int value)
+    internal void Write(scoped ReadOnlySpan<ushort> cumulativeDistribution, int value)
     {
-        var remaining = cdf.Length - 1 - value;
-        var previous = value == 0 ? _range : Boundary(cdf[value - 1], remaining + 1);
-        var boundary = remaining == 0 ? 0 : Boundary(cdf[value], remaining);
+        var remaining = cumulativeDistribution.Length - 1 - value;
+        var previous = value == 0 ? _range : Boundary(cumulativeDistribution[value - 1], remaining + 1);
+        var boundary = remaining == 0 ? 0 : Boundary(cumulativeDistribution[value], remaining);
         Select(_range - previous, previous - boundary);
     }
 
@@ -110,7 +110,7 @@ internal ref struct Av1SymbolWriter(Span<byte> destination)
     /// <param name="remaining">The number of intervals following that symbol.</param>
     /// <returns>The inverse boundary, measured from the upper end of the interval.</returns>
     private readonly int Boundary(int probability, int remaining) =>
-        (((_range >> RangeShift) * ((Av1SymbolReader.Scale - probability) >> ProbabilityShift)) >> 1) + (MinWidth * remaining);
+        (((_range >> RangeShift) * ((Av1SymbolReader.Scale - probability) >> ProbabilityShift)) >> 1) + (MinimumWidth * remaining);
 
     /// <summary>Moves into the selected interval, normalizes its width and appends the newly exposed prefix bits.</summary>
     /// <param name="offset">The forward offset from the start of the previous interval.</param>

@@ -98,12 +98,12 @@ public static class ImageFrames
     /// <returns>The entire display canvas before disposal of the selected frame.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The frame index is out of range.</exception>
     /// <exception cref="NotSupportedException">The image format is not supported.</exception>
-    public static RgbaImage Load(ReadOnlyMemory<byte> source, int frameIndex, CancellationToken cancellationToken)
+    public static RedGreenBlueAlphaImage Load(ReadOnlyMemory<byte> source, int frameIndex, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
         var size = GetSize(source.Span, cancellationToken);
-        var pixels = GC.AllocateUninitializedArray<byte>(size.RgbaByteCount);
+        var pixels = GC.AllocateUninitializedArray<byte>(size.RedGreenBlueAlphaByteCount);
         _ = Decode(source, frameIndex, pixels, cancellationToken);
         return new(size, pixels);
     }

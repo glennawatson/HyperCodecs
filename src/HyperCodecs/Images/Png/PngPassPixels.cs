@@ -19,22 +19,22 @@ internal static class PngPassPixels
     private const int TripletsPerWindow = 2;
 
     /// <summary>The byte count of a 16-bit RGB pixel.</summary>
-    private const int WideRgbBytes = PackedRgbSamples.PixelBytes * sizeof(ushort);
+    private const int WideRedGreenBlueBytes = PackedRedGreenBlueSamples.PixelBytes * sizeof(ushort);
 
     /// <summary>The first two selected triplets from an RGB24 window.</summary>
-    private static readonly Vector128<byte> RgbTripletsLow =
+    private static readonly Vector128<byte> RedGreenBlueTripletsLow =
         Vector128.Create((byte)0x00, 0x01, 0x02, 0x06, 0x07, 0x08, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF);
 
     /// <summary>The last two selected triplets from an RGB24 window.</summary>
-    private static readonly Vector128<byte> RgbTripletsHigh =
+    private static readonly Vector128<byte> RedGreenBlueTripletsHigh =
         Vector128.Create((byte)0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x01, 0x02, 0x06, 0x07, 0x08, 0xFF, 0xFF, 0xFF, 0xFF);
 
     /// <summary>The first two selected triplets from a BGRX8 window, reordered into RGB.</summary>
-    private static readonly Vector128<byte> BgrxTripletsLow =
+    private static readonly Vector128<byte> BlueGreenRedUnusedTripletsLow =
         Vector128.Create((byte)0x02, 0x01, 0x00, 0x0A, 0x09, 0x08, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF);
 
     /// <summary>The last two selected triplets from a BGRX8 window, reordered into RGB.</summary>
-    private static readonly Vector128<byte> BgrxTripletsHigh =
+    private static readonly Vector128<byte> BlueGreenRedUnusedTripletsHigh =
         Vector128.Create((byte)0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x02, 0x01, 0x00, 0x0A, 0x09, 0x08, 0xFF, 0xFF, 0xFF, 0xFF);
 
     /// <summary>Copies the pixels of one pass block to contiguous scratch.</summary>
@@ -47,15 +47,15 @@ internal static class PngPassPixels
     {
         switch (layout)
         {
-            case PngInputLayout.Bgrx8:
+            case PngInputLayout.BlueGreenRedUnused8:
             {
-                CopyBgrx(source, destination, stride);
+                CopyBlueGreenRedUnused(source, destination, stride);
                 break;
             }
 
-            case PngInputLayout.PremultipliedBgra8:
+            case PngInputLayout.PremultipliedBlueGreenRedAlpha8:
             {
-                CopyBgra(source, destination, stride);
+                CopyBlueGreenRedAlpha(source, destination, stride);
                 break;
             }
 
@@ -80,14 +80,7 @@ internal static class PngPassPixels
             source = destination;
         }
 
-        if (BitConverter.IsLittleEndian)
-        {
-            BinaryPrimitives.ReverseEndianness(MemoryMarshal.Cast<byte, ushort>(source[..destination.Length]), MemoryMarshal.Cast<byte, ushort>(destination));
-        }
-        else if (stride == 1)
-        {
-            source[..destination.Length].CopyTo(destination);
-        }
+        BinaryPrimitives.ReverseEndianness(MemoryMarshal.Cast<byte, ushort>(source[..destination.Length]), MemoryMarshal.Cast<byte, ushort>(destination));
     }
 
     /// <summary>Gathers complete pixels without changing their layout.</summary>
@@ -97,50 +90,42 @@ internal static class PngPassPixels
     /// <param name="pixelBytes">The pixel size in bytes.</param>
     private static void Gather(ReadOnlySpan<byte> source, Span<byte> destination, int stride, int pixelBytes)
     {
-        switch (pixelBytes)
+        if (pixelBytes == sizeof(byte))
         {
-            case sizeof(byte):
-            {
-                CopyLanes(source, destination, stride);
-                break;
-            }
+            CopyLanes(source, destination, stride);
+            return;
+        }
 
-            case sizeof(ushort):
-            {
-                CopyLanes(MemoryMarshal.Cast<byte, ushort>(source), MemoryMarshal.Cast<byte, ushort>(destination), stride);
-                break;
-            }
+        if (pixelBytes == sizeof(ushort))
+        {
+            CopyLanes(MemoryMarshal.Cast<byte, ushort>(source), MemoryMarshal.Cast<byte, ushort>(destination), stride);
+            return;
+        }
 
-            case sizeof(uint):
-            {
-                CopyLanes(MemoryMarshal.Cast<byte, uint>(source), MemoryMarshal.Cast<byte, uint>(destination), stride);
-                break;
-            }
+        if (pixelBytes == sizeof(uint))
+        {
+            CopyLanes(MemoryMarshal.Cast<byte, uint>(source), MemoryMarshal.Cast<byte, uint>(destination), stride);
+            return;
+        }
 
-            case sizeof(ulong):
-            {
-                CopyLanes(MemoryMarshal.Cast<byte, ulong>(source), MemoryMarshal.Cast<byte, ulong>(destination), stride);
-                break;
-            }
+        if (pixelBytes == sizeof(ulong))
+        {
+            CopyLanes(MemoryMarshal.Cast<byte, ulong>(source), MemoryMarshal.Cast<byte, ulong>(destination), stride);
+            return;
+        }
 
-            case WideRgbBytes:
-            {
-                var step = stride * WideRgbBytes;
-                var input = 0;
-                for (var output = 0; output < destination.Length; output += WideRgbBytes)
-                {
-                    source.Slice(input, WideRgbBytes).CopyTo(destination[output..]);
-                    input += step;
-                }
+        if (pixelBytes != WideRedGreenBlueBytes)
+        {
+            CopyTriplets(source, destination, stride, PackedRedGreenBlueSamples.PixelBytes, blueGreenRedUnused: false);
+            return;
+        }
 
-                break;
-            }
-
-            default:
-            {
-                CopyTriplets(source, destination, stride, PackedRgbSamples.PixelBytes, bgrx: false);
-                break;
-            }
+        var step = stride * WideRedGreenBlueBytes;
+        var input = 0;
+        for (var output = 0; output < destination.Length; output += WideRedGreenBlueBytes)
+        {
+            source.Slice(input, WideRedGreenBlueBytes).CopyTo(destination[output..]);
+            input += step;
         }
     }
 
@@ -148,7 +133,7 @@ internal static class PngPassPixels
     /// <param name="source">The first selected pixel through the end of the scanline.</param>
     /// <param name="destination">The exact output area for the selected pixels.</param>
     /// <param name="stride">The distance between input pixels.</param>
-    private static void CopyBgra(ReadOnlySpan<byte> source, Span<byte> destination, int stride)
+    private static void CopyBlueGreenRedAlpha(ReadOnlySpan<byte> source, Span<byte> destination, int stride)
     {
         if (stride != 1)
         {
@@ -156,23 +141,23 @@ internal static class PngPassPixels
             source = destination;
         }
 
-        PremultipliedBgra.ConvertRow(source[..destination.Length], destination, Vector128.IsHardwareAccelerated);
+        PremultipliedBlueGreenRedAlpha.ConvertRow(source[..destination.Length], destination, Vector128.IsHardwareAccelerated);
     }
 
     /// <summary>Writes RGB channels from opaque BGR pixels with an unused fourth byte.</summary>
     /// <param name="source">The first selected pixel through the end of the scanline.</param>
     /// <param name="destination">The exact output area for the selected pixels.</param>
     /// <param name="stride">The distance between input pixels.</param>
-    private static void CopyBgrx(ReadOnlySpan<byte> source, Span<byte> destination, int stride)
+    private static void CopyBlueGreenRedUnused(ReadOnlySpan<byte> source, Span<byte> destination, int stride)
     {
         if (stride == 1)
         {
-            var sourceBytes = (destination.Length / PackedRgbSamples.PixelBytes) * ImageSize.PixelBytes;
-            PackedRgbSamples.Copy(source[..sourceBytes], destination, bgr: true, Vector128.IsHardwareAccelerated);
+            var sourceBytes = (destination.Length / PackedRedGreenBlueSamples.PixelBytes) * ImageSize.PixelBytes;
+            PackedRedGreenBlueSamples.Copy(source[..sourceBytes], destination, blueGreenRed: true, Vector128.IsHardwareAccelerated);
             return;
         }
 
-        CopyTriplets(source, destination, stride, ImageSize.PixelBytes, bgrx: true);
+        CopyTriplets(source, destination, stride, ImageSize.PixelBytes, blueGreenRedUnused: true);
     }
 
     /// <summary>Gathers three colour bytes from each selected pixel.</summary>
@@ -180,22 +165,22 @@ internal static class PngPassPixels
     /// <param name="destination">The exact packed RGB output area.</param>
     /// <param name="stride">The distance between input pixels.</param>
     /// <param name="pixelBytes">The input pixel size in bytes.</param>
-    /// <param name="bgrx">Whether the input colour order is reversed.</param>
-    private static void CopyTriplets(ReadOnlySpan<byte> source, Span<byte> destination, int stride, int pixelBytes, bool bgrx)
+    /// <param name="blueGreenRedUnused">Whether the input colour order is reversed.</param>
+    private static void CopyTriplets(ReadOnlySpan<byte> source, Span<byte> destination, int stride, int pixelBytes, bool blueGreenRedUnused)
     {
-        const int Blue = PackedRgbSamples.PixelBytes - 1;
-        var redOffset = bgrx ? Blue : 0;
+        const int Blue = PackedRedGreenBlueSamples.PixelBytes - 1;
+        var redOffset = blueGreenRedUnused ? Blue : 0;
         var blueOffset = Blue - redOffset;
         var step = stride * pixelBytes;
         if (stride == EvenStride && Vector128.IsHardwareAccelerated)
         {
-            var copied = CopyEvenTriplets(source, destination, step, bgrx);
-            source = source[((copied / PackedRgbSamples.PixelBytes) * step)..];
+            var copied = CopyEvenTriplets(source, destination, step, blueGreenRedUnused);
+            source = source[((copied / PackedRedGreenBlueSamples.PixelBytes) * step)..];
             destination = destination[copied..];
         }
 
         var input = 0;
-        for (var output = 0; output < destination.Length; output += PackedRgbSamples.PixelBytes)
+        for (var output = 0; output < destination.Length; output += PackedRedGreenBlueSamples.PixelBytes)
         {
             destination[output] = source[input + redOffset];
             destination[output + 1] = source[input + 1];
@@ -208,14 +193,14 @@ internal static class PngPassPixels
     /// <param name="source">The input beginning at the first selected pixel.</param>
     /// <param name="destination">The exact packed RGB output area.</param>
     /// <param name="step">The byte distance between selected input pixels.</param>
-    /// <param name="bgrx">Whether the source uses blue-first four-byte pixels.</param>
+    /// <param name="blueGreenRedUnused">Whether the source uses blue-first four-byte pixels.</param>
     /// <returns>The number of complete RGB bytes copied.</returns>
-    private static int CopyEvenTriplets(ReadOnlySpan<byte> source, Span<byte> destination, int step, bool bgrx)
+    private static int CopyEvenTriplets(ReadOnlySpan<byte> source, Span<byte> destination, int step, bool blueGreenRedUnused)
     {
         const int BatchPixels = TripletsPerWindow + TripletsPerWindow;
-        const int OutputBytes = BatchPixels * PackedRgbSamples.PixelBytes;
-        var lowMask = bgrx ? BgrxTripletsLow : RgbTripletsLow;
-        var highMask = bgrx ? BgrxTripletsHigh : RgbTripletsHigh;
+        const int OutputBytes = BatchPixels * PackedRedGreenBlueSamples.PixelBytes;
+        var lowMask = blueGreenRedUnused ? BlueGreenRedUnusedTripletsLow : RedGreenBlueTripletsLow;
+        var highMask = blueGreenRedUnused ? BlueGreenRedUnusedTripletsHigh : RedGreenBlueTripletsHigh;
         var half = TripletsPerWindow * step;
         var input = 0;
         var output = 0;

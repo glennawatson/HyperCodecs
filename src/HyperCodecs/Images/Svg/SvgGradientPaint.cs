@@ -89,15 +89,16 @@ internal sealed record SvgGradientPaint(
     {
         var growth = Area.RadiusGrowth;
         var radius = Area.Radius;
-        var a = Area.Delta.LengthSquared() - (growth * growth);
-        var b = -QuadraticFactor * (Vector2.Dot(point, Area.Delta) + (radius * growth));
-        var c = point.LengthSquared() - (radius * radius);
-        if (a == 0)
+        var squaredCoefficient = Area.Delta.LengthSquared() - (growth * growth);
+        var linearCoefficient = -QuadraticFactor * (Vector2.Dot(point, Area.Delta) + (radius * growth));
+        var constantTerm = point.LengthSquared() - (radius * radius);
+        if (squaredCoefficient == 0)
         {
-            return b == 0 ? 1 : -c / b;
+            return linearCoefficient == 0 ? 1 : -constantTerm / linearCoefficient;
         }
 
-        return (-b - MathF.Sqrt(MathF.Max(0, (b * b) - (DiscriminantFactor * a * c)))) / (QuadraticFactor * a);
+        var discriminant = (linearCoefficient * linearCoefficient) - (DiscriminantFactor * squaredCoefficient * constantTerm);
+        return (-linearCoefficient - MathF.Sqrt(MathF.Max(0, discriminant))) / (QuadraticFactor * squaredCoefficient);
     }
 
     /// <summary>Maps a sample to the repeating, reflecting or padded interval.</summary>

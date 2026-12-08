@@ -127,10 +127,7 @@ internal readonly record struct PngDeflateSession<TWriter> : IDisposable
             }
 
             // A final block can fill the chunk after consuming its last byte and need more room for the zlib trailer.
-            if (status != OperationStatus.DestinationTooSmall || (consumed == 0 && written == 0))
-            {
-                throw new InvalidOperationException("The PNG zlib encoder could not finish the block.");
-            }
+            ZlibEncoderProgress.ThrowIfStuck(status, consumed, written, "The PNG zlib encoder could not finish the block.");
         }
     }
 #endif

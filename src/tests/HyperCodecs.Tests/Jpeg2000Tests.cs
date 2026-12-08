@@ -84,7 +84,7 @@ public sealed class Jpeg2000Tests
         var source = await File.ReadAllBytesAsync(path, token);
         var checksum = await File.ReadAllTextAsync($"{path}.sha256", token);
         var expected = new ImageSize(width, height);
-        var length = expected.RgbaByteCount;
+        var length = expected.RedGreenBlueAlphaByteCount;
         var output = new byte[length + 1];
         output[^1] = Tail;
 
@@ -109,7 +109,7 @@ public sealed class Jpeg2000Tests
         var source = await File.ReadAllBytesAsync(Fixture(J2k), cancellationToken).ConfigureAwait(false);
         var block = ImageDecoders.Load(source, cancellationToken);
         var encoded = Jpeg2000MultiBlockInput.Build(source, new(columns, rows), cancellationToken);
-        var pixels = new byte[encoded.Size.RgbaByteCount + 1];
+        var pixels = new byte[encoded.Size.RedGreenBlueAlphaByteCount + 1];
         pixels[^1] = Guard;
 
         await Assert.That(ImageDecoders.Decode(encoded.Data, pixels, cancellationToken)).IsEqualTo(encoded.Size);
@@ -131,7 +131,7 @@ public sealed class Jpeg2000Tests
         const byte Guard = 0xB4;
         var source = await File.ReadAllBytesAsync(Fixture(J2k), cancellationToken).ConfigureAwait(false);
         var sample = Jpeg2000MultiBlockInput.Build(source, new(Columns, Rows), cancellationToken);
-        var output = new byte[sample.Size.RgbaByteCount + 1];
+        var output = new byte[sample.Size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = Guard;
         Gen.Select(
             Gen.Int[sample.PacketOffset, sample.PacketOffset + PacketPrefixBytes - 1],
@@ -174,7 +174,7 @@ public sealed class Jpeg2000Tests
         var token = CancellationToken.None;
         var source = await File.ReadAllBytesAsync(Fixture(J2k), token);
         var size = new ImageSize(Width, Height);
-        var destination = new byte[size.RgbaByteCount - 1];
+        var destination = new byte[size.RedGreenBlueAlphaByteCount - 1];
         await Assert.That(() => ImageDecoders.Decode(source, destination, token)).Throws<ArgumentOutOfRangeException>();
     }
 
@@ -192,7 +192,7 @@ public sealed class Jpeg2000Tests
         planes.AsSpan(0, Pixels).Fill(Luminance);
         planes.AsSpan(Pixels, Pixels).Fill(BlueDifference);
         planes.AsSpan(Pixels + Pixels).Fill(RedDifference);
-        var output = new byte[new ImageSize(Pixels, 1).RgbaByteCount];
+        var output = new byte[new ImageSize(Pixels, 1).RedGreenBlueAlphaByteCount];
         Jpeg2000Pixels.PackTile(planes, new(Pixels, 1), true, output, Pixels, CancellationToken.None);
         await Assert.That(output.AsSpan().SequenceEqual<byte>(
             [0xC8, 0x5B, 0x0D, 0xFF, 0xC8, 0x5B, 0x0D, 0xFF, 0xC8, 0x5B, 0x0D, 0xFF, 0xC8, 0x5B, 0x0D, 0xFF, 0xC8, 0x5B, 0x0D, 0xFF])).IsTrue();
@@ -214,7 +214,7 @@ public sealed class Jpeg2000Tests
         const int Side = 128;
         var token = CancellationToken.None;
         var source = await File.ReadAllBytesAsync(Fixture(name), token);
-        var output = new byte[new ImageSize(Side, Side).RgbaByteCount + 1];
+        var output = new byte[new ImageSize(Side, Side).RedGreenBlueAlphaByteCount + 1];
         var input = source.ToArray();
         for (var index = 0; index < Cases; index++)
         {
@@ -237,7 +237,7 @@ public sealed class Jpeg2000Tests
         try
         {
             var size = ImageDecoders.GetSize(input.Span, token);
-            if (size.RgbaByteCount < output.Length)
+            if (size.RedGreenBlueAlphaByteCount < output.Length)
             {
                 _ = ImageDecoders.Decode(input, output, token);
             }
@@ -254,7 +254,7 @@ public sealed class Jpeg2000Tests
     /// <param name="block">The independently checked block in its original dimensions.</param>
     /// <param name="cancellationToken">Cancels verification between rows.</param>
     /// <returns>Whether all pixels match the expected placement.</returns>
-    private static bool MatchesTile(ReadOnlySpan<byte> pixels, Jpeg2000MultiBlockInputSample encoded, RgbaImage block, CancellationToken cancellationToken)
+    private static bool MatchesTile(ReadOnlySpan<byte> pixels, Jpeg2000MultiBlockInputSample encoded, RedGreenBlueAlphaImage block, CancellationToken cancellationToken)
     {
         const uint MidGray = 0xFF808080U;
         var stride = encoded.Size.Width * ImageSize.PixelBytes;

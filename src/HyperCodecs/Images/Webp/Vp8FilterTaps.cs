@@ -5,8 +5,8 @@
 namespace HyperCodecs.Images.Webp;
 
 /// <summary>The four nearest samples straddling a VP8 loop filter edge.</summary>
-/// <param name="P1">The second sample before the edge.</param>
-/// <param name="P0">The closest sample before the edge.</param>
-/// <param name="Q0">The closest sample after the edge.</param>
-/// <param name="Q1">The second sample after the edge.</param>
-internal readonly record struct Vp8FilterTaps(int P1, int P0, int Q0, int Q1);
+/// <param name="SecondBefore">The second sample before the edge.</param>
+/// <param name="ClosestBefore">The closest sample before the edge.</param>
+/// <param name="ClosestAfter">The closest sample after the edge.</param>
+/// <param name="SecondAfter">The second sample after the edge.</param>
+internal readonly record struct Vp8FilterTaps(int SecondBefore, int ClosestBefore, int ClosestAfter, int SecondAfter);

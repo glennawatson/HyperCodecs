@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Ktx;
 
-/// <summary>The checked position of an image within a stored mip level.</summary>
-/// <param name="Level">The zero-based mip level.</param>
+/// <summary>The checked position of an image within a stored mipmap level.</summary>
+/// <param name="Level">The zero-based mipmap level.</param>
 /// <param name="Image">The linear subimage index in that level.</param>
 internal readonly record struct KtxLevelSelection(int Level, int Image);

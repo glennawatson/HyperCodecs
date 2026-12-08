@@ -29,7 +29,7 @@ public class HyperCodecsImageBenchmarks
         """u8.ToArray();
 
     /// <summary>The reusable packed RGBA output.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The input truecolour PNG.</summary>
     private byte[] _png = [];

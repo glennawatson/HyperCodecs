@@ -11,7 +11,7 @@ public enum PngColorType
     Grayscale = 0,
 
     /// <summary>Red, green, and blue samples per pixel.</summary>
-    Rgb = 2,
+    RedGreenBlue = 2,
 
     /// <summary>One palette index per pixel.</summary>
     Indexed = 3,
@@ -20,5 +20,5 @@ public enum PngColorType
     GrayscaleAlpha = 4,
 
     /// <summary>Red, green, blue, and straight alpha samples per pixel.</summary>
-    Rgba = 6,
+    RedGreenBlueAlpha = 6,
 }

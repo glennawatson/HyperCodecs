@@ -7,7 +7,7 @@ using HyperCodecs.Matroska;
 namespace HyperCodecs.Tests;
 
 /// <summary>Checks that Matroska and WebM files open with the right tracks, play their sound, seek, and that laced blocks are split.</summary>
-public sealed class MatroskaContainerTests
+public sealed partial class MatroskaContainerTests
 {
     /// <summary>The file that holds H.264 pictures, AAC sound and subtitles.</summary>
     private const string MixedFile = "av-h264-aac-text.mkv";
@@ -87,7 +87,7 @@ public sealed class MatroskaContainerTests
     /// <summary>Recognizes an exact ASCII codec identifier with EBML zero padding, but not a longer name with the same prefix.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task CodecId_AcceptsPaddingButRequiresAnExactName()
+    public async Task CodecIdentifier_AcceptsPaddingButRequiresAnExactName()
     {
         ReadOnlySpan<byte> tracks =
         [
@@ -95,9 +95,30 @@ public sealed class MatroskaContainerTests
             0xAE, 0x94, 0xD7, 0x81, 0x02, 0x83, 0x81, 0x11, 0x86, 0x8C, .."S_TEXT/UTF8X"u8,
         ];
 
-        var parsed = MatroskaTracks.Read(tracks, new(MatroskaIds.Tracks, 0, tracks.Length));
+        var parsed = MatroskaTracks.Read(tracks, new(MatroskaIdentifiers.Tracks, 0, tracks.Length));
         await Assert.That(parsed[0].Track.Codec).IsEqualTo(MediaCodec.Text);
         await Assert.That(parsed[1].Track.Codec).IsEqualTo(MediaCodec.Unknown);
+    }
+
+    /// <summary>Checks that every MPEG-4 Part 2 profile name is routed to the decoder without needing CodecPrivate.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task CodecIdentifier_Mpeg4VisualProfiles_AreAllRecognised()
+    {
+        ReadOnlySpan<byte> tracks =
+        [
+            0xAE, 0x96, 0xD7, 0x81, 0x01, 0x83, 0x81, 0x01, 0x86, 0x8E, .. "V_MPEG4/ISO/SP"u8,
+            0xAE, 0x97, 0xD7, 0x81, 0x02, 0x83, 0x81, 0x01, 0x86, 0x8F, .. "V_MPEG4/ISO/ASP"u8,
+            0xAE, 0x96, 0xD7, 0x81, 0x03, 0x83, 0x81, 0x01, 0x86, 0x8E, .. "V_MPEG4/ISO/AP"u8,
+            0xAE, 0x96, 0xD7, 0x81, 0x04, 0x83, 0x81, 0x01, 0x86, 0x8E, .. "V_MPEG4/ISO/XX"u8,
+        ];
+
+        var parsed = MatroskaTracks.Read(tracks, new(MatroskaIdentifiers.Tracks, 0, tracks.Length));
+
+        await Assert.That(parsed[0].Track.Codec).IsEqualTo(MediaCodec.Mpeg4Visual);
+        await Assert.That(parsed[1].Track.Codec).IsEqualTo(MediaCodec.Mpeg4Visual);
+        await Assert.That(parsed[2].Track.Codec).IsEqualTo(MediaCodec.Mpeg4Visual);
+        await Assert.That(parsed[3].Track.Codec).IsEqualTo(MediaCodec.Unknown);
     }
 
     /// <summary>Checks that every picture of the mixed file is given and the sound and text come with them.</summary>
@@ -184,6 +205,18 @@ public sealed class MatroskaContainerTests
         await Assert.That(frames[^1].Offset + FrameSize).IsEqualTo(block.Length);
     }
 
+    /// <summary>Checks that a laced block shares its own length between its frames when the track gives none.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Block_WithLacingAndNoFrameLength_SharesTheBlockDuration()
+    {
+        var block = MakeLacedBlock(0x04);
+        var frames = Split(block, block.Length, 0, FrameSeconds * LacedFrames);
+
+        await Assert.That(frames.Count).IsEqualTo(LacedFrames);
+        await Assert.That(frames[1].Time - frames[0].Time).IsEqualTo(FrameSeconds).Within(Millisecond);
+    }
+
     /// <summary>Checks that files that are not Matroska are left alone.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -229,12 +262,20 @@ public sealed class MatroskaContainerTests
     /// <param name="block">The block.</param>
     /// <param name="length">The length of the block.</param>
     /// <returns>The frames.</returns>
-    private static List<MatroskaFrame> Split(byte[] block, int length)
+    private static List<MatroskaFrame> Split(byte[] block, int length) => Split(block, length, FrameSeconds, 0);
+
+    /// <summary>Splits a hand-made block with the given frame and block lengths.</summary>
+    /// <param name="block">The block.</param>
+    /// <param name="length">The length of the block.</param>
+    /// <param name="frameSeconds">The frame length the track gives, or 0.</param>
+    /// <param name="blockDuration">The block length the block group gives, or 0.</param>
+    /// <returns>The frames.</returns>
+    private static List<MatroskaFrame> Split(byte[] block, int length, double frameSeconds, double blockDuration)
     {
         var track = new MediaTrack(0, MediaTrackKind.Audio, MediaCodec.Opus, TrackRate, TrackChannels, 0, 0, 0, default);
-        var tracks = new List<MatroskaTrack> { new(BlockTrackNumber, track, FrameSeconds, 0) };
+        var tracks = new List<MatroskaTrack> { new(BlockTrackNumber, track, frameSeconds, 0) };
         var frames = new List<MatroskaFrame>();
-        var timing = new MatroskaBlockTiming(0, Millisecond, 0, true);
+        var timing = new MatroskaBlockTiming(0, Millisecond, blockDuration, true);
         _ = MatroskaBlocks.Split(block, 0, length, in timing, tracks, frames, true);
         return frames;
     }
@@ -253,7 +294,7 @@ public sealed class MatroskaContainerTests
     {
         using var container = Open(name);
         var index = container.FindTrack(MediaTrackKind.Audio);
-        using var decoder = AudioDecoders.Create(container.Tracks[index])!;
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[index]));
         var packet = new MediaPacket();
         var pcm = new PcmBuffer();
         while (container.ReadPacket(packet))

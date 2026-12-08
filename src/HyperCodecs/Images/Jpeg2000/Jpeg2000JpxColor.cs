@@ -19,19 +19,9 @@ internal static class Jpeg2000JpxColor
     /// <exception cref="NotSupportedException">The presentation requires an unsupported colour or opacity operation.</exception>
     internal static Jp2Channels Read(scoped in Jpeg2000FileMetadata metadata, Jpeg2000ColorSpace space, Span<byte> deviceChannels, CancellationToken token)
     {
-        if (metadata.Registration is { IsIdentity: false } || metadata.ChromaKeyValues != 0)
-        {
-            throw new NotSupportedException("Use native component rows to apply JPX layer registration or chroma-key opacity.");
-        }
-
-        if (metadata.Components > Jpeg2000Header.MaxNativeComponents || metadata.Channels > byte.MaxValue)
+        if (metadata.Components > Jpeg2000Header.MaximumNativeComponents || metadata.Channels > byte.MaxValue)
         {
             throw new NotSupportedException("The JPX component or channel count is not supported for RGBA decoding.");
-        }
-
-        if (space is Jpeg2000ColorSpace.Grayscale or Jpeg2000ColorSpace.Srgb)
-        {
-            CheckDirectRegistration(in metadata, token);
         }
 
         var channels = metadata.ChannelDefinitions == 0
@@ -93,7 +83,7 @@ internal static class Jpeg2000JpxColor
                 {
                     return (Jpeg2000ColorSpace)specification.EnumeratedColorSpace is Jpeg2000ColorSpace.Grayscale or Jpeg2000ColorSpace.Srgb
                         or Jpeg2000ColorSpace.Sycc or Jpeg2000ColorSpace.ExtendedSycc or Jpeg2000ColorSpace.CieLab
-                        or Jpeg2000ColorSpace.ExtendedSrgb or Jpeg2000ColorSpace.RommRgb;
+                        or Jpeg2000ColorSpace.ExtendedSrgb or Jpeg2000ColorSpace.RommRedGreenBlue;
                 }
 
                 case Jpeg2000ColorMethod.RestrictedIcc:
@@ -123,19 +113,6 @@ internal static class Jpeg2000JpxColor
         catch (NotSupportedException)
         {
             return false;
-        }
-    }
-
-    /// <summary>Rejects fractional component offsets that the direct tile renderer cannot apply.</summary>
-    /// <param name="metadata">The resolved JPX presentation and its bounded codestream.</param>
-    /// <param name="token">Cancels reading the main header.</param>
-    /// <exception cref="NotSupportedException">A component is offset from its sample grid.</exception>
-    private static void CheckDirectRegistration(scoped in Jpeg2000FileMetadata metadata, CancellationToken token)
-    {
-        Span<Jpeg2000ComponentRegistration> registrations = stackalloc Jpeg2000ComponentRegistration[Jpeg2000Header.MaxNativeComponents];
-        if (metadata.CopyComponentRegistrations(registrations, token) && registrations[..metadata.Components].ContainsAnyExcept(default(Jpeg2000ComponentRegistration)))
-        {
-            throw new NotSupportedException("Use native component rows to register direct JPX colour components.");
         }
     }
 

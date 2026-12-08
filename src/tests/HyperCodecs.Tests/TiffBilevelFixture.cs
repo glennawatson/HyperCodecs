@@ -40,9 +40,9 @@ internal static class TiffBilevelFixture
     /// <param name="tiled">Whether to write padded tiles instead of strips.</param>
     /// <param name="packBits">Whether to code each stored row as one PackBits literal.</param>
     /// <param name="whiteIsZero">The polarity to record in the wire image.</param>
-    /// <param name="lsbFirst">Whether to put the first pixel in the low bit.</param>
+    /// <param name="leastSignificantBitFirst">Whether to put the first pixel in the low bit.</param>
     /// <returns>The complete classic TIFF file.</returns>
-    internal static byte[] Build(ReadOnlySpan<byte> white, bool tiled, bool packBits, bool whiteIsZero, bool lsbFirst)
+    internal static byte[] Build(ReadOnlySpan<byte> white, bool tiled, bool packBits, bool whiteIsZero, bool leastSignificantBitFirst)
     {
         const int StripEntries = 9;
         var fieldCount = tiled ? StripEntries + 1 : StripEntries;
@@ -58,12 +58,12 @@ internal static class TiffBilevelFixture
         var literalCount = (byte)(stride - 1);
 
         // This fixture uses the wire convention that reverses each compressed byte in FillOrder 2.
-        var packBitsCode = lsbFirst ? ReverseByte(literalCount) : literalCount;
+        var packBitsCode = leastSignificantBitFirst ? ReverseByte(literalCount) : literalCount;
         var output = new byte[pixels + (codedStride * height * segments)];
         BinaryPrimitives.WriteUInt32LittleEndian(output, Signature);
         BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(sizeof(uint)), DirectoryOffset);
         BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(DirectoryOffset), (ushort)fieldCount);
-        WriteFields(output.AsSpan(DirectoryOffset + sizeof(ushort)), new(width, height, tiled, packBits, whiteIsZero, lsbFirst, segments, offsets, lengths));
+        WriteFields(output.AsSpan(DirectoryOffset + sizeof(ushort)), new(width, height, tiled, packBits, whiteIsZero, leastSignificantBitFirst, segments, offsets, lengths));
 
         for (var index = 0; index < segments; index++)
         {
@@ -80,7 +80,7 @@ internal static class TiffBilevelFixture
                     pixels++;
                 }
 
-                WriteRow(white, output.AsSpan(pixels, stride), new(left, y, whiteIsZero, lsbFirst));
+                WriteRow(white, output.AsSpan(pixels, stride), new(left, y, whiteIsZero, leastSignificantBitFirst));
                 pixels += stride;
             }
         }
@@ -104,13 +104,13 @@ internal static class TiffBilevelFixture
     /// <param name="format">The directory field values.</param>
     private static void WriteFields(Span<byte> entries, in TiffBilevelFixtureFormat format)
     {
-        const uint LsbFirst = 2;
+        const uint LeastSignificantBitFirst = 2;
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.Width, TiffFieldType.Long, 1, (uint)Size.Width);
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.Height, TiffFieldType.Long, 1, (uint)Size.Height);
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.BitsPerSample, TiffFieldType.Short, 1, 1);
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.Compression, TiffFieldType.Short, 1, format.PackBits ? PackBits : TiffCompression.Uncompressed);
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.Photometric, TiffFieldType.Short, 1, format.WhiteIsZero ? 0U : 1U);
-        entries = ClassicTiffFields.WriteEntry(entries, TiffTag.FillOrder, TiffFieldType.Short, 1, format.LsbFirst ? LsbFirst : 1U);
+        entries = ClassicTiffFields.WriteEntry(entries, TiffTag.FillOrder, TiffFieldType.Short, 1, format.LeastSignificantBitFirst ? LeastSignificantBitFirst : 1U);
         if (format.Tiled)
         {
             entries = ClassicTiffFields.WriteEntry(entries, TiffTag.TileWidth, TiffFieldType.Long, 1, (uint)format.Width);
@@ -133,14 +133,14 @@ internal static class TiffBilevelFixture
     private static void WriteRow(ReadOnlySpan<byte> white, Span<byte> row, TiffBilevelFixtureRow placement)
     {
         const int Bits = TiffSampleLayout.ByteBits;
-        for (var i = 0; i < row.Length * Bits; i++)
+        for (var index = 0; index < row.Length * Bits; index++)
         {
-            var x = placement.X + i;
+            var x = placement.X + index;
             var set = placement.Y >= Size.Height || x >= Size.Width || IsWhite(white, x, placement.Y);
-            var bit = placement.LsbFirst ? i % Bits : Bits - 1 - (i % Bits);
+            var bit = placement.LeastSignificantBitFirst ? index % Bits : Bits - 1 - (index % Bits);
             if (set != placement.WhiteIsZero)
             {
-                row[i / Bits] |= (byte)(1 << bit);
+                row[index / Bits] |= (byte)(1 << bit);
             }
         }
     }

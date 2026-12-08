@@ -8,7 +8,7 @@ using HyperCodecs.Compression.Zstandard;
 
 namespace HyperCodecs.Images.Ktx;
 
-/// <summary>Inflates a selected mip level when necessary and decodes its requested image.</summary>
+/// <summary>Inflates a selected mipmap level when necessary and decodes its requested image.</summary>
 internal static class KtxLevelDecode
 {
     /// <summary>Decodes the requested image without renting memory for ordinary textures.</summary>
@@ -26,7 +26,7 @@ internal static class KtxLevelDecode
             return;
         }
 
-        if (layout.Format.IsRgba8 && layout.Transform.Identity && payload.ExpandedLength == destination.Length)
+        if (layout.Format.IsRedGreenBlueAlpha8 && layout.Transform.Identity && payload.ExpandedLength == destination.Length)
         {
             Inflate(encoded, destination, payload.Scheme, token);
             return;

@@ -22,7 +22,7 @@ internal static class Av1PaletteNeighbors
     /// <summary>The width of one packed palette index.</summary>
     private const int IndexBits = 8;
 
-    /// <summary>Finds the palette index permutation and CDF context for a position other than the origin.</summary>
+    /// <summary>Finds the palette index permutation and cumulative distribution context for a position other than the origin.</summary>
     /// <param name="map">The indices already available at neighboring positions.</param>
     /// <param name="width">The map's row stride.</param>
     /// <param name="row">The current row.</param>
@@ -76,5 +76,5 @@ internal static class Av1PaletteNeighbors
     /// <param name="context">The probability row.</param>
     /// <returns>The palette permutation.</returns>
     private static Av1PaletteOrder Promote(byte first, byte second, int context) =>
-        new(first | ((uint)second << IndexBits), (1U << first) | (1U << second), Av1Palette.MinColors, context);
+        new(first | ((uint)second << IndexBits), (1U << first) | (1U << second), Av1Palette.MinimumColors, context);
 }

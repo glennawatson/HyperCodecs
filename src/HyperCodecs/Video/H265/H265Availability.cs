@@ -19,23 +19,24 @@ internal static class H265Availability
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool IsAvailable(H265SliceContext context, int currentX, int currentY, int neighbourX, int neighbourY)
     {
-        var sequenceParameterSet = context.Sps;
+        var sequenceParameterSet = context.SequenceParameterSet;
         if ((uint)neighbourX >= (uint)sequenceParameterSet.Width || (uint)neighbourY >= (uint)sequenceParameterSet.Height)
         {
             return false;
         }
 
         var layout = context.Layout;
-        var shift = layout.MinTbLog2;
-        var neighbourOrder = layout.MinTbAddrZs[((neighbourY >> shift) * layout.WidthInMinTbs) + (neighbourX >> shift)];
-        var currentOrder = layout.MinTbAddrZs[((currentY >> shift) * layout.WidthInMinTbs) + (currentX >> shift)];
+        var shift = layout.MinimumTransformBlockLog2;
+        var neighbourOrder = layout.MinimumTransformBlockAddressZScan[((neighbourY >> shift) * layout.WidthInMinimumTransformBlocks) + (neighbourX >> shift)];
+        var currentOrder = layout.MinimumTransformBlockAddressZScan[((currentY >> shift) * layout.WidthInMinimumTransformBlocks) + (currentX >> shift)];
         if (neighbourOrder > currentOrder)
         {
             return false;
         }
 
-        var ctbNb = ((neighbourY >> layout.CtbLog2) * layout.WidthInCtbs) + (neighbourX >> layout.CtbLog2);
-        var ctbCurr = ((currentY >> layout.CtbLog2) * layout.WidthInCtbs) + (currentX >> layout.CtbLog2);
-        return context.Picture.SliceOfCtb[ctbNb] == context.SliceAddrRs && layout.TileIdByRs[ctbNb] == layout.TileIdByRs[ctbCurr];
+        var codingTreeBlockNeighbour = ((neighbourY >> layout.CodingTreeBlockLog2) * layout.WidthInCodingTreeBlocks) + (neighbourX >> layout.CodingTreeBlockLog2);
+        var codingTreeBlockCurrent = ((currentY >> layout.CodingTreeBlockLog2) * layout.WidthInCodingTreeBlocks) + (currentX >> layout.CodingTreeBlockLog2);
+        return context.Picture.SliceOfCodingTreeBlock[codingTreeBlockNeighbour] == context.SliceAddressRasterScan
+            && layout.TileIdentifierByRasterScan[codingTreeBlockNeighbour] == layout.TileIdentifierByRasterScan[codingTreeBlockCurrent];
     }
 }

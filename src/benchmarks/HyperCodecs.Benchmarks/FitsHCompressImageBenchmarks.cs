@@ -24,7 +24,7 @@ public class FitsHCompressImageBenchmarks
     private readonly short[] _decoded = new short[Width * Height];
 
     /// <summary>The reusable preview output.</summary>
-    private readonly byte[] _rgba = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * ImageSize.PixelBytes];
 
     /// <summary>The reusable destination FITS writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();
@@ -45,12 +45,12 @@ public class FitsHCompressImageBenchmarks
         const int RightShift = 17;
         const int FinalShift = 5;
         var noise = 0x831E_E41BU;
-        for (var i = 0; i < _samples.Length; i++)
+        for (var index = 0; index < _samples.Length; index++)
         {
             noise ^= noise << LeftShift;
             noise ^= noise >> RightShift;
             noise ^= noise << FinalShift;
-            _samples[i] = Noisy ? (short)noise : (short)((i / Width) + ((i % Width) * Slope));
+            _samples[index] = Noisy ? (short)noise : (short)((index / Width) + ((index % Width) * Slope));
         }
 
         EncodeTiles();
@@ -68,10 +68,10 @@ public class FitsHCompressImageBenchmarks
     /// <summary>Decodes the native image samples.</summary>
     /// <returns>The decoded image metadata.</returns>
     [Benchmark]
-    public FitsImageInfo ReadNativeTiles() => FitsImages.ReadRaw(_file, _decoded, CancellationToken.None);
+    public FitsImageInformation ReadNativeTiles() => FitsImages.ReadRaw(_file, _decoded, CancellationToken.None);
 
-    /// <summary>Decodes and projects an RGBA preview.</summary>
+    /// <summary>Decodes and projects a red-green-blue-alpha preview.</summary>
     /// <returns>The preview geometry.</returns>
     [Benchmark]
-    public ImageSize DecodeTilePreview() => FitsImages.Decode(_file, _rgba, CancellationToken.None);
+    public ImageSize DecodeTilePreview() => FitsImages.Decode(_file, _redGreenBlueAlpha, CancellationToken.None);
 }

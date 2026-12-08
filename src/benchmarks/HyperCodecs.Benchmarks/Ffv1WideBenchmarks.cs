@@ -31,7 +31,7 @@ public class Ffv1WideBenchmarks
     private readonly MediaPacket _packet = new();
 
     /// <summary>The destination for both unscaled and scaled previews.</summary>
-    private readonly byte[] _bgra = new byte[Width * Height * sizeof(int)];
+    private readonly byte[] _blueGreenRedAlpha = new byte[Width * Height * sizeof(int)];
 
     /// <summary>The scaler for the downsampled preview.</summary>
     private readonly VideoScaler _scaler = new(Width >> 1, Height >> 1);
@@ -49,10 +49,10 @@ public class Ffv1WideBenchmarks
     private ushort[] _y = [];
 
     /// <summary>The input blue-difference samples.</summary>
-    private ushort[] _cb = [];
+    private ushort[] _chromaBlue = [];
 
     /// <summary>The input red-difference samples.</summary>
-    private ushort[] _cr = [];
+    private ushort[] _chromaRed = [];
 
     /// <summary>Gets or sets whether the input is textured 16-bit YCbCr instead of sparse 12-bit grayscale.</summary>
     [Params(false, true)]
@@ -64,10 +64,10 @@ public class Ffv1WideBenchmarks
     public void Setup()
     {
         var bits = Chroma ? Ffv1WideSamples.MaximumBits : GrayBits;
-        _format = new(Width, Height, Chroma ? Ffv1PixelFormat.YCbCr444 : Ffv1PixelFormat.Gray16) { BitsPerSample = bits };
+        _format = new(Width, Height, Chroma ? Ffv1PixelFormat.LumaChroma444 : Ffv1PixelFormat.Gray16) { BitsPerSample = bits };
         _y = MakePlane(Chroma, 0);
-        _cb = Chroma ? MakePlane(true, 1) : [];
-        _cr = Chroma ? MakePlane(true, -1) : [];
+        _chromaBlue = Chroma ? MakePlane(true, 1) : [];
+        _chromaRed = Chroma ? MakePlane(true, -1) : [];
         var configuration = new ArrayBufferWriter<byte>();
         Ffv1Encoder.WriteConfiguration(_format, configuration, CancellationToken.None);
         _ = EncodeFrame();
@@ -92,7 +92,7 @@ public class Ffv1WideBenchmarks
         _output.ResetWrittenCount();
         if (Chroma)
         {
-            Ffv1Encoder.EncodeHighPrecision(_format, _y, _cb, _cr, _output, CancellationToken.None);
+            Ffv1Encoder.EncodeHighPrecision(_format, _y, _chromaBlue, _chromaRed, _output, CancellationToken.None);
         }
         else
         {
@@ -107,7 +107,7 @@ public class Ffv1WideBenchmarks
     [Benchmark]
     public int DecodeFrame()
     {
-        _decoder!.Decode(_packet, _frames);
+        Required.Value(_decoder).Decode(_packet, _frames);
         var frame = _frames[0];
         _frames.Clear();
         _decoder.Recycle(frame);
@@ -119,9 +119,9 @@ public class Ffv1WideBenchmarks
     [Benchmark]
     public byte ConvertPreview()
     {
-        var frame = _preview!;
-        YuvConverter.ToBgra(frame, ColorMatrix.For(frame.Height), _bgra);
-        return _bgra[0];
+        var frame = Required.Value(_preview);
+        LumaChromaConverter.ToBlueGreenRedAlpha(frame, ColorMatrix.For(frame.Height), _blueGreenRedAlpha);
+        return _blueGreenRedAlpha[0];
     }
 
     /// <summary>Resizes and converts native-precision samples to BGRA.</summary>
@@ -129,8 +129,8 @@ public class Ffv1WideBenchmarks
     [Benchmark]
     public byte ScalePreview()
     {
-        _scaler.Scale(_preview!, _bgra);
-        return _bgra[0];
+        _scaler.Scale(Required.Value(_preview), _blueGreenRedAlpha);
+        return _blueGreenRedAlpha[0];
     }
 
     /// <summary>Creates a smooth plane or a plane with dense large differences.</summary>

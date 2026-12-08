@@ -51,7 +51,7 @@ public static class FlacEncoder
         var blockSize = Math.Clamp(total, MinimumBlockSize, PreferredBlockSize);
         var format = new FlacEncodingFormat(sampleRate, channels, bitsPerSample, blockSize);
         ValidateSamples(samples, format, cancellationToken);
-        FlacWriteHeaders.WriteStreamInfo(destination, format, total);
+        FlacWriteHeaders.WriteStreamInformation(destination, format, total);
         FlacFrameEncoding.WriteFrames(samples, format, destination, cancellationToken);
     }
 

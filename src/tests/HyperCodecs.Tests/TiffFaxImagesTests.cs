@@ -20,7 +20,7 @@ public sealed class TiffFaxImagesTests
     /// <summary>A little-endian single-page Profile S fixture encoded by libtiff via ImageMagick.</summary>
     private const string ProfileS = "image-tiff-fx-s.tif";
 
-    /// <summary>A big-endian Profile F fixture with MMR and MH pages encoded by libtiff via ImageMagick.</summary>
+    /// <summary>A big-endian Profile F fixture with doubly modified read and MH pages encoded by libtiff via ImageMagick.</summary>
     private const string ProfileF = "image-tiff-fx-f.tif";
 
     /// <summary>The header offset storing the first directory address.</summary>
@@ -53,7 +53,7 @@ public sealed class TiffFaxImagesTests
     /// <summary>The time limit for the bounded directory mutations, in milliseconds.</summary>
     private const int FuzzTimeout = 10_000;
 
-    /// <summary>Verifies returned dimensions and all pixels against libtiff RGBA output.</summary>
+    /// <summary>Verifies returned dimensions and all pixels against libtiff red-green-blue-alpha output.</summary>
     /// <param name="name">The encoded fixture file.</param>
     /// <param name="page">The index to decode.</param>
     /// <param name="pageCount">The expected number of directories.</param>
@@ -70,7 +70,7 @@ public sealed class TiffFaxImagesTests
         var source = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
         var expected = await File.ReadAllTextAsync(path + checksumSuffix, cancellationToken).ConfigureAwait(false);
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(TiffFaxImages.GetPageCount(source, cancellationToken)).IsEqualTo(pageCount);
         await Assert.That(TiffFaxImages.GetSize(source, page, cancellationToken)).IsEqualTo(size);
         await Assert.That(TiffFaxImages.Decode(source, page, pixels, cancellationToken)).IsEqualTo(size);
@@ -106,7 +106,7 @@ public sealed class TiffFaxImagesTests
     /// <param name="cancellationToken">Cancels fixture loading.</param>
     /// <returns>A task that completes after checking the rejection.</returns>
     [Test]
-    public async Task GetSize_MmrPageDeclaresProfileS_RejectsPage(CancellationToken cancellationToken)
+    public async Task GetSize_ModifiedModifiedReadPageDeclaresProfileS_RejectsPage(CancellationToken cancellationToken)
     {
         var source = await File.ReadAllBytesAsync(Fixture(ProfileF), cancellationToken).ConfigureAwait(false);
         SetGlobalProfile(source, MinimalProfile);
@@ -242,19 +242,19 @@ public sealed class TiffFaxImagesTests
         throw new InvalidDataException($"Fixture is missing the expected TIFF tag {tag}.");
     }
 
-    /// <summary>Checks packed bilevel output against the externally verified RGBA raster.</summary>
+    /// <summary>Checks packed bilevel output against the externally verified red-green-blue-alpha raster.</summary>
     /// <param name="packed">The one-is-white rows.</param>
-    /// <param name="rgba">The independently verified RGBA samples.</param>
+    /// <param name="redGreenBlueAlpha">The independently verified red-green-blue-alpha samples.</param>
     /// <param name="size">The dimensions shared by both layouts.</param>
     /// <returns>Whether the visible samples agree.</returns>
-    private static bool PackedMatches(ReadOnlySpan<byte> packed, ReadOnlySpan<byte> rgba, ImageSize size)
+    private static bool PackedMatches(ReadOnlySpan<byte> packed, ReadOnlySpan<byte> redGreenBlueAlpha, ImageSize size)
     {
         const int Bits = 8;
         var stride = ImageSize.BilevelRowBytes(size.Width);
         for (var y = 0; y < size.Height; y++)
         {
             var row = packed.Slice(y * stride, stride);
-            var pixels = rgba[(y * size.Width * ImageSize.PixelBytes)..];
+            var pixels = redGreenBlueAlpha[(y * size.Width * ImageSize.PixelBytes)..];
             for (var x = 0; x < size.Width; x++)
             {
                 var white = (row[x / Bits] & (1 << (Bits - 1 - (x % Bits)))) != 0;

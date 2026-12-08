@@ -19,9 +19,9 @@ public sealed class PngRasterDecodeTests
     /// <param name="token">Cancels encoding and decoding.</param>
     [Test]
     [Arguments(Png16BitLayout.Gray, PngRasterFormat.Gray8, 1)]
-    [Arguments(Png16BitLayout.GrayAlpha, PngRasterFormat.Bgra32, 2)]
-    [Arguments(Png16BitLayout.Rgb, PngRasterFormat.Rgb24, 3)]
-    [Arguments(Png16BitLayout.Rgba, PngRasterFormat.Bgra32, 4)]
+    [Arguments(Png16BitLayout.GrayAlpha, PngRasterFormat.BlueGreenRedAlpha32, 2)]
+    [Arguments(Png16BitLayout.RedGreenBlue, PngRasterFormat.RedGreenBlue24, 3)]
+    [Arguments(Png16BitLayout.RedGreenBlueAlpha, PngRasterFormat.BlueGreenRedAlpha32, 4)]
     public void DecodeRaster_GeneratedWideRows_MatchesHighByteOracle(Png16BitLayout layout, PngRasterFormat format, int channels, CancellationToken token)
     {
         const int MaximumWidth = 71;
@@ -81,7 +81,7 @@ public sealed class PngRasterDecodeTests
         var alpha = transparent ? PartialAlpha : byte.MaxValue;
         var writer = new ArrayBufferWriter<byte>();
         PngEncoder.EncodeIndexed([1, 0], size, size.Width, [0x12, 0x34, 0x56, alpha, 0xAB, 0xCD, 0xEF, 0xFF], true, writer, token);
-        var format = transparent ? PngRasterFormat.Bgra32 : PngRasterFormat.Rgb24;
+        var format = transparent ? PngRasterFormat.BlueGreenRedAlpha32 : PngRasterFormat.RedGreenBlue24;
         ReadOnlySpan<byte> expected = transparent
             ? [0xEF, 0xCD, 0xAB, 0xFF, 0x56, 0x34, 0x12, PartialAlpha]
             : [0xAB, 0xCD, 0xEF, 0x12, 0x34, 0x56];
@@ -102,28 +102,28 @@ public sealed class PngRasterDecodeTests
     {
         const int Width = 37;
         const int Height = 5;
-        const int Blue = PackedRgbSamples.PixelBytes - 1;
+        const int Blue = PackedRedGreenBlueSamples.PixelBytes - 1;
         var size = new ImageSize(Width, Height);
-        var channels = alpha ? ImageSize.PixelBytes : PackedRgbSamples.PixelBytes;
+        var channels = alpha ? ImageSize.PixelBytes : PackedRedGreenBlueSamples.PixelBytes;
         var input = new byte[Width * Height * channels];
-        for (var i = 0; i < input.Length; i++)
+        for (var index = 0; index < input.Length; index++)
         {
-            input[i] = (byte)i;
+            input[index] = (byte)index;
         }
 
         var writer = new ArrayBufferWriter<byte>();
-        PngEncoder.Encode(input, size, Width * channels, alpha ? PngInputLayout.Rgba8 : PngInputLayout.Rgb24, interlaced, writer, token);
+        PngEncoder.Encode(input, size, Width * channels, alpha ? PngInputLayout.RedGreenBlueAlpha8 : PngInputLayout.RedGreenBlue24, interlaced, writer, token);
         if (alpha)
         {
-            for (var i = 0; i < input.Length; i += channels)
+            for (var index = 0; index < input.Length; index += channels)
             {
-                var red = input[i];
-                input[i] = input[i + Blue];
-                input[i + Blue] = red;
+                var red = input[index];
+                input[index] = input[index + Blue];
+                input[index + Blue] = red;
             }
         }
 
-        var format = alpha ? PngRasterFormat.Bgra32 : PngRasterFormat.Rgb24;
+        var format = alpha ? PngRasterFormat.BlueGreenRedAlpha32 : PngRasterFormat.RedGreenBlue24;
         await Assert.That(MatchesRaster(writer.WrittenMemory, input, size, format, token)).IsTrue();
     }
 
@@ -143,7 +143,7 @@ public sealed class PngRasterDecodeTests
         const int Alpha = ImageSize.PixelBytes - 1;
         var size = new ImageSize(Width, Height);
         var input = new byte[Width * Height * Channels];
-        var expected = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < Width * Height; index++)
         {
             var gray = (byte)index;
@@ -159,7 +159,7 @@ public sealed class PngRasterDecodeTests
 
         var writer = new ArrayBufferWriter<byte>();
         PngEncoder.Encode(input, size, Width * Channels, PngInputLayout.GrayAlpha8, interlaced, writer, token);
-        await Assert.That(MatchesRaster(writer.WrittenMemory, expected, size, PngRasterFormat.Bgra32, token)).IsTrue();
+        await Assert.That(MatchesRaster(writer.WrittenMemory, expected, size, PngRasterFormat.BlueGreenRedAlpha32, token)).IsTrue();
     }
 
     /// <summary>Rejects an output buffer that would overwrite the borrowed PNG before inflation completes.</summary>
@@ -169,7 +169,7 @@ public sealed class PngRasterDecodeTests
     public async Task DecodeRaster_OverlappingDestination_RejectsBeforeWriting(CancellationToken token)
     {
         var writer = new ArrayBufferWriter<byte>();
-        PngEncoder.Encode([0x12, 0x34, 0x56, 0x78], new(1, 1), ImageSize.PixelBytes, PngInputLayout.Rgba8, false, writer, token);
+        PngEncoder.Encode([0x12, 0x34, 0x56, 0x78], new(1, 1), ImageSize.PixelBytes, PngInputLayout.RedGreenBlueAlpha8, false, writer, token);
         var encoded = writer.WrittenSpan.ToArray();
         await Assert.That(() => PngDecoder.OpenPacked(encoded, token).DecodeRaster(encoded, token)).Throws<ArgumentException>();
         await Assert.That(encoded.AsSpan().SequenceEqual(writer.WrittenSpan)).IsTrue();
@@ -229,7 +229,7 @@ public sealed class PngRasterDecodeTests
         var stride = size.Width * channels;
         var writer = new ArrayBufferWriter<byte>();
         PngEncoder.Encode16(samples, size, stride, layout, shape.Interlaced, writer, token);
-        var outputChannels = format == PngRasterFormat.Bgra32 ? ImageSize.PixelBytes : channels;
+        var outputChannels = format == PngRasterFormat.BlueGreenRedAlpha32 ? ImageSize.PixelBytes : channels;
         var expected = new byte[pixels * outputChannels];
         for (var pixel = 0; pixel < pixels; pixel++)
         {
@@ -250,7 +250,7 @@ public sealed class PngRasterDecodeTests
     private static int OriginalChannel(Png16BitLayout layout, int channel) => layout switch
     {
         Png16BitLayout.GrayAlpha => channel == ImageSize.PixelBytes - 1 ? 1 : 0,
-        Png16BitLayout.Rgba when channel is 0 or PackedRgbSamples.PixelBytes - 1 => PackedRgbSamples.PixelBytes - 1 - channel,
+        Png16BitLayout.RedGreenBlueAlpha when channel is 0 or PackedRedGreenBlueSamples.PixelBytes - 1 => PackedRedGreenBlueSamples.PixelBytes - 1 - channel,
         _ => channel,
     };
 

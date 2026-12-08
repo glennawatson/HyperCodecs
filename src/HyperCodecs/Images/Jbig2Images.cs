@@ -116,7 +116,7 @@ public static class Jbig2Images
     /// <summary>Writes a lossless JBIG2 page as embedded segments without requiring a shared stream.</summary>
     /// <param name="pixels">The exact byte-aligned one-bit rows, most significant bit first, with zero for black and one for white. Unused bits are ignored.</param>
     /// <param name="size">The positive page dimensions.</param>
-    /// <param name="destination">Receives the page information and lossless MMR region.</param>
+    /// <param name="destination">Receives the page information and lossless doubly modified read region.</param>
     /// <param name="cancellationToken">Cancels encoding. Cancellation during output may leave a partial stream.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void EncodeEmbeddedBilevel(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
@@ -133,13 +133,13 @@ public static class Jbig2Images
 
     /// <summary>Writes lossless embedded JBIG2 pages using one shared dictionary of exact bilevel symbols.</summary>
     /// <param name="pages">The packed PDF images. Supply a different output writer for each image.</param>
-    /// <param name="globals">Receives the shared <c>JBIG2Globals</c> stream. No global data is written for blank batches or independent MMR pages.</param>
+    /// <param name="globals">Receives the shared <c>JBIG2Globals</c> stream. No global data is written for blank batches or independent doubly modified read pages.</param>
     /// <param name="cancellationToken">Cancels encoding. Cancellation during output may leave partial streams.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void EncodeSharedEmbeddedBilevel(ReadOnlySpan<Jbig2BilevelPage> pages, IBufferWriter<byte> globals, CancellationToken cancellationToken) =>
         _ = SharedBilevelEncoding.Encode(pages, globals, selectSmallest: false, maximumDifferentPixels: 0, cancellationToken);
 
-    /// <summary>Chooses lossless MMR, arithmetic, or shared-symbol segments to minimize the total encoded size.</summary>
+    /// <summary>Chooses lossless doubly modified read, arithmetic, or shared-symbol segments to minimize the total encoded size.</summary>
     /// <param name="pages">The packed PDF images. Supply a different output writer for each image.</param>
     /// <param name="globals">Receives the shared <c>JBIG2Globals</c> stream only if it saves more than it costs.</param>
     /// <param name="cancellationToken">Cancels encoding. Cancellation during output may leave partial streams.</param>
@@ -256,13 +256,13 @@ public static class Jbig2Images
     /// <summary>Gets the output region after checking its capacity and separation from the encoded data.</summary>
     /// <param name="sources">The page and globals input spans.</param>
     /// <param name="size">The dimensions of the reconstructed raster.</param>
-    /// <param name="packed">Whether the output contains packed bilevel or RGBA pixels.</param>
+    /// <param name="packed">Whether the output contains packed bilevel or red-green-blue-alpha pixels.</param>
     /// <param name="destination">The destination supplied by the caller.</param>
     /// <returns>The part of the destination occupied by the raster.</returns>
     /// <exception cref="ArgumentException">The output overlaps an input stream.</exception>
     private static Span<byte> UseDestination(Jbig2Sources sources, ImageSize size, bool packed, Span<byte> destination)
     {
-        var length = packed ? (long)BilevelBitmap.GetStride(size.Width) * size.Height : size.RgbaByteCount;
+        var length = packed ? (long)BilevelBitmap.GetStride(size.Width) * size.Height : size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan((long)destination.Length, length, nameof(destination));
         var pixels = destination[..(int)length];
         if (sources.Page.Overlaps(pixels) || sources.Globals.Overlaps(pixels))

@@ -42,9 +42,9 @@ internal static class SharedTextWriter
         }
 
         WriteHeader(size, instances.Length, ref writer);
-        var idBits = BitOperations.Log2((uint)Math.Max(1, layout.DictionaryCount - 1)) + 1;
-        WriteSymbolCodeLengths(layout.DictionaryCount, idBits, ref writer, cancellationToken);
-        WriteStrips(instances, layout, idBits, ref writer, cancellationToken);
+        var identifierBits = BitOperations.Log2((uint)Math.Max(1, layout.DictionaryCount - 1)) + 1;
+        WriteSymbolCodeLengths(layout.DictionaryCount, identifierBits, ref writer, cancellationToken);
+        WriteStrips(instances, layout, identifierBits, ref writer, cancellationToken);
         writer.Align();
     }
 
@@ -65,15 +65,15 @@ internal static class SharedTextWriter
 
     /// <summary>Writes the run code table and fixed-length canonical symbol codes from T.88 §7.4.3.1.7.</summary>
     /// <param name="count">The size of the imported dictionary.</param>
-    /// <param name="idBits">The number of bits for every identifier.</param>
+    /// <param name="identifierBits">The number of bits for every identifier.</param>
     /// <param name="writer">The stream after the text header.</param>
     /// <param name="cancellationToken">Cancels writing a large code table.</param>
-    private static void WriteSymbolCodeLengths(int count, int idBits, scoped ref Jbig2HuffmanWriter writer, CancellationToken cancellationToken)
+    private static void WriteSymbolCodeLengths(int count, int identifierBits, scoped ref Jbig2HuffmanWriter writer, CancellationToken cancellationToken)
     {
         const int WordBits = sizeof(uint) * PackedRegionRows.BytePixels;
         for (var index = 0; index < RunCodeCount; index++)
         {
-            writer.Write(index == idBits ? 1U : 0U, RunLengthBits);
+            writer.Write(index == identifierBits ? 1U : 0U, RunLengthBits);
         }
 
         // The only run code is prefix 0, which announces the same code length for each symbol.
@@ -90,17 +90,17 @@ internal static class SharedTextWriter
     /// <summary>Writes top-left glyph placements as deltas in increasing strip order.</summary>
     /// <param name="instances">The placements in transmission order.</param>
     /// <param name="layout">The mapping to transmitted IDs and original glyphs.</param>
-    /// <param name="idBits">The bit width of each transmitted ID.</param>
+    /// <param name="identifierBits">The bit width of each transmitted ID.</param>
     /// <param name="writer">The writer after the canonical codes.</param>
     /// <param name="cancellationToken">Cancels placement.</param>
     private static void WriteStrips(
         scoped ReadOnlySpan<SharedSymbolInstance> instances,
         scoped BilevelSymbolLayout layout,
-        int idBits,
+        int identifierBits,
         scoped ref Jbig2HuffmanWriter writer,
         CancellationToken cancellationToken)
     {
-        StandardHuffmanTables.K.WriteStandard(ref writer, 1);
+        StandardHuffmanTables.TableB11.WriteStandard(ref writer, 1);
         var previousY = -1;
         var firstX = 0;
         var endX = 0;
@@ -111,23 +111,23 @@ internal static class SharedTextWriter
             {
                 if (previousY >= 0)
                 {
-                    StandardHuffmanTables.H.WriteStandard(ref writer, null);
+                    StandardHuffmanTables.TableB8.WriteStandard(ref writer, null);
                 }
 
-                StandardHuffmanTables.K.WriteStandard(ref writer, instance.Y - previousY);
-                StandardHuffmanTables.F.WriteStandard(ref writer, instance.X - firstX);
+                StandardHuffmanTables.TableB11.WriteStandard(ref writer, instance.Y - previousY);
+                StandardHuffmanTables.TableB6.WriteStandard(ref writer, instance.X - firstX);
                 previousY = instance.Y;
                 firstX = instance.X;
             }
             else
             {
-                StandardHuffmanTables.H.WriteStandard(ref writer, instance.X - endX);
+                StandardHuffmanTables.TableB8.WriteStandard(ref writer, instance.X - endX);
             }
 
-            writer.Write((uint)layout.Ids[instance.Id], idBits);
-            endX = instance.X + layout.Symbols[instance.Id].Size.Width - 1;
+            writer.Write((uint)layout.Identifiers[instance.Identifier], identifierBits);
+            endX = instance.X + layout.Symbols[instance.Identifier].Size.Width - 1;
         }
 
-        StandardHuffmanTables.H.WriteStandard(ref writer, null);
+        StandardHuffmanTables.TableB8.WriteStandard(ref writer, null);
     }
 }

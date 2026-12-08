@@ -20,7 +20,7 @@ internal static class Jpeg2000HeaderMutations
         const string Seed = "0N0XIzNsQ0O2";
         var size = ImageDecoders.GetSize(data, token);
         var encoded = new byte[data.Length];
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         Gen.Select(positions, Gen.Byte[1, byte.MaxValue], static (offset, mask) => new Mutation(offset, mask))
             .Sample(mutation => CheckOne(data, encoded, output, size, mutation, token), seed: Seed, iter: trials, threads: 1);
     }

@@ -31,11 +31,11 @@ internal static unsafe class FormatDescription
         var sizes = new nint[units.Count];
         fixed (byte* bytes = stream.WrittenSpan)
         {
-            for (var i = 0; i < units.Count; i++)
+            for (var unitIndex = 0; unitIndex < units.Count; unitIndex++)
             {
-                var start = units[i].Start.Value;
-                sets[i] = bytes + start;
-                sizes[i] = units[i].End.Value - start;
+                var start = units[unitIndex].Start.Value;
+                sets[unitIndex] = bytes + start;
+                sizes[unitIndex] = units[unitIndex].End.Value - start;
             }
 
             return CreateFrom(track.Codec, sets, sizes, lengthSize, out failure);
@@ -58,8 +58,8 @@ internal static unsafe class FormatDescription
             fixed (nint* sizePointers = sizes)
             {
                 status = codec == MediaCodec.H265
-                    ? NativeMethods.CMVideoFormatDescriptionCreateFromHEVCParameterSets(null, sets.Length, setPointers, sizePointers, lengthSize, null, &description)
-                    : NativeMethods.CMVideoFormatDescriptionCreateFromH264ParameterSets(null, sets.Length, setPointers, sizePointers, lengthSize, &description);
+                    ? NativeMethods.CoreMediaVideoFormatDescriptionCreateFromHEVCParameterSets(null, sets.Length, setPointers, sizePointers, lengthSize, null, &description)
+                    : NativeMethods.CoreMediaVideoFormatDescriptionCreateFromH264ParameterSets(null, sets.Length, setPointers, sizePointers, lengthSize, &description);
             }
         }
 

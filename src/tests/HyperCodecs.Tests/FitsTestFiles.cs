@@ -18,7 +18,7 @@ internal static class FitsTestFiles
     /// <summary>Builds a sample primary array with a known unsigned byte raster.</summary>
     /// <returns>The complete padded file.</returns>
     internal static byte[] ByteImage() =>
-        Hdu(
+        HeaderDataUnit(
             [0x00, 0x40, 0x80, 0xFF],
             [
             "SIMPLE  =                    T",
@@ -32,7 +32,7 @@ internal static class FitsTestFiles
     /// <summary>Builds a sample signed array with scaling and a BLANK marker.</summary>
     /// <returns>The complete padded file.</returns>
     internal static byte[] CalibratedImage() =>
-        Hdu(
+        HeaderDataUnit(
             [0xFF, 0xFF, 0x00, 0x02, 0x80, 0x00, 0x00, 0x03],
             [
             "SIMPLE  =                    T",
@@ -45,11 +45,11 @@ internal static class FitsTestFiles
             "BLANK   =               -32768",
         ]);
 
-    /// <summary>Constructs an HDU from explicit header lines followed by its padded data block.</summary>
+    /// <summary>Constructs a header data unit from explicit header lines followed by its padded data block.</summary>
     /// <param name="data">The independently supplied FITS sample bytes.</param>
     /// <param name="cards">The full header cards before END.</param>
-    /// <returns>The complete HDU.</returns>
-    internal static byte[] Hdu(ReadOnlySpan<byte> data, ReadOnlySpan<string> cards)
+    /// <returns>The complete header data unit.</returns>
+    internal static byte[] HeaderDataUnit(ReadOnlySpan<byte> data, ReadOnlySpan<string> cards)
     {
         var headerBytes = Padded((cards.Length + 1) * Card);
         var file = new byte[headerBytes + Padded(data.Length)];

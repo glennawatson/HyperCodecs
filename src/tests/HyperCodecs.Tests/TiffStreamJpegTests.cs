@@ -27,14 +27,14 @@ public sealed class TiffStreamJpegTests
         const int Seed = 71;
         const byte Tail = 47;
         var size = new ImageSize(Width, Height);
-        var rgba = new byte[size.RgbaByteCount];
-        new SeededRandom(Seed).NextBytes(rgba);
+        var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
+        new SeededRandom(Seed).NextBytes(redGreenBlueAlpha);
         var encoded = new ArrayBufferWriter<byte>();
         encoded.GetSpan(Prefix)[..Prefix].Fill(Tail);
         encoded.Advance(Prefix);
-        TiffImages.EncodeJpeg(rgba, size, encoded, Quality, JpegChromaSubsampling.Yuv420, cancellationToken);
+        TiffImages.EncodeJpeg(redGreenBlueAlpha, size, encoded, Quality, JpegChromaSubsampling.Yuv420, cancellationToken);
         await using var stream = new MemoryStream(encoded.WrittenSpan.ToArray(), writable: false) { Position = Prefix };
-        var expected = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(TiffImages.Decode(encoded.WrittenMemory[Prefix..], 0, expected, cancellationToken)).IsEqualTo(size);
         var actual = new byte[expected.Length + 1];
         actual[^1] = Tail;
@@ -54,9 +54,9 @@ public sealed class TiffStreamJpegTests
         const int Side = 8;
         const uint Expected = 0x4080C0FF;
         var size = new ImageSize(Side, Side);
-        var jpeg = TiffJpegFixtures.Jpeg(size, TiffRgb8.Components, hasTables: true, neutral: false, rgbIds: false);
+        var jpeg = TiffJpegFixtures.Jpeg(size, TiffRedGreenBlue8.Components, hasTables: true, neutral: false, redGreenBlueIdentifiers: false);
         await using var stream = new SparseBigTiffStream(jpeg, size);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(await TiffStreams.DecodeAsync(stream, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(output)).IsEqualTo(Expected);
     }
@@ -76,11 +76,11 @@ public sealed class TiffStreamJpegTests
         const int Side = 16;
         const byte Blank = 0xB4;
         var size = new ImageSize(1, 1);
-        var jpeg = TiffJpegFixtures.Jpeg(new(Side, Side), 1, hasTables: false, neutral: false, rgbIds: false);
+        var jpeg = TiffJpegFixtures.Jpeg(new(Side, Side), 1, hasTables: false, neutral: false, redGreenBlueIdentifiers: false);
         var file = TiffJpegFixtures.Wrap(size, Side, TiffPhotometric.BlackIsZero, true, [jpeg], TiffJpegFixtures.SharedTables());
         var offset = tag == (ushort)TiffTag.JpegTables ? sizeof(uint) : sizeof(ulong);
         BinaryPrimitives.WriteUInt32LittleEndian(FindEntry(file, tag)[offset..], value);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         Array.Fill(output, Blank);
         await using var stream = new MemoryStream(file, writable: false);
         await Assert.That(async () => await TiffStreams.DecodeAsync(stream, output, cancellationToken)).Throws<InvalidDataException>();
@@ -98,10 +98,10 @@ public sealed class TiffStreamJpegTests
         const ushort IgnoredTag = 528;
         var size = new ImageSize(Side, Side);
         var destination = new ArrayBufferWriter<byte>();
-        var written = new byte[size.RgbaByteCount];
+        var written = new byte[size.RedGreenBlueAlphaByteCount];
         TiffImages.EncodeJpeg(written, size, destination, Quality, JpegChromaSubsampling.Yuv420, cancellationToken);
         var file = destination.WrittenSpan.ToArray();
-        BinaryPrimitives.WriteUInt16LittleEndian(FindEntry(file, (ushort)TiffTag.YCbCrSubsampling), IgnoredTag);
+        BinaryPrimitives.WriteUInt16LittleEndian(FindEntry(file, (ushort)TiffTag.LumaChromaSubsampling), IgnoredTag);
         var expected = new byte[written.Length];
         await Assert.That(TiffImages.Decode(file, 0, expected, cancellationToken)).IsEqualTo(size);
         await using var stream = new MemoryStream(file, writable: false);
@@ -117,11 +117,11 @@ public sealed class TiffStreamJpegTests
     {
         const int Width = 8;
         const int RowsPerStrip = 7;
-        var frame = TiffJpegFixtures.Jpeg(new(Width, RowsPerStrip), 1, hasTables: true, neutral: false, rgbIds: false);
+        var frame = TiffJpegFixtures.Jpeg(new(Width, RowsPerStrip), 1, hasTables: true, neutral: false, redGreenBlueIdentifiers: false);
         var size = new ImageSize(Width, RowsPerStrip + RowsPerStrip);
         var file = TiffJpegFixtures.Wrap(size, RowsPerStrip, TiffPhotometric.BlackIsZero, false, [frame, frame], []);
         await using var stream = new MemoryStream(file, writable: false);
-        await Assert.That(async () => await TiffStreams.DecodeAsync(stream, new byte[size.RgbaByteCount], cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(async () => await TiffStreams.DecodeAsync(stream, new byte[size.RedGreenBlueAlphaByteCount], cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects nondefault chroma positioning on a JPEG YCbCr page.</summary>
@@ -135,11 +135,11 @@ public sealed class TiffStreamJpegTests
         const ushort Cosited = 2;
         var size = new ImageSize(Side, Side);
         var destination = new ArrayBufferWriter<byte>();
-        TiffImages.EncodeJpeg(new byte[size.RgbaByteCount], size, destination, Quality, JpegChromaSubsampling.Yuv444, cancellationToken);
+        TiffImages.EncodeJpeg(new byte[size.RedGreenBlueAlphaByteCount], size, destination, Quality, JpegChromaSubsampling.Yuv444, cancellationToken);
         var file = destination.WrittenSpan.ToArray();
-        BinaryPrimitives.WriteUInt16LittleEndian(FindEntry(file, (ushort)TiffTag.YCbCrPositioning)[sizeof(ulong)..], Cosited);
+        BinaryPrimitives.WriteUInt16LittleEndian(FindEntry(file, (ushort)TiffTag.LumaChromaPositioning)[sizeof(ulong)..], Cosited);
         await using var stream = new MemoryStream(file, writable: false);
-        await Assert.That(async () => await TiffStreams.DecodeAsync(stream, new byte[size.RgbaByteCount], cancellationToken)).Throws<NotSupportedException>();
+        await Assert.That(async () => await TiffStreams.DecodeAsync(stream, new byte[size.RedGreenBlueAlphaByteCount], cancellationToken)).Throws<NotSupportedException>();
     }
 
     /// <summary>Checks that SOF3 preserves the original RGB and cannot be mixed with a baseline strip.</summary>
@@ -154,7 +154,7 @@ public sealed class TiffStreamJpegTests
         const int Side = 8;
         const int Seed = 87;
         var strip = new ImageSize(Side, Side);
-        var original = new byte[strip.RgbaByteCount];
+        var original = new byte[strip.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(original);
         for (var alpha = ImageSize.PixelBytes - 1; alpha < original.Length; alpha += ImageSize.PixelBytes)
         {
@@ -164,10 +164,10 @@ public sealed class TiffStreamJpegTests
         var encoded = new ArrayBufferWriter<byte>();
         JpegLosslessEncoder.Encode(original, strip, encoded, cancellationToken);
         var first = encoded.WrittenSpan.ToArray();
-        var second = mixed ? TiffJpegFixtures.Jpeg(strip, TiffRgb8.Components, hasTables: true, neutral: false, rgbIds: false) : first;
+        var second = mixed ? TiffJpegFixtures.Jpeg(strip, TiffRedGreenBlue8.Components, hasTables: true, neutral: false, redGreenBlueIdentifiers: false) : first;
         var size = new ImageSize(Side, Side + Side);
-        var file = TiffJpegFixtures.Wrap(size, Side, TiffPhotometric.Rgb, false, [first, second], []);
-        var output = new byte[size.RgbaByteCount];
+        var file = TiffJpegFixtures.Wrap(size, Side, TiffPhotometric.RedGreenBlue, false, [first, second], []);
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await using var stream = new MemoryStream(file, writable: false);
         if (mixed)
         {
@@ -191,11 +191,11 @@ public sealed class TiffStreamJpegTests
         const ushort SeparatePlanes = 2;
         var size = new ImageSize(Side, Side);
         var destination = new ArrayBufferWriter<byte>();
-        TiffImages.EncodeJpeg(new byte[size.RgbaByteCount], size, destination, Quality, JpegChromaSubsampling.Yuv444, cancellationToken);
+        TiffImages.EncodeJpeg(new byte[size.RedGreenBlueAlphaByteCount], size, destination, Quality, JpegChromaSubsampling.Yuv444, cancellationToken);
         var file = destination.WrittenSpan.ToArray();
         BinaryPrimitives.WriteUInt16LittleEndian(FindEntry(file, (ushort)TiffTag.PlanarConfiguration)[sizeof(ulong)..], SeparatePlanes);
         await using var stream = new MemoryStream(file, writable: false);
-        await Assert.That(async () => await TiffStreams.DecodeAsync(stream, new byte[size.RgbaByteCount], cancellationToken)).Throws<NotSupportedException>();
+        await Assert.That(async () => await TiffStreams.DecodeAsync(stream, new byte[size.RedGreenBlueAlphaByteCount], cancellationToken)).Throws<NotSupportedException>();
     }
 
     /// <summary>Mutates the global tables, coded strip, and file ending, checking output bounds in all cases.</summary>
@@ -207,7 +207,7 @@ public sealed class TiffStreamJpegTests
         const int Side = 8;
         const int Cases = 144;
         var size = new ImageSize(Side, Side);
-        var jpeg = TiffJpegFixtures.Jpeg(size, 1, hasTables: false, neutral: false, rgbIds: false);
+        var jpeg = TiffJpegFixtures.Jpeg(size, 1, hasTables: false, neutral: false, redGreenBlueIdentifiers: false);
         var tables = TiffJpegFixtures.SharedTables();
         return Gen.Select(Gen.Int[1, tables.Length], Gen.Int[1, jpeg.Length], Gen.Byte[1, byte.MaxValue], static (tables, strip, mask) => new Mutation(tables, strip, mask))
             .SampleAsync(mutation => VerifyMutationAsync(size, jpeg, tables, mutation, cancellationToken), iter: Cases, threads: 1);
@@ -252,7 +252,7 @@ public sealed class TiffStreamJpegTests
         var file = TiffJpegFixtures.Wrap(size, size.Height, TiffPhotometric.BlackIsZero, false, [jpeg], shared);
         var length = file.Length - (mutation.StripBytes & 1);
         file[^mutation.StripBytes] ^= mutation.Mask;
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = Guard;
         await using var stream = new MemoryStream(file, 0, length, writable: false);
         try

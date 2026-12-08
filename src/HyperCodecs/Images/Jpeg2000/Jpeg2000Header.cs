@@ -7,20 +7,20 @@ using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Jpeg2000;
 
-/// <summary>Reads and validates the Part 1 codestream marker segments.</summary>
+/// <summary>Reads and validates JPEG 2000 codestream marker segments.</summary>
 internal static class Jpeg2000Header
 {
     /// <summary>The largest side of a Part 1 code-block, before adding its border.</summary>
-    internal const int MaxBlockSide = 1 << 10;
+    internal const int MaximumBlockSide = 1 << 10;
 
     /// <summary>The base-two offset stored in the COD width and height fields.</summary>
-    internal const int MinBlockExponent = 2;
+    internal const int MinimumBlockExponent = 2;
 
     /// <summary>The largest number of unpadded coefficients in a Part 1 code-block.</summary>
-    internal const int MaxBlockArea = 1 << 12;
+    internal const int MaximumBlockArea = 1 << 12;
 
     /// <summary>The decomposition count covered by the small-tile and stack-backed fast paths.</summary>
-    internal const int MaxLevels = 6;
+    internal const int MaximumLevels = 6;
 
     /// <summary>The largest decomposition count allowed in SPcod and SPcoc (T.800 Table A.15).</summary>
     internal const int MaximumDecodedLevels = 32;
@@ -29,10 +29,10 @@ internal static class Jpeg2000Header
     internal const int ColorComponents = 3;
 
     /// <summary>The largest full-resolution component count, including opacity.</summary>
-    internal const int MaxComponents = ColorComponents + 1;
+    internal const int MaximumComponents = ColorComponents + 1;
 
     /// <summary>The largest supported component count for native planar reading and writing.</summary>
-    internal const int MaxNativeComponents = 32;
+    internal const int MaximumNativeComponents = 32;
 
     /// <summary>The largest component count declared by T.800 Table A.10.</summary>
     internal const int MaximumCodestreamComponents = 16_384;
@@ -42,6 +42,12 @@ internal static class Jpeg2000Header
 
     /// <summary>The tile-part packed packet header marker (T.800 A.7.5).</summary>
     internal const ushort TilePackedPackets = 0xFF61;
+
+    /// <summary>The expected start-of-tile-part marker.</summary>
+    internal const ushort StartTilePart = 0xFF90;
+
+    /// <summary>The start-of-data marker.</summary>
+    internal const ushort StartData = 0xFF93;
 
     /// <summary>The extended marker table for QCC.</summary>
     private const int QuantizationTable = 0;
@@ -58,20 +64,14 @@ internal static class Jpeg2000Header
     /// <summary>The number of bytes in one SIZ component descriptor.</summary>
     private const int SizeComponentBytes = 3;
 
-    /// <summary>The expected start-of-tile-part marker.</summary>
-    private const ushort StartTilePart = 0xFF90;
-
-    /// <summary>The start-of-data marker.</summary>
-    private const ushort StartData = 0xFF93;
-
     /// <summary>The end-of-codestream marker.</summary>
     private const ushort EndCodestream = 0xFFD9;
 
     /// <summary>The payload size of the fixed-length SOT marker segment.</summary>
-    private const int SotSize = 8;
+    private const int StartOfTilePartSize = 8;
 
     /// <summary>The minimum tile-part size, including SOT, its length and SOD.</summary>
-    private const int MinimumTilePartBytes = SotSize + sizeof(ushort) + sizeof(ushort) + sizeof(ushort);
+    private const int MinimumTilePartBytes = StartOfTilePartSize + sizeof(ushort) + sizeof(ushort) + sizeof(ushort);
 
     /// <summary>The default coding style marker.</summary>
     private const ushort CodingStyle = 0xFF52;
@@ -140,20 +140,24 @@ internal static class Jpeg2000Header
         }
 
         var cursor = Jpeg2000Image.CodestreamSignature.Length;
-        var siz = ReadSegment(source, ref cursor);
-        if (siz.Length < SizeFixedBytes + SizeComponentBytes)
+        var imageAndTileSize = ReadSegment(source, ref cursor);
+        if (imageAndTileSize.Length < SizeFixedBytes + SizeComponentBytes)
         {
             throw new InvalidDataException("Truncated JPEG 2000 image size marker.");
         }
 
-        var components = BinaryPrimitives.ReadUInt16BigEndian(siz[ComponentCountOffset..]);
-        if (components is 0 or > MaximumCodestreamComponents || siz.Length != SizeFixedBytes + (components * SizeComponentBytes))
+        var components = BinaryPrimitives.ReadUInt16BigEndian(imageAndTileSize[ComponentCountOffset..]);
+        if (components is 0 or > MaximumCodestreamComponents || imageAndTileSize.Length != SizeFixedBytes + (components * SizeComponentBytes))
         {
             throw new InvalidDataException("Invalid JPEG 2000 component layout.");
         }
 
-        var grid = ReadGrid(siz);
-        return new(grid, cursor, components, AllFullPrecision(siz[SizeFixedBytes..]));
+        var grid = ReadGrid(imageAndTileSize);
+        return new(grid, cursor, components, AllFullPrecision(imageAndTileSize[SizeFixedBytes..]))
+        {
+            HasNonlinearity = HasCapability(source, Jpeg2000NonlinearityMarker.Capability),
+            HasDecorrelation = HasCapability(source, Jpeg2000DecorrelationMarkers.Capability),
+        };
     }
 
     /// <summary>Reads the sample ranges from a bounded SIZ segment (T.800 A.5.1).</summary>
@@ -242,15 +246,43 @@ internal static class Jpeg2000Header
     internal static Jpeg2000SamplePrecision GetComponentPrecision(ReadOnlySpan<byte> source, int component) =>
         ReadPrecision(ComponentRecords(source)[component * SizeComponentBytes], Jpeg2000SamplePrecision.MaximumDeclaredBits);
 
+    /// <summary>Gets the sample spacing of a coded component.</summary>
+    /// <param name="source">The codestream with a complete SIZ marker.</param>
+    /// <param name="component">The validated SIZ component index.</param>
+    /// <returns>The positive horizontal and vertical factors.</returns>
+    /// <exception cref="InvalidDataException">A sampling factor is zero.</exception>
+    internal static ImageSize GetComponentSampling(ReadOnlySpan<byte> source, int component)
+    {
+        var record = ComponentRecords(source)[(component * SizeComponentBytes)..];
+        var sampling = new ImageSize(record[1], record[SizeComponentBytes - 1]);
+        return sampling.Width != 0 && sampling.Height != 0 ? sampling : throw new InvalidDataException("JPEG 2000 sample spacing must be positive on both axes.");
+    }
+
+    /// <summary>Reads one Part 2 capability from the validated SIZ prefix.</summary>
+    /// <param name="source">The complete codestream prefix through SIZ.</param>
+    /// <param name="flag">The capability and Part 2 masks.</param>
+    /// <returns>Whether the requested Part 2 capability is advertised.</returns>
+    internal static bool HasCapability(ReadOnlySpan<byte> source, ushort flag)
+    {
+        var capabilities = BinaryPrimitives.ReadUInt16BigEndian(source[(Jpeg2000Image.CodestreamSignature.Length + sizeof(ushort))..]);
+        return (capabilities & flag) == flag;
+    }
+
     /// <summary>Checks whether any component needs the 64-bit reconstruction path.</summary>
     /// <param name="source">The codestream with a complete SIZ marker.</param>
     /// <param name="layout">The validated SIZ layout.</param>
+    /// <param name="token">Cancels inspecting the declared nonlinear output ranges.</param>
     /// <returns>Whether at least one sample range exceeds the ordinary native path.</returns>
-    internal static bool NeedsWideSamples(ReadOnlySpan<byte> source, in Jpeg2000HeaderLayout layout)
+    internal static bool NeedsWideSamples(ReadOnlySpan<byte> source, in Jpeg2000HeaderLayout layout, CancellationToken token)
     {
+        if (layout.HasDecorrelation)
+        {
+            return true;
+        }
+
         if (layout.IsFullPrecision)
         {
-            return false;
+            return layout.HasNonlinearity && Jpeg2000NonlinearPlanes.NeedsWideOutput(source, layout, token);
         }
 
         for (var component = 0; component < layout.Components; component++)
@@ -261,7 +293,7 @@ internal static class Jpeg2000Header
             }
         }
 
-        return false;
+        return layout.HasNonlinearity && Jpeg2000NonlinearPlanes.NeedsWideOutput(source, layout, token);
     }
 
     /// <summary>Finds the optional CRG without imposing entropy-decoder limits on the codestream.</summary>
@@ -348,7 +380,7 @@ internal static class Jpeg2000Header
             if (marker == StartTilePart)
             {
                 var main = new Jpeg2000HeaderMain(cursor - sizeof(ushort), 0, 0, default, components, shifts)
-                { HtCapabilities = capabilities, ComponentCoding = codingOffsets, PackedPackets = packed };
+                { HighThroughputCapabilities = capabilities, ComponentCoding = codingOffsets, PackedPackets = packed };
                 return FinishMainHeader(source, defaults, main, layout.Components);
             }
 
@@ -370,9 +402,9 @@ internal static class Jpeg2000Header
             {
                 registration = Jpeg2000ComponentRegistrationMarker.Record(registration, lengthAt, data.Length, layout.Components);
             }
-            else if (marker == Jpeg2000HtCoding.CapabilitiesMarker)
+            else if (marker == Jpeg2000HighThroughputCoding.CapabilitiesMarker)
             {
-                capabilities = Jpeg2000HtCoding.Read(data, capabilities);
+                capabilities = Jpeg2000HighThroughputCoding.Read(data, capabilities);
             }
             else if (marker == MainPackedPackets)
             {
@@ -380,7 +412,7 @@ internal static class Jpeg2000Header
             }
             else
             {
-                defaults = RecordMainMarker(defaults, marker, lengthAt, data.Length, layout.Components);
+                defaults = RecordMainMarker(defaults, marker, lengthAt, data.Length, layout);
             }
         }
 
@@ -431,7 +463,7 @@ internal static class Jpeg2000Header
         }
 
         var data = ReadSegment(source, ref cursor);
-        if (data.Length != SotSize)
+        if (data.Length != StartOfTilePartSize)
         {
             throw new InvalidDataException("Invalid JPEG 2000 tile-part marker.");
         }
@@ -462,7 +494,7 @@ internal static class Jpeg2000Header
     {
         const byte MarkerPrefix = 0xFF;
         const int LengthOffset = sizeof(ushort);
-        const int HeaderBytes = SotSize + LengthOffset + sizeof(ushort);
+        const int HeaderBytes = StartOfTilePartSize + LengthOffset + sizeof(ushort);
         const int IndexOffset = LengthOffset + sizeof(ushort);
         const int SizeOffset = IndexOffset + sizeof(ushort);
         tile = -1;
@@ -476,7 +508,7 @@ internal static class Jpeg2000Header
             throw new InvalidDataException("Missing JPEG 2000 tile-part marker.");
         }
 
-        if (available.Length >= LengthOffset + sizeof(ushort) && BinaryPrimitives.ReadUInt16BigEndian(available[LengthOffset..]) != SotSize + sizeof(ushort))
+        if (available.Length >= LengthOffset + sizeof(ushort) && BinaryPrimitives.ReadUInt16BigEndian(available[LengthOffset..]) != StartOfTilePartSize + sizeof(ushort))
         {
             throw new InvalidDataException("Invalid JPEG 2000 tile-part marker.");
         }
@@ -519,7 +551,7 @@ internal static class Jpeg2000Header
         in Jpeg2000ComponentTables tables,
         CancellationToken token)
     {
-        var coding = overrides.Coding == 0 ? main.Coding : Jpeg2000HtCoding.Apply(source, main.HtCapabilities, ReadCoding(ReadParameter(source, overrides.Coding), components));
+        var coding = overrides.Coding == 0 ? main.Coding : Jpeg2000HighThroughputCoding.Apply(source, main.HighThroughputCapabilities, ReadCoding(source, overrides.Coding, components));
         var quantization = overrides.Quantization == 0
             ? source.Slice(main.QuantizationOffset, main.QuantizationLength)
             : ReadParameter(source, overrides.Quantization);
@@ -561,7 +593,7 @@ internal static class Jpeg2000Header
         }
 
         var coding = ReadComponentParameters(data[1..], settings.Coding, data[0] != 0);
-        return Jpeg2000HtCoding.Apply(source, settings.HtCapabilities, coding);
+        return Jpeg2000HighThroughputCoding.Apply(source, settings.HighThroughputCapabilities, coding);
     }
 
     /// <summary>Reads a parameter payload whose bounds were validated during header traversal.</summary>
@@ -583,6 +615,38 @@ internal static class Jpeg2000Header
     {
         marker = ReadMarker(source, ref cursor);
         return marker is >= FirstReservedMarker and <= LastReservedMarker ? [] : ReadSegment(source, ref cursor);
+    }
+
+    /// <summary>Reads the next meaningful header marker, skipping reserved codes without a length field.</summary>
+    /// <param name="source">The codestream bounded by its header or tile part.</param>
+    /// <param name="cursor">The next unread offset.</param>
+    /// <param name="token">Cancels skipping reserved markers.</param>
+    /// <returns>The first marker outside the reserved range.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static ushort ReadHeaderMarker(ReadOnlySpan<byte> source, ref int cursor, CancellationToken token) =>
+        ReadHeaderMarker(source, ref cursor, false, token);
+
+    /// <summary>Reads the bounded payload of a marker segment.</summary>
+    /// <param name="source">The codestream.</param>
+    /// <param name="cursor">The position of the segment's size field.</param>
+    /// <returns>The segment payload.</returns>
+    /// <exception cref="InvalidDataException">The segment length is invalid.</exception>
+    internal static ReadOnlySpan<byte> ReadSegment(ReadOnlySpan<byte> source, scoped ref int cursor)
+    {
+        if (source.Length - cursor < sizeof(ushort))
+        {
+            throw new InvalidDataException("Truncated JPEG 2000 marker segment.");
+        }
+
+        var length = BinaryPrimitives.ReadUInt16BigEndian(source[cursor..]);
+        if (length < sizeof(ushort) || length > source.Length - cursor)
+        {
+            throw new InvalidDataException("Invalid JPEG 2000 marker segment length.");
+        }
+
+        var data = source.Slice(cursor + sizeof(ushort), length - sizeof(ushort));
+        cursor += length;
+        return data;
     }
 
     /// <summary>Requires the EOC delimiter directly after the final tile-part (T.800 A.4.4).</summary>
@@ -612,7 +676,7 @@ internal static class Jpeg2000Header
     {
         if (validatedPrecision)
         {
-            if (layout.Components > MaxNativeComponents && !extendedTables)
+            if (layout.Components > MaximumNativeComponents && !extendedTables)
             {
                 throw new NotSupportedException("Native JPEG 2000 supports up to 32 components.");
             }
@@ -620,7 +684,7 @@ internal static class Jpeg2000Header
             return;
         }
 
-        if (layout.Components > MaxComponents || !layout.IsFullPrecision)
+        if (layout.Components > MaximumComponents || !layout.IsFullPrecision)
         {
             throw new NotSupportedException("JPEG 2000 requires one to four unsigned 8-bit components without subsampling.");
         }
@@ -704,18 +768,36 @@ internal static class Jpeg2000Header
     /// <param name="marker">The marker code.</param>
     /// <param name="offset">The marker length-field position.</param>
     /// <param name="length">The marker payload length.</param>
-    /// <param name="components">The number of components declared in SIZ.</param>
+    /// <param name="layout">The component count and capabilities from SIZ.</param>
     /// <returns>The updated parameter locations.</returns>
     /// <exception cref="InvalidDataException">An optional packet length index lacks its header.</exception>
     /// <exception cref="NotSupportedException">The marker is unimplemented in the main header.</exception>
-    private static Jpeg2000HeaderMarkerOffsets RecordMainMarker(Jpeg2000HeaderMarkerOffsets defaults, ushort marker, int offset, int length, int components) => marker switch
+    private static Jpeg2000HeaderMarkerOffsets RecordMainMarker(Jpeg2000HeaderMarkerOffsets defaults, ushort marker, int offset, int length, in Jpeg2000HeaderLayout layout) => marker switch
     {
         CodingStyle or Quantization => RecordDefault(defaults, marker, offset),
-        ProgressionChange => RecordProgression(defaults, offset, length, components),
+        ProgressionChange => RecordProgression(defaults, offset, length, layout.Components),
         TileLengths when length < sizeof(ushort) => throw new InvalidDataException("Truncated JPEG 2000 tile-part lengths index."),
         MainPacketLengths when length == 0 => throw new InvalidDataException("Truncated JPEG 2000 packet lengths index."),
-        Jpeg2000HtCoding.ProfilesMarker when length == 0 || (length & 1) != 0 => throw new InvalidDataException("Invalid JPEG 2000 corresponding profiles marker."),
-        Comment or TileLengths or MainPacketLengths or Jpeg2000HtCoding.ProfilesMarker => defaults,
+        Jpeg2000HighThroughputCoding.ProfilesMarker when length == 0 || (length & 1) != 0 => throw new InvalidDataException("Invalid JPEG 2000 corresponding profiles marker."),
+        Comment or TileLengths or MainPacketLengths or Jpeg2000HighThroughputCoding.ProfilesMarker => defaults,
+        _ => RecordMainExtension(defaults, marker, layout),
+    };
+
+    /// <summary>Checks that a Part 2 main-header marker is advertised by SIZ.</summary>
+    /// <param name="defaults">The parameter locations collected so far.</param>
+    /// <param name="marker">The marker code.</param>
+    /// <param name="layout">The capabilities from SIZ.</param>
+    /// <returns>The unchanged parameter locations.</returns>
+    /// <exception cref="InvalidDataException">The marker's capability is not advertised.</exception>
+    /// <exception cref="NotSupportedException">The marker is unimplemented in the main header.</exception>
+    private static Jpeg2000HeaderMarkerOffsets RecordMainExtension(Jpeg2000HeaderMarkerOffsets defaults, ushort marker, in Jpeg2000HeaderLayout layout) => marker switch
+    {
+        Jpeg2000NonlinearityMarker.Code when layout.HasNonlinearity => defaults,
+        Jpeg2000NonlinearityMarker.Code => throw new InvalidDataException("JPEG 2000 nonlinear transform markers require the Part 2 capability in SIZ."),
+        Jpeg2000DecorrelationMarkers.Depths or Jpeg2000DecorrelationMarkers.Array or Jpeg2000DecorrelationMarkers.Collection or Jpeg2000DecorrelationMarkers.Ordering
+            => layout.HasDecorrelation
+                ? defaults
+                : throw new InvalidDataException("JPEG 2000 component transform markers require the Part 2 capability in SIZ."),
         _ => throw new NotSupportedException("The JPEG 2000 main-header marker is unsupported."),
     };
 
@@ -725,12 +807,16 @@ internal static class Jpeg2000Header
     /// <param name="offset">The marker length-field position.</param>
     /// <returns>The updated marker offsets.</returns>
     /// <exception cref="InvalidDataException">The scope already contains this marker.</exception>
-    private static Jpeg2000HeaderMarkerOffsets RecordDefault(Jpeg2000HeaderMarkerOffsets defaults, ushort marker, int offset) => marker switch
+    private static Jpeg2000HeaderMarkerOffsets RecordDefault(Jpeg2000HeaderMarkerOffsets defaults, ushort marker, int offset)
     {
-        CodingStyle when defaults.Coding == 0 => defaults with { Coding = offset },
-        Quantization when defaults.Quantization == 0 => defaults with { Quantization = offset },
-        _ => throw new InvalidDataException("Duplicate JPEG 2000 coding or quantization default."),
-    };
+        var seen = marker == CodingStyle ? defaults.Coding : defaults.Quantization;
+        if (seen != 0)
+        {
+            throw new InvalidDataException("Duplicate JPEG 2000 coding or quantization default.");
+        }
+
+        return marker == CodingStyle ? defaults with { Coding = offset } : defaults with { Quantization = offset };
+    }
 
     /// <summary>Locates the sole POC marker permitted in a header (T.800 A.6.6).</summary>
     /// <param name="markers">The offsets already recorded in this header.</param>
@@ -779,9 +865,9 @@ internal static class Jpeg2000Header
     private static bool AllFullPrecision(ReadOnlySpan<byte> records)
     {
         ReadOnlySpan<byte> supported = [0x07, 0x01, 0x01];
-        for (var i = 0; i < records.Length; i += supported.Length)
+        for (var index = 0; index < records.Length; index += supported.Length)
         {
-            if (!records.Slice(i, supported.Length).SequenceEqual(supported))
+            if (!records.Slice(index, supported.Length).SequenceEqual(supported))
             {
                 return false;
             }
@@ -799,14 +885,17 @@ internal static class Jpeg2000Header
         BinaryPrimitives.ReadUInt32BigEndian(segment[(sizeof(ushort) + (index * sizeof(uint)))..]);
 
     /// <summary>Reads COD's code-block dimensions, colours, wavelet and precinct sizes (T.800 A.6.1).</summary>
-    /// <param name="data">The COD payload.</param>
+    /// <param name="source">The complete codestream.</param>
+    /// <param name="offset">The COD length-field position.</param>
     /// <param name="components">The number of image components.</param>
     /// <returns>The default coding parameters.</returns>
     /// <exception cref="InvalidDataException">The coding style payload is invalid.</exception>
     /// <exception cref="NotSupportedException">A required coding mode is unavailable.</exception>
-    private static Jpeg2000HeaderCoding ReadCoding(ReadOnlySpan<byte> data, int components)
+    private static Jpeg2000HeaderCoding ReadCoding(ReadOnlySpan<byte> source, int offset, int components)
     {
         const int TransformIndex = 4;
+        const byte ArrayTransform = 2;
+        var data = ReadParameter(source, offset);
         if (data.Length < CodingPrefixLength)
         {
             throw new InvalidDataException("Truncated JPEG 2000 coding style marker.");
@@ -819,13 +908,14 @@ internal static class Jpeg2000Header
             throw new InvalidDataException("JPEG 2000 must declare at least one quality layer.");
         }
 
-        if (!IsSupportedCoding(data, transform, components))
+        var arrayTransform = transform == ArrayTransform && HasCapability(source, Jpeg2000DecorrelationMarkers.Capability);
+        if (!IsSupportedCoding(data, transform, components, arrayTransform))
         {
             throw new NotSupportedException("JPEG 2000 requires a Part 1 coding style and progression order with inline packet headers.");
         }
 
         var markers = (Jpeg2000PacketMarkers)data[0] & PacketMarkers;
-        var tile = new Jpeg2000HeaderCoding(0, transform == 1, 0, default, false, data[1], layers, markers, default);
+        var tile = new Jpeg2000HeaderCoding(0, transform == 1, 0, default, false, data[1], layers, markers, default) { ArrayTransform = arrayTransform };
         return ReadComponentParameters(data[CodingPrefixLength..], tile, (data[0] & ExplicitPrecincts) != 0);
     }
 
@@ -839,8 +929,8 @@ internal static class Jpeg2000Header
     private static Jpeg2000HeaderCoding ReadComponentParameters(ReadOnlySpan<byte> data, in Jpeg2000HeaderCoding tile, bool explicitPrecincts)
     {
         const int BlockHeight = 2;
-        const int MaxExponent = 10;
-        const int MaxExponentSum = 12;
+        const int MaximumExponent = 10;
+        const int MaximumExponentSum = 12;
         const int FixedLength = WaveletIndex + 1;
         if (data.Length < FixedLength)
         {
@@ -848,14 +938,14 @@ internal static class Jpeg2000Header
         }
 
         var levels = data[0];
-        if (levels > MaximumDecodedLevels || data[WaveletIndex] > 1 || !Jpeg2000HtCoding.IsSupportedStyle(data[StyleField]))
+        if (levels > MaximumDecodedLevels || data[WaveletIndex] > 1 || !Jpeg2000HighThroughputCoding.IsSupportedStyle(data[StyleField]))
         {
             throw new NotSupportedException("JPEG 2000 requires Part 1 wavelet and decomposition parameters and a supported block style.");
         }
 
-        var logWidth = data[1] + MinBlockExponent;
-        var logHeight = data[BlockHeight] + MinBlockExponent;
-        if (logWidth > MaxExponent || logHeight > MaxExponent || logWidth + logHeight > MaxExponentSum)
+        var logWidth = data[1] + MinimumBlockExponent;
+        var logHeight = data[BlockHeight] + MinimumBlockExponent;
+        if (logWidth > MaximumExponent || logHeight > MaximumExponent || logWidth + logHeight > MaximumExponentSum)
         {
             throw new InvalidDataException("Invalid JPEG 2000 code-block dimensions.");
         }
@@ -874,11 +964,12 @@ internal static class Jpeg2000Header
     /// <param name="data">The COD payload.</param>
     /// <param name="transform">The multi-component transform flag.</param>
     /// <param name="components">The image component count.</param>
+    /// <param name="arrayTransform">Whether COD selects advertised Annex J array decorrelation.</param>
     /// <returns>Whether the COD parameters belong to this implementation.</returns>
-    private static bool IsSupportedCoding(ReadOnlySpan<byte> data, byte transform, int components) =>
+    private static bool IsSupportedCoding(ReadOnlySpan<byte> data, byte transform, int components, bool arrayTransform) =>
         data[0] <= (ExplicitPrecincts | (int)PacketMarkers)
-        && data[1] <= (int)Jpeg2000Progression.Cprl
-        && transform <= 1 && (components >= ColorComponents || transform == 0);
+        && data[1] <= (int)Jpeg2000Progression.ComponentPositionResolutionLayer
+        && (arrayTransform || transform == 0 || (transform == 1 && components >= ColorComponents));
 
     /// <summary>Locates SOD and records settings allowed only in the first tile-part (T.800 A.6.1 and A.6.4–5).</summary>
     /// <param name="source">The codestream up to the end of the tile-part.</param>
@@ -911,9 +1002,7 @@ internal static class Jpeg2000Header
             }
             else
             {
-                overrides = marker == ProgressionChange
-                    ? RecordProgression(overrides, lengthAt, segment.Length, ComponentCount(source))
-                    : RecordTileMarker(overrides, marker, lengthAt, segment.Length, part);
+                overrides = RecordTileOverride(source, overrides, new(marker, lengthAt, segment.Length), part);
             }
 
             marker = ReadHeaderMarker(source, ref cursor, abbreviated, token);
@@ -936,7 +1025,7 @@ internal static class Jpeg2000Header
             throw new InvalidDataException("Missing JPEG 2000 coding or quantization defaults.");
         }
 
-        var coding = Jpeg2000HtCoding.Apply(source, main.HtCapabilities, ReadCoding(ReadParameter(source, defaults.Coding), components));
+        var coding = Jpeg2000HighThroughputCoding.Apply(source, main.HighThroughputCapabilities, ReadCoding(source, defaults.Coding, components));
         var quantization = ReadParameter(source, defaults.Quantization);
         var completed = main with
         {
@@ -982,6 +1071,7 @@ internal static class Jpeg2000Header
         ComponentCodingMarker or ComponentQuantization or RegionOfInterest => RecordTileComponent(overrides, offset, part),
         CodingStyle or Quantization => throw new InvalidDataException("JPEG 2000 coding and quantization defaults must be in the first tile-part."),
         Jpeg2000ComponentRegistrationMarker.Code => throw new InvalidDataException("JPEG 2000 component registration must be in the main header."),
+        Jpeg2000DecorrelationMarkers.Depths => throw new InvalidDataException("JPEG 2000 reconstructed precision must be in the main header."),
         TilePacketLengths when length == 0 => throw new InvalidDataException("Truncated JPEG 2000 packet lengths index."),
         Comment or TilePacketLengths => overrides,
         _ => throw new NotSupportedException("The JPEG 2000 tile-header marker is unsupported."),
@@ -1002,6 +1092,73 @@ internal static class Jpeg2000Header
 
         return overrides.ComponentOffset == 0 ? overrides with { ComponentOffset = offset - sizeof(ushort) } : overrides;
     }
+
+    /// <summary>Locates the first nonlinear marker in a tile's first header.</summary>
+    /// <param name="overrides">The marker positions already seen.</param>
+    /// <param name="offset">The marker length-field position.</param>
+    /// <param name="part">The tile-part number.</param>
+    /// <returns>The updated marker positions.</returns>
+    /// <exception cref="InvalidDataException">The transform is outside the first tile-part.</exception>
+    private static Jpeg2000HeaderMarkerOffsets RecordTileNonlinearity(Jpeg2000HeaderMarkerOffsets overrides, int offset, byte part) => part == 0
+        ? overrides with { Nonlinearity = overrides.Nonlinearity == 0 ? offset - sizeof(ushort) : overrides.Nonlinearity }
+        : throw new InvalidDataException("JPEG 2000 nonlinear tile transforms must be in the first tile-part.");
+
+    /// <summary>Records one tile-part marker other than PPT.</summary>
+    /// <param name="source">The codestream through the current tile-part.</param>
+    /// <param name="overrides">The parameter positions already collected.</param>
+    /// <param name="segment">The marker code, length-field offset and payload length.</param>
+    /// <param name="part">The tile-part ordinal.</param>
+    /// <returns>The updated parameter positions.</returns>
+    private static Jpeg2000HeaderMarkerOffsets RecordTileOverride(ReadOnlySpan<byte> source, Jpeg2000HeaderMarkerOffsets overrides, Jpeg2000HeaderSegment segment, byte part)
+    {
+        var (marker, lengthAt, length) = segment;
+        switch (marker)
+        {
+            case Jpeg2000NonlinearityMarker.Code:
+            {
+                ValidateNonlinearityFlag(HasCapability(source, Jpeg2000NonlinearityMarker.Capability));
+                return RecordTileNonlinearity(overrides, lengthAt, part);
+            }
+
+            case Jpeg2000DecorrelationMarkers.Array or Jpeg2000DecorrelationMarkers.Collection or Jpeg2000DecorrelationMarkers.Ordering:
+            {
+                return RecordTileDecorrelation(source, overrides, lengthAt, part);
+            }
+
+            case ProgressionChange:
+            {
+                return RecordProgression(overrides, lengthAt, length, ComponentCount(source));
+            }
+
+            default:
+            {
+                return RecordTileMarker(overrides, marker, lengthAt, length, part);
+            }
+        }
+    }
+
+    /// <summary>Requires a nonlinear transform marker to be advertised by SIZ.</summary>
+    /// <param name="present">Whether the Part 2 capability is present.</param>
+    /// <exception cref="InvalidDataException">SIZ does not advertise Annex K.</exception>
+    private static void ValidateNonlinearityFlag(bool present)
+    {
+        if (!present)
+        {
+            throw new InvalidDataException("JPEG 2000 nonlinear transform markers require the Part 2 capability in SIZ.");
+        }
+    }
+
+    /// <summary>Locates the tile transform scope and checks the capability and tile-part ordinal.</summary>
+    /// <param name="source">The codestream through the current tile-part.</param>
+    /// <param name="overrides">The parameter positions already collected.</param>
+    /// <param name="offset">The current marker's length-field offset.</param>
+    /// <param name="part">The tile-part ordinal.</param>
+    /// <returns>The same overrides with the first transform marker recorded.</returns>
+    /// <exception cref="InvalidDataException">This marker is not allowed in the current header.</exception>
+    private static Jpeg2000HeaderMarkerOffsets RecordTileDecorrelation(ReadOnlySpan<byte> source, Jpeg2000HeaderMarkerOffsets overrides, int offset, byte part) =>
+        part == 0 && HasCapability(source, Jpeg2000DecorrelationMarkers.Capability)
+            ? overrides with { Decorrelation = overrides.Decorrelation == 0 ? offset - sizeof(ushort) : overrides.Decorrelation }
+            : throw new InvalidDataException("JPEG 2000 component transform markers require the Part 2 capability and the first tile-part.");
 
     /// <summary>Reads the component markers only when the first tile-part contains COC, QCC or RGN.</summary>
     /// <param name="source">The codestream containing the bounded first header.</param>
@@ -1059,15 +1216,6 @@ internal static class Jpeg2000Header
         }
     }
 
-    /// <summary>Reads the next meaningful header marker, skipping reserved codes without a length field.</summary>
-    /// <param name="source">The codestream bounded by its header or tile part.</param>
-    /// <param name="cursor">The next unread offset.</param>
-    /// <param name="token">Cancels skipping reserved markers.</param>
-    /// <returns>The first marker outside the reserved range.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ushort ReadHeaderMarker(ReadOnlySpan<byte> source, ref int cursor, CancellationToken token) =>
-        ReadHeaderMarker(source, ref cursor, false, token);
-
     /// <summary>Reads a header marker, distinguishing physical truncation from an invalid marker code.</summary>
     /// <param name="source">The codestream up to the header's physical bound.</param>
     /// <param name="cursor">The current position in the header.</param>
@@ -1109,29 +1257,6 @@ internal static class Jpeg2000Header
         var marker = BinaryPrimitives.ReadUInt16BigEndian(source[cursor..]);
         cursor += sizeof(ushort);
         return marker;
-    }
-
-    /// <summary>Reads the bounded payload of a marker segment.</summary>
-    /// <param name="source">The codestream.</param>
-    /// <param name="cursor">The position of the segment's size field.</param>
-    /// <returns>The segment payload.</returns>
-    /// <exception cref="InvalidDataException">The segment length is invalid.</exception>
-    private static ReadOnlySpan<byte> ReadSegment(ReadOnlySpan<byte> source, ref int cursor)
-    {
-        if (source.Length - cursor < sizeof(ushort))
-        {
-            throw new InvalidDataException("Truncated JPEG 2000 marker segment.");
-        }
-
-        var length = BinaryPrimitives.ReadUInt16BigEndian(source[cursor..]);
-        if (length < sizeof(ushort) || length > source.Length - cursor)
-        {
-            throw new InvalidDataException("Invalid JPEG 2000 marker segment length.");
-        }
-
-        var data = source.Slice(cursor + sizeof(ushort), length - sizeof(ushort));
-        cursor += length;
-        return data;
     }
 
     /// <summary>The quantization and region markers declared for an individual tile.</summary>

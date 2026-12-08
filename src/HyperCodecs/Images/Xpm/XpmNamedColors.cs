@@ -13,7 +13,7 @@ internal static class XpmNamedColors
     private const int MaximumNameLength = 20;
 
     /// <summary>The number of hexadecimal digits at the end of each entry.</summary>
-    private const int RgbDigits = 6;
+    private const int RedGreenBlueDigits = 6;
 
     /// <summary>The shift for the red channel in an RGB hexadecimal value.</summary>
     private const int RedShift = 16;
@@ -30,12 +30,12 @@ internal static class XpmNamedColors
         Span<byte> normalized = stackalloc byte[MaximumNameLength];
         var count = Normalize(name, normalized);
         color = 0;
-        if (count <= 0 || !TryFind(normalized[..count], out var rgb))
+        if (count <= 0 || !TryFind(normalized[..count], out var redGreenBlue))
         {
             return false;
         }
 
-        color = XpmColors.Pack(rgb >> RedShift, (rgb >> GreenShift) & byte.MaxValue, rgb & byte.MaxValue);
+        color = XpmColors.Pack(redGreenBlue >> RedShift, (redGreenBlue >> GreenShift) & byte.MaxValue, redGreenBlue & byte.MaxValue);
         return true;
     }
 
@@ -67,12 +67,12 @@ internal static class XpmNamedColors
 
     /// <summary>Searches the immutable RGB database in ordinal name order.</summary>
     /// <param name="name">The normalized color name.</param>
-    /// <param name="rgb">The packed RGB value of the entry.</param>
+    /// <param name="redGreenBlue">The packed RGB value of the entry.</param>
     /// <returns>Whether an exact name exists.</returns>
-    private static bool TryFind(ReadOnlySpan<byte> name, out uint rgb)
+    private static bool TryFind(ReadOnlySpan<byte> name, out uint redGreenBlue)
     {
-        var offsets = X11RgbTable.Offsets;
-        var data = X11RgbTable.Entries;
+        var offsets = X11RedGreenBlueTable.Offsets;
+        var data = X11RedGreenBlueTable.Entries;
         var low = 0;
         var high = offsets.Length - 1;
         while (low < high)
@@ -81,10 +81,10 @@ internal static class XpmNamedColors
             var start = offsets[middle];
             var end = offsets[middle + 1];
             var entry = data[start..end].TrimEnd((byte)'\n');
-            var comparison = name.SequenceCompareTo(entry[..^RgbDigits]);
+            var comparison = name.SequenceCompareTo(entry[..^RedGreenBlueDigits]);
             if (comparison == 0)
             {
-                return Utf8Parser.TryParse(entry[^RgbDigits..], out rgb, out _, 'X');
+                return Utf8Parser.TryParse(entry[^RedGreenBlueDigits..], out redGreenBlue, out _, 'X');
             }
 
             if (comparison < 0)
@@ -97,7 +97,7 @@ internal static class XpmNamedColors
             }
         }
 
-        rgb = 0;
+        redGreenBlue = 0;
         return false;
     }
 }

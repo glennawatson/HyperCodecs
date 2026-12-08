@@ -18,13 +18,13 @@ internal sealed class H265SliceJob
     private const int InitialSize = 1_024;
 
     /// <summary>The copies of list 0 made so far, by length, so the next segment with a list of that length makes none.</summary>
-    private readonly H265Picture[]?[] _kept0 = new H265Picture[]?[H265SliceRefs.MaxReferences + 1];
+    private readonly H265Picture[]?[] _kept0 = new H265Picture[]?[H265SliceReferences.MaximumReferences + 1];
 
     /// <summary>The copies of list 1 made so far, by length.</summary>
-    private readonly H265Picture[]?[] _kept1 = new H265Picture[]?[H265SliceRefs.MaxReferences + 1];
+    private readonly H265Picture[]?[] _kept1 = new H265Picture[]?[H265SliceReferences.MaximumReferences + 1];
 
     /// <summary>Gets the payload of the segment's NAL unit without its header or emulation prevention bytes; only the first <see cref="Length"/> bytes are the payload.</summary>
-    internal byte[] Rbsp { get; private set; } = new byte[InitialSize];
+    internal byte[] RawByteSequencePayload { get; private set; } = new byte[InitialSize];
 
     /// <summary>Gets the length of the payload.</summary>
     internal int Length { get; private set; }
@@ -32,11 +32,11 @@ internal sealed class H265SliceJob
     /// <summary>Gets the slice segment header.</summary>
     internal H265SliceHeader Header { get; } = new();
 
-    /// <summary>Gets the index of the segment's slice in the picture, which <see cref="H265Picture.SliceRefs"/> is indexed by.</summary>
+    /// <summary>Gets the index of the segment's slice in the picture, which <see cref="H265Picture.SliceReferences"/> is indexed by.</summary>
     internal int SliceIndex { get; private set; }
 
     /// <summary>Gets a value indicating whether no reference picture of the segment follows the current picture in output order.</summary>
-    internal bool NoBackwardPred { get; private set; }
+    internal bool NoBackwardPrediction { get; private set; }
 
     /// <summary>Gets the pictures of reference list 0.</summary>
     internal H265Picture[] List0 { get; private set; } = [];
@@ -45,10 +45,10 @@ internal sealed class H265SliceJob
     internal H265Picture[] List1 { get; private set; } = [];
 
     /// <summary>Gets whether each picture of list 0 was a long-term picture when the segment was read.</summary>
-    internal bool[] LongTerm0 { get; } = new bool[H265SliceRefs.MaxReferences];
+    internal bool[] LongTerm0 { get; } = new bool[H265SliceReferences.MaximumReferences];
 
     /// <summary>Gets whether each picture of list 1 was a long-term picture when the segment was read.</summary>
-    internal bool[] LongTerm1 { get; } = new bool[H265SliceRefs.MaxReferences];
+    internal bool[] LongTerm1 { get; } = new bool[H265SliceReferences.MaximumReferences];
 
     /// <summary>Fills the job for a slice segment, taking a copy of the lists the context has just built for it.</summary>
     /// <param name="payload">The payload of the segment's NAL unit without its header or emulation prevention bytes.</param>
@@ -56,18 +56,18 @@ internal sealed class H265SliceJob
     /// <param name="context">The context whose reference lists, slice index and backward prediction flag belong to this segment.</param>
     internal void Fill(ReadOnlySpan<byte> payload, H265SliceHeader header, H265SliceContext context)
     {
-        if (Rbsp.Length < payload.Length)
+        if (RawByteSequencePayload.Length < payload.Length)
         {
-            Rbsp = new byte[payload.Length];
+            RawByteSequencePayload = new byte[payload.Length];
         }
 
-        payload.CopyTo(Rbsp);
+        payload.CopyTo(RawByteSequencePayload);
         Length = payload.Length;
         Header.CopyFrom(header);
         SliceIndex = context.SliceIndex;
-        NoBackwardPred = context.NoBackwardPred;
-        List0 = Copy(_kept0, context.RefList0, LongTerm0);
-        List1 = Copy(_kept1, context.RefList1, LongTerm1);
+        NoBackwardPrediction = context.NoBackwardPrediction;
+        List0 = Copy(_kept0, context.ReferenceList0, LongTerm0);
+        List1 = Copy(_kept1, context.ReferenceList1, LongTerm1);
     }
 
     /// <summary>Copies a list, and the long-term flags of its pictures.</summary>

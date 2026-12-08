@@ -10,7 +10,7 @@ using HyperCodecs.Mjpeg;
 namespace HyperCodecs.Tests;
 
 /// <summary>Tests native JPEG video planes and the one-picture packet boundary.</summary>
-public sealed class MotionJpegDecoderTests
+public sealed partial class MotionJpegDecoderTests
 {
     /// <summary>The test width, which does not align to the chroma or block grid.</summary>
     private const int Width = 23;
@@ -34,7 +34,7 @@ public sealed class MotionJpegDecoderTests
     public async Task Decode_OddDimensions_PreservesNativeChroma(JpegChromaSubsampling sampling, int horizontal, int vertical, CancellationToken token)
     {
         var encoded = CreateImage(sampling, token);
-        var planes = new byte[JpegPdfImages.GetInfo(encoded.WrittenSpan, token).ByteCount];
+        var planes = new byte[JpegPdfImages.GetInformation(encoded.WrittenSpan, token).ByteCount];
         _ = JpegPdfImages.Decode(encoded.WrittenSpan, planes, JpegPdfColorTransform.None, token);
         using var decoder = Open(Width, Height);
         List<VideoFrame> output = [];
@@ -208,12 +208,12 @@ public sealed class MotionJpegDecoderTests
     /// <returns>The compressed image.</returns>
     private static ArrayBufferWriter<byte> CreateImage(JpegChromaSubsampling sampling, CancellationToken token)
     {
-        const int RgbChannels = 3;
+        const int RedGreenBlueChannels = 3;
         const int Quality = 95;
-        var input = new byte[Width * Height * RgbChannels];
+        var input = new byte[Width * Height * RedGreenBlueChannels];
         new SeededRandom(Width).NextBytes(input);
         var output = new ArrayBufferWriter<byte>();
-        JpegEncoder.EncodeRgb24(input, new(Width, Height), Quality, sampling, output, token);
+        JpegEncoder.EncodeRedGreenBlue24(input, new(Width, Height), Quality, sampling, output, token);
         return output;
     }
 
@@ -224,12 +224,12 @@ public sealed class MotionJpegDecoderTests
     /// <returns>The complete baseline JPEG.</returns>
     private static ArrayBufferWriter<byte> CreateField(int height, int seed, CancellationToken token)
     {
-        const int RgbChannels = 3;
+        const int RedGreenBlueChannels = 3;
         const int Quality = 92;
-        var input = new byte[Width * height * RgbChannels];
+        var input = new byte[Width * height * RedGreenBlueChannels];
         new SeededRandom(seed).NextBytes(input);
         var output = new ArrayBufferWriter<byte>();
-        JpegEncoder.EncodeRgb24(input, new(Width, height), Quality, JpegChromaSubsampling.Yuv420, output, token);
+        JpegEncoder.EncodeRedGreenBlue24(input, new(Width, height), Quality, JpegChromaSubsampling.Yuv420, output, token);
         return output;
     }
 
@@ -267,7 +267,7 @@ public sealed class MotionJpegDecoderTests
     {
         const int FieldCount = MotionJpegFieldCoding.MaximumFields;
         const int HorizontalDivisor = 2;
-        var expected = new byte[JpegPdfImages.GetInfo(jpeg, token).ByteCount];
+        var expected = new byte[JpegPdfImages.GetInformation(jpeg, token).ByteCount];
         _ = JpegPdfImages.Decode(jpeg, expected, JpegPdfColorTransform.None, token);
         var plane = Width * rows;
         for (var row = 0; row < rows; row++)

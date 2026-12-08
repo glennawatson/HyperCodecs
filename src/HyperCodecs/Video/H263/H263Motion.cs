@@ -25,7 +25,7 @@ internal static class H263Motion
     /// <returns>The wrapped motion vector.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static H263MotionVector ReadVector(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         scoped ReadOnlySpan<H263MotionVector> above,
         H263MotionVector left,
         bool resetAbove,
@@ -37,7 +37,7 @@ internal static class H263Motion
     /// <param name="predictor">The vector predicted from the available neighbours.</param>
     /// <param name="motion">The picture's motion vector rules.</param>
     /// <returns>The wrapped motion vector.</returns>
-    internal static H263MotionVector ReadVector(scoped ref MsbBitReader bits, H263MotionVector predictor, H263PictureMotion motion)
+    internal static H263MotionVector ReadVector(scoped ref MostSignificantBitReader bits, H263MotionVector predictor, H263PictureMotion motion)
     {
         if (motion.UsesExtendedVectors)
         {
@@ -55,7 +55,7 @@ internal static class H263Motion
     /// <param name="writer">The output at the vector field.</param>
     /// <param name="vector">The absolute vector in half-luma-pixel units.</param>
     /// <param name="predictor">The vector predicted from the preceding macroblocks.</param>
-    internal static void WriteVector(scoped ref MsbBitWriter writer, H263MotionVector vector, H263MotionVector predictor)
+    internal static void WriteVector(scoped ref MostSignificantBitWriter writer, H263MotionVector vector, H263MotionVector predictor)
     {
         const int Bias = H263MotionRange.DifferenceBias;
         var horizontal = H263MotionRange.Wrap(vector.X - predictor.X, -Bias) + Bias;
@@ -177,7 +177,7 @@ internal static class H263Motion
         if (referenceLeft >= 0 && referenceTop >= 0
             && referenceLeft + side + (vector.X & 1) <= stride && referenceTop + side + (vector.Y & 1) <= source.Length / stride)
         {
-            PredictRows(source[((referenceTop * stride) + referenceLeft)..], output, stride, side, vector, motion.RoundsDown);
+            PredictRows(source[((referenceTop * stride) + referenceLeft)..], output, stride, side, vector, motion.RoundsDown, Vector128.IsHardwareAccelerated);
             return;
         }
 
@@ -192,11 +192,46 @@ internal static class H263Motion
         }
     }
 
+    /// <summary>Copies whole-pixel rows or applies the bilinear interpolation in H.263 Figure 13.</summary>
+    /// <param name="source">The plane at the upper left reference sample.</param>
+    /// <param name="destination">The plane at the first output sample.</param>
+    /// <param name="stride">The row length in samples.</param>
+    /// <param name="side">The number of rows and samples per row.</param>
+    /// <param name="vector">The vector whose fractional bits select interpolation.</param>
+    /// <param name="roundsDown">Whether to use the smaller rounding offsets.</param>
+    /// <param name="vectorize">Whether to interpolate a row with vectors.</param>
+    internal static void PredictRows(ReadOnlySpan<byte> source, Span<byte> destination, int stride, int side, H263MotionVector vector, bool roundsDown, bool vectorize)
+    {
+        var halfX = vector.X & 1;
+        var halfY = (vector.Y & 1) * stride;
+        for (var row = 0; row < side; row++)
+        {
+            var start = row * stride;
+            if ((halfX | halfY) == 0)
+            {
+                source.Slice(start, side).CopyTo(destination[start..]);
+                continue;
+            }
+
+            if (vectorize && side is H263AdvancedPrediction.BlockSide or H263Format.MacroblockSide)
+            {
+                StorePrediction(source, destination, start, halfX, halfY, roundsDown, side == Vector64<byte>.Count);
+                continue;
+            }
+
+            for (var column = 0; column < side; column++)
+            {
+                var offset = start + column;
+                destination[offset] = Interpolate(source, offset, halfX, halfY, roundsDown);
+            }
+        }
+    }
+
     /// <summary>Reads one signed difference from the motion VLC table.</summary>
     /// <param name="bits">The reader at the start of the difference.</param>
     /// <returns>The difference, in half-luma-pixel units.</returns>
     /// <exception cref="InvalidDataException">The codeword is invalid or truncated.</exception>
-    private static int ReadDifference(scoped ref MsbBitReader bits)
+    private static int ReadDifference(scoped ref MostSignificantBitReader bits)
     {
         var index = H263PictureCodes.MotionDifferences.Decode(ref bits);
         return index != PrefixCodeTable.Invalid && !bits.IsOverrun
@@ -216,40 +251,6 @@ internal static class H263Motion
     /// <param name="component">The luma displacement.</param>
     /// <returns>The chroma displacement in half-pixel units.</returns>
     private static int RoundChroma(int component) => (component >> 1) | (component & 1);
-
-    /// <summary>Copies whole-pixel rows or applies the bilinear interpolation in H.263 Figure 13.</summary>
-    /// <param name="source">The plane at the upper left reference sample.</param>
-    /// <param name="destination">The plane at the first output sample.</param>
-    /// <param name="stride">The row length in samples.</param>
-    /// <param name="side">The number of rows and samples per row.</param>
-    /// <param name="vector">The vector whose fractional bits select interpolation.</param>
-    /// <param name="roundsDown">Whether to use the smaller rounding offsets.</param>
-    private static void PredictRows(ReadOnlySpan<byte> source, Span<byte> destination, int stride, int side, H263MotionVector vector, bool roundsDown)
-    {
-        var halfX = vector.X & 1;
-        var halfY = (vector.Y & 1) * stride;
-        for (var row = 0; row < side; row++)
-        {
-            var start = row * stride;
-            if ((halfX | halfY) == 0)
-            {
-                source.Slice(start, side).CopyTo(destination[start..]);
-                continue;
-            }
-
-            if (Vector128.IsHardwareAccelerated && side is H263AdvancedPrediction.BlockSide or H263Format.MacroblockSide)
-            {
-                StorePrediction(source, destination, start, halfX, halfY, roundsDown, side == Vector64<byte>.Count);
-                continue;
-            }
-
-            for (var column = 0; column < side; column++)
-            {
-                var offset = start + column;
-                destination[offset] = Interpolate(source, offset, halfX, halfY, roundsDown);
-            }
-        }
-    }
 
     /// <summary>Interpolates a vector of samples without touching the bytes beyond the block's row.</summary>
     /// <param name="source">The packed plane starting at the first reference sample.</param>

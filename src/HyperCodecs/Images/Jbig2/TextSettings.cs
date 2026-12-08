@@ -13,7 +13,7 @@ namespace HyperCodecs.Images.Jbig2;
 /// <param name="Transposed">Whether the primary reading direction is vertical.</param>
 /// <param name="Operation">The symbol composition operator.</param>
 /// <param name="Black">Whether the text region starts black.</param>
-/// <param name="DeltaS">The signed offset added to each primary coordinate delta within a strip.</param>
+/// <param name="DeltaAlong">The signed offset added to each primary coordinate delta within a strip.</param>
 /// <param name="Refinement">The refinement settings when symbol instances may be refined.</param>
 internal readonly record struct TextSettings(
     ImageSize Size,
@@ -24,7 +24,7 @@ internal readonly record struct TextSettings(
     bool Transposed,
     byte Operation,
     bool Black,
-    int DeltaS,
+    int DeltaAlong,
     RefinementSettings? Refinement)
 {
     /// <summary>Sets the text layout for a composed dictionary symbol as specified in T.88 Table 17.</summary>
@@ -33,5 +33,5 @@ internal readonly record struct TextSettings(
     /// <param name="refinement">The dictionary's refinement template.</param>
     /// <returns>The aggregate text layout.</returns>
     internal static TextSettings ForAggregate(ImageSize size, int instances, RefinementSettings refinement) =>
-        new(size, instances, 1, Right: false, Bottom: false, Transposed: false, Operation: 0, Black: false, DeltaS: 0, refinement);
+        new(size, instances, 1, Right: false, Bottom: false, Transposed: false, Operation: 0, Black: false, DeltaAlong: 0, refinement);
 }

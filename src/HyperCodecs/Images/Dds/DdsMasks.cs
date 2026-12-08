@@ -25,17 +25,17 @@ internal readonly record struct DdsMasks(int Bytes, ulong Red, ulong Green, ulon
     internal const ulong Alpha8 = 0xFF000000;
 
     /// <summary>The number of bytes in a packed 24-bit pixel.</summary>
-    internal const int Rgb24Bytes = 3;
+    internal const int RedGreenBlue24Bytes = 3;
 
     /// <summary>Gets the canonical packed RGBA8 layout.</summary>
-    internal static DdsMasks Rgba8 => new(ImageSize.PixelBytes, Red8, Green8, Blue8, Alpha8);
+    internal static DdsMasks RedGreenBlueAlpha8 => new(ImageSize.PixelBytes, Red8, Green8, Blue8, Alpha8);
 
     /// <summary>Gets the canonical packed BGRA8 layout.</summary>
-    internal static DdsMasks Bgra8 => new(ImageSize.PixelBytes, Blue8, Green8, Red8, Alpha8);
+    internal static DdsMasks BlueGreenRedAlpha8 => new(ImageSize.PixelBytes, Blue8, Green8, Red8, Alpha8);
 
     /// <summary>Gets the canonical packed BGRX8 layout.</summary>
-    internal static DdsMasks Bgrx8 => new(ImageSize.PixelBytes, Blue8, Green8, Red8, 0);
+    internal static DdsMasks BlueGreenRedUnused8 => new(ImageSize.PixelBytes, Blue8, Green8, Red8, 0);
 
     /// <summary>Gets the canonical packed BGR24 layout.</summary>
-    internal static DdsMasks Bgr24 => new(Rgb24Bytes, Blue8, Green8, Red8, 0);
+    internal static DdsMasks BlueGreenRed24 => new(RedGreenBlue24Bytes, Blue8, Green8, Red8, 0);
 }

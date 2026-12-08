@@ -28,7 +28,7 @@ internal static class Av1FrameReferences
     /// <param name="invalid">Receives the mask of slots invalidated by different reference hints.</param>
     /// <returns>The inter prediction header, or the default value for an intra picture.</returns>
     internal static Av1InterFrame Read(
-        ref MsbBitReader bits,
+        ref MostSignificantBitReader bits,
         in Av1VideoSequence sequence,
         Av1FramePicture picture,
         Av1FrameControl control,
@@ -66,7 +66,12 @@ internal static class Av1FrameReferences
     /// <param name="control">The refresh mask.</param>
     /// <param name="references">Live references in slot order.</param>
     /// <returns>The mask of slots with conflicting hints.</returns>
-    private static int ReadInvalidSlotMask(ref MsbBitReader bits, in Av1VideoSequence sequence, Av1FramePicture picture, Av1FrameControl control, ReadOnlySpan<Av1ReferencePicture> references)
+    private static int ReadInvalidSlotMask(
+        ref MostSignificantBitReader bits,
+        in Av1VideoSequence sequence,
+        Av1FramePicture picture,
+        Av1FrameControl control,
+        ReadOnlySpan<Av1ReferencePicture> references)
     {
         if (sequence.OrderBits == 0 || !picture.ErrorResilient || (picture.Intra && control.Refresh == Av1ReferenceState.RefreshAll))
         {
@@ -92,7 +97,7 @@ internal static class Av1FrameReferences
     /// <param name="invalid">The mask of invalidated slots for this picture.</param>
     /// <returns>The packed slot indices.</returns>
     /// <exception cref="InvalidDataException">The frame names a missing reference.</exception>
-    private static uint ReadSlots(ref MsbBitReader bits, in Av1VideoSequence sequence, ReadOnlySpan<Av1ReferencePicture> references, int invalid)
+    private static uint ReadSlots(ref MostSignificantBitReader bits, in Av1VideoSequence sequence, ReadOnlySpan<Av1ReferencePicture> references, int invalid)
     {
         Av1Syntax.Reject(ref bits, sequence.OrderBits != 0 && bits.ReadBit(), "Managed AV1 video decoding requires explicit reference indices.");
         uint selected = 0;
@@ -118,7 +123,7 @@ internal static class Av1FrameReferences
     private static void CheckPrimary(Av1FrameControl control, uint selected, ReadOnlySpan<Av1ReferencePicture> references)
     {
         var inter = new Av1InterFrame { References = selected };
-        if (control.Primary != Av1UncompressedHeader.PrimaryNone && !references[inter.GetSlot(control.Primary)].DefaultCdf)
+        if (control.Primary != Av1UncompressedHeader.PrimaryNone && !references[inter.GetSlot(control.Primary)].DefaultCumulativeDistributionFunction)
         {
             throw new NotSupportedException("Managed AV1 video decoding cannot import adapted primary-reference CDFs.");
         }
@@ -127,7 +132,7 @@ internal static class Av1FrameReferences
     /// <summary>Checks whether all coded dimensions were inferred from a named reference.</summary>
     /// <param name="bits">The frame size with references syntax.</param>
     /// <returns>True when the frame inherits the dimensions of an available picture.</returns>
-    private static bool ReadsSizeFromReference(ref MsbBitReader bits)
+    private static bool ReadsSizeFromReference(ref MostSignificantBitReader bits)
     {
         for (var index = 0; index < Av1InterFrame.Count; index++)
         {
@@ -145,7 +150,7 @@ internal static class Av1FrameReferences
     /// <param name="sequence">The sequence maximum dimensions.</param>
     /// <param name="sizeOverride">True when the picture sends different coded dimensions.</param>
     /// <param name="size">The expected track dimensions.</param>
-    private static void ReadGeometry(ref MsbBitReader bits, in Av1VideoSequence sequence, bool sizeOverride, ImageSize size)
+    private static void ReadGeometry(ref MostSignificantBitReader bits, in Av1VideoSequence sequence, bool sizeOverride, ImageSize size)
     {
         var coded = sizeOverride
             ? new ImageSize((int)bits.Read(sequence.WidthBits) + 1, (int)bits.Read(sequence.HeightBits) + 1)
@@ -166,7 +171,7 @@ internal static class Av1FrameReferences
     /// <param name="bits">The raw super-resolution field.</param>
     /// <param name="sequence">The sequence tool flags.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void RejectSuperResolution(ref MsbBitReader bits, in Av1VideoSequence sequence) =>
+    private static void RejectSuperResolution(ref MostSignificantBitReader bits, in Av1VideoSequence sequence) =>
         Av1Syntax.Reject(ref bits, (sequence.Tools & Av1VideoTools.SuperResolution) != 0 && bits.ReadBit(), "Managed AV1 video decoding does not implement super-resolution.");
 
     /// <summary>Reads motion precision and validates which motion fields are needed.</summary>
@@ -178,7 +183,7 @@ internal static class Av1FrameReferences
     /// <param name="references">The validated reference slots.</param>
     /// <returns>The motion and reference settings.</returns>
     private static Av1InterFrame ReadMotion(
-        ref MsbBitReader bits,
+        ref MostSignificantBitReader bits,
         in Av1VideoSequence sequence,
         Av1FramePicture picture,
         Av1FrameControl control,

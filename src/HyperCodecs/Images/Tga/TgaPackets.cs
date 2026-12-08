@@ -103,7 +103,7 @@ internal ref struct TgaPackets
         var sourceOffset = 0;
         if (!rightToLeft && _samples.CanShuffle)
         {
-            column = TgaBgr.Write(source, output, _pixelBytes, _samples.HasStraightAlpha);
+            column = TgaBlueGreenRed.Write(source, output, _pixelBytes, _samples.HasStraightAlpha);
             sourceOffset = column * _pixelBytes;
         }
 

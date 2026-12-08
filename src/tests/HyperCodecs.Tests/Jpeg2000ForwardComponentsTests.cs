@@ -20,7 +20,7 @@ public sealed class Jpeg2000ForwardComponentsTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task EncodeRgba_ReversibleTransform_PreservesRgb(bool jp2, CancellationToken token)
+    public async Task EncodeRedGreenBlueAlpha_ReversibleTransform_PreservesRedGreenBlue(bool jp2, CancellationToken token)
     {
         const int Width = 37;
         const int Height = 27;
@@ -28,7 +28,7 @@ public sealed class Jpeg2000ForwardComponentsTests
         const int Levels = 2;
         const int Seed = 2411;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(Seed);
         for (var index = 0; index < pixels.Length; index++)
         {
@@ -98,7 +98,7 @@ public sealed class Jpeg2000ForwardComponentsTests
         var lastChroma = Jpeg2000Quantization.Read(quantizers.Get(Jpeg2000Header.ColorComponents - 1), 0).BitPlanes;
         var alpha = Jpeg2000Quantization.Read(quantizers.Get(Channels - 1), 0).BitPlanes;
         var actual = new int[raster.Planes.Length];
-        var info = Jpeg2000Decoder.DecodePlanar(writer.WrittenSpan, actual, token);
+        var information = Jpeg2000Decoder.DecodePlanar(writer.WrittenSpan, actual, token);
         writer.ResetWrittenCount();
         var independentOptions = options with { ColorTransform = false };
         Jpeg2000Encoder.EncodePackedJpx(raster.Bytes, new(size, Channels, Depth), independentOptions, metadata, writer, token);
@@ -107,7 +107,7 @@ public sealed class Jpeg2000ForwardComponentsTests
         var sameAlpha = independent.AsSpan(AlphaStart).SequenceEqual(actual.AsSpan(AlphaStart));
         var error = MaximumDifference(raster.Planes, actual);
         var extra = lossy ? 0 : 1;
-        await Assert.That(info.Components).IsEqualTo(Channels);
+        await Assert.That(information.Components).IsEqualTo(Channels);
         await Assert.That(header.Coding.Transform).IsTrue();
         await Assert.That(header.Coding.Irreversible).IsEqualTo(lossy);
         await Assert.That(firstChroma).IsEqualTo(nominal + extra);

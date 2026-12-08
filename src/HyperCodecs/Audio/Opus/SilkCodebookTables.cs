@@ -45,7 +45,7 @@ internal static class SilkCodebookTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the first stage index of the narrowband and mediumband codebook: unvoiced then voiced.</summary>
-    internal static ReadOnlySpan<byte> NarrowIndexIcdf =>
+    internal static ReadOnlySpan<byte> NarrowIndexProbabilityTable =>
     [
         0xD4, 0xB2, 0x94, 0x81, 0x6C, 0x60, 0x55, 0x52,
         0x4F, 0x4D, 0x3D, 0x3B, 0x39, 0x38, 0x33, 0x31,
@@ -95,7 +95,7 @@ internal static class SilkCodebookTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the second stage residuals of the narrowband and mediumband codebook: 8 groups of 9.</summary>
-    internal static ReadOnlySpan<byte> NarrowResidualIcdf =>
+    internal static ReadOnlySpan<byte> NarrowResidualProbabilityTable =>
     [
         0xFF, 0xFE, 0xFD, 0xEE, 0x0E, 0x03, 0x02, 0x01, 0x00,
         0xFF, 0xFE, 0xFC, 0xDA, 0x23, 0x03, 0x02, 0x01, 0x00,
@@ -158,7 +158,7 @@ internal static class SilkCodebookTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the first stage index of the wideband codebook: unvoiced then voiced.</summary>
-    internal static ReadOnlySpan<byte> WideIndexIcdf =>
+    internal static ReadOnlySpan<byte> WideIndexProbabilityTable =>
     [
         0xE1, 0xCC, 0xC9, 0xB8, 0xB7, 0xAF, 0x9E, 0x9A,
         0x99, 0x87, 0x77, 0x73, 0x71, 0x6E, 0x6D, 0x63,
@@ -208,7 +208,7 @@ internal static class SilkCodebookTables
     ];
 
     /// <summary>Gets the inverse cumulative frequencies of the second stage residuals of the wideband codebook: 8 groups of 9.</summary>
-    internal static ReadOnlySpan<byte> WideResidualIcdf =>
+    internal static ReadOnlySpan<byte> WideResidualProbabilityTable =>
     [
         0xFF, 0xFE, 0xFD, 0xF4, 0x0C, 0x03, 0x02, 0x01, 0x00,
         0xFF, 0xFE, 0xFC, 0xE0, 0x26, 0x03, 0x02, 0x01, 0x00,

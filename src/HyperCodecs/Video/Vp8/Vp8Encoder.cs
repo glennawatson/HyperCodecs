@@ -19,7 +19,7 @@ public static class Vp8Encoder
     /// <exception cref="ArgumentNullException">The destination is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A dimension, plane length, or the first partition length cannot be represented.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
-    public static void EncodeKeyFrame(YuvPlanes planes, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    public static void EncodeKeyFrame(LumaChromaPlanes planes, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
         Validate(planes);
@@ -45,7 +45,7 @@ public static class Vp8Encoder
     /// <summary>Checks the 14-bit dimensions and exact packed 4:2:0 plane lengths.</summary>
     /// <param name="planes">The input to validate before writing the frame.</param>
     /// <exception cref="ArgumentOutOfRangeException">A dimension or a plane length is out of range.</exception>
-    private static void Validate(YuvPlanes planes)
+    private static void Validate(LumaChromaPlanes planes)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(planes.Width, nameof(planes));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(planes.Height, nameof(planes));

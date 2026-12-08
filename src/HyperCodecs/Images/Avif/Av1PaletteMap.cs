@@ -15,9 +15,9 @@ internal static class Av1PaletteMap
     /// <param name="cancellationToken">Cancels between diagonals.</param>
     internal static void Read(ref Av1SymbolReader symbols, scoped Span<byte> map, ImageSize size, int colors, CancellationToken cancellationToken)
     {
-        var defaults = Av1PaletteCdfs.Indices(colors);
-        Span<ushort> probabilities = stackalloc ushort[Av1Palette.MaxColors * Av1PaletteCdfs.Contexts];
-        Span<byte> counts = stackalloc byte[Av1PaletteCdfs.Contexts];
+        var defaults = Av1PaletteCumulativeDistributions.Indices(colors);
+        Span<ushort> probabilities = stackalloc ushort[Av1Palette.MaximumColors * Av1PaletteCumulativeDistributions.Contexts];
+        Span<byte> counts = stackalloc byte[Av1PaletteCumulativeDistributions.Contexts];
         defaults.CopyTo(probabilities);
         counts.Clear();
         map[0] = (byte)symbols.ReadNonSymmetric(colors);
@@ -29,14 +29,14 @@ internal static class Av1PaletteMap
             {
                 var row = diagonal - column;
                 var order = Av1PaletteNeighbors.GetOrder(map, size.Width, row, column);
-                var cdf = probabilities.Slice(order.Context * colors, colors);
-                var symbol = symbols.ReadAdaptive(cdf, ref counts[order.Context]);
+                var cumulativeDistribution = probabilities.Slice(order.Context * colors, colors);
+                var symbol = symbols.ReadAdaptive(cumulativeDistribution, ref counts[order.Context]);
                 map[(row * size.Width) + column] = order.Decode(symbol);
             }
         }
     }
 
-    /// <summary>Writes the luma index map without CDF updates.</summary>
+    /// <summary>Writes the luma index map without cumulative distribution updates.</summary>
     /// <param name="symbols">The tile's arithmetic writer.</param>
     /// <param name="map">The visible and edge-extended indices.</param>
     /// <param name="size">The mode-grid dimensions.</param>
@@ -44,7 +44,7 @@ internal static class Av1PaletteMap
     /// <param name="cancellationToken">Cancels between diagonals.</param>
     internal static void Write(ref Av1SymbolWriter symbols, scoped ReadOnlySpan<byte> map, ImageSize size, int colors, CancellationToken cancellationToken)
     {
-        var probabilities = Av1PaletteCdfs.Indices(colors);
+        var probabilities = Av1PaletteCumulativeDistributions.Indices(colors);
         symbols.WriteNonSymmetric(map[0], colors);
         for (var diagonal = 1; diagonal < size.Width + size.Height - 1; diagonal++)
         {
@@ -54,8 +54,8 @@ internal static class Av1PaletteMap
             {
                 var row = diagonal - column;
                 var order = Av1PaletteNeighbors.GetOrder(map, size.Width, row, column);
-                var cdf = probabilities.Slice(order.Context * colors, colors);
-                symbols.Write(cdf, order.Encode(map[(row * size.Width) + column]));
+                var cumulativeDistribution = probabilities.Slice(order.Context * colors, colors);
+                symbols.Write(cumulativeDistribution, order.Encode(map[(row * size.Width) + column]));
             }
         }
     }

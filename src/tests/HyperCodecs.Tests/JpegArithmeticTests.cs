@@ -13,6 +13,9 @@ namespace HyperCodecs.Tests;
 /// <summary>Checks SOF9 coefficient decoding, restart boundaries, and malformed arithmetic input.</summary>
 public sealed class JpegArithmeticTests
 {
+    /// <summary>The side of one block.</summary>
+    private const int Block = 8;
+
     /// <summary>The number of decisions packed into one reference byte.</summary>
     private const int ByteBits = 8;
 
@@ -28,7 +31,7 @@ public sealed class JpegArithmeticTests
     /// <summary>A quantisation step that makes the nonzero coefficients visible in RGBA8.</summary>
     private const byte QuantisationStep = 24;
 
-    /// <summary>The sample value for a block with DC=1 at quantisation step 24.</summary>
+    /// <summary>The sample value for a block with average=1 at quantisation step 24.</summary>
     private const byte RestartGray = 131;
 
     /// <summary>The sample value when all quantised coefficients are zero.</summary>
@@ -57,6 +60,9 @@ public sealed class JpegArithmeticTests
         0xFF, 0xDB, 0x00, 0x43, 0x00,
     ];
 
+    /// <summary>Gets entropy bytes that decode to an average of 32768.</summary>
+    private static ReadOnlySpan<byte> OversizedAverage => [0xD2, 0xF1, 0x40, 0x2D];
+
     /// <summary>Gets a chosen code byte FF, its stuffing byte, and EOI.</summary>
     private static ReadOnlySpan<byte> AdaptiveEntropy => [0xFF, 0x00, 0xFF, 0xD9];
 
@@ -75,17 +81,17 @@ public sealed class JpegArithmeticTests
         await Assert.That(result).IsEqualTo(AdaptiveEntropyBytes);
     }
 
-    /// <summary>Checks the inverse transform of a grayscale block containing only its first AC coefficient.</summary>
+    /// <summary>Checks the inverse transform of a grayscale block containing only its first detail coefficient.</summary>
     /// <param name="cancellationToken">Cancels parsing and decoding.</param>
     /// <returns>A task representing the comparison.</returns>
     [Test]
-    public async Task Decode_ArithmeticGrayAc_MatchesSpatialSamples(CancellationToken cancellationToken)
+    public async Task Decode_ArithmeticGrayDetail_MatchesSpatialSamples(CancellationToken cancellationToken)
     {
-        var size = new ImageSize(JpegDctOrder.Side, 1);
+        var size = new ImageSize(JpegDiscreteCosineTransformOrder.Side, 1);
 
-        // Table F.5 decisions: zero DC, no EOB, nonzero k=1, positive, magnitude one, EOB.
+        // Table F.5 decisions: zero average, no EOB, nonzero k=1, positive, magnitude one, EOB.
         var source = MakeGray(size, [0x80]);
-        var actual = new byte[size.RgbaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(source, actual, cancellationToken)).IsEqualTo(size);
 
         // 128 + 24/(4*sqrt(2)) * cos((2*x+1)*pi/16), rounded to the nearest sample.
@@ -96,22 +102,22 @@ public sealed class JpegArithmeticTests
     /// <param name="cancellationToken">Cancels parsing and decoding.</param>
     /// <returns>A task representing the comparison.</returns>
     [Test]
-    public async Task Decode_ArithmeticInterleavedYcbcr_ProducesOpaqueNeutralGray(CancellationToken cancellationToken)
+    public async Task Decode_ArithmeticInterleavedLumaChroma_ProducesOpaqueNeutralGray(CancellationToken cancellationToken)
     {
         var size = new ImageSize(1, 1);
         var output = new ArrayBufferWriter<byte>();
         WriteFramePrefix(output);
         WriteFrame(output, size, color: true);
 
-        // Three pairs of zero DC and EOB, on three independent probability-table destinations.
+        // Three pairs of zero average and EOB, on three independent probability-table destinations.
         ReadOnlySpan<byte> scan = [0xFF, 0xDA, 0x00, 0x0C, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x22, 0x00, 0x3F, 0x00, 0x3C, 0xFF, 0xD9];
         output.Write(scan);
-        var actual = new byte[size.RgbaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(output.WrittenMemory, actual, cancellationToken)).IsEqualTo(size);
         await Assert.That(MatchesGray(actual, [NeutralGray])).IsTrue();
     }
 
-    /// <summary>Checks that restarting clears both the DC predictor and adaptive bins.</summary>
+    /// <summary>Checks that restarting clears both the average predictor and adaptive bins.</summary>
     /// <param name="cancellationToken">Cancels parsing and decoding.</param>
     /// <returns>A task representing the comparison.</returns>
     [Test]
@@ -120,11 +126,11 @@ public sealed class JpegArithmeticTests
         const int Width = 17;
         var size = new ImageSize(Width, 1);
 
-        // Each interval codes DC +1 followed by EOB. The reduced codeword 0xB4 is valid for each interval.
+        // Each interval codes average +1 followed by EOB. The reduced codeword 0xB4 is valid for each interval.
         var source = MakeGray(size, [0xB4, 0xFF, 0xD0, 0xB4, 0xFF, 0xD1, 0xB4], restart: true);
         var expected = new byte[Width];
         expected.AsSpan().Fill(RestartGray);
-        var actual = new byte[size.RgbaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(source, actual, cancellationToken)).IsEqualTo(size);
         await Assert.That(MatchesGray(actual, expected)).IsTrue();
     }
@@ -135,10 +141,23 @@ public sealed class JpegArithmeticTests
     [Test]
     public async Task Decode_ArithmeticRestartOutOfSequence_RejectsFrame(CancellationToken cancellationToken)
     {
-        var size = new ImageSize(JpegDctOrder.Side + 1, 1);
+        var size = new ImageSize(JpegDiscreteCosineTransformOrder.Side + 1, 1);
         var source = MakeGray(size, [0xB4, 0xFF, 0xD1, 0xB4], restart: true);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, output, cancellationToken)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Rejects an average whose difference carries it past the signed sixteen-bit range.</summary>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    /// <returns>A task that completes after the frame is rejected.</returns>
+    [Test]
+    public async Task Decode_ArithmeticAverageBeyondRange_RejectsFrame(CancellationToken cancellationToken)
+    {
+        // The decisions are a positive difference with a fourteen-bit leading bit and a suffix of ones, which sum to 32768.
+        var size = new ImageSize(Block, Block);
+        var source = MakeGray(size, OversizedAverage);
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
+        await Assert.That(() => ImageDecoders.Decode(source, output, cancellationToken)).Throws<InvalidDataException>().WithMessageContaining("DC coefficient");
     }
 
     /// <summary>Checks that arbitrary bounded arithmetic data either decodes or rejects as invalid.</summary>
@@ -188,7 +207,7 @@ public sealed class JpegArithmeticTests
         WriteFrame(output, size, color: false);
         if (restart)
         {
-            // Define interval one, DC range L=U=2 and AC pivot seven.
+            // Define interval one, average range L=U=2 and detail pivot seven.
             ReadOnlySpan<byte> conditioning = [0xFF, 0xDD, 0x00, 0x04, 0x00, 0x01, 0xFF, 0xCC, 0x00, 0x06, 0x00, 0x22, 0x10, 0x07];
             output.Write(conditioning);
         }
@@ -206,8 +225,8 @@ public sealed class JpegArithmeticTests
     private static void WriteFramePrefix(ArrayBufferWriter<byte> output)
     {
         output.Write(Prefix);
-        output.GetSpan(JpegDctOrder.Coefficients)[..JpegDctOrder.Coefficients].Fill(QuantisationStep);
-        output.Advance(JpegDctOrder.Coefficients);
+        output.GetSpan(JpegDiscreteCosineTransformOrder.Coefficients)[..JpegDiscreteCosineTransformOrder.Coefficients].Fill(QuantisationStep);
+        output.Advance(JpegDiscreteCosineTransformOrder.Coefficients);
     }
 
     /// <summary>Writes a grayscale or three-component SOF9 frame marker.</summary>
@@ -257,13 +276,13 @@ public sealed class JpegArithmeticTests
             entropy.Advance(value == byte.MaxValue ? sizeof(ushort) : 1);
         }
 
-        var size = new ImageSize(JpegDctOrder.Side, JpegDctOrder.Side);
+        var size = new ImageSize(JpegDiscreteCosineTransformOrder.Side, JpegDiscreteCosineTransformOrder.Side);
         var source = MakeGray(size, entropy.WrittenSpan);
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = byte.MaxValue;
         try
         {
-            if (ImageDecoders.Decode(source, output.AsSpan(0, size.RgbaByteCount), cancellationToken) != size)
+            if (ImageDecoders.Decode(source, output.AsSpan(0, size.RedGreenBlueAlphaByteCount), cancellationToken) != size)
             {
                 return false;
             }

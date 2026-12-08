@@ -60,8 +60,8 @@ internal readonly record struct JpegXlHybridInteger(int Split, int High, int Low
 
         var encoded = High + Low;
         var count = Split - encoded + ((token - threshold) >> encoded);
-        const int MaxExponent = 31;
-        if (count + encoded > MaxExponent)
+        const int MaximumExponent = 31;
+        if (count + encoded > MaximumExponent)
         {
             throw new InvalidDataException("JPEG XL hybrid integer overflows its value range.");
         }

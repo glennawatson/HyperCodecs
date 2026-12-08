@@ -32,7 +32,7 @@ public class ImageBoxReductionBenchmarks
     private ImageSize _size;
 
     /// <summary>Gets or sets the sample layout.</summary>
-    [Params(ImageResampleLayout.Gray8, ImageResampleLayout.Rgbx8, ImageResampleLayout.Rgba8)]
+    [Params(ImageResampleLayout.Gray8, ImageResampleLayout.RedGreenBlueUnused8, ImageResampleLayout.RedGreenBlueAlpha8)]
     public ImageResampleLayout Layout { get; set; }
 
     /// <summary>Gets or sets the side length of a complete box.</summary>

@@ -6,7 +6,7 @@ using System.Diagnostics;
 
 namespace HyperCodecs.Images.Jpeg2000;
 
-/// <summary>Controls the JPEG 2000 Part 1 transform and packet layout.</summary>
+/// <summary>Controls the JPEG 2000 transform and packet layout.</summary>
 /// <param name="DecompositionLevels">The number of dyadic decompositions, from zero through 32.</param>
 /// <param name="TileSize">The nominal tile dimensions; edge tiles are clipped to the image.</param>
 /// <param name="PrecinctSize">The power-of-two precinct dimensions in each resolution, or an empty size for the Part 1 default.</param>
@@ -32,6 +32,12 @@ public readonly record struct Jpeg2000EncodingOptions(
     /// <summary>Gets or initializes CRG offsets in codestream component order, or empty to omit the marker.</summary>
     public ReadOnlyMemory<Jpeg2000ComponentRegistration> ComponentRegistrations { get; init; }
 
+    /// <summary>Gets or initializes Annex K point transforms for a raw codestream or JPX. JP2 does not support them.</summary>
+    public ReadOnlyMemory<Jpeg2000NonlinearTransformSegment> NonlinearTransforms { get; init; }
+
+    /// <summary>Gets or initializes the SIZ precision of each component when mapping source samples through the forward point transforms. Leave empty to supply already transformed samples.</summary>
+    public ReadOnlyMemory<Jpeg2000SamplePrecision> NonlinearCodedPrecisions { get; init; }
+
     /// <summary>Gets or initializes the order in which packets are written. Position-based orders use power-of-two component sampling.</summary>
     public Jpeg2000Progression Progression { get; init; }
 
@@ -47,11 +53,17 @@ public readonly record struct Jpeg2000EncodingOptions(
     /// <summary>Gets or initializes the code-block flags. Null selects continuous coding for one layer or independently reset and terminated passes for multiple layers.</summary>
     public Jpeg2000BlockStyle? BlockStyle { get; init; }
 
+    /// <summary>Gets or initializes whether code-blocks use the high-throughput (HTJ2K) block coder of ITU-T Rec. T.814.</summary>
+    /// <remarks>Each block becomes one cleanup pass in the first quality layer, and <see cref="BlockStyle"/> may only add <see cref="Jpeg2000BlockStyle.VerticalCausal"/>.</remarks>
+    public bool HighThroughput { get; init; }
+
     /// <summary>Gets the explicit block dimensions or the default square.</summary>
     internal ImageSize EffectiveBlockSize => CodeBlockSize == default ? new(Jpeg2000Encoder.TileSide, Jpeg2000Encoder.TileSide) : CodeBlockSize;
 
     /// <summary>Gets the flags to write in COD and use for entropy coding.</summary>
-    internal Jpeg2000BlockStyle EffectiveBlockStyle => BlockStyle ?? (QualityLayers == 1
-        ? Jpeg2000BlockStyle.None
-        : Jpeg2000BlockStyle.ResetContexts | Jpeg2000BlockStyle.TerminateEachPass);
+    internal Jpeg2000BlockStyle EffectiveBlockStyle => HighThroughput
+        ? Jpeg2000HighThroughputCoding.Style | (BlockStyle ?? Jpeg2000BlockStyle.None)
+        : BlockStyle ?? (QualityLayers == 1
+            ? Jpeg2000BlockStyle.None
+            : Jpeg2000BlockStyle.ResetContexts | Jpeg2000BlockStyle.TerminateEachPass);
 }

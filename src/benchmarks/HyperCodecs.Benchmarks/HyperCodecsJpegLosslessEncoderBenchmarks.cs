@@ -48,7 +48,7 @@ public class HyperCodecsJpegLosslessEncoderBenchmarks
     public void Setup()
     {
         var width = Side;
-        _pixels = new byte[new ImageSize(width, width).RgbaByteCount];
+        _pixels = new byte[new ImageSize(width, width).RedGreenBlueAlphaByteCount];
         _samples = new ushort[width * width];
         for (var y = 0; y < width; y++)
         {
@@ -68,7 +68,7 @@ public class HyperCodecsJpegLosslessEncoderBenchmarks
     /// <summary>Encodes the lossless RGB frame and returns its compressed size.</summary>
     /// <returns>The number of encoded bytes.</returns>
     [Benchmark]
-    public int EncodeJpegLosslessRgb()
+    public int EncodeJpegLosslessRedGreenBlue()
     {
         _output.ResetWrittenCount();
         JpegLosslessEncoder.Encode(_pixels, new(Side, Side), _output, CancellationToken.None);

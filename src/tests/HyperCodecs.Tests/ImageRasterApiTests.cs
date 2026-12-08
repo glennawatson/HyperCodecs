@@ -120,7 +120,7 @@ public sealed class ImageRasterApiTests
     {
         var output = new ArrayBufferWriter<byte>();
         var pixels = new byte[length];
-        await Assert.That(() => RgbaImage.CopyFrom(new(1, 1), pixels, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => RedGreenBlueAlphaImage.CopyFrom(new(1, 1), pixels, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => ImageEncoders.Encode(ImageFileFormat.Png, pixels, new(1, 1), output, cancellationToken))
             .Throws<ArgumentOutOfRangeException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
@@ -155,7 +155,7 @@ public sealed class ImageRasterApiTests
         byte[] pixels = [0xDE, 0x80, 0x51, 0x10];
         ImageSize size = new(1, 1);
         ImageEncoders.Encode(".CUR"u8, pixels, size, output, cancellationToken);
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         var frame = CursorImages.Decode(output.WrittenMemory, 0, decoded, cancellationToken);
         await Assert.That(frame).IsEqualTo(new(size, 0, 0));
         await Assert.That(decoded.AsSpan().SequenceEqual(pixels)).IsTrue();
@@ -174,7 +174,7 @@ public sealed class ImageRasterApiTests
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-jbig-three-line.jbg");
         var encoded = await File.ReadAllBytesAsync(path, cancellationToken);
         var size = JbigImages.GetSize(encoded, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         _ = JbigImages.Decode(encoded, pixels, cancellationToken);
         var actual = await ImageFiles.LoadAsync(path, cancellationToken);
         await Assert.That(actual.Size).IsEqualTo(size);
@@ -191,7 +191,7 @@ public sealed class ImageRasterApiTests
         try
         {
             var path = Path.Combine(directory.FullName, "sample.PnG");
-            var image = RgbaImage.CopyFrom(new(1, 1), [0xA7, 0x30, 0x54, 0x31], cancellationToken);
+            var image = RedGreenBlueAlphaImage.CopyFrom(new(1, 1), [0xA7, 0x30, 0x54, 0x31], cancellationToken);
             await ImageFiles.SaveAsync(path, image, cancellationToken);
             await Assert.That(() => ImageFiles.SaveAsync(path, image, new(canceled: true)).AsTask()).Throws<OperationCanceledException>();
             var loaded = await ImageFiles.LoadAsync(path, cancellationToken);

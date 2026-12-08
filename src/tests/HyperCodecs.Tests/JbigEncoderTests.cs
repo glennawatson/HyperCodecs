@@ -67,15 +67,15 @@ public sealed class JbigEncoderTests
     }
 
     /// <summary>Rejects color or transparency before modifying the output.</summary>
-    /// <param name="rgba">A non-bilevel input pixel in hexadecimal.</param>
+    /// <param name="redGreenBlueAlpha">A non-bilevel input pixel in hexadecimal.</param>
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments("808080FF")]
     [Arguments("00000000")]
-    public async Task Encode_NonBilevelPixel_LeavesWriterEmpty(string rgba, CancellationToken cancellationToken)
+    public async Task Encode_NonBilevelPixel_LeavesWriterEmpty(string redGreenBlueAlpha, CancellationToken cancellationToken)
     {
-        var pixels = Convert.FromHexString(rgba);
+        var pixels = Convert.FromHexString(redGreenBlueAlpha);
         var output = new ArrayBufferWriter<byte>();
         await Assert.That(() => JbigEncoder.Encode(pixels, new(1, 1), output, cancellationToken)).Throws<ArgumentException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
@@ -137,7 +137,7 @@ public sealed class JbigEncoderTests
     private static async Task AssertRoundTripAsync(BilevelImage image, CancellationToken cancellationToken)
     {
         var (size, bits) = image;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < bits.Length; index++)
         {
             var pixel = pixels.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes);

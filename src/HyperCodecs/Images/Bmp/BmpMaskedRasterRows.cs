@@ -27,7 +27,7 @@ internal static class BmpMaskedRasterRows
     /// <param name="output">The RGB24 row.</param>
     /// <param name="masks">The checked colour masks.</param>
     /// <param name="depth">The number of encoded bits per pixel.</param>
-    internal static void WriteRgb(ReadOnlySpan<byte> source, Span<byte> output, in BmpMasks masks, int depth)
+    internal static void WriteRedGreenBlue(ReadOnlySpan<byte> source, Span<byte> output, in BmpMasks masks, int depth)
     {
         var stride = depth / BmpHeader.IndexDepth;
         while (!output.IsEmpty)
@@ -37,7 +37,7 @@ internal static class BmpMaskedRasterRows
             output[1] = masks.Green.ExtractTruncated(sample);
             output[Red] = masks.Blue.ExtractTruncated(sample);
             source = source[stride..];
-            output = output[PackedRgbSamples.PixelBytes..];
+            output = output[PackedRedGreenBlueSamples.PixelBytes..];
         }
     }
 
@@ -46,7 +46,7 @@ internal static class BmpMaskedRasterRows
     /// <param name="output">The BGRA32 row.</param>
     /// <param name="masks">The checked colour and alpha masks.</param>
     /// <param name="depth">The number of encoded bits per pixel.</param>
-    internal static void WriteBgra(ReadOnlySpan<byte> source, Span<byte> output, in BmpMasks masks, int depth)
+    internal static void WriteBlueGreenRedAlpha(ReadOnlySpan<byte> source, Span<byte> output, in BmpMasks masks, int depth)
     {
         if (masks is { Blue.Maximum: byte.MaxValue, Green.Maximum: byte.MaxValue, Red.Maximum: byte.MaxValue, Alpha.Maximum: byte.MaxValue })
         {
@@ -83,7 +83,7 @@ internal static class BmpMaskedRasterRows
             return;
         }
 
-        if (BmpBgrRows.IsShuffleAccelerated)
+        if (BmpBlueGreenRedRows.IsShuffleAccelerated)
         {
             var indices = Vector128.Create(blue, green, red, alpha, blue, green, red, alpha, blue, green, red, alpha, blue, green, red, alpha) + PixelOffsets;
             var width = Vector128<byte>.Count;

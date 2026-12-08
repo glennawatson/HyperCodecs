@@ -81,8 +81,8 @@ internal static class SegmentPayloads
     /// <summary>The arithmetic generic template mask after shifting down one bit.</summary>
     internal const byte TemplateMask = 0x03;
 
-    /// <summary>The flag indicating MMR instead of arithmetic coding.</summary>
-    internal const byte MmrFlag = 0x01;
+    /// <summary>The flag indicating doubly modified read instead of arithmetic coding.</summary>
+    internal const byte ModifiedModifiedReadFlag = 0x01;
 
     /// <summary>The generic region flag selecting the extended template zero (T.88 §7.4.6.2).</summary>
     internal const byte ExtendedTemplate = 0x10;
@@ -175,9 +175,9 @@ internal static class SegmentPayloads
 
         const ushort ArithmeticMarker = 0xFFAC;
         var flags = source[GenericFlagsOffset];
-        var mmr = (flags & MmrFlag) != 0;
-        var start = mmr ? GenericHeaderLength : GenericHeaderLength + GetTemplateBytes(flags);
-        var marker = mmr ? (ushort)0 : ArithmeticMarker;
+        var modifiedModifiedRead = (flags & ModifiedModifiedReadFlag) != 0;
+        var start = modifiedModifiedRead ? GenericHeaderLength : GenericHeaderLength + GetTemplateBytes(flags);
+        var marker = modifiedModifiedRead ? (ushort)0 : ArithmeticMarker;
         for (var index = start; index <= source.Length - RegionTrailerLength; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();

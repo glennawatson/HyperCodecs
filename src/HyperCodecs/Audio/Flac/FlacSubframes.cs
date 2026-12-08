@@ -55,7 +55,7 @@ internal static class FlacSubframes
     /// <param name="bits">The coded sample depth before removing wasted bits.</param>
     /// <param name="coefficients">Reusable storage for linear predictor weights.</param>
     /// <returns>Whether the bits describe a supported subframe.</returns>
-    internal static bool Read<T>(ref MsbBitReader reader, Span<T> plane, int bits, Span<int> coefficients)
+    internal static bool Read<T>(ref MostSignificantBitReader reader, Span<T> plane, int bits, Span<int> coefficients)
         where T : unmanaged, IBinaryInteger<T>
     {
         if (reader.ReadBit())
@@ -72,7 +72,7 @@ internal static class FlacSubframes
 
         var coded = bits - (int)wasted;
         var samples = plane[FlacPredictors.Padding..];
-        var ok = type switch
+        var succeeded = type switch
         {
             ConstantType => ReadConstant(ref reader, samples, coded),
             VerbatimType => ReadVerbatim(ref reader, samples, coded),
@@ -80,12 +80,12 @@ internal static class FlacSubframes
             >= LinearFirst => ReadLinear(ref reader, plane, coded, coefficients[..((int)(type & LinearOrderMask) + 1)]),
             _ => false,
         };
-        if (ok && wasted > 0)
+        if (succeeded && wasted > 0)
         {
             FlacPredictors.RestoreWastedBits(samples, (int)wasted);
         }
 
-        return ok && !reader.IsOverrun;
+        return succeeded && !reader.IsOverrun;
     }
 
     /// <summary>Reads a block of one repeated value.</summary>
@@ -94,7 +94,7 @@ internal static class FlacSubframes
     /// <param name="samples">Receives the samples.</param>
     /// <param name="bits">The bits of the value.</param>
     /// <returns>Always <see langword="true"/>.</returns>
-    private static bool ReadConstant<T>(ref MsbBitReader reader, Span<T> samples, int bits)
+    private static bool ReadConstant<T>(ref MostSignificantBitReader reader, Span<T> samples, int bits)
         where T : unmanaged, IBinaryInteger<T>
     {
         samples.Fill(ReadSample<T>(ref reader, bits));
@@ -107,7 +107,7 @@ internal static class FlacSubframes
     /// <param name="samples">Receives the samples.</param>
     /// <param name="bits">The bits of each sample.</param>
     /// <returns>Always <see langword="true"/>.</returns>
-    private static bool ReadVerbatim<T>(ref MsbBitReader reader, Span<T> samples, int bits)
+    private static bool ReadVerbatim<T>(ref MostSignificantBitReader reader, Span<T> samples, int bits)
         where T : unmanaged, IBinaryInteger<T>
     {
         for (var index = 0; index < samples.Length; index++)
@@ -125,7 +125,7 @@ internal static class FlacSubframes
     /// <param name="bits">The bits of each sample.</param>
     /// <param name="order">The order of the predictor.</param>
     /// <returns><see langword="false"/> when the block is shorter than the order or the residual is bad.</returns>
-    private static bool ReadFixed<T>(ref MsbBitReader reader, Span<T> samples, int bits, int order)
+    private static bool ReadFixed<T>(ref MostSignificantBitReader reader, Span<T> samples, int bits, int order)
         where T : unmanaged, IBinaryInteger<T>
     {
         if (!ReadWarmUp(ref reader, samples, bits, order) || !FlacResidual.Read(ref reader, samples.Length, order, samples[order..]))
@@ -144,7 +144,7 @@ internal static class FlacSubframes
     /// <param name="bits">The bits of each sample.</param>
     /// <param name="coefficients">The exact number of weights.</param>
     /// <returns><see langword="false"/> when the block is shorter than the order or anything is bad.</returns>
-    private static bool ReadLinear<T>(ref MsbBitReader reader, Span<T> plane, int bits, Span<int> coefficients)
+    private static bool ReadLinear<T>(ref MostSignificantBitReader reader, Span<T> plane, int bits, Span<int> coefficients)
         where T : unmanaged, IBinaryInteger<T>
     {
         var order = coefficients.Length;
@@ -190,7 +190,7 @@ internal static class FlacSubframes
     /// <param name="bits">The bits of each sample.</param>
     /// <param name="order">The number of warm-up samples.</param>
     /// <returns><see langword="false"/> when the block is shorter than the warm-up.</returns>
-    private static bool ReadWarmUp<T>(ref MsbBitReader reader, Span<T> samples, int bits, int order)
+    private static bool ReadWarmUp<T>(ref MostSignificantBitReader reader, Span<T> samples, int bits, int order)
         where T : unmanaged, IBinaryInteger<T>
     {
         if (order > samples.Length)
@@ -212,7 +212,7 @@ internal static class FlacSubframes
     /// <param name="bits">The PCM width after removing wasted bits.</param>
     /// <returns>The signed sample.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static T ReadSample<T>(ref MsbBitReader reader, int bits)
+    private static T ReadSample<T>(ref MostSignificantBitReader reader, int bits)
         where T : unmanaged, IBinaryInteger<T>
     {
         if (typeof(T) == typeof(int) || bits <= WordBits)

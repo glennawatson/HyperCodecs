@@ -71,7 +71,7 @@ internal readonly record struct WmfFrame(WmfPoint Origin, WmfPoint Extent, Image
     /// <param name="type">The record type.</param>
     /// <returns>Whether the record paints pixels.</returns>
     private static bool Draws(WmfRecordType type) => type is WmfRecordType.LineTo or WmfRecordType.Rectangle or WmfRecordType.Ellipse or
-        WmfRecordType.Polygon or WmfRecordType.Polyline or WmfRecordType.SetPixel or WmfRecordType.StretchDib;
+        WmfRecordType.Polygon or WmfRecordType.Polyline or WmfRecordType.SetPixel or WmfRecordType.StretchDeviceIndependentBitmap;
 
     /// <summary>Derives a frame from supported drawing coordinates when no window was declared.</summary>
     /// <param name="data">The complete standard WMF.</param>
@@ -126,9 +126,9 @@ internal readonly record struct WmfFrame(WmfPoint Origin, WmfPoint Extent, Image
                 return IncludeShape(bounds, WmfParameters.ReadRectangle(parameters));
             }
 
-            case WmfRecordType.StretchDib:
+            case WmfRecordType.StretchDeviceIndependentBitmap:
             {
-                return IncludeShape(bounds, WmfStretchDib.ReadDestination(parameters));
+                return IncludeShape(bounds, WmfStretchDeviceIndependentBitmap.ReadDestination(parameters));
             }
 
             case WmfRecordType.SetPixel:

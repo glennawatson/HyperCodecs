@@ -57,11 +57,11 @@ public sealed class FitsQuantizedImagesTests
         FitsImages.EncodeQuantizedSamples(planes, [Width, Height, Planes], FitsScaling.Identity, compression, new(Step, seed, preserveZero), file, token);
         var packed = file.WrittenMemory;
         var native = new float[first.Length];
-        var info = FitsImages.ReadRaw(packed.Span, native, token);
-        await Assert.That(info.PlaneCount).IsEqualTo(Planes);
+        var information = FitsImages.ReadRaw(packed.Span, native, token);
+        await Assert.That(information.PlaneCount).IsEqualTo(Planes);
         await Assert.That(WithinStep(first, native, preserveZero)).IsTrue();
         await Assert.That(BinaryPrimitives.ReadInt32BigEndian(packed.Span[Table..]) > 0).IsTrue();
-        await Assert.That(BinaryPrimitives.ReadInt32BigEndian(packed.Span[(Table + FitsTileWriteInfo.QuantizedRowBytes)..])).IsEqualTo(0);
+        await Assert.That(BinaryPrimitives.ReadInt32BigEndian(packed.Span[(Table + FitsTileWriteInformation.QuantizedRowBytes)..])).IsEqualTo(0);
 
         _ = FitsImages.ReadRaw(packed.Span, native, new(1, 1), token);
         await Assert.That(MemoryMarshal.AsBytes(native.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(second.AsSpan()))).IsTrue();
@@ -234,7 +234,7 @@ public sealed class FitsQuantizedImagesTests
         FitsImages.EncodeQuantizedSamples(new double[words.Length], [words.Length], FitsScaling.Identity, FitsTileCompression.Rice, new(Step, 1, true), writer, token);
         var file = writer.WrittenSpan.ToArray();
         var raw = MemoryMarshal.AsBytes(words.AsSpan());
-        var length = FitsRiceEncoder.Encode(raw, file.AsSpan(Table + FitsTileWriteInfo.QuantizedRowBytes), sizeof(int), token);
+        var length = FitsRiceEncoder.Encode(raw, file.AsSpan(Table + FitsTileWriteInformation.QuantizedRowBytes), sizeof(int), token);
         BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(Table), length);
         WriteIntegerCard(file.AsSpan(), "PCOUNT  "u8, length);
         if (compatible)
@@ -260,7 +260,7 @@ public sealed class FitsQuantizedImagesTests
         const int FieldCount = 5;
         const int TypeOffset = FitsFraming.KeywordBytes + 3;
         var width = FitsTileColumn.UnitBytes(type);
-        WriteIntegerCard(file, "NAXIS1  "u8, FitsTileWriteInfo.QuantizedRowBytes + width);
+        WriteIntegerCard(file, "NAXIS1  "u8, FitsTileWriteInformation.QuantizedRowBytes + width);
         WriteIntegerCard(file, "TFIELDS "u8, FieldCount);
 
         var end = FitsFraming.BlockBytes + file[FitsFraming.BlockBytes..Table].IndexOf("END     "u8);
@@ -272,7 +272,7 @@ public sealed class FitsQuantizedImagesTests
         names[TypeOffset] = type;
         "END"u8.CopyTo(names[FitsFraming.CardBytes..]);
 
-        var heap = file[(Table + FitsTileWriteInfo.QuantizedRowBytes)..];
+        var heap = file[(Table + FitsTileWriteInformation.QuantizedRowBytes)..];
         var length = BinaryPrimitives.ReadInt32BigEndian(file[Table..]);
         heap[..length].CopyTo(heap[width..]);
         heap[..width].Clear();

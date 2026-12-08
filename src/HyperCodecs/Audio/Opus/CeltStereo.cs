@@ -30,9 +30,9 @@ internal static class CeltStereo
             return;
         }
 
-        for (var j = 0; j < side.Length; j++)
+        for (var sideIndex = 0; sideIndex < side.Length; sideIndex++)
         {
-            side[j] = -side[j];
+            side[sideIndex] = -side[sideIndex];
         }
     }
 
@@ -43,27 +43,27 @@ internal static class CeltStereo
     /// <param name="sideGain">The gain of the side.</param>
     internal static void SplitTwoEntries(Span<float> mid, Span<float> side, float midGain, float sideGain)
     {
-        for (var j = 0; j < TwoEntries; j++)
+        for (var index = 0; index < TwoEntries; index++)
         {
-            var scaledMid = midGain * mid[j];
-            var scaledSide = sideGain * side[j];
-            mid[j] = scaledMid - scaledSide;
-            side[j] = scaledMid + scaledSide;
+            var scaledMid = midGain * mid[index];
+            var scaledSide = sideGain * side[index];
+            mid[index] = scaledMid - scaledSide;
+            side[index] = scaledMid + scaledSide;
         }
     }
 
     /// <summary>Turns the mid and side of a band into left and right, scaling each to unit energy.</summary>
-    /// <param name="x">The mid, replaced by the left.</param>
-    /// <param name="y">The side, replaced by the right.</param>
+    /// <param name="midChannel">The mid, replaced by the left.</param>
+    /// <param name="sideChannel">The side, replaced by the right.</param>
     /// <param name="mid">The gain of the mid.</param>
-    private static void Merge(Span<float> x, Span<float> y, float mid)
+    private static void Merge(Span<float> midChannel, Span<float> sideChannel, float mid)
     {
         float cross = 0;
         float sideEnergy = 0;
-        for (var j = 0; j < x.Length; j++)
+        for (var index = 0; index < midChannel.Length; index++)
         {
-            cross += x[j] * y[j];
-            sideEnergy += y[j] * y[j];
+            cross += midChannel[index] * sideChannel[index];
+            sideEnergy += sideChannel[index] * sideChannel[index];
         }
 
         cross *= mid;
@@ -72,18 +72,18 @@ internal static class CeltStereo
         var right = total + (TwoEntries * cross);
         if (right < QuietEnergy || left < QuietEnergy)
         {
-            x.CopyTo(y);
+            midChannel.CopyTo(sideChannel);
             return;
         }
 
         var leftGain = 1F / MathF.Sqrt(left);
         var rightGain = 1F / MathF.Sqrt(right);
-        for (var j = 0; j < x.Length; j++)
+        for (var index = 0; index < midChannel.Length; index++)
         {
-            var l = mid * x[j];
-            var r = y[j];
-            x[j] = leftGain * (l - r);
-            y[j] = rightGain * (l + r);
+            var leftSample = mid * midChannel[index];
+            var rightSample = sideChannel[index];
+            midChannel[index] = leftGain * (leftSample - rightSample);
+            sideChannel[index] = rightGain * (leftSample + rightSample);
         }
     }
 }

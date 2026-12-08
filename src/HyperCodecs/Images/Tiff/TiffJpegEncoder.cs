@@ -50,7 +50,7 @@ internal static class TiffJpegEncoder
     /// <returns>The strip arrangement.</returns>
     internal static TiffGeometry StripGeometry(ImageSize size, JpegEncoderSampling sampling)
     {
-        var groupHeight = sampling.Vertical * JpegDctOrder.Side;
+        var groupHeight = sampling.Vertical * JpegDiscreteCosineTransformOrder.Side;
         var groups = Math.Clamp(TargetStripPixels / size.Width / groupHeight, 1, MaximumStripRows / groupHeight);
         return new(size, size.Width, Math.Min(size.Height, groups * groupHeight), false);
     }
@@ -116,7 +116,7 @@ internal static class TiffJpegEncoder
     private static void EncodeSegments(JpegEncoderRaster raster, TiffGeometry geometry, int quality, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         var sampling = raster.Sampling;
-        var photo = sampling.Color == JpegColor.Gray ? TiffPhotometric.BlackIsZero : TiffPhotometric.YCbCr;
+        var photo = sampling.Color == JpegColor.Gray ? TiffPhotometric.BlackIsZero : TiffPhotometric.LumaChroma;
         var layout = new Tiff8BitSegmentLayout(geometry, new(sampling.Horizontal, sampling.Vertical), 0, TiffCompression.Jpeg, photo);
         if (quality == JpegEncoderTables.DefaultQuality)
         {
@@ -125,7 +125,7 @@ internal static class TiffJpegEncoder
             return;
         }
 
-        var count = sampling.TablePairs * JpegDctOrder.Coefficients;
+        var count = sampling.TablePairs * JpegDiscreteCosineTransformOrder.Coefficients;
         Span<byte> steps = stackalloc byte[JpegEncoderTables.QuantisationLength];
         Span<float> factors = stackalloc float[JpegEncoderTables.QuantisationLength];
         JpegEncoderTables.CreateQuantisation(quality, steps[..count], factors[..count]);

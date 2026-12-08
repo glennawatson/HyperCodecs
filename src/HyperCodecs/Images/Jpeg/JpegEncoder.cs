@@ -48,7 +48,7 @@ public static class JpegEncoder
         JpegChromaSubsampling subsampling,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken) =>
-        EncodeColour(pixels, size, options, subsampling, JpegEncoderLayout.Rgbx32, destination, cancellationToken);
+        EncodeColour(pixels, size, options, subsampling, JpegEncoderLayout.RedGreenBlueUnused32, destination, cancellationToken);
 
     /// <summary>Encodes top-down RGB24 with the requested quality and chroma sampling.</summary>
     /// <param name="pixels">Packed red, green and blue bytes, without row padding.</param>
@@ -58,8 +58,14 @@ public static class JpegEncoder
     /// <param name="destination">The writer to append the JPEG to.</param>
     /// <param name="cancellationToken">Cancels encoding and may leave incomplete output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeRgb24(ReadOnlySpan<byte> pixels, ImageSize size, int quality, JpegChromaSubsampling subsampling, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        EncodeRgb24(pixels, size, new JpegEncodingOptions(quality, 0), subsampling, destination, cancellationToken);
+    public static void EncodeRedGreenBlue24(
+        ReadOnlySpan<byte> pixels,
+        ImageSize size,
+        int quality,
+        JpegChromaSubsampling subsampling,
+        IBufferWriter<byte> destination,
+        CancellationToken cancellationToken) =>
+        EncodeRedGreenBlue24(pixels, size, new JpegEncodingOptions(quality, 0), subsampling, destination, cancellationToken);
 
     /// <summary>Encodes top-down RGB24 with the requested quality, restart interval and chroma sampling.</summary>
     /// <param name="pixels">Packed red, green and blue bytes, without row padding.</param>
@@ -69,14 +75,14 @@ public static class JpegEncoder
     /// <param name="destination">The writer to append the JPEG to.</param>
     /// <param name="cancellationToken">Cancels encoding and may leave incomplete output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeRgb24(
+    public static void EncodeRedGreenBlue24(
         ReadOnlySpan<byte> pixels,
         ImageSize size,
         JpegEncodingOptions options,
         JpegChromaSubsampling subsampling,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken) =>
-        EncodeColour(pixels, size, options, subsampling, JpegEncoderLayout.Rgb24, destination, cancellationToken);
+        EncodeColour(pixels, size, options, subsampling, JpegEncoderLayout.RedGreenBlue24, destination, cancellationToken);
 
     /// <summary>Composites top-down straight BGRA32 over white and encodes the result as baseline JPEG.</summary>
     /// <param name="pixels">Packed blue, green, red and straight alpha bytes, without row padding.</param>
@@ -86,8 +92,14 @@ public static class JpegEncoder
     /// <param name="destination">The writer to append the JPEG to.</param>
     /// <param name="cancellationToken">Cancels encoding and may leave incomplete output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeBgra32(ReadOnlySpan<byte> pixels, ImageSize size, int quality, JpegChromaSubsampling subsampling, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        EncodeBgra32(pixels, size, new JpegEncodingOptions(quality, 0), subsampling, destination, cancellationToken);
+    public static void EncodeBlueGreenRedAlpha32(
+        ReadOnlySpan<byte> pixels,
+        ImageSize size,
+        int quality,
+        JpegChromaSubsampling subsampling,
+        IBufferWriter<byte> destination,
+        CancellationToken cancellationToken) =>
+        EncodeBlueGreenRedAlpha32(pixels, size, new JpegEncodingOptions(quality, 0), subsampling, destination, cancellationToken);
 
     /// <summary>Composites straight BGRA32 over white and encodes it with the requested restart interval.</summary>
     /// <param name="pixels">Packed top-down blue, green, red and straight alpha bytes, without row padding.</param>
@@ -97,14 +109,14 @@ public static class JpegEncoder
     /// <param name="destination">The writer to append the JPEG to.</param>
     /// <param name="cancellationToken">Cancels encoding and may leave incomplete output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeBgra32(
+    public static void EncodeBlueGreenRedAlpha32(
         ReadOnlySpan<byte> pixels,
         ImageSize size,
         JpegEncodingOptions options,
         JpegChromaSubsampling subsampling,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken) =>
-        EncodeColour(pixels, size, options, subsampling, JpegEncoderLayout.Bgra32, destination, cancellationToken);
+        EncodeColour(pixels, size, options, subsampling, JpegEncoderLayout.BlueGreenRedAlpha32, destination, cancellationToken);
 
     /// <summary>Encodes packed CMYK as a standalone Adobe JPEG with four full-resolution components.</summary>
     /// <param name="pixels">Top-down cyan, magenta, yellow and black bytes. Zero means no ink and 255 means full ink.</param>
@@ -113,8 +125,8 @@ public static class JpegEncoder
     /// <param name="destination">The writer to append the JPEG to.</param>
     /// <param name="cancellationToken">Cancels encoding and may leave incomplete output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeCmyk32(ReadOnlySpan<byte> pixels, ImageSize size, int quality, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        EncodeCmyk32(pixels, size, new JpegEncodingOptions(quality, 0), destination, cancellationToken);
+    public static void EncodeCyanMagentaYellowBlack32(ReadOnlySpan<byte> pixels, ImageSize size, int quality, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        EncodeCyanMagentaYellowBlack32(pixels, size, new JpegEncodingOptions(quality, 0), destination, cancellationToken);
 
     /// <summary>Encodes packed inks as standalone Adobe CMYK with the requested restart interval.</summary>
     /// <param name="pixels">Top-down cyan, magenta, yellow and black bytes. Zero means no ink and 255 means full ink.</param>
@@ -123,8 +135,8 @@ public static class JpegEncoder
     /// <param name="destination">The writer to append the JPEG to.</param>
     /// <param name="cancellationToken">Cancels encoding and may leave incomplete output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeCmyk32(ReadOnlySpan<byte> pixels, ImageSize size, JpegEncodingOptions options, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        EncodeInk(pixels, size, options, JpegColor.AdobeCmyk, JpegChromaSubsampling.Yuv444, destination, cancellationToken);
+    public static void EncodeCyanMagentaYellowBlack32(ReadOnlySpan<byte> pixels, ImageSize size, JpegEncodingOptions options, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        EncodeInk(pixels, size, options, JpegColor.AdobeCyanMagentaYellowBlack, JpegChromaSubsampling.Yuv444, destination, cancellationToken);
 
     /// <summary>Encodes packed CMYK as Adobe YCCK, keeping the black component at full resolution.</summary>
     /// <param name="pixels">Top-down cyan, magenta, yellow and black bytes. Zero means no ink and 255 means full ink.</param>
@@ -134,8 +146,14 @@ public static class JpegEncoder
     /// <param name="destination">The writer to append the JPEG to.</param>
     /// <param name="cancellationToken">Cancels encoding and may leave incomplete output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeYcck(ReadOnlySpan<byte> pixels, ImageSize size, int quality, JpegChromaSubsampling subsampling, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        EncodeYcck(pixels, size, new JpegEncodingOptions(quality, 0), subsampling, destination, cancellationToken);
+    public static void EncodeLumaChromaBlack(
+        ReadOnlySpan<byte> pixels,
+        ImageSize size,
+        int quality,
+        JpegChromaSubsampling subsampling,
+        IBufferWriter<byte> destination,
+        CancellationToken cancellationToken) =>
+        EncodeLumaChromaBlack(pixels, size, new JpegEncodingOptions(quality, 0), subsampling, destination, cancellationToken);
 
     /// <summary>Encodes packed CMYK as Adobe YCCK with the requested restart interval and full-resolution black.</summary>
     /// <param name="pixels">Top-down cyan, magenta, yellow and black bytes. Zero means no ink and 255 means full ink.</param>
@@ -145,14 +163,14 @@ public static class JpegEncoder
     /// <param name="destination">The writer to append the JPEG to.</param>
     /// <param name="cancellationToken">Cancels encoding and may leave incomplete output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeYcck(
+    public static void EncodeLumaChromaBlack(
         ReadOnlySpan<byte> pixels,
         ImageSize size,
         JpegEncodingOptions options,
         JpegChromaSubsampling subsampling,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken) =>
-        EncodeInk(pixels, size, options, JpegColor.Ycck, subsampling, destination, cancellationToken);
+        EncodeInk(pixels, size, options, JpegColor.LumaChromaBlack, subsampling, destination, cancellationToken);
 
     /// <summary>Encodes top-down Gray8 as a single-component JPEG.</summary>
     /// <param name="pixels">One grayscale byte per pixel, without row padding.</param>
@@ -222,12 +240,12 @@ public static class JpegEncoder
         ArgumentNullException.ThrowIfNull(destination);
         cancellationToken.ThrowIfCancellationRequested();
         Validate(pixels.Length, size, JpegEncoderSampling.InkComponents, options);
-        var sampling = color == JpegColor.AdobeCmyk
-            ? JpegEncoderSampling.Cmyk
+        var sampling = color == JpegColor.AdobeCyanMagentaYellowBlack
+            ? JpegEncoderSampling.CyanMagentaYellowBlack
             : JpegEncoderSampling.ForColour(subsampling) with { Color = color, Components = JpegEncoderSampling.InkComponents };
 
         // YCCK uses the packed converter on the first three bytes and encodes black separately.
-        Write(new(pixels, size, sampling, JpegEncoderLayout.Rgbx32), options, destination, cancellationToken);
+        Write(new(pixels, size, sampling, JpegEncoderLayout.RedGreenBlueUnused32), options, destination, cancellationToken);
     }
 
     /// <summary>Validates the image and input length before writing any markers.</summary>
@@ -248,7 +266,7 @@ public static class JpegEncoder
         ArgumentOutOfRangeException.ThrowIfGreaterThan(restartInterval, (int)ushort.MaxValue);
         var refinementBits = options.SuccessiveApproximationBits;
         ArgumentOutOfRangeException.ThrowIfNegative(refinementBits);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(refinementBits, options.Progressive ? JpegDctSpectral.ApproximationLimit : 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(refinementBits, options.Progressive ? JpegDiscreteCosineTransformSpectral.ApproximationLimit : 0);
         ArgumentOutOfRangeException.ThrowIfNotEqual((long)length, (long)size.Width * size.Height * bytesPerPixel, "pixels");
     }
 
@@ -266,7 +284,7 @@ public static class JpegEncoder
             return;
         }
 
-        var count = raster.Sampling.TablePairs * JpegDctOrder.Coefficients;
+        var count = raster.Sampling.TablePairs * JpegDiscreteCosineTransformOrder.Coefficients;
         Span<byte> steps = stackalloc byte[JpegEncoderTables.QuantisationLength];
         Span<float> factors = stackalloc float[JpegEncoderTables.QuantisationLength];
         JpegEncoderTables.CreateQuantisation(quality, steps[..count], factors[..count]);

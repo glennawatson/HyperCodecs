@@ -17,7 +17,7 @@ internal static class WebpAlphaFilters
     private const int Alpha = ImageSize.PixelBytes - 1;
 
     /// <summary>Clears alpha and preserves RGB when merging four pixels.</summary>
-    private static readonly Vector128<byte> RgbMask = Vector128.Create(~WebpArgb.Black).AsByte();
+    private static readonly Vector128<byte> RedGreenBlueMask = Vector128.Create(~WebpAlphaRedGreenBlue.Black).AsByte();
 
     /// <summary>Places four raw samples into their alpha byte lanes.</summary>
     private static readonly Vector128<byte> ScatterAlpha = Vector128.Create((byte)0x80, 0x80, 0x80, 0x00, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x80, 0x02, 0x80, 0x80, 0x80, 0x03);
@@ -105,10 +105,10 @@ internal static class WebpAlphaFilters
             var alpha = Vector128.Shuffle(packed.AsByte(), ScatterAlpha);
             if (!above.IsEmpty)
             {
-                alpha += Vector128.LoadUnsafe(in above[offset]) & ~RgbMask;
+                alpha += Vector128.LoadUnsafe(in above[offset]) & ~RedGreenBlueMask;
             }
 
-            var color = Vector128.LoadUnsafe(in target[offset]) & RgbMask;
+            var color = Vector128.LoadUnsafe(in target[offset]) & RedGreenBlueMask;
             (color | alpha).StoreUnsafe(ref target[offset]);
         }
 

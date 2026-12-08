@@ -64,7 +64,7 @@ internal readonly ref struct TiffFaxDirectory
         }
 
         var actual = ReadType(entry);
-        if (actual != kind && !(kind == TiffFaxField.Ifd && actual == TiffFaxField.Long))
+        if (actual != kind && !(kind == TiffFaxField.ImageFileDirectory && actual == TiffFaxField.Long))
         {
             throw InvalidField(tag);
         }

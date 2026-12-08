@@ -14,6 +14,6 @@ internal readonly record struct Av1TileDecode(ImageSize Padded, Av1RasterTarget 
     /// <summary>Gets a value indicating whether output preserves coded luma instead of converting to RGBA.</summary>
     internal bool NativeLuma { get; init; }
 
-    /// <summary>Gets a value indicating whether DC blocks may signal a recursive intra filter.</summary>
+    /// <summary>Gets a value indicating whether average blocks may signal a recursive intra filter.</summary>
     internal bool FilterIntra { get; init; }
 }

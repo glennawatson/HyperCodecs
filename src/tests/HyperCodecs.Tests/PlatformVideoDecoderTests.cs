@@ -35,6 +35,24 @@ public sealed class PlatformVideoDecoderTests
         "h264-high-intra-cabac.mp4",
         "h264-high-p-cabac.mp4",
         "h264-deblock-offsets.mp4",
+        "h264-slices-cabac.mp4",
+        "h264-slices-cavlc.mp4",
+        "h264-constrained-intra.mp4",
+        "h264-deblock-intra.mp4",
+        "h264-deblock-p.mp4",
+        "h264-intra-cabac.mp4",
+        "h264-p-cabac-fade.mp4",
+        "h264-b-cabac-default.mp4",
+        "h264-b-cabac-high.mp4",
+        "h264-b-cavlc-high.mp4",
+        "h264-b-cavlc-deblock.mp4",
+        "h264-b-cavlc-spatial.mp4",
+        "h264-high-intra-cavlc.mp4",
+        "h264-high-p-cavlc.mp4",
+        "h264-high-p-cabac-mandelbrot.mp4",
+        "h265-intra-ctu16.mp4",
+        "h265-intra-dqp.mp4",
+        "h265-intra-transform-skip.mp4",
         H265File,
         "h265-intra.mp4",
         "h265-p.mp4",
@@ -90,13 +108,13 @@ public sealed class PlatformVideoDecoderTests
 
         using var managed = VideoDecoders.Create(track) ?? throw new NotSupportedException($"No C# decoder for {file}.");
         var expected = Decode(path, managed);
-        var actual = Decode(path, native!);
+        var actual = Decode(path, Required.Value(native));
 
         await Assert.That(actual.Count).IsEqualTo(expected.Count);
         var differences = 0;
-        for (var i = 0; i < expected.Count; i++)
+        for (var expectedIndex = 0; expectedIndex < expected.Count; expectedIndex++)
         {
-            differences += Differences(expected[i], actual[i]);
+            differences += Differences(expected[expectedIndex], actual[expectedIndex]);
         }
 
         await Assert.That(differences).IsEqualTo(AllowedDifferences);
@@ -146,9 +164,9 @@ public sealed class PlatformVideoDecoderTests
     private static int CountDifferent(byte[] first, byte[] second)
     {
         var count = Math.Abs(first.Length - second.Length);
-        for (var i = 0; i < Math.Min(first.Length, second.Length); i++)
+        for (var index = 0; index < Math.Min(first.Length, second.Length); index++)
         {
-            count += first[i] == second[i] ? 0 : 1;
+            count += first[index] == second[index] ? 0 : 1;
         }
 
         return count;

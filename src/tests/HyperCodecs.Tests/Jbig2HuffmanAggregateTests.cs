@@ -71,11 +71,11 @@ public sealed class Jbig2HuffmanAggregateTests
     public void Decode_GeneratedAggregates_MatchPackedPixels(CancellationToken token)
     {
         const int Cases = 100;
-        const int MinInstances = 2;
+        const int MinimumInstances = 2;
         const int LargestCount = 15;
         const int LargestSeed = 127;
         Gen.Select(
-                Gen.Int[MinInstances, LargestCount],
+                Gen.Int[MinimumInstances, LargestCount],
                 Gen.Bool,
                 Gen.Bool,
                 Gen.Int[0, LargestSeed],
