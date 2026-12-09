@@ -13,14 +13,14 @@
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
 
-  <!-- A test app is never shipped, and Release builds would otherwise AOT compile it in every build and analysis job.
+  <!-- The test app is AOT compiled only for the device run (ANDROID_SERIAL set), never in the build and analysis jobs that only compile it.
        .NET 10 Android runs on Mono AOT; .NET 11 runs on CoreCLR, which compiles ReadyToRun instead and rejects RunAOTCompilation. -->
-  <PropertyGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
+  <PropertyGroup Condition="'$(ANDROID_SERIAL)' == '' and !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
     <RunAOTCompilation>false</RunAOTCompilation>
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
   </PropertyGroup>
 
-  <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
+  <PropertyGroup Condition="'$(ANDROID_SERIAL)' == '' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
     <PublishReadyToRun>false</PublishReadyToRun>
   </PropertyGroup>
 
