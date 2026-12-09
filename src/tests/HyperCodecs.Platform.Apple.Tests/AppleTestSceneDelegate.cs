@@ -8,7 +8,7 @@ using UIKit;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Shows an empty window for the app's one scene, which UIKit requires from SDK 27; the tests run from <see cref="AppleTestAppDelegate"/>.</summary>
+/// <summary>Shows an empty window for the app's one scene, which UIKit requires from SDK 27, then runs the tests; <see cref="AppleTestRunner"/> exits with the result.</summary>
 [Register(nameof(AppleTestSceneDelegate))]
 internal sealed class AppleTestSceneDelegate : UIResponder, IUIWindowSceneDelegate
 {
@@ -32,6 +32,10 @@ internal sealed class AppleTestSceneDelegate : UIResponder, IUIWindowSceneDelega
         window.RootViewController = new();
         window.MakeKeyAndVisible();
         Window = window;
+
+        // The tests start only once the scene shows its window. Started earlier, they compete with the launch, and the simulator's
+        // launch watchdog kills the app partway through the run.
+        _ = Task.Run(AppleTestRunner.RunAsync);
     }
 }
 #endif

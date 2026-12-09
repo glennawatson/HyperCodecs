@@ -8,16 +8,7 @@ using UIKit;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Runs the TUnit tests once the UIKit app has launched; <see cref="AppleTestRunner"/> exits with the result.</summary>
+/// <summary>The UIKit app delegate. <see cref="AppleTestSceneDelegate"/> runs the tests once the scene has connected.</summary>
 [Register(nameof(AppleTestAppDelegate))]
-internal sealed class AppleTestAppDelegate : UIApplicationDelegate
-{
-    /// <inheritdoc/>
-    public override bool FinishedLaunching(UIApplication application, NSDictionary? launchOptions)
-    {
-        // UIKit waits for this method, so the tests run on the thread pool and exit the process when they finish.
-        _ = Task.Run(AppleTestRunner.RunAsync);
-        return true;
-    }
-}
+internal sealed class AppleTestAppDelegate : UIApplicationDelegate;
 #endif
