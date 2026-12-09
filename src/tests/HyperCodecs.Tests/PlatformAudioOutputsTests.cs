@@ -9,14 +9,17 @@ namespace HyperCodecs.Tests;
 /// <summary>Checks the sound output the operating system's build of the platform package gives.</summary>
 public sealed class PlatformAudioOutputsTests
 {
-    /// <summary>The platform build gives an output on Windows, Apple and Android systems, and none on a system whose sound lives in the Linux package.</summary>
+    /// <summary>
+    /// The platform build gives an output where this test project uses a system build: on Windows and Android. On macOS and Linux it uses the
+    /// plain build, which has no system code; the Apple build is tested by the Apple test project.
+    /// </summary>
     /// <returns>A task.</returns>
     [Test]
     public async Task Create_ThePlatformBuild_GivesAnOutputOnlyWhereTheBuildHasOne()
     {
         using var output = PlatformAudioOutputs.Create();
 
-        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsAndroid())
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsAndroid())
         {
             await Assert.That(output).IsNotNull();
         }
