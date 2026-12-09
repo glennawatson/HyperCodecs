@@ -29,6 +29,9 @@ jobs:
       testTimeout: '45m'
       uploadCodecov: false
       installWorkloads: true
+      sonarExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
+      sonarCpdExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
+      sonarTestExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
       # The .NET 11 Apple workloads need Xcode 27.2, which only the xcode-27 image has.
       macosRunner: xcode-27
       xcodeVersion: '27.2'
