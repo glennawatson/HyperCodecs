@@ -89,10 +89,19 @@ public sealed class AudioQueueStreamingOutputTests
     /// <returns>The samples.</returns>
     private static float[] Silence(double seconds) => new float[(int)(SampleRate * seconds) * Channels];
 
-    /// <summary>Skips the test when the system has no audio output.</summary>
+    /// <summary>Skips the test when the system has no audio output it can play through.</summary>
     /// <param name="output">The output.</param>
     private static void SkipUnlessAvailable(AudioQueueStreamingOutput output)
     {
+#if IOS || TVOS
+        // A simulator creates the queue, but on a runner with no audio hardware starting playback ends the test app
+        // before any result is written, which takes the other tests' results with it.
+        if (ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR)
+        {
+            Skip.Test("A simulator cannot play through AudioQueue on a machine without audio hardware.");
+        }
+#endif
+
         if (!output.IsAvailable)
         {
             Skip.Test("This system has no audio output device.");
