@@ -68,11 +68,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - framework: net11.0-ios
-            simulator: iPhone 18 Pro Max
-          - framework: net11.0-tvos
-            simulator: Apple TV 4K (4th generation)
+        framework: [net11.0-ios, net11.0-tvos]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -101,15 +97,6 @@ jobs:
             ~/Library/Logs/DiagnosticReports/
             ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/**/TestResults/
           if-no-files-found: warn
-      # The test action shuts the simulator down; its system log keeps why the app ended, which leaves no crash report.
-      - name: Boot the simulator again to read its log
-        if: always()
-        continue-on-error: true
-        run: xcrun simctl bootstatus "${{ matrix.simulator }}" -b
-      - name: Print the simulator log for the test app
-        if: always()
-        continue-on-error: true
-        run: xcrun simctl spawn "${{ matrix.simulator }}" log show --last 30m --style compact --predicate 'process CONTAINS "HyperCodecs" OR eventMessage CONTAINS[c] "hypercodecs"'
 
   # The branch ruleset requires only this check. It waits for every other job and fails when any of them
   # failed or was cancelled, so skipped jobs and matrix legs count correctly and a new job needs no ruleset change.
