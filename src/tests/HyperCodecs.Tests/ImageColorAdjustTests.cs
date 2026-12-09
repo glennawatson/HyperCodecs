@@ -61,6 +61,8 @@ public sealed class ImageColorAdjustTests
         var pixel = Convert.FromHexString(Adjust(OpaqueOrange, ImageColorFilters.Grayscale(1), cancellationToken));
         using (Assert.Multiple())
         {
+            // 0.2126 × 200 + 0.7152 × 100 + 0.0722 × 50 = 117.65, with the Rec. 709 weights Filter Effects 13.1.1 gives for grayscale.
+            await Assert.That(pixel[0]).IsEqualTo((byte)0x76);
             await Assert.That(pixel[1]).IsEqualTo(pixel[0]);
             await Assert.That(pixel[2]).IsEqualTo(pixel[0]);
         }

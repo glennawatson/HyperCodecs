@@ -21,6 +21,15 @@ public static class ImageColorFilters
     /// <summary>The blue weight of luminance the Filter Effects specification uses.</summary>
     private const float LumaBlue = 0.072F;
 
+    /// <summary>The red weight of luminance the specification uses for grayscale, from Rec. 709.</summary>
+    private const float GrayRed = 0.2126F;
+
+    /// <summary>The green weight of luminance the specification uses for grayscale, from Rec. 709.</summary>
+    private const float GrayGreen = 0.7152F;
+
+    /// <summary>The blue weight of luminance the specification uses for grayscale, from Rec. 709.</summary>
+    private const float GrayBlue = 0.0722F;
+
     /// <summary>The weight of the red input in the green output's sine term of a hue rotation.</summary>
     private const float HueSineGreenFromRed = 0.143F;
 
@@ -86,13 +95,13 @@ public static class ImageColorFilters
     /// <param name="amount">The factor: 0 is grey, 1 changes nothing, above 1 strengthens colour.</param>
     /// <returns>The adjustment.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ImageColorMatrix Saturation(float amount) => SaturationOf(Factor(amount));
+    public static ImageColorMatrix Saturation(float amount) => Desaturate(Factor(amount), new(LumaRed, LumaGreen, LumaBlue, 0));
 
-    /// <summary>Replaces colour with its luminance.</summary>
+    /// <summary>Replaces colour with its luminance, using the Rec. 709 weights the specification gives for grayscale.</summary>
     /// <param name="amount">How far to go, from 0 (no change) to 1 (fully grey).</param>
     /// <returns>The adjustment.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ImageColorMatrix Grayscale(float amount) => SaturationOf(1 - Fraction(amount));
+    public static ImageColorMatrix Grayscale(float amount) => Desaturate(1 - Fraction(amount), new(GrayRed, GrayGreen, GrayBlue, 0));
 
     /// <summary>Tints colour towards brown, like an old photograph.</summary>
     /// <param name="amount">How far to go, from 0 (no change) to 1 (full sepia).</param>
@@ -136,16 +145,17 @@ public static class ImageColorFilters
     /// <returns>The adjustment.</returns>
     public static ImageColorMatrix Opacity(float amount) => ImageColorMatrix.Identity with { Alpha = Fraction(amount) };
 
-    /// <summary>Builds a saturation matrix for a checked factor.</summary>
-    /// <param name="amount">The factor: 0 is grey, 1 changes nothing.</param>
+    /// <summary>Builds a matrix that moves each colour towards its luminance: each row is the luminance weights plus the amount of the part that is not luminance.</summary>
+    /// <param name="amount">The checked factor: 0 is grey, 1 changes nothing.</param>
+    /// <param name="luma">The luminance weights, in the red, green and blue fields.</param>
     /// <returns>The adjustment.</returns>
-    private static ImageColorMatrix SaturationOf(float amount)
+    private static ImageColorMatrix Desaturate(float amount, ImageColorRow luma)
     {
         var keep = 1 - amount;
         return new(
-            new(LumaRed + amount - (LumaRed * amount), LumaGreen * keep, LumaBlue * keep, 0),
-            new(LumaRed * keep, LumaGreen + amount - (LumaGreen * amount), LumaBlue * keep, 0),
-            new(LumaRed * keep, LumaGreen * keep, LumaBlue + amount - (LumaBlue * amount), 0),
+            new(luma.Red + amount - (luma.Red * amount), luma.Green * keep, luma.Blue * keep, 0),
+            new(luma.Red * keep, luma.Green + amount - (luma.Green * amount), luma.Blue * keep, 0),
+            new(luma.Red * keep, luma.Green * keep, luma.Blue + amount - (luma.Blue * amount), 0),
             1);
     }
 
