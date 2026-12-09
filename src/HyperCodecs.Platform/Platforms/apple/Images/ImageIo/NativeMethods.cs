@@ -20,7 +20,7 @@ internal static unsafe partial class NativeMethods
     /// <param name="info">The opaque callback context.</param>
     /// <param name="data">The start of the data.</param>
     /// <param name="size">The data size in bytes.</param>
-    /// <param name="release">Notifies the caller when the provider is released.</param>
+    /// <param name="release">Notifies the caller when the provider is released, or null for none.</param>
     /// <returns>An owned provider, or zero.</returns>
     [LibraryImport(CoreGraphics, EntryPoint = "CGDataProviderCreateWithData")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
