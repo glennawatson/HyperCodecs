@@ -2,7 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-#if IOS || TVOS || MACCATALYST
+#if IOS || TVOS || MACCATALYST || APPKIT_TEST_HOST
 using System.Globalization;
 using Microsoft.Testing.Platform.Extensions;
 using Microsoft.Testing.Platform.Extensions.Messages;

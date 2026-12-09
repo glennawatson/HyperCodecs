@@ -20,6 +20,13 @@
     <!-- A test app is not shipped, and trimming it reports the trim warnings of TUnit and the testing platform. -->
     <MtouchLink>None</MtouchLink>  </PropertyGroup>
 
+  <!-- The .NET 11 macOS SDK runs the test app as an app bundle, and the generated console entry point never connected back to dotnet test.
+       As in the SDK's macostest template, AppleTestProgram starts AppKit and AppleTestMacAppDelegate runs the tests. -->
+  <PropertyGroup Condition="'$(_HyperCodecsTestPlatform)' == 'macos' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+    <DefineConstants>$(DefineConstants);APPKIT_TEST_HOST</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- Not private: app bundles drop private package assemblies. -->
     <PackageReference Include="CsCheck" />
@@ -39,7 +46,7 @@
     <!-- Simulator logs show ANSI colour codes as text. -->
     <RuntimeEnvironmentVariable Include="NO_COLOR" Value="1" />
     <!-- Needs the testing platform's generated registration, which exists only for a test run. -->
-    <Compile Remove="AppleTestProgram.cs;AppleTestAppDelegate.cs;AppleTestSceneDelegate.cs;AppleTestOutputReporter.cs" Condition="'$(IsTestProject)' != 'true'" />
+    <Compile Remove="AppleTestProgram.cs;AppleTestAppDelegate.cs;AppleTestMacAppDelegate.cs;AppleTestRunner.cs;AppleTestSceneDelegate.cs;AppleTestOutputReporter.cs" Condition="'$(IsTestProject)' != 'true'" />
     <!-- iOS and Mac Catalyst warn without a supported orientation. -->
     <PartialAppManifest Include="UIKit.Info.plist" Condition="'$(_HyperCodecsTestPlatform)' == 'ios' or '$(_HyperCodecsTestPlatform)' == 'maccatalyst'" />
     <!-- UIKit apps built with SDK 27 must use the scene lifecycle. -->
