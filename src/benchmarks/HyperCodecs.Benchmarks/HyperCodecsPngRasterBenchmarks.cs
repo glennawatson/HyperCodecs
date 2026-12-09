@@ -47,7 +47,7 @@ public class HyperCodecsPngRasterBenchmarks
         {
             PngInputLayout.Gray8 => 1,
             PngInputLayout.GrayAlpha8 => sizeof(ushort),
-            PngInputLayout.Rgb24 => PackedRgbSamples.PixelBytes,
+            PngInputLayout.RedGreenBlue24 => PackedRedGreenBlueSamples.PixelBytes,
             _ => ImageSize.PixelBytes,
         };
         _stride = ((Width * pixelBytes) + RowAlignment - 1) & -RowAlignment;
@@ -99,7 +99,7 @@ public class HyperCodecsPngRasterBenchmarks
                 break;
             }
 
-            case PngInputLayout.PremultipliedBgra8:
+            case PngInputLayout.PremultipliedBlueGreenRedAlpha8:
             {
                 pixel[0] = (byte)((value * alpha) / byte.MaxValue);
                 pixel[1] = (byte)(((byte)y * alpha) / byte.MaxValue);

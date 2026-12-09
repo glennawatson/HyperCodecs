@@ -18,7 +18,7 @@ internal static class H263AdvancedPictureWriter
     /// <param name="destination">Receives the completed bytes.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
     internal static void Write(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263PictureToEncode picture,
         scoped ReadOnlySpan<float> factors,
         scoped H263WriteQuantizers quantizers,
@@ -53,7 +53,12 @@ internal static class H263AdvancedPictureWriter
     /// <param name="tile">The segment's start, shape and size.</param>
     /// <param name="workspace">The reusable motion rows, coefficients and output.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
-    private static void WriteSegment(scoped ref MsbBitWriter writer, in H263PictureToEncode picture, in H263SliceTile tile, scoped RowWorkspace workspace, CancellationToken cancellationToken)
+    private static void WriteSegment(
+        scoped ref MostSignificantBitWriter writer,
+        in H263PictureToEncode picture,
+        in H263SliceTile tile,
+        scoped RowWorkspace workspace,
+        CancellationToken cancellationToken)
     {
         var scan = H263SliceScan.Create(tile.Region, workspace.Above.Length);
         var position = scan.Start;
@@ -98,7 +103,7 @@ internal static class H263AdvancedPictureWriter
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
     /// <returns>The quantizer in effect after the row.</returns>
     private static int WriteRow(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263PictureToEncode picture,
         scoped RowWorkspace workspace,
         in RowSegment row,
@@ -140,11 +145,11 @@ internal static class H263AdvancedPictureWriter
         var motion = picture.Coding.Motion;
         if (motion.UsesAdvancedPrediction)
         {
-            H263AdvancedPrediction.Predict(picture.Reference!, picture.Reconstruction!, position, vectors, neighbours, motion);
+            H263AdvancedPrediction.Predict(picture.RequiredReference, picture.RequiredReconstruction, position, vectors, neighbours, motion);
             return;
         }
 
-        H263AdvancedPrediction.PredictUnblended(picture.Reference!, picture.Reconstruction!, position, vectors, fourVectors, motion);
+        H263AdvancedPrediction.PredictUnblended(picture.RequiredReference, picture.RequiredReconstruction, position, vectors, fourVectors, motion);
     }
 
     /// <summary>Packages the displacement and predictors for inter macroblock syntax.</summary>
@@ -164,7 +169,7 @@ internal static class H263AdvancedPictureWriter
         var predictor = H263AdvancedMotionCodes.PredictTopLeft(differential);
         var fourVectors = picture.Coding.UsesBlockVectors
             && (picture.Coding.Motion.UsesAdvancedPrediction || vectors != H263LumaMotion.FromSingle(vectors.TopLeft));
-        return new(picture.Source, picture.Reconstruction!, position, vectors.TopLeft, predictor, quantization, picture.Coding.Motion.UsesExtendedVectors)
+        return new(picture.Source, picture.RequiredReconstruction, position, vectors.TopLeft, predictor, quantization, picture.Coding.Motion.UsesExtendedVectors)
         {
             UsesAlternativeInterCodes = picture.Coding.UsesAlternativeInterCodes,
             FourVectorCoding = fourVectors ? new(vectors, H263AdvancedMotionCodes.PredictAll(vectors, differential)) : null,

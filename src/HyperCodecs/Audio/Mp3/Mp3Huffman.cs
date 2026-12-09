@@ -60,44 +60,44 @@ internal static class Mp3Huffman
 
     /// <summary>Reads the coefficients of a granule as whole numbers.</summary>
     /// <param name="reader">The bits, positioned at the first Huffman code.</param>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="widths">The widths of the scale factor bands.</param>
     /// <param name="endBit">The bit where the granule's data ends.</param>
     /// <param name="values">Receives the 576 values, with zeros beyond the last one coded.</param>
     /// <param name="used">Receives the number of values up to the last one coded.</param>
     /// <returns><see langword="false"/> when the data names a table the standard does not have.</returns>
-    internal static bool Decode(ref MsbBitReader reader, Mp3GranuleChannel info, scoped ReadOnlySpan<byte> widths, long endBit, Span<int> values, out int used)
+    internal static bool Decode(ref MostSignificantBitReader reader, Mp3GranuleChannel information, scoped ReadOnlySpan<byte> widths, long endBit, Span<int> values, out int used)
     {
         values.Clear();
         used = 0;
-        var big = Math.Min(info.BigValues * PairSize, Mp3Tables.GranuleSamples);
-        var region0 = RegionZeroEntries(info);
+        var big = Math.Min(information.BigValues * PairSize, Mp3Tables.GranuleSamples);
+        var region0 = RegionZeroEntries(information);
         var region0End = Math.Min(LinesIn(widths, region0), big);
-        var region1End = Math.Min(LinesIn(widths, region0 + info.Region1Count + 1), big);
+        var region1End = Math.Min(LinesIn(widths, region0 + information.Region1Count + 1), big);
         var line = 0;
-        if (!ReadRegion(ref reader, info.TableSelect[0], values, ref line, region0End)
-            || !ReadRegion(ref reader, info.TableSelect[1], values, ref line, region1End)
-            || !ReadRegion(ref reader, info.TableSelect[2], values, ref line, big))
+        if (!ReadRegion(ref reader, information.TableSelect[0], values, ref line, region0End)
+            || !ReadRegion(ref reader, information.TableSelect[1], values, ref line, region1End)
+            || !ReadRegion(ref reader, information.TableSelect[2], values, ref line, big))
         {
             return false;
         }
 
-        ReadQuads(ref reader, QuadTables[info.Count1Table], values, ref line, endBit);
+        ReadQuads(ref reader, QuadTables[information.Count1Table], values, ref line, endBit);
         used = line;
         return true;
     }
 
     /// <summary>Gets the number of scale factor entries in the first region.</summary>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <returns>The entries.</returns>
-    private static int RegionZeroEntries(Mp3GranuleChannel info)
+    private static int RegionZeroEntries(Mp3GranuleChannel information)
     {
-        if (!info.WindowSwitching)
+        if (!information.WindowSwitching)
         {
-            return info.Region0Count + 1;
+            return information.Region0Count + 1;
         }
 
-        return info.IsShort && !info.MixedBlock ? ShortRegion0Entries : SwitchedRegion0Entries;
+        return information.IsShort && !information.MixedBlock ? ShortRegion0Entries : SwitchedRegion0Entries;
     }
 
     /// <summary>Adds up the widths of the first entries.</summary>
@@ -122,7 +122,7 @@ internal static class Mp3Huffman
     /// <param name="line">The next value to read; moved on.</param>
     /// <param name="end">Where the region ends.</param>
     /// <returns><see langword="false"/> when the table is not one the standard has.</returns>
-    private static bool ReadRegion(ref MsbBitReader reader, int tableNumber, Span<int> values, ref int line, int end)
+    private static bool ReadRegion(ref MostSignificantBitReader reader, int tableNumber, Span<int> values, ref int line, int end)
     {
         if (line >= end)
         {
@@ -157,7 +157,7 @@ internal static class Mp3Huffman
     /// <param name="values">Receives the values.</param>
     /// <param name="line">The index of the first value.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void ReadPair(ref MsbBitReader reader, Mp3HuffmanTable table, Span<int> values, int line)
+    private static void ReadPair(ref MostSignificantBitReader reader, Mp3HuffmanTable table, Span<int> values, int line)
     {
         var entry = table.Primary[reader.Peek(Mp3HuffmanTable.PrimaryBits)];
         if ((entry & Mp3HuffmanTable.SecondFlag) != 0)
@@ -178,7 +178,7 @@ internal static class Mp3Huffman
     /// <param name="linkBits">The extra bits a value of 15 is followed by.</param>
     /// <returns>The value with its sign.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int ReadSigned(ref MsbBitReader reader, int value, int linkBits)
+    private static int ReadSigned(ref MostSignificantBitReader reader, int value, int linkBits)
     {
         if (value == EscapeValue && linkBits != 0)
         {
@@ -194,7 +194,7 @@ internal static class Mp3Huffman
     /// <param name="values">Receives the values.</param>
     /// <param name="line">The next value to read; moved on.</param>
     /// <param name="endBit">The bit where the granule's data ends.</param>
-    private static void ReadQuads(ref MsbBitReader reader, uint[] table, Span<int> values, ref int line, long endBit)
+    private static void ReadQuads(ref MostSignificantBitReader reader, uint[] table, Span<int> values, ref int line, long endBit)
     {
         while (line + QuadValues <= values.Length && reader.BitPosition < endBit)
         {

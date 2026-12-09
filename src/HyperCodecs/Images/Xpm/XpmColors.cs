@@ -11,7 +11,7 @@ namespace HyperCodecs.Images.Xpm;
 internal static class XpmColors
 {
     /// <summary>The first field index that can provide a drawable color.</summary>
-    private const int MonoVisual = 1;
+    private const int MonochromeVisual = 1;
 
     /// <summary>The field index for a four-level grey visual.</summary>
     private const int FourLevelVisual = 2;
@@ -26,10 +26,10 @@ internal static class XpmColors
     private const int Channels = 3;
 
     /// <summary>The maximum hexadecimal digits in an X11 channel.</summary>
-    private const int MaximumHexDigits = 4;
+    private const int MaximumHexadecimalDigits = 4;
 
     /// <summary>The number of bits in a hexadecimal digit.</summary>
-    private const int HexBits = 4;
+    private const int HexadecimalBits = 4;
 
     /// <summary>The shift of the blue channel in RGBA8888.</summary>
     private const int BlueShift = 16;
@@ -48,7 +48,7 @@ internal static class XpmColors
     {
         Span<Range> choices = stackalloc Range[ColorVisual + 1];
         ReadChoices(fields, choices);
-        for (var visual = ColorVisual; visual >= MonoVisual; visual--)
+        for (var visual = ColorVisual; visual >= MonochromeVisual; visual--)
         {
             var value = fields[choices[visual]].TrimEnd(" \t"u8);
             if (!value.IsEmpty && TryParse(value, out var color))
@@ -112,7 +112,7 @@ internal static class XpmColors
             {
                 (byte)'c' => ColorVisual,
                 (byte)'g' => GrayVisual,
-                (byte)'m' => MonoVisual,
+                (byte)'m' => MonochromeVisual,
                 (byte)'s' => 0,
                 _ => -1,
             };
@@ -139,7 +139,7 @@ internal static class XpmColors
         }
 
         return value.StartsWith("rgb:"u8)
-            ? TryRgbColor(value["rgb:"u8.Length..], out color)
+            ? TryRedGreenBlueColor(value["rgb:"u8.Length..], out color)
             : XpmNamedColors.TryGet(value, out color);
     }
 
@@ -151,19 +151,19 @@ internal static class XpmColors
     {
         color = 0;
         var digits = value.Length / Channels;
-        if (digits is < 1 or > MaximumHexDigits || value.Length != digits * Channels)
+        if (digits is < 1 or > MaximumHexadecimalDigits || value.Length != digits * Channels)
         {
             return false;
         }
 
-        if (!TryHex(value[..digits], out var red)
-            || !TryHex(value.Slice(digits, digits), out var green)
-            || !TryHex(value[(digits * (Channels - 1))..], out var blue))
+        if (!TryHexadecimal(value[..digits], out var red)
+            || !TryHexadecimal(value.Slice(digits, digits), out var green)
+            || !TryHexadecimal(value[(digits * (Channels - 1))..], out var blue))
         {
             return false;
         }
 
-        var shift = ChannelBits - (digits * HexBits);
+        var shift = ChannelBits - (digits * HexadecimalBits);
         color = Pack(Shift(red, shift), Shift(green, shift), Shift(blue, shift));
         return true;
     }
@@ -172,7 +172,7 @@ internal static class XpmColors
     /// <param name="value">The channels following the rgb prefix.</param>
     /// <param name="color">The resolved RGBA pixel.</param>
     /// <returns>Whether all three channels are valid.</returns>
-    private static bool TryRgbColor(ReadOnlySpan<byte> value, out uint color)
+    private static bool TryRedGreenBlueColor(ReadOnlySpan<byte> value, out uint color)
     {
         color = 0;
         var first = value.IndexOf((byte)'/');
@@ -199,12 +199,12 @@ internal static class XpmColors
     /// <returns>Whether the digits specify a channel.</returns>
     private static bool TryScaledChannel(ReadOnlySpan<byte> value, out uint channel)
     {
-        if (!TryHex(value, out channel))
+        if (!TryHexadecimal(value, out channel))
         {
             return false;
         }
 
-        channel = ((channel * ushort.MaxValue) / ((1U << (value.Length * HexBits)) - 1)) >> ChannelBits;
+        channel = ((channel * ushort.MaxValue) / ((1U << (value.Length * HexadecimalBits)) - 1)) >> ChannelBits;
         return true;
     }
 
@@ -212,9 +212,9 @@ internal static class XpmColors
     /// <param name="source">The ASCII digits.</param>
     /// <param name="value">The parsed integer channel.</param>
     /// <returns>Whether all digits are hexadecimal.</returns>
-    private static bool TryHex(ReadOnlySpan<byte> source, out uint value) =>
+    private static bool TryHexadecimal(ReadOnlySpan<byte> source, out uint value) =>
         Utf8Parser.TryParse(source, out value, out var consumed, 'X')
-        && source.Length <= MaximumHexDigits && consumed == source.Length;
+        && source.Length <= MaximumHexadecimalDigits && consumed == source.Length;
 
     /// <summary>Moves the supplied channel's high bits into an 8-bit sample.</summary>
     /// <param name="channel">The written channel bits.</param>

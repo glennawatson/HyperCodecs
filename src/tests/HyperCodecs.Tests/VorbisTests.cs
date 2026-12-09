@@ -48,7 +48,27 @@ public sealed class VorbisTests
         var reference = Decode($"{name}.reference.flac");
 
         await Assert.That(Math.Abs(decoded.Count - reference.Count)).IsLessThanOrEqualTo(LengthSlack * StereoChannels);
-        await Assert.That(MaxDifference(decoded.Samples, reference.Samples)).IsLessThanOrEqualTo(Tolerance);
+        await Assert.That(MaximumDifference(decoded.Samples, reference.Samples)).IsLessThanOrEqualTo(Tolerance);
+    }
+
+    /// <summary>Checks that the decoded sound of files with three to eight channels agrees with the reference, so every channel layout puts each channel in its place.</summary>
+    /// <param name="name">The file name without its extension.</param>
+    /// <param name="channels">The channels.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("vorbis-3ch", 3)]
+    [Arguments("vorbis-quad", 4)]
+    [Arguments("vorbis-5ch", 5)]
+    [Arguments("vorbis-6ch", 6)]
+    [Arguments("vorbis-7ch", 7)]
+    [Arguments("vorbis-8ch", 8)]
+    public async Task DecodedMultichannelSound_AgreesWithTheReference(string name, int channels)
+    {
+        var decoded = Decode($"{name}.ogg");
+        var reference = Decode($"{name}.reference.flac");
+
+        await Assert.That(Math.Abs(decoded.Count - reference.Count)).IsLessThanOrEqualTo(LengthSlack * channels);
+        await Assert.That(MaximumDifference(decoded.Samples, reference.Samples)).IsLessThanOrEqualTo(Tolerance);
     }
 
     /// <summary>Checks that the sound is as long as the container says.</summary>
@@ -76,7 +96,7 @@ public sealed class VorbisTests
         var whole = Decode(name);
 
         using var container = Open(name);
-        using var decoder = AudioDecoders.Create(container.Tracks[0])!;
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
         await Assert.That(container.Seek(TimeSpan.FromSeconds(SeekSeconds))).IsTrue();
         var pcm = new PcmBuffer();
         var packet = new MediaPacket();
@@ -116,7 +136,7 @@ public sealed class VorbisTests
     private static PcmBuffer Decode(string name)
     {
         using var container = Open(name);
-        using var decoder = AudioDecoders.Create(container.Tracks[0])!;
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
         var packet = new MediaPacket();
         var pcm = new PcmBuffer();
         while (container.ReadPacket(packet))
@@ -131,7 +151,7 @@ public sealed class VorbisTests
     /// <param name="decoded">The decoded sound.</param>
     /// <param name="reference">The reference.</param>
     /// <returns>The largest difference once the decoded sound is cut to what 16 bits hold.</returns>
-    private static float MaxDifference(ReadOnlySpan<float> decoded, ReadOnlySpan<float> reference)
+    private static float MaximumDifference(ReadOnlySpan<float> decoded, ReadOnlySpan<float> reference)
     {
         var largest = 0F;
         for (var index = 0; index < decoded.Length && index < reference.Length; index++)

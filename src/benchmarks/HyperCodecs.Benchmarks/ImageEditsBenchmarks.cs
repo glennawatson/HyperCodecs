@@ -11,7 +11,7 @@ namespace HyperCodecs.Benchmarks;
 public class ImageEditsBenchmarks
 {
     /// <summary>The source raster reused for each operation.</summary>
-    private RgbaImage _image = null!;
+    private RedGreenBlueAlphaImage? _image;
 
     /// <summary>The source row used by both reversal kernels.</summary>
     private uint[] _row = [];
@@ -29,8 +29,8 @@ public class ImageEditsBenchmarks
     {
         const uint Sample = 0xA72519C3;
         var size = new ImageSize(Side, Side);
-        var pixels = new byte[size.RgbaByteCount];
-        _image = RgbaImage.CopyFrom(size, pixels, CancellationToken.None);
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
+        _image = RedGreenBlueAlphaImage.CopyFrom(size, pixels, CancellationToken.None);
         _row = new uint[Side];
         _row.AsSpan().Fill(Sample);
         _destination = new uint[Side];
@@ -39,30 +39,30 @@ public class ImageEditsBenchmarks
     /// <summary>Copies the interior rectangle.</summary>
     /// <returns>The cropped pixels.</returns>
     [Benchmark]
-    public RgbaImage Crop() => ImageEdits.Crop(_image, 1, 1, new(Side - 1, Side - 1), CancellationToken.None);
+    public RedGreenBlueAlphaImage Crop() => ImageEdits.Crop(Required.Value(_image), 1, 1, new(Side - 1, Side - 1), CancellationToken.None);
 
     /// <summary>Reverses each row of pixels.</summary>
     /// <returns>The reflected raster.</returns>
     [Benchmark]
-    public RgbaImage FlipHorizontal() => ImageEdits.FlipHorizontal(_image, CancellationToken.None);
+    public RedGreenBlueAlphaImage FlipHorizontal() => ImageEdits.FlipHorizontal(Required.Value(_image), CancellationToken.None);
 
     /// <summary>Reverses the row order.</summary>
     /// <returns>The reflected raster.</returns>
     [Benchmark]
-    public RgbaImage FlipVertical() => ImageEdits.FlipVertical(_image, CancellationToken.None);
+    public RedGreenBlueAlphaImage FlipVertical() => ImageEdits.FlipVertical(Required.Value(_image), CancellationToken.None);
 
     /// <summary>Rotates without resampling.</summary>
     /// <returns>The rotated raster.</returns>
     [Benchmark]
-    public RgbaImage RotateClockwise() => ImageEdits.RotateClockwise(_image, CancellationToken.None);
+    public RedGreenBlueAlphaImage RotateClockwise() => ImageEdits.RotateClockwise(Required.Value(_image), CancellationToken.None);
 
     /// <summary>Resizes to a smaller square with nearest-neighbour sampling.</summary>
     /// <returns>The resized raster.</returns>
     [Benchmark]
-    public RgbaImage ResizeNearest()
+    public RedGreenBlueAlphaImage ResizeNearest()
     {
         const int Half = 2;
-        return ImageEdits.ResizeNearest(_image, new(Side / Half, Side / Half), CancellationToken.None);
+        return ImageEdits.ResizeNearest(Required.Value(_image), new(Side / Half, Side / Half), CancellationToken.None);
     }
 
     /// <summary>Reverses one packed row using scalar reads and writes.</summary>

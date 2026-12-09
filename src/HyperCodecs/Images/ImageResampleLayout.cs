@@ -8,14 +8,14 @@ namespace HyperCodecs.Images;
 public enum ImageResampleLayout
 {
     /// <summary>RGB followed by straight alpha. Colors are weighted by alpha.</summary>
-    Rgba8 = 0,
+    RedGreenBlueAlpha8 = 0,
 
     /// <summary>One gray byte per pixel.</summary>
     Gray8 = 1,
 
     /// <summary>RGB with a fourth padding byte, resampled like the other bytes.</summary>
-    Rgbx8 = 2,
+    RedGreenBlueUnused8 = 2,
 
     /// <summary>Premultiplied blue, green and red, followed by alpha.</summary>
-    PremultipliedBgra8 = 3,
+    PremultipliedBlueGreenRedAlpha8 = 3,
 }

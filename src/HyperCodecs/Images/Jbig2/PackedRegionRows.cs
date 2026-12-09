@@ -12,8 +12,8 @@ internal static class PackedRegionRows
     /// <summary>The number of most-significant-bit-first pixels in one byte.</summary>
     internal const int BytePixels = 8;
 
-    /// <summary>The XOR code in the T.88 combination operator tables.</summary>
-    internal const byte Xor = 2;
+    /// <summary>The exclusive or code in the T.88 combination operator tables.</summary>
+    internal const byte ExclusiveOr = 2;
 
     /// <summary>The code for replacing the destination with the incoming bits (T.88 §6.1.7).</summary>
     internal const byte Replace = 4;
@@ -137,13 +137,13 @@ internal static class PackedRegionRows
     /// <returns>The combined bits.</returns>
     private static byte CombineByte(byte left, byte right, byte operation)
     {
-        const byte Xnor = 3;
+        const byte ExclusiveNor = 3;
         return operation switch
         {
             0 => (byte)(left | right),
             1 => (byte)(left & right),
-            Xor => (byte)(left ^ right),
-            Xnor => (byte)~(left ^ right),
+            ExclusiveOr => (byte)(left ^ right),
+            ExclusiveNor => (byte)~(left ^ right),
             _ => right,
         };
     }
@@ -157,7 +157,7 @@ internal static class PackedRegionRows
     {
         0 => left | right,
         1 => left & right,
-        Xor => left ^ right,
+        ExclusiveOr => left ^ right,
         _ => ~(left ^ right),
     };
 }

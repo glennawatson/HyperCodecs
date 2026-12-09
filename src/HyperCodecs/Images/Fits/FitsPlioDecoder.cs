@@ -19,7 +19,7 @@ internal static class FitsPlioDecoder
     internal static void Decode(ReadOnlySpan<byte> source, Span<byte> pixels, int width, bool native, CancellationToken token)
     {
         var instructions = FitsPlioFormat.Instructions(source);
-        var output = new OutputFormat(width, FitsPlioFormat.LevelLimit(width), !native && BitConverter.IsLittleEndian);
+        var output = new OutputFormat(width, FitsPlioFormat.LevelLimit(width), !native);
         var level = FitsPlioFormat.InitialLevel;
         while (!instructions.IsEmpty)
         {
@@ -90,7 +90,7 @@ internal static class FitsPlioDecoder
     {
         var width = output.Width;
         var bytes = count * width;
-        if (bytes > pixels.Length || (opcode != FitsPlioOpcode.Zero && level > output.MaxSample))
+        if (bytes > pixels.Length || (opcode != FitsPlioOpcode.Zero && level > output.MaximumSample))
         {
             throw new InvalidDataException("A FITS PLIO run does not fit the tile or its sample type.");
         }
@@ -120,7 +120,7 @@ internal static class FitsPlioDecoder
 
     /// <summary>The logical mask representation in the output buffer.</summary>
     /// <param name="Width">The logical bytes per sample.</param>
-    /// <param name="MaxSample">The largest label the representation can store.</param>
+    /// <param name="MaximumSample">The largest label the representation can store.</param>
     /// <param name="Swap">Whether to reverse the host byte order.</param>
-    private readonly record struct OutputFormat(int Width, int MaxSample, bool Swap);
+    private readonly record struct OutputFormat(int Width, int MaximumSample, bool Swap);
 }

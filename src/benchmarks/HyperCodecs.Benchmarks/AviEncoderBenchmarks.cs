@@ -57,10 +57,10 @@ public class AviEncoderBenchmarks
         _frames = new ReadOnlyMemory<byte>[FrameCount];
         for (var frame = 0; frame < _frames.Length; frame++)
         {
-            _frames[frame] = new byte[_size.RgbaByteCount];
+            _frames[frame] = new byte[_size.RedGreenBlueAlphaByteCount];
         }
 
-        _ = _output.GetSpan((_size.RgbaByteCount * FrameCount) + ContainerAllowance);
+        _ = _output.GetSpan((_size.RedGreenBlueAlphaByteCount * FrameCount) + ContainerAllowance);
     }
 
     /// <summary>Writes a complete four-frame AVI with its seek index.</summary>

@@ -12,13 +12,13 @@ namespace HyperCodecs.Images.JpegXs;
 internal static class JpegXsImage
 {
     /// <summary>The number of components in a transformed RGB image.</summary>
-    internal const int RgbComponents = 3;
+    internal const int RedGreenBlueComponents = 3;
 
     /// <summary>The sampling factors for a full-resolution component.</summary>
     private const byte FullSampling = 0x11;
 
     /// <summary>The component transform for reversible RGB.</summary>
-    private const int RgbTransform = 1;
+    private const int RedGreenBlueTransform = 1;
 
     /// <summary>The shift for the inverse RGB transform's green correction.</summary>
     private const int GreenShift = 2;
@@ -30,10 +30,10 @@ internal static class JpegXsImage
     private const int AlphaOffset = 3;
 
     /// <summary>The maximum supported wavelet precision.</summary>
-    private const int MaxPrecision = 20;
+    private const int MaximumPrecision = 20;
 
     /// <summary>The maximum supported fractional precision.</summary>
-    private const int MaxFractional = 8;
+    private const int MaximumFractional = 8;
 
     /// <summary>The reserved bits in the picture coding flags.</summary>
     private const int ReservedFlags = 0x2A;
@@ -64,12 +64,12 @@ internal static class JpegXsImage
         }
 
         var depth = ValidateLayout(source, layout);
-        var byteCount = picture.Size.RgbaByteCount;
+        var byteCount = picture.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
 
-        Span<JpegXsBand> bands = stackalloc JpegXsBand[JpegXsWavelet.MaxBands];
+        Span<JpegXsBand> bands = stackalloc JpegXsBand[JpegXsWavelet.MaximumBands];
         bands = bands[..JpegXsWavelet.BandCount(picture)];
-        Span<ImageSize> stages = stackalloc ImageSize[JpegXsWavelet.MaxStages];
+        Span<ImageSize> stages = stackalloc ImageSize[JpegXsWavelet.MaximumStages];
         JpegXsWavelet.Build(picture, bands, stages);
         var pixelCount = picture.Size.Width * picture.Size.Height;
         var planeCount = pixelCount * picture.Components;
@@ -129,7 +129,7 @@ internal static class JpegXsImage
     /// <returns>Whether the codestream identifies grayscale or transformed RGB.</returns>
     private static bool SupportsTransform(in JpegXsPicture picture) =>
         (picture.Components == 1 && picture.Coding.Transform == 0)
-        || (picture.Components == RgbComponents && picture.Coding.Transform == RgbTransform);
+        || (picture.Components == RedGreenBlueComponents && picture.Coding.Transform == RedGreenBlueTransform);
 
     /// <summary>Rejects invalid wavelet precision, packet flags and weight count.</summary>
     /// <param name="layout">The picture parameters and table locations.</param>
@@ -139,7 +139,7 @@ internal static class JpegXsImage
     {
         var picture = layout.Picture;
         var coding = picture.Coding;
-        if (coding.Precision < depth || coding.Precision > MaxPrecision || coding.Fractional > MaxFractional
+        if (coding.Precision < depth || coding.Precision > MaximumPrecision || coding.Fractional > MaximumFractional
             || (coding.Flags & ReservedFlags) != 0)
         {
             throw new InvalidDataException("Invalid JPEG XS precision or coding flags.");
@@ -169,11 +169,11 @@ internal static class JpegXsImage
             var offset = row * width;
             var output = destination.Slice(offset * ImageSize.PixelBytes, width * ImageSize.PixelBytes);
             var first = planes.Slice(offset, width);
-            if (picture.Coding.Transform == RgbTransform)
+            if (picture.Coding.Transform == RedGreenBlueTransform)
             {
                 var second = planes.Slice(pixelCount + offset, width);
                 var third = planes.Slice((pixelCount << 1) + offset, width);
-                WriteRgb(first, second, third, output, scaling);
+                WriteRedGreenBlue(first, second, third, output, scaling);
             }
             else
             {
@@ -205,7 +205,7 @@ internal static class JpegXsImage
     /// <param name="redDifference">The red minus green component.</param>
     /// <param name="destination">The output pixels.</param>
     /// <param name="scaling">The precision and range to convert.</param>
-    private static void WriteRgb(
+    private static void WriteRedGreenBlue(
         ReadOnlySpan<int> luminance,
         ReadOnlySpan<int> blueDifference,
         ReadOnlySpan<int> redDifference,
@@ -213,7 +213,7 @@ internal static class JpegXsImage
         JpegXsScaling scaling)
     {
         var start = Vector.IsHardwareAccelerated && BitConverter.IsLittleEndian && scaling.Maximum == byte.MaxValue
-            ? WriteRgbVectors(luminance, blueDifference, redDifference, MemoryMarshal.Cast<byte, int>(destination), scaling)
+            ? WriteRedGreenBlueVectors(luminance, blueDifference, redDifference, MemoryMarshal.Cast<byte, int>(destination), scaling)
             : 0;
         for (var index = start; index < luminance.Length; index++)
         {
@@ -235,7 +235,7 @@ internal static class JpegXsImage
     /// <param name="destination">The packed little-endian output pixels.</param>
     /// <param name="scaling">The precision and range to convert.</param>
     /// <returns>The number of written pixels.</returns>
-    private static int WriteRgbVectors(
+    private static int WriteRedGreenBlueVectors(
         ReadOnlySpan<int> luminance,
         ReadOnlySpan<int> blueDifference,
         ReadOnlySpan<int> redDifference,
@@ -244,7 +244,7 @@ internal static class JpegXsImage
     {
         var limit = luminance.Length - Vector<int>.Count;
         var offset = new Vector<int>(scaling.Offset + ((1 << scaling.Shift) >> 1));
-        var max = new Vector<int>(byte.MaxValue);
+        var maximum = new Vector<int>(byte.MaxValue);
         var opaque = new Vector<int>(OpaquePixel);
         var index = 0;
         for (; index <= limit; index += Vector<int>.Count)
@@ -252,9 +252,9 @@ internal static class JpegXsImage
             var blue = new Vector<int>(blueDifference[index..]);
             var red = new Vector<int>(redDifference[index..]);
             var green = new Vector<int>(luminance[index..]) - ((blue + red) >> GreenShift) + offset;
-            var greenSample = Vector.Min(Vector.Max(green >> scaling.Shift, Vector<int>.Zero), max);
-            var redSample = Vector.Min(Vector.Max((green + red) >> scaling.Shift, Vector<int>.Zero), max);
-            var blueSample = Vector.Min(Vector.Max((green + blue) >> scaling.Shift, Vector<int>.Zero), max);
+            var greenSample = Vector.Min(Vector.Max(green >> scaling.Shift, Vector<int>.Zero), maximum);
+            var redSample = Vector.Min(Vector.Max((green + red) >> scaling.Shift, Vector<int>.Zero), maximum);
+            var blueSample = Vector.Min(Vector.Max((green + blue) >> scaling.Shift, Vector<int>.Zero), maximum);
             var pixels = redSample | (greenSample << GreenPackShift) | (blueSample << BluePackShift) | opaque;
             pixels.CopyTo(destination[index..]);
         }

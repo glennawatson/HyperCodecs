@@ -70,7 +70,7 @@ public sealed class NetpbmFuzzTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             var grayscale = RandomData.Bytes(Seed + width, width);
-            var length = new ImageSize(width, 1).RgbaByteCount;
+            var length = new ImageSize(width, 1).RedGreenBlueAlphaByteCount;
             var scalar = new byte[length];
             var vector = new byte[length];
             NetpbmByteRaster.ExpandGray(grayscale, scalar, vectorize: false);
@@ -90,7 +90,7 @@ public sealed class NetpbmFuzzTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             var packed = RandomData.Bytes(Seed + width, (width + BitsPerByte - 1) / BitsPerByte);
-            var length = new ImageSize(width, 1).RgbaByteCount;
+            var length = new ImageSize(width, 1).RedGreenBlueAlphaByteCount;
             var scalar = new byte[length];
             var vector = new byte[length];
             NetpbmBitmap.DecodePackedRow(packed, scalar, width, vectorize: false);

@@ -31,14 +31,14 @@ internal readonly record struct MpegVideoEncodeRate(MpegVideoFrameRate Code, int
         const int FractionalRateDenominator = 1001;
         rate = code switch
         {
-            MpegVideoFrameRate.Fps24000Over1001 => new(code, Cinema * FractionalRateScale, FractionalRateDenominator),
-            MpegVideoFrameRate.Fps24 => new(code, Cinema, 1),
-            MpegVideoFrameRate.Fps25 => new(code, Pal, 1),
-            MpegVideoFrameRate.Fps30000Over1001 => new(code, Ntsc * FractionalRateScale, FractionalRateDenominator),
-            MpegVideoFrameRate.Fps30 => new(code, Ntsc, 1),
-            MpegVideoFrameRate.Fps50 => new(code, Pal * Double, 1),
-            MpegVideoFrameRate.Fps60000Over1001 => new(code, Ntsc * Double * FractionalRateScale, FractionalRateDenominator),
-            MpegVideoFrameRate.Fps60 => new(code, Ntsc * Double, 1),
+            MpegVideoFrameRate.FramesPerSecond24000Over1001 => new(code, Cinema * FractionalRateScale, FractionalRateDenominator),
+            MpegVideoFrameRate.FramesPerSecond24 => new(code, Cinema, 1),
+            MpegVideoFrameRate.FramesPerSecond25 => new(code, Pal, 1),
+            MpegVideoFrameRate.FramesPerSecond30000Over1001 => new(code, Ntsc * FractionalRateScale, FractionalRateDenominator),
+            MpegVideoFrameRate.FramesPerSecond30 => new(code, Ntsc, 1),
+            MpegVideoFrameRate.FramesPerSecond50 => new(code, Pal * Double, 1),
+            MpegVideoFrameRate.FramesPerSecond60000Over1001 => new(code, Ntsc * Double * FractionalRateScale, FractionalRateDenominator),
+            MpegVideoFrameRate.FramesPerSecond60 => new(code, Ntsc * Double, 1),
             _ => default,
         };
         return rate.Numerator != 0;

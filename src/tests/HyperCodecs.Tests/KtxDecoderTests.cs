@@ -30,7 +30,7 @@ public sealed class KtxDecoderTests
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The assertion task.</returns>
     [Test]
-    public async Task DecodeVersion1_BigEndianPaddedRgb16(CancellationToken cancellationToken)
+    public async Task DecodeVersion1_BigEndianPaddedRedGreenBlue16(CancellationToken cancellationToken)
     {
         const int Height = 2;
         var bytes = Convert.FromHexString(
@@ -58,7 +58,7 @@ public sealed class KtxDecoderTests
             + "03000000020000000000000000000000010000000100000000000000"
             + "0800000000F8000000000000");
         var image = new ImageSize(Width, Height);
-        var decoded = new byte[image.RgbaByteCount];
+        var decoded = new byte[image.RedGreenBlueAlphaByteCount];
         var size = KtxImages.Decode(bytes, decoded, cancellationToken);
         await Assert.That(size).IsEqualTo(image);
         await Assert.That(Convert.ToHexString(decoded)).IsEqualTo("FF0000FFFF0000FFFF0000FFFF0000FFFF0000FFFF0000FF");
@@ -79,7 +79,7 @@ public sealed class KtxDecoderTests
             + "04000000110000FF220000FF330000FF440000FF550000FF660000FF");
         var decoded = new byte[ImageSize.PixelBytes];
         _ = KtxImages.Decode(bytes, decoded, new(0, 0, Face, 0), cancellationToken);
-        await Assert.That(KtxImages.GetInfo(bytes, cancellationToken).FaceCount).IsEqualTo(CubeFaces);
+        await Assert.That(KtxImages.GetInformation(bytes, cancellationToken).FaceCount).IsEqualTo(CubeFaces);
         await Assert.That(Convert.ToHexString(decoded)).IsEqualTo("550000FF");
     }
 
@@ -87,7 +87,7 @@ public sealed class KtxDecoderTests
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The assertion task.</returns>
     [Test]
-    public async Task DecodeVersion2_RgbMipsUseIndependentOffsetsAndPadding(CancellationToken cancellationToken)
+    public async Task DecodeVersion2_RedGreenBlueMipmapsUseIndependentOffsetsAndPadding(CancellationToken cancellationToken)
     {
         const int BaseWidth = 2;
         var bytes = Convert.FromHexString(
@@ -122,7 +122,7 @@ public sealed class KtxDecoderTests
         const int Width = 9;
         const int Height = 2;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         const int rowPixels = Width * Height;
         for (var pixel = 0; pixel < rowPixels; pixel++)
         {
@@ -218,7 +218,7 @@ public sealed class KtxDecoderTests
         var size = new ImageSize(Width, Height);
         var payload = Convert.FromHexString("28B52FFD24805D000020259943FF0100F9D41101228A7C96");
         var bytes = Supercompressed(payload, Scheme, 1, size, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(KtxImages.Decode(bytes, pixels, cancellationToken)).IsEqualTo(size);
         byte[] expectedPixel = [0x25, 0x99, 0x43, 0xFF];
         for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
@@ -246,12 +246,12 @@ public sealed class KtxDecoderTests
     private static byte[] Supercompressed(byte[] payload, uint scheme, int layers, ImageSize size, CancellationToken token)
     {
         var writer = new ArrayBufferWriter<byte>();
-        KtxImages.EncodeVersion2(new byte[size.RgbaByteCount], size, writer, token);
+        KtxImages.EncodeVersion2(new byte[size.RedGreenBlueAlphaByteCount], size, writer, token);
         var file = new byte[Ktx2Pixels + payload.Length];
         writer.WrittenSpan[..Ktx2Pixels].CopyTo(file);
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(Ktx2Scheme), scheme);
         BinaryPrimitives.WriteUInt64LittleEndian(file.AsSpan(Ktx2EncodedLength), (ulong)payload.Length);
-        BinaryPrimitives.WriteUInt64LittleEndian(file.AsSpan(Ktx2EncodedLength + sizeof(ulong)), (ulong)(layers * size.RgbaByteCount));
+        BinaryPrimitives.WriteUInt64LittleEndian(file.AsSpan(Ktx2EncodedLength + sizeof(ulong)), (ulong)(layers * size.RedGreenBlueAlphaByteCount));
         if (layers != 1)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(LayerCountOffset), (uint)layers);

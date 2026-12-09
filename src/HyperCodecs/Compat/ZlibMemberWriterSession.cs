@@ -86,15 +86,12 @@ internal readonly record struct ZlibMemberWriterSession : IDisposable
             var status = _encoder.Compress(source, _destination.GetSpan(MinimumOutputBytes), out var consumed, out var written, final);
             _destination.Advance(written);
             source = source[consumed..];
-            if (source.IsEmpty && (status == OperationStatus.Done || (!final && status == OperationStatus.NeedMoreData)))
+            if (ZlibEncoderProgress.IsComplete(source.IsEmpty, status, final))
             {
                 return;
             }
 
-            if (status != OperationStatus.DestinationTooSmall || (consumed == 0 && written == 0))
-            {
-                throw new InvalidOperationException("The zlib encoder did not make progress.");
-            }
+            ZlibEncoderProgress.ThrowIfStuck(status, consumed, written, "The zlib encoder did not make progress.");
 
             cancellationToken.ThrowIfCancellationRequested();
         }

@@ -12,10 +12,10 @@ namespace HyperCodecs.H264;
 internal sealed class H264Marking
 {
     /// <summary>The memory management control operations.</summary>
-    private readonly List<H264Mmco> _operations = [];
+    private readonly List<H264MemoryManagementControlOperation> _operations = [];
 
     /// <summary>Gets or sets a value indicating whether an IDR picture drops the pictures that were not yet output.</summary>
-    internal bool NoOutputOfPriorPics { get; set; }
+    internal bool NoOutputOfPriorPictures { get; set; }
 
     /// <summary>Gets or sets a value indicating whether an IDR picture is kept as a long-term reference.</summary>
     internal bool LongTermReference { get; set; }
@@ -24,16 +24,33 @@ internal sealed class H264Marking
     internal bool Adaptive { get; set; }
 
     /// <summary>Gets the memory management control operations, which the caller fills.</summary>
-    internal List<H264Mmco> OperationList => _operations;
+    internal List<H264MemoryManagementControlOperation> OperationList => _operations;
 
     /// <summary>Gets the memory management control operations.</summary>
-    internal ReadOnlySpan<H264Mmco> Operations => CollectionsMarshal.AsSpan(_operations);
+    internal ReadOnlySpan<H264MemoryManagementControlOperation> Operations => CollectionsMarshal.AsSpan(_operations);
+
+    /// <summary>Gets a value indicating whether the operations include the one that marks every reference picture as unused and restarts the picture order count.</summary>
+    internal bool HasMemoryReset
+    {
+        get
+        {
+            foreach (var operation in _operations)
+            {
+                if (operation.Operation == H264DecodedPictureBuffer.MemoryManagementControlOperationClear)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <summary>Makes the marking the same as another.</summary>
     /// <param name="source">The marking to copy.</param>
     internal void CopyFrom(H264Marking source)
     {
-        NoOutputOfPriorPics = source.NoOutputOfPriorPics;
+        NoOutputOfPriorPictures = source.NoOutputOfPriorPictures;
         LongTermReference = source.LongTermReference;
         Adaptive = source.Adaptive;
         _operations.Clear();
@@ -43,7 +60,7 @@ internal sealed class H264Marking
     /// <summary>Makes the marking mark nothing, ready to be read into.</summary>
     internal void Clear()
     {
-        NoOutputOfPriorPics = false;
+        NoOutputOfPriorPictures = false;
         LongTermReference = false;
         Adaptive = false;
         _operations.Clear();

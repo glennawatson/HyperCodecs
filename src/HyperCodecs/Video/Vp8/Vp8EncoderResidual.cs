@@ -14,10 +14,10 @@ internal static class Vp8EncoderResidual
     private const int Edge = Vp8Coefficients.Edge;
 
     /// <summary>The first horizontal or vertical chroma-U context.</summary>
-    private const int UOffset = Vp8EncoderLayout.LumaContexts;
+    private const int ChromaBlueOffset = Vp8EncoderLayout.LumaContexts;
 
     /// <summary>The first horizontal or vertical chroma-V context.</summary>
-    private const int VOffset = UOffset + Vp8EncoderLayout.ChromaContexts;
+    private const int ChromaRedOffset = ChromaBlueOffset + Vp8EncoderLayout.ChromaContexts;
 
     /// <summary>Writes the coefficient partition, RFC 6386 §13, with one macroblock row of reconstruction.</summary>
     /// <param name="writer">The coefficient partition writer.</param>
@@ -27,7 +27,7 @@ internal static class Vp8EncoderResidual
     /// <param name="cancellationToken">Cancels before coding each macroblock row.</param>
     internal static void Write(
         scoped ref Vp8BoolWriter writer,
-        scoped YuvPlanes input,
+        scoped LumaChromaPlanes input,
         Vp8EncoderLayout layout,
         scoped Span<byte> scratch,
         CancellationToken cancellationToken)
@@ -70,9 +70,9 @@ internal static class Vp8EncoderResidual
             var current = top.Slice(offset, Vp8EncoderLayout.ContextCount);
             var lumaBlock = new Vp8Block(x, stripY, Vp8EncoderLayout.LumaEdge, luma.Stride);
             var chromaBlock = new Vp8Block(x >> 1, stripY, Vp8EncoderLayout.ChromaEdge, blue.Stride);
-            WriteRegion(ref writer, luma, lumaBlock, row, current[..UOffset], left[..UOffset]);
-            WriteRegion(ref writer, blue, chromaBlock, row, current[UOffset..VOffset], left[UOffset..VOffset]);
-            WriteRegion(ref writer, red, chromaBlock, row, current[VOffset..], left[VOffset..]);
+            WriteRegion(ref writer, luma, lumaBlock, row, current[..ChromaBlueOffset], left[..ChromaBlueOffset]);
+            WriteRegion(ref writer, blue, chromaBlock, row, current[ChromaBlueOffset..ChromaRedOffset], left[ChromaBlueOffset..ChromaRedOffset]);
+            WriteRegion(ref writer, red, chromaBlock, row, current[ChromaRedOffset..], left[ChromaRedOffset..]);
             offset += Vp8EncoderLayout.ContextCount;
         }
 
@@ -100,7 +100,7 @@ internal static class Vp8EncoderResidual
         var kind = isLuma ? Vp8Coefficients.Luma : Vp8Coefficients.Chroma;
         if (!isLuma)
         {
-            Vp8IntraPrediction.Predict(plane.Reconstructed, region, Vp8BlockMode.Dc);
+            Vp8IntraPrediction.Predict(plane.Reconstructed, region, Vp8BlockMode.AveragePredictionMode);
         }
 
         Span<short> coefficients = stackalloc short[Vp8Coefficients.BlockSize];
@@ -112,7 +112,7 @@ internal static class Vp8EncoderResidual
                 var source = new Vp8Block(block.X, (row * region.Edge) + (y * Edge), Edge, plane.Width);
                 if (isLuma)
                 {
-                    Vp8SubblockPrediction.Predict(plane.Reconstructed, block, region.Y, Vp8BlockMode.Dc);
+                    Vp8SubblockPrediction.Predict(plane.Reconstructed, block, region.Y, Vp8BlockMode.AveragePredictionMode);
                 }
 
                 var end = WriteBlock(ref writer, plane, block, source, coefficients, kind, top[x] + left[y]);
@@ -142,7 +142,7 @@ internal static class Vp8EncoderResidual
         int context)
     {
         var predictor = plane.Reconstructed[(block.Y * block.Stride) + block.X];
-        Vp8ForwardDct.Transform(plane.Input, source, plane.Height, predictor, coefficients);
+        Vp8ForwardDiscreteCosineTransform.Transform(plane.Input, source, plane.Height, predictor, coefficients);
         var end = Vp8TokenWriter.Write(ref writer, coefficients, kind, context);
         if (end == 0)
         {
@@ -150,7 +150,7 @@ internal static class Vp8EncoderResidual
         }
 
         Dequantize(coefficients, end);
-        Vp8Inverse.AddDct(coefficients, end, plane.Reconstructed, block);
+        Vp8Inverse.AddDiscreteCosineTransform(coefficients, end, plane.Reconstructed, block);
         return end;
     }
 
@@ -161,11 +161,11 @@ internal static class Vp8EncoderResidual
     {
         if (end == 1)
         {
-            coefficients[0] *= Vp8ForwardDct.Quantizer;
+            coefficients[0] *= Vp8ForwardDiscreteCosineTransform.Quantizer;
             return;
         }
 
-        var factor = Vector128.Create((short)Vp8ForwardDct.Quantizer);
+        var factor = Vector128.Create((short)Vp8ForwardDiscreteCosineTransform.Quantizer);
         var low = Vector128.Create(coefficients);
         var highSpan = coefficients[Vector128<short>.Count..];
         var high = Vector128.Create(highSpan);

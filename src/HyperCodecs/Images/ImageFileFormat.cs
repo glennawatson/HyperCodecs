@@ -67,7 +67,7 @@ public enum ImageFileFormat
     /// <summary>A lossless JPEG-LS image requiring opaque samples.</summary>
     JpegLs = 19,
 
-    /// <summary>A DC-only JPEG XR image without alpha.</summary>
+    /// <summary>A average-only JPEG XR image without alpha.</summary>
     JpegXr = 20,
 
     /// <summary>A GIF with up to 256 palette entries and binary transparency.</summary>
@@ -89,7 +89,7 @@ public enum ImageFileFormat
     PsbPackBits = 26,
 
     /// <summary>A run-length-encoded Targa image with straight alpha.</summary>
-    TgaRle = 27,
+    TgaRunLength = 27,
 
     /// <summary>A lossless predictive JPEG image without alpha.</summary>
     JpegLossless = 28,

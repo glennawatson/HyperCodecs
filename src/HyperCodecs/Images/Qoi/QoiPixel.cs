@@ -25,16 +25,16 @@ internal static class QoiPixel
     private const uint AlphaMask = Initial;
 
     /// <summary>The shift of the two-bit red difference.</summary>
-    private const int DiffRedShift = 4;
+    private const int DifferenceRedShift = 4;
 
     /// <summary>The shift of the two-bit green difference.</summary>
-    private const int DiffGreenShift = 2;
+    private const int DifferenceGreenShift = 2;
 
     /// <summary>The mask of a two-bit difference.</summary>
-    private const int DiffMask = 0b11;
+    private const int DifferenceMask = 0b11;
 
     /// <summary>The bias of each two-bit difference.</summary>
-    private const int DiffBias = 2;
+    private const int DifferenceBias = 2;
 
     /// <summary>The bias of the luma chunk's six-bit green difference.</summary>
     private const int LumaGreenBias = 32;
@@ -64,7 +64,7 @@ internal static class QoiPixel
     private const int AlphaWeight = 11;
 
     /// <summary>The byte count of an RGB literal with its tag.</summary>
-    private const int RgbChunkLength = QoiImage.RgbLength + 1;
+    private const int RedGreenBlueChunkLength = QoiImage.RedGreenBlueLength + 1;
 
     /// <summary>Returns the weighted sum used to choose a pixel slot.</summary>
     /// <param name="pixel">The packed RGBA value.</param>
@@ -86,16 +86,16 @@ internal static class QoiPixel
     /// <param name="pixel">The current packed pixel.</param>
     /// <param name="destination">Room for an RGB literal including its tag.</param>
     /// <returns>The size of the resulting DIFF, LUMA or RGB chunk.</returns>
-    internal static int WriteRgbChange(uint previous, uint pixel, Span<byte> destination)
+    internal static int WriteRedGreenBlueChange(uint previous, uint pixel, Span<byte> destination)
     {
         // Signed byte differences undo the decoder's per-channel wraparound.
         var red = ChannelDelta(previous, pixel, 0);
         var green = ChannelDelta(previous, pixel, GreenShift);
         var blue = ChannelDelta(previous, pixel, BlueShift);
-        var diff = (red + DiffBias) | (green + DiffBias) | (blue + DiffBias);
-        if ((diff & ~DiffMask) == 0)
+        var difference = (red + DifferenceBias) | (green + DifferenceBias) | (blue + DifferenceBias);
+        if ((difference & ~DifferenceMask) == 0)
         {
-            destination[0] = (byte)(QoiImage.DiffStart | ((red + DiffBias) << DiffRedShift) | ((green + DiffBias) << DiffGreenShift) | (blue + DiffBias));
+            destination[0] = (byte)(QoiImage.DifferenceStart | ((red + DifferenceBias) << DifferenceRedShift) | ((green + DifferenceBias) << DifferenceGreenShift) | (blue + DifferenceBias));
             return 1;
         }
 
@@ -109,30 +109,30 @@ internal static class QoiPixel
             return sizeof(ushort);
         }
 
-        destination[0] = QoiImage.RgbTag;
+        destination[0] = QoiImage.RedGreenBlueTag;
         destination[1] = unchecked((byte)pixel);
         destination[sizeof(ushort)] = unchecked((byte)(pixel >> GreenShift));
-        destination[QoiImage.RgbLength] = unchecked((byte)(pixel >> BlueShift));
-        return RgbChunkLength;
+        destination[QoiImage.RedGreenBlueLength] = unchecked((byte)(pixel >> BlueShift));
+        return RedGreenBlueChunkLength;
     }
 
     /// <summary>Replaces colour channels without changing alpha.</summary>
     /// <param name="pixel">The preceding pixel.</param>
-    /// <param name="rgb">The literal red, green and blue bytes.</param>
+    /// <param name="redGreenBlue">The literal red, green and blue bytes.</param>
     /// <returns>The reconstructed pixel.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static uint ReplaceRgb(uint pixel, ReadOnlySpan<byte> rgb) => PackRgb(pixel, rgb[0], rgb[1], rgb[LiteralBlueOffset]);
+    internal static uint ReplaceRedGreenBlue(uint pixel, ReadOnlySpan<byte> redGreenBlue) => PackRedGreenBlue(pixel, redGreenBlue[0], redGreenBlue[1], redGreenBlue[LiteralBlueOffset]);
 
     /// <summary>Applies the three two-bit differences relative to the preceding pixel.</summary>
     /// <param name="pixel">The preceding pixel.</param>
     /// <param name="tag">The full difference chunk byte.</param>
     /// <returns>The reconstructed pixel.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static uint ApplyDiff(uint pixel, byte tag) => AddRgb(
+    internal static uint ApplyDifference(uint pixel, byte tag) => AddRedGreenBlue(
         pixel,
-        ((tag >> DiffRedShift) & DiffMask) - DiffBias,
-        ((tag >> DiffGreenShift) & DiffMask) - DiffBias,
-        (tag & DiffMask) - DiffBias);
+        ((tag >> DifferenceRedShift) & DifferenceMask) - DifferenceBias,
+        ((tag >> DifferenceGreenShift) & DifferenceMask) - DifferenceBias,
+        (tag & DifferenceMask) - DifferenceBias);
 
     /// <summary>Applies the green difference and the differences relative to it.</summary>
     /// <param name="pixel">The preceding pixel.</param>
@@ -142,7 +142,7 @@ internal static class QoiPixel
     internal static uint ApplyLuma(uint pixel, int green, byte relative)
     {
         var delta = green - LumaGreenBias;
-        return AddRgb(pixel, delta + (relative >> LumaRedShift) - LumaRelativeBias, delta, delta + (relative & LumaBlueMask) - LumaRelativeBias);
+        return AddRedGreenBlue(pixel, delta + (relative >> LumaRedShift) - LumaRelativeBias, delta, delta + (relative & LumaBlueMask) - LumaRelativeBias);
     }
 
     /// <summary>Subtracts an eight-bit channel and wraps the result to a signed byte.</summary>
@@ -160,7 +160,7 @@ internal static class QoiPixel
     /// <param name="blue">The blue difference.</param>
     /// <returns>The reconstructed pixel.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint AddRgb(uint pixel, int red, int green, int blue) => PackRgb(
+    private static uint AddRedGreenBlue(uint pixel, int red, int green, int blue) => PackRedGreenBlue(
         pixel,
         unchecked((byte)((byte)pixel + red)),
         unchecked((byte)((byte)(pixel >> GreenShift) + green)),
@@ -172,5 +172,5 @@ internal static class QoiPixel
     /// <param name="green">The new green channel.</param>
     /// <param name="blue">The new blue channel.</param>
     /// <returns>The packed RGBA value.</returns>
-    private static uint PackRgb(uint pixel, byte red, byte green, byte blue) => (pixel & AlphaMask) | ((uint)blue << BlueShift) | ((uint)green << GreenShift) | red;
+    private static uint PackRedGreenBlue(uint pixel, byte red, byte green, byte blue) => (pixel & AlphaMask) | ((uint)blue << BlueShift) | ((uint)green << GreenShift) | red;
 }

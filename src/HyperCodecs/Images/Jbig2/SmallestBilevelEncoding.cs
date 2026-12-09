@@ -59,20 +59,20 @@ internal static class SmallestBilevelEncoding
     /// <param name="token">Cancels encoding or output.</param>
     internal static void WriteIndependent(ReadOnlySpan<Jbig2BilevelPage> pages, CancellationToken token)
     {
-        var mmr = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
+        var modifiedModifiedRead = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
         var arithmetic = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
         try
         {
             foreach (ref readonly var page in pages)
             {
-                _ = TryEncodeIndependent(page, long.MaxValue, ref mmr, ref arithmetic, out var flags, token);
-                var payload = flags == SegmentPayloads.MmrFlag ? mmr.WrittenSpan : arithmetic.WrittenSpan;
+                _ = TryEncodeIndependent(page, long.MaxValue, ref modifiedModifiedRead, ref arithmetic, out var flags, token);
+                var payload = flags == SegmentPayloads.ModifiedModifiedReadFlag ? modifiedModifiedRead.WrittenSpan : arithmetic.WrittenSpan;
                 SharedBilevelSegments.WriteGenericPage(page, payload, flags, false, token);
             }
         }
         finally
         {
-            mmr.Release();
+            modifiedModifiedRead.Release();
             arithmetic.Release();
         }
     }
@@ -96,7 +96,7 @@ internal static class SmallestBilevelEncoding
         CancellationToken cancellationToken)
     {
         long savings = 0;
-        var mmr = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
+        var modifiedModifiedRead = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
         var arithmetic = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
         try
         {
@@ -118,7 +118,7 @@ internal static class SmallestBilevelEncoding
                 }
 
                 var remainingCost = Math.Max(0, dictionaryCost - savings);
-                var result = EncodeCandidate(page, writer.WrittenSpan, remainingCost, ref mmr, ref arithmetic, ref payloads, cancellationToken);
+                var result = EncodeCandidate(page, writer.WrittenSpan, remainingCost, ref modifiedModifiedRead, ref arithmetic, ref payloads, cancellationToken);
                 candidates.Add(result.Candidates);
                 savings += result.Savings;
             }
@@ -127,7 +127,7 @@ internal static class SmallestBilevelEncoding
         }
         finally
         {
-            mmr.Release();
+            modifiedModifiedRead.Release();
             arithmetic.Release();
         }
     }
@@ -136,7 +136,7 @@ internal static class SmallestBilevelEncoding
     /// <param name="page">The original packed page.</param>
     /// <param name="text">The text candidate, if available.</param>
     /// <param name="remainingCost">The dictionary cost not covered by earlier pages.</param>
-    /// <param name="mmr">Reusable MMR candidate storage.</param>
+    /// <param name="modifiedModifiedRead">Reusable doubly modified read candidate storage.</param>
     /// <param name="arithmetic">Reusable arithmetic candidate storage.</param>
     /// <param name="payloads">The storage for retained candidates.</param>
     /// <param name="cancellationToken">Cancels compression.</param>
@@ -145,7 +145,7 @@ internal static class SmallestBilevelEncoding
         in Jbig2BilevelPage page,
         scoped ReadOnlySpan<byte> text,
         long remainingCost,
-        scoped ref FaxPayloadStorage mmr,
+        scoped ref FaxPayloadStorage modifiedModifiedRead,
         scoped ref FaxPayloadStorage arithmetic,
         scoped ref RetainedBilevelPayloads payloads,
         CancellationToken cancellationToken)
@@ -153,23 +153,23 @@ internal static class SmallestBilevelEncoding
         // Page information is identical. Only the bitmap segment headers and their payloads differ.
         var equalLength = (long)text.Length + SharedBilevelSegments.TextHeaderLength - Jbig2Encoder.GenericSegmentPrefixLength;
         var limit = text.IsEmpty ? long.MaxValue : equalLength + remainingCost;
-        if (!TryEncodeIndependent(page, limit, ref mmr, ref arithmetic, out var flags, cancellationToken))
+        if (!TryEncodeIndependent(page, limit, ref modifiedModifiedRead, ref arithmetic, out var flags, cancellationToken))
         {
             // Neither unfinished generic region can win, even if no other page shares the dictionary.
             return new(new(default, payloads.Add(text), 0), remainingCost + 1);
         }
 
-        var independent = payloads.Add(flags == SegmentPayloads.MmrFlag ? mmr.WrittenSpan : arithmetic.WrittenSpan);
+        var independent = payloads.Add(flags == SegmentPayloads.ModifiedModifiedReadFlag ? modifiedModifiedRead.WrittenSpan : arithmetic.WrittenSpan);
         var savings = independent.Length - equalLength;
         return !text.IsEmpty && savings > 0
             ? new(new(independent, payloads.Add(text), flags), savings)
             : new(new(independent, default, flags), 0);
     }
 
-    /// <summary>Tries both generic encodings, stopping arithmetic once it cannot beat MMR or text.</summary>
+    /// <summary>Tries both generic encodings, stopping arithmetic once it cannot beat doubly modified read or text.</summary>
     /// <param name="page">The original packed page.</param>
     /// <param name="limit">The largest useful independent payload.</param>
-    /// <param name="mmr">Reusable MMR candidate storage.</param>
+    /// <param name="modifiedModifiedRead">Reusable doubly modified read candidate storage.</param>
     /// <param name="arithmetic">Reusable arithmetic candidate storage.</param>
     /// <param name="flags">The generic coding flags for the selected payload.</param>
     /// <param name="token">Cancels encoding.</param>
@@ -177,15 +177,15 @@ internal static class SmallestBilevelEncoding
     private static bool TryEncodeIndependent(
         in Jbig2BilevelPage page,
         long limit,
-        scoped ref FaxPayloadStorage mmr,
+        scoped ref FaxPayloadStorage modifiedModifiedRead,
         scoped ref FaxPayloadStorage arithmetic,
         out byte flags,
         CancellationToken token)
     {
-        mmr.Reset();
+        modifiedModifiedRead.Reset();
         var pixels = page.Pixels.Span;
-        var mmrFits = CcittGroup4Encoder.TryEncodeAtMost(pixels, page.Size, false, new FaxPayloadWriter(ref mmr), limit, token);
-        var arithmeticLimit = mmrFits ? mmr.WrittenSpan.Length - 1L : limit;
+        var modifiedModifiedReadFits = CcittGroup4Encoder.TryEncodeAtMost(pixels, page.Size, false, new FaxPayloadWriter(ref modifiedModifiedRead), limit, token);
+        var arithmeticLimit = modifiedModifiedReadFits ? modifiedModifiedRead.WrittenSpan.Length - 1L : limit;
         arithmetic.Reset();
         if (Jbig2Encoder.TryEncodeArithmeticPayload(pixels, page.Size, ref arithmetic, arithmeticLimit, token))
         {
@@ -193,8 +193,8 @@ internal static class SmallestBilevelEncoding
             return true;
         }
 
-        flags = SegmentPayloads.MmrFlag;
-        return mmrFits;
+        flags = SegmentPayloads.ModifiedModifiedReadFlag;
+        return modifiedModifiedReadFits;
     }
 
     /// <summary>Writes each selected page while keeping nonreferencing generic pages compatible with the globals.</summary>

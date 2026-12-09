@@ -77,12 +77,8 @@ internal ref struct FitsPlioInstructionWriter
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Span<byte> Reserve(int bytes)
     {
-        var heap = _heap;
-        if (heap is null || heap.Length - _end < bytes)
-        {
-            heap = FitsTileHeap.EnsureCapacity(heap, _end, bytes);
-            _heap = heap;
-        }
+        var heap = FitsTileHeap.EnsureCapacity(_heap, _end, bytes);
+        _heap = heap;
 
         var target = heap.AsSpan(_end, bytes);
         _end += bytes;

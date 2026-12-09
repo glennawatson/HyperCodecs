@@ -87,6 +87,27 @@ internal static class Vp8Interpolate
         Filter(source, target, block, x, y, horizontalTaps, verticalTaps);
     }
 
+    /// <summary>Filters taps which are guaranteed to lie inside the supplied sample storage.</summary>
+    /// <param name="input">The reference samples including all filter taps.</param>
+    /// <param name="output">The destination for the filtered row.</param>
+    /// <param name="taps">The coefficients for the selected fractional phase.</param>
+    /// <param name="first">The first sample used by the filter.</param>
+    /// <param name="step">The sample increment between filter taps.</param>
+    /// <param name="vector">Whether vector instructions are hardware accelerated.</param>
+    internal static void Interior(ReadOnlySpan<byte> input, Span<byte> output, ReadOnlySpan<short> taps, int first, int step, bool vector)
+    {
+        if (vector && output.Length >= Vector64<byte>.Count)
+        {
+            Vp8SubpixelVectors.Filter(input, output, taps, first, step);
+            return;
+        }
+
+        for (var column = 0; column < output.Length; column++)
+        {
+            output[column] = Dot(input, taps, first + column, step);
+        }
+    }
+
     /// <summary>Copies a reference block at integer coordinates with border extension.</summary>
     /// <param name="source">The reference samples.</param>
     /// <param name="target">The reconstruction destination.</param>
@@ -143,7 +164,7 @@ internal static class Vp8Interpolate
         for (var row = 0; row < block.Edge; row++)
         {
             var output = target.Slice(((block.Y + row) * block.Stride) + block.X, block.Edge);
-            Interior(scratch, output, vertical, row * block.Edge, block.Edge);
+            Interior(scratch, output, vertical, row * block.Edge, block.Edge, Vector128.IsHardwareAccelerated);
         }
     }
 
@@ -163,7 +184,7 @@ internal static class Vp8Interpolate
         var first = x - Before;
         if (first >= 0 && first <= input.Length - output.Length - Taps + 1)
         {
-            Interior(input, output, taps, first, 1);
+            Interior(input, output, taps, first, 1, Vector128.IsHardwareAccelerated);
             return;
         }
 
@@ -176,26 +197,6 @@ internal static class Vp8Interpolate
             }
 
             output[column] = (byte)Math.Clamp(sum >> Precision, 0, byte.MaxValue);
-        }
-    }
-
-    /// <summary>Filters taps which are guaranteed to lie inside the supplied sample storage.</summary>
-    /// <param name="input">The reference samples including all filter taps.</param>
-    /// <param name="output">The destination for the filtered row.</param>
-    /// <param name="taps">The coefficients for the selected fractional phase.</param>
-    /// <param name="first">The first sample used by the filter.</param>
-    /// <param name="step">The sample increment between filter taps.</param>
-    private static void Interior(ReadOnlySpan<byte> input, Span<byte> output, ReadOnlySpan<short> taps, int first, int step)
-    {
-        if (Vector128.IsHardwareAccelerated && output.Length >= Vector64<byte>.Count)
-        {
-            Vp8SubpixelVectors.Filter(input, output, taps, first, step);
-            return;
-        }
-
-        for (var column = 0; column < output.Length; column++)
-        {
-            output[column] = Dot(input, taps, first + column, step);
         }
     }
 

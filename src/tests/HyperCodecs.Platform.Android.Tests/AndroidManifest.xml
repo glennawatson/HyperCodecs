@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The test app keeps no data worth backing up and makes no network calls. -->
+  <application android:label="HyperCodecs.Platform.Android.Tests" android:allowBackup="false" android:usesCleartextTraffic="false" />
+</manifest>

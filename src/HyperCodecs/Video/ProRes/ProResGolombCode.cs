@@ -21,7 +21,7 @@ internal readonly record struct ProResGolombCode(int LastRiceQuotient, int RiceO
     /// <summary>Writes a nonnegative codebook symbol.</summary>
     /// <param name="writer">The component bitstream.</param>
     /// <param name="symbol">The nonnegative symbol.</param>
-    internal void Write(scoped ref MsbBitWriter writer, uint symbol)
+    internal void Write(scoped ref MostSignificantBitWriter writer, uint symbol)
     {
         var escapePrefix = LastRiceQuotient + 1;
         var riceSymbols = (uint)escapePrefix << RiceOrder;

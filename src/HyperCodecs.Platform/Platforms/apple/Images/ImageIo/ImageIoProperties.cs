@@ -20,7 +20,7 @@ internal static unsafe class ImageIoProperties
     internal static bool TryGetSize(nint source, out ImageSize size)
     {
         size = default;
-        using var properties = new ImageIoObject(NativeMethods.CGImageSourceCopyPropertiesAtIndex(source, 0, 0));
+        using var properties = new ImageIoObject(NativeMethods.CoreGraphicsImageSourceCopyPropertiesAtIndex(source, 0, 0));
         if (properties.Handle == 0 || !NativeLibrary.TryLoad(NativeMethods.ImageIoFramework, out var framework))
         {
             return false;
@@ -52,8 +52,8 @@ internal static unsafe class ImageIoProperties
             return false;
         }
 
-        var number = NativeMethods.CFDictionaryGetValue(dictionary, *(nint*)address);
-        return number != 0 && NativeMethods.CFGetTypeID(number) == NativeMethods.CFNumberGetTypeID()
-            && NativeMethods.CFNumberGetValue(number, Signed32, out value) != 0 && value > 0;
+        var number = NativeMethods.CoreFoundationDictionaryGetValue(dictionary, *(nint*)address);
+        return number != 0 && NativeMethods.CoreFoundationGetTypeIdentifier(number) == NativeMethods.CoreFoundationNumberGetTypeIdentifier()
+            && NativeMethods.CoreFoundationNumberGetValue(number, Signed32, out value) != 0 && value > 0;
     }
 }

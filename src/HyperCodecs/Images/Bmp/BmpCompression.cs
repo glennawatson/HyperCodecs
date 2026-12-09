@@ -8,13 +8,13 @@ namespace HyperCodecs.Images.Bmp;
 internal enum BmpCompression : uint
 {
     /// <summary>Uncompressed indexed or BGR pixels.</summary>
-    Rgb = 0,
+    RedGreenBlue = 0,
 
     /// <summary>Run-length encoded 8-bit palette indices.</summary>
-    Rle8 = 1,
+    RunLength8 = 1,
 
     /// <summary>Run-length encoded 4-bit palette indices.</summary>
-    Rle4 = 2,
+    RunLength4 = 2,
 
     /// <summary>Uncompressed pixels with explicit channel masks.</summary>
     BitFields = 3,

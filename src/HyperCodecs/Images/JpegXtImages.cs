@@ -7,7 +7,7 @@ using HyperCodecs.Images.JpegXt;
 
 namespace HyperCodecs.Images;
 
-/// <summary>Decodes JPEG XT base images, eight-bit base alpha, and Profile D HDR without refinements.</summary>
+/// <summary>Decodes JPEG XT base images, eight-bit base alpha, and Profile D high dynamic range without refinements.</summary>
 public static class JpegXtImages
 {
     /// <summary>Checks for JPEG XT or JPEG-HDR image extensions, excluding unrelated APP11 metadata.</summary>
@@ -53,37 +53,37 @@ public static class JpegXtImages
 
         ValidateExtensions(extensions);
         var header = JpegHeader.Read(source.Span, sizeOnly: false, cancellationToken);
-        var spec = JpegXtColorSpecification.Read(extensions.GetSingle(JpegXtBoxType.ColorSpecification, cancellationToken).Span, header, cancellationToken);
-        if (extensions.HasHdrProfileD || spec.HasHalfOutput || spec.BaseTableSelectors >= 0)
+        var specification = JpegXtColorSpecification.Read(extensions.GetSingle(JpegXtBoxType.ColorSpecification, cancellationToken).Span, header, cancellationToken);
+        if (extensions.HasHighDynamicRangeProfileD || specification.HasHalfOutput || specification.BaseTableSelectors >= 0)
         {
             throw new NotSupportedException("The JPEG XT colour extension cannot be represented as ordinary RGBA8. Use DecodeHdr or explicitly request DecodeBase.");
         }
 
         var size = JpegImage.Decode(source, destination, cancellationToken);
-        JpegXtAlpha.Apply(extensions, destination[..size.RgbaByteCount], size, cancellationToken);
+        JpegXtAlpha.Apply(extensions, destination[..size.RedGreenBlueAlphaByteCount], size, cancellationToken);
         return size;
     }
 
-    /// <summary>Decodes a supported JPEG XT HDR image into top-down, straight RGBA half-float samples.</summary>
+    /// <summary>Decodes a supported JPEG XT high dynamic range image into top-down, straight RGBA half-float samples.</summary>
     /// <param name="source">The encoded JPEG XT Profile D image without refinement scans.</param>
     /// <param name="destination">The caller's buffer, with four half-float samples per pixel.</param>
     /// <param name="cancellationToken">Cancels parsing and reconstruction.</param>
     /// <returns>The decoded image dimensions.</returns>
-    /// <exception cref="NotSupportedException">The image has no supported JPEG XT HDR profile.</exception>
+    /// <exception cref="NotSupportedException">The image has no supported JPEG XT high dynamic range profile.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The destination is too small for the image.</exception>
-    public static ImageSize DecodeHdr(ReadOnlyMemory<byte> source, Span<Half> destination, CancellationToken cancellationToken)
+    public static ImageSize DecodeHighDynamicRange(ReadOnlyMemory<byte> source, Span<Half> destination, CancellationToken cancellationToken)
     {
         var extensions = JpegXtMarkers.Read(source, cancellationToken);
-        if (extensions is null || !extensions.HasHdrProfileD)
+        if (extensions is null || !extensions.HasHighDynamicRangeProfileD)
         {
             throw new NotSupportedException("Only JPEG XT Profile D HDR is supported.");
         }
 
         ValidateExtensions(extensions);
         var header = JpegHeader.Read(source.Span, sizeOnly: false, cancellationToken);
-        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, header.Size.RgbaByteCount, nameof(destination));
+        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, header.Size.RedGreenBlueAlphaByteCount, nameof(destination));
 
-        JpegXtHdr.Decode(source, destination, extensions, header, cancellationToken);
+        JpegXtHighDynamicRange.Decode(source, destination, extensions, header, cancellationToken);
         return header.Size;
     }
 
@@ -92,7 +92,7 @@ public static class JpegXtImages
     /// <exception cref="NotSupportedException">A profile, residual, or refinement is not supported.</exception>
     private static void ValidateExtensions(JpegXtExtensions extensions)
     {
-        if (extensions.HasLegacyHdr || extensions.HasUnsupportedProfile || extensions.Contains(JpegXtBoxType.Residual)
+        if (extensions.HasLegacyHighDynamicRange || extensions.HasUnsupportedProfile || extensions.Contains(JpegXtBoxType.Residual)
             || extensions.Contains(JpegXtBoxType.Refinement) || extensions.Contains(JpegXtBoxType.ResidualRefinement)
             || extensions.Contains(JpegXtBoxType.AlphaResidual) || extensions.Contains(JpegXtBoxType.AlphaRefinement)
             || extensions.Contains(JpegXtBoxType.AlphaResidualRefinement))

@@ -18,4 +18,7 @@ public readonly record struct Jpeg2000FileOptions(Jpeg2000ColorSpace ColorSpace,
 
     /// <summary>Gets or initializes the explicit parameters for JPX CIELab. Null omits the optional fields.</summary>
     public Jpeg2000CieLabParameters? CieLabParameters { get; init; }
+
+    /// <summary>Gets or initializes the native JPX colour codes that together make a pixel transparent. Requires reversible encoding without an opacity plane.</summary>
+    public ReadOnlyMemory<long> ChromaKey { get; init; }
 }

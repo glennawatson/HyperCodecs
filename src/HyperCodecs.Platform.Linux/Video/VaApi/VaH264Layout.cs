@@ -23,10 +23,10 @@ internal static class VaH264Layout
     internal const int ReferenceFrames = PictureEntry.Size;
 
     /// <summary>The offset of the width in macroblocks minus 1 (16 bits).</summary>
-    internal const int WidthInMbsMinus1 = 612;
+    internal const int WidthInMacroblocksMinus1 = 612;
 
     /// <summary>The offset of the height in macroblocks minus 1 (16 bits).</summary>
-    internal const int HeightInMbsMinus1 = 614;
+    internal const int HeightInMacroblocksMinus1 = 614;
 
     /// <summary>The offset of the luma bit depth minus 8.</summary>
     internal const int BitDepthLumaMinus8 = 616;
@@ -35,25 +35,25 @@ internal static class VaH264Layout
     internal const int BitDepthChromaMinus8 = 617;
 
     /// <summary>The offset of the number of reference frames.</summary>
-    internal const int NumRefFrames = 618;
+    internal const int NumberReferenceFrames = 618;
 
     /// <summary>The offset of the sequence fields word (32 bits).</summary>
     internal const int SequenceFields = 620;
 
     /// <summary>The offset of the initial luma quantiser minus 26.</summary>
-    internal const int PicInitQpMinus26 = 628;
+    internal const int PictureInitialQuantiserMinus26 = 628;
 
     /// <summary>The offset of the Cb quantiser offset.</summary>
-    internal const int ChromaQpIndexOffset = 630;
+    internal const int ChromaQuantiserIndexOffset = 630;
 
     /// <summary>The offset of the Cr quantiser offset.</summary>
-    internal const int SecondChromaQpIndexOffset = 631;
+    internal const int SecondChromaQuantiserIndexOffset = 631;
 
     /// <summary>The offset of the picture fields word (32 bits).</summary>
     internal const int PictureFields = 632;
 
     /// <summary>The offset of the frame number (16 bits).</summary>
-    internal const int FrameNum = 636;
+    internal const int FrameNumber = 636;
 
     /// <summary>The size of the scaling list buffer.</summary>
     internal const int MatrixSize = 240;
@@ -83,52 +83,52 @@ internal static class VaH264Layout
     internal const int SliceDataBitOffset = 12;
 
     /// <summary>The offset of the address of the first macroblock (16 bits).</summary>
-    internal const int FirstMbInSlice = 14;
+    internal const int FirstMacroblockInSlice = 14;
 
     /// <summary>The offset of the slice type.</summary>
     internal const int SliceType = 16;
 
     /// <summary>The offset of the direct spatial prediction flag.</summary>
-    internal const int DirectSpatialMvPred = 17;
+    internal const int DirectSpatialMotionVectorPrediction = 17;
 
     /// <summary>The offset of the active entries of list 0 minus 1.</summary>
-    internal const int NumRefIdxL0ActiveMinus1 = 18;
+    internal const int NumberReferenceIndexList0ActiveMinus1 = 18;
 
     /// <summary>The offset of the active entries of list 1 minus 1.</summary>
-    internal const int NumRefIdxL1ActiveMinus1 = 19;
+    internal const int NumberReferenceIndexList1ActiveMinus1 = 19;
 
     /// <summary>The offset of the CABAC initialisation table.</summary>
-    internal const int CabacInitIdc = 20;
+    internal const int ContextAdaptiveBinaryArithmeticCodingInitialIndicator = 20;
 
     /// <summary>The offset of the slice quantiser delta.</summary>
-    internal const int SliceQpDelta = 21;
+    internal const int SliceQuantiserDelta = 21;
 
     /// <summary>The offset of the deblocking filter control.</summary>
-    internal const int DisableDeblockingFilterIdc = 22;
+    internal const int DisableDeblockingFilterIndicator = 22;
 
     /// <summary>The offset of the deblocking alpha offset divided by 2.</summary>
-    internal const int SliceAlphaC0OffsetDiv2 = 23;
+    internal const int SliceAlphaOffsetDividedBy2 = 23;
 
     /// <summary>The offset of the deblocking beta offset divided by 2.</summary>
-    internal const int SliceBetaOffsetDiv2 = 24;
+    internal const int SliceBetaOffsetDividedBy2 = 24;
 
     /// <summary>The offset of reference list 0.</summary>
-    internal const int RefPicList0 = 28;
+    internal const int ReferencePictureList0 = 28;
 
     /// <summary>The offset of reference list 1.</summary>
-    internal const int RefPicList1 = RefPicList0 + (ReferenceListCount * PictureEntry.Size);
+    internal const int ReferencePictureList1 = ReferencePictureList0 + (ReferenceListCount * PictureEntry.Size);
 
     /// <summary>The offset of the luma weight denominator.</summary>
-    internal const int LumaLog2WeightDenom = 2332;
+    internal const int LumaLogarithm2WeightDenominator = 2332;
 
     /// <summary>The offset of the chroma weight denominator.</summary>
-    internal const int ChromaLog2WeightDenom = 2333;
+    internal const int ChromaLogarithm2WeightDenominator = 2333;
 
     /// <summary>The offset of the group of list 0 weights: flag, luma weights and offsets, chroma flag, chroma weights and offsets.</summary>
-    internal const int WeightsL0 = 2334;
+    internal const int WeightsList0 = 2334;
 
     /// <summary>The offset of the group of list 1 weights.</summary>
-    internal const int WeightsL1 = 2722;
+    internal const int WeightsList1 = 2722;
 
     /// <summary>The offset of the luma flag inside a group of weights, relative to the group.</summary>
     internal const int LumaFlag = 0;

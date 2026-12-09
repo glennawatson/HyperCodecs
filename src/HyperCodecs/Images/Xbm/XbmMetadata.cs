@@ -44,12 +44,12 @@ internal ref struct XbmMetadata
 
     /// <summary>Validates the dimensions and fills in absent hotspot values.</summary>
     /// <returns>The bitmap metadata.</returns>
-    internal readonly XbmImageInfo GetInfo()
+    internal readonly XbmImageInformation GetInformation()
     {
         var width = _width.GetValueOrDefault();
         var height = _height.GetValueOrDefault();
         var size = new ImageSize(width, height);
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         return new(size, _hotspotX.GetValueOrDefault(-1), _hotspotY.GetValueOrDefault(-1));
     }
 

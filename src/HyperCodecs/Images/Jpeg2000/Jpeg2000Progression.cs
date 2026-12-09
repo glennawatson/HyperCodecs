@@ -8,17 +8,17 @@ namespace HyperCodecs.Images.Jpeg2000;
 public enum Jpeg2000Progression
 {
     /// <summary>Layer, resolution, component, position.</summary>
-    Lrcp = 0,
+    LayerResolutionComponentPosition = 0,
 
     /// <summary>Resolution, layer, component, position.</summary>
-    Rlcp = 1,
+    ResolutionLayerComponentPosition = 1,
 
     /// <summary>Resolution, position, component, layer.</summary>
-    Rpcl = 2,
+    ResolutionPositionComponentLayer = 2,
 
     /// <summary>Position, component, resolution, layer.</summary>
-    Pcrl = 3,
+    PositionComponentResolutionLayer = 3,
 
     /// <summary>Component, position, resolution, layer.</summary>
-    Cprl = 4,
+    ComponentPositionResolutionLayer = 4,
 }

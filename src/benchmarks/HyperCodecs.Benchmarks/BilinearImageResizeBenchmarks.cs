@@ -27,7 +27,7 @@ public class BilinearImageResizeBenchmarks
     public int Side { get; set; }
 
     /// <summary>Gets or sets the packed sample layout.</summary>
-    [Params(ImageResampleLayout.Gray8, ImageResampleLayout.Rgbx8, ImageResampleLayout.Rgba8)]
+    [Params(ImageResampleLayout.Gray8, ImageResampleLayout.RedGreenBlueUnused8, ImageResampleLayout.RedGreenBlueAlpha8)]
     public ImageResampleLayout Layout { get; set; }
 
     /// <summary>Prepares generated pixels and two different target ratios.</summary>

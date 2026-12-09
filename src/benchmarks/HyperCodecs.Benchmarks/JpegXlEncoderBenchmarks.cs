@@ -19,10 +19,10 @@ public class JpegXlEncoderBenchmarks
     private static readonly ImageSize Size = new(Side, Side);
 
     /// <summary>The generated original pixels.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The reusable output capacity for the least compressible case.</summary>
-    private readonly ArrayBufferWriter<byte> _output = new(Size.RgbaByteCount * sizeof(ushort));
+    private readonly ArrayBufferWriter<byte> _output = new(Size.RedGreenBlueAlphaByteCount * sizeof(ushort));
 
     /// <summary>Gets or sets whether the pixels are random rather than constant.</summary>
     [Params(false, true)]

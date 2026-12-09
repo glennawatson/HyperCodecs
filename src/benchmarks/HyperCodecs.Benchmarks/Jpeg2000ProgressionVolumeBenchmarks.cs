@@ -33,12 +33,12 @@ public class Jpeg2000ProgressionVolumeBenchmarks
         const int Two = 2;
         const int Three = 3;
         const int TileSide = 67;
-        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(TileSide, TileSide), Two, Three, Jpeg2000Progression.Lrcp, true, true);
+        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(TileSide, TileSide), Two, Three, Jpeg2000Progression.LayerResolutionComponentPosition, true, true);
         Jpeg2000ProgressionVolumesVolume[] volumes =
         [
-            new(0, 1, 1, Three, 1, Jpeg2000Progression.Rlcp),
-            new(1, Three, 0, Two, Two, Jpeg2000Progression.Cprl),
-            new(0, Three, 0, Three, Three, Jpeg2000Progression.Pcrl),
+            new(0, 1, 1, Three, 1, Jpeg2000Progression.ResolutionLayerComponentPosition),
+            new(1, Three, 0, Two, Two, Jpeg2000Progression.ComponentPositionResolutionLayer),
+            new(0, Three, 0, Three, Three, Jpeg2000Progression.PositionComponentResolutionLayer),
         ];
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> sampling = [new(1, 1), new(Two, 1), new(1, Two)];
         _main = Jpeg2000SubsampledInput.Build(shape, sampling, null, new(volumes, false), CancellationToken.None);
@@ -48,10 +48,10 @@ public class Jpeg2000ProgressionVolumeBenchmarks
     /// <summary>Decodes overlapping volumes declared in the main header.</summary>
     /// <returns>The dimensions and sample count of the native image.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo DecodeMainVolumes() => Jpeg2000Decoder.DecodePlanar(_main, _samples, CancellationToken.None);
+    public Jpeg2000PlanarInformation DecodeMainVolumes() => Jpeg2000Decoder.DecodePlanar(_main, _samples, CancellationToken.None);
 
     /// <summary>Decodes overlapping progression volumes declared across tile-parts.</summary>
     /// <returns>The dimensions and sample count of the native image.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo DecodeTileVolumes() => Jpeg2000Decoder.DecodePlanar(_local, _samples, CancellationToken.None);
+    public Jpeg2000PlanarInformation DecodeTileVolumes() => Jpeg2000Decoder.DecodePlanar(_local, _samples, CancellationToken.None);
 }

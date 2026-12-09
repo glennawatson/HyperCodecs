@@ -18,7 +18,7 @@ internal ref struct Ffv1RiceBitWriter
     private readonly int _capacity;
 
     /// <summary>The buffered bitstream.</summary>
-    private MsbBitWriter _bits;
+    private MostSignificantBitWriter _bits;
 
     /// <summary>Initializes a new instance of the <see cref="Ffv1RiceBitWriter"/> struct.</summary>
     /// <param name="destination">The destination following the arithmetic slice header.</param>

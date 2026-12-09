@@ -15,10 +15,10 @@ public class TiffFaxEncoderBenchmarks
     private const int Width = 1_728;
 
     /// <summary>The horizontal resolution supplied in the fax directory.</summary>
-    private const uint HorizontalDpi = 204;
+    private const uint HorizontalDotsPerInch = 204;
 
     /// <summary>The fine vertical resolution supplied in the fax directory.</summary>
-    private const uint VerticalDpi = 196;
+    private const uint VerticalDotsPerInch = 196;
 
     /// <summary>The number of rows in a short fax.</summary>
     private const int ShortPage = 128;
@@ -58,7 +58,7 @@ public class TiffFaxEncoderBenchmarks
             pixels.AsSpan(offset, stride / OffsetCount).Fill(byte.MaxValue);
         }
 
-        _pages[0] = new(pixels, new(Width, Height), HorizontalDpi, VerticalDpi);
+        _pages[0] = new(pixels, new(Width, Height), HorizontalDotsPerInch, VerticalDotsPerInch);
         TiffFaxImages.Encode(_pages, Profile, _output, CancellationToken.None);
     }
 

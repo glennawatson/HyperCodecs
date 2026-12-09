@@ -32,7 +32,7 @@ internal static class H263SliceHeaders
     /// <param name="bits">The reader at a macroblock boundary.</param>
     /// <returns>Whether the next data begins with an aligned slice prefix.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool HasNext(scoped ref MsbBitReader bits) => bits.Peek(SlicePrefixBits + Alignment(bits.BitPosition)) == SlicePrefix;
+    internal static bool HasNext(scoped ref MostSignificantBitReader bits) => bits.Peek(SlicePrefixBits + Alignment(bits.BitPosition)) == SlicePrefix;
 
     /// <summary>Reads the first abbreviated header or a subsequent full header.</summary>
     /// <param name="bits">The reader before the slice header or its alignment fill.</param>
@@ -42,7 +42,7 @@ internal static class H263SliceHeaders
     /// <param name="first">Whether this slice follows the picture header.</param>
     /// <returns>The fields defining the slice's location and starting quantizer.</returns>
     /// <exception cref="InvalidDataException">The slice marker, address, width or quantizer is invalid.</exception>
-    internal static H263SliceRegion Read(scoped ref MsbBitReader bits, H263Format format, H263SliceMode mode, int pictureQuantizer, bool first)
+    internal static H263SliceRegion Read(scoped ref MostSignificantBitReader bits, H263Format format, H263SliceMode mode, int pictureQuantizer, bool first)
     {
         var rectangular = (mode & H263SliceMode.Rectangular) != 0;
         var macroblocks = format.Columns * format.Rows;
@@ -67,7 +67,7 @@ internal static class H263SliceHeaders
     /// <param name="slice">The location, width and quantizer of the slice.</param>
     /// <param name="first">Whether this slice follows the picture header.</param>
     /// <param name="frameIdentifier">The slice-level frame identifier shared by the picture.</param>
-    internal static void Write(scoped ref MsbBitWriter writer, H263Format format, H263SliceRegion slice, bool first, uint frameIdentifier)
+    internal static void Write(scoped ref MostSignificantBitWriter writer, H263Format format, H263SliceRegion slice, bool first, uint frameIdentifier)
     {
         var rectangular = slice.Columns != 0;
         var addressBits = GetAddressBits(format.Columns * format.Rows);
@@ -107,7 +107,7 @@ internal static class H263SliceHeaders
     /// <param name="rectangular">Whether the slice occupies a rectangular region.</param>
     /// <returns>The position in picture macroblock order.</returns>
     /// <exception cref="InvalidDataException">The start marker or a prevention bit is invalid.</exception>
-    private static int ReadAddress(scoped ref MsbBitReader bits, int addressBits, bool first, bool rectangular)
+    private static int ReadAddress(scoped ref MostSignificantBitReader bits, int addressBits, bool first, bool rectangular)
     {
         var prefixBits = first ? 1 : SlicePrefixBits + Alignment(bits.BitPosition);
         if (bits.Read(prefixBits) != (first ? 1U : SlicePrefix))
@@ -127,7 +127,7 @@ internal static class H263SliceHeaders
     /// <summary>Checks one required start code prevention bit.</summary>
     /// <param name="bits">The reader at the required one bit.</param>
     /// <exception cref="InvalidDataException">The bit is zero or missing.</exception>
-    private static void ReadPreventionBit(scoped ref MsbBitReader bits)
+    private static void ReadPreventionBit(scoped ref MostSignificantBitReader bits)
     {
         if (!bits.ReadBit())
         {

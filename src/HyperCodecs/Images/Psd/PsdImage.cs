@@ -15,12 +15,12 @@ internal static class PsdImage
     /// <param name="cancellationToken">Cancels parsing and decoding.</param>
     /// <returns>The decoded dimensions.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The destination is smaller than the packed raster.</exception>
-    /// <exception cref="NotSupportedException">The source has no standard RGB colour interpretation.</exception>
+    /// <exception cref="NotSupportedException">The source has no standard red-green-blue colour interpretation.</exception>
     internal static ImageSize Decode(ReadOnlyMemory<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         var header = PsdHeader.Read(source.Span, cancellationToken);
         var size = header.Size;
-        var byteCount = size.RgbaByteCount;
+        var byteCount = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
 
         if (header.Color == PsdColor.Multichannel)

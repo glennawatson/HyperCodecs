@@ -78,12 +78,12 @@ internal static class DjvuRaster
     /// <param name="cancellationToken">Cancels decompression and compositing.</param>
     private static void DecodeMask(ReadOnlyMemory<byte> source, Span<byte> destination, in DjvuLayers layers, ImageSize size, CancellationToken cancellationToken)
     {
-        var maskLength = DjvuMmr.GetStride(size.Width) * size.Height;
+        var maskLength = DjvuCcittGroupFour.GetStride(size.Width) * size.Height;
         var maskBuffer = ArrayPool<byte>.Shared.Rent(maskLength);
         try
         {
             var mask = maskBuffer.AsSpan(0, maskLength);
-            DjvuMmr.Decode(source.Span.Slice(layers.Mask.Offset, layers.Mask.Length), mask, size, cancellationToken);
+            DjvuCcittGroupFour.Decode(source.Span.Slice(layers.Mask.Offset, layers.Mask.Length), mask, size, cancellationToken);
             DecodeForeground(source.Slice(layers.Foreground.Offset, layers.Foreground.Length), destination, mask, size, cancellationToken);
         }
         finally
@@ -127,7 +127,7 @@ internal static class DjvuRaster
     /// <param name="cancellationToken">Cancels between rows.</param>
     private static void Composite(Span<uint> destination, ReadOnlySpan<uint> foreground, ReadOnlySpan<byte> mask, ImageSize size, CancellationToken cancellationToken)
     {
-        var maskStride = DjvuMmr.GetStride(size.Width);
+        var maskStride = DjvuCcittGroupFour.GetStride(size.Width);
         for (var row = 0; row < size.Height; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();

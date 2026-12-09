@@ -99,12 +99,12 @@ internal static class IccTagTable
     /// <param name="cancellationToken">Cancels validation.</param>
     private static void ReadEntries(ReadOnlySpan<byte> profile, Span<IccTagEntry> tags, CancellationToken cancellationToken)
     {
-        for (var i = 0; i < tags.Length; i++)
+        for (var index = 0; index < tags.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var tag = ReadEntry(profile, i);
+            var tag = ReadEntry(profile, index);
             ValidateRange(tag, profile.Length, tags.Length);
-            tags[i] = tag;
+            tags[index] = tag;
         }
     }
 
@@ -116,10 +116,10 @@ internal static class IccTagTable
     {
         cancellationToken.ThrowIfCancellationRequested();
         tags.Sort(static (left, right) => left.Signature.CompareTo(right.Signature));
-        for (var i = 1; i < tags.Length; i++)
+        for (var index = 1; index < tags.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (tags[i - 1].Signature == tags[i].Signature)
+            if (tags[index - 1].Signature == tags[index].Signature)
             {
                 throw new InvalidDataException("The ICC profile contains duplicate tag signatures.");
             }
@@ -136,11 +136,11 @@ internal static class IccTagTable
     {
         cancellationToken.ThrowIfCancellationRequested();
         tags.Sort(static (left, right) => left.Offset.CompareTo(right.Offset));
-        for (var i = 1; i < tags.Length; i++)
+        for (var index = 1; index < tags.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var previous = tags[i - 1];
-            var current = tags[i];
+            var previous = tags[index - 1];
+            var current = tags[index];
             if (current.Offset < previous.Offset + previous.Length
                 && (current.Offset != previous.Offset || current.Length != previous.Length)
                 && (!allowLegacyDescriptions || !IccLegacyDescription.CanShareUnusedScriptCode(

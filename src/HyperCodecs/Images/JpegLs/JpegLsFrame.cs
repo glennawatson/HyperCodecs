@@ -10,11 +10,11 @@ namespace HyperCodecs.Images.JpegLs;
 /// <param name="Size">The image dimensions.</param>
 /// <param name="Precision">The number of bits in a sample.</param>
 /// <param name="Count">The number of frame components.</param>
-/// <param name="ComponentIds">The packed component IDs, least significant byte first.</param>
-internal readonly record struct JpegLsFrame(ImageSize Size, int Precision, int Count, uint ComponentIds)
+/// <param name="ComponentIdentifiers">The packed component IDs, least significant byte first.</param>
+internal readonly record struct JpegLsFrame(ImageSize Size, int Precision, int Count, uint ComponentIdentifiers)
 {
     /// <summary>The maximum number of supported colour components.</summary>
-    internal const int RgbComponents = 3;
+    internal const int RedGreenBlueComponents = 3;
 
     /// <summary>The number of bits occupied by a component identifier.</summary>
     private const int IdentifierBits = 8;
@@ -38,10 +38,10 @@ internal readonly record struct JpegLsFrame(ImageSize Size, int Precision, int C
     private const byte UnitSampling = 0x11;
 
     /// <summary>The minimum frame sample precision.</summary>
-    private const int MinPrecision = 2;
+    private const int MinimumPrecision = 2;
 
     /// <summary>The maximum frame sample precision.</summary>
-    private const int MaxPrecision = 16;
+    private const int MaximumPrecision = 16;
 
     /// <summary>Reads the SOF55 payload.</summary>
     /// <param name="payload">The segment without marker and length.</param>
@@ -57,7 +57,7 @@ internal readonly record struct JpegLsFrame(ImageSize Size, int Precision, int C
         var count = payload[CountOffset];
         var precision = payload[0];
         if (count == 0 || payload.Length != HeaderBytes + (count * ComponentBytes)
-            || precision is < MinPrecision or > MaxPrecision)
+            || precision is < MinimumPrecision or > MaximumPrecision)
         {
             throw new InvalidDataException("The JPEG-LS frame header is invalid.");
         }
@@ -69,14 +69,14 @@ internal readonly record struct JpegLsFrame(ImageSize Size, int Precision, int C
     }
 
     /// <summary>Finds the output channel of a scan component.</summary>
-    /// <param name="id">The component selector.</param>
+    /// <param name="identifier">The component selector.</param>
     /// <returns>The zero-based frame component index.</returns>
     /// <exception cref="InvalidDataException">The scan uses an unknown component.</exception>
-    internal int FindComponent(byte id)
+    internal int FindComponent(byte identifier)
     {
         for (var component = 0; component < Count; component++)
         {
-            if ((byte)(ComponentIds >> (component * IdentifierBits)) == id)
+            if ((byte)(ComponentIdentifiers >> (component * IdentifierBits)) == identifier)
             {
                 return component;
             }
@@ -93,12 +93,12 @@ internal readonly record struct JpegLsFrame(ImageSize Size, int Precision, int C
     /// <exception cref="InvalidDataException">The frame has invalid or duplicate component descriptors.</exception>
     private static uint ReadComponents(ReadOnlySpan<byte> payload, int count)
     {
-        if (count is not (1 or RgbComponents))
+        if (count is not (1 or RedGreenBlueComponents))
         {
             throw new NotSupportedException("JPEG-LS output requires one grey or three RGB components.");
         }
 
-        uint ids = 0;
+        uint identifiers = 0;
         for (var component = 0; component < count; component++)
         {
             var entry = payload[(component * ComponentBytes)..];
@@ -107,27 +107,27 @@ internal readonly record struct JpegLsFrame(ImageSize Size, int Precision, int C
                 throw new NotSupportedException("Subsampled JPEG-LS components are not supported.");
             }
 
-            if (entry[ComponentBytes - 1] != 0 || HasComponent(ids, component, entry[0]))
+            if (entry[ComponentBytes - 1] != 0 || HasComponent(identifiers, component, entry[0]))
             {
                 throw new InvalidDataException("A JPEG-LS frame component is invalid or duplicated.");
             }
 
-            ids |= (uint)entry[0] << (component * IdentifierBits);
+            identifiers |= (uint)entry[0] << (component * IdentifierBits);
         }
 
-        return ids;
+        return identifiers;
     }
 
     /// <summary>Tests whether a previous descriptor claimed a component selector.</summary>
-    /// <param name="ids">The packed selectors.</param>
+    /// <param name="identifiers">The packed selectors.</param>
     /// <param name="count">The number of selectors in use.</param>
-    /// <param name="id">The selector to find.</param>
+    /// <param name="identifier">The selector to find.</param>
     /// <returns>Whether the selector is in use.</returns>
-    private static bool HasComponent(uint ids, int count, byte id)
+    private static bool HasComponent(uint identifiers, int count, byte identifier)
     {
         for (var index = 0; index < count; index++)
         {
-            if ((byte)(ids >> (index * IdentifierBits)) == id)
+            if ((byte)(identifiers >> (index * IdentifierBits)) == identifier)
             {
                 return true;
             }

@@ -38,7 +38,7 @@ internal static class PngFrameComposite
     /// <returns>Whether OVER has the same result as SOURCE for every pixel.</returns>
     internal static bool IsOpaque(PngHeader header, ReadOnlySpan<byte> alpha) => header.Color switch
     {
-        PngHeader.Gray or PngHeader.Rgb => alpha.IsEmpty,
+        PngHeader.Gray or PngHeader.RedGreenBlue => alpha.IsEmpty,
         PngHeader.Indexed => !alpha.ContainsAnyExcept(byte.MaxValue),
         _ => false,
     };
@@ -154,8 +154,8 @@ internal static class PngFrameComposite
         var sourceChannels = WidenPixel(source);
         var targetChannels = WidenPixel(target);
         var weighted = (sourceChannels * Vector128.Create(sourceWeight)) + (targetChannels * Vector128.Create(targetWeight));
-        var samples = PackedRgbaSamples.DivideRound(weighted.WithElement(Alpha, total), Vector128.Create(total, total, total, byte.MaxValue));
-        MemoryMarshal.Write(target, PackedRgbaSamples.PackChannels(samples));
+        var samples = PackedRedGreenBlueAlphaSamples.DivideRound(weighted.WithElement(Alpha, total), Vector128.Create(total, total, total, byte.MaxValue));
+        MemoryMarshal.Write(target, PackedRedGreenBlueAlphaSamples.PackChannels(samples));
     }
 
     /// <summary>Widens the four byte channels of a packed pixel to independent integer lanes.</summary>

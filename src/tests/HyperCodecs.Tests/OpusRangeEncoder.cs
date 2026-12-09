@@ -16,7 +16,7 @@ internal sealed class OpusRangeEncoder
     private const int CodeBits = 32;
 
     /// <summary>The largest symbol.</summary>
-    private const int SymbolMax = 255;
+    private const int SymbolMaximum = 255;
 
     /// <summary>The top of the code range.</summary>
     private const uint CodeTop = 1U << (CodeBits - 1);
@@ -80,12 +80,12 @@ internal sealed class OpusRangeEncoder
 
     /// <summary>Encodes a bit with a probability of one over a power of two.</summary>
     /// <param name="bit">The bit.</param>
-    /// <param name="logProbability">The logarithm of the reciprocal of the probability that the bit is set.</param>
-    internal void EncodeBit(bool bit, int logProbability)
+    /// <param name="logarithmProbability">The logarithm of the reciprocal of the probability that the bit is set.</param>
+    internal void EncodeBit(bool bit, int logarithmProbability)
     {
         var range = _range;
         var low = _value;
-        var split = range >> logProbability;
+        var split = range >> logarithmProbability;
         range -= split;
         if (bit)
         {
@@ -98,19 +98,19 @@ internal sealed class OpusRangeEncoder
 
     /// <summary>Encodes a symbol of a table of inverse cumulative frequencies.</summary>
     /// <param name="symbol">The symbol.</param>
-    /// <param name="inverseCdf">The table.</param>
+    /// <param name="inverseCumulativeDistribution">The table.</param>
     /// <param name="totalBits">The bits of the total.</param>
-    internal void EncodeSymbol(int symbol, ReadOnlySpan<byte> inverseCdf, int totalBits)
+    internal void EncodeSymbol(int symbol, ReadOnlySpan<byte> inverseCumulativeDistribution, int totalBits)
     {
         var unit = _range >> totalBits;
         if (symbol > 0)
         {
-            _value += _range - (unit * inverseCdf[symbol - 1]);
-            _range = unit * (uint)(inverseCdf[symbol - 1] - inverseCdf[symbol]);
+            _value += _range - (unit * inverseCumulativeDistribution[symbol - 1]);
+            _range = unit * (uint)(inverseCumulativeDistribution[symbol - 1] - inverseCumulativeDistribution[symbol]);
         }
         else
         {
-            _range -= unit * inverseCdf[symbol];
+            _range -= unit * inverseCumulativeDistribution[symbol];
         }
 
         Normalize();
@@ -127,7 +127,7 @@ internal sealed class OpusRangeEncoder
         {
             do
             {
-                WriteBack((byte)(window & SymbolMax));
+                WriteBack((byte)(window & SymbolMaximum));
                 window >>= SymbolBits;
                 used -= SymbolBits;
             }
@@ -190,7 +190,7 @@ internal sealed class OpusRangeEncoder
         var used = _endBits;
         while (used >= SymbolBits)
         {
-            WriteBack((byte)(window & SymbolMax));
+            WriteBack((byte)(window & SymbolMaximum));
             window >>= SymbolBits;
             used -= SymbolBits;
         }
@@ -223,7 +223,7 @@ internal sealed class OpusRangeEncoder
     /// <param name="symbol">The symbol, with its carry in the ninth bit.</param>
     private void CarryOut(int symbol)
     {
-        if (symbol != SymbolMax)
+        if (symbol != SymbolMaximum)
         {
             var carry = symbol >> SymbolBits;
             if (_remainder >= 0)
@@ -231,13 +231,13 @@ internal sealed class OpusRangeEncoder
                 WriteFront((byte)(_remainder + carry));
             }
 
-            var filler = (byte)((SymbolMax + carry) & SymbolMax);
+            var filler = (byte)((SymbolMaximum + carry) & SymbolMaximum);
             for (; _extension > 0; _extension--)
             {
                 WriteFront(filler);
             }
 
-            _remainder = symbol & SymbolMax;
+            _remainder = symbol & SymbolMaximum;
         }
         else
         {

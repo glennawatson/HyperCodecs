@@ -15,7 +15,7 @@ public sealed class JpegXrEncoderTests
     /// <summary>The local width and height of one DC-only macroblock.</summary>
     private const int BlockEdge = 16;
 
-    /// <summary>Checks the wrapper, codestream header and padded zero DC symbols for one mid-gray pixel.</summary>
+    /// <summary>Checks the wrapper, codestream header and padded zero average symbols for one mid-gray pixel.</summary>
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -53,13 +53,13 @@ public sealed class JpegXrEncoderTests
     /// <param name="cancellationToken">Cancels sampling and both codecs.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_GeneratedFlatBlocks_RoundtripsOpaqueRgb(CancellationToken cancellationToken)
+    public async Task Encode_GeneratedFlatBlocks_RoundtripsOpaqueRedGreenBlue(CancellationToken cancellationToken)
     {
         const int Trials = 64;
-        const int MaxWidth = 289;
-        const int MaxHeight = 49;
+        const int MaximumWidth = 289;
+        const int MaximumHeight = 49;
         const string Seed = "0N0XIzNsQ0O2";
-        var sizes = Gen.Select(Gen.Int[1, MaxWidth], Gen.Int[1, MaxHeight], static (width, height) => new ImageSize(width, height));
+        var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
         var images = sizes.SelectMany(static size =>
             Gen.Byte.Array[BlockCount(size) * ImageSize.PixelBytes].Select(palette => new BlockImage(size, palette)));
         await images.SampleAsync(image => CheckRoundtripAsync(image, cancellationToken), seed: Seed, iter: Trials, threads: 1);
@@ -74,7 +74,7 @@ public sealed class JpegXrEncoderTests
         const int Width = ushort.MaxValue + 2;
         var size = new ImageSize(Width, 1);
         var writer = new ArrayBufferWriter<byte>();
-        JpegXrEncoder.Encode(new byte[size.RgbaByteCount], size, writer, cancellationToken);
+        JpegXrEncoder.Encode(new byte[size.RedGreenBlueAlphaByteCount], size, writer, cancellationToken);
         await Assert.That(JpegXrImage.GetSize(writer.WrittenSpan, cancellationToken)).IsEqualTo(size);
     }
 
@@ -107,7 +107,7 @@ public sealed class JpegXrEncoderTests
     private static async Task CheckRoundtripAsync(BlockImage image, CancellationToken cancellationToken)
     {
         var (size, palette) = image;
-        var input = new byte[size.RgbaByteCount];
+        var input = new byte[size.RedGreenBlueAlphaByteCount];
         var expected = new byte[input.Length];
         FillBlocks(size, palette, input, expected, cancellationToken);
         var writer = new ArrayBufferWriter<byte>();

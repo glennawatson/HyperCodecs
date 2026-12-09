@@ -10,9 +10,9 @@ namespace HyperCodecs.Compat;
 
 /// <summary>Inflates a Photoshop zlib stream a scanline at a time.</summary>
 #if NET11_0_OR_GREATER
-internal ref struct PsdZlibReader : IDisposable
+internal ref struct PsdZlibReader
 #else
-internal readonly ref struct PsdZlibReader : IDisposable
+internal readonly ref struct PsdZlibReader
 #endif
 {
 #if NET11_0_OR_GREATER
@@ -76,7 +76,7 @@ internal readonly ref struct PsdZlibReader : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         Span<byte> extra = stackalloc byte[1];
 #if NET11_0_OR_GREATER
-        if (!_ended && (Decode(extra) != 0 || !_ended))
+        if (!_ended && Decode(extra) != 0)
 #else
         if (_decoder.Read(extra) != 0)
 #endif
@@ -88,10 +88,6 @@ internal readonly ref struct PsdZlibReader : IDisposable
     /// <summary>Releases the inflater.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Dispose() => _decoder.Dispose();
-
-    /// <inheritdoc />
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    void IDisposable.Dispose() => Dispose();
 
 #if NET11_0_OR_GREATER
     /// <summary>Reads output and advances the compressed input.</summary>

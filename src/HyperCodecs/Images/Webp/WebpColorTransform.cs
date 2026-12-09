@@ -37,11 +37,11 @@ internal static class WebpColorTransform
     /// <returns>The original ARGB pixel.</returns>
     private static uint Restore(uint pixel, uint coefficient)
     {
-        var green = (sbyte)(pixel >> WebpArgb.GreenShift);
-        var red = (byte)((byte)(pixel >> WebpArgb.RedShift) + Delta((sbyte)coefficient, green));
-        var blue = (byte)((byte)pixel + Delta((sbyte)(coefficient >> WebpArgb.GreenShift), green)
-            + Delta((sbyte)(coefficient >> WebpArgb.RedShift), (sbyte)red));
-        return WebpArgb.Pack((byte)(pixel >> WebpArgb.AlphaShift), red, (byte)green, blue);
+        var green = (sbyte)(pixel >> WebpAlphaRedGreenBlue.GreenShift);
+        var red = (byte)((byte)(pixel >> WebpAlphaRedGreenBlue.RedShift) + Delta((sbyte)coefficient, green));
+        var blue = (byte)((byte)pixel + Delta((sbyte)(coefficient >> WebpAlphaRedGreenBlue.GreenShift), green)
+            + Delta((sbyte)(coefficient >> WebpAlphaRedGreenBlue.RedShift), (sbyte)red));
+        return WebpAlphaRedGreenBlue.Pack((byte)(pixel >> WebpAlphaRedGreenBlue.AlphaShift), red, (byte)green, blue);
     }
 
     /// <summary>Computes the fixed-point adjustment to one component.</summary>

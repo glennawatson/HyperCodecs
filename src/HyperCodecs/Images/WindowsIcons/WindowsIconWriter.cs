@@ -12,9 +12,9 @@ namespace HyperCodecs.Images.WindowsIcons;
 internal static class WindowsIconWriter
 {
     /// <summary>The total bytes preceding the first BGRA pixel.</summary>
-    private const int HeaderLength = WindowsIconDirectory.SingleImageOffset + WindowsIconBitmapHeader.InfoLength;
+    private const int HeaderLength = WindowsIconDirectory.SingleImageOffset + WindowsIconBitmapHeader.InformationLength;
 
-    /// <summary>Computes the exact encoded size, including the directory and DWORD-aligned mask.</summary>
+    /// <summary>Computes the exact encoded size, including the directory and double word-aligned mask.</summary>
     /// <param name="size">The image dimensions, from 1 to 256 pixels each.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The number of bytes the writer will append.</returns>
@@ -34,7 +34,7 @@ internal static class WindowsIconWriter
     {
         ArgumentNullException.ThrowIfNull(destination);
         var layout = GetLayout(size, cancellationToken);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
 
         WriteHeader(destination, fields, layout, cancellationToken);
         WriteColorRows(pixels, destination, layout.ColorStride, cancellationToken);
@@ -74,11 +74,11 @@ internal static class WindowsIconWriter
 
         // The color bitmap and mask are stored as one double-height, uncompressed DIB.
         var dib = header[WindowsIconDirectory.SingleImageOffset..];
-        BinaryPrimitives.WriteInt32LittleEndian(dib, WindowsIconBitmapHeader.InfoLength);
+        BinaryPrimitives.WriteInt32LittleEndian(dib, WindowsIconBitmapHeader.InformationLength);
         BinaryPrimitives.WriteInt32LittleEndian(dib[sizeof(uint)..], layout.Size.Width);
         BinaryPrimitives.WriteInt32LittleEndian(dib[HeightOffset..], layout.Size.Height * StackedBitmaps);
         BinaryPrimitives.WriteUInt16LittleEndian(dib[PlanesOffset..], 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(dib[DepthOffset..], WindowsIconBitmapHeader.BgraDepth);
+        BinaryPrimitives.WriteUInt16LittleEndian(dib[DepthOffset..], WindowsIconBitmapHeader.BlueGreenRedAlphaDepth);
         destination.Advance(HeaderLength);
     }
 
@@ -98,7 +98,7 @@ internal static class WindowsIconWriter
         }
     }
 
-    /// <summary>Writes the DWORD-aligned, bottom-up mask after all colour scanlines.</summary>
+    /// <summary>Writes the double word-aligned, bottom-up mask after all colour scanlines.</summary>
     /// <param name="pixels">The top-down RGBA8 raster.</param>
     /// <param name="destination">The writer positioned before the first mask scanline.</param>
     /// <param name="layout">The packed source stride and padded mask stride.</param>
@@ -121,6 +121,6 @@ internal static class WindowsIconWriter
     private readonly record struct BitmapLayout(ImageSize Size, int ColorStride, int MaskStride)
     {
         /// <summary>Gets the length of the DIB, excluding the icon or cursor directory.</summary>
-        internal int PayloadLength => WindowsIconBitmapHeader.InfoLength + ((ColorStride + MaskStride) * Size.Height);
+        internal int PayloadLength => WindowsIconBitmapHeader.InformationLength + ((ColorStride + MaskStride) * Size.Height);
     }
 }

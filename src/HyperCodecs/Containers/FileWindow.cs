@@ -31,10 +31,16 @@ internal sealed class FileWindow
 
     /// <summary>Initializes a new instance of the <see cref="FileWindow"/> class.</summary>
     /// <param name="stream">The file; it must be able to seek.</param>
-    internal FileWindow(Stream stream) => _stream = stream;
+    internal FileWindow(Stream stream)
+    {
+        _stream = stream;
 
-    /// <summary>Gets the length of the file.</summary>
-    internal long Length => _stream.Length;
+        // Asking a file stream for its length is a system call, so it is asked again only for bytes past the end last seen.
+        Length = stream.Length;
+    }
+
+    /// <summary>Gets the length of the file when it was last asked.</summary>
+    internal long Length { get; private set; }
 
     /// <summary>Gets the bytes from an offset.</summary>
     /// <param name="offset">The file offset.</param>
@@ -42,7 +48,7 @@ internal sealed class FileWindow
     /// <returns>The bytes from the offset, at least <paramref name="minimum"/> of them unless the file ends first.</returns>
     internal ReadOnlySpan<byte> Get(long offset, int minimum)
     {
-        if (offset < 0 || offset >= _stream.Length)
+        if (offset < 0 || (offset >= Length && offset >= (Length = _stream.Length)))
         {
             return default;
         }

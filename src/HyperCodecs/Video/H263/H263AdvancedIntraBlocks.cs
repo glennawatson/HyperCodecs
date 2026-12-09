@@ -12,7 +12,7 @@ namespace HyperCodecs.Video.H263;
 internal static class H263AdvancedIntraBlocks
 {
     /// <summary>The number of natural-order coefficients in a block.</summary>
-    private const int CoefficientsPerBlock = JpegDctOrder.Coefficients;
+    private const int CoefficientsPerBlock = JpegDiscreteCosineTransformOrder.Coefficients;
 
     /// <summary>The number of transform blocks in a macroblock.</summary>
     private const int BlocksPerMacroblock = H263ResidualBlocks.TotalBlocks;
@@ -29,7 +29,7 @@ internal static class H263AdvancedIntraBlocks
     /// <param name="modifiedQuantization">Whether the picture also uses Annex T.</param>
     /// <param name="history">The already reconstructed coefficient edges.</param>
     internal static void Read(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         VideoFrame frame,
         H263MacroblockPosition position,
         H263Macroblock macroblock,
@@ -51,7 +51,7 @@ internal static class H263AdvancedIntraBlocks
             history.AddPrediction(coefficients, position.Column, block, macroblock.IntraPrediction);
             history.CompleteBlock(coefficients, position.Column, block);
             var destination = H263BlockRegion.Locate(frame, position, block);
-            VideoDctBlock.WriteIntra(coefficients, destination.Plane.AsSpan(destination.Offset), destination.Stride);
+            VideoDiscreteCosineTransformBlock.WriteIntra(coefficients, destination.Plane.AsSpan(destination.Offset), destination.Stride);
         }
     }
 
@@ -64,7 +64,7 @@ internal static class H263AdvancedIntraBlocks
     /// <param name="history">The already reconstructed edges.</param>
     [SkipLocalsInit]
     internal static void Write(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263PictureToEncode picture,
         H263MacroblockPosition position,
         H263MacroblockQuantization quantization,
@@ -88,13 +88,8 @@ internal static class H263AdvancedIntraBlocks
             finalPositions[blockIndex] = finalPosition;
             codedBlocks = (codedBlocks << 1) | (finalPosition < 0 ? 0 : 1);
             history.CompleteBlock(prediction, position.Column, blockIndex);
-            if (picture.Reconstruction is not { } reconstruction)
-            {
-                continue;
-            }
-
-            var destination = H263BlockRegion.Locate(reconstruction, position, blockIndex);
-            VideoDctBlock.WriteIntra(prediction, destination.Plane.AsSpan(destination.Offset), destination.Stride);
+            var destination = H263BlockRegion.Locate(picture.RequiredReconstruction, position, blockIndex);
+            VideoDiscreteCosineTransformBlock.WriteIntra(prediction, destination.Plane.AsSpan(destination.Offset), destination.Stride);
         }
 
         H263IntraMacroblock.WriteHeader(ref writer, codedBlocks, quantization, picture.IntraPrediction);

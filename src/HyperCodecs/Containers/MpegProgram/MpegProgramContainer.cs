@@ -3,17 +3,20 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
-using HyperCodecs.Video.MpegVideo;
+using HyperCodecs.Containers.MpegTs;
 
 namespace HyperCodecs.Containers.MpegProgram;
 
-/// <summary>Opens the first MPEG-1 or MPEG-2 video track in a seekable program stream.</summary>
+/// <summary>Opens an MPEG-1 Systems or MPEG-2 program stream (<c>.mpg</c>, <c>.mpeg</c>, <c>.vob</c>) as a container of all the streams this library reads.</summary>
 internal static class MpegProgramContainer
 {
-    /// <summary>Checks for an MPEG pack header and indexes its video packets.</summary>
+    /// <summary>Checks for an MPEG pack header and indexes the packets of its streams.</summary>
     /// <param name="stream">The program stream, positioned at its first pack.</param>
-    /// <returns>The open video track or null. The successful container owns the original stream.</returns>
-    internal static MpegVideoElementaryContainer? TryOpen(Stream stream)
+    /// <returns>
+    /// The container, or null when the stream cannot seek, is not a program stream or holds no stream this library reads. The
+    /// stream position is restored, and a container owns the stream.
+    /// </returns>
+    internal static MpegTsContainer? TryOpen(Stream stream)
     {
         if (!stream.CanSeek)
         {
@@ -27,8 +30,7 @@ internal static class MpegProgramContainer
             var data = file.Get(beginning, sizeof(uint));
             if (data.Length >= sizeof(uint) && BinaryPrimitives.ReadUInt32BigEndian(data) == MpegProgramPackHeader.StartCode)
             {
-                var streams = MpegProgramVideoIndexReader.Read(file, beginning, CancellationToken.None);
-                return TryOpenVideo(stream, streams, CancellationToken.None);
+                return new(stream, MpegProgramIndexReader.Read(file, stream, beginning, CancellationToken.None));
             }
         }
         catch (InvalidDataException)
@@ -39,47 +41,6 @@ internal static class MpegProgramContainer
         {
             file.Release();
             stream.Position = beginning;
-        }
-
-        return null;
-    }
-
-    /// <summary>Builds the elementary picture index over the first supported video track.</summary>
-    /// <param name="source">The program stream supplying the original video bytes.</param>
-    /// <param name="streams">The payload index for each video stream identifier.</param>
-    /// <param name="cancellationToken">Cancels picture parsing.</param>
-    /// <returns>The open MPEG video track, if one was found.</returns>
-    private static MpegVideoElementaryContainer? TryOpenVideo(
-        Stream source,
-        Dictionary<uint, List<MpegProgramVideoSegment>> streams,
-        CancellationToken cancellationToken)
-    {
-        foreach (var segments in streams.Values)
-        {
-            var video = new MpegProgramVideoStream(source, segments);
-            var window = new FileWindow(video);
-            try
-            {
-                var sequenceOffset = MpegVideoElementaryContainer.FindSequenceHeader(window, 0);
-                if (sequenceOffset >= 0)
-                {
-                    var index = MpegVideoElementaryIndexReader.Read(window, sequenceOffset, cancellationToken);
-                    var timedIndex = MpegProgramVideoClock.Apply(index, segments, cancellationToken);
-                    var container = new MpegVideoElementaryContainer(video, timedIndex);
-                    video.OwnsSource = true;
-                    return container;
-                }
-            }
-            catch (InvalidDataException)
-            {
-                // Other video stream identifiers can still hold supported tracks.
-            }
-            finally
-            {
-                window.Release();
-            }
-
-            video.Dispose();
         }
 
         return null;

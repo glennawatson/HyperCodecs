@@ -43,7 +43,7 @@ internal record struct TiffJpegPixelsSegmentState : IDisposable
     }
 
     /// <summary>Rents or reuses the page's decoded tile buffer.</summary>
-    /// <param name="bytes">The fixed number of RGBA bytes per tile.</param>
+    /// <param name="bytes">The fixed number of red-green-blue-alpha bytes per tile.</param>
     /// <returns>The exact writable tile.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Span<byte> Tile(int bytes) => (_tile ??= ArrayPool<byte>.Shared.Rent(bytes)).AsSpan(0, bytes);

@@ -61,8 +61,8 @@ internal ref struct JpegArithmeticReader
     internal int Read(scoped ref byte context)
     {
         var probability = JpegArithmeticProbabilities.States[context & StateMask];
-        var qe = (int)(probability >> FractionBits);
-        var lowerInterval = _interval - qe;
+        var probabilityEstimate = (int)(probability >> FractionBits);
+        var lowerInterval = _interval - probabilityEstimate;
         var boundary = (uint)lowerInterval << FractionBits;
         var upper = _code >= boundary;
         var mostProbable = context >> MostProbableBit;
@@ -74,13 +74,13 @@ internal ref struct JpegArithmeticReader
             return mostProbable;
         }
 
-        _interval = upper ? qe : lowerInterval;
+        _interval = upper ? probabilityEstimate : lowerInterval;
         if (upper)
         {
             _code -= boundary;
         }
 
-        var leastProbable = upper != (lowerInterval < qe);
+        var leastProbable = upper != (lowerInterval < probabilityEstimate);
         var next = leastProbable ? probability : probability >> ByteBits;
         context = (byte)((context & MostProbableMask) ^ (next & byte.MaxValue));
         Renormalize();

@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Ktx;
 
-/// <summary>Locates a stored image or its containing compressed mip level.</summary>
+/// <summary>Locates a stored image or its containing compressed mipmap level.</summary>
 /// <param name="Offset">The file offset of the payload.</param>
 /// <param name="Length">The stored byte length.</param>
 /// <param name="ExpandedLength">The byte length after level inflation.</param>

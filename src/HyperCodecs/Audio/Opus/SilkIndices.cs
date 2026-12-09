@@ -8,19 +8,19 @@ namespace HyperCodecs.Opus;
 internal sealed class SilkIndices
 {
     /// <summary>The most subframes in a frame.</summary>
-    internal const int MaxSubframes = 4;
+    internal const int MaximumSubframes = 4;
 
     /// <summary>The most coefficients of a line spectral frequency vector, plus the index of its first stage.</summary>
-    internal const int MaxNlsfIndices = 17;
+    internal const int MaximumNormalisedLineSpectralFrequencyIndices = 17;
 
     /// <summary>Gets the gain index of each subframe.</summary>
-    internal sbyte[] Gains { get; } = new sbyte[MaxSubframes];
+    internal sbyte[] Gains { get; } = new sbyte[MaximumSubframes];
 
     /// <summary>Gets the long-term prediction filter index of each subframe.</summary>
-    internal sbyte[] LtpFilters { get; } = new sbyte[MaxSubframes];
+    internal sbyte[] LongTermPredictionFilters { get; } = new sbyte[MaximumSubframes];
 
     /// <summary>Gets the line spectral frequency indices: the first stage, then the residual of each coefficient.</summary>
-    internal sbyte[] Nlsf { get; } = new sbyte[MaxNlsfIndices];
+    internal sbyte[] NormalisedLineSpectralFrequency { get; } = new sbyte[MaximumNormalisedLineSpectralFrequencyIndices];
 
     /// <summary>Gets or sets the index of the first pitch lag.</summary>
     internal int LagIndex { get; set; }
@@ -32,16 +32,16 @@ internal sealed class SilkIndices
     internal int SignalType { get; set; }
 
     /// <summary>Gets or sets the quantisation offset type, 0 or 1.</summary>
-    internal int QuantOffsetType { get; set; }
+    internal int QuantisationOffsetType { get; set; }
 
     /// <summary>Gets or sets the interpolation factor of the line spectral frequencies, in quarters; 4 means none.</summary>
-    internal int NlsfInterpolation { get; set; }
+    internal int NormalisedLineSpectralFrequencyInterpolation { get; set; }
 
     /// <summary>Gets or sets the periodicity index of the long-term prediction.</summary>
     internal int PeriodicityIndex { get; set; }
 
     /// <summary>Gets or sets the scaling index of the long-term prediction.</summary>
-    internal int LtpScaleIndex { get; set; }
+    internal int LongTermPredictionScaleIndex { get; set; }
 
     /// <summary>Gets or sets the seed of the pseudo random signs of the excitation.</summary>
     internal int Seed { get; set; }

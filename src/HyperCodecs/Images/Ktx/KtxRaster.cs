@@ -22,7 +22,7 @@ internal static class KtxRaster
     /// <param name="token">Cancels decoding.</param>
     internal static void Decode(ReadOnlySpan<byte> source, Span<byte> destination, in KtxLayout layout, CancellationToken token)
     {
-        if (layout.Format.IsRgba8 && layout.Transform.Identity)
+        if (layout.Format.IsRedGreenBlueAlpha8 && layout.Transform.Identity)
         {
             KtxRasterCopy.Copy(source, destination, token);
             return;

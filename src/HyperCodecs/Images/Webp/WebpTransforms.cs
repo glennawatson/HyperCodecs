@@ -133,7 +133,7 @@ internal static class WebpTransforms
             var palette = ReadTable(ref bits, new(count, 1), cancellationToken);
             for (var index = 1; index < count; index++)
             {
-                palette[index] = WebpArgb.Add(palette[index], palette[index - 1]);
+                palette[index] = WebpAlphaRedGreenBlue.Add(palette[index], palette[index - 1]);
             }
 
             return new(kind, size.Width, BundleShift(count), palette, count);
@@ -206,13 +206,13 @@ internal static class WebpTransforms
                 for (var y = 0; y < height; y++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    WebpArgb.AddGreen(pixels.Slice(y * size.Width, size.Width));
+                    WebpAlphaRedGreenBlue.AddGreen(pixels.Slice(y * size.Width, size.Width));
                 }
 
                 break;
             }
 
-            case WebpTransformKind.Index:
+            default:
             {
                 WebpColorIndex.Undo(pixels, size, table, transform.Bits, cancellationToken);
                 break;

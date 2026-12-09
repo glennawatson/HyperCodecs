@@ -30,25 +30,25 @@ internal readonly record struct Vp8Quantization(
     /// <summary>The largest quantization table index.</summary>
     private const int MaximumIndex = (1 << IndexBits) - 1;
 
-    /// <summary>The largest allowed chroma DC factor.</summary>
-    private const int MaximumChromaDc = 132;
+    /// <summary>The largest allowed chroma average factor.</summary>
+    private const int MaximumChromaAverage = 132;
 
-    /// <summary>The Walsh DC scaling factor.</summary>
-    private const int WalshDcScale = 2;
+    /// <summary>The Walsh average scaling factor.</summary>
+    private const int WalshAverageScale = 2;
 
-    /// <summary>The Walsh AC scaling percentage.</summary>
-    private const int WalshAcScale = 155;
+    /// <summary>The Walsh detail scaling percentage.</summary>
+    private const int WalshDetailScale = 155;
 
-    /// <summary>The divisor for the Walsh AC scaling percentage.</summary>
+    /// <summary>The divisor for the Walsh detail scaling percentage.</summary>
     private const int Percent = 100;
 
-    /// <summary>The minimum allowed Walsh AC factor.</summary>
-    private const int MinimumWalshAc = 8;
+    /// <summary>The minimum allowed Walsh detail factor.</summary>
+    private const int MinimumWalshDetail = 8;
 
     /// <summary>Reads the quantizer indices and resolves the factors.</summary>
     /// <param name="header">The frame header stream.</param>
     /// <returns>The dequantization factors.</returns>
-    internal static Vp8Quantization Read(scoped ref Vp8Bool header)
+    internal static Vp8Quantization Read(scoped ref Vp8Boolean header)
     {
         var index = header.Literal(IndexBits);
         var lumaConstantIndex = ReadIndex(ref header, index);
@@ -56,14 +56,14 @@ internal readonly record struct Vp8Quantization(
         var walshRemainingIndex = ReadIndex(ref header, index);
         var chromaConstantIndex = ReadIndex(ref header, index);
         var chromaRemainingIndex = ReadIndex(ref header, index);
-        var constantCoefficientQuantizers = Vp8Tables.DcQuantizers;
-        var remainingCoefficientQuantizers = Vp8Tables.AcQuantizers;
+        var constantCoefficientQuantizers = Vp8Tables.AverageQuantizers;
+        var remainingCoefficientQuantizers = Vp8Tables.DetailQuantizers;
         return new(
             constantCoefficientQuantizers[lumaConstantIndex],
             remainingCoefficientQuantizers[index],
-            constantCoefficientQuantizers[walshConstantIndex] * WalshDcScale,
-            Math.Max(MinimumWalshAc, (remainingCoefficientQuantizers[walshRemainingIndex] * WalshAcScale) / Percent),
-            Math.Min(MaximumChromaDc, (int)constantCoefficientQuantizers[chromaConstantIndex]),
+            constantCoefficientQuantizers[walshConstantIndex] * WalshAverageScale,
+            Math.Max(MinimumWalshDetail, (remainingCoefficientQuantizers[walshRemainingIndex] * WalshDetailScale) / Percent),
+            Math.Min(MaximumChromaAverage, (int)constantCoefficientQuantizers[chromaConstantIndex]),
             remainingCoefficientQuantizers[chromaRemainingIndex]);
     }
 
@@ -72,6 +72,6 @@ internal readonly record struct Vp8Quantization(
     /// <param name="index">The base quantization index.</param>
     /// <returns>The valid adjusted index.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int ReadIndex(scoped ref Vp8Bool header, int index) =>
+    private static int ReadIndex(scoped ref Vp8Boolean header, int index) =>
         Math.Clamp(index + header.OptionalSigned(DeltaBits), 0, MaximumIndex);
 }

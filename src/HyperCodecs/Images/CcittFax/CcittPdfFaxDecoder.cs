@@ -46,7 +46,7 @@ internal static class CcittPdfFaxDecoder
             return rows;
         }
 
-        return options.DamagedRowsBeforeError != 0 && options.EndOfLine && options.K >= 0
+        return options.DamagedRowsBeforeError != 0 && options.EndOfLine && options.EncodingScheme >= 0
             ? DecodeRecoverableRows(bits, pixels, options)
             : DecodeRows(bits, pixels, options);
     }
@@ -298,7 +298,7 @@ internal static class CcittPdfFaxDecoder
             return CcittPdfCompatibleRow.Complete;
         }
 
-        if (options.K >= 0 && (marked || options.EndOfLine) && checkpoint.TrySeekEndOfLine())
+        if (options.EncodingScheme >= 0 && (marked || options.EndOfLine) && checkpoint.TrySeekEndOfLine())
         {
             Substitute(lines, options, previousDamaged);
             bits = checkpoint;
@@ -368,9 +368,9 @@ internal static class CcittPdfFaxDecoder
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static FaxReadError TryDecodeSamples(scoped ref FaxBits bits, FaxPdfRows lines, in CcittPdfFaxOptions options, ref FaxLiteral? literal, bool compatible)
     {
-        var group4 = options.K < 0;
+        var group4 = options.EncodingScheme < 0;
         var twoDimensional = group4;
-        var error = options.K > 0 ? CcittFax.TryReadGroup3Tag(ref bits, lines.Previous.IsEmpty && !compatible, out twoDimensional) : FaxReadError.None;
+        var error = options.EncodingScheme > 0 ? CcittFax.TryReadGroup3Tag(ref bits, lines.Previous.IsEmpty && !compatible, out twoDimensional) : FaxReadError.None;
         var reference = twoDimensional ? new FaxReferenceLine(lines.Previous, options.Size.Width, options.BlackIsOne, bits.CancellationToken) : default;
         var line = new FaxScanLine(lines.Current, options.Size.Width, options.BlackIsOne);
         if (error == FaxReadError.None)
@@ -493,9 +493,9 @@ internal static class CcittPdfFaxDecoder
     private static bool TryFinishBlock(scoped ref FaxBits bits, in CcittPdfFaxOptions options)
     {
         var probe = bits;
-        var markers = options.K < 0 ? Group4EndCodes : Group3EndCodes;
-        var align = options.K >= 0 && options.EncodedByteAlign && options.EndOfLine;
-        var mixed = options.K > 0;
+        var markers = options.EncodingScheme < 0 ? Group4EndCodes : Group3EndCodes;
+        var align = options.EncodingScheme >= 0 && options.EncodedByteAlign && options.EndOfLine;
+        var mixed = options.EncodingScheme > 0;
         for (var index = 0; index < markers; index++)
         {
             if (index != 0 && !ReadSignal(ref probe, align, required: true))

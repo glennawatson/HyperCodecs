@@ -72,4 +72,28 @@ public enum MediaCodec
 
     /// <summary>H.263 video pictures.</summary>
     H263 = 21,
+
+    /// <summary>Sorenson Spark pictures, the H.263 variant that Flash Video calls Sorenson H.263.</summary>
+    SorensonSpark = 22,
+
+    /// <summary>On2 VP6 pictures stored bottom row first, as AVI and other Video for Windows files hold them.</summary>
+    Vp6 = 23,
+
+    /// <summary>On2 VP6 pictures stored top row first, as Flash Video holds them.</summary>
+    Vp6Flash = 24,
+
+    /// <summary>On2 VP6 pictures with an alpha plane, stored top row first, as Flash Video holds them.</summary>
+    Vp6Alpha = 25,
+
+    /// <summary>MPEG-1 and MPEG-2 Layer I and Layer II sound (MP1 and MP2), including the low sampling frequencies of MPEG-2.</summary>
+    Mp2 = 26,
+
+    /// <summary>MPEG-4 Part 2 Visual pictures (ISO/IEC 14496-2 Simple and Advanced Simple Profile), the codec Xvid, DivX and FFmpeg's "mpeg4" write.</summary>
+    Mpeg4Visual = 27,
+
+    /// <summary>Flash Screen Video version 1 pictures, lossless blocks of zlib-compressed pixels.</summary>
+    ScreenVideo = 28,
+
+    /// <summary>Flash Screen Video version 2 pictures, which add 15-bit and palette colour, partial blocks and zlib priming.</summary>
+    ScreenVideo2 = 29,
 }

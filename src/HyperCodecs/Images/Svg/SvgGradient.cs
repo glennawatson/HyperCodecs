@@ -18,7 +18,7 @@ internal static class SvgGradient
     private const int MaximumTemplates = 32;
 
     /// <summary>Reads a local linear or radial paint server, returning null for an unresolved reference.</summary>
-    /// <param name="reference">The local paint-server ID, if supplied.</param>
+    /// <param name="reference">The local paint-server identifier, if supplied.</param>
     /// <param name="shape">The geometry used by object-bounding-box coordinates.</param>
     /// <param name="viewport">The frame used by user-space percentages.</param>
     /// <param name="context">The document-local reference index.</param>
@@ -137,8 +137,8 @@ internal static class SvgGradient
     /// <returns>The starting point and axis direction.</returns>
     private static SvgGradientArea ReadLinear(in GradientAttributes templates, SvgViewBox coordinates)
     {
-        var start = new Vector2(SvgLengths.Read(templates.X1, coordinates.Width, 0), SvgLengths.Read(templates.Y1, coordinates.Height, 0));
-        var end = new Vector2(SvgLengths.Read(templates.X2, coordinates.Width, coordinates.Width), SvgLengths.Read(templates.Y2, coordinates.Height, 0));
+        var start = new Vector2(SvgLengths.Read(templates.FirstX, coordinates.Width, 0), SvgLengths.Read(templates.FirstY, coordinates.Height, 0));
+        var end = new Vector2(SvgLengths.Read(templates.SecondX, coordinates.Width, coordinates.Width), SvgLengths.Read(templates.SecondY, coordinates.Height, 0));
         return new(false, start, end - start, 0, 0);
     }
 
@@ -150,10 +150,10 @@ internal static class SvgGradient
     {
         var diagonal = SvgGeometry.Diagonal(coordinates);
         var center = new Vector2(
-            SvgLengths.Read(templates.X1, coordinates.Width, coordinates.Width * Midpoint),
-            SvgLengths.Read(templates.Y1, coordinates.Height, coordinates.Height * Midpoint));
+            SvgLengths.Read(templates.FirstX, coordinates.Width, coordinates.Width * Midpoint),
+            SvgLengths.Read(templates.FirstY, coordinates.Height, coordinates.Height * Midpoint));
         var radius = MathF.Max(0, SvgLengths.Read(templates.Radius, diagonal, diagonal * Midpoint));
-        var focal = new Vector2(SvgLengths.Read(templates.X2, coordinates.Width, center.X), SvgLengths.Read(templates.Y2, coordinates.Height, center.Y));
+        var focal = new Vector2(SvgLengths.Read(templates.SecondX, coordinates.Width, center.X), SvgLengths.Read(templates.SecondY, coordinates.Height, center.Y));
         var focalRadius = Math.Clamp(SvgLengths.Read(templates.FocalRadius, diagonal, 0), 0, radius);
         var offset = focal - center;
         var distance = offset.Length();
@@ -180,13 +180,22 @@ internal static class SvgGradient
     /// <param name="Units">The gradient coordinate units.</param>
     /// <param name="Transform">The gradient's local transform.</param>
     /// <param name="Spread">The method for sampling outside the range.</param>
-    /// <param name="X1">The start or outer circle's horizontal coordinate.</param>
-    /// <param name="Y1">The start or outer circle's vertical coordinate.</param>
-    /// <param name="X2">The end or focal circle's horizontal coordinate.</param>
-    /// <param name="Y2">The end or focal circle's vertical coordinate.</param>
+    /// <param name="FirstX">The start or outer circle's horizontal coordinate.</param>
+    /// <param name="FirstY">The start or outer circle's vertical coordinate.</param>
+    /// <param name="SecondX">The end or focal circle's horizontal coordinate.</param>
+    /// <param name="SecondY">The end or focal circle's vertical coordinate.</param>
     /// <param name="Radius">The outer circle's radius.</param>
     /// <param name="FocalRadius">The focal circle's radius.</param>
-    private readonly record struct GradientAttributes(string? Units, string? Transform, string? Spread, string? X1, string? Y1, string? X2, string? Y2, string? Radius, string? FocalRadius)
+    private readonly record struct GradientAttributes(
+        string? Units,
+        string? Transform,
+        string? Spread,
+        string? FirstX,
+        string? FirstY,
+        string? SecondX,
+        string? SecondY,
+        string? Radius,
+        string? FocalRadius)
     {
         /// <summary>Fills missing values from the current template.</summary>
         /// <param name="template">The XML reader positioned on the template.</param>
@@ -197,10 +206,10 @@ internal static class SvgGradient
             Units = Units ?? template.GetAttribute("gradientUnits"),
             Transform = Transform ?? template.GetAttribute("gradientTransform"),
             Spread = Spread ?? template.GetAttribute("spreadMethod"),
-            X1 = X1 ?? Coordinate(template, radial, "x1", "cx"),
-            Y1 = Y1 ?? Coordinate(template, radial, "y1", "cy"),
-            X2 = X2 ?? Coordinate(template, radial, "x2", "fx"),
-            Y2 = Y2 ?? Coordinate(template, radial, "y2", "fy"),
+            FirstX = FirstX ?? Coordinate(template, radial, "x1", "cx"),
+            FirstY = FirstY ?? Coordinate(template, radial, "y1", "cy"),
+            SecondX = SecondX ?? Coordinate(template, radial, "x2", "fx"),
+            SecondY = SecondY ?? Coordinate(template, radial, "y2", "fy"),
             Radius = Radius ?? template.GetAttribute("r"),
             FocalRadius = FocalRadius ?? template.GetAttribute("fr"),
         };

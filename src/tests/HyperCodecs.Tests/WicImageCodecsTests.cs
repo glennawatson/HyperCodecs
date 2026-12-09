@@ -7,7 +7,6 @@ using System.Buffers;
 using CsCheck;
 using HyperCodecs.Images;
 using HyperCodecs.Platform.Images;
-using HyperCodecs.Platform.Imaging.Windows;
 
 namespace HyperCodecs.Tests;
 
@@ -46,13 +45,13 @@ public sealed class WicImageCodecsTests
         await Assert.That(identified).IsTrue();
         await Assert.That(size).IsEqualTo(Size);
 
-        var pixels = new byte[size.RgbaByteCount + 1];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount + 1];
         pixels[^1] = Guard;
         var decoded = PlatformImageCodecs.TryDecode(input, pixels, out var decodedSize, out reason, cancellationToken);
         RequireCodec(reason);
         await Assert.That(decoded).IsTrue();
         await Assert.That(decodedSize).IsEqualTo(Size);
-        await Assert.That(pixels.AsSpan(0, size.RgbaByteCount).SequenceEqual(Reference)).IsTrue();
+        await Assert.That(pixels.AsSpan(0, size.RedGreenBlueAlphaByteCount).SequenceEqual(Reference)).IsTrue();
         await Assert.That(pixels[^1]).IsEqualTo(Guard);
     }
 
@@ -83,7 +82,7 @@ public sealed class WicImageCodecsTests
         const int Side = 8;
         const byte MidGray = 0x80;
         var size = new ImageSize(Side, Side);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < pixels.Length; index += sizeof(uint))
         {
             pixels.AsSpan(index, sizeof(uint) - 1).Fill(MidGray);
@@ -139,7 +138,7 @@ public sealed class WicImageCodecsTests
             Gen.Bool,
             static (index, mask, truncate) => new Mutation(index, mask, truncate));
         sample.Sample(mutation => StaysWithinDestination(input, mutation, cancellationToken), iter: Iterations, threads: 1);
-        await Assert.That(input.Length).IsGreaterThan(Size.RgbaByteCount);
+        await Assert.That(input.Length).IsGreaterThan(Size.RedGreenBlueAlphaByteCount);
     }
 
     /// <summary>Constructs a fixture independently of the Windows encoder.</summary>
@@ -177,7 +176,8 @@ public sealed class WicImageCodecsTests
             return;
         }
 
-        if (reason == WicCom.Unavailable || reason.EndsWith("(0x80040154).", StringComparison.Ordinal))
+        // REGDB_E_CLASSNOTREG: Wine registers no decoder for CLSID_WICPngDecoder2 (E018945B), which Windows 8 and later have.
+        if (reason.EndsWith("(0x80040154).", StringComparison.Ordinal))
         {
             Skip.Test(reason);
         }
@@ -195,12 +195,12 @@ public sealed class WicImageCodecsTests
         var candidate = input.ToArray();
         candidate[mutation.Offset] ^= mutation.Mask;
         var length = mutation.Truncate ? mutation.Offset : candidate.Length;
-        var output = new byte[Size.RgbaByteCount + 1];
+        var output = new byte[Size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = Guard;
         try
         {
-            var success = PlatformImageCodecs.TryDecode(candidate.AsSpan(0, length), output.AsSpan(0, Size.RgbaByteCount), out var size, out var reason, cancellationToken);
-            return output[^1] == Guard && (success ? reason is null && size.RgbaByteCount <= Size.RgbaByteCount : reason is not null && size == default);
+            var success = PlatformImageCodecs.TryDecode(candidate.AsSpan(0, length), output.AsSpan(0, Size.RedGreenBlueAlphaByteCount), out var size, out var reason, cancellationToken);
+            return output[^1] == Guard && (success ? reason is null && size.RedGreenBlueAlphaByteCount <= Size.RedGreenBlueAlphaByteCount : reason is not null && size == default);
         }
         catch (ArgumentOutOfRangeException exception) when (exception.ParamName == "destination")
         {

@@ -18,8 +18,8 @@ public static class ProResEncoder
 
     /// <summary>Appends one ProRes version-0 frame tagged as square-pixel BT.709 with no alpha.</summary>
     /// <param name="luma">The unsigned 10-bit luma samples, with no row padding.</param>
-    /// <param name="cb">The unsigned 10-bit Cb samples, with the horizontal width rounded up to half the luma width.</param>
-    /// <param name="cr">The unsigned 10-bit Cr samples, with the horizontal width rounded up to half the luma width.</param>
+    /// <param name="chromaBlue">The unsigned 10-bit Cb samples, with the horizontal width rounded up to half the luma width.</param>
+    /// <param name="chromaRed">The unsigned 10-bit Cr samples, with the horizontal width rounded up to half the luma width.</param>
     /// <param name="options">The common display height, luma width, and quantization index.</param>
     /// <param name="destination">The writer to receive one complete coded frame.</param>
     /// <param name="cancellationToken">Cancels encoding. A partial frame may have reached the destination during the final copy.</param>
@@ -27,8 +27,8 @@ public static class ProResEncoder
     /// <exception cref="ArgumentOutOfRangeException">Dimensions, quantization, or a sample value is outside the supported range, or a plane has the wrong sample count.</exception>
     public static void Encode(
         ReadOnlySpan<ushort> luma,
-        ReadOnlySpan<ushort> cb,
-        ReadOnlySpan<ushort> cr,
+        ReadOnlySpan<ushort> chromaBlue,
+        ReadOnlySpan<ushort> chromaRed,
         ProResEncodingOptions options,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken)
@@ -38,9 +38,9 @@ public static class ProResEncoder
         ValidateOptions(options);
         var chromaWidth = (options.Width + 1) >> 1;
         ValidatePlane(luma, (long)options.Width * options.Height, nameof(luma), cancellationToken);
-        ValidatePlane(cb, (long)chromaWidth * options.Height, nameof(cb), cancellationToken);
-        ValidatePlane(cr, (long)chromaWidth * options.Height, nameof(cr), cancellationToken);
-        var image = new ProResPlanes(luma, cb, cr, options.Width, options.Height);
+        ValidatePlane(chromaBlue, (long)chromaWidth * options.Height, nameof(chromaBlue), cancellationToken);
+        ValidatePlane(chromaRed, (long)chromaWidth * options.Height, nameof(chromaRed), cancellationToken);
+        var image = new ProResPlanes(luma, chromaBlue, chromaRed, options.Width, options.Height);
         ProResPictureWriter.Write(image, options, destination, cancellationToken);
     }
 

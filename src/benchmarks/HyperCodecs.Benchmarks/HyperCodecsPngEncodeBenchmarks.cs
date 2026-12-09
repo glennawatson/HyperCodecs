@@ -41,7 +41,7 @@ public class HyperCodecsPngEncodeBenchmarks
         const int Blue = 2;
         const int Alpha = 3;
         _size = new(Size, Size);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         for (var y = 0; y < Size; y++)
         {
             for (var x = 0; x < Size; x++)

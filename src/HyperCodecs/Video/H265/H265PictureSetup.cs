@@ -5,7 +5,7 @@
 namespace HyperCodecs.H265;
 
 /// <summary>What a picture is decoded with: its parameter sets and the layout made from them.</summary>
-/// <param name="Sps">The sequence parameter set.</param>
-/// <param name="Pps">The picture parameter set.</param>
+/// <param name="SequenceParameterSet">The sequence parameter set.</param>
+/// <param name="PictureParameterSet">The picture parameter set.</param>
 /// <param name="Layout">The layout of the picture.</param>
-internal readonly record struct H265PictureSetup(H265Sps Sps, H265Pps Pps, H265PictureLayout Layout);
+internal readonly record struct H265PictureSetup(H265SequenceParameterSet SequenceParameterSet, H265PictureParameterSet PictureParameterSet, H265PictureLayout Layout);

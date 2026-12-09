@@ -10,6 +10,6 @@ public enum JpegPdfReadMode
     /// <summary>Requires a complete eight-bit frame with one, three or four components.</summary>
     Strict = 0,
 
-    /// <summary>Also reads two-component and 12-bit DCT frames, and salvages truncated Huffman scans.</summary>
+    /// <summary>Also reads two-component and 12-bit discrete cosine transform frames, and salvages truncated Huffman scans.</summary>
     Compatible = 1,
 }

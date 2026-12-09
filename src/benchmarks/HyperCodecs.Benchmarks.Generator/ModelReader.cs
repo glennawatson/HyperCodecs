@@ -184,7 +184,7 @@ internal static class ModelReader
             return ReturnKind.Void;
         }
 
-        return type.IsRefLikeType ? ReturnKind.RefLike : ClassifyTask(type.OriginalDefinition.ToDisplayString());
+        return type.IsRefLikeType ? ReturnKind.ReferenceLike : ClassifyTask(type.OriginalDefinition.ToDisplayString());
     }
 
     /// <summary>Sorts a type by its metadata name into the task kinds, or an ordinary value.</summary>
@@ -245,13 +245,13 @@ internal static class ModelReader
     /// <returns>The expression.</returns>
     private static string Literal(TypedConstant constant, string memberType)
     {
-        if (constant.IsNull)
+        if (constant.IsNull || constant.Value is not { } value)
         {
-            return "default!";
+            return "default";
         }
 
-        var text = SymbolDisplay.FormatPrimitive(constant.Value!, quoteStrings: true, useHexadecimalNumbers: false);
-        var literal = constant.Kind == TypedConstantKind.Enum ? $"({Global(constant.Type!)}){text}" : text;
+        var text = SymbolDisplay.FormatPrimitive(value, quoteStrings: true, useHexadecimalNumbers: false);
+        var literal = constant is { Kind: TypedConstantKind.Enum, Type: { } enumType } ? $"({Global(enumType)}){text}" : text;
         return $"unchecked(({memberType})({literal}))";
     }
 }

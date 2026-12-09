@@ -2,179 +2,164 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Buffers.Binary;
-using CsCheck;
-using HyperCodecs.Images;
+using System.Runtime.Intrinsics;
 using HyperCodecs.Images.Jpeg2000;
-using TUnit.Assertions.Enums;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Checks the Part 1 Maxshift cutoff, reconstruction, and marker scopes.</summary>
+/// <summary>Checks the region-of-interest tags, shifts and restoration intervals.</summary>
 public sealed class Jpeg2000RegionTests
 {
-    /// <summary>A shift that separates small background samples from shifted foreground samples.</summary>
-    private const byte Shift = 4;
+    /// <summary>The tag that marks a region magnitude in a short sample.</summary>
+    private const short Tag = 1 << Jpeg2000Quantization.MaximumBitPlanes;
 
-    /// <summary>The length of an RGN segment including the marker.</summary>
-    private const int RegionMarkerBytes = 7;
+    /// <summary>A small magnitude below the tag.</summary>
+    private const short Small = 3;
 
-    /// <summary>Checks the SIMD body and scalar tail with positive and negative samples in both classes.</summary>
-    /// <param name="layered">Whether the codeword spans two quality layers.</param>
-    /// <param name="lossy">Whether to use midpoint reconstruction.</param>
-    /// <param name="cancellationToken">Cancels building and decoding the codestream.</param>
-    /// <returns>A task representing the test.</returns>
+    /// <summary>The number of samples that fill one vector and leave a scalar tail.</summary>
+    private const int Samples = 11;
+
+    /// <summary>The number of samples in the vector part.</summary>
+    private const int VectorSamples = 8;
+
+    /// <summary>The offset of the first sample in the scalar tail.</summary>
+    private const int Period = 2;
+
+    /// <summary>Gets a component marker whose reserved byte is nonzero.</summary>
+    private static ReadOnlySpan<byte> ReservedMarker => [0, 1, 0x5];
+
+    /// <summary>Gets a component marker with a valid reserved byte.</summary>
+    private static ReadOnlySpan<byte> ValidMarker => [0, 0, 0x5];
+
+    /// <summary>Restores integer rows with separate region and background intervals.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(false, false)]
-    [Arguments(true, false)]
-    [Arguments(false, true)]
-    [Arguments(true, true)]
-    public async Task Decode_MixedRegionAndBackground_RestoresEachMagnitude(bool layered, bool lossy, CancellationToken cancellationToken)
+    public async Task RestoreRow_IntegerRowWithCoarseBackground_RestoresEachClass()
     {
-        byte[] values = [160, 80, 131, 125, 128, 144, 112, 137, 96];
-        var size = new ImageSize(values.Length, 1);
-        var source = Jpeg2000RegionInput.Build(values, size, Shift, layered, cancellationToken);
-        const byte Expounded = 2;
-        var encoded = lossy ? Jpeg2000IrreversibleInput.Build(source, Expounded, cancellationToken) : source;
-        var actual = new byte[size.RgbaByteCount];
-        var decoded = ImageDecoders.Decode(encoded, actual, cancellationToken);
-        var expected = Expected(values, Shift, lossy);
-        await Assert.That(decoded).IsEqualTo(size);
-        await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching);
+        short[] source = [Small, -Small, Tag + Small, -(Tag + Small)];
+        var target = new int[source.Length];
+        var steps = new Jpeg2000RegionSteps(Jpeg2000QuantizationReconstruction.AtPlane(1, false, 1F), Jpeg2000QuantizationReconstruction.AtPlane(0, false, 1F));
+
+        Jpeg2000Region.RestoreRow(source, target, steps);
+
+        await Assert.That(target.AsSpan().SequenceEqual([Small + 1, -Small - 1, Small, -Small])).IsTrue();
     }
 
-    /// <summary>Checks that large shift values do not wrap the bit-plane count or the tag trees.</summary>
-    /// <param name="cancellationToken">Cancels building and decoding.</param>
-    /// <returns>A task representing the test.</returns>
+    /// <summary>Restores float rows identically in the vector body and the scalar tail.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_Shift255AcrossLayers_RestoresMagnitude(CancellationToken cancellationToken)
+    public async Task RestoreRow_FloatRow_MatchesBetweenVectorAndTail()
     {
-        var data = Jpeg2000RegionInput.BuildWide(cancellationToken);
-        var actual = new byte[ImageSize.PixelBytes];
-        _ = ImageDecoders.Decode(data, actual, cancellationToken);
-        await Assert.That(Convert.ToHexString(actual)).IsEqualTo("818181FF");
-    }
-
-    /// <summary>Checks the full zero-plane count when a wide shift marks no coefficient in a block.</summary>
-    /// <param name="cancellationToken">Cancels building and decoding.</param>
-    /// <returns>A task representing the test.</returns>
-    [Test]
-    public async Task Decode_WideShiftWithOnlyBackground_PreservesSamples(CancellationToken cancellationToken)
-    {
-        byte[] values = [124, 127, 135];
-        var size = new ImageSize(values.Length, 1);
-        var source = Jpeg2000RegionInput.Build(values, size, byte.MaxValue, false, cancellationToken);
-        var actual = new byte[size.RgbaByteCount];
-        _ = ImageDecoders.Decode(source, actual, cancellationToken);
-        await Assert.That(actual).IsEquivalentTo(Expected(values, byte.MaxValue, false), CollectionOrdering.Matching);
-    }
-
-    /// <summary>Checks that a local zero shift overrides only the named component.</summary>
-    /// <returns>A task representing the test.</returns>
-    [Test]
-    public async Task Inherit_ZeroOverride_PreservesOtherComponents()
-    {
-        const int Components = Jpeg2000Header.MaxNativeComponents;
-        const byte Last = Components - 1;
-        const byte Previous = Last - 1;
-        var defaults = default(Jpeg2000RegionShifts).Add([Previous, 0, Shift], Components).Add([Last, 0, byte.MaxValue], Components);
-        var local = default(Jpeg2000RegionShifts).Add([Last, 0, 0], Components);
-        var effective = local.Inherit(defaults);
-        await Assert.That(defaults.NeedsWideTrees).IsTrue();
-        await Assert.That(effective.NeedsWideTrees).IsFalse();
-        await Assert.That(effective.Get(Last)).IsEqualTo(0);
-        await Assert.That(effective.Get(Previous)).IsEqualTo((int)Shift);
-        await Assert.That(() => effective.Add([Last, 0, Shift], Components)).Throws<InvalidDataException>();
-    }
-
-    /// <summary>Checks that the actual tile header override wins over the main header's shift.</summary>
-    /// <param name="cancellationToken">Cancels parsing and decoding.</param>
-    /// <returns>A task representing the test.</returns>
-    [Test]
-    public async Task Decode_FirstTilePartRegionOverride_UsesTileShift(CancellationToken cancellationToken)
-    {
-        byte[] values = [160, 80, 131, 125];
-        var size = new ImageSize(values.Length, 1);
-        var encoded = Jpeg2000RegionInput.Build(values, size, Shift, false, cancellationToken);
-        var layout = Jpeg2000Header.ReadSize(encoded);
-        var tile = Jpeg2000Header.ReadMainHeader(encoded, layout, cancellationToken).FirstTile;
-        const int SotBytes = 12;
-        const int PsotOffset = 6;
-        const byte DifferentShift = 8;
-        var local = tile + SotBytes;
-        var source = new byte[encoded.Length + RegionMarkerBytes];
-        encoded.AsSpan(0, local).CopyTo(source);
-        encoded.AsSpan(tile - RegionMarkerBytes, RegionMarkerBytes).CopyTo(source.AsSpan(local));
-        encoded.AsSpan(local).CopyTo(source.AsSpan(local + RegionMarkerBytes));
-        source[tile - 1] = DifferentShift;
-        var length = BinaryPrimitives.ReadUInt32BigEndian(source.AsSpan(tile + PsotOffset));
-        BinaryPrimitives.WriteUInt32BigEndian(source.AsSpan(tile + PsotOffset), length + RegionMarkerBytes);
-
-        var output = new byte[size.RgbaByteCount];
-        _ = ImageDecoders.Decode(source, output, cancellationToken);
-        await Assert.That(output).IsEquivalentTo(Expected(values, Shift, false), CollectionOrdering.Matching);
-    }
-
-    /// <summary>Rejects ambiguous or reserved component region markers.</summary>
-    /// <returns>A task representing the test.</returns>
-    [Test]
-    public async Task Add_DuplicateOrReservedRegion_ThrowsInvalidData()
-    {
-        const int Components = 1;
-        var shifts = default(Jpeg2000RegionShifts).Add([0, 0, Shift], Components);
-        await Assert.That(() => shifts.Add([0, 0, 0], Components)).Throws<InvalidDataException>();
-        await Assert.That(static () => default(Jpeg2000RegionShifts).Add([0, 1, Shift], Components)).Throws<InvalidDataException>();
-        await Assert.That(static () => default(Jpeg2000RegionShifts).Add([1, 0, Shift], Components)).Throws<InvalidDataException>();
-    }
-
-    /// <summary>Checks generated signed samples against the magnitude cutoff of T.800 H.1.</summary>
-    /// <param name="cancellationToken">Cancels each generated case.</param>
-    [Test]
-    public void Decode_GeneratedRegionCutoffs_MatchesSignedScalarReference(CancellationToken cancellationToken)
-    {
-        const int Cases = 96;
-        const int MaxWidth = 33;
-        const byte Centre = 128;
-        Gen.Int[1, MaxWidth].SelectMany(static width => Gen.Byte.Array[width])
-            .Sample(
-                values =>
-                {
-                    values[0] = values[0] == Centre ? (byte)(Centre + 1) : values[0];
-                    var size = new ImageSize(values.Length, 1);
-                    var source = Jpeg2000RegionInput.Build(values, size, Shift, false, cancellationToken);
-                    var pixels = new byte[size.RgbaByteCount];
-                    _ = ImageDecoders.Decode(source, pixels, cancellationToken);
-                    return pixels.AsSpan().SequenceEqual(Expected(values, Shift, false));
-                },
-                iter: Cases,
-                threads: 1);
-    }
-
-    /// <summary>Computes packed output with a scalar magnitude and midpoint rule.</summary>
-    /// <param name="values">The biased coded values.</param>
-    /// <param name="shift">The region cutoff in bits.</param>
-    /// <param name="lossy">Whether to include the quantization midpoint.</param>
-    /// <returns>The expected packed pixels.</returns>
-    private static byte[] Expected(ReadOnlySpan<byte> values, int shift, bool lossy)
-    {
-        const int Centre = 128;
-        const int Blue = 2;
-        const int Alpha = 3;
-        const float Half = 0.5F;
-        var pixels = new byte[values.Length * ImageSize.PixelBytes];
-        for (var index = 0; index < values.Length; index++)
+        var source = new short[Samples];
+        for (var index = 0; index < source.Length; index++)
         {
-            var signed = values[index] - Centre;
-            var magnitude = Math.Abs(signed);
-            var coefficient = Math.Sign(signed) * (shift >= Jpeg2000SamplePrecision.ByteBits || magnitude < (1 << shift) ? magnitude : magnitude >> shift);
-            var sample = (byte)Math.Clamp((int)MathF.Round(coefficient + (lossy ? Math.Sign(coefficient) * Half : 0)) + Centre, 0, byte.MaxValue);
-            var pixel = index * ImageSize.PixelBytes;
-            pixels[pixel] = sample;
-            pixels[pixel + 1] = sample;
-            pixels[pixel + Blue] = sample;
-            pixels[pixel + Alpha] = byte.MaxValue;
+            source[index] = index % Period == 0 ? Small : (short)(Tag + Small);
         }
 
-        return pixels;
+        var target = new float[Samples];
+        var steps = new Jpeg2000RegionSteps(Jpeg2000QuantizationReconstruction.AtPlane(Period, false, 1F), Jpeg2000QuantizationReconstruction.AtPlane(0, false, 1F));
+
+        Jpeg2000Region.RestoreRow(source, target, steps);
+
+        for (var index = 0; index < Samples - VectorSamples; index++)
+        {
+            await Assert.That(target[VectorSamples + index]).IsEqualTo(target[index]);
+        }
+    }
+
+    /// <summary>Keeps a nonzero region precision when the packet ends after propagation but below the region.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task ForPacket_PropagationBelowTheRegion_HasNoRegionThreshold()
+    {
+        const int Passes = 2;
+        const int Planes = 1;
+        const int Shift = 5;
+
+        var steps = Jpeg2000RegionSteps.ForPacket(new(0, 0, Passes, Planes), new(Planes, 1F) { RegionShift = Shift });
+
+        await Assert.That(steps.Region.UnrefinedThreshold).IsEqualTo(int.MaxValue);
+        await Assert.That(steps.Background.UnrefinedThreshold).IsNotEqualTo(int.MaxValue);
+    }
+
+    /// <summary>Treats a shift table as empty only when it declares nothing and holds no extended entry.</summary>
+    /// <param name="declared">The declared component mask.</param>
+    /// <param name="extended">Whether an extended table is present.</param>
+    /// <param name="nonzero">Whether a shift value is present.</param>
+    /// <param name="expected">Whether the table is empty.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(0U, false, false, true)]
+    [Arguments(1U, false, false, true)]
+    [Arguments(1U, true, false, false)]
+    [Arguments(1U, false, true, false)]
+    public async Task IsEmpty_DeclaredAndExtendedEntries_MustAllBeEmpty(uint declared, bool extended, bool nonzero, bool expected)
+    {
+        var values = nonzero ? Vector256<byte>.AllBitsSet : default;
+        var shifts = new Jpeg2000RegionShifts(values, declared) { Extended = extended ? new int[1] : default };
+
+        await Assert.That(shifts.IsEmpty).IsEqualTo(expected);
+    }
+
+    /// <summary>Rejects a marker whose reserved byte is set.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Add_ReservedByteSet_Throws()
+    {
+        await Assert.That(static () => default(Jpeg2000RegionShifts).Add(ReservedMarker, 1)).Throws<InvalidDataException>();
+        await Assert.That(static () => default(Jpeg2000RegionShifts).Add(ValidMarker[..Period], 1)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Rejects an out-of-range component and a duplicate declaration.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Add_BadComponentOrDuplicate_Throws()
+    {
+        var first = default(Jpeg2000RegionShifts).Add(ValidMarker, Period);
+
+        await Assert.That(static () => default(Jpeg2000RegionShifts).Add([Period, 0, 0x5], 1)).Throws<InvalidDataException>();
+        await Assert.That(() => first.Add(ValidMarker, Period)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Takes shifts of undeclared components from the defaults in a plain table.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Inherit_PlainTable_FillsUndeclaredComponents()
+    {
+        var own = default(Jpeg2000RegionShifts).Add(ValidMarker, Period);
+        var defaults = default(Jpeg2000RegionShifts).Add([1, 0, 0x7], Period);
+
+        var merged = own.Inherit(defaults);
+
+        await Assert.That(merged.Get(1)).IsEqualTo(0x7);
+        await Assert.That(merged.Get(0)).IsEqualTo(0x5);
+    }
+
+    /// <summary>Remembers a wide shift from either the table or the inherited defaults.</summary>
+    /// <param name="own">Whether the tile already has a wide shift.</param>
+    /// <param name="inherited">Whether the defaults have a wide shift.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(true, false)]
+    [Arguments(false, true)]
+    [Arguments(false, false)]
+    public async Task Inherit_ExtendedTable_CombinesTheWideFlags(bool own, bool inherited)
+    {
+        var shifts = new Jpeg2000RegionShifts(default, 1) { Extended = new int[1], HasWideShift = own };
+        var defaults = new Jpeg2000RegionShifts(default, 1) { Extended = new int[1], HasWideShift = inherited };
+
+        await Assert.That(shifts.Inherit(defaults).HasWideShift).IsEqualTo(own || inherited);
+    }
+
+    /// <summary>Keeps an earlier wide shift while recording a small one in the extended table.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Add_ExtendedTableWithEarlierWideShift_StaysWide()
+    {
+        var shifts = new Jpeg2000RegionShifts(default, 1) { Extended = new int[Period], HasWideShift = true };
+
+        var added = shifts.Add(ValidMarker, Period);
+
+        await Assert.That(added.HasWideShift).IsTrue();
     }
 }

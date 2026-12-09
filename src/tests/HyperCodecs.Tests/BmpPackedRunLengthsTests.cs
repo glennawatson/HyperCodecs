@@ -19,12 +19,12 @@ public sealed class BmpPackedRunLengthsTests
     private const int Samples = 256;
 
     /// <summary>The number of bytes from the beginning of the DIB to the first RLE command.</summary>
-    private const int PixelOffset = BmpHeader.InfoLength + (sizeof(uint) << BmpHeader.NibbleDepth);
+    private const int PixelOffset = BmpHeader.InformationLength + (sizeof(uint) << BmpHeader.NibbleDepth);
 
     /// <summary>Checks odd and even absolute lengths at both nibble boundaries against individual sample packing.</summary>
     /// <param name="cancellationToken">Cancels decoding.</param>
     [Test]
-    public void DecodeRle4_GeneratedAbsolutePackets_PreservesEveryIndex(CancellationToken cancellationToken)
+    public void DecodeRunLength4_GeneratedAbsolutePackets_PreservesEveryIndex(CancellationToken cancellationToken)
     {
         var inputs = Gen.SelectMany(
             Gen.Int[MinimumLiteralCount, byte.MaxValue],
@@ -54,9 +54,9 @@ public sealed class BmpPackedRunLengthsTests
             PutIndex(reference, 0, BmpRows.NibbleMask);
         }
 
-        for (var i = 0; i < indices.Length; i++)
+        for (var index = 0; index < indices.Length; index++)
         {
-            PutIndex(reference, prefixCount + i, indices[i]);
+            PutIndex(reference, prefixCount + index, indices[index]);
         }
 
         return image.Size.Width == width && output.AsSpan().SequenceEqual(reference)
@@ -77,15 +77,15 @@ public sealed class BmpPackedRunLengthsTests
         for (var x = 0; x < raster.Size.Width; x++)
         {
             var index = x < prefixCount ? BmpRows.NibbleMask : indices[x - prefixCount];
-            var entry = source[(BmpHeader.InfoLength + (index * sizeof(uint)))..];
-            var pixel = output.AsSpan(x * PackedRgbSamples.PixelBytes);
-            if (pixel[0] != entry[PackedRgbSamples.PixelBytes - 1] || pixel[1] != entry[1] || pixel[PackedRgbSamples.PixelBytes - 1] != entry[0])
+            var entry = source[(BmpHeader.InformationLength + (index * sizeof(uint)))..];
+            var pixel = output.AsSpan(x * PackedRedGreenBlueSamples.PixelBytes);
+            if (pixel[0] != entry[PackedRedGreenBlueSamples.PixelBytes - 1] || pixel[1] != entry[1] || pixel[PackedRedGreenBlueSamples.PixelBytes - 1] != entry[0])
             {
                 return false;
             }
         }
 
-        return raster.Format == BmpRasterFormat.Rgb24;
+        return raster.Format == BmpRasterFormat.RedGreenBlue24;
     }
 
     /// <summary>Writes a literal command with a deliberately nonzero unused nibble and alignment byte.</summary>
@@ -103,9 +103,9 @@ public sealed class BmpPackedRunLengthsTests
         Convert.FromHexString("2800000000000000010000000100040002000000").CopyTo(source.AsSpan());
         BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(sizeof(uint)), width);
         const uint ComponentStep = 0x0D050B;
-        for (var i = 0; i <= BmpRows.NibbleMask; i++)
+        for (var index = 0; index <= BmpRows.NibbleMask; index++)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(BmpHeader.InfoLength + (i * sizeof(uint))), (uint)i * ComponentStep);
+            BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(BmpHeader.InformationLength + (index * sizeof(uint))), (uint)index * ComponentStep);
         }
 
         if (prefixCount == 1)
@@ -116,9 +116,9 @@ public sealed class BmpPackedRunLengthsTests
 
         source[literalOffset + 1] = (byte)indices.Length;
         var literal = source.AsSpan(literalOffset + CommandBytes, alignedBytes);
-        for (var i = 0; i < indices.Length; i++)
+        for (var index = 0; index < indices.Length; index++)
         {
-            PutIndex(literal, i, indices[i]);
+            PutIndex(literal, index, indices[index]);
         }
 
         if ((indices.Length & 1) != 0)

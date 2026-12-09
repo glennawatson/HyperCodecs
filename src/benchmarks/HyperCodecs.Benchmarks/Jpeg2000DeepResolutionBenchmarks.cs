@@ -49,7 +49,7 @@ public class Jpeg2000DeepResolutionBenchmarks
         const float VerticalStep = 3F;
         const float DiagonalStep = 4F;
         new SeededRandom(Seed).NextBytes(_pixels);
-        _options = new(Levels, new(Tile, Tile), new(Precinct, Precinct), Layers, 0) { Progression = Jpeg2000Progression.Pcrl };
+        _options = new(Levels, new(Tile, Tile), new(Precinct, Precinct), Layers, 0) { Progression = Jpeg2000Progression.PositionComponentResolutionLayer };
         var steps = new float[1 + (Levels * Jpeg2000Subbands.DetailBands)];
         steps[0] = CoarseStep;
         for (var offset = 1; offset < steps.Length; offset += Jpeg2000Subbands.DetailBands)

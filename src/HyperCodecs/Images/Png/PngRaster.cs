@@ -16,14 +16,14 @@ internal readonly record struct PngRaster(PngHeader Header, int Stride, PngInput
 
     /// <summary>Gets a value indicating whether the input samples need to be reordered or converted.</summary>
     internal bool RequiresConversion => Header.Depth < PngHeader.ByteBits || (Header.Depth == PngHeader.WideDepth && BitConverter.IsLittleEndian)
-        || Layout is PngInputLayout.PremultipliedBgra8 or PngInputLayout.Bgrx8;
+        || Layout is PngInputLayout.PremultipliedBlueGreenRedAlpha8 or PngInputLayout.BlueGreenRedUnused8;
 
     /// <summary>Describes a validated packed RGBA8 raster.</summary>
     /// <param name="size">The validated image dimensions.</param>
     /// <param name="interlaced">Whether to use Adam7.</param>
     /// <returns>The packed input and output layouts.</returns>
-    internal static PngRaster PackedRgba(ImageSize size, bool interlaced) =>
-        new(new(size, PngHeader.ByteBits, PngHeader.Rgba, interlaced), size.Width * ImageSize.PixelBytes, PngInputLayout.Rgba8, ImageSize.PixelBytes);
+    internal static PngRaster PackedRedGreenBlueAlpha(ImageSize size, bool interlaced) =>
+        new(new(size, PngHeader.ByteBits, PngHeader.RedGreenBlueAlpha, interlaced), size.Width * ImageSize.PixelBytes, PngInputLayout.RedGreenBlueAlpha8, ImageSize.PixelBytes);
 
     /// <summary>Validates the input row geometry and selects the PNG colour type (2003 specification, §11.2.2).</summary>
     /// <param name="pixels">The input samples with optional padding between rows.</param>
@@ -39,13 +39,13 @@ internal readonly record struct PngRaster(PngHeader Header, int Stride, PngInput
         {
             PngInputLayout.Gray8 => PngHeader.Gray,
             PngInputLayout.GrayAlpha8 => PngHeader.GrayAlpha,
-            PngInputLayout.Rgb24 or PngInputLayout.Bgrx8 => PngHeader.Rgb,
-            PngInputLayout.Rgba8 or PngInputLayout.PremultipliedBgra8 => PngHeader.Rgba,
+            PngInputLayout.RedGreenBlue24 or PngInputLayout.BlueGreenRedUnused8 => PngHeader.RedGreenBlue,
+            PngInputLayout.RedGreenBlueAlpha8 or PngInputLayout.PremultipliedBlueGreenRedAlpha8 => PngHeader.RedGreenBlueAlpha,
             _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, "Unknown PNG input layout."),
         };
 
         var header = new PngHeader(size, PngHeader.ByteBits, color, interlaced);
-        var sourcePixelBytes = layout == PngInputLayout.Bgrx8 ? ImageSize.PixelBytes : header.Channels;
+        var sourcePixelBytes = layout == PngInputLayout.BlueGreenRedUnused8 ? ImageSize.PixelBytes : header.Channels;
         ValidateRows(pixels.Length, size, stride, sourcePixelBytes, nameof(pixels));
         return new(header, stride, layout, sourcePixelBytes);
     }
@@ -64,14 +64,14 @@ internal readonly record struct PngRaster(PngHeader Header, int Stride, PngInput
         {
             Png16BitLayout.Gray => PngHeader.Gray,
             Png16BitLayout.GrayAlpha => PngHeader.GrayAlpha,
-            Png16BitLayout.Rgb => PngHeader.Rgb,
-            Png16BitLayout.Rgba => PngHeader.Rgba,
+            Png16BitLayout.RedGreenBlue => PngHeader.RedGreenBlue,
+            Png16BitLayout.RedGreenBlueAlpha => PngHeader.RedGreenBlueAlpha,
             _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, "Unknown 16-bit PNG layout."),
         };
 
-        const int MaxWords = int.MaxValue / sizeof(ushort);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(samples, MaxWords);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(stride, MaxWords);
+        const int MaximumWords = int.MaxValue / sizeof(ushort);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(samples, MaximumWords);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stride, MaximumWords);
         var header = new PngHeader(size, PngHeader.WideDepth, color, interlaced);
         ValidateRows(samples, size, stride, header.Channels, nameof(samples));
         return new(header, stride * sizeof(ushort), PngInputLayout.Gray8, header.FilterStride);

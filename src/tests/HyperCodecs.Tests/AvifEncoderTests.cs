@@ -42,10 +42,10 @@ public sealed class AvifEncoderTests
     [Test]
     public async Task Encode_WhiteFrame_WritesExpectedBrandsAndPixels(CancellationToken cancellationToken)
     {
-        const int Side = Av1StillHeaderWriter.MinLevelDimension;
+        const int Side = Av1StillHeaderWriter.MinimumLevelDimension;
         var writer = new ArrayBufferWriter<byte>();
         var size = new ImageSize(Side, Side);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(byte.MaxValue);
         AvifEncoder.Encode(pixels, size, writer, cancellationToken);
 
@@ -113,9 +113,9 @@ public sealed class AvifEncoderTests
     [Test]
     public async Task Encode_NineGrays_RejectsWithoutOutput(CancellationToken cancellationToken)
     {
-        const int Side = Av1StillHeaderWriter.MinLevelDimension;
+        const int Side = Av1StillHeaderWriter.MinimumLevelDimension;
         var size = new ImageSize(Side, Side);
-        var pixels = MakePalettePixels(Av1Palette.MaxColors + 1, 1, new byte[size.Width * size.Height]);
+        var pixels = MakePalettePixels(Av1Palette.MaximumColors + 1, 1, new byte[size.Width * size.Height]);
         var writer = new ArrayBufferWriter<byte>();
         await Assert.That(() => AvifEncoder.Encode(pixels, size, writer, cancellationToken)).Throws<NotSupportedException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
@@ -150,7 +150,7 @@ public sealed class AvifEncoderTests
 
         await Assert.That(AvifImages.GetSize(writer.WrittenSpan, cancellationToken)).IsEqualTo(size);
         await Assert.That(() => AvifImages.GetPrimaryAv1ByteCount(writer.WrittenSpan, cancellationToken)).Throws<NotSupportedException>();
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(writer.WrittenMemory, decoded, cancellationToken)).IsEqualTo(size);
         await Assert.That(decoded.AsSpan().SequenceEqual(pixels)).IsTrue();
     }
@@ -166,7 +166,7 @@ public sealed class AvifEncoderTests
         var encoded = EncodeGrid(size, cancellationToken);
         var references = encoded.AsSpan(FindGridReferences(encoded));
         references[..sizeof(ushort)].CopyTo(references[sizeof(ushort)..]);
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(encoded, decoded, cancellationToken);
 
         const int TileRowBytes = Side * ImageSize.PixelBytes;
@@ -217,8 +217,8 @@ public sealed class AvifEncoderTests
     /// <returns>The generator for a legal visible size.</returns>
     private static Gen<ImageSize> GenerateSize(int exponent)
     {
-        var upper = Av1Palette.MinBlock << exponent;
-        var lower = Math.Max(Av1StillHeaderWriter.MinLevelDimension, (upper >> 1) + 1);
+        var upper = Av1Palette.MinimumBlock << exponent;
+        var lower = Math.Max(Av1StillHeaderWriter.MinimumLevelDimension, (upper >> 1) + 1);
         return Gen.Select(Gen.Int[lower, upper], Gen.Int[lower, upper], static (width, height) => new ImageSize(width, height));
     }
 
@@ -228,10 +228,10 @@ public sealed class AvifEncoderTests
     private static byte[] MakeGridPixels(ImageSize size)
     {
         const int Alpha = ImageSize.PixelBytes - 1;
-        const int LocalColors = Av1Palette.MaxColors;
+        const int LocalColors = Av1Palette.MaximumColors;
         const int TileSide = AvifGridLayout.TileSide;
         var layout = AvifGridLayout.Create(size);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var row = 0; row < size.Height; row++)
         {
             for (var column = 0; column < size.Width; column++)
@@ -274,7 +274,7 @@ public sealed class AvifEncoderTests
     {
         var encoded = grid.AsSpan().ToArray();
         BinaryPrimitives.WriteUInt16BigEndian(encoded.AsSpan(offset), count);
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(encoded, decoded, cancellationToken)).Throws<InvalidDataException>();
         await Assert.That(decoded.AsSpan().IndexOfAnyExcept((byte)0)).IsEqualTo(-1);
     }
@@ -340,10 +340,10 @@ public sealed class AvifEncoderTests
     private static async Task AssertRejectsTransparencyAsync(PixelSample sample, CancellationToken cancellationToken)
     {
         var writer = new ArrayBufferWriter<byte>();
-        const int Side = Av1StillHeaderWriter.MinLevelDimension;
+        const int Side = Av1StillHeaderWriter.MinimumLevelDimension;
         const int Alpha = ImageSize.PixelBytes - 1;
         var size = new ImageSize(Side, Side);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan(0, Alpha).Fill(sample.Luma);
         pixels[Alpha] = sample.Alpha;
         await Assert.That(() => AvifEncoder.Encode(pixels, size, writer, cancellationToken)).Throws<NotSupportedException>();

@@ -89,10 +89,10 @@ public sealed class PngEncoderPackedTests
     public async Task EncodeIndexed_GeneratedInputs_RoundTrips(CancellationToken cancellationToken)
     {
         const int Iterations = 120;
-        const int MaxDimension = 23;
+        const int MaximumDimension = 23;
         var cases = Gen.Select(
-            Gen.Int[1, MaxDimension],
-            Gen.Int[1, MaxDimension],
+            Gen.Int[1, MaximumDimension],
+            Gen.Int[1, MaximumDimension],
             Gen.Int[1, byte.MaxValue + 1],
             Gen.Int,
             static (width, height, palette, seed) => new Sample(new(width, height), palette, seed));
@@ -148,14 +148,14 @@ public sealed class PngEncoderPackedTests
     {
         var output = new ArrayBufferWriter<byte>();
         PngEncoder.EncodeGrayscale(raster, size, stride, depth, interlaced, output, cancellationToken);
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         var actualSize = ImageDecoders.Decode(output.WrittenMemory, decoded, cancellationToken);
-        var max = (1 << (1 << (int)depth)) - 1;
+        var maximum = (1 << (1 << (int)depth)) - 1;
         for (var y = 0; y < size.Height; y++)
         {
             for (var x = 0; x < size.Width; x++)
             {
-                var gray = (byte)(raster[(y * stride) + x] * byte.MaxValue / max);
+                var gray = (byte)(raster[(y * stride) + x] * byte.MaxValue / maximum);
                 const int Blue = ImageSize.PixelBytes - sizeof(ushort);
                 const int Alpha = ImageSize.PixelBytes - 1;
                 var pixel = decoded.AsSpan(((y * size.Width) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes);
@@ -190,7 +190,7 @@ public sealed class PngEncoderPackedTests
             return false;
         }
 
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         var actualSize = ImageDecoders.Decode(output.WrittenMemory, decoded, cancellationToken);
         for (var y = 0; y < size.Height; y++)
         {
@@ -216,10 +216,10 @@ public sealed class PngEncoderPackedTests
     /// <returns>Whether the palette chunks match the input.</returns>
     private static bool PaletteMatches(ReadOnlySpan<byte> png, int position, ReadOnlySpan<byte> palette, CancellationToken cancellationToken)
     {
-        const int Rgb = ImageSize.PixelBytes - 1;
+        const int RedGreenBlue = ImageSize.PixelBytes - 1;
         var chunk = PngChunk.Read(png, ref position, cancellationToken);
-        var rgb = chunk.Data(png);
-        if (chunk.Type != PngChunk.Palette || rgb.Length != (palette.Length / ImageSize.PixelBytes) * Rgb)
+        var redGreenBlue = chunk.Data(png);
+        if (chunk.Type != PngChunk.Palette || redGreenBlue.Length != (palette.Length / ImageSize.PixelBytes) * RedGreenBlue)
         {
             return false;
         }
@@ -228,12 +228,12 @@ public sealed class PngEncoderPackedTests
         for (var index = 0; index < palette.Length / ImageSize.PixelBytes; index++)
         {
             var pixel = palette.Slice(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
-            if (!rgb.Slice(index * Rgb, Rgb).SequenceEqual(pixel[..Rgb]))
+            if (!redGreenBlue.Slice(index * RedGreenBlue, RedGreenBlue).SequenceEqual(pixel[..RedGreenBlue]))
             {
                 return false;
             }
 
-            if (pixel[Rgb] != byte.MaxValue)
+            if (pixel[RedGreenBlue] != byte.MaxValue)
             {
                 lastAlpha = index + 1;
             }
@@ -246,10 +246,10 @@ public sealed class PngEncoderPackedTests
     /// <summary>Builds strided sample rows with separately chosen padding bytes.</summary>
     /// <param name="size">The dimensions in pixels.</param>
     /// <param name="stride">The row distance in bytes.</param>
-    /// <param name="max">The largest valid active sample.</param>
+    /// <param name="maximum">The largest valid active sample.</param>
     /// <param name="seed">The random seed.</param>
     /// <returns>The strided byte samples without padding after the last row.</returns>
-    private static byte[] RandomRaster(ImageSize size, int stride, int max, int seed)
+    private static byte[] RandomRaster(ImageSize size, int stride, int maximum, int seed)
     {
         var pixels = new byte[((size.Height - 1) * stride) + size.Width];
         pixels.AsSpan().Fill(byte.MaxValue);
@@ -259,7 +259,7 @@ public sealed class PngEncoderPackedTests
             var row = pixels.AsSpan(y * stride, size.Width);
             for (var x = 0; x < row.Length; x++)
             {
-                row[x] = (byte)random.Next(max + 1);
+                row[x] = (byte)random.Next(maximum + 1);
             }
         }
 

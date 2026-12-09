@@ -23,7 +23,7 @@ internal static class IlbmImage
         var layout = IlbmChunks.Read(source, cancellationToken);
         var header = layout.Header;
         ValidateEncoding(header);
-        var outputLength = header.Size.RgbaByteCount;
+        var outputLength = header.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, outputLength, nameof(destination));
 
         var pixels = destination[..outputLength];
@@ -55,7 +55,7 @@ internal static class IlbmImage
             throw new NotSupportedException("Unsupported ILBM compression.");
         }
 
-        if (header.Mask is < IlbmMask.None or > IlbmMask.Lasso)
+        if (header.Mask > IlbmMask.Lasso)
         {
             throw new NotSupportedException("Unsupported ILBM masking technique.");
         }

@@ -5,7 +5,7 @@
 namespace HyperCodecs.H264;
 
 /// <summary>How the weights of a slice are coded.</summary>
-/// <param name="LumaDenom">The log2 of the denominator of the luma weights.</param>
-/// <param name="ChromaDenom">The log2 of the denominator of the chroma weights.</param>
+/// <param name="LumaDenominator">The log2 of the denominator of the luma weights.</param>
+/// <param name="ChromaDenominator">The log2 of the denominator of the chroma weights.</param>
 /// <param name="ChromaArrayType">The type of colour array.</param>
-internal readonly record struct H264WeightFormat(int LumaDenom, int ChromaDenom, int ChromaArrayType);
+internal readonly record struct H264WeightFormat(int LumaDenominator, int ChromaDenominator, int ChromaArrayType);

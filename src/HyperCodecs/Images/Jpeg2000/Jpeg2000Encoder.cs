@@ -14,7 +14,7 @@ public static class Jpeg2000Encoder
     internal const int TileSide = 64;
 
     /// <summary>Bounds one coefficient's MQ bytes including stuffing, cleanup runs and sign coding.</summary>
-    private const int MaxBytesPerCoefficient = (Jpeg2000SamplePrecision.ByteBits + 4) * 3;
+    private const int MaximumBytesPerCoefficient = (Jpeg2000SamplePrecision.ByteBits + 4) * 3;
 
     /// <summary>Bounds a segment's extra dummy and termination bytes.</summary>
     private const int SegmentOverhead = 3;
@@ -267,9 +267,9 @@ public static class Jpeg2000Encoder
         IBufferWriter<byte> destination,
         CancellationToken token)
     {
-        if (options.ColorTransform || !options.SubbandQuantizationSteps.IsEmpty)
+        if (options.ColorTransform || !options.SubbandQuantizationSteps.IsEmpty || !options.NonlinearTransforms.IsEmpty || !options.NonlinearCodedPrecisions.IsEmpty)
         {
-            Jpeg2000PlanarEncoder.EncodeRgba(pixels, size, options, jp2, destination, token);
+            Jpeg2000PlanarEncoder.EncodeRedGreenBlueAlpha(pixels, size, options, jp2, destination, token);
             return;
         }
 
@@ -290,7 +290,7 @@ public static class Jpeg2000Encoder
     /// <param name="token">Cancels encoding.</param>
     private static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, Options options, CancellationToken token)
     {
-        if ((uint)options.Levels > (uint)Jpeg2000Header.MaxLevels)
+        if ((uint)options.Levels > (uint)Jpeg2000Header.MaximumLevels)
         {
             ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)options.Levels, (uint)MaximumDecompositionLevels, "decompositionLevels");
             Jpeg2000ConfiguredEncoder.Encode(pixels, size, Jpeg2000EncodingOptions.Default with { DecompositionLevels = options.Levels }, options.Jp2, destination, token);
@@ -300,7 +300,7 @@ public static class Jpeg2000Encoder
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         token.ThrowIfCancellationRequested();
 
         var columns = ((size.Width - 1) / TileSide) + 1;
@@ -327,8 +327,8 @@ public static class Jpeg2000Encoder
     {
         var largestArea = Math.Min(TileSide, size.Width) * Math.Min(TileSide, size.Height);
         var components = grid.Components;
-        var overhead = ((grid.Levels + 1) * Jpeg2000EncodePacket.MaxHeaderBytes) + ((1 + (grid.Levels * Jpeg2000Subbands.DetailBands)) * SegmentOverhead);
-        var scratch = ArrayPool<byte>.Shared.Rent(components * ((largestArea * MaxBytesPerCoefficient) + overhead));
+        var overhead = ((grid.Levels + 1) * Jpeg2000EncodePacket.MaximumHeaderBytes) + ((1 + (grid.Levels * Jpeg2000Subbands.DetailBands)) * SegmentOverhead);
+        var scratch = ArrayPool<byte>.Shared.Rent(components * ((largestArea * MaximumBytesPerCoefficient) + overhead));
         short[]? planes = null;
         try
         {
@@ -408,7 +408,7 @@ public static class Jpeg2000Encoder
     /// <param name="area">The nonpadded block area.</param>
     /// <returns>The scratch byte limit.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int PacketLimit(int area) => (area * MaxBytesPerCoefficient) + Jpeg2000EncodePacket.MaxHeaderBytes + SegmentOverhead;
+    private static int PacketLimit(int area) => (area * MaximumBytesPerCoefficient) + Jpeg2000EncodePacket.MaximumHeaderBytes + SegmentOverhead;
 
     /// <summary>Describes the regular tile grid and source component count.</summary>
     /// <param name="Columns">The number of tile columns.</param>

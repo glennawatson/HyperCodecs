@@ -26,10 +26,10 @@ public sealed class JpegInkEncoderTests
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the checks.</returns>
     [Test]
-    public async Task EncodeCmyk32_WritesStandaloneAdobeCmyk(CancellationToken cancellationToken)
+    public async Task EncodeCyanMagentaYellowBlack32_WritesStandaloneAdobeCyanMagentaYellowBlack(CancellationToken cancellationToken)
     {
         var output = new ArrayBufferWriter<byte>();
-        JpegEncoder.EncodeCmyk32([0, 0, 0, 0], new(1, 1), ExactQuality, output, cancellationToken);
+        JpegEncoder.EncodeCyanMagentaYellowBlack32([0, 0, 0, 0], new(1, 1), ExactQuality, output, cancellationToken);
         var encoded = output.WrittenSpan;
         var adobe = HasAdobeMarker(encoded, 0);
         var frame = GetSegment(encoded, JpegMarker.StartOfFrame0).EndsWith("\u0004C\u0011\0M\u0011\0Y\u0011\0K\u0011\0"u8);
@@ -38,7 +38,7 @@ public sealed class JpegInkEncoderTests
 
         await Assert.That(adobe).IsTrue();
         await Assert.That(frame).IsTrue();
-        await Assert.That(tables).IsEqualTo(JpegDctOrder.Coefficients + 1);
+        await Assert.That(tables).IsEqualTo(JpegDiscreteCosineTransformOrder.Coefficients + 1);
         await Assert.That(scan).IsTrue();
     }
 
@@ -51,14 +51,14 @@ public sealed class JpegInkEncoderTests
     [Arguments(JpegChromaSubsampling.Yuv444, 0x11)]
     [Arguments(JpegChromaSubsampling.Yuv422, 0x21)]
     [Arguments(JpegChromaSubsampling.Yuv420, 0x22)]
-    public async Task EncodeYcck_StoresBlackAtFullResolution(JpegChromaSubsampling subsampling, int lumaGrid, CancellationToken cancellationToken)
+    public async Task EncodeLumaChromaBlack_StoresBlackAtFullResolution(JpegChromaSubsampling subsampling, int lumaGrid, CancellationToken cancellationToken)
     {
-        const byte YcckTransform = 2;
+        const byte LumaChromaBlackTransform = 2;
         var inks = BlackGrid();
         var output = new ArrayBufferWriter<byte>();
-        JpegEncoder.EncodeYcck(inks, Size, ExactQuality, subsampling, output, cancellationToken);
+        JpegEncoder.EncodeLumaChromaBlack(inks, Size, ExactQuality, subsampling, output, cancellationToken);
         var encoded = output.WrittenSpan;
-        var adobe = HasAdobeMarker(encoded, YcckTransform);
+        var adobe = HasAdobeMarker(encoded, LumaChromaBlackTransform);
         ReadOnlySpan<byte> expected = [0x04, 0x01, (byte)lumaGrid, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0x04, (byte)lumaGrid, 0x00];
         var frame = GetSegment(encoded, JpegMarker.StartOfFrame0).EndsWith(expected);
         var scan = GetSegment(encoded, JpegMarker.StartOfScan).SequenceEqual("\u0004\u0001\0\u0002\u0011\u0003\u0011\u0004\0\0?\0"u8);
@@ -79,10 +79,10 @@ public sealed class JpegInkEncoderTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task Encode_InkPolarity_ProducesExpectedRgb(bool transformed, CancellationToken cancellationToken)
+    public async Task Encode_InkPolarity_ProducesExpectedRedGreenBlue(bool transformed, CancellationToken cancellationToken)
     {
         ReadOnlySpan<byte> inks = [0xC4, 0x23, 0x66, 0x51];
-        var pixels = new byte[Size.RgbaByteCount];
+        var pixels = new byte[Size.RedGreenBlueAlphaByteCount];
         for (var offset = 0; offset < pixels.Length; offset += Channels)
         {
             inks.CopyTo(pixels.AsSpan(offset));
@@ -93,7 +93,7 @@ public sealed class JpegInkEncoderTests
         var decoded = new byte[pixels.Length];
         var size = ImageDecoders.Decode(output.WrittenMemory, decoded, cancellationToken);
         await Assert.That(size).IsEqualTo(Size);
-        await Assert.That(MatchesUniformRgb(decoded, pixels)).IsTrue();
+        await Assert.That(MatchesUniformRedGreenBlue(decoded, pixels)).IsTrue();
     }
 
     /// <summary>Rejects missing input and unknown sampling before committing any markers.</summary>
@@ -103,12 +103,12 @@ public sealed class JpegInkEncoderTests
     public async Task Encode_InvalidInput_LeavesWriterUntouched(CancellationToken cancellationToken)
     {
         var output = new ArrayBufferWriter<byte>();
-        await Assert.That(() => JpegEncoder.EncodeCmyk32([0], new(1, 1), ExactQuality, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => JpegEncoder.EncodeYcck([0, 0, 0, 0], new(1, 1), ExactQuality, (JpegChromaSubsampling)(-1), output, cancellationToken))
+        await Assert.That(() => JpegEncoder.EncodeCyanMagentaYellowBlack32([0], new(1, 1), ExactQuality, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => JpegEncoder.EncodeLumaChromaBlack([0, 0, 0, 0], new(1, 1), ExactQuality, (JpegChromaSubsampling)(-1), output, cancellationToken))
             .Throws<ArgumentOutOfRangeException>();
         using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         await cancelled.CancelAsync();
-        await Assert.That(() => JpegEncoder.EncodeYcck([0, 0, 0, 0], new(1, 1), ExactQuality, JpegChromaSubsampling.Yuv444, output, cancelled.Token))
+        await Assert.That(() => JpegEncoder.EncodeLumaChromaBlack([0, 0, 0, 0], new(1, 1), ExactQuality, JpegChromaSubsampling.Yuv444, output, cancelled.Token))
             .Throws<OperationCanceledException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
@@ -141,13 +141,13 @@ public sealed class JpegInkEncoderTests
             && GetSegment(encoded, JpegMarker.Application14)[^1] == transform;
     }
 
-    /// <summary>Creates distinct black levels for the full-resolution blocks of a YCCK MCU.</summary>
+    /// <summary>Creates distinct black levels for the full-resolution blocks of a YCCK minimum coded unit.</summary>
     /// <returns>The four ink channels, with only K populated.</returns>
     private static byte[] BlackGrid()
     {
         const int Step = 0x20;
-        const int Block = JpegDctOrder.Side;
-        var pixels = new byte[Size.RgbaByteCount];
+        const int Block = JpegDiscreteCosineTransformOrder.Side;
+        var pixels = new byte[Size.RedGreenBlueAlphaByteCount];
         for (var y = 0; y < Size.Height; y++)
         {
             for (var x = 0; x < Size.Width; x++)
@@ -183,7 +183,7 @@ public sealed class JpegInkEncoderTests
     /// <param name="decoded">The rendered RGBA samples.</param>
     /// <param name="source">The original packed CMYK samples.</param>
     /// <returns>Whether the RGBA samples have the expected ink polarity and color.</returns>
-    private static bool MatchesUniformRgb(ReadOnlySpan<byte> decoded, ReadOnlySpan<byte> source)
+    private static bool MatchesUniformRedGreenBlue(ReadOnlySpan<byte> decoded, ReadOnlySpan<byte> source)
     {
         const int Tolerance = 2;
         for (var offset = 0; offset < decoded.Length; offset += Channels)
@@ -208,11 +208,11 @@ public sealed class JpegInkEncoderTests
     private static bool RoundTrips(GeneratedInk image, CancellationToken cancellationToken)
     {
         var (size, quality, seed) = image;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(seed).NextBytes(pixels);
         var output = new ArrayBufferWriter<byte>();
         var decoded = new byte[pixels.Length];
-        JpegEncoder.EncodeCmyk32(pixels, size, quality, output, cancellationToken);
+        JpegEncoder.EncodeCyanMagentaYellowBlack32(pixels, size, quality, output, cancellationToken);
         if (ImageDecoders.Decode(output.WrittenMemory, decoded, cancellationToken) != size)
         {
             return false;
@@ -221,7 +221,7 @@ public sealed class JpegInkEncoderTests
         foreach (var sampling in Enum.GetValues<JpegChromaSubsampling>())
         {
             output.ResetWrittenCount();
-            JpegEncoder.EncodeYcck(pixels, size, quality, sampling, output, cancellationToken);
+            JpegEncoder.EncodeLumaChromaBlack(pixels, size, quality, sampling, output, cancellationToken);
             if (ImageDecoders.Decode(output.WrittenMemory, decoded, cancellationToken) != size)
             {
                 return false;
@@ -250,11 +250,11 @@ public sealed class JpegInkEncoderTests
     {
         if (transformed)
         {
-            JpegEncoder.EncodeYcck(pixels, size, quality, sampling, output, cancellationToken);
+            JpegEncoder.EncodeLumaChromaBlack(pixels, size, quality, sampling, output, cancellationToken);
         }
         else
         {
-            JpegEncoder.EncodeCmyk32(pixels, size, quality, output, cancellationToken);
+            JpegEncoder.EncodeCyanMagentaYellowBlack32(pixels, size, quality, output, cancellationToken);
         }
     }
 

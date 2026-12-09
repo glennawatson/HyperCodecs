@@ -52,7 +52,7 @@ public sealed class PsdPackBitsEncoderTests
     /// <summary>A fixed CsCheck seed for reproducing generated images.</summary>
     private const string FuzzSeed = "0N0XIzNsQ0O2";
 
-    /// <summary>Gets opaque RGB rows with different PackBits runs in each channel.</summary>
+    /// <summary>Gets opaque red-green-blue rows with different PackBits runs in each channel.</summary>
     private static ReadOnlySpan<byte> MixedPixels =>
     [
         0x11, 0x21, 0x31, 0xFF, 0x11, 0x22, 0x31, 0xFF, 0x11, 0x23, 0x31, 0xFF,
@@ -100,7 +100,7 @@ public sealed class PsdPackBitsEncoderTests
     {
         var row = new byte[RepeatRowWidth];
         row.AsSpan().Fill(0x3A);
-        var packed = new byte[PsdPackBitsPackets.MaxEncodedLength(row.Length)];
+        var packed = new byte[PsdPackBitsPackets.MaximumEncodedLength(row.Length)];
         var length = PsdPackBitsPackets.Encode(row, packed, cancellationToken);
         ReadOnlySpan<byte> expected = [0x81, 0x3A, 0x81, 0x3A, 0xFD, 0x3A];
         await Assert.That(packed.AsSpan(0, length).SequenceEqual(expected)).IsTrue();
@@ -120,7 +120,7 @@ public sealed class PsdPackBitsEncoderTests
 
         row.AsSpan(VectorLiteralLength, ShortRepeatLength).Fill(0xA1);
         row[^1] = 0x99;
-        var packed = new byte[PsdPackBitsPackets.MaxEncodedLength(row.Length)];
+        var packed = new byte[PsdPackBitsPackets.MaximumEncodedLength(row.Length)];
         var length = PsdPackBitsPackets.Encode(row, packed, cancellationToken);
         ReadOnlySpan<byte> expected = [VectorLiteralLength - 1, ..row.AsSpan(0, VectorLiteralLength), 0xFE, 0xA1, 0, 0x99];
         await Assert.That(packed.AsSpan(0, length).SequenceEqual(expected)).IsTrue();
@@ -133,7 +133,7 @@ public sealed class PsdPackBitsEncoderTests
     public async Task EncodePsbPackBits_WideLiteralRow_PreservesFullLength(CancellationToken cancellationToken)
     {
         var size = new ImageSize(WidePsbWidth, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var sample = 0; sample < WidePsbWidth; sample++)
         {
             var offset = sample * ImageSize.PixelBytes;
@@ -164,7 +164,7 @@ public sealed class PsdPackBitsEncoderTests
     public Task EncodePackBits_GeneratedPixels_RoundTripsEverySample(bool large, CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height))
             .SelectMany(static size => Gen.Select(
-                Gen.Byte.Array[size.RgbaByteCount],
+                Gen.Byte.Array[size.RedGreenBlueAlphaByteCount],
                 Gen.Bool,
                 (pixels, opaque) => new SampleImage(size, pixels, opaque)))
             .SampleAsync(sample => AssertRoundTripAsync(sample, large, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);

@@ -61,7 +61,7 @@ public sealed class WebpEncoderTests
     public async Task Encode_SteppedAlphaGradient_ReconstructsAllSamples(int width, int height, CancellationToken cancellationToken)
     {
         var size = new ImageSize(width, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         FillGradient(size, pixels);
         var writer = new ArrayBufferWriter<byte>();
         WebpEncoder.Encode(pixels, size, writer, cancellationToken);
@@ -113,7 +113,7 @@ public sealed class WebpEncoderTests
     /// <returns>The generator for packed RGBA and matching dimensions.</returns>
     private static Gen<Sample> GenerateSamples() =>
         Gen.Select(Gen.Int[1, FuzzDimension], Gen.Int[1, FuzzDimension], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Sample(size, pixels)));
+            .SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Sample(size, pixels)));
 
     /// <summary>Encodes and checks one complete raster and its RIFF boundaries.</summary>
     /// <param name="sample">The generated raster.</param>

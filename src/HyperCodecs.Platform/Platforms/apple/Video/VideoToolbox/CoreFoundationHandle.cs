@@ -28,7 +28,7 @@ internal sealed unsafe class CoreFoundationHandle : SafeHandleZeroOrMinusOneIsIn
     /// <inheritdoc/>
     protected override bool ReleaseHandle()
     {
-        NativeMethods.CFRelease((void*)handle);
+        NativeMethods.CoreFoundationRelease((void*)handle);
         return true;
     }
 }

@@ -8,10 +8,10 @@ namespace HyperCodecs.H265;
 internal static class H265Dequantizer
 {
     /// <summary>The largest chroma quantiser index.</summary>
-    private const int MaxChromaQpIndex = 57;
+    private const int MaximumChromaQuantiserIndex = 57;
 
     /// <summary>The largest chroma quantiser of formats other than 4:2:0.</summary>
-    private const int MaxChromaQp = 51;
+    private const int MaximumChromaQuantiser = 51;
 
     /// <summary>The first index of the chroma quantiser table that maps to a different value.</summary>
     private const int ChromaTableFirst = 30;
@@ -23,7 +23,7 @@ internal static class H265Dequantizer
     private const int ChromaTableTail = 6;
 
     /// <summary>The number of quantiser steps in a doubling of the step size.</summary>
-    private const int QpPeriod = 6;
+    private const int QuantiserPeriod = 6;
 
     /// <summary>The bit depth that needs no quantiser offset.</summary>
     private const int BaseBitDepth = 8;
@@ -35,10 +35,10 @@ internal static class H265Dequantizer
     private const int ScaleShiftBase = 5;
 
     /// <summary>The log2 of the smallest transform block side.</summary>
-    private const int MinLog2Size = 2;
+    private const int MinimumLog2Size = 2;
 
     /// <summary>The largest side of a transform skip block that still uses the scaling list.</summary>
-    private const int MaxListedSkipSide = 4;
+    private const int MaximumListedSkipSide = 4;
 
     /// <summary>The scaling list matrix numbers an inter block's components start at.</summary>
     private const int InterMatrixBase = 3;
@@ -55,39 +55,39 @@ internal static class H265Dequantizer
     /// <returns>The quantiser including the bit depth offset.</returns>
     internal static int QuantiserOf(H265SliceContext context, int component)
     {
-        var sequenceParameterSet = context.Sps;
+        var sequenceParameterSet = context.SequenceParameterSet;
         if (component == 0)
         {
-            return context.QpY + (QpPeriod * (sequenceParameterSet.BitDepthLuma - BaseBitDepth));
+            return context.QuantiserLuma + (QuantiserPeriod * (sequenceParameterSet.BitDepthLuma - BaseBitDepth));
         }
 
-        var offset = QpPeriod * (sequenceParameterSet.BitDepthChroma - BaseBitDepth);
-        var picture = context.Pps.Quant;
-        var header = context.Header.Quant;
-        var qpi = component == 1
-            ? context.QpY + picture.CbQpOffset + header.CbQpOffset + context.CuQpOffsetCb
-            : context.QpY + picture.CrQpOffset + header.CrQpOffset + context.CuQpOffsetCr;
-        qpi = Math.Clamp(qpi, -offset, MaxChromaQpIndex);
-        return MapChroma(sequenceParameterSet.ChromaArrayType, qpi) + offset;
+        var offset = QuantiserPeriod * (sequenceParameterSet.BitDepthChroma - BaseBitDepth);
+        var picture = context.PictureParameterSet.Quantization;
+        var header = context.Header.Quantization;
+        var quantiserIndex = component == 1
+            ? context.QuantiserLuma + picture.ChromaBlueQuantiserOffset + header.ChromaBlueQuantiserOffset + context.CodingUnitQuantiserOffsetChromaBlue
+            : context.QuantiserLuma + picture.ChromaRedQuantiserOffset + header.ChromaRedQuantiserOffset + context.CodingUnitQuantiserOffsetChromaRed;
+        quantiserIndex = Math.Clamp(quantiserIndex, -offset, MaximumChromaQuantiserIndex);
+        return MapChroma(sequenceParameterSet.ChromaArrayType, quantiserIndex) + offset;
     }
 
     /// <summary>Maps a chroma quantiser index to a quantiser (Table 8-10).</summary>
     /// <param name="chromaArrayType">The chroma format.</param>
-    /// <param name="qpi">The index.</param>
+    /// <param name="quantiserIndex">The index.</param>
     /// <returns>The quantiser before the bit depth offset.</returns>
-    internal static int MapChroma(int chromaArrayType, int qpi)
+    internal static int MapChroma(int chromaArrayType, int quantiserIndex)
     {
         if (chromaArrayType != ChromaSampling.Yuv420)
         {
-            return Math.Min(qpi, MaxChromaQp);
+            return Math.Min(quantiserIndex, MaximumChromaQuantiser);
         }
 
-        if (qpi < ChromaTableFirst)
+        if (quantiserIndex < ChromaTableFirst)
         {
-            return qpi;
+            return quantiserIndex;
         }
 
-        return qpi <= ChromaTableLast ? ChromaTable[qpi - ChromaTableFirst] : qpi - ChromaTableTail;
+        return quantiserIndex <= ChromaTableLast ? ChromaTable[quantiserIndex - ChromaTableFirst] : quantiserIndex - ChromaTableTail;
     }
 
     /// <summary>Scales the coefficient levels of a block in place.</summary>
@@ -98,21 +98,21 @@ internal static class H265Dequantizer
     /// <param name="extent">The part of the block that holds coefficients.</param>
     internal static void Scale(H265SliceContext context, Span<int> levels, in H265ResidualBlock block, bool transformSkip, H265BlockExtent extent)
     {
-        var sequenceParameterSet = context.Sps;
+        var sequenceParameterSet = context.SequenceParameterSet;
         var quantizer = QuantiserOf(context, block.ComponentIndex);
         var bitDepth = block.ComponentIndex == 0 ? sequenceParameterSet.BitDepthLuma : sequenceParameterSet.BitDepthChroma;
         var shift = bitDepth + block.Log2Size - ScaleShiftBase;
         var round = 1L << (shift - 1);
-        var scale = (long)LevelScale[quantizer % QpPeriod] << (quantizer / QpPeriod);
+        var scale = (long)LevelScale[quantizer % QuantiserPeriod] << (quantizer / QuantiserPeriod);
         var side = 1 << block.Log2Size;
-        var lists = context.Pps.Scaling ?? sequenceParameterSet.Scaling;
-        if (lists is null || (transformSkip && side > MaxListedSkipSide))
+        var lists = context.PictureParameterSet.Scaling ?? sequenceParameterSet.Scaling;
+        if (lists is null || (transformSkip && side > MaximumListedSkipSide))
         {
             ScaleFlat(levels, side, extent, scale * FlatScale, round, shift);
             return;
         }
 
-        var factors = lists.Factors(block.Log2Size - MinLog2Size, (block.Intra ? 0 : InterMatrixBase) + block.ComponentIndex);
+        var factors = lists.Factors(block.Log2Size - MinimumLog2Size, (block.Intra ? 0 : InterMatrixBase) + block.ComponentIndex);
         for (var y = 0; y <= extent.LastRow; y++)
         {
             for (var x = 0; x <= extent.LastColumn; x++)

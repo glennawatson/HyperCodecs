@@ -43,20 +43,20 @@ public sealed class FitsTiledImagesTests
         var file = CreateCube(largeDescriptors, shuffled);
         var all = new short[PlaneValues];
         var physical = new double[PlaneValues];
-        var rgba = new byte[PlaneValues * ImageSize.PixelBytes];
-        var info = FitsImages.GetInfo(file, token);
-        await Assert.That(info.HduIndex).IsEqualTo(1);
-        await Assert.That(info.PlaneCount).IsEqualTo(Planes);
+        var redGreenBlueAlpha = new byte[PlaneValues * ImageSize.PixelBytes];
+        var information = FitsImages.GetInformation(file, token);
+        await Assert.That(information.HeaderDataUnitIndex).IsEqualTo(1);
+        await Assert.That(information.PlaneCount).IsEqualTo(Planes);
         for (var plane = 0; plane < Planes; plane++)
         {
             var selection = new FitsImageSelection(1, plane);
             _ = FitsImages.ReadRaw(file, all, selection, token);
             _ = FitsImages.ReadPhysical(file, physical, selection, token);
-            _ = FitsImages.Decode(file, rgba, selection, token);
-            await Assert.That(all.AsSpan().SequenceEqual(Enumerable.Range(plane * PlaneValues, PlaneValues).Select(static p => (short)p).ToArray())).IsTrue();
+            _ = FitsImages.Decode(file, redGreenBlueAlpha, selection, token);
+            await Assert.That(all.AsSpan().SequenceEqual(Enumerable.Range(plane * PlaneValues, PlaneValues).Select(static value => (short)value).ToArray())).IsTrue();
             await Assert.That(physical[0]).IsEqualTo((double)(plane * PlaneValues));
-            await Assert.That(rgba[0]).IsEqualTo((byte)0);
-            await Assert.That(rgba[^ImageSize.PixelBytes]).IsEqualTo(byte.MaxValue);
+            await Assert.That(redGreenBlueAlpha[0]).IsEqualTo((byte)0);
+            await Assert.That(redGreenBlueAlpha[^ImageSize.PixelBytes]).IsEqualTo(byte.MaxValue);
         }
     }
 
@@ -69,8 +69,8 @@ public sealed class FitsTiledImagesTests
         var file = CreateCube(large: true, shuffled: false);
         BinaryPrimitives.WriteInt64BigEndian(file.AsSpan(TableStart + sizeof(int) + sizeof(long)), long.MaxValue);
         var values = new short[PlaneValues];
-        var info = FitsImages.ReadRaw(file, values, new(1, Planes - 1), token);
-        await Assert.That(info.PlaneCount).IsEqualTo(Planes);
+        var information = FitsImages.ReadRaw(file, values, new(1, Planes - 1), token);
+        await Assert.That(information.PlaneCount).IsEqualTo(Planes);
         await Assert.That((int)values[0]).IsEqualTo((Planes - 1) * PlaneValues);
         await Assert.That(() => FitsImages.ReadRaw(file, values, token)).Throws<InvalidDataException>();
     }
@@ -85,12 +85,12 @@ public sealed class FitsTiledImagesTests
     public async Task Encode_PreservesAllSampleTypes(FitsTileCompression compression, CancellationToken token)
     {
         var samples = Enumerable.Range(0, Width).Select(static value => (value * 0x31B2) ^ 0x6A7C3D).ToArray();
-        await Assert.That(RoundTrip(samples.Select(static i => (byte)i).ToArray(), compression, token)).IsTrue();
-        await Assert.That(RoundTrip(samples.Select(static i => (short)i).ToArray(), compression, token)).IsTrue();
+        await Assert.That(RoundTrip(samples.Select(static sample => (byte)sample).ToArray(), compression, token)).IsTrue();
+        await Assert.That(RoundTrip(samples.Select(static sample => (short)sample).ToArray(), compression, token)).IsTrue();
         await Assert.That(RoundTrip(samples, compression, token)).IsTrue();
-        await Assert.That(RoundTrip(samples.Select(static i => ((long)i << 0x20) | (uint)~i).ToArray(), compression, token)).IsTrue();
-        await Assert.That(RoundTrip(samples.Select(static i => BitConverter.Int32BitsToSingle(i | 0x7FC00000)).ToArray(), compression, token)).IsTrue();
-        await Assert.That(RoundTrip(samples.Select(static i => BitConverter.Int64BitsToDouble((uint)i | 0x7FF8000000000000)).ToArray(), compression, token)).IsTrue();
+        await Assert.That(RoundTrip(samples.Select(static sample => ((long)sample << 0x20) | (uint)~sample).ToArray(), compression, token)).IsTrue();
+        await Assert.That(RoundTrip(samples.Select(static sample => BitConverter.Int32BitsToSingle(sample | 0x7FC00000)).ToArray(), compression, token)).IsTrue();
+        await Assert.That(RoundTrip(samples.Select(static sample => BitConverter.Int64BitsToDouble((uint)sample | 0x7FF8000000000000)).ToArray(), compression, token)).IsTrue();
     }
 
     /// <summary>Fuzzes byte widths around the vector and scalar boundary using arbitrary image contents.</summary>
@@ -118,7 +118,7 @@ public sealed class FitsTiledImagesTests
         const int PlaneCount = 2;
         const int ValuesPerPlane = RowWidth * RowCount;
         const int TableRows = 4;
-        var samples = Enumerable.Range(0, PlaneCount * ValuesPerPlane).Select(static i => (short)i).ToArray();
+        var samples = Enumerable.Range(0, PlaneCount * ValuesPerPlane).Select(static index => (short)index).ToArray();
         var file = new ArrayBufferWriter<byte>();
         FitsImages.EncodeTiledSamples(samples, [RowWidth, RowCount, PlaneCount], FitsScaling.Identity, compression, file, token);
         var tableCount = file.WrittenSpan.IndexOf("NAXIS2  = "u8);
@@ -141,8 +141,8 @@ public sealed class FitsTiledImagesTests
         var file = new ArrayBufferWriter<byte>();
         FitsImages.EncodeTiledSamples(values, [values.Length], FitsScaling.Identity, compression, file, token);
         var destination = new T[values.Length];
-        var info = FitsImages.ReadRaw(file.WrittenSpan, destination, token);
-        return info.Size == new ImageSize(values.Length, 1)
+        var information = FitsImages.ReadRaw(file.WrittenSpan, destination, token);
+        return information.Size == new ImageSize(values.Length, 1)
             && MemoryMarshal.AsBytes(values).SequenceEqual(MemoryMarshal.AsBytes(destination.AsSpan()));
     }
 
@@ -251,17 +251,17 @@ public sealed class FitsTiledImagesTests
         var depth = Math.Min(sizeof(ushort), Planes - z);
         var count = width * height * depth;
         var tile = new byte[count * sizeof(short)];
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
-            var value = (short)(((z + (i / (width * height))) * PlaneValues) + ((y + ((i / width) % height)) * Width) + x + (i % width));
+            var value = (short)(((z + (index / (width * height))) * PlaneValues) + ((y + ((index / width) % height)) * Width) + x + (index % width));
             if (shuffled)
             {
-                tile[i] = (byte)(value >> 0x8);
-                tile[count + i] = (byte)value;
+                tile[index] = (byte)(value >> 0x8);
+                tile[count + index] = (byte)value;
             }
             else
             {
-                BinaryPrimitives.WriteInt16BigEndian(tile.AsSpan(i * sizeof(short)), value);
+                BinaryPrimitives.WriteInt16BigEndian(tile.AsSpan(index * sizeof(short)), value);
             }
         }
 

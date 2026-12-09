@@ -34,16 +34,16 @@ public class IccOutputLookupBenchmarks
         const int Domain = ushort.MaxValue + 1;
         const double Unit = 1.0 / ushort.MaxValue;
         var random = new SeededRandom(Seed);
-        for (var i = 0; i < _input.Length; i++)
+        for (var index = 0; index < _input.Length; index++)
         {
-            _input[i] = new(random.Next(Domain) * Unit * IccLookupPcs.WhiteX, random.Next(Domain) * Unit, random.Next(Domain) * Unit * IccLookupPcs.WhiteZ);
+            _input[index] = new(random.Next(Domain) * Unit * IccLookupProfileConnectionSpace.WhiteX, random.Next(Domain) * Unit, random.Next(Domain) * Unit * IccLookupProfileConnectionSpace.WhiteZ);
         }
 
         _modern = IccOutputTestProfile.Create(modern: true, wide: true, lab: true, IccDeviceSpace.InkChannels);
         _legacy = IccOutputTestProfile.Create(modern: false, wide: true, lab: true, IccDeviceSpace.InkChannels);
     }
 
-    /// <summary>Renders packed device values from Lab PCS through legacy word tables.</summary>
+    /// <summary>Renders packed device values from Lab profile connection space through legacy word tables.</summary>
     [Benchmark]
     public void LegacyOutputRow() => Render(_legacy);
 
@@ -51,23 +51,23 @@ public class IccOutputLookupBenchmarks
     [Benchmark]
     public void ModernOutputRow() => Render(_modern);
 
-    /// <summary>Derives the black mapping from a legacy PCS-to-device-to-PCS sample.</summary>
+    /// <summary>Derives the black mapping from a legacy profile connection space-to-device-to-profile connection space sample.</summary>
     /// <returns>The prepared connection-space mapping.</returns>
     [Benchmark]
-    public IccPcsAdjustment LegacyBlackPoint() => Estimate(_legacy);
+    public IccProfileConnectionSpaceAdjustment LegacyBlackPoint() => Estimate(_legacy);
 
-    /// <summary>Derives the black mapping from a v4 PCS-to-device-to-PCS sample.</summary>
+    /// <summary>Derives the black mapping from a v4 profile connection space-to-device-to-profile connection space sample.</summary>
     /// <returns>The prepared connection-space mapping.</returns>
     [Benchmark]
-    public IccPcsAdjustment ModernBlackPoint() => Estimate(_modern);
+    public IccProfileConnectionSpaceAdjustment ModernBlackPoint() => Estimate(_modern);
 
     /// <summary>Estimates source black and prepares a mapping to ideal sRGB.</summary>
     /// <param name="profile">The printer profile being used as an image source.</param>
-    /// <returns>The computed PCS mapping.</returns>
-    private static IccPcsAdjustment Estimate(ReadOnlySpan<byte> profile)
+    /// <returns>The computed profile connection space mapping.</returns>
+    private static IccProfileConnectionSpaceAdjustment Estimate(ReadOnlySpan<byte> profile)
     {
         var token = CancellationToken.None;
-        return IccPcsAdjustment.BlackPointCompensation(IccProfile.Read(profile, token), IccLookupIntent.RelativeColorimetric, 0, token);
+        return IccProfileConnectionSpaceAdjustment.BlackPointCompensation(IccProfile.Read(profile, token), IccLookupIntent.RelativeColorimetric, 0, token);
     }
 
     /// <summary>Measures reverse rendering with caller-owned storage.</summary>

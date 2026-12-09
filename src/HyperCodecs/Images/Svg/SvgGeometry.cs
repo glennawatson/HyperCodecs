@@ -29,22 +29,46 @@ internal static class SvgGeometry
     /// <param name="frame">The viewport used by percentage lengths.</param>
     /// <param name="cancellationToken">Cancels reading paths and point lists.</param>
     /// <returns>The shape in local coordinates.</returns>
-    internal static SvgShape Read(XmlReader element, SvgViewBox frame, CancellationToken cancellationToken) => element.LocalName switch
+    internal static SvgShape Read(XmlReader element, SvgViewBox frame, CancellationToken cancellationToken)
     {
-        "rect" => Rectangle(element, frame),
-        "circle" => new(Ellipse(element, frame, true), null),
-        "ellipse" => new(Ellipse(element, frame, false), null),
-        "line" => new(Line(element, frame), null),
-        "polygon" => new(Polygon(element, true, cancellationToken), null),
-        "polyline" => new(Polygon(element, false, cancellationToken), null),
-        "path" => new(SvgPath.Read(element.GetAttribute("d"), cancellationToken), null),
-        _ => default,
-    };
+        var name = element.LocalName;
+        if (name == "rect")
+        {
+            return Rectangle(element, frame);
+        }
+
+        if (name == "circle")
+        {
+            return new(Ellipse(element, frame, true), null);
+        }
+
+        if (name == "ellipse")
+        {
+            return new(Ellipse(element, frame, false), null);
+        }
+
+        if (name == "line")
+        {
+            return new(Line(element, frame), null);
+        }
+
+        if (name == "polygon")
+        {
+            return new(Polygon(element, true, cancellationToken), null);
+        }
+
+        if (name == "polyline")
+        {
+            return new(Polygon(element, false, cancellationToken), null);
+        }
+
+        return name == "path" ? new(SvgPath.Read(element.GetAttribute("d"), cancellationToken), null) : default;
+    }
 
     /// <summary>Tests whether an SVG element has a supported shape or path outline.</summary>
     /// <param name="name">The local element name.</param>
     /// <returns>True for a supported geometry element.</returns>
-    internal static bool IsShape(string name) => name is "rect" or "circle" or "ellipse" or "line" or "polygon" or "polyline" or "path";
+    internal static bool IsShape(string name) => name == "rect" || name == "circle" || name == "ellipse" || name == "line" || name == "polygon" || name == "polyline" || name == "path";
 
     /// <summary>Reads a geometry length from an attribute or the SVG 2 inline style.</summary>
     /// <param name="element">The element with the attribute and inline style.</param>
@@ -190,17 +214,17 @@ internal static class SvgGeometry
             return default;
         }
 
-        var rx = Length(element, "rx", frame.Width, float.NaN);
-        var ry = Length(element, "ry", frame.Height, float.IsNaN(rx) ? 0 : rx);
-        rx = Math.Clamp(float.IsNaN(rx) ? ry : rx, 0, width * Half);
-        ry = Math.Clamp(ry, 0, height * Half);
+        var radiusX = Length(element, "rx", frame.Width, float.NaN);
+        var radiusY = Length(element, "ry", frame.Height, float.IsNaN(radiusX) ? 0 : radiusX);
+        radiusX = Math.Clamp(float.IsNaN(radiusX) ? radiusY : radiusX, 0, width * Half);
+        radiusY = Math.Clamp(radiusY, 0, height * Half);
         var box = new SvgViewBox(x, y, width, height);
-        if (rx == 0 || ry == 0)
+        if (radiusX == 0 || radiusY == 0)
         {
             return SharpRectangle(box);
         }
 
-        var radii = new Vector2(rx, ry);
+        var radii = new Vector2(radiusX, radiusY);
         return new([new(RoundedRectangle(box, radii), true)], null) { RoundedFill = new(box, radii) };
     }
 
@@ -260,9 +284,9 @@ internal static class SvgGeometry
     private static List<SvgContour> Ellipse(XmlReader element, SvgViewBox frame, bool circle)
     {
         var center = new Vector2(Length(element, "cx", frame.Width, 0), Length(element, "cy", frame.Height, 0));
-        var rx = circle ? Length(element, "r", Diagonal(frame), 0) : Length(element, "rx", frame.Width, 0);
-        var ry = circle ? rx : Length(element, "ry", frame.Height, 0);
-        if (rx <= 0 || ry <= 0)
+        var radiusX = circle ? Length(element, "r", Diagonal(frame), 0) : Length(element, "rx", frame.Width, 0);
+        var radiusY = circle ? radiusX : Length(element, "ry", frame.Height, 0);
+        if (radiusX <= 0 || radiusY <= 0)
         {
             return [];
         }
@@ -272,7 +296,7 @@ internal static class SvgGeometry
         for (var i = 0; i < steps; i++)
         {
             var angle = i * MathF.Tau / steps;
-            points.Add(center + new Vector2(rx * MathF.Cos(angle), ry * MathF.Sin(angle)));
+            points.Add(center + new Vector2(radiusX * MathF.Cos(angle), radiusY * MathF.Sin(angle)));
         }
 
         return [new(points, true)];

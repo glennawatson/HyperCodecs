@@ -33,7 +33,7 @@ internal static class FitsRiceEncoder
     internal static int Encode(ReadOnlySpan<byte> source, Span<byte> output, int width, CancellationToken token)
     {
         var format = FitsRiceFormat.ForWidth(width);
-        var writer = new MsbBitWriter(output);
+        var writer = new MostSignificantBitWriter(output);
         var previous = ReadNative(source, width);
         writer.Write(previous, format.SampleBits);
         Span<uint> residuals = stackalloc uint[FitsRiceFormat.DefaultBlockSize];
@@ -85,7 +85,7 @@ internal static class FitsRiceEncoder
     /// <param name="values">The folded differences.</param>
     /// <param name="total">The sum used to estimate the optimal Rice order.</param>
     /// <param name="format">The block framing.</param>
-    private static void WriteBlock(scoped ref MsbBitWriter writer, scoped ReadOnlySpan<uint> values, ulong total, FitsRiceFormat format)
+    private static void WriteBlock(scoped ref MostSignificantBitWriter writer, scoped ReadOnlySpan<uint> values, ulong total, FitsRiceFormat format)
     {
         if (total == 0)
         {
@@ -141,7 +141,7 @@ internal static class FitsRiceEncoder
     /// <param name="writer">The tile bitstream.</param>
     /// <param name="values">The folded differences.</param>
     /// <param name="order">The number of remainder bits.</param>
-    private static void WriteRice(scoped ref MsbBitWriter writer, scoped ReadOnlySpan<uint> values, int order)
+    private static void WriteRice(scoped ref MostSignificantBitWriter writer, scoped ReadOnlySpan<uint> values, int order)
     {
         var terminator = 1U << order;
         var mask = terminator - 1;

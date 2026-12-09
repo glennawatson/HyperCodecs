@@ -17,7 +17,7 @@ public class HyperCodecsMpegVideoContainerBenchmarks
     private const int PictureCount = 64;
 
     /// <summary>The number of clock units from one picture to the next.</summary>
-    private const int FrameClockTicks = MpegPesPayloadHeaders.ClockFrequency / 25;
+    private const int FrameClockTicks = MpegPacketizedElementaryStreamPayloadHeaders.ClockFrequency / 25;
 
     /// <summary>The destination reused by the simulated player.</summary>
     private readonly MediaPacket _packet = new();
@@ -38,7 +38,7 @@ public class HyperCodecsMpegVideoContainerBenchmarks
         const int Quantizer = 4;
         var picture = new VideoFrame(Width, Height, 0);
         var elementary = new ArrayBufferWriter<byte>();
-        MpegVideoIntraEncoder.Encode([picture], new(MediaCodec.Mpeg2Video, MpegVideoFrameRate.Fps25, Quantizer), elementary, CancellationToken.None);
+        MpegVideoIntraEncoder.Encode([picture], new(MediaCodec.Mpeg2Video, MpegVideoFrameRate.FramesPerSecond25, Quantizer), elementary, CancellationToken.None);
         _file = RepeatPicture(elementary.WrittenSpan, Multiplexed);
         _ = IndexAndReadPackets();
     }
@@ -92,9 +92,9 @@ public class HyperCodecsMpegVideoContainerBenchmarks
     private static void WriteProgramHeaders(ArrayBufferWriter<byte> output, int pictureLength, long timestamp)
     {
         output.Write<byte>([0, 0, 1, 0xBA, 0x44, 0, 0x04, 0, 0x04, 0x01, 0x86, 0x66, 0xCF, 0xF8]);
-        var timing = new MpegTsAvcTiming(timestamp, timestamp, 0);
-        var headerLength = MpegTsPes.HeaderSize(timing);
-        MpegTsPes.WriteHeader(output.GetSpan(headerLength), pictureLength, timing);
+        var timing = new MpegTsH264Timing(timestamp, timestamp, 0);
+        var headerLength = MpegTsPacketizedElementaryStream.HeaderSize(timing);
+        MpegTsPacketizedElementaryStream.WriteHeader(output.GetSpan(headerLength), pictureLength, timing);
         output.Advance(headerLength);
     }
 }

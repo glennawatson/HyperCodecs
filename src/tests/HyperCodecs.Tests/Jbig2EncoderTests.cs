@@ -39,15 +39,15 @@ public sealed class Jbig2EncoderTests
     /// <summary>The threshold after composition onto white.</summary>
     private const int WhiteLevel = 128 * WeightScale * byte.MaxValue;
 
-    /// <summary>Checks the stand-alone header, segment fields, and both one-pixel MMR encodings.</summary>
+    /// <summary>Checks the stand-alone header, segment fields, and both one-pixel doubly modified read encodings.</summary>
     /// <param name="black">Whether the single pixel is black.</param>
-    /// <param name="mmr">The independently derived T.6 mode bits and two end-of-line codes.</param>
+    /// <param name="modifiedModifiedRead">The independently derived T.6 mode bits and two end-of-line codes.</param>
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the test.</returns>
     [Test]
     [Arguments(false, "80080080")]
     [Arguments(true, "50010010")]
-    public async Task Encode_SinglePixel_WritesExactStandaloneFile(bool black, string mmr, CancellationToken cancellationToken)
+    public async Task Encode_SinglePixel_WritesExactStandaloneFile(bool black, string modifiedModifiedRead, CancellationToken cancellationToken)
     {
         // T.88 Annex D followed by page information, generic region, end-of-page, and end-of-file segments.
         var expected = "974A42320D0A1A0A0100000001"
@@ -55,7 +55,7 @@ public sealed class Jbig2EncoderTests
             + "00000001000000010000000000000000010000"
             + "0000000127000100000016"
             + "000000010000000100000000000000000001"
-            + mmr
+            + modifiedModifiedRead
             + "0000000231000100000000"
             + "0000000333000000000000";
         var shade = black ? (byte)0 : byte.MaxValue;
@@ -106,9 +106,9 @@ public sealed class Jbig2EncoderTests
     /// <param name="cancellationToken">Cancels generating, encoding, or decoding.</param>
     /// <returns>A task representing the test.</returns>
     [Test]
-    public Task Encode_GeneratedRgba_RoundTripsCompositedBilevelPixels(CancellationToken cancellationToken) =>
+    public Task Encode_GeneratedRedGreenBlueAlpha_RoundTripsCompositedBilevelPixels(CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new GeneratedBitmap(size, pixels)))
+            .SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new GeneratedBitmap(size, pixels)))
             .SampleAsync(sample => AssertRoundTripAsync(sample, cancellationToken), seed: Seed, iter: GeneratedCases, threads: 1);
 
     /// <summary>Decodes the generated file and compares its pixels with direct alpha composition.</summary>
@@ -126,7 +126,7 @@ public sealed class Jbig2EncoderTests
         await Assert.That(decoded.AsSpan().SequenceEqual(CompositeToBilevel(pixels))).IsTrue();
     }
 
-    /// <summary>Computes the expected opaque bilevel RGBA bitmap.</summary>
+    /// <summary>Computes the expected opaque bilevel red-green-blue-alpha bitmap.</summary>
     /// <param name="pixels">The input samples.</param>
     /// <returns>The expected samples.</returns>
     private static byte[] CompositeToBilevel(ReadOnlySpan<byte> pixels)
@@ -147,7 +147,7 @@ public sealed class Jbig2EncoderTests
         return expected;
     }
 
-    /// <summary>A generated shape and its straight RGBA samples.</summary>
+    /// <summary>A generated shape and its straight red-green-blue-alpha samples.</summary>
     /// <param name="Size">The width and height.</param>
     /// <param name="Pixels">The top-down straight RGBA8 bitmap.</param>
     private sealed record GeneratedBitmap(ImageSize Size, byte[] Pixels);

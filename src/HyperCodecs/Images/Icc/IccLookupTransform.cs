@@ -15,19 +15,19 @@ public readonly ref struct IccLookupTransform
     private readonly IccLegacyLookupPipeline _pipeline;
 
     /// <summary>The validated multi-stage AToB lookup, when present.</summary>
-    private readonly IccLutStages _atob;
+    private readonly IccLookupTableStages _deviceToProfileConnectionSpace;
 
     /// <summary>Whether the output codes represent Lab rather than XYZ.</summary>
     private readonly bool _lab;
 
     /// <summary>The post-lookup XYZ mapping for the chosen rendering intent.</summary>
-    private readonly IccPcsAdjustment _adjustment;
+    private readonly IccProfileConnectionSpaceAdjustment _adjustment;
 
     /// <summary>Initializes a new instance of the <see cref="IccLookupTransform"/> struct.</summary>
     /// <param name="pipeline">The validated stages borrowing the profile data.</param>
     /// <param name="lab">Whether to read Lab output codes.</param>
     /// <param name="adjustment">The mapping to apply in D50 XYZ.</param>
-    private IccLookupTransform(IccLegacyLookupPipeline pipeline, bool lab, scoped in IccPcsAdjustment adjustment)
+    private IccLookupTransform(IccLegacyLookupPipeline pipeline, bool lab, scoped in IccProfileConnectionSpaceAdjustment adjustment)
     {
         _pipeline = pipeline;
         _lab = lab;
@@ -38,15 +38,15 @@ public readonly ref struct IccLookupTransform
     /// <param name="pipeline">The validated AToB stages borrowing the profile data.</param>
     /// <param name="lab">Whether to read Lab output codes.</param>
     /// <param name="adjustment">The mapping to apply in D50 XYZ.</param>
-    private IccLookupTransform(IccLutStages pipeline, bool lab, scoped in IccPcsAdjustment adjustment)
+    private IccLookupTransform(IccLookupTableStages pipeline, bool lab, scoped in IccProfileConnectionSpaceAdjustment adjustment)
     {
-        _atob = pipeline;
+        _deviceToProfileConnectionSpace = pipeline;
         _lab = lab;
         _adjustment = adjustment;
     }
 
     /// <summary>Gets the number of device channels per pixel, or zero for an uninitialized transform.</summary>
-    public int ChannelCount => _atob.Channels != 0 ? _atob.Channels : _pipeline.Shape.Channels;
+    public int ChannelCount => _deviceToProfileConnectionSpace.Channels != 0 ? _deviceToProfileConnectionSpace.Channels : _pipeline.Shape.Channels;
 
     /// <summary>Reads a device lookup using media-relative colorimetry, falling back to A2B0.</summary>
     /// <param name="profile">The profile supplying the lookup stages.</param>
@@ -71,8 +71,8 @@ public readonly ref struct IccLookupTransform
     /// <param name="cancellationToken">Cancels the lookup.</param>
     /// <returns>The transform, borrowing its tables from the profile.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The intent is not defined.</exception>
-    /// <exception cref="NotSupportedException">The profile does not provide a supported device-to-PCS lookup.</exception>
-    public static IccLookupTransform Read(IccProfile profile, IccLookupIntent intent, scoped in IccPcsAdjustment compensation, CancellationToken cancellationToken)
+    /// <exception cref="NotSupportedException">The profile does not provide a supported device-to-profile connection space lookup.</exception>
+    public static IccLookupTransform Read(IccProfile profile, IccLookupIntent intent, scoped in IccProfileConnectionSpaceAdjustment compensation, CancellationToken cancellationToken)
     {
         var transform = ReadIfSupported(profile, intent, compensation, cancellationToken);
         return transform.ChannelCount != 0
@@ -88,7 +88,7 @@ public readonly ref struct IccLookupTransform
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfNotEqual(components.Length, RequireChannels(), nameof(components));
-        var color = _atob.Channels != 0 ? IccAToBLookup.ToXyz(_atob, components, _lab, cancellationToken) : Evaluate(components);
+        var color = _deviceToProfileConnectionSpace.Channels != 0 ? IccAToBLookup.ToXyz(_deviceToProfileConnectionSpace, components, _lab, cancellationToken) : Evaluate(components);
         return _adjustment.Apply(color);
     }
 
@@ -98,7 +98,7 @@ public readonly ref struct IccLookupTransform
     /// <param name="cancellationToken">Cancels conversion. An output prefix may already be written.</param>
     /// <exception cref="ArgumentException">The source ends with a partial device pixel.</exception>
     [SkipLocalsInit]
-    public void TransformToRgb(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
+    public void TransformToRedGreenBlue(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var channels = RequireChannels();
@@ -108,27 +108,27 @@ public readonly ref struct IccLookupTransform
             throw new ArgumentException("The source contains a partial ICC device pixel.", nameof(source));
         }
 
-        const int Rgb = IccLookupClut.PcsChannels;
-        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length / Rgb, pixels, nameof(destination));
-        if (_atob.Channels != 0)
+        const int RedGreenBlue = IccLookupColorLookupTable.ProfileConnectionSpaceChannels;
+        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length / RedGreenBlue, pixels, nameof(destination));
+        if (_deviceToProfileConnectionSpace.Channels != 0)
         {
-            IccAToBLookup.WriteRgb(_atob, source, destination, _lab, _adjustment, cancellationToken);
+            IccAToBLookup.WriteRedGreenBlue(_deviceToProfileConnectionSpace, source, destination, _lab, _adjustment, cancellationToken);
             return;
         }
 
-        if (pixels >= IccLookupClut.MinimumPreparedPixels && channels <= IccLookupClut.MaxPreparedChannels && !_pipeline.Shape.XyzInput)
+        if (pixels >= IccLookupColorLookupTable.MinimumPreparedPixels && channels <= IccLookupColorLookupTable.MaximumPreparedChannels && !_pipeline.Shape.XyzInput)
         {
             WritePreparedRow(source, destination, channels, cancellationToken);
             return;
         }
 
-        Span<float> scratch = stackalloc float[IccLookupClut.MaxChannels];
+        Span<float> scratch = stackalloc float[IccLookupColorLookupTable.MaximumChannels];
         var values = scratch[..channels];
-        for (var i = 0; i < pixels; i++)
+        for (var index = 0; index < pixels; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            IccLookupClut.LoadBytes(source.Slice(i * channels, channels), values);
-            IccSrgb.WriteRgb(_adjustment.Apply(Evaluate(values)), destination.Slice(i * Rgb, Rgb));
+            IccLookupColorLookupTable.LoadBytes(source.Slice(index * channels, channels), values);
+            IccSrgb.WriteRedGreenBlue(_adjustment.Apply(Evaluate(values)), destination.Slice(index * RedGreenBlue, RedGreenBlue));
         }
     }
 
@@ -138,11 +138,11 @@ public readonly ref struct IccLookupTransform
     /// <param name="cancellationToken">Cancels conversion. A destination prefix may already be written.</param>
     /// <exception cref="InvalidOperationException">The transform is not initialized.</exception>
     /// <exception cref="ArgumentException">The packed row or output does not match the device layout.</exception>
-    public void TransformToBgra(scoped IccPackedRow row, Span<byte> destination, CancellationToken cancellationToken)
+    public void TransformToBlueGreenRedAlpha(scoped IccPackedRow row, Span<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         _ = RequireChannels();
-        IccBgraRows.FromLookup(row, destination, _atob, _pipeline, _lab, _adjustment, cancellationToken);
+        IccBlueGreenRedAlphaRows.FromLookup(row, destination, _deviceToProfileConnectionSpace, _pipeline, _lab, _adjustment, cancellationToken);
     }
 
     /// <summary>Reads a supported lookup or returns an empty transform if the profile needs a different colour model.</summary>
@@ -151,13 +151,13 @@ public readonly ref struct IccLookupTransform
     /// <param name="compensation">An optional black-point mapping.</param>
     /// <param name="cancellationToken">Cancels parsing the transform.</param>
     /// <returns>The transform borrowing the profile's lookup tables, or an empty transform.</returns>
-    internal static IccLookupTransform ReadIfSupported(IccProfile profile, IccLookupIntent intent, scoped in IccPcsAdjustment compensation, CancellationToken cancellationToken)
+    internal static IccLookupTransform ReadIfSupported(IccProfile profile, IccLookupIntent intent, scoped in IccProfileConnectionSpaceAdjustment compensation, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)intent, (uint)IccLookupIntent.AbsoluteColorimetric);
         var header = profile.Header;
         var channels = IccDeviceSpace.Count(header.ColorSpace);
-        if (channels == 0 || header.ProfileConnectionSpace is not (IccLookupPcs.Xyz or IccLookupPcs.Lab))
+        if (channels == 0 || header.ProfileConnectionSpace is not (IccLookupProfileConnectionSpace.Xyz or IccLookupProfileConnectionSpace.Lab))
         {
             return default;
         }
@@ -168,18 +168,18 @@ public readonly ref struct IccLookupTransform
             return default;
         }
 
-        var lab = header.ProfileConnectionSpace == IccLookupPcs.Lab;
-        var adjustment = IccPcsAdjustment.Resolve(profile, intent, compensation, cancellationToken);
+        var lab = header.ProfileConnectionSpace == IccLookupProfileConnectionSpace.Lab;
+        var adjustment = IccProfileConnectionSpaceAdjustment.Resolve(profile, intent, compensation, cancellationToken);
         return tag.StartsWith("mAB "u8)
-            ? new(IccLutStageReader.Read(tag, channels, reverse: false, cancellationToken), lab, adjustment)
-            : new(IccLegacyLookup.Read(tag, channels, header.ColorSpace == IccLookupPcs.Xyz), lab, adjustment);
+            ? new(IccLookupTableStageReader.Read(tag, channels, reverse: false, cancellationToken), lab, adjustment)
+            : new(IccLegacyLookup.Read(tag, channels, header.ColorSpace == IccLookupProfileConnectionSpace.Xyz), lab, adjustment);
     }
 
     /// <summary>Runs the tabular pipeline and decodes its connection-space values.</summary>
     /// <param name="values">The normalized device values.</param>
     /// <returns>The D50 colour outside or inside the display gamut.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private IccXyz Evaluate(ReadOnlySpan<float> values) => IccLookupPcs.Decode(IccLegacyLookup.Evaluate(_pipeline, values), _lab, _pipeline.Shape.Bytes != 1);
+    private IccXyz Evaluate(ReadOnlySpan<float> values) => IccLookupProfileConnectionSpace.Decode(IccLegacyLookup.Evaluate(_pipeline, values), _lab, _pipeline.Shape.Bytes != 1);
 
     /// <summary>Converts a byte row without evaluating its input curves or finding grid coordinates per pixel.</summary>
     /// <param name="source">The interleaved device pixels.</param>
@@ -189,22 +189,22 @@ public readonly ref struct IccLookupTransform
     [SkipLocalsInit]
     private void WritePreparedRow(ReadOnlySpan<byte> source, Span<byte> destination, int channels, CancellationToken token)
     {
-        const int Rgb = IccLookupClut.PcsChannels;
-        Span<IccLookupByteCell> all = stackalloc IccLookupByteCell[IccLookupClut.MaxPreparedChannels * IccLookupClut.ByteDomain];
-        Span<IccLookupAxis> scratch = stackalloc IccLookupAxis[IccLookupClut.MaxPreparedChannels];
+        const int RedGreenBlue = IccLookupColorLookupTable.ProfileConnectionSpaceChannels;
+        Span<IccLookupByteCell> all = stackalloc IccLookupByteCell[IccLookupColorLookupTable.MaximumPreparedChannels * IccLookupColorLookupTable.ByteDomain];
+        Span<IccLookupAxis> scratch = stackalloc IccLookupAxis[IccLookupColorLookupTable.MaximumPreparedChannels];
         var axes = scratch[..channels];
-        var table = all[..(channels * IccLookupClut.ByteDomain)];
+        var table = all[..(channels * IccLookupColorLookupTable.ByteDomain)];
         IccLegacyLookup.PrepareByteTable(_pipeline, table, token);
         var wide = _pipeline.Shape.Bytes != 1;
-        var clut = _pipeline.Clut;
+        var colorLookupTable = _pipeline.ColorLookupTable;
         while (!source.IsEmpty)
         {
             token.ThrowIfCancellationRequested();
-            var color = IccLookupClut.SampleBytes(clut, source, table, axes);
-            var pcs = IccLegacyLookup.ReadOutput(_pipeline, color);
-            IccSrgb.WriteRgb(_adjustment.Apply(IccLookupPcs.Decode(pcs, _lab, wide)), destination[..Rgb]);
+            var color = IccLookupColorLookupTable.SampleBytes(colorLookupTable, source, table, axes);
+            var profileConnectionSpace = IccLegacyLookup.ReadOutput(_pipeline, color);
+            IccSrgb.WriteRedGreenBlue(_adjustment.Apply(IccLookupProfileConnectionSpace.Decode(profileConnectionSpace, _lab, wide)), destination[..RedGreenBlue]);
             source = source[channels..];
-            destination = destination[Rgb..];
+            destination = destination[RedGreenBlue..];
         }
     }
 

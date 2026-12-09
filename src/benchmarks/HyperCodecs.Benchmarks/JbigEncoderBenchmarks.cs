@@ -44,7 +44,7 @@ public class JbigEncoderBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _pixels = new byte[Size.RgbaByteCount];
+        _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
         for (var row = 0; row < Height; row++)
         {
             var shift = RepeatLines ? row / BandHeight : row;

@@ -17,28 +17,28 @@ internal sealed class HarnessEvents : EventSource
     internal const string SourceName = "HyperCodecs.AllocationHarness";
 
     /// <summary>The event id of a benchmark start.</summary>
-    private const int BenchmarkStartId = 1;
+    private const int BenchmarkStartIdentifier = 1;
 
     /// <summary>The event id of a window start.</summary>
-    private const int WindowStartId = 2;
+    private const int WindowStartIdentifier = 2;
 
     /// <summary>The event id of a window stop.</summary>
-    private const int WindowStopId = 3;
+    private const int WindowStopIdentifier = 3;
 
     /// <summary>Gets the one instance.</summary>
     internal static HarnessEvents Log { get; } = new();
 
     /// <summary>Marks the start of a benchmark, after its set-up and warm-up call.</summary>
     /// <param name="benchmarkName">The benchmark's full name with its parameters.</param>
-    [Event(BenchmarkStartId, Level = EventLevel.Informational)]
-    internal void BenchmarkStart(string benchmarkName) => WriteEvent(BenchmarkStartId, benchmarkName);
+    [Event(BenchmarkStartIdentifier, Level = EventLevel.Informational)]
+    internal void BenchmarkStart(string benchmarkName) => WriteEvent(BenchmarkStartIdentifier, benchmarkName);
 
     /// <summary>Marks the start of a measured window.</summary>
-    [Event(WindowStartId, Level = EventLevel.Informational)]
-    internal void WindowStart() => WriteEvent(WindowStartId);
+    [Event(WindowStartIdentifier, Level = EventLevel.Informational)]
+    internal void WindowStart() => WriteEvent(WindowStartIdentifier);
 
     /// <summary>Marks the end of a measured window.</summary>
     /// <param name="totalOperations">The operations the window ran.</param>
-    [Event(WindowStopId, Level = EventLevel.Informational)]
-    internal void WindowStop(long totalOperations) => WriteEvent(WindowStopId, totalOperations);
+    [Event(WindowStopIdentifier, Level = EventLevel.Informational)]
+    internal void WindowStop(long totalOperations) => WriteEvent(WindowStopIdentifier, totalOperations);
 }

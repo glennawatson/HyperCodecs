@@ -185,9 +185,9 @@ internal static class EmfPlayback
                 break;
             }
 
-            case EmfCommand.StretchDibits:
+            case EmfCommand.StretchDeviceIndependentBitmapBits:
             {
-                EmfDibTransfer.Copy(record, surface, state, origin, surface.Cancellation);
+                EmfDeviceIndependentBitmapTransfer.Copy(record, surface, state, origin, surface.Cancellation);
                 break;
             }
 

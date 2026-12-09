@@ -88,7 +88,7 @@ public class MotionJpeg2000Benchmarks
     [Benchmark]
     public int Decode()
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(_packet, _frames);
         var frame = _frames[0];
         _frames.Clear();

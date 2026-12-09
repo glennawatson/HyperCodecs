@@ -10,7 +10,7 @@ namespace HyperCodecs.H265;
 internal static class H265Bins
 {
     /// <summary>The largest Exp-Golomb order this reader follows, which keeps the value inside 32 bits.</summary>
-    private const int MaxOrder = 31;
+    private const int MaximumOrder = 31;
 
     /// <summary>Reads a fixed length code of bypass bins, most significant bit first (9.3.3.5).</summary>
     /// <param name="engine">The arithmetic decoder.</param>
@@ -20,7 +20,7 @@ internal static class H265Bins
     internal static int ReadBypass(ref CabacEngine engine, int count)
     {
         var value = 0;
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
             value = (value << 1) | engine.DecodeBypass();
         }
@@ -47,16 +47,16 @@ internal static class H265Bins
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="order">The order k.</param>
     /// <returns>The value.</returns>
-    internal static int ReadExpGolombBypass(ref CabacEngine engine, int order)
+    internal static int ReadExponentGolombBypass(ref CabacEngine engine, int order)
     {
         var value = 0;
-        var k = order;
-        while (k < MaxOrder && engine.DecodeBypass() == 1)
+        var currentOrder = order;
+        while (currentOrder < MaximumOrder && engine.DecodeBypass() == 1)
         {
-            value += 1 << k;
-            k++;
+            value += 1 << currentOrder;
+            currentOrder++;
         }
 
-        return value + ReadBypass(ref engine, k);
+        return value + ReadBypass(ref engine, currentOrder);
     }
 }

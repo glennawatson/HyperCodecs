@@ -19,7 +19,7 @@ internal static class BmpEncoder
     private const int DibLength = 108;
 
     /// <summary>The largest pixel span requested from the caller's writer.</summary>
-    private const int MaxChunkBytes = 16_384;
+    private const int MaximumChunkBytes = 16_384;
 
     /// <summary>The offset of bfOffBits within BITMAPFILEHEADER.</summary>
     private const int FileOffsetField = 10;
@@ -86,7 +86,7 @@ internal static class BmpEncoder
     internal static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var imageLength = size.RgbaByteCount;
+        var imageLength = size.RedGreenBlueAlphaByteCount;
         WriteHeader(destination, size, imageLength);
         var rowBytes = size.Width * ImageSize.PixelBytes;
         for (var offset = 0; offset < imageLength; offset += rowBytes)
@@ -112,7 +112,7 @@ internal static class BmpEncoder
         destination.Advance(HeaderLength);
     }
 
-    /// <summary>Describes DWORD-aligned, byte-wide colour channels with explicit alpha.</summary>
+    /// <summary>Describes double word-aligned, byte-wide colour channels with explicit alpha.</summary>
     /// <param name="header">The cleared V4 information header.</param>
     /// <param name="size">The image dimensions.</param>
     /// <param name="imageLength">The total length of the stored rows.</param>
@@ -123,7 +123,7 @@ internal static class BmpEncoder
         BinaryPrimitives.WriteInt32LittleEndian(header[sizeof(uint)..], size.Width);
         BinaryPrimitives.WriteInt32LittleEndian(header[HeightField..], -size.Height);
         BinaryPrimitives.WriteUInt16LittleEndian(header[PlanesField..], 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(header[DepthField..], BmpHeader.DwordDepth);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[DepthField..], BmpHeader.DoubleWordDepth);
         BinaryPrimitives.WriteUInt32LittleEndian(header[CompressionField..], (uint)BmpCompression.BitFields);
         BinaryPrimitives.WriteInt32LittleEndian(header[ImageLengthField..], imageLength);
         BinaryPrimitives.WriteUInt32LittleEndian(header[RedMaskField..], RedMask);
@@ -142,8 +142,8 @@ internal static class BmpEncoder
         while (!source.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var length = Math.Min(source.Length, MaxChunkBytes);
-            ConvertPixels(source[..length], destination.GetSpan(length), Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian);
+            var length = Math.Min(source.Length, MaximumChunkBytes);
+            ConvertPixels(source[..length], destination.GetSpan(length), Vector128.IsHardwareAccelerated);
             destination.Advance(length);
             source = source[length..];
         }

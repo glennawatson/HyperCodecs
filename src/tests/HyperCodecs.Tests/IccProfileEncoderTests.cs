@@ -12,7 +12,7 @@ namespace HyperCodecs.Tests;
 /// <summary>Checks ICC v2.2 serialization against the normative byte layout and the profile reader.</summary>
 public sealed class IccProfileEncoderTests
 {
-    /// <summary>The independently computed size of the fixed RGB test profile.</summary>
+    /// <summary>The independently computed size of the fixed red-green-blue test profile.</summary>
     private const int ExpectedLength = 476;
 
     /// <summary>The version field followed by the device class and colour spaces.</summary>
@@ -42,11 +42,11 @@ public sealed class IccProfileEncoderTests
     /// <summary>The four-character blue curve directory signature.</summary>
     private const uint BlueCurve = 0x62545243;
 
-    /// <summary>The three RGB channels.</summary>
-    private const int RgbChannels = 3;
+    /// <summary>The three red-green-blue channels.</summary>
+    private const int RedGreenBlueChannels = 3;
 
     /// <summary>The largest generated curve, crossing a bulk conversion boundary.</summary>
-    private const int MaxCurveEntries = 5_000;
+    private const int MaximumCurveEntries = 5_000;
 
     /// <summary>The number of bounded CsCheck trials.</summary>
     private const int FuzzCases = 64;
@@ -61,7 +61,7 @@ public sealed class IccProfileEncoderTests
     private static readonly ushort[] SampledCurve = [0, 0x8000, ushort.MaxValue];
 
     /// <summary>The fixed test profile has identity, gamma 2, and sampled channel curves.</summary>
-    private static readonly IccRgbDisplayProfile Example = new(
+    private static readonly IccRedGreenBlueDisplayProfile Example = new(
         "RGB",
         "CC0",
         new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
@@ -89,7 +89,7 @@ public sealed class IccProfileEncoderTests
     /// <param name="cancellationToken">Cancels serialization.</param>
     /// <returns>The asynchronous test.</returns>
     [Test]
-    public async Task Encode_RgbDisplay_WritesVersionTwoHeaderAndAlignedDirectory(CancellationToken cancellationToken)
+    public async Task Encode_RedGreenBlueDisplay_WritesVersionTwoHeaderAndAlignedDirectory(CancellationToken cancellationToken)
     {
         var writer = new ArrayBufferWriter<byte>(ExpectedLength);
         writer.GetSpan(ExpectedLength).Fill(byte.MaxValue);
@@ -129,7 +129,7 @@ public sealed class IccProfileEncoderTests
         var greenCurve = profile.GetTag(GreenCurve, cancellationToken).SequenceEqual<byte>([.."curv"u8, 0, 0, 0, 0, 0, 0, 0, 1, 0x02, 0]);
         var blueCurve = profile.GetTag(BlueCurve, cancellationToken).SequenceEqual<byte>([.."curv"u8, 0, 0, 0, 0, 0, 0, 0, 0x03, 0, 0, 0x80, 0, 0xFF, 0xFF]);
         var transform = IccMatrixTransform.Read(profile, cancellationToken);
-        var output = new IccXyz[RgbChannels];
+        var output = new IccXyz[RedGreenBlueChannels];
         transform.Transform([0xFF, 0, 0, 0, 0xFF, 0, 0, 0, 0xFF], output, cancellationToken);
 
         await Assert.That(redCurve).IsTrue();
@@ -190,7 +190,7 @@ public sealed class IccProfileEncoderTests
     /// <returns>A task representing the generated assertions.</returns>
     [Test]
     public Task Encode_BoundedGeneratedCurves_PreservesEverySample(CancellationToken cancellationToken) =>
-        Gen.Int[0, MaxCurveEntries]
+        Gen.Int[0, MaximumCurveEntries]
             .SelectMany(static count => Gen.Int[1, ushort.MaxValue].Array[count])
             .SampleAsync(samples => AssertSamplesAsync(samples, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);
 
@@ -201,9 +201,9 @@ public sealed class IccProfileEncoderTests
     private static async Task AssertSamplesAsync(int[] samples, CancellationToken cancellationToken)
     {
         var entries = new ushort[samples.Length];
-        for (var i = 0; i < samples.Length; i++)
+        for (var index = 0; index < samples.Length; index++)
         {
-            entries[i] = (ushort)samples[i];
+            entries[index] = (ushort)samples[index];
         }
 
         var input = Example with { Red = Example.Red with { Curve = entries } };
@@ -231,10 +231,10 @@ public sealed class IccProfileEncoderTests
             return false;
         }
 
-        for (var i = 0; i < source.Length; i++)
+        for (var index = 0; index < source.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (BinaryPrimitives.ReadUInt16BigEndian(data[(i * sizeof(ushort))..]) != source[i])
+            if (BinaryPrimitives.ReadUInt16BigEndian(data[(index * sizeof(ushort))..]) != source[index])
             {
                 return false;
             }

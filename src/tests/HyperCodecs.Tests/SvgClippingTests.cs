@@ -387,7 +387,7 @@ public sealed class SvgClippingTests
     /// <returns>The packed RGBA raster.</returns>
     private static byte[] Render(string source, CancellationToken cancellationToken)
     {
-        var pixels = new byte[Size.RgbaByteCount];
+        var pixels = new byte[Size.RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(Encoding.UTF8.GetBytes(source), Size, pixels, cancellationToken);
         return pixels;
     }

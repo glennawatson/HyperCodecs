@@ -40,10 +40,10 @@ internal static class LossyGlyphs
             foreach (var rank in order.Values)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var symbol = symbols[rank.Id];
+                var symbol = symbols[rank.Identifier];
                 var shape = new GlyphDensity(symbol.Size, GlyphDifferences.CountInk(bitmaps.Slice(symbol.Offset, symbol.Length), cancellationToken));
                 var match = Find(bitmaps, symbol, shape, limit, ref groups, new(retained.Values, densities.Values), cancellationToken);
-                replacements[rank.Id] = match >= 0
+                replacements[rank.Identifier] = match >= 0
                     ? new(~match, densities.Values[match] - shape.Count)
                     : new(Keep(symbol, shape, limit, ref groups, ref retained, ref densities), 0);
             }
@@ -63,10 +63,10 @@ internal static class LossyGlyphs
 
     /// <summary>Maps every original glyph to its transmitted dictionary identifier.</summary>
     /// <param name="replacements">The compact representative IDs and change markers.</param>
-    /// <param name="ids">The transmitted IDs in compact order; replaced with IDs in original order.</param>
+    /// <param name="identifiers">The transmitted IDs in compact order; replaced with IDs in original order.</param>
     /// <param name="retainedCount">The number of representatives in the emitted dictionary.</param>
     /// <param name="cancellationToken">Cancels mapping.</param>
-    internal static void Resolve(scoped ReadOnlySpan<GlyphReplacement> replacements, scoped Span<int> ids, int retainedCount, CancellationToken cancellationToken)
+    internal static void Resolve(scoped ReadOnlySpan<GlyphReplacement> replacements, scoped Span<int> identifiers, int retainedCount, CancellationToken cancellationToken)
     {
         int[]? rental = null;
         try
@@ -74,12 +74,12 @@ internal static class LossyGlyphs
             Span<int> codes = retainedCount <= HuffmanSymbolCodes.StackSymbols
                 ? stackalloc int[retainedCount]
                 : (rental = ArrayPool<int>.Shared.Rent(retainedCount)).AsSpan(0, retainedCount);
-            ids[..retainedCount].CopyTo(codes);
-            for (var index = 0; index < ids.Length; index++)
+            identifiers[..retainedCount].CopyTo(codes);
+            for (var index = 0; index < identifiers.Length; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var alias = replacements[index].Index;
-                ids[index] = codes[alias < 0 ? ~alias : alias];
+                identifiers[index] = codes[alias < 0 ? ~alias : alias];
             }
         }
         finally
@@ -89,6 +89,48 @@ internal static class LossyGlyphs
                 ArrayPool<int>.Shared.Return(rental);
             }
         }
+    }
+
+    /// <summary>Compares a source glyph with the actual retained bitmaps, never through an alias.</summary>
+    /// <param name="bitmaps">The exact packed bitmaps.</param>
+    /// <param name="symbol">The original glyph.</param>
+    /// <param name="shape">The original dimensions and ink count.</param>
+    /// <param name="group">The bucket chain and its density range.</param>
+    /// <param name="candidates">The retained symbols and densities.</param>
+    /// <param name="best">The current best candidate and remaining search bound.</param>
+    /// <param name="cancellationToken">Cancels the search.</param>
+    /// <returns>The best candidate after examining this group.</returns>
+    internal static BestGlyph FindInGroup(
+        scoped ReadOnlySpan<byte> bitmaps,
+        SharedSymbol symbol,
+        GlyphDensity shape,
+        GlyphGroup group,
+        scoped GlyphCandidates candidates,
+        BestGlyph best,
+        CancellationToken cancellationToken)
+    {
+        var pixels = bitmaps.Slice(symbol.Offset, symbol.Length);
+        for (var identifier = group.Head; identifier >= 0 && best.Limit > 0; identifier = candidates.Symbols[identifier].Previous)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ref readonly var candidate = ref candidates.Symbols[identifier];
+            var density = candidates.Densities[identifier];
+
+            // A hash collision can chain glyphs of another size or density range into this group.
+            if (candidate.Size != shape.Size || density < group.MinimumInk || density > group.MaximumInk || Math.Abs(shape.Count - density) > best.Limit)
+            {
+                continue;
+            }
+
+            var distance = GlyphDifferences.Count(pixels, bitmaps.Slice(candidate.Offset, candidate.Length), best.Limit, cancellationToken);
+            if (distance <= best.Limit)
+            {
+                // Exact duplicates were removed before this stage. A distance of one cannot be improved.
+                best = new(identifier, distance - 1);
+            }
+        }
+
+        return best;
     }
 
     /// <summary>Ranks originals by occurrence count, breaking ties in discovery order.</summary>
@@ -106,7 +148,7 @@ internal static class LossyGlyphs
         foreach (var instance in instances)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ref var entry = ref counts[instance.Id];
+            ref var entry = ref counts[instance.Identifier];
             entry = new(entry.Index + 1, 0);
         }
 
@@ -126,7 +168,7 @@ internal static class LossyGlyphs
     private static int Compare(GlyphRank left, GlyphRank right)
     {
         var counts = right.Count.CompareTo(left.Count);
-        return counts != 0 ? counts : left.Id.CompareTo(right.Id);
+        return counts != 0 ? counts : left.Identifier.CompareTo(right.Identifier);
     }
 
     /// <summary>Adds an unmatched original to the group of compatible dimensions and ink densities.</summary>
@@ -145,22 +187,22 @@ internal static class LossyGlyphs
         scoped ref DictionaryScratch<SharedSymbol> retained,
         scoped ref DictionaryScratch<int> densities)
     {
-        var id = retained.Count;
+        var identifier = retained.Count;
         var key = Key(shape.Size, Bucket(shape.Count, limit));
         if (groups.TryGetValue(key, out var first))
         {
             var head = retained.Values[first];
             retained.Add(symbol with { Previous = head.Previous });
-            retained.Written[first] = head with { Previous = id };
+            retained.Written[first] = head with { Previous = identifier };
         }
         else
         {
             retained.Add(symbol with { Previous = -1 });
-            _ = groups.TryAdd(key, id);
+            _ = groups.TryAdd(key, identifier);
         }
 
         densities.Add(shape.Count);
-        return id;
+        return identifier;
     }
 
     /// <summary>Finds the nearest kept glyph among the only density buckets that could match.</summary>
@@ -195,47 +237,7 @@ internal static class LossyGlyphs
             best = FindInGroup(bitmaps, symbol, shape, new(head, minimumInk, minimumInk + limit), candidates, best, cancellationToken);
         }
 
-        return best.Id;
-    }
-
-    /// <summary>Compares a source glyph with the actual retained bitmaps, never through an alias.</summary>
-    /// <param name="bitmaps">The exact packed bitmaps.</param>
-    /// <param name="symbol">The original glyph.</param>
-    /// <param name="shape">The original dimensions and ink count.</param>
-    /// <param name="group">The bucket chain and its density range.</param>
-    /// <param name="candidates">The retained symbols and densities.</param>
-    /// <param name="best">The current best candidate and remaining search bound.</param>
-    /// <param name="cancellationToken">Cancels the search.</param>
-    /// <returns>The best candidate after examining this group.</returns>
-    private static BestGlyph FindInGroup(
-        scoped ReadOnlySpan<byte> bitmaps,
-        SharedSymbol symbol,
-        GlyphDensity shape,
-        GlyphGroup group,
-        scoped GlyphCandidates candidates,
-        BestGlyph best,
-        CancellationToken cancellationToken)
-    {
-        var pixels = bitmaps.Slice(symbol.Offset, symbol.Length);
-        for (var id = group.Head; id >= 0 && best.Limit > 0; id = candidates.Symbols[id].Previous)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            ref readonly var candidate = ref candidates.Symbols[id];
-            var density = candidates.Densities[id];
-            if (candidate.Size != shape.Size || density < group.MinimumInk || density > group.MaximumInk || Math.Abs(shape.Count - density) > best.Limit)
-            {
-                continue;
-            }
-
-            var distance = GlyphDifferences.Count(pixels, bitmaps.Slice(candidate.Offset, candidate.Length), best.Limit, cancellationToken);
-            if (distance <= best.Limit)
-            {
-                // Exact duplicates were removed before this stage. A distance of one cannot be improved.
-                best = new(id, distance - 1);
-            }
-        }
-
-        return best;
+        return best.Identifier;
     }
 
     /// <summary>Groups nearby ink counts without excluding anything within the difference bound.</summary>
@@ -250,31 +252,26 @@ internal static class LossyGlyphs
     /// <returns>The dictionary key. Candidate checks disambiguate hash collisions.</returns>
     private static uint Key(ImageSize size, int bucket) => (uint)HashCode.Combine(size, bucket);
 
-    /// <summary>One exact glyph's frequency and position in discovery order.</summary>
-    /// <param name="Id">The original ID.</param>
-    /// <param name="Count">The number of occurrences.</param>
-    private readonly record struct GlyphRank(int Id, int Count);
-
     /// <summary>The original dimensions and black sample count.</summary>
     /// <param name="Size">The trimmed dimensions.</param>
     /// <param name="Count">The number of black samples.</param>
-    private readonly record struct GlyphDensity(ImageSize Size, int Count);
+    internal readonly record struct GlyphDensity(ImageSize Size, int Count);
 
     /// <summary>One compatible ink range and the start of its candidate chain.</summary>
     /// <param name="Head">The first candidate ID.</param>
     /// <param name="MinimumInk">The smallest ink count in this bucket.</param>
     /// <param name="MaximumInk">The largest ink count in this bucket.</param>
-    private readonly record struct GlyphGroup(int Head, long MinimumInk, long MaximumInk);
+    internal readonly record struct GlyphGroup(int Head, long MinimumInk, long MaximumInk);
 
     /// <summary>The closest match so far and the largest strictly better distance.</summary>
-    /// <param name="Id">The compact representative ID, or -1 when unmatched.</param>
+    /// <param name="Identifier">The compact representative ID, or -1 when unmatched.</param>
     /// <param name="Limit">The greatest distance worth checking.</param>
-    private readonly record struct BestGlyph(int Id, int Limit);
+    internal readonly record struct BestGlyph(int Identifier, int Limit);
 
     /// <summary>The retained symbols and cached ink counts used for compatibility checks.</summary>
     /// <param name="symbols">The exact references in compact order.</param>
     /// <param name="densities">The ink count of each retained symbol.</param>
-    private readonly ref struct GlyphCandidates(ReadOnlySpan<SharedSymbol> symbols, ReadOnlySpan<int> densities)
+    internal readonly ref struct GlyphCandidates(ReadOnlySpan<SharedSymbol> symbols, ReadOnlySpan<int> densities)
     {
         /// <summary>Gets the exact retained bitmaps.</summary>
         internal ReadOnlySpan<SharedSymbol> Symbols { get; } = symbols;
@@ -282,4 +279,9 @@ internal static class LossyGlyphs
         /// <summary>Gets the black sample counts.</summary>
         internal ReadOnlySpan<int> Densities { get; } = densities;
     }
+
+    /// <summary>One exact glyph's frequency and position in discovery order.</summary>
+    /// <param name="Identifier">The original ID.</param>
+    /// <param name="Count">The number of occurrences.</param>
+    private readonly record struct GlyphRank(int Identifier, int Count);
 }

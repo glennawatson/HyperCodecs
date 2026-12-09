@@ -44,7 +44,7 @@ internal static class Vp8MotionContext
     /// <param name="reference">The reference frame selector.</param>
     /// <param name="update">The reference assignments and sign conventions for the current frame.</param>
     /// <returns>The decoded values for the current frame or prediction unit.</returns>
-    internal static Vp8MotionChoice Read(scoped ref Vp8Bool bits, scoped in Vp8MotionNeighbors neighbors, Vp8Reference reference, in Vp8ReferenceUpdate update)
+    internal static Vp8MotionChoice Read(scoped ref Vp8Boolean bits, scoped in Vp8MotionNeighbors neighbors, Vp8Reference reference, in Vp8ReferenceUpdate update)
     {
         Span<Vp8VectorScore> scores = stackalloc Vp8VectorScore[ModeBranches];
         scores.Clear();

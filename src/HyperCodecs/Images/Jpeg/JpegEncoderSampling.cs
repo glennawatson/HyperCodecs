@@ -30,13 +30,13 @@ internal readonly record struct JpegEncoderSampling(int Horizontal, int Vertical
     internal static JpegEncoderSampling Gray => new(1, 1, 1, JpegColor.Gray);
 
     /// <summary>Gets the sampling for full-resolution YCbCr.</summary>
-    internal static JpegEncoderSampling FullColour => new(1, 1, ColourComponents, JpegColor.YCbCr);
+    internal static JpegEncoderSampling FullColour => new(1, 1, ColourComponents, JpegColor.LumaChroma);
 
     /// <summary>Gets the full-resolution sampling for standalone Adobe CMYK.</summary>
-    internal static JpegEncoderSampling Cmyk => new(1, 1, InkComponents, JpegColor.AdobeCmyk);
+    internal static JpegEncoderSampling CyanMagentaYellowBlack => new(1, 1, InkComponents, JpegColor.AdobeCyanMagentaYellowBlack);
 
     /// <summary>Gets the number of distinct quantisation and Huffman table pairs.</summary>
-    internal int TablePairs => Color is JpegColor.YCbCr or JpegColor.Ycck ? JpegEncoderTables.TablePairs : 1;
+    internal int TablePairs => Color is JpegColor.LumaChroma or JpegColor.LumaChromaBlack ? JpegEncoderTables.TablePairs : 1;
 
     /// <summary>Gets the packed luminance sampling factors for SOF0 (T.81 B.2.2).</summary>
     internal byte LumaCode => (byte)((Horizontal << JpegHeader.NibbleBits) | Vertical);
@@ -48,8 +48,8 @@ internal readonly record struct JpegEncoderSampling(int Horizontal, int Vertical
     internal static JpegEncoderSampling ForColour(JpegChromaSubsampling subsampling) => subsampling switch
     {
         JpegChromaSubsampling.Yuv444 => FullColour,
-        JpegChromaSubsampling.Yuv422 => new(HalfChroma, 1, ColourComponents, JpegColor.YCbCr),
-        JpegChromaSubsampling.Yuv420 => new(HalfChroma, HalfChroma, ColourComponents, JpegColor.YCbCr),
+        JpegChromaSubsampling.Yuv422 => new(HalfChroma, 1, ColourComponents, JpegColor.LumaChroma),
+        JpegChromaSubsampling.Yuv420 => new(HalfChroma, HalfChroma, ColourComponents, JpegColor.LumaChroma),
         _ => throw new ArgumentOutOfRangeException(nameof(subsampling)),
     };
 

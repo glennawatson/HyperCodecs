@@ -53,7 +53,7 @@ public class SvgEncoderBenchmarks
     public void Setup()
     {
         _size = new(Width, Width / AspectRatio);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         if (Noise)
         {
             new SeededRandom(Seed).NextBytes(_pixels);

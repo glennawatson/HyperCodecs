@@ -4,10 +4,10 @@
 
 namespace HyperCodecs.Images.Avif;
 
-/// <summary>Metadata for one ordered grid reference, indexed by item ID during box traversal.</summary>
-/// <param name="Id">The referenced coded item.</param>
+/// <summary>Metadata for one ordered grid reference, indexed by item identifier during box traversal.</summary>
+/// <param name="Identifier">The referenced coded item.</param>
 /// <param name="Order">Its position in raster order.</param>
-internal record struct AvifGridCell(uint Id, int Order)
+internal record struct AvifGridCell(uint Identifier, int Order)
 {
     /// <summary>Gets or sets a value indicating whether the item is an unprotected coded AV1 image.</summary>
     internal bool Coded { get; set; }
@@ -18,18 +18,18 @@ internal record struct AvifGridCell(uint Id, int Order)
     /// <summary>Gets or sets the tile's associated spatial properties.</summary>
     internal AvifSpatialProperties Spatial { get; set; }
 
-    /// <summary>Locates the first reference to an item in the index sorted by item ID.</summary>
+    /// <summary>Locates the first reference to an item in the index sorted by item identifier.</summary>
     /// <param name="cells">The sorted grid references.</param>
-    /// <param name="id">The requested item identifier.</param>
+    /// <param name="identifier">The requested item identifier.</param>
     /// <returns>The first matching position, or -1 if absent.</returns>
-    internal static int Find(ReadOnlySpan<AvifGridCell> cells, uint id)
+    internal static int Find(ReadOnlySpan<AvifGridCell> cells, uint identifier)
     {
         var lower = 0;
         var upper = cells.Length;
         while (lower < upper)
         {
             var midpoint = lower + ((upper - lower) >> 1);
-            if (cells[midpoint].Id < id)
+            if (cells[midpoint].Identifier < identifier)
             {
                 lower = midpoint + 1;
             }
@@ -39,6 +39,6 @@ internal record struct AvifGridCell(uint Id, int Order)
             }
         }
 
-        return lower < cells.Length && cells[lower].Id == id ? lower : -1;
+        return lower < cells.Length && cells[lower].Identifier == identifier ? lower : -1;
     }
 }

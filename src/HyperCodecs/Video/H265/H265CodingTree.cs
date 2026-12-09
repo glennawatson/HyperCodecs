@@ -10,68 +10,68 @@ internal static class H265CodingTree
     /// <summary>Reads one level of the coding quadtree, and the levels below it.</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="context">The slice context.</param>
-    /// <param name="x0">The column of the block's top-left luma sample.</param>
-    /// <param name="y0">The row of the block's top-left luma sample.</param>
-    /// <param name="log2CbSize">The base 2 logarithm of the block side.</param>
+    /// <param name="originX">The column of the block's top-left luma sample.</param>
+    /// <param name="originY">The row of the block's top-left luma sample.</param>
+    /// <param name="log2CodingBlockSize">The base 2 logarithm of the block side.</param>
     /// <param name="depth">The quadtree depth.</param>
-    internal static void Decode(ref CabacEngine engine, H265SliceContext context, int x0, int y0, int log2CbSize, int depth)
+    internal static void Decode(ref CabacEngine engine, H265SliceContext context, int originX, int originY, int log2CodingBlockSize, int depth)
     {
-        var sequenceParameterSet = context.Sps;
-        var size = 1 << log2CbSize;
-        var split = log2CbSize > sequenceParameterSet.Blocks.MinCbLog2;
-        if (x0 + size <= sequenceParameterSet.Width && y0 + size <= sequenceParameterSet.Height && log2CbSize > sequenceParameterSet.Blocks.MinCbLog2)
+        var sequenceParameterSet = context.SequenceParameterSet;
+        var size = 1 << log2CodingBlockSize;
+        var split = log2CodingBlockSize > sequenceParameterSet.Blocks.MinimumCodingBlockLog2;
+        if (originX + size <= sequenceParameterSet.Width && originY + size <= sequenceParameterSet.Height && log2CodingBlockSize > sequenceParameterSet.Blocks.MinimumCodingBlockLog2)
         {
-            split = ReadSplitFlag(ref engine, context, x0, y0, depth);
+            split = ReadSplitFlag(ref engine, context, originX, originY, depth);
         }
 
-        H265QuantGroup.Begin(context, x0, y0, log2CbSize);
+        H265QuantizationGroup.Begin(context, originX, originY, log2CodingBlockSize);
         if (!split)
         {
-            H265CodingUnits.Decode(ref engine, context, x0, y0, log2CbSize, depth);
+            H265CodingUnits.Decode(ref engine, context, originX, originY, log2CodingBlockSize, depth);
             return;
         }
 
         var half = size >> 1;
-        var x1 = x0 + half;
-        var y1 = y0 + half;
-        Decode(ref engine, context, x0, y0, log2CbSize - 1, depth + 1);
-        if (x1 < sequenceParameterSet.Width)
+        var splitX = originX + half;
+        var splitY = originY + half;
+        Decode(ref engine, context, originX, originY, log2CodingBlockSize - 1, depth + 1);
+        if (splitX < sequenceParameterSet.Width)
         {
-            Decode(ref engine, context, x1, y0, log2CbSize - 1, depth + 1);
+            Decode(ref engine, context, splitX, originY, log2CodingBlockSize - 1, depth + 1);
         }
 
-        if (y1 < sequenceParameterSet.Height)
+        if (splitY < sequenceParameterSet.Height)
         {
-            Decode(ref engine, context, x0, y1, log2CbSize - 1, depth + 1);
+            Decode(ref engine, context, originX, splitY, log2CodingBlockSize - 1, depth + 1);
         }
 
-        if (x1 < sequenceParameterSet.Width && y1 < sequenceParameterSet.Height)
+        if (splitX < sequenceParameterSet.Width && splitY < sequenceParameterSet.Height)
         {
-            Decode(ref engine, context, x1, y1, log2CbSize - 1, depth + 1);
+            Decode(ref engine, context, splitX, splitY, log2CodingBlockSize - 1, depth + 1);
         }
     }
 
     /// <summary>Reads split_cu_flag, whose context depends on how deeply the left and upper blocks are split (Table 9-49).</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="context">The slice context.</param>
-    /// <param name="x0">The column of the block.</param>
-    /// <param name="y0">The row of the block.</param>
+    /// <param name="originX">The column of the block.</param>
+    /// <param name="originY">The row of the block.</param>
     /// <param name="depth">The quadtree depth of the block.</param>
     /// <returns>The flag.</returns>
-    private static bool ReadSplitFlag(ref CabacEngine engine, H265SliceContext context, int x0, int y0, int depth)
+    private static bool ReadSplitFlag(ref CabacEngine engine, H265SliceContext context, int originX, int originY, int depth)
     {
         var picture = context.Picture;
         var increment = 0;
-        if (H265Availability.IsAvailable(context, x0, y0, x0 - 1, y0) && picture.CtDepth[picture.GridIndex(x0 - 1, y0)] > depth)
+        if (H265Availability.IsAvailable(context, originX, originY, originX - 1, originY) && picture.CodingTreeDepth[picture.GridIndex(originX - 1, originY)] > depth)
         {
             increment++;
         }
 
-        if (H265Availability.IsAvailable(context, x0, y0, x0, y0 - 1) && picture.CtDepth[picture.GridIndex(x0, y0 - 1)] > depth)
+        if (H265Availability.IsAvailable(context, originX, originY, originX, originY - 1) && picture.CodingTreeDepth[picture.GridIndex(originX, originY - 1)] > depth)
         {
             increment++;
         }
 
-        return engine.DecodeDecision(H265CabacContexts.SplitCu + increment) == 1;
+        return engine.DecodeDecision(H265CabacContexts.SplitCodingUnit + increment) == 1;
     }
 }

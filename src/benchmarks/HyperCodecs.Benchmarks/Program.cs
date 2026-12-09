@@ -55,7 +55,7 @@ public static class Program
         var benchmarkArguments = cpuLines || timingOnly
             ? args.Where(static argument => argument is not (CpuLinesArgument or TimingOnlyArgument)).ToArray()
             : args;
-        _ = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(benchmarkArguments, CreateConfig(benchmarkArguments, cpuLines, timingOnly));
+        _ = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(benchmarkArguments, CreateConfiguration(benchmarkArguments, cpuLines, timingOnly));
         return 0;
     }
 
@@ -64,19 +64,19 @@ public static class Program
     /// <param name="cpuLines">Whether to trace CPU samples from start-up instead of allocations.</param>
     /// <param name="timingOnly">Whether to omit tracing for an unprofiled time measurement.</param>
     /// <returns>The configuration.</returns>
-    private static ManualConfig CreateConfig(string[] args, bool cpuLines, bool timingOnly)
+    private static ManualConfig CreateConfiguration(string[] args, bool cpuLines, bool timingOnly)
     {
-        var config = ManualConfig.Create(DefaultConfig.Instance);
+        var configuration = ManualConfig.Create(DefaultConfig.Instance);
         if (cpuLines)
         {
-            _ = config.AddJob(new Job().WithEnvironmentVariables(CpuTrace(ArtifactsPath(args))).AsMutator());
+            _ = configuration.AddJob(new Job().WithEnvironmentVariables(CpuTrace(ArtifactsPath(args))).AsMutator());
         }
         else if (!timingOnly && Array.IndexOf(args, "--profiler") < 0)
         {
-            _ = config.AddJob(new Job().WithEnvironmentVariables(AllocationTrace(ArtifactsPath(args))).AsMutator());
+            _ = configuration.AddJob(new Job().WithEnvironmentVariables(AllocationTrace(ArtifactsPath(args))).AsMutator());
         }
 
-        return config;
+        return configuration;
     }
 
     /// <summary>
@@ -87,7 +87,6 @@ public static class Program
     /// <returns>The environment variables.</returns>
     private static EnvironmentVariable[] CpuTrace(string artifacts)
     {
-        _ = Directory.CreateDirectory(artifacts);
         var sampler = string.Create(CultureInfo.InvariantCulture, $"Microsoft-DotNETCore-SampleProfiler:0x0:{(int)EventLevel.Verbose}");
         var runtime = string.Create(CultureInfo.InvariantCulture, $"{ClrTraceEventParser.ProviderName}:0x{JitKeywords:X}:{(int)EventLevel.Verbose}");
         var engine = string.Create(CultureInfo.InvariantCulture, $"{EngineEventSource.SourceName}:0xFFFFFFFFFFFFFFFF:{(int)EventLevel.Verbose}");
@@ -107,7 +106,6 @@ public static class Program
     /// <returns>The environment variables.</returns>
     private static EnvironmentVariable[] AllocationTrace(string artifacts)
     {
-        _ = Directory.CreateDirectory(artifacts);
         var runtime = string.Create(CultureInfo.InvariantCulture, $"{ClrTraceEventParser.ProviderName}:0x{AllocationKeywords:X}:{(int)EventLevel.Verbose}");
         var engine = string.Create(CultureInfo.InvariantCulture, $"{EngineEventSource.SourceName}:0xFFFFFFFFFFFFFFFF:{(int)EventLevel.Verbose}");
         return
@@ -123,6 +121,7 @@ public static class Program
     /// <returns>The full path.</returns>
     private static string ArtifactsPath(string[] args)
     {
+        // BenchmarkDotNet creates its artifacts directory before starting the traced processes.
         var at = Array.IndexOf(args, "--artifacts");
         return Path.GetFullPath(at >= 0 && at + 1 < args.Length ? args[at + 1] : "BenchmarkDotNet.Artifacts");
     }

@@ -52,10 +52,10 @@ internal static class GifWriteHeaders
     private const int MinimumLzwWidth = 2;
 
     /// <summary>Finds how many bits index the padded colour table.</summary>
-    /// <param name="rgb">The unpadded triplets, empty when the table is absent.</param>
+    /// <param name="redGreenBlue">The unpadded triplets, empty when the table is absent.</param>
     /// <returns>The index width, or zero when no table is present.</returns>
-    internal static int PaletteWidth(ReadOnlySpan<byte> rgb) =>
-        rgb.IsEmpty ? 0 : BitOperations.Log2((uint)Math.Max(1, (rgb.Length / GifColours.EntryBytes) - 1)) + 1;
+    internal static int PaletteWidth(ReadOnlySpan<byte> redGreenBlue) =>
+        redGreenBlue.IsEmpty ? 0 : BitOperations.Log2((uint)Math.Max(1, (redGreenBlue.Length / GifColours.EntryBytes) - 1)) + 1;
 
     /// <summary>Gets the stored size of a table after padding it to a power of two.</summary>
     /// <param name="width">Its index width, or zero for no table.</param>
@@ -71,17 +71,17 @@ internal static class GifWriteHeaders
     /// <summary>Writes the logical screen and its optional global table (GIF89a §§17–19).</summary>
     /// <param name="output">Space for the descriptor and padded palette.</param>
     /// <param name="size">The logical screen size.</param>
-    /// <param name="rgb">The global colour triplets.</param>
+    /// <param name="redGreenBlue">The global colour triplets.</param>
     /// <param name="width">The table index width.</param>
     /// <param name="background">The global palette's background index, or zero without a table.</param>
-    internal static void WriteScreen(Span<byte> output, ImageSize size, ReadOnlySpan<byte> rgb, int width, byte background)
+    internal static void WriteScreen(Span<byte> output, ImageSize size, ReadOnlySpan<byte> redGreenBlue, int width, byte background)
     {
         "GIF89a"u8.CopyTo(output);
         WritePair(output[ScreenSizeOffset..], size.Width, size.Height);
         output[ScreenFlagsOffset] = (byte)(ColourResolution | PaletteFlags(width));
         output[BackgroundOffset] = background;
         output[ScreenLength - 1] = 0;
-        WritePalette(output[ScreenLength..], rgb);
+        WritePalette(output[ScreenLength..], redGreenBlue);
     }
 
     /// <summary>Writes a GIF89a §23 graphic control extension.</summary>
@@ -115,11 +115,11 @@ internal static class GifWriteHeaders
 
     /// <summary>Copies the colour triplets and clears only the palette padding.</summary>
     /// <param name="output">Space for the power-of-two palette.</param>
-    /// <param name="rgb">The unpadded palette.</param>
-    internal static void WritePalette(Span<byte> output, ReadOnlySpan<byte> rgb)
+    /// <param name="redGreenBlue">The unpadded palette.</param>
+    internal static void WritePalette(Span<byte> output, ReadOnlySpan<byte> redGreenBlue)
     {
-        rgb.CopyTo(output);
-        output[rgb.Length..].Clear();
+        redGreenBlue.CopyTo(output);
+        output[redGreenBlue.Length..].Clear();
     }
 
     /// <summary>Writes a Netscape application extension (GIF89a §26) for repeating the animation.</summary>

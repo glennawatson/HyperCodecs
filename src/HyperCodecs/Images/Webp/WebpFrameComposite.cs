@@ -145,13 +145,13 @@ internal static class WebpFrameComposite
         var foreground = (ulong)alpha * byte.MaxValue;
         if (targetAlpha == byte.MaxValue)
         {
-            BlendRgb(source, target, foreground, OpaqueWeight - foreground, OpaqueScale);
+            BlendRedGreenBlue(source, target, foreground, OpaqueWeight - foreground, OpaqueScale);
             return;
         }
 
         var background = (ulong)targetAlpha * (uint)(byte.MaxValue - alpha);
         var total = foreground + background;
-        BlendRgb(source, target, foreground, background, 1.0 / (total * (double)ImageAreaSrgb.LinearMaximum));
+        BlendRedGreenBlue(source, target, foreground, background, 1.0 / (total * (double)ImageAreaSrgb.LinearMaximum));
         target[Alpha] = (byte)((total + (byte.MaxValue >> 1)) / byte.MaxValue);
     }
 
@@ -162,7 +162,7 @@ internal static class WebpFrameComposite
     /// <param name="background">The attenuated canvas alpha weight.</param>
     /// <param name="scale">The reciprocal of the total weighted linear white level.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void BlendRgb(ReadOnlySpan<byte> source, Span<byte> target, ulong foreground, ulong background, double scale)
+    private static void BlendRedGreenBlue(ReadOnlySpan<byte> source, Span<byte> target, ulong foreground, ulong background, double scale)
     {
         var linear = ImageAreaSrgb.Straight;
         target[0] = IccSrgbTransfer.Encode(((linear[source[0]] * foreground) + (linear[target[0]] * background)) * scale);

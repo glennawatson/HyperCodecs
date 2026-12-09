@@ -11,10 +11,10 @@ namespace HyperCodecs.Benchmarks;
 public class QoiImageBenchmarks
 {
     /// <summary>The run-heavy RGB gradient.</summary>
-    private byte[] _rgb = [];
+    private byte[] _redGreenBlue = [];
 
     /// <summary>The RGBA sample with changing alpha.</summary>
-    private byte[] _rgba = [];
+    private byte[] _redGreenBlueAlpha = [];
 
     /// <summary>The reusable packed RGBA output.</summary>
     private byte[] _pixels = [];
@@ -24,29 +24,29 @@ public class QoiImageBenchmarks
     public void Setup()
     {
         var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
-        _rgb = File.ReadAllBytes(Path.Combine(fixtures, "image-qoi-rgb.qoi"));
-        _rgba = File.ReadAllBytes(Path.Combine(fixtures, "image-qoi-rgba.qoi"));
+        _redGreenBlue = File.ReadAllBytes(Path.Combine(fixtures, "image-qoi-rgb.qoi"));
+        _redGreenBlueAlpha = File.ReadAllBytes(Path.Combine(fixtures, "image-qoi-rgba.qoi"));
         var token = CancellationToken.None;
-        var rgb = ImageDecoders.GetSize(_rgb, token);
-        var rgba = ImageDecoders.GetSize(_rgba, token);
-        _pixels = new byte[Math.Max(rgb.RgbaByteCount, rgba.RgbaByteCount)];
+        var redGreenBlue = ImageDecoders.GetSize(_redGreenBlue, token);
+        var redGreenBlueAlpha = ImageDecoders.GetSize(_redGreenBlueAlpha, token);
+        _pixels = new byte[Math.Max(redGreenBlue.RedGreenBlueAlphaByteCount, redGreenBlueAlpha.RedGreenBlueAlphaByteCount)];
     }
 
     /// <summary>Decodes the run-heavy RGB gradient.</summary>
     /// <returns>The first red sample.</returns>
     [Benchmark]
-    public byte DecodeRgb()
+    public byte DecodeRedGreenBlue()
     {
-        _ = ImageDecoders.Decode(_rgb, _pixels, CancellationToken.None);
+        _ = ImageDecoders.Decode(_redGreenBlue, _pixels, CancellationToken.None);
         return _pixels[0];
     }
 
     /// <summary>Decodes the RGBA sample with changing alpha.</summary>
     /// <returns>The first red sample.</returns>
     [Benchmark]
-    public byte DecodeRgba()
+    public byte DecodeRedGreenBlueAlpha()
     {
-        _ = ImageDecoders.Decode(_rgba, _pixels, CancellationToken.None);
+        _ = ImageDecoders.Decode(_redGreenBlueAlpha, _pixels, CancellationToken.None);
         return _pixels[0];
     }
 }

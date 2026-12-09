@@ -94,7 +94,7 @@ public class H263ModifiedQuantizationBenchmarks
     [Benchmark(OperationsPerInvoke = PicturesPerPair)]
     public void DecodePair()
     {
-        _decoder!.Reset();
+        Required.Value(_decoder).Reset();
         DecodeAndRecycle(_intra);
         DecodeAndRecycle(_prediction);
     }
@@ -114,7 +114,7 @@ public class H263ModifiedQuantizationBenchmarks
     /// <param name="packet">The coded picture.</param>
     private void DecodeAndRecycle(MediaPacket packet)
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(packet, _decoded);
         decoder.Recycle(_decoded[0]);
         _decoded.Clear();

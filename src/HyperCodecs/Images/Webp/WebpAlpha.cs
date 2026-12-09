@@ -94,7 +94,7 @@ internal static class WebpAlpha
                 for (var pixel = row * size.Width; pixel < end; pixel++)
                 {
                     // Writes proceed below future source words, so extraction can reuse the same buffer.
-                    residuals[pixel] = (byte)(pixels[pixel] >> WebpArgb.GreenShift);
+                    residuals[pixel] = (byte)(pixels[pixel] >> WebpAlphaRedGreenBlue.GreenShift);
                 }
             }
 

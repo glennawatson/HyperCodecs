@@ -60,7 +60,7 @@ public sealed class H263DeblockingTests
         var filtered = Decode(decoder, output.WrittenSpan, cancellationToken);
         output.ResetWrittenCount();
         var isIntra = encoder.Encode(filtered, false, output, cancellationToken);
-        var reader = new MsbBitReader(output.WrittenSpan);
+        var reader = new MostSignificantBitReader(output.WrittenSpan);
         var header = H263PictureHeader.Read(ref reader, default, cancellationToken);
         var firstSkipped = reader.ReadBit();
         var secondSkipped = reader.ReadBit();
@@ -105,7 +105,7 @@ public sealed class H263DeblockingTests
 
     /// <summary>Creates the decoder through the public video dispatch.</summary>
     /// <returns>The decoder for the test picture.</returns>
-    private static H263Decoder CreateDecoder() => (H263Decoder)VideoDecoders.Create(new(0, MediaTrackKind.Video, MediaCodec.H263, 0, 0, 0, Width, Height, default))!;
+    private static H263Decoder CreateDecoder() => (H263Decoder)Required.Value(VideoDecoders.Create(new(0, MediaTrackKind.Video, MediaCodec.H263, 0, 0, 0, Width, Height, default)));
 
     /// <summary>Decodes one packet without recycling the displayed picture.</summary>
     /// <param name="decoder">The decoder and its retained reference.</param>

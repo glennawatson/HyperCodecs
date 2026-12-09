@@ -20,7 +20,7 @@ internal static class H263Reconstruction
         var output = target.Plane.AsSpan(target.Offset);
         if (!intra && last == 0)
         {
-            JpegInverseDct.AddConstant(H263Coefficients.DequantizeNonzero(levels[0], quantizer), output, target.Stride);
+            JpegInverseDiscreteCosineTransform.AddConstant(H263Coefficients.DequantizeNonzero(levels[0], quantizer), output, target.Stride);
             return;
         }
 
@@ -35,11 +35,11 @@ internal static class H263Reconstruction
 
         if (intra)
         {
-            levels[0] *= JpegDctOrder.Side;
-            VideoDctBlock.WriteIntra(levels, output, target.Stride);
+            levels[0] *= JpegDiscreteCosineTransformOrder.Side;
+            VideoDiscreteCosineTransformBlock.WriteIntra(levels, output, target.Stride);
             return;
         }
 
-        VideoDctBlock.AddResidual(levels, output, target.Stride);
+        VideoDiscreteCosineTransformBlock.AddResidual(levels, output, target.Stride);
     }
 }

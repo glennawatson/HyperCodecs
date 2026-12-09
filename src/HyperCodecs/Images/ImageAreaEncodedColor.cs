@@ -74,7 +74,7 @@ internal static class ImageAreaEncodedColor
     /// <param name="bottom">The packed pixels in the second row.</param>
     /// <param name="output">Receives alpha-weighted averages in straight RGBA order.</param>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    internal static void ReduceRgbaPairs(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> output)
+    internal static void ReduceRedGreenBlueAlphaPairs(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> output)
     {
         var first = MemoryMarshal.Cast<byte, ulong>(top);
         var second = MemoryMarshal.Cast<byte, ulong>(bottom);
@@ -93,7 +93,7 @@ internal static class ImageAreaEncodedColor
     /// <param name="bottom">One RGBA pixel from the second row.</param>
     /// <param name="output">The alpha-weighted average in straight RGBA order.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void ReduceRgbaEdge(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> output) =>
+    internal static void ReduceRedGreenBlueAlphaEdge(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> output) =>
         StoreSmall(Sum(top, straightAlpha: true) + Sum(bottom, straightAlpha: true), PairPixels, output, straightAlpha: true);
 
     /// <summary>Accumulates a complete small box before widening its sums.</summary>
@@ -189,14 +189,14 @@ internal static class ImageAreaEncodedColor
         var opacity = totals.GetElement(Alpha);
         var colorWeight = straightAlpha ? Math.Max(opacity, 1) : count;
         var weights = Vector128.Create(colorWeight, colorWeight, colorWeight, count);
-        var bytes = PackedRgbaSamples.DivideRound(totals, weights);
+        var bytes = PackedRedGreenBlueAlphaSamples.DivideRound(totals, weights);
         if (straightAlpha && bytes.GetElement(Alpha) == 0)
         {
             output.Clear();
             return;
         }
 
-        MemoryMarshal.Write(output, PackedRgbaSamples.PackChannels(bytes));
+        MemoryMarshal.Write(output, PackedRedGreenBlueAlphaSamples.PackChannels(bytes));
     }
 
     /// <summary>Normalizes the sums using nearest-integer rounding, with ties rounded up.</summary>

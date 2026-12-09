@@ -20,10 +20,10 @@ internal enum NetpbmTuple
     GrayAlpha = 3,
 
     /// <summary>Red, green and blue samples.</summary>
-    Rgb = 4,
+    RedGreenBlue = 4,
 
     /// <summary>Red, green, blue and opacity samples.</summary>
-    RgbAlpha = 5,
+    RedGreenBlueAlpha = 5,
 
     /// <summary>A brightness sample with a maximum of one.</summary>
     BlackAndWhite = 6,

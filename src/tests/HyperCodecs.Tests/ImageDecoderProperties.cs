@@ -17,10 +17,10 @@ public sealed class ImageDecoderProperties
     private const int BinarySamples = 128;
 
     /// <summary>The maximum length of a generated binary input.</summary>
-    private const int MaxBinaryLength = 512;
+    private const int MaximumBinaryLength = 512;
 
     /// <summary>The maximum number of pixels the property test will allocate.</summary>
-    private const int MaxPixels = 262_144;
+    private const int MaximumPixels = 262_144;
 
     /// <summary>The guard length at each end of the passed output span.</summary>
     private const int GuardLength = 16;
@@ -32,7 +32,7 @@ public sealed class ImageDecoderProperties
     /// <param name="cancellationToken">Cancels generation and decoding.</param>
     [Test]
     public void ArbitraryInput_RejectsOrKeepsOutputBounded(CancellationToken cancellationToken) =>
-        Gen.Byte.Array[0, MaxBinaryLength].Sample(
+        Gen.Byte.Array[0, MaximumBinaryLength].Sample(
             source => KeepsOutputBounded(source, cancellationToken),
             iter: BinarySamples,
             threads: 1);
@@ -127,7 +127,7 @@ public sealed class ImageDecoderProperties
             return false;
         }
 
-        if ((long)size.Width * size.Height > MaxPixels)
+        if ((long)size.Width * size.Height > MaximumPixels)
         {
             return true;
         }
@@ -142,7 +142,7 @@ public sealed class ImageDecoderProperties
     /// <returns>Whether dimensions and guard bytes agree.</returns>
     private static bool CheckOutput(ReadOnlyMemory<byte> source, ImageSize size, CancellationToken cancellationToken)
     {
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         var output = new byte[length + GuardLength + GuardLength];
         output.AsSpan().Fill(Guard);
         try

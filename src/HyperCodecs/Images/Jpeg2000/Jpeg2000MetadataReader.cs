@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Jpeg2000;
 
@@ -49,17 +50,64 @@ internal static class Jpeg2000MetadataReader
         return ReadPresentation(in file, token);
     }
 
+    /// <summary>Assembles both the codestream and the presentation payloads in separate caller buffers.</summary>
+    /// <param name="source">The complete JPEG 2000 file.</param>
+    /// <param name="codestreamBuffer">Assembly storage for the codestream.</param>
+    /// <param name="presentationBuffer">Assembly storage for noncontiguous header data.</param>
+    /// <param name="token">Cancels discovery, assembly and validation.</param>
+    /// <returns>Metadata borrowing the original data and any scratch bytes it uses.</returns>
+    /// <exception cref="ArgumentException">The used bytes of the presentation buffer overlap the input or codestream workspace.</exception>
+    internal static Jpeg2000FileMetadata Read(ReadOnlySpan<byte> source, Span<byte> codestreamBuffer, Span<byte> presentationBuffer, CancellationToken token)
+    {
+        var file = Jp2Boxes.ReadFileBoxes(source, token);
+        var presentationBytes = GetPresentationScratchByteCount(in file, token);
+        ArgumentOutOfRangeException.ThrowIfLessThan(presentationBuffer.Length, presentationBytes, nameof(presentationBuffer));
+        ArgumentOutOfRangeException.ThrowIfLessThan(codestreamBuffer.Length, file.Fragments.ByteCount, nameof(codestreamBuffer));
+        presentationBuffer = presentationBuffer[..presentationBytes];
+        if (presentationBuffer.Overlaps(source) || presentationBuffer.Overlaps(codestreamBuffer[..file.Fragments.ByteCount]))
+        {
+            throw new ArgumentException("JPX presentation storage must not overlap the encoded file or the assembled codestream.", nameof(presentationBuffer));
+        }
+
+        if (file.Fragments.ByteCount != 0)
+        {
+            file = file with { Codestream = Jpeg2000Fragments.Copy(source, file.Fragments, codestreamBuffer, token) };
+        }
+
+        return ReadPresentation(in file, presentationBuffer, token);
+    }
+
+    /// <summary>Measures the storage needed to assemble scattered presentation payloads.</summary>
+    /// <param name="file">The parsed wrapper and original offset origin.</param>
+    /// <param name="token">Cancels range validation.</param>
+    /// <returns>The scratch bytes needed, or zero for borrowed metadata.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static int GetPresentationScratchByteCount(scoped in Jpeg2000FileBoxes file, CancellationToken token) =>
+        Jpeg2000CrossReferences.AddLength(
+            Jpeg2000CrossReferences.GetScratchByteCount(file.Source, file.HeaderBoxes.Codestream.Payload, token),
+            Jpeg2000CrossReferences.GetScratchByteCount(file.Source, file.HeaderBoxes.Layer.Payload, token));
+
     /// <summary>Resolves the image layout and validates the presentation metadata.</summary>
     /// <param name="file">The assembled codestream and its optional presentation boxes.</param>
     /// <param name="token">Cancels reading the presentation box data.</param>
     /// <returns>The validated image metadata.</returns>
-    internal static Jpeg2000FileMetadata ReadPresentation(scoped in Jpeg2000FileBoxes file, CancellationToken token)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Jpeg2000FileMetadata ReadPresentation(scoped in Jpeg2000FileBoxes file, CancellationToken token) => ReadPresentation(in file, [], token);
+
+    /// <summary>Resolves image metadata, preserving the payloads assembled in caller storage.</summary>
+    /// <param name="file">The assembled codestream and its presentation boxes.</param>
+    /// <param name="scratch">Unused presentation assembly storage.</param>
+    /// <param name="token">Cancels parsing and assembly.</param>
+    /// <returns>The validated image metadata.</returns>
+    internal static Jpeg2000FileMetadata ReadPresentation(scoped in Jpeg2000FileBoxes file, Span<byte> scratch, CancellationToken token)
     {
         var layout = Jpeg2000Header.ReadSize(file.Codestream);
         var defaults = file.HeaderBoxes.Default;
+        var reconstructed = layout.HasDecorrelation ? Jpeg2000DecorrelationImage.ReadDepths(file.Codestream, layout, token).Count : layout.Components;
+        var output = layout with { Components = reconstructed };
         if (!defaults.Present && !file.IsJpx)
         {
-            return new(in file, layout, default, default, 0);
+            return new(in file, output, default, default, 0);
         }
 
         if (defaults.Present && !file.IsJpx)
@@ -67,15 +115,15 @@ internal static class Jpeg2000MetadataReader
             ValidateJp2ImageHeader(defaults.Payload, layout);
         }
 
-        var shared = ReadHeader(defaults.Payload, Scope.Default, token);
-        var component = file.HeaderBoxes.Codestream.Present ? ReadHeader(file.HeaderBoxes.Codestream.Payload, Scope.Codestream, token) : default;
-        var layer = file.HeaderBoxes.Layer.Present ? ReadHeader(file.HeaderBoxes.Layer.Payload, Scope.Layer, token) : default;
+        var shared = ReadHeader(defaults.Payload, Scope.Default, [], [], token, out _);
+        var component = ReadHeader(file.HeaderBoxes.Codestream.Payload, Scope.Codestream, file.Source, scratch, token, out var used);
+        var layer = ReadHeader(file.HeaderBoxes.Layer.Payload, Scope.Layer, file.Source, scratch[used..], token, out _);
         var palette = Jp2PaletteBoxes.Create(Inherit(component.Palette, shared.Palette), Inherit(component.Mapping, shared.Mapping));
-        palette.ValidateChannels(layout.Components, token);
-        var channels = palette.MappingCount == 0 ? layout.Components : palette.MappingCount;
+        palette.ValidateChannels(reconstructed, token);
+        var channels = palette.MappingCount == 0 ? reconstructed : palette.MappingCount;
         var presentation = ResolvePresentation(defaults.Payload, shared.Definitions, layer, channels);
         var definitionCount = ValidateDefinitions(presentation.Definitions, channels, token);
-        var metadata = new Jpeg2000FileMetadata(in file, layout, presentation, palette, definitionCount);
+        var metadata = new Jpeg2000FileMetadata(in file, output, presentation, palette, definitionCount);
         if (!presentation.ChromaKey.IsEmpty)
         {
             Jpeg2000ChromaKey.Read(presentation.ChromaKey, in metadata, [], token);
@@ -93,15 +141,15 @@ internal static class Jpeg2000MetadataReader
         const uint ImageHeader = 0x69686472;
         const int ImageHeaderBytes = 14;
         const int ComponentOffset = sizeof(uint) + sizeof(uint);
-        var info = Jp2Boxes.ReadBox(ref header, out var type);
-        if (type != ImageHeader || info.Length != ImageHeaderBytes)
+        var information = Jp2Boxes.ReadBox(ref header, out var type);
+        if (type != ImageHeader || information.Length != ImageHeaderBytes)
         {
             throw new InvalidDataException("The JP2 image header is missing or invalid.");
         }
 
-        var height = BinaryPrimitives.ReadUInt32BigEndian(info);
-        var width = BinaryPrimitives.ReadUInt32BigEndian(info[sizeof(uint)..]);
-        var components = BinaryPrimitives.ReadUInt16BigEndian(info[ComponentOffset..]);
+        var height = BinaryPrimitives.ReadUInt32BigEndian(information);
+        var width = BinaryPrimitives.ReadUInt32BigEndian(information[sizeof(uint)..]);
+        var components = BinaryPrimitives.ReadUInt16BigEndian(information[ComponentOffset..]);
         if (height != (uint)layout.Size.Height || width != (uint)layout.Size.Width || components != layout.Components)
         {
             throw new InvalidDataException("The JP2 image header differs from the codestream layout.");
@@ -111,15 +159,25 @@ internal static class Jpeg2000MetadataReader
     /// <summary>Reads the allowed metadata fields from each header scope (T.801 M.11.5–7).</summary>
     /// <param name="boxes">The immediate child boxes.</param>
     /// <param name="scope">Defines which boxes can override the defaults.</param>
+    /// <param name="source">The full file, for local cross-reference offsets.</param>
+    /// <param name="scratch">Unused presentation assembly storage.</param>
     /// <param name="token">Cancels box discovery.</param>
+    /// <param name="used">The number of scratch bytes for this header.</param>
     /// <returns>The header's presentation declarations.</returns>
-    private static Header ReadHeader(ReadOnlySpan<byte> boxes, Scope scope, CancellationToken token)
+    private static Header ReadHeader(ReadOnlySpan<byte> boxes, Scope scope, ReadOnlySpan<byte> source, Span<byte> scratch, CancellationToken token, out int used)
     {
         var result = default(Header);
+        used = 0;
         while (!boxes.IsEmpty)
         {
             token.ThrowIfCancellationRequested();
             var payload = Jp2Boxes.ReadBox(ref boxes, out var type);
+            if (type == Jpeg2000CrossReferences.BoxType && scope != Scope.Default)
+            {
+                payload = Jpeg2000CrossReferences.Resolve(source, payload, scratch[used..], token, out type, out var bytes);
+                used += bytes;
+            }
+
             if (scope == Scope.Layer)
             {
                 ReadLayerBox(type, payload, ref result);
@@ -143,7 +201,6 @@ internal static class Jpeg2000MetadataReader
         const uint Palette = 0x70636C72;
         const uint Mapping = 0x636D6170;
         const uint Definitions = 0x63646566;
-        const uint Reference = 0x63726566;
         switch (type)
         {
             case Palette:
@@ -163,12 +220,6 @@ internal static class Jpeg2000MetadataReader
                     result.Definitions = Jp2Boxes.ReadUniqueBox(result.Definitions, payload, sizeof(ushort));
                     break;
                 }
-
-            case Reference when scope == Scope.Codestream:
-                {
-                    CheckReference(payload);
-                    break;
-                }
         }
     }
 
@@ -181,8 +232,6 @@ internal static class Jpeg2000MetadataReader
         const uint ColorGroup = 0x63677270;
         const uint Definitions = 0x63646566;
         const uint Opacity = 0x6F706374;
-        const uint Registration = 0x63726567;
-        const uint Reference = 0x63726566;
         switch (type)
         {
             case ColorGroup:
@@ -203,35 +252,11 @@ internal static class Jpeg2000MetadataReader
                     break;
                 }
 
-            case Registration:
+            case Jpeg2000LayerRegistrationBox.BoxType:
                 {
                     result.Registration = Jp2Boxes.ReadUniqueBox(result.Registration, payload, sizeof(uint));
                     break;
                 }
-
-            case Reference:
-                {
-                    CheckReference(payload);
-                    break;
-                }
-        }
-    }
-
-    /// <summary>Rejects unhandled cross-references that change the sample interpretation (T.801 M.11.4).</summary>
-    /// <param name="payload">The cross-reference box payload.</param>
-    /// <exception cref="InvalidDataException">The target type is missing.</exception>
-    /// <exception cref="NotSupportedException">The referenced box changes the presentation of the image.</exception>
-    private static void CheckReference(ReadOnlySpan<byte> payload)
-    {
-        if (payload.Length < sizeof(uint))
-        {
-            throw new InvalidDataException("A JPX cross-reference has no target type.");
-        }
-
-        var type = BinaryPrimitives.ReadUInt32BigEndian(payload);
-        if (type is 0x63677270 or 0x636F6C72 or 0x63646566 or 0x6F706374 or 0x63726567 or 0x70636C72 or 0x636D6170)
-        {
-            throw new NotSupportedException("Cross-referenced JPX colour, channel and registration boxes are not supported.");
         }
     }
 
@@ -249,7 +274,7 @@ internal static class Jpeg2000MetadataReader
         int channels)
     {
         var colors = Inherit(layer.ColorGroup, sharedColors);
-        var registration = ReadRegistration(layer.Registration);
+        Jpeg2000LayerRegistration? registration = layer.Registration.IsEmpty ? null : Jpeg2000LayerRegistrationBox.Read(layer.Registration);
         if (layer.Opacity.IsEmpty)
         {
             return new(colors, Inherit(layer.Definitions, sharedDefinitions), [], Jpeg2000AlphaAssociation.None, registration);
@@ -260,47 +285,14 @@ internal static class Jpeg2000MetadataReader
             throw new InvalidDataException("A JPX layer cannot contain both OPCT and CDEF.");
         }
 
-        const byte ChromaKey = 2;
         return layer.Opacity[0] switch
         {
             0 when layer.Opacity.Length == 1 && channels > 1 => new(colors, [], [], Jpeg2000AlphaAssociation.Straight, registration),
             1 when layer.Opacity.Length == 1 && channels > 1 => new(colors, [], [], Jpeg2000AlphaAssociation.Premultiplied, registration),
-            ChromaKey when layer.Opacity.Length > ChromaKey && layer.Opacity[1] == channels =>
-                new(colors, [], layer.Opacity[ChromaKey..], Jpeg2000AlphaAssociation.None, registration),
+            Jpeg2000ChromaKey.OpacityType when layer.Opacity.Length > Jpeg2000ChromaKey.PrefixBytes && layer.Opacity[1] == channels =>
+                new(colors, [], layer.Opacity[Jpeg2000ChromaKey.PrefixBytes..], Jpeg2000AlphaAssociation.None, registration),
             _ => throw new InvalidDataException("Invalid JPX opacity box."),
         };
-    }
-
-    /// <summary>Reads one codestream's scale and offset on the layer grid (T.801 M.11.7.7, Corrigendum 3).</summary>
-    /// <param name="source">The optional CREG payload.</param>
-    /// <returns>The explicit registration, if present.</returns>
-    /// <exception cref="InvalidDataException">The registration does not describe a valid placement of the single codestream.</exception>
-    private static Jpeg2000LayerRegistration? ReadRegistration(ReadOnlySpan<byte> source)
-    {
-        const int StepOffset = sizeof(uint) + sizeof(ushort);
-        const int RegistrationLength = StepOffset + sizeof(uint);
-        const int HorizontalOffset = StepOffset + sizeof(ushort);
-        const int VerticalOffset = HorizontalOffset + 1;
-        if (source.IsEmpty)
-        {
-            return null;
-        }
-
-        if (source.Length != RegistrationLength || BinaryPrimitives.ReadUInt16BigEndian(source[sizeof(uint)..]) != 0)
-        {
-            throw new InvalidDataException("JPX registration must describe the single available codestream.");
-        }
-
-        var value = new Jpeg2000LayerRegistration(
-            BinaryPrimitives.ReadUInt16BigEndian(source),
-            BinaryPrimitives.ReadUInt16BigEndian(source[sizeof(ushort)..]),
-            source[StepOffset],
-            source[StepOffset + 1],
-            source[HorizontalOffset],
-            source[VerticalOffset]);
-        return value.IsValid
-            ? value
-            : throw new InvalidDataException("A JPX registration has an invalid resolution or offset.");
     }
 
     /// <summary>Checks that every CDEF record refers to a mapped logical channel.</summary>

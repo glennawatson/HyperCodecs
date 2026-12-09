@@ -13,10 +13,10 @@ internal static class WebpAnimationEncoding
     internal const int FramePrefix = WebpChunk.HeaderBytes + FrameFields;
 
     /// <summary>The maximum value of a 24-bit dimension or delay field.</summary>
-    internal const int MaxUInt24 = 0xFF_FFFF;
+    internal const int MaximumUInt24 = 0xFF_FFFF;
 
     /// <summary>The maximum RIFF size field when the whole file is at most 4 GiB minus two.</summary>
-    internal const uint MaxRiffSize = uint.MaxValue - WebpChunk.HeaderBytes - 1;
+    internal const uint MaximumRiffSize = uint.MaxValue - WebpChunk.HeaderBytes - 1;
 
     /// <summary>The bytes occupied by the RIFF, VP8X and ANIM headers.</summary>
     internal const int HeaderBytes = FormSize + WebpChunk.HeaderBytes + ExtendedFields + WebpChunk.HeaderBytes + AnimationFields;

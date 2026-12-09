@@ -22,10 +22,10 @@ internal static class H265Interpolation
     private const int SecondShift = 6;
 
     /// <summary>The largest first stage shift.</summary>
-    private const int MaxFirstShift = 4;
+    private const int MaximumFirstShift = 4;
 
     /// <summary>The smallest shift that brings a whole sample to the intermediate precision.</summary>
-    private const int MinWholeShift = 2;
+    private const int MinimumWholeShift = 2;
 
     /// <summary>The bit depth of 8 bit video.</summary>
     private const int EightBits = 8;
@@ -39,9 +39,9 @@ internal static class H265Interpolation
         var taps = job.Chroma ? H265InterpolationFilters.ChromaTaps : H265InterpolationFilters.LumaTaps;
         var eightBit = job.BitDepth == EightBits && Vector128.IsHardwareAccelerated;
         var window = Window(job, buffers, taps, eightBit ? H265InterpolationEightBit.Padded(job.Source.Width) : job.Source.Width);
-        if (job.FracX == 0 && job.FracY == 0)
+        if (job.FractionX == 0 && job.FractionY == 0)
         {
-            var wholeShift = Math.Max(MinWholeShift, IntermediateBits - job.BitDepth);
+            var wholeShift = Math.Max(MinimumWholeShift, IntermediateBits - job.BitDepth);
             CopyWhole(window.Samples, window.Stride, (taps >> 1) - 1, destination, job.Source.Width, job.Source.Height, wholeShift);
             return;
         }
@@ -66,15 +66,15 @@ internal static class H265Interpolation
         var before = (taps >> 1) - 1;
         var width = job.Source.Width;
         var height = job.Source.Height;
-        var shift1 = Math.Min(MaxFirstShift, job.BitDepth - EightBits);
+        var shift1 = Math.Min(MaximumFirstShift, job.BitDepth - EightBits);
         var reference = window.Samples;
-        var horizontal = job.FracX == 0 ? default : Filter(job, job.FracX);
-        var vertical = job.FracY == 0 ? default : Filter(job, job.FracY);
-        if (job.FracY == 0)
+        var horizontal = job.FractionX == 0 ? default : Filter(job, job.FractionX);
+        var vertical = job.FractionY == 0 ? default : Filter(job, job.FractionY);
+        if (job.FractionY == 0)
         {
             FilterRows(reference, new(window.Stride, width, height), before, horizontal, destination, shift1);
         }
-        else if (job.FracX == 0)
+        else if (job.FractionX == 0)
         {
             FilterColumns(reference[before..], window.Stride, vertical, destination, width, height, shift1);
         }
@@ -101,20 +101,20 @@ internal static class H265Interpolation
         var horizontal = horizontalStore[..taps];
         var vertical = verticalStore[..taps];
         var samples = window.Samples;
-        if (job.FracY == 0)
+        if (job.FractionY == 0)
         {
-            H265InterpolationEightBit.Broadcast(Filter(job, job.FracX), horizontal);
+            H265InterpolationEightBit.Broadcast(Filter(job, job.FractionX), horizontal);
             H265InterpolationEightBit.FilterRows(samples, new(window.Stride, size.Width, size.Height), before, horizontal, destination);
         }
-        else if (job.FracX == 0)
+        else if (job.FractionX == 0)
         {
-            H265InterpolationEightBit.Broadcast(Filter(job, job.FracY), vertical);
+            H265InterpolationEightBit.Broadcast(Filter(job, job.FractionY), vertical);
             H265InterpolationEightBit.FilterColumns(samples[before..], window.Stride, vertical, destination, size);
         }
         else
         {
-            H265InterpolationEightBit.Broadcast(Filter(job, job.FracX), horizontal);
-            H265InterpolationEightBit.Broadcast(Filter(job, job.FracY), vertical);
+            H265InterpolationEightBit.Broadcast(Filter(job, job.FractionX), horizontal);
+            H265InterpolationEightBit.Broadcast(Filter(job, job.FractionY), vertical);
             var middle = buffers.Horizontal.AsSpan();
             H265InterpolationEightBit.FilterRows(samples, new(window.Stride, size.Width, size.Height + taps - 1), 0, horizontal, middle);
             H265InterpolationEightBit.FilterIntermediate(middle, size.Width, vertical, destination, size, SecondShift);
@@ -225,9 +225,9 @@ internal static class H265Interpolation
                 for (; x + Lanes <= width; x += Lanes)
                 {
                     var sum = Vector128<int>.Zero;
-                    for (var k = 0; k < taps.Length; k++)
+                    for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
                     {
-                        sum += Vector128.Create((int)taps[k]) * Widen(reference, source + x + k);
+                        sum += Vector128.Create((int)taps[tapIndex]) * Widen(reference, source + x + tapIndex);
                     }
 
                     Store(Vector128.ShiftRightArithmetic(sum, shift), destination, (y * width) + x);
@@ -237,9 +237,9 @@ internal static class H265Interpolation
             for (; x < width; x++)
             {
                 var sum = 0;
-                for (var k = 0; k < taps.Length; k++)
+                for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
                 {
-                    sum += taps[k] * reference[source + x + k];
+                    sum += taps[tapIndex] * reference[source + x + tapIndex];
                 }
 
                 destination[(y * width) + x] = (short)(sum >> shift);
@@ -269,9 +269,9 @@ internal static class H265Interpolation
                 for (; x + Lanes <= width; x += Lanes)
                 {
                     var sum = Vector128<int>.Zero;
-                    for (var k = 0; k < taps.Length; k++)
+                    for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
                     {
-                        sum += Vector128.Create((int)taps[k]) * WidenSamples(source, ((y + k) * stride) + x);
+                        sum += Vector128.Create((int)taps[tapIndex]) * WidenSamples(source, ((y + tapIndex) * stride) + x);
                     }
 
                     Store(Vector128.ShiftRightArithmetic(sum, shift), destination, (y * width) + x);
@@ -281,9 +281,9 @@ internal static class H265Interpolation
             for (; x < width; x++)
             {
                 var sum = 0;
-                for (var k = 0; k < taps.Length; k++)
+                for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
                 {
-                    sum += taps[k] * int.CreateTruncating(source[((y + k) * stride) + x]);
+                    sum += taps[tapIndex] * int.CreateTruncating(source[((y + tapIndex) * stride) + x]);
                 }
 
                 destination[(y * width) + x] = (short)(sum >> shift);

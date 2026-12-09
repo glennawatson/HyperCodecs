@@ -10,13 +10,13 @@ namespace HyperCodecs.Benchmarks;
 /// <summary>Decodes JPEG frames with the same dimensions across coding processes.</summary>
 public class HyperCodecsJpegBenchmarks
 {
-    /// <summary>The baseline Huffman DCT fixture.</summary>
+    /// <summary>The baseline Huffman discrete cosine transform fixture.</summary>
     private byte[] _baseline = [];
 
-    /// <summary>The progressive Huffman DCT fixture.</summary>
+    /// <summary>The progressive Huffman discrete cosine transform fixture.</summary>
     private byte[] _progressive = [];
 
-    /// <summary>The extended sequential 12-bit Huffman DCT fixture.</summary>
+    /// <summary>The extended sequential 12-bit Huffman discrete cosine transform fixture.</summary>
     private byte[] _extended = [];
 
     /// <summary>The 16-bit lossless Huffman fixture with restart intervals.</summary>
@@ -34,7 +34,7 @@ public class HyperCodecsJpegBenchmarks
         _progressive = File.ReadAllBytes(Path.Combine(fixtures, "image-progressive.jpg"));
         _extended = File.ReadAllBytes(Path.Combine(fixtures, "image-extended-12.jpg"));
         _lossless = File.ReadAllBytes(Path.Combine(fixtures, "image-lossless-16.jpg"));
-        _output = new byte[ImageDecoders.GetSize(_baseline, CancellationToken.None).RgbaByteCount];
+        _output = new byte[ImageDecoders.GetSize(_baseline, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Reconstructs an interleaved baseline image.</summary>

@@ -57,11 +57,11 @@ public class HyperCodecsContainerBenchmarks
     [Benchmark]
     public long ReadAll()
     {
-        _ = _container!.Seek(TimeSpan.Zero);
+        _ = Required.Value(_container).Seek(TimeSpan.Zero);
         var bytes = 0L;
-        while (_container.ReadPacket(_packet!))
+        while (_container.ReadPacket(Required.Value(_packet)))
         {
-            bytes += _packet!.Length;
+            bytes += Required.Value(_packet).Length;
         }
 
         return bytes;
@@ -70,12 +70,12 @@ public class HyperCodecsContainerBenchmarks
     /// <summary>Seeks into the file.</summary>
     /// <returns>Whether the file moved.</returns>
     [Benchmark]
-    public bool SeekInside() => _container!.Seek(TimeSpan.FromSeconds(SeekTarget));
+    public bool SeekInside() => Required.Value(_container).Seek(TimeSpan.FromSeconds(SeekTarget));
 
     /// <summary>Opens the file under test.</summary>
     /// <returns>The container.</returns>
     /// <exception cref="InvalidDataException">The file did not open.</exception>
     private MediaContainer OpenSource() => (Source == WaveName
-        ? MediaContainers.Open(new MemoryStream(_wave!, false))
+        ? MediaContainers.Open(new MemoryStream(Required.Value(_wave), false))
         : MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", Source))) ?? throw new InvalidDataException($"{Source} did not open.");
 }

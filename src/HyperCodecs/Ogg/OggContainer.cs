@@ -17,8 +17,14 @@ namespace HyperCodecs.Ogg;
 [DebuggerDisplay("OggContainer: {Duration}")]
 internal sealed class OggContainer : MediaContainer
 {
-    /// <summary>The header packets of a Vorbis stream.</summary>
-    private const int VorbisHeaders = 3;
+    /// <summary>The packet type of the Vorbis identification header.</summary>
+    private const byte IdentificationType = 1;
+
+    /// <summary>The packet type of the Vorbis comment header.</summary>
+    private const byte CommentType = 3;
+
+    /// <summary>The packet type of the Vorbis setup header.</summary>
+    private const byte SetupType = 5;
 
     /// <summary>The bytes of the packet type and the word "vorbis".</summary>
     private const int VorbisMarker = 7;
@@ -70,7 +76,7 @@ internal sealed class OggContainer : MediaContainer
         _preSkip = preSkip;
         _rate = track.SampleRate;
         Tracks = [track];
-        Duration = TimeSpan.FromSeconds((double)Math.Max(0, FindLastGranule(window, reader.Serial) - preSkip) / _rate);
+        Duration = ContainerDuration.FromSeconds((double)Math.Max(0, FindLastGranule(window, reader.Serial) - preSkip) / _rate);
     }
 
     /// <inheritdoc/>
@@ -141,18 +147,23 @@ internal sealed class OggContainer : MediaContainer
         BinaryPrimitives.WriteInt64LittleEndian(configuration.AsSpan(fixedLength), FindLastGranule(window, reader.Serial));
         var rate = BinaryPrimitives.ReadInt32LittleEndian(identification.AsSpan(RateIndex));
         var track = new MediaTrack(0, MediaTrackKind.Audio, MediaCodec.Vorbis, rate, identification[ChannelIndex], 0, 0, 0, configuration);
-        return new(window, reader, track, reader.NextPageOffset, 0);
+        try
+        {
+            return new(window, reader, track, reader.NextPageOffset, 0);
+        }
+        catch (InvalidDataException)
+        {
+            reader.Dispose();
+            window.Release();
+            stream.Position = start;
+            return null;
+        }
     }
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
         // The window does not own the stream; the container does, through it. The window and reader give their buffers back to the pool.
-        if (!disposing)
-        {
-            return;
-        }
-
         _reader.Dispose();
         _window.Release();
     }
@@ -174,7 +185,17 @@ internal sealed class OggContainer : MediaContainer
         }
 
         var track = new MediaTrack(0, MediaTrackKind.Audio, MediaCodec.Opus, OpusHead.OutputRate, head.Channels, 0, 0, 0, head.Packet);
-        return new(window, reader, track, reader.NextPageOffset, head.PreSkip);
+        try
+        {
+            return new(window, reader, track, reader.NextPageOffset, head.PreSkip);
+        }
+        catch (InvalidDataException)
+        {
+            reader.Dispose();
+            window.Release();
+            stream.Position = start;
+            return null;
+        }
     }
 
     /// <summary>Reads the identification and setup packets of a Vorbis stream.</summary>
@@ -182,20 +203,13 @@ internal sealed class OggContainer : MediaContainer
     /// <returns>The two packets, or <see langword="null"/> when the first stream is not Vorbis.</returns>
     private static OggHeaders? ReadVorbisHeaders(OggPacketReader reader)
     {
-        byte[]? identification = null;
-        byte[]? setup = null;
-        for (var index = 0; index < VorbisHeaders; index++)
+        if (!IsVorbisHeader(reader, IdentificationType))
         {
-            if (!IsVorbisHeader(reader, (byte)((index * ConfigurationParts) + 1)))
-            {
-                return null;
-            }
-
-            identification = index == 0 ? reader.Packet.ToArray() : identification;
-            setup = index == VorbisHeaders - 1 ? reader.Packet.ToArray() : setup;
+            return null;
         }
 
-        return identification is null || setup is null ? null : new(identification, setup);
+        var identification = reader.Packet.ToArray();
+        return IsVorbisHeader(reader, CommentType) && IsVorbisHeader(reader, SetupType) ? new(identification, reader.Packet.ToArray()) : null;
     }
 
     /// <summary>Reads the next packet and checks that it is a Vorbis header of a type.</summary>
@@ -260,7 +274,8 @@ internal sealed class OggContainer : MediaContainer
             }
             else
             {
-                high = header.Offset;
+                // A page that starts at the end of the range is not an improvement, so the range must still shrink when one long page fills it.
+                high = header.Offset < high ? header.Offset : middle;
             }
         }
 

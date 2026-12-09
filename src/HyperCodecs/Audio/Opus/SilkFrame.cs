@@ -18,27 +18,27 @@ internal static class SilkFrame
     internal static int Decode(SilkChannel channel, ref OpusRangeDecoder decoder, Span<short> output, bool lost, int codingMode, SilkSynthesisScratch scratch)
     {
         var length = channel.FrameLength;
-        channel.Parameters.LtpScaleQ14 = 0;
+        channel.Parameters.LongTermPredictionScaleFixedPoint14 = 0;
         if (lost)
         {
-            SilkPlc.Process(channel, output, lost: true);
+            SilkPacketLossConcealment.Process(channel, output, lost: true);
         }
         else
         {
             SilkIndexReader.Read(channel, ref decoder, channel.FramesDecoded, redundant: false, codingMode);
-            SilkPulses.Decode(ref decoder, scratch.Pulses, channel.Indices.SignalType, channel.Indices.QuantOffsetType, channel.FrameLength);
+            SilkPulses.Decode(ref decoder, scratch.Pulses, channel.Indices.SignalType, channel.Indices.QuantisationOffsetType, channel.FrameLength);
             SilkParameters.Decode(channel, codingMode);
             length = channel.FrameLength;
             SilkSynthesis.Decode(channel, output, scratch);
-            SilkPlc.Process(channel, output, lost: false);
+            SilkPacketLossConcealment.Process(channel, output, lost: false);
             channel.LossCount = 0;
             channel.PreviousSignalType = channel.Indices.SignalType;
             channel.FirstFrameAfterReset = false;
         }
 
         UpdateOutputBuffer(channel, output);
-        SilkPlc.GlueFrames(channel, output, length);
-        SilkCng.Apply(channel, output, length);
+        SilkPacketLossConcealment.GlueFrames(channel, output, length);
+        SilkComfortNoiseGeneration.Apply(channel, output, length);
         channel.PreviousLag = channel.Parameters.PitchLags[channel.SubframeCount - 1];
         return length;
     }
@@ -48,7 +48,7 @@ internal static class SilkFrame
     /// <param name="output">The decoded frame.</param>
     private static void UpdateOutputBuffer(SilkChannel channel, ReadOnlySpan<short> output)
     {
-        var keep = channel.LtpMemoryLength - channel.FrameLength;
+        var keep = channel.LongTermPredictionMemoryLength - channel.FrameLength;
         channel.OutputBuffer.AsSpan(channel.FrameLength, keep).CopyTo(channel.OutputBuffer);
         output[..channel.FrameLength].CopyTo(channel.OutputBuffer.AsSpan(keep));
     }

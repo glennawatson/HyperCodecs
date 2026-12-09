@@ -15,11 +15,11 @@ internal readonly record struct BigTiffJpegDirectory(TiffGeometry Geometry, Jpeg
     /// <summary>The base strip directory entries, including JPEGTables.</summary>
     private const int StripEntries = 14;
 
-    /// <summary>The additional YCbCr subsampling, positioning and reference entries.</summary>
+    /// <summary>The additional luma-chroma subsampling, positioning and reference entries.</summary>
     private const int ChromaEntries = 3;
 
     /// <summary>Three inline SHORTs with a sample depth of eight.</summary>
-    private const ulong YCbCrBits = 0x0000_0008_0008_0008;
+    private const ulong LumaChromaBits = 0x0000_0008_0008_0008;
 
     /// <summary>Gets the segment count without narrowing it to the managed array range.</summary>
     internal long Count => (long)Geometry.Across * Geometry.Down;
@@ -42,7 +42,7 @@ internal readonly record struct BigTiffJpegDirectory(TiffGeometry Geometry, Jpeg
     /// <summary>Gets whether the JPEG frame stores one grayscale channel.</summary>
     private bool Gray => Sampling.Color == JpegColor.Gray;
 
-    /// <summary>Gets the sorted IFD entry count.</summary>
+    /// <summary>Gets the sorted image file directory entry count.</summary>
     private int EntryCount => StripEntries + (Gray ? 0 : ChromaEntries) + (Geometry.Tiled ? 1 : 0);
 
     /// <summary>Gets the position of the optional six RATIONAL reference values.</summary>
@@ -83,7 +83,7 @@ internal readonly record struct BigTiffJpegDirectory(TiffGeometry Geometry, Jpeg
     private static int Align(int value) => (value + (sizeof(ulong) - 1)) & ~(sizeof(ulong) - 1);
 
     /// <summary>Writes the early sorted entries and the strip fields when applicable.</summary>
-    /// <param name="entries">The first IFD entry.</param>
+    /// <param name="entries">The first image file directory entry.</param>
     /// <param name="count">The number of segments.</param>
     /// <param name="offsets">The inline offset or the table location.</param>
     /// <param name="lengths">The inline length or the table location.</param>
@@ -93,9 +93,9 @@ internal readonly record struct BigTiffJpegDirectory(TiffGeometry Geometry, Jpeg
         var channels = (uint)Sampling.Components;
         entries = WriteEntry(entries, TiffTag.Width, TiffFieldType.Long, 1, (uint)Geometry.Size.Width);
         entries = WriteEntry(entries, TiffTag.Height, TiffFieldType.Long, 1, (uint)Geometry.Size.Height);
-        entries = WriteEntry(entries, TiffTag.BitsPerSample, TiffFieldType.Short, channels, Gray ? TiffSampleLayout.ByteBits : YCbCrBits);
+        entries = WriteEntry(entries, TiffTag.BitsPerSample, TiffFieldType.Short, channels, Gray ? TiffSampleLayout.ByteBits : LumaChromaBits);
         entries = WriteEntry(entries, TiffTag.Compression, TiffFieldType.Short, 1, TiffCompression.Jpeg);
-        var color = Gray ? TiffPhotometric.BlackIsZero : TiffPhotometric.YCbCr;
+        var color = Gray ? TiffPhotometric.BlackIsZero : TiffPhotometric.LumaChroma;
         entries = WriteEntry(entries, TiffTag.Photometric, TiffFieldType.Short, 1, (uint)color);
         if (!Geometry.Tiled)
         {
@@ -116,14 +116,14 @@ internal readonly record struct BigTiffJpegDirectory(TiffGeometry Geometry, Jpeg
     }
 
     /// <summary>Writes centered, full-range Rec. 601 color metadata.</summary>
-    /// <param name="entries">The remaining IFD entries.</param>
+    /// <param name="entries">The remaining image file directory entries.</param>
     /// <param name="references">The out-of-line reference codes.</param>
     private void WriteChroma(Span<byte> entries, Span<byte> references)
     {
         const uint Factors = 2;
         var spacing = (uint)Sampling.Horizontal | ((uint)Sampling.Vertical << TiffSampleLayout.ShortBits);
-        entries = WriteEntry(entries, TiffTag.YCbCrSubsampling, TiffFieldType.Short, Factors, spacing);
-        entries = WriteEntry(entries, TiffTag.YCbCrPositioning, TiffFieldType.Short, 1, 1);
+        entries = WriteEntry(entries, TiffTag.LumaChromaSubsampling, TiffFieldType.Short, Factors, spacing);
+        entries = WriteEntry(entries, TiffTag.LumaChromaPositioning, TiffFieldType.Short, 1, 1);
         _ = WriteEntry(entries, TiffTag.ReferenceBlackWhite, TiffFieldType.Rational, Tiff8BitSegmentDirectory.ReferenceCount, (uint)ReferenceOffset);
         Tiff8BitSegmentDirectory.WriteReferenceCodes(references);
     }

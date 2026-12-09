@@ -51,8 +51,8 @@ internal static class TiffFaxWriteDirectory
         BinaryPrimitives.WriteUInt16LittleEndian(metadata, EntryCount);
         var nextPointer = WriteEntries(metadata[sizeof(ushort)..], page.Size, layout);
         BinaryPrimitives.WriteUInt32LittleEndian(nextPointer, nextOffset);
-        ClassicTiffFields.WriteResolution(metadata[DirectoryBytes..], page.HorizontalDpi);
-        ClassicTiffFields.WriteResolution(metadata[(DirectoryBytes + RationalBytes)..], page.VerticalDpi);
+        ClassicTiffFields.WriteResolution(metadata[DirectoryBytes..], page.HorizontalDotsPerInch);
+        ClassicTiffFields.WriteResolution(metadata[(DirectoryBytes + RationalBytes)..], page.VerticalDotsPerInch);
         destination.Advance(PageMetadataBytes);
     }
 

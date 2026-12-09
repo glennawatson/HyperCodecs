@@ -16,16 +16,16 @@ internal static class Jpeg2000CieLabWire
     private const int ChannelBytes = sizeof(uint) + sizeof(uint);
 
     /// <summary>The position of the b* channel's range and offset.</summary>
-    private const int BOffset = ChannelBytes + ChannelBytes;
+    private const int BlueYellowOffset = ChannelBytes + ChannelBytes;
 
     /// <summary>The position of the illuminant code.</summary>
-    private const int IlluminantOffset = BOffset + ChannelBytes;
+    private const int IlluminantOffset = BlueYellowOffset + ChannelBytes;
 
     /// <summary>Reads the optional fields from a validated colour specification.</summary>
     /// <param name="payload">The complete CIELab EP payload.</param>
     /// <returns>The three native ranges and the illuminant code.</returns>
     internal static Jpeg2000CieLabParameters Read(ReadOnlySpan<byte> payload) =>
-        new(ReadChannel(payload), ReadChannel(payload[ChannelBytes..]), ReadChannel(payload[BOffset..]), BinaryPrimitives.ReadUInt32BigEndian(payload[IlluminantOffset..]));
+        new(ReadChannel(payload), ReadChannel(payload[ChannelBytes..]), ReadChannel(payload[BlueYellowOffset..]), BinaryPrimitives.ReadUInt32BigEndian(payload[IlluminantOffset..]));
 
     /// <summary>Writes the three channel definitions and the selected illuminant.</summary>
     /// <param name="parameters">The explicit CIELab declaration.</param>
@@ -34,7 +34,7 @@ internal static class Jpeg2000CieLabWire
     {
         WriteChannel(parameters.Lightness, payload);
         WriteChannel(parameters.A, payload[ChannelBytes..]);
-        WriteChannel(parameters.B, payload[BOffset..]);
+        WriteChannel(parameters.B, payload[BlueYellowOffset..]);
         BinaryPrimitives.WriteUInt32BigEndian(payload[IlluminantOffset..], parameters.IlluminantCode);
     }
 

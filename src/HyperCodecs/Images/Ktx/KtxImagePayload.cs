@@ -18,8 +18,8 @@ internal static class KtxImagePayload
     /// <param name="bc7">Whether the payload uses BC7.</param>
     /// <returns>The encoded level size.</returns>
     internal static uint GetLength(ImageSize size, bool bc7) => bc7
-        ? (uint)DdsMipLayout.BlockCount(size.Width) * (uint)DdsMipLayout.BlockCount(size.Height) * BlockBytes
-        : (uint)size.RgbaByteCount;
+        ? (uint)DdsMipmapLayout.BlockCount(size.Width) * (uint)DdsMipmapLayout.BlockCount(size.Height) * BlockBytes
+        : (uint)size.RedGreenBlueAlphaByteCount;
 
     /// <summary>Streams packed pixels or compressed blocks to the output.</summary>
     /// <param name="pixels">The tightly packed input RGBA pixels.</param>

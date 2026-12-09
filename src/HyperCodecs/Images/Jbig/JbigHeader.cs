@@ -164,7 +164,7 @@ internal readonly record struct JbigHeader(ImageSize Size, int StripeRows, int M
         }
 
         var size = new ImageSize((int)width, (int)height);
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         return size;
     }
 }

@@ -17,7 +17,7 @@ public sealed class Mp3Decoder : AudioDecoder
     /// <summary>The most bytes of earlier data a frame can use.</summary>
     private const int ReservoirBytes = 511;
 
-    /// <summary>The bytes the reservoir has room for: the earlier data and the largest frame.</summary>
+    /// <summary>The bytes the reservoir has room for: the earlier data and the largest layer III frame, which has 1441 bytes.</summary>
     private const int ReservoirCapacity = 4_096;
 
     /// <summary>The most channels in a frame.</summary>
@@ -30,7 +30,7 @@ public sealed class Mp3Decoder : AudioDecoder
     private readonly Mp3StreamTag _tag;
 
     /// <summary>The side information of the frame being decoded.</summary>
-    private readonly Mp3SideInfo _sideInfo = new();
+    private readonly Mp3SideInformation _sideInformation = new();
 
     /// <summary>The earlier main data followed by this frame's.</summary>
     private readonly byte[] _reservoir = new byte[ReservoirCapacity];
@@ -120,9 +120,9 @@ public sealed class Mp3Decoder : AudioDecoder
     /// <param name="frame">Receives the interleaved sound.</param>
     private void DecodeFrame(in Mp3FrameHeader header, ReadOnlySpan<byte> data, Span<float> frame)
     {
-        var sideStart = Mp3FrameHeader.Length + (header.HasCrc ? Mp3FrameHeader.CrcLength : 0);
-        var mainStart = sideStart + header.SideInfoLength;
-        if (mainStart > data.Length || !_sideInfo.Read(header, data.Slice(sideStart, header.SideInfoLength)))
+        var sideStart = Mp3FrameHeader.Length + (header.HasCyclicRedundancyCheck ? Mp3FrameHeader.CyclicRedundancyCheckLength : 0);
+        var mainStart = sideStart + header.SideInformationLength;
+        if (!_sideInformation.Read(header, data.Slice(sideStart, header.SideInformationLength)))
         {
             _reservoirLength = 0;
             return;
@@ -130,20 +130,14 @@ public sealed class Mp3Decoder : AudioDecoder
 
         var earlier = _reservoirLength;
         var main = data[mainStart..];
-        var available = earlier + main.Length <= ReservoirCapacity;
-        var usable = available && _sideInfo.MainDataBegin <= earlier;
-        if (available)
+        main.CopyTo(_reservoir.AsSpan(earlier));
+        if (_sideInformation.MainDataBegin <= earlier)
         {
-            main.CopyTo(_reservoir.AsSpan(earlier));
-        }
-
-        if (usable)
-        {
-            var start = earlier - _sideInfo.MainDataBegin;
+            var start = earlier - _sideInformation.MainDataBegin;
             DecodeGranules(header, _reservoir.AsSpan(start, earlier + main.Length - start), frame);
         }
 
-        KeepReservoir(available ? earlier + main.Length : 0);
+        KeepReservoir(earlier + main.Length);
     }
 
     /// <summary>Keeps the last bytes of main data for the next frame.</summary>
@@ -161,7 +155,7 @@ public sealed class Mp3Decoder : AudioDecoder
     /// <param name="frame">Receives the interleaved sound.</param>
     private void DecodeGranules(in Mp3FrameHeader header, ReadOnlySpan<byte> main, Span<float> frame)
     {
-        var reader = new MsbBitReader(main);
+        var reader = new MostSignificantBitReader(main);
         var channels = header.Channels;
         var granules = header.IsMpeg1 ? MostGranules : 1;
         long bit = 0;
@@ -169,18 +163,18 @@ public sealed class Mp3Decoder : AudioDecoder
         {
             for (var channel = 0; channel < channels; channel++)
             {
-                var info = _sideInfo.Granules[granule][channel];
+                var information = _sideInformation.Granules[granule][channel];
                 reader.Seek(bit);
-                DecodeChannel(ref reader, header, info, granule, channel, bit + info.Part23Length);
-                bit += info.Part23Length;
+                DecodeChannel(ref reader, header, information, granule, channel, bit + information.Part23Length);
+                bit += information.Part23Length;
             }
 
             ProcessStereo(header, granule);
             for (var channel = 0; channel < channels; channel++)
             {
-                var info = _sideInfo.Granules[granule][channel];
-                var widths = Mp3Bands.Widths(header, info);
-                Mp3Hybrid.Run(header, info, widths, _used[channel], _coefficients[channel], _overlap[channel], _slots);
+                var information = _sideInformation.Granules[granule][channel];
+                var widths = Mp3Bands.Widths(header, information);
+                Mp3Hybrid.Run(header, information, widths, _used[channel], _coefficients[channel], _overlap[channel], _slots);
                 _synthesis[channel].Run(_slots, frame, (granule * Mp3Tables.GranuleSamples * channels) + channel, channels);
             }
         }
@@ -189,20 +183,20 @@ public sealed class Mp3Decoder : AudioDecoder
     /// <summary>Reads and scales the coefficients of one channel of a granule.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="header">The frame header.</param>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <param name="granule">The granule.</param>
     /// <param name="channel">The channel.</param>
     /// <param name="endBit">The bit where this granule's data ends.</param>
-    private void DecodeChannel(ref MsbBitReader reader, in Mp3FrameHeader header, Mp3GranuleChannel info, int granule, int channel, long endBit)
+    private void DecodeChannel(ref MostSignificantBitReader reader, in Mp3FrameHeader header, Mp3GranuleChannel information, int granule, int channel, long endBit)
     {
-        var widths = Mp3Bands.Widths(header, info);
+        var widths = Mp3Bands.Widths(header, information);
         var scalefactors = _scalefactors[channel];
-        Mp3Scalefactors.Read(ref reader, header, info, granule, channel, scalefactors);
-        var ok = Mp3Huffman.Decode(ref reader, info, widths, endBit, _values, out var used);
+        Mp3Scalefactors.Read(ref reader, header, information, granule, channel, scalefactors);
+        var ok = Mp3Huffman.Decode(ref reader, information, widths, endBit, _values, out var used);
         _used[channel] = ok ? used : 0;
         if (ok)
         {
-            Mp3Dequantizer.Apply(header, info, widths, scalefactors, _values, used, _coefficients[channel]);
+            Mp3Dequantizer.Apply(header, information, widths, scalefactors, _values, used, _coefficients[channel]);
         }
         else
         {
@@ -220,7 +214,7 @@ public sealed class Mp3Decoder : AudioDecoder
             return;
         }
 
-        var right = _sideInfo.Granules[granule][1];
+        var right = _sideInformation.Granules[granule][1];
         Mp3Stereo.Process(header, right, Mp3Bands.Widths(header, right), _scalefactors[1], _coefficients[0], _coefficients[1]);
         _used[0] = Math.Max(_used[0], _used[1]);
         _used[1] = _used[0];

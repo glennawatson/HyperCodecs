@@ -37,7 +37,7 @@ public sealed class IccRenderingTests
         var profile = IccProfile.Read(IccRenderingTestProfile.CreateLookup(staged, lab, relativeTag), token);
         ReadOnlySpan<float> inputs = [Cyan, Magenta, Yellow, Black];
         var relative = IccLookupTransform.Read(profile, token).ToXyz(inputs, token);
-        var compensation = IccPcsAdjustment.BlackPointCompensation(0, Black);
+        var compensation = IccProfileConnectionSpaceAdjustment.BlackPointCompensation(0, Black);
         var absolute = IccLookupTransform.Read(profile, IccLookupIntent.AbsoluteColorimetric, compensation, token).ToXyz(inputs, token);
         await Assert.That(Near(absolute, AbsoluteReference(relative))).IsTrue();
     }
@@ -52,7 +52,7 @@ public sealed class IccRenderingTests
     [Arguments(false, IccLookupIntent.RelativeColorimetric)]
     [Arguments(true, IccLookupIntent.AbsoluteColorimetric)]
     [Arguments(true, IccLookupIntent.RelativeColorimetric)]
-    public async Task TransformToRgb_InterleavedRows_ApplyXyzAdjustment(bool staged, IccLookupIntent intent, CancellationToken token)
+    public async Task TransformToRedGreenBlue_InterleavedRows_ApplyXyzAdjustment(bool staged, IccLookupIntent intent, CancellationToken token)
     {
         const int Pixels = 617;
         const int Seed = 111;
@@ -64,15 +64,15 @@ public sealed class IccRenderingTests
         var actual = new byte[Pixels * Outputs];
         var expected = new byte[actual.Length];
         var profile = IccProfile.Read(IccRenderingTestProfile.CreateLookup(staged, lab: true, relative: true), token);
-        var mapping = IccPcsAdjustment.BlackPointCompensation(0, DestinationBlack);
+        var mapping = IccProfileConnectionSpaceAdjustment.BlackPointCompensation(0, DestinationBlack);
         var adjusted = IccLookupTransform.Read(profile, intent, mapping, token);
         var relative = IccLookupTransform.Read(profile, token);
-        adjusted.TransformToRgb(device, actual, token);
+        adjusted.TransformToRedGreenBlue(device, actual, token);
         WriteReference(relative, device, expected, intent, DestinationBlack, token);
         await Assert.That(actual.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 
-    /// <summary>Uses media white for RGB matrix colour and both grayscale connection spaces.</summary>
+    /// <summary>Uses media white for red-green-blue matrix colour and both grayscale connection spaces.</summary>
     /// <param name="gray">Whether to read a grayscale profile.</param>
     /// <param name="lab">Whether the grayscale samples represent L*.</param>
     /// <param name="token">Cancels parsing or conversion.</param>
@@ -104,7 +104,7 @@ public sealed class IccRenderingTests
     [Test]
     public async Task BlackPointCompensation_LargeScale_PreservesWhite()
     {
-        var adjustment = IccPcsAdjustment.BlackPointCompensation(double.BitDecrement(1), 0);
+        var adjustment = IccProfileConnectionSpaceAdjustment.BlackPointCompensation(double.BitDecrement(1), 0);
         await Assert.That(adjustment.Apply(D50)).IsEqualTo(D50);
     }
 
@@ -119,8 +119,8 @@ public sealed class IccRenderingTests
     [Arguments(1.0)]
     public async Task BlackPointCompensation_InvalidLuminance_Throws(double value)
     {
-        await Assert.That(() => IccPcsAdjustment.BlackPointCompensation(value, 0)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => IccPcsAdjustment.BlackPointCompensation(0, value)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => IccProfileConnectionSpaceAdjustment.BlackPointCompensation(value, 0)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => IccProfileConnectionSpaceAdjustment.BlackPointCompensation(0, value)).Throws<ArgumentOutOfRangeException>();
     }
 
     /// <summary>Rejects absolute colorimetry for profiles without a usable source media white.</summary>
@@ -149,7 +149,7 @@ public sealed class IccRenderingTests
         await Assert.That(() => ReadAbsoluteChannels(bytes, token)).Throws<InvalidDataException>();
     }
 
-    /// <summary>Uses the same black-point compensation with an RGB matrix or a grayscale curve.</summary>
+    /// <summary>Uses the same black-point compensation with a red-green-blue matrix or a grayscale curve.</summary>
     /// <param name="gray">Whether the source is a monochrome profile.</param>
     /// <param name="token">Cancels parsing and conversion.</param>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -161,7 +161,7 @@ public sealed class IccRenderingTests
         const double BlackLum = 0.125;
         var bytes = gray ? IccRenderingTestProfile.CreateGray(lab: true) : IccRenderingTestProfile.CreateMatrix(token);
         var profile = IccProfile.Read(bytes, token);
-        var transform = IccMatrixTransform.Read(profile, IccLookupIntent.RelativeColorimetric, IccPcsAdjustment.BlackPointCompensation(0, BlackLum), token);
+        var transform = IccMatrixTransform.Read(profile, IccLookupIntent.RelativeColorimetric, IccProfileConnectionSpaceAdjustment.BlackPointCompensation(0, BlackLum), token);
         var output = new IccXyz[1];
         transform.Transform(gray ? [0] : [0, 0, 0], output, token);
         await Assert.That(Near(output[0], new(D50.X * BlackLum, BlackLum, D50.Z * BlackLum))).IsTrue();
@@ -182,17 +182,17 @@ public sealed class IccRenderingTests
         var wholeRow = new IccXyz[Count];
         var pixels = new IccXyz[Count];
         var profile = IccProfile.Read(IccRenderingTestProfile.CreateMatrix(token), token);
-        var transform = IccMatrixTransform.Read(profile, IccLookupIntent.RelativeColorimetric, IccPcsAdjustment.BlackPointCompensation(BlackLum, 0), token);
+        var transform = IccMatrixTransform.Read(profile, IccLookupIntent.RelativeColorimetric, IccProfileConnectionSpaceAdjustment.BlackPointCompensation(BlackLum, 0), token);
         transform.Transform(data, wholeRow, token);
-        for (var i = 0; i < Count; i++)
+        for (var index = 0; index < Count; index++)
         {
-            transform.Transform(data.AsSpan(i * Channels, Channels), pixels.AsSpan(i, 1), token);
+            transform.Transform(data.AsSpan(index * Channels, Channels), pixels.AsSpan(index, 1), token);
         }
 
         await Assert.That(wholeRow.AsSpan().SequenceEqual(pixels)).IsTrue();
     }
 
-    /// <summary>Converts the PCS reference to ICC-absolute colorimetry.</summary>
+    /// <summary>Converts the profile connection space reference to ICC-absolute colorimetry.</summary>
     /// <param name="relative">A media-relative source colour.</param>
     /// <returns>One absolute XYZ colour.</returns>
     private static IccXyz AbsoluteReference(IccXyz relative)
@@ -201,7 +201,7 @@ public sealed class IccRenderingTests
         return new(relative.X * (white.X / D50.X), relative.Y * white.Y, relative.Z * (white.Z / D50.Z));
     }
 
-    /// <summary>Writes an independent per-pixel PCS-adjusted reference.</summary>
+    /// <summary>Writes an independent per-pixel profile connection space-adjusted reference.</summary>
     /// <param name="relative">The profile's unadjusted device transform.</param>
     /// <param name="source">The interleaved device input.</param>
     /// <param name="target">The output sRGB reference.</param>
@@ -222,14 +222,14 @@ public sealed class IccRenderingTests
             }
 
             var xyz = relative.ToXyz(samples, token);
-            IccSrgb.WriteRgb(intent == IccLookupIntent.AbsoluteColorimetric ? AbsoluteReference(xyz) : BlackReference(xyz, destinationBlack), target);
+            IccSrgb.WriteRedGreenBlue(intent == IccLookupIntent.AbsoluteColorimetric ? AbsoluteReference(xyz) : BlackReference(xyz, destinationBlack), target);
             source = source[Inputs..];
             target = target[Outputs..];
         }
     }
 
     /// <summary>Shifts zero black towards a neutral destination black while retaining white.</summary>
-    /// <param name="input">The relative PCS source colour.</param>
+    /// <param name="input">The relative profile connection space source colour.</param>
     /// <param name="black">The neutral destination black's Y component.</param>
     /// <returns>The compensated colour.</returns>
     private static IccXyz BlackReference(IccXyz input, double black)
@@ -246,7 +246,7 @@ public sealed class IccRenderingTests
         const double Unit = 1.0 / (byte.MaxValue + 1);
         var source = codes[0] * Unit;
         var destination = codes[1] * Unit;
-        var map = IccPcsAdjustment.BlackPointCompensation(source, destination);
+        var map = IccProfileConnectionSpaceAdjustment.BlackPointCompensation(source, destination);
         return Near(map.Apply(D50), D50)
             && Near(map.Apply(new(D50.X * source, source, D50.Z * source)), new(D50.X * destination, destination, D50.Z * destination));
     }

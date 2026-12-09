@@ -11,26 +11,26 @@ public enum MpegVideoFrameRate
     None = 0,
 
     /// <summary>24000/1001 frames per second.</summary>
-    Fps24000Over1001 = 1,
+    FramesPerSecond24000Over1001 = 1,
 
     /// <summary>24 frames per second.</summary>
-    Fps24 = 2,
+    FramesPerSecond24 = 2,
 
     /// <summary>25 frames per second.</summary>
-    Fps25 = 3,
+    FramesPerSecond25 = 3,
 
     /// <summary>30000/1001 frames per second.</summary>
-    Fps30000Over1001 = 4,
+    FramesPerSecond30000Over1001 = 4,
 
     /// <summary>30 frames per second.</summary>
-    Fps30 = 5,
+    FramesPerSecond30 = 5,
 
     /// <summary>50 frames per second.</summary>
-    Fps50 = 6,
+    FramesPerSecond50 = 6,
 
     /// <summary>60000/1001 frames per second.</summary>
-    Fps60000Over1001 = 7,
+    FramesPerSecond60000Over1001 = 7,
 
     /// <summary>60 frames per second.</summary>
-    Fps60 = 8,
+    FramesPerSecond60 = 8,
 }

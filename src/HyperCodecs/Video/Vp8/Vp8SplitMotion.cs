@@ -52,7 +52,7 @@ internal static class Vp8SplitMotion
     /// <param name="edges">The subblock vectors bordering the macroblock.</param>
     /// <param name="vectors">The per-subblock vectors in raster order.</param>
     internal static void Read(
-        scoped ref Vp8Bool bits,
+        scoped ref Vp8Boolean bits,
         scoped ReadOnlySpan<byte> probabilities,
         Vp8MotionVector best,
         scoped Vp8MotionEdges edges,
@@ -96,7 +96,7 @@ internal static class Vp8SplitMotion
     /// <param name="above">The previously decoded values immediately above.</param>
     /// <returns>The decoded vector for the whole subblock group.</returns>
     private static Vp8MotionVector ReadGroup(
-        scoped ref Vp8Bool bits,
+        scoped ref Vp8Boolean bits,
         scoped ReadOnlySpan<byte> probabilities,
         Vp8MotionVector best,
         Vp8MotionVector left,

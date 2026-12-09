@@ -13,7 +13,7 @@ namespace HyperCodecs.Images.OpenExr;
 internal static class OpenExrImage
 {
     /// <summary>The working limit for the expanded size of one compressed chunk.</summary>
-    private const int MaxCompressedChunkBytes = 64 * 1024 * 1024;
+    private const int MaximumCompressedChunkBytes = 64 * 1024 * 1024;
 
     /// <summary>Writes straight-alpha RGBA8 without tone mapping or colour management.</summary>
     /// <param name="source">The complete OpenEXR file.</param>
@@ -21,7 +21,7 @@ internal static class OpenExrImage
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The dimensions of the data window.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ImageSize DecodeRgba8(ReadOnlyMemory<byte> source, Span<byte> destination, CancellationToken cancellationToken) =>
+    internal static ImageSize DecodeRedGreenBlueAlpha8(ReadOnlyMemory<byte> source, Span<byte> destination, CancellationToken cancellationToken) =>
         Decode(source, new([], destination), cancellationToken);
 
     /// <summary>Decodes the chunks identified by the offset table.</summary>
@@ -36,7 +36,7 @@ internal static class OpenExrImage
         var header = OpenExrHeader.Read(source.Span, cancellationToken);
         var channels = header.Channels.GetOutputChannels();
         var grid = OpenExrChunkGrid.Create(header);
-        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Capacity, header.Size.RgbaByteCount, nameof(destination));
+        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Capacity, header.Size.RedGreenBlueAlphaByteCount, nameof(destination));
         var table = source.Span[header.OffsetTable..];
         if (grid.Count > table.Length / sizeof(ulong))
         {
@@ -133,15 +133,15 @@ internal static class OpenExrImage
             throw new InvalidDataException("Truncated uncompressed OpenEXR chunk.");
         }
 
-        if (rawLength > MaxCompressedChunkBytes)
+        if (rawLength > MaximumCompressedChunkBytes)
         {
             throw new NotSupportedException("An expanded OpenEXR chunk exceeds 64 MiB.");
         }
 
-        var maxWidth = Math.Min(grid.Size.Width, grid.BlockSize.Width);
-        var maxHeight = Math.Min(grid.Size.Height, grid.BlockSize.Height);
-        var maxLength = (int)Math.Min((long)maxWidth * maxHeight * header.Channels.BytesPerPixel, MaxCompressedChunkBytes);
-        scratch ??= ArrayPool<byte>.Shared.Rent(maxLength * sizeof(ushort));
+        var maximumWidth = Math.Min(grid.Size.Width, grid.BlockSize.Width);
+        var maximumHeight = Math.Min(grid.Size.Height, grid.BlockSize.Height);
+        var maximumLength = (int)Math.Min((long)maximumWidth * maximumHeight * header.Channels.BytesPerPixel, MaximumCompressedChunkBytes);
+        scratch ??= ArrayPool<byte>.Shared.Rent(maximumLength * sizeof(ushort));
         var transformed = scratch.AsSpan(0, (int)rawLength);
         var output = scratch.AsSpan((int)rawLength, (int)rawLength);
         OpenExrPackedChunk.Expand(packed, header.Compression, transformed, output, ref zlib, cancellationToken);

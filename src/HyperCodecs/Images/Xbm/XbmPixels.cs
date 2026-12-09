@@ -10,7 +10,7 @@ namespace HyperCodecs.Images.Xbm;
 internal static class XbmPixels
 {
     /// <summary>The packed black RGBA pixel in machine byte order.</summary>
-    private static readonly uint Black = BitConverter.IsLittleEndian ? 0xFF000000U : 0x000000FFU;
+    private static readonly uint Black = NativeWords.Reorder(0xFF000000U);
 
     /// <summary>Gets the bit tested by each lane.</summary>
     private static Vector128<uint> BitMasks => Vector128.Create(0x1U, 0x2U, 0x4U, 0x8U);

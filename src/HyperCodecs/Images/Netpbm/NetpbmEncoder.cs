@@ -5,7 +5,6 @@
 using System.Buffers;
 using System.Globalization;
 using System.Runtime.Intrinsics;
-using System.Text.Unicode;
 
 namespace HyperCodecs.Images.Netpbm;
 
@@ -18,8 +17,11 @@ internal static class NetpbmEncoder
     /// <summary>Room for the largest PAM header, including two decimal Int32 dimensions.</summary>
     private const int HeaderCapacity = 96;
 
+    /// <summary>The bytes of the P, digit and newline that start a classic header.</summary>
+    private const int ClassicPrefixBytes = 3;
+
     /// <summary>The RGB bytes in each output pixel.</summary>
-    private const int RgbBytes = PackedRgbSamples.PixelBytes;
+    private const int RedGreenBlueBytes = PackedRedGreenBlueSamples.PixelBytes;
 
     /// <summary>Writes a P7 RGB_ALPHA PAM image, preserving all four samples per pixel.</summary>
     /// <param name="pixels">Packed, top-down, straight RGBA8 pixels.</param>
@@ -30,7 +32,7 @@ internal static class NetpbmEncoder
     {
         cancellationToken.ThrowIfCancellationRequested();
         WriteHeader(size, destination, '7');
-        pixels = pixels[..size.RgbaByteCount];
+        pixels = pixels[..size.RedGreenBlueAlphaByteCount];
         while (!pixels.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -50,14 +52,14 @@ internal static class NetpbmEncoder
     {
         cancellationToken.ThrowIfCancellationRequested();
         WriteHeader(size, destination, '6');
-        pixels = pixels[..size.RgbaByteCount];
+        pixels = pixels[..size.RedGreenBlueAlphaByteCount];
         while (!pixels.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var length = Math.Min(pixels.Length, RasterChunkBytes);
-            var rgbLength = (length / ImageSize.PixelBytes) * RgbBytes;
-            PackedRgbSamples.Copy(pixels[..length], destination.GetSpan(rgbLength)[..rgbLength], bgr: false, Vector128.IsHardwareAccelerated);
-            destination.Advance(rgbLength);
+            var redGreenBlueLength = (length / ImageSize.PixelBytes) * RedGreenBlueBytes;
+            PackedRedGreenBlueSamples.Copy(pixels[..length], destination.GetSpan(redGreenBlueLength)[..redGreenBlueLength], blueGreenRed: false, Vector128.IsHardwareAccelerated);
+            destination.Advance(redGreenBlueLength);
             pixels = pixels[length..];
         }
     }
@@ -88,7 +90,7 @@ internal static class NetpbmEncoder
     {
         cancellationToken.ThrowIfCancellationRequested();
         WriteHeader(size, destination, '5');
-        pixels = pixels[..size.RgbaByteCount];
+        pixels = pixels[..size.RedGreenBlueAlphaByteCount];
         while (!pixels.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -124,7 +126,6 @@ internal static class NetpbmEncoder
     /// <param name="size">The image dimensions.</param>
     /// <param name="destination">The writer receiving the image.</param>
     /// <param name="magicDigit">The ASCII digit identifying the raw Netpbm format.</param>
-    /// <exception cref="InvalidOperationException">The header exceeds its reserved capacity.</exception>
     private static void WriteHeader(ImageSize size, IBufferWriter<byte> destination, char magicDigit)
     {
         // PBM: The Layout. PGM and PPM: The Format, Minimal Subset.
@@ -136,19 +137,48 @@ internal static class NetpbmEncoder
         // https://netpbm.sourceforge.net/doc/pam.html#layout
         // https://netpbm.sourceforge.net/doc/pam.html#tupletype
         var header = destination.GetSpan(HeaderCapacity);
-        int length;
-        var written = magicDigit switch
+        var length = 0;
+        if (magicDigit == '7')
         {
-            '4' => Utf8.TryWrite(header, CultureInfo.InvariantCulture, $"P4\n{size.Width} {size.Height}\n", out length),
-            '5' => Utf8.TryWrite(header, CultureInfo.InvariantCulture, $"P5\n{size.Width} {size.Height}\n255\n", out length),
-            '6' => Utf8.TryWrite(header, CultureInfo.InvariantCulture, $"P6\n{size.Width} {size.Height}\n255\n", out length),
-            _ => Utf8.TryWrite(header, CultureInfo.InvariantCulture, $"P7\nWIDTH {size.Width}\nHEIGHT {size.Height}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", out length),
-        };
-        if (!written)
+            Append(header, ref length, "P7\nWIDTH "u8);
+            AppendNumber(header, ref length, size.Width);
+            Append(header, ref length, "\nHEIGHT "u8);
+            AppendNumber(header, ref length, size.Height);
+            Append(header, ref length, "\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n"u8);
+        }
+        else
         {
-            throw new InvalidOperationException("The Netpbm header exceeds its reserved capacity.");
+            header[0] = (byte)'P';
+            header[1] = (byte)magicDigit;
+            length = ClassicPrefixBytes;
+            header[ClassicPrefixBytes - 1] = (byte)'\n';
+            AppendNumber(header, ref length, size.Width);
+            Append(header, ref length, " "u8);
+            AppendNumber(header, ref length, size.Height);
+            Append(header, ref length, magicDigit == '4' ? "\n"u8 : "\n255\n"u8);
         }
 
         destination.Advance(length);
+    }
+
+    /// <summary>Copies literal header text after the bytes already written.</summary>
+    /// <param name="header">The header buffer.</param>
+    /// <param name="length">The bytes written so far, advanced by the text.</param>
+    /// <param name="text">The text to append.</param>
+    private static void Append(Span<byte> header, ref int length, ReadOnlySpan<byte> text)
+    {
+        text.CopyTo(header[length..]);
+        length += text.Length;
+    }
+
+    /// <summary>Writes a decimal dimension after the bytes already written.</summary>
+    /// <param name="header">The header buffer.</param>
+    /// <param name="length">The bytes written so far, advanced by the digits.</param>
+    /// <param name="value">The dimension.</param>
+    private static void AppendNumber(Span<byte> header, ref int length, int value)
+    {
+        // HeaderCapacity holds the longest header, which has two ten-digit dimensions, so the digits always fit.
+        _ = value.TryFormat(header[length..], out var written, default, CultureInfo.InvariantCulture);
+        length += written;
     }
 }

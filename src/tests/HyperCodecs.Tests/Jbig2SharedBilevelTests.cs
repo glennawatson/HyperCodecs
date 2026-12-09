@@ -13,6 +13,9 @@ namespace HyperCodecs.Tests;
 /// <summary>Checks exact shared glyphs and the PDF streams which reference them.</summary>
 public sealed class Jbig2SharedBilevelTests
 {
+    /// <summary>The number of distinct glyphs on the many-glyph page, which is more than the stack buffers hold.</summary>
+    private const int ManyGlyphCount = 265;
+
     /// <summary>Checks that translated glyphs, including a diagonal join, share one dictionary.</summary>
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>The export count and exact sample assertions.</returns>
@@ -31,18 +34,18 @@ public sealed class Jbig2SharedBilevelTests
         var first = new ImageSize(FirstWidth, FirstHeight);
         var second = new ImageSize(SecondWidth, SecondHeight);
         var blank = new ImageSize(BlankWidth, BlankHeight);
-        var a = NewWhite(first);
-        var b = NewWhite(second);
-        var c = NewWhite(blank);
-        Draw(a, first, new(1, 1));
-        Draw(a, first, new(RightOfFirstPage, 1));
-        Draw(b, second, new(RightOfSecondPage, 0));
-        Draw(b, second, new(0, LowerStrip));
+        var firstBitmap = NewWhite(first);
+        var secondBitmap = NewWhite(second);
+        var blankBitmap = NewWhite(blank);
+        Draw(firstBitmap, first, new(1, 1));
+        Draw(firstBitmap, first, new(RightOfFirstPage, 1));
+        Draw(secondBitmap, second, new(RightOfSecondPage, 0));
+        Draw(secondBitmap, second, new(0, LowerStrip));
         ArrayBufferWriter<byte> globals = new();
         ArrayBufferWriter<byte> pageA = new();
         ArrayBufferWriter<byte> pageB = new();
         ArrayBufferWriter<byte> pageC = new();
-        Jbig2Images.EncodeSharedEmbeddedBilevel([new(a, first, pageA), new(b, second, pageB), new(c, blank, pageC)], globals, token);
+        Jbig2Images.EncodeSharedEmbeddedBilevel([new(firstBitmap, first, pageA), new(secondBitmap, second, pageB), new(blankBitmap, blank, pageC)], globals, token);
 
         const int TwoGlyphs = 2;
         const int ExportCountOffset = Jbig2Encoder.SegmentHeaderLength + sizeof(ushort);
@@ -55,7 +58,7 @@ public sealed class Jbig2SharedBilevelTests
         await Assert.That(UsesDictionary(pageA.WrittenSpan, dictionary.Number, token)).IsTrue();
         await Assert.That(UsesDictionary(pageB.WrittenSpan, dictionary.Number, token)).IsTrue();
         await Assert.That(pageC.WrittenCount).IsEqualTo(Jbig2Encoder.SegmentHeaderLength + Jbig2Encoder.PageInformationLength);
-        await Assert.That(Matches(pageA, globals, a, first, token) && Matches(pageB, globals, b, second, token) && Matches(pageC, globals, c, blank, token)).IsTrue();
+        await Assert.That(Matches(pageA, globals, firstBitmap, first, token) && Matches(pageB, globals, secondBitmap, second, token) && Matches(pageC, globals, blankBitmap, blank, token)).IsTrue();
     }
 
     /// <summary>Checks white pages and invalid later input before any output is written.</summary>
@@ -119,14 +122,14 @@ public sealed class Jbig2SharedBilevelTests
         await Assert.That(Matches(page, globals, pixels, size, token)).IsTrue();
     }
 
-    /// <summary>Checks that a page larger than the text-region raster limit still round-trips as packed MMR.</summary>
+    /// <summary>Checks that a page larger than the text-region raster limit still round-trips as packed doubly modified read.</summary>
     /// <param name="chooseSmallest">Whether to provide an additional eligible page and compare sizes.</param>
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>The fallback segment and packed samples assertions.</returns>
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task EncodeSharedEmbeddedBilevel_LargePackedPage_UsesLosslessMmrWithoutGlobals(bool chooseSmallest, CancellationToken token)
+    public async Task EncodeSharedEmbeddedBilevel_LargePackedPage_UsesLosslessModifiedModifiedReadWithoutGlobals(bool chooseSmallest, CancellationToken token)
     {
         const int Width = 16_384;
         const int Height = 32_768;
@@ -161,30 +164,68 @@ public sealed class Jbig2SharedBilevelTests
         await Assert.That(pixels.AsSpan(1, pixels.Length - sizeof(ushort)).ContainsAnyExcept(byte.MaxValue)).IsFalse();
     }
 
+    /// <summary>Checks that choosing the smallest output for pages that all exceed the text-region raster limit writes each page independently.</summary>
+    /// <param name="token">Cancels encoding and decoding.</param>
+    /// <returns>The empty globals and the packed samples assertions.</returns>
+    [Test]
+    public async Task EncodeSmallestEmbeddedBilevel_OnlyLargePages_WritesIndependentPages(CancellationToken token)
+    {
+        const int Width = 16_384;
+        const int Height = 32_768;
+        const byte BlackFirst = 0x7F;
+        var size = new ImageSize(Width, Height);
+        var pixels = NewWhite(size);
+        pixels[0] = BlackFirst;
+        ArrayBufferWriter<byte> globals = new();
+        ArrayBufferWriter<byte> page = new();
+        var shared = Jbig2Images.EncodeSmallestEmbeddedBilevel([new(pixels, size, page)], globals, token);
+        pixels.AsSpan().Clear();
+        Jbig2Images.DecodeEmbeddedBilevel(page.WrittenSpan, globals.WrittenSpan, size, pixels, token);
+
+        await Assert.That(shared).IsFalse();
+        await Assert.That(globals.WrittenCount).IsEqualTo(0);
+        await Assert.That(pixels[0]).IsEqualTo(BlackFirst);
+    }
+
+    /// <summary>Checks that a large textured page, where arithmetic coding beats doubly modified read, is written independently.</summary>
+    /// <param name="token">Cancels encoding and decoding.</param>
+    /// <returns>The empty globals and the packed samples assertions.</returns>
+    [Test]
+    public async Task EncodeSmallestEmbeddedBilevel_LargeTexturedPage_WritesArithmeticPage(CancellationToken token)
+    {
+        const int Width = 16_384;
+        const int Height = 32_768;
+        const byte Even = 0xAA;
+        const byte Odd = 0x55;
+        var size = new ImageSize(Width, Height);
+        var pixels = new byte[BilevelBitmap.GetLength(size)];
+        var stride = BilevelBitmap.GetStride(Width);
+        for (var row = 0; row < Height; row++)
+        {
+            pixels.AsSpan(row * stride, stride).Fill((row & 1) == 0 ? Even : Odd);
+        }
+
+        ArrayBufferWriter<byte> globals = new();
+        ArrayBufferWriter<byte> page = new();
+        var shared = Jbig2Images.EncodeSmallestEmbeddedBilevel([new(pixels, size, page)], globals, token);
+        var reader = new Jbig2SegmentReader(page.WrittenSpan, embedded: true, token);
+        _ = reader.TryRead(out _, token);
+        _ = reader.TryRead(out var region, token);
+        var flags = page.WrittenSpan[region.DataOffset + SegmentPayloads.GenericFlagsOffset];
+
+        await Assert.That(shared).IsFalse();
+        await Assert.That(region.Type).IsEqualTo(SegmentPayloads.LosslessGeneric);
+        await Assert.That(flags & SegmentPayloads.ModifiedModifiedReadFlag).IsEqualTo(0);
+    }
+
     /// <summary>Exercises rented ID and page range storage with distinct symbols crossing staging boundaries.</summary>
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>The exact pixel and exported identifier count assertions.</returns>
     [Test]
     public async Task EncodeSharedEmbeddedBilevel_LargeDictionaryAndBatch_PreservesEveryIdentifier(CancellationToken token)
     {
-        const int GlyphCount = 265;
-        const int Cell = 13;
-        const int Height = 9;
         const int Pages = 35;
-        var size = new ImageSize(GlyphCount * Cell, Height);
-        var pixels = NewWhite(size);
-        var stride = BilevelBitmap.GetStride(size.Width);
-        for (var glyph = 0; glyph < GlyphCount; glyph++)
-        {
-            token.ThrowIfCancellationRequested();
-            for (var row = 0; row < Height; row++)
-            {
-                var line = pixels.AsSpan(row * stride, stride);
-                BilevelBitmap.Write(line, glyph * Cell, false);
-                BilevelBitmap.Write(line, (glyph * Cell) + 1, (glyph & (1 << row)) == 0);
-            }
-        }
-
+        var (size, pixels) = ManyGlyphs(token);
         var batch = new Jbig2BilevelPage[Pages];
         var writers = new ArrayBufferWriter<byte>[Pages];
         for (var index = 0; index < batch.Length; index++)
@@ -196,8 +237,56 @@ public sealed class Jbig2SharedBilevelTests
         ArrayBufferWriter<byte> globals = new();
         Jbig2Images.EncodeSharedEmbeddedBilevel(batch, globals, token);
         const int ExportCountOffset = Jbig2Encoder.SegmentHeaderLength + sizeof(ushort);
-        await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(globals.WrittenSpan[ExportCountOffset..])).IsEqualTo((uint)GlyphCount);
+        await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(globals.WrittenSpan[ExportCountOffset..])).IsEqualTo((uint)ManyGlyphCount);
         await Assert.That(Array.TrueForAll(writers, page => Matches(page, globals, pixels, size, token))).IsTrue();
+    }
+
+    /// <summary>Checks that an approximate batch with more distinct glyphs than the stack buffers hold still decodes within the budget.</summary>
+    /// <param name="token">Cancels encoding and decoding.</param>
+    /// <returns>A task that completes after the page is decoded.</returns>
+    [Test]
+    public async Task EncodeApproximateEmbeddedBilevel_ManyDistinctGlyphs_UsesRentedBuffers(CancellationToken token)
+    {
+        const int Pages = 35;
+        var (size, pixels) = ManyGlyphs(token);
+        ArrayBufferWriter<byte> globals = new();
+        var writers = new ArrayBufferWriter<byte>[Pages];
+        var batch = new Jbig2BilevelPage[Pages];
+        for (var index = 0; index < batch.Length; index++)
+        {
+            writers[index] = new();
+            batch[index] = new(pixels, size, writers[index]);
+        }
+
+        var result = SharedBilevelEncoding.Encode(batch, globals, selectSmallest: false, 1, SharedBilevelRefinement.None, token);
+        await Assert.That(result).IsNotEqualTo(Jbig2BilevelEncoding.Independent);
+        var decoded = new byte[pixels.Length];
+        Jbig2Images.DecodeEmbeddedBilevel(writers[0].WrittenSpan, globals.WrittenSpan, size, decoded, token);
+        await Assert.That(decoded.Length).IsEqualTo(pixels.Length);
+    }
+
+    /// <summary>Draws one narrow glyph for each of many distinct column patterns.</summary>
+    /// <param name="token">Cancels drawing.</param>
+    /// <returns>The page size and its white-one samples.</returns>
+    private static (ImageSize Size, byte[] Pixels) ManyGlyphs(CancellationToken token)
+    {
+        const int Cell = 13;
+        const int Height = 9;
+        var size = new ImageSize(ManyGlyphCount * Cell, Height);
+        var pixels = NewWhite(size);
+        var stride = BilevelBitmap.GetStride(size.Width);
+        for (var glyph = 0; glyph < ManyGlyphCount; glyph++)
+        {
+            token.ThrowIfCancellationRequested();
+            for (var row = 0; row < Height; row++)
+            {
+                var line = pixels.AsSpan(row * stride, stride);
+                BilevelBitmap.Write(line, glyph * Cell, false);
+                BilevelBitmap.Write(line, (glyph * Cell) + 1, (glyph & (1 << row)) == 0);
+            }
+        }
+
+        return (size, pixels);
     }
 
     /// <summary>Checks the exact samples of two generated images encoded with the same dictionary.</summary>
@@ -240,10 +329,10 @@ public sealed class Jbig2SharedBilevelTests
         var stride = BilevelBitmap.GetStride(size.Width);
         for (var index = 0; index < DiagonalRun; index++)
         {
-            BilevelBitmap.Write(pixels.Slice((point.T + index) * stride, stride), point.S + index, false);
+            BilevelBitmap.Write(pixels.Slice((point.Across + index) * stride, stride), point.Along + index, false);
         }
 
-        BilevelBitmap.Write(pixels.Slice(point.T * stride, stride), point.S + DotOffset, false);
+        BilevelBitmap.Write(pixels.Slice(point.Across * stride, stride), point.Along + DotOffset, false);
     }
 
     /// <summary>Checks the local text region's dictionary reference.</summary>
@@ -254,7 +343,7 @@ public sealed class Jbig2SharedBilevelTests
     private static bool UsesDictionary(ReadOnlySpan<byte> page, uint dictionary, CancellationToken token)
     {
         var reader = new Jbig2SegmentReader(page, embedded: true, token);
-        return reader.TryRead(out var info, token) && info.Type == SegmentPayloads.PageInformation
+        return reader.TryRead(out var information, token) && information.Type == SegmentPayloads.PageInformation
             && reader.TryRead(out var text, token) && text.Type == SegmentPayloads.LosslessText
             && text.ReferenceCount == 1 && page[text.ReferenceOffset] == dictionary && !reader.TryRead(out _, token);
     }

@@ -153,7 +153,7 @@ internal static class FlacFrameEncoding
         var capacity = FlacFrameHeader.MaximumLength + ((bits + ByteBits - 1) / ByteBits) + FooterBytes;
         var encoded = destination.GetSpan(capacity);
         var prefix = FlacWriteHeaders.WriteFrameHeader(encoded, format, layout.Size, layout.Assignment, layout.Number);
-        var writer = new MsbBitWriter(encoded[prefix..]);
+        var writer = new MostSignificantBitWriter(encoded[prefix..]);
         for (var channel = 0; channel < format.Channels; channel++)
         {
             var plane = GetPlane(layout.Assignment, channel);
@@ -162,7 +162,7 @@ internal static class FlacFrameEncoding
         }
 
         var length = prefix + writer.Complete();
-        BinaryPrimitives.WriteUInt16BigEndian(encoded[length..], Crc16.Compute(encoded[..length]));
+        BinaryPrimitives.WriteUInt16BigEndian(encoded[length..], CyclicRedundancyCheck16.Compute(encoded[..length]));
         cancellationToken.ThrowIfCancellationRequested();
         destination.Advance(length + FooterBytes);
     }

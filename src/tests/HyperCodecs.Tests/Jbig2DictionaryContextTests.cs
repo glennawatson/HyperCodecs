@@ -139,12 +139,12 @@ public sealed class Jbig2DictionaryContextTests
     public void Decode_GeneratedContextChains_MatchTheirRasters(CancellationToken token)
     {
         const int Cases = 120;
-        const int MaxTraining = 12;
-        const int MaxSeed = 1023;
+        const int MaximumTraining = 12;
+        const int MaximumSeed = 1023;
         Gen.Select(
                 Gen.Int[0, (int)Jbig2DictionaryContextInput.Coding.Refinement],
-                Gen.Int[1, MaxTraining],
-                Gen.Int[0, MaxSeed],
+                Gen.Int[1, MaximumTraining],
+                Gen.Int[0, MaximumSeed],
                 Gen.Bool,
                 static (coding, count, seed, template) => GetOptions((Jbig2DictionaryContextInput.Coding)coding, count, seed, template))
             .Sample(options => Matches(Jbig2DictionaryContextInput.Build(options, token), token), iter: Cases, threads: 1);

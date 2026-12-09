@@ -68,7 +68,7 @@ public class Vp9DecoderBenchmarks
     /// <returns>The number of displayed luma samples.</returns>
     private int DecodeRecycle(MediaPacket packet)
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(packet, _frames);
         var frame = _frames[0];
         _frames.Clear();

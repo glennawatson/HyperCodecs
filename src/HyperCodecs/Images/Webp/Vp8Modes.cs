@@ -41,7 +41,7 @@ internal static class Vp8Modes
     /// <param name="subblocks">The individually coded modes if subblock prediction is used.</param>
     /// <returns>The luma macroblock mode.</returns>
     internal static Vp8BlockMode ReadLuma(
-        scoped ref Vp8Bool bits,
+        scoped ref Vp8Boolean bits,
         scoped Span<Vp8BlockMode> above,
         scoped Span<Vp8BlockMode> left,
         scoped Span<Vp8BlockMode> subblocks)
@@ -64,7 +64,7 @@ internal static class Vp8Modes
     /// <param name="bits">The control partition decoder.</param>
     /// <returns>The chroma prediction mode.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static Vp8BlockMode ReadChroma(scoped ref Vp8Bool bits) => (Vp8BlockMode)bits.Symbol(ChromaTree, ChromaProbabilities, 0);
+    internal static Vp8BlockMode ReadChroma(scoped ref Vp8Boolean bits) => (Vp8BlockMode)bits.Symbol(ChromaTree, ChromaProbabilities, 0);
 
     /// <summary>Reads the modes of individually predicted luma subblocks in scan-line order.</summary>
     /// <param name="bits">The control partition decoder.</param>
@@ -72,7 +72,7 @@ internal static class Vp8Modes
     /// <param name="left">The horizontal mode contexts.</param>
     /// <param name="subblocks">The 16 predicted subblock modes.</param>
     private static void ReadSubblocks(
-        scoped ref Vp8Bool bits,
+        scoped ref Vp8Boolean bits,
         scoped Span<Vp8BlockMode> above,
         scoped Span<Vp8BlockMode> left,
         scoped Span<Vp8BlockMode> subblocks)

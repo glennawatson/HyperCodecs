@@ -8,10 +8,10 @@ namespace HyperCodecs.Images;
 public enum ImageAreaLayout
 {
     /// <summary>Eight-bit sRGB channels followed by straight alpha, in RGBA order.</summary>
-    Rgba8 = 0,
+    RedGreenBlueAlpha8 = 0,
 
     /// <summary>Eight-bit sRGB channels premultiplied by alpha, in BGRA order.</summary>
-    PremultipliedBgra8 = 1,
+    PremultipliedBlueGreenRedAlpha8 = 1,
 
     /// <summary>One eight-bit sRGB gray value per pixel.</summary>
     Gray8 = 2,

@@ -49,7 +49,7 @@ public class TgaEncoderBenchmarks
     public void Setup()
     {
         _size = new(Edge, Edge);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         if (!RepeatedPixels)
         {
             new SeededRandom(RandomSeed).NextBytes(_pixels);
@@ -72,10 +72,10 @@ public class TgaEncoderBenchmarks
     /// <summary>Writes a run-length encoded true-colour TGA 2.0 image.</summary>
     /// <returns>The byte length of the encoded file.</returns>
     [Benchmark]
-    public int EncodeRle()
+    public int EncodeRunLength()
     {
         _output.ResetWrittenCount();
-        TgaEncoder.EncodeRle(_pixels, _size, _output, CancellationToken.None);
+        TgaEncoder.EncodeRunLength(_pixels, _size, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 }

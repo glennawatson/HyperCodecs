@@ -33,16 +33,16 @@ internal static class CeltPostFilter
         var older = new TapGains(from);
         var newer = new TapGains(to);
         var window = CeltFloatTables.Window;
-        for (var i = 0; i < overlap; i++)
+        for (var overlapIndex = 0; overlapIndex < overlap; overlapIndex++)
         {
-            var f = window[i] * window[i];
-            var at = start + i;
-            signal[at] += (((1F - f) * older.Sum(signal, at, from.Period)) + (f * newer.Sum(signal, at, to.Period)));
+            var windowSquared = window[overlapIndex] * window[overlapIndex];
+            var at = start + overlapIndex;
+            signal[at] += (((1F - windowSquared) * older.Sum(signal, at, from.Period)) + (windowSquared * newer.Sum(signal, at, to.Period)));
         }
 
-        for (var i = overlap; i < count; i++)
+        for (var index = overlap; index < count; index++)
         {
-            var at = start + i;
+            var at = start + index;
             signal[at] += newer.Sum(signal, at, to.Period);
         }
     }
@@ -55,15 +55,15 @@ internal static class CeltPostFilter
     /// <param name="memory">The filter's memory, updated.</param>
     internal static void Deemphasis(ReadOnlySpan<float> input, Span<float> pcm, int offset, int channels, ref float memory)
     {
-        var m = memory;
-        for (var j = 0; j < input.Length; j++)
+        var state = memory;
+        for (var inputIndex = 0; inputIndex < input.Length; inputIndex++)
         {
-            var sample = input[j] + m;
-            m = DeemphasisCoefficient * sample;
-            pcm[offset + (j * channels)] = sample * OutputScale;
+            var sample = input[inputIndex] + state;
+            state = DeemphasisCoefficient * sample;
+            pcm[offset + (inputIndex * channels)] = sample * OutputScale;
         }
 
-        memory = m;
+        memory = state;
     }
 
     /// <summary>The three tap gains of a comb filter.</summary>

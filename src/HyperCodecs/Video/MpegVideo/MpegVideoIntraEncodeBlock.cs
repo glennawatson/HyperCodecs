@@ -17,10 +17,10 @@ internal static class MpegVideoIntraEncodeBlock
     /// <param name="quantizer">The active slice quantizer code.</param>
     internal static void SetFactors(Span<float> factors, int quantizer)
     {
-        const float Scale = JpegDctOrder.Side;
+        const float Scale = JpegDiscreteCosineTransformOrder.Side;
         var weights = MpegVideoQuantization.DefaultMatrix;
         factors[0] = 1F / Scale;
-        for (var coefficient = 1; coefficient < JpegDctOrder.Coefficients; coefficient++)
+        for (var coefficient = 1; coefficient < JpegDiscreteCosineTransformOrder.Coefficients; coefficient++)
         {
             factors[coefficient] = Scale / (quantizer * weights[coefficient]);
         }
@@ -37,7 +37,7 @@ internal static class MpegVideoIntraEncodeBlock
     internal static int Transform(VideoFrame frame, int macroblockColumn, int macroblockRow, int index, ReadOnlySpan<float> factors, Span<int> values)
     {
         const int MacroblockSide = MpegVideoSequence.MacroblockSide;
-        const int BlockSide = JpegDctOrder.Side;
+        const int BlockSide = JpegDiscreteCosineTransformOrder.Side;
         var component = index < LuminanceBlocks ? 0 : 1 + (index & 1);
         var luminance = component == 0;
         var horizontalShift = luminance ? 0 : frame.HorizontalChromaShift;
@@ -48,9 +48,9 @@ internal static class MpegVideoIntraEncodeBlock
         var width = luminance ? frame.Width : frame.ChromaWidth;
         var height = luminance ? frame.Height : frame.ChromaHeight;
         var plane = component switch { 0 => frame.Y, 1 => frame.U, _ => frame.V };
-        Span<float> samples = stackalloc float[JpegDctOrder.Coefficients];
+        Span<float> samples = stackalloc float[JpegDiscreteCosineTransformOrder.Coefficients];
         LoadSamples(plane, width, height, left, top, samples);
-        JpegForwardDct.Transform(samples, factors, values);
+        JpegForwardDiscreteCosineTransform.Transform(samples, factors, values);
         return component;
     }
 
@@ -63,7 +63,7 @@ internal static class MpegVideoIntraEncodeBlock
     /// <param name="samples">Receives a complete eight-by-eight block.</param>
     private static void LoadSamples(ReadOnlySpan<byte> plane, int width, int height, int left, int top, Span<float> samples)
     {
-        const int Side = JpegDctOrder.Side;
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
         for (var row = 0; row < Side; row++)
         {
             var line = plane.Slice(Math.Min(top + row, height - 1) * width, width);

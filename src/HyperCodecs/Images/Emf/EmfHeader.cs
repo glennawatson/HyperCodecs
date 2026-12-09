@@ -70,7 +70,7 @@ internal readonly record struct EmfHeader(ImageSize Size, int OriginX, int Origi
         var width = InclusiveLength(bounds.Left, bounds.Right);
         var height = InclusiveLength(bounds.Top, bounds.Bottom);
         var size = new ImageSize(width, height);
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         return new(size, bounds.Left, bounds.Top, header.Length, recordCount, EmfRecord.UInt16(header, HandleCountOffset));
     }
 

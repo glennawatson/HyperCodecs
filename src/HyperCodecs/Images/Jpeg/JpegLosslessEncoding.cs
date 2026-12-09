@@ -20,7 +20,7 @@ internal readonly record struct JpegLosslessEncoding(ImageSize Size, int Precisi
     internal const int MaximumComponents = 4;
 
     /// <summary>The number of components in RGB colour.</summary>
-    internal const int RgbComponents = 3;
+    internal const int RedGreenBlueComponents = 3;
 
     /// <summary>The largest frame dimension in the SOF3 header.</summary>
     private const int MaximumDimension = ushort.MaxValue;

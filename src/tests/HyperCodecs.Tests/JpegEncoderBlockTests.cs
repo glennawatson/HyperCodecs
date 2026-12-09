@@ -12,10 +12,10 @@ namespace HyperCodecs.Tests;
 public sealed class JpegEncoderBlockTests
 {
     /// <summary>The number of quantised coefficients in one block.</summary>
-    private const int Block = JpegDctOrder.Coefficients;
+    private const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
 
     /// <summary>The upper magnitude in T.81 Table F.2.</summary>
-    private const int MaximumAc = 1_023;
+    private const int MaximumDetail = 1_023;
 
     /// <summary>The number of generated patterns across both canonical table pairs.</summary>
     private const int Cases = 256;
@@ -26,7 +26,7 @@ public sealed class JpegEncoderBlockTests
     /// <summary>The deterministic seed for signed coefficients and zero positions.</summary>
     private const string Seed = "0000007mYRGG";
 
-    /// <summary>Checks the DC, EOB and padding bits of an empty block against Annex K.</summary>
+    /// <summary>Checks the average, EOB and padding bits of an empty block against Annex K.</summary>
     /// <param name="pair">The table pair to use.</param>
     /// <param name="expectedByte">The expected bits including one-bit padding.</param>
     /// <returns>A task representing the test.</returns>
@@ -50,18 +50,18 @@ public sealed class JpegEncoderBlockTests
     [Test]
     [Arguments(0)]
     [Arguments(1)]
-    public async Task Write_EveryIsolatedAcPosition_DecodesWithoutExtraSymbols(int pair, CancellationToken cancellationToken)
+    public async Task Write_EveryIsolatedDetailPosition_DecodesWithoutExtraSymbols(int pair, CancellationToken cancellationToken)
     {
         var input = new int[Block + Block];
-        input[0] = -MaximumAc;
-        input[Block] = MaximumAc;
+        input[0] = -MaximumDetail;
+        input[Block] = MaximumDetail;
         var destination = new ArrayBufferWriter<byte>();
         for (var position = 1; position < Block; position++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var index = JpegDctOrder.Zigzag[position];
-            input[index] = MaximumAc;
-            input[Block + index] = -MaximumAc;
+            var index = JpegDiscreteCosineTransformOrder.Zigzag[position];
+            input[index] = MaximumDetail;
+            input[Block + index] = -MaximumDetail;
             destination.ResetWrittenCount();
             WriteBlocks(input, JpegEncoderTables.TablePairs, pair, destination);
             var roundTrips = DecodeBlocks(destination.WrittenSpan, input, pair);
@@ -77,7 +77,7 @@ public sealed class JpegEncoderBlockTests
     public void Write_GeneratedCoefficientPatterns_PreservesData(CancellationToken cancellationToken)
     {
         var generated = Gen.Select(
-            Gen.Int[-MaximumAc, MaximumAc].Array[Block],
+            Gen.Int[-MaximumDetail, MaximumDetail].Array[Block],
             Gen.ULong,
             Gen.Int[0, 1],
             static (coefficients, mask, pair) => new GeneratedBlock(coefficients, mask, pair));
@@ -91,11 +91,11 @@ public sealed class JpegEncoderBlockTests
     private static bool CheckGenerated(GeneratedBlock block, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        for (var i = 1; i < block.Coefficients.Length; i++)
+        for (var index = 1; index < block.Coefficients.Length; index++)
         {
-            if ((block.Mask & (1UL << i)) == 0)
+            if ((block.Mask & (1UL << index)) == 0)
             {
-                block.Coefficients[i] = 0;
+                block.Coefficients[index] = 0;
             }
         }
 
@@ -135,7 +135,7 @@ public sealed class JpegEncoderBlockTests
         var tables = new JpegHuffmanTables(ranges, symbols, prefixes, 0)
             .Define(JpegEncoderTables.HuffmanDefinition(pair), 0)
             .Define(JpegEncoderTables.HuffmanDefinition(pair + JpegEncoderTables.TablePairs), 0);
-        var spectral = new JpegDctSpectral(0, Block - 1, 0, 0);
+        var spectral = new JpegDiscreteCosineTransformSpectral(0, Block - 1, 0, 0);
         var bits = new JpegEntropyBits(input);
         Span<int> block = stackalloc int[Block];
         var predictor = 0;
@@ -143,8 +143,8 @@ public sealed class JpegEncoderBlockTests
         while (!expected.IsEmpty)
         {
             block.Clear();
-            JpegDctCoefficients.ReadDc(ref bits, tables, pair, spectral, ref predictor, ref block[0]);
-            JpegDctCoefficients.ReadAc(ref bits, tables, pair + JpegHuffman.TablesPerClass, spectral, block, ref emptyBlocks, progressive: false);
+            JpegDiscreteCosineTransformCoefficients.ReadAverage(ref bits, tables, pair, spectral, ref predictor, ref block[0]);
+            JpegDiscreteCosineTransformCoefficients.ReadDetail(ref bits, tables, pair + JpegHuffman.TablesPerClass, spectral, block, ref emptyBlocks, progressive: false);
             if (!block.SequenceEqual(expected[..Block]))
             {
                 return false;

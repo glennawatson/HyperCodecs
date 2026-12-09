@@ -80,7 +80,7 @@ internal sealed record H264ScalingLists(byte[][] Lists4x4, byte[][] Lists8x8)
     /// <param name="transmitted">The number of lists the syntax can carry: 8 normally, 12 for 4:4:4 video.</param>
     /// <param name="fallback">For a picture parameter set, the lists of the sequence, which a list that is not sent copies; otherwise <see langword="null"/>, and the default lists stand in.</param>
     /// <returns>The lists.</returns>
-    internal static H264ScalingLists Read(ref MsbBitReader reader, int transmitted, H264ScalingLists? fallback)
+    internal static H264ScalingLists Read(ref MostSignificantBitReader reader, int transmitted, H264ScalingLists? fallback)
     {
         var lists4x4 = new byte[Count4x4][];
         var lists8x8 = new byte[Count8x8][];
@@ -164,7 +164,7 @@ internal sealed record H264ScalingLists(byte[][] Lists4x4, byte[][] Lists8x8)
     /// <param name="size">The number of weights.</param>
     /// <param name="defaults">The default list, used when the first change says to.</param>
     /// <returns>The list.</returns>
-    private static byte[] ReadList(ref MsbBitReader reader, int size, byte[] defaults)
+    private static byte[] ReadList(ref MostSignificantBitReader reader, int size, byte[] defaults)
     {
         var list = new byte[size];
         var last = StartScale;
@@ -173,7 +173,7 @@ internal sealed record H264ScalingLists(byte[][] Lists4x4, byte[][] Lists8x8)
         {
             if (next != 0)
             {
-                next = (last + ExpGolomb.ReadSe(ref reader) + ScaleModulus) % ScaleModulus;
+                next = (last + ExponentialGolomb.ReadSigned(ref reader) + ScaleModulus) % ScaleModulus;
                 if (index == 0 && next == 0)
                 {
                     return defaults;

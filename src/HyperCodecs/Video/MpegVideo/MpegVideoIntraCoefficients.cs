@@ -40,7 +40,7 @@ internal static class MpegVideoIntraCoefficients
     /// <param name="extendedLevels">Whether H.262 level escapes are available.</param>
     /// <param name="maps">The tables shared by the frame's blocks.</param>
     internal static void Write(
-        scoped ref MsbBitWriter bits,
+        scoped ref MostSignificantBitWriter bits,
         scoped ReadOnlySpan<int> values,
         ref int predictor,
         bool luminance,
@@ -56,18 +56,18 @@ internal static class MpegVideoIntraCoefficients
     /// <param name="coefficient">The uncentered quantized constant coefficient.</param>
     /// <param name="predictor">The previous uncentered coefficient.</param>
     /// <param name="codes">The codebook for the difference's bit width.</param>
-    private static void WriteDifference(scoped ref MsbBitWriter bits, int coefficient, ref int predictor, scoped ReadOnlySpan<uint> codes)
+    private static void WriteDifference(scoped ref MostSignificantBitWriter bits, int coefficient, ref int predictor, scoped ReadOnlySpan<uint> codes)
     {
         var difference = coefficient - predictor;
         predictor = coefficient;
         if (difference == 0)
         {
-            MpegVideoVlc.Write(ref bits, codes[0]);
+            MpegVideoVariableLengthCode.Write(ref bits, codes[0]);
             return;
         }
 
         var size = BitOperations.Log2((uint)Math.Abs(difference)) + 1;
-        MpegVideoVlc.Write(ref bits, codes[size]);
+        MpegVideoVariableLengthCode.Write(ref bits, codes[size]);
         var payload = difference < 0 ? difference - 1 : difference;
         bits.Write((uint)payload & ((1U << size) - 1), size);
     }
@@ -77,11 +77,11 @@ internal static class MpegVideoIntraCoefficients
     /// <param name="values">The quantized coefficients.</param>
     /// <param name="codes">The direct run and level lookup.</param>
     /// <param name="extendedLevels">Whether the stream uses MPEG-2 escape codes.</param>
-    private static void WriteRuns(scoped ref MsbBitWriter bits, scoped ReadOnlySpan<int> values, scoped ReadOnlySpan<uint> codes, bool extendedLevels)
+    private static void WriteRuns(scoped ref MostSignificantBitWriter bits, scoped ReadOnlySpan<int> values, scoped ReadOnlySpan<uint> codes, bool extendedLevels)
     {
         var limit = extendedLevels ? LargestExtendedLevel : LargestOriginalLevel;
         var run = 0;
-        foreach (var index in JpegDctOrder.Zigzag[1..])
+        foreach (var index in JpegDiscreteCosineTransformOrder.Zigzag[1..])
         {
             var level = values[index];
             if (level == 0)
@@ -94,7 +94,7 @@ internal static class MpegVideoIntraCoefficients
             run = 0;
         }
 
-        MpegVideoVlc.Write(ref bits, codes[0]);
+        MpegVideoVariableLengthCode.Write(ref bits, codes[0]);
     }
 
     /// <summary>Writes a direct run and level code or its explicit escape.</summary>
@@ -103,7 +103,7 @@ internal static class MpegVideoIntraCoefficients
     /// <param name="level">The nonzero quantized coefficient.</param>
     /// <param name="codes">The direct run and level lookup.</param>
     /// <param name="extendedLevels">Whether the stream uses MPEG-2 escape codes.</param>
-    private static void WriteRun(scoped ref MsbBitWriter bits, int run, int level, scoped ReadOnlySpan<uint> codes, bool extendedLevels)
+    private static void WriteRun(scoped ref MostSignificantBitWriter bits, int run, int level, scoped ReadOnlySpan<uint> codes, bool extendedLevels)
     {
         const int Escape = 1 << RunBits;
         const int MaximumDirectLevel = Escape - 1;
@@ -111,12 +111,12 @@ internal static class MpegVideoIntraCoefficients
         var index = (run << RunBits) | magnitude;
         if (magnitude <= MaximumDirectLevel && index < codes.Length && codes[index] != 0)
         {
-            MpegVideoVlc.Write(ref bits, codes[index]);
+            MpegVideoVariableLengthCode.Write(ref bits, codes[index]);
             bits.Write(level < 0 ? 1U : 0U, 1);
             return;
         }
 
-        MpegVideoVlc.Write(ref bits, codes[Escape]);
+        MpegVideoVariableLengthCode.Write(ref bits, codes[Escape]);
         bits.Write((uint)run, RunBits);
         if (extendedLevels)
         {
@@ -131,7 +131,7 @@ internal static class MpegVideoIntraCoefficients
     /// <summary>Writes the short or extended representation of an MPEG-1 escape level.</summary>
     /// <param name="bits">The output slice.</param>
     /// <param name="level">The signed coefficient to write.</param>
-    private static void WriteOriginalLevel(scoped ref MsbBitWriter bits, int level)
+    private static void WriteOriginalLevel(scoped ref MostSignificantBitWriter bits, int level)
     {
         const int MaximumShortLevel = sbyte.MaxValue;
         const uint NegativeExtension = 1U << (VideoFrame.ByteSampleBits - 1);

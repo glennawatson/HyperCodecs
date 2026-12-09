@@ -32,9 +32,21 @@ internal static class H264CodedBlockPattern
         0x11, 0x12, 0x14, 0x18, 0x13, 0x15, 0x1A, 0x1C, 0x17, 0x1B, 0x1D, 0x1E, 0x16, 0x19, 0x26, 0x29,
     ];
 
+    /// <summary>Gets the patterns of intra macroblocks for video without separately coded chroma.</summary>
+    private static ReadOnlySpan<byte> IntraLumaOnly => [0xF, 0x0, 0x7, 0xB, 0xD, 0xE, 0x3, 0x5, 0xA, 0xC, 0x1, 0x2, 0x4, 0x8, 0x6, 0x9];
+
+    /// <summary>Gets the patterns of inter macroblocks for video without separately coded chroma.</summary>
+    private static ReadOnlySpan<byte> InterLumaOnly => [0x0, 0x1, 0x2, 0x4, 0x8, 0x3, 0x5, 0xA, 0xC, 0xF, 0x7, 0xB, 0xD, 0xE, 0x6, 0x9];
+
     /// <summary>Looks up a pattern.</summary>
     /// <param name="codeNumber">The coded number, from 0 to 47.</param>
     /// <param name="isIntra">Whether the macroblock is intra predicted with 4x4 or 8x8 blocks.</param>
     /// <returns>The pattern: the luma bits in the low four bits and the chroma part, 0 to 2, above them.</returns>
     internal static int Lookup(int codeNumber, bool isIntra) => isIntra ? Intra[codeNumber] : Inter[codeNumber];
+
+    /// <summary>Looks up a pattern for video that has no chroma coded apart from luma: monochrome and 4:4:4 video.</summary>
+    /// <param name="codeNumber">The coded number, from 0 to 15.</param>
+    /// <param name="isIntra">Whether the macroblock is intra predicted with 4x4 or 8x8 blocks.</param>
+    /// <returns>The pattern: the luma bits.</returns>
+    internal static int LookupLumaOnly(int codeNumber, bool isIntra) => isIntra ? IntraLumaOnly[codeNumber] : InterLumaOnly[codeNumber];
 }

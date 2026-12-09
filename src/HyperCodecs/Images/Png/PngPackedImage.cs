@@ -78,11 +78,11 @@ public readonly ref struct PngPackedImage
     /// <summary>Gets the smallest output layout that preserves the image's colour and declared transparency.</summary>
     public PngRasterFormat RasterFormat => _header.Color switch
     {
-        PngHeader.GrayAlpha or PngHeader.Rgba => PngRasterFormat.Bgra32,
-        _ when !Transparency.IsEmpty => PngRasterFormat.Bgra32,
+        PngHeader.GrayAlpha or PngHeader.RedGreenBlueAlpha => PngRasterFormat.BlueGreenRedAlpha32,
+        _ when !Transparency.IsEmpty => PngRasterFormat.BlueGreenRedAlpha32,
         PngHeader.Gray when BitDepth == 1 => PngRasterFormat.Bilevel1,
         PngHeader.Gray => PngRasterFormat.Gray8,
-        _ => PngRasterFormat.Rgb24,
+        _ => PngRasterFormat.RedGreenBlue24,
     };
 
     /// <summary>Gets the number of bytes in one row written by <see cref="DecodeRaster(Span{byte}, CancellationToken)"/>.</summary>
@@ -161,7 +161,7 @@ public readonly ref struct PngPackedImage
 
         destination = ValidateDestination(destination, stride, GetRasterRowBytes(format), token);
         var alpha = Transparency;
-        Span<uint> palette = _header.Color == PngHeader.Indexed ? stackalloc uint[PngData.MaxPaletteEntries] : [];
+        Span<uint> palette = _header.Color == PngHeader.Indexed ? stackalloc uint[PngData.MaximumPaletteEntries] : [];
         palette = PngImage.BuildPalette(_source, _header, in _data, alpha, palette);
         var output = new PngDecodedRaster(_header, stride, PngPixelFormat.ColorKey(alpha, _header), mode, palette.Length);
         PngRowInflater.DecodeBorrowed(_source, in _data, destination, in output, palette, token);
@@ -175,8 +175,8 @@ public readonly ref struct PngPackedImage
     {
         PngRasterFormat.Bilevel1 => PngRowMode.Packed,
         PngRasterFormat.Gray8 => BitDepth == PngHeader.ByteBits ? PngRowMode.Packed : PngRowMode.Gray8,
-        PngRasterFormat.Rgb24 => _header.Color == PngHeader.Rgb && BitDepth == PngHeader.ByteBits ? PngRowMode.Packed : PngRowMode.Rgb24,
-        _ => PngRowMode.Bgra32,
+        PngRasterFormat.RedGreenBlue24 => _header.Color == PngHeader.RedGreenBlue && BitDepth == PngHeader.ByteBits ? PngRowMode.Packed : PngRowMode.RedGreenBlue24,
+        _ => PngRowMode.BlueGreenRedAlpha32,
     };
 
     /// <summary>Checks the output bounds shared by the raw and converted scanline paths.</summary>
@@ -214,7 +214,7 @@ public readonly ref struct PngPackedImage
     {
         PngRasterFormat.Bilevel1 => GetRasterLength(RowBytes),
         PngRasterFormat.Gray8 => Size.Width,
-        PngRasterFormat.Rgb24 => GetRasterLength((long)Size.Width * PackedRgbSamples.PixelBytes),
+        PngRasterFormat.RedGreenBlue24 => GetRasterLength((long)Size.Width * PackedRedGreenBlueSamples.PixelBytes),
         _ => GetRasterLength((long)Size.Width * ImageSize.PixelBytes),
     };
 }

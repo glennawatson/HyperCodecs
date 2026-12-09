@@ -56,18 +56,18 @@ public sealed class CcittFaxTests
 
     /// <summary>Decodes independent raw Ghostscript fax streams through the PDF entry point.</summary>
     /// <param name="name">The Ghostscript fax stream.</param>
-    /// <param name="k">The PDF coding mode.</param>
+    /// <param name="encodingScheme">The PDF coding mode.</param>
     /// <param name="cancellationToken">Cancels fixture loading and decoding.</param>
     /// <returns>The row count and packed sample checks.</returns>
     [Test]
     [Arguments(Group3Fixture, 0)]
     [Arguments(Group3MixedFixture, 2)]
     [Arguments(Group4Fixture, -1)]
-    public async Task DecodePdf_GhostscriptFixture_MatchesPackedReference(string name, int k, CancellationToken cancellationToken)
+    public async Task DecodePdf_GhostscriptFixture_MatchesPackedReference(string name, int encodingScheme, CancellationToken cancellationToken)
     {
         var encoded = await File.ReadAllBytesAsync(FixturePath(name), cancellationToken);
         var expected = await File.ReadAllTextAsync(FixturePath("ccitt-expected-packed.sha256"), cancellationToken);
-        var options = new CcittPdfFaxOptions(new(FixtureWidth, FixtureHeight), k, k >= 0, false, false, true);
+        var options = new CcittPdfFaxOptions(new(FixtureWidth, FixtureHeight), encodingScheme, encodingScheme >= 0, false, false, true);
         var output = new byte[options.PackedByteCount];
         var rows = CcittFax.DecodePdf(encoded, output, options, cancellationToken);
         await Assert.That(rows).IsEqualTo(FixtureHeight);
@@ -138,16 +138,43 @@ public sealed class CcittFaxTests
         await Assert.That(output[1]).IsEqualTo((byte)0x80);
     }
 
+    /// <summary>Reads the exit code that follows the last uncompressed pixel of the last row.</summary>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Decode_T6UncompressedExitAfterLastRow_ReadsExit(CancellationToken cancellationToken)
+    {
+        const int width = 8;
+
+        // Literal, five white, two white and one black, then the exit.
+        ReadOnlySpan<byte> encoded = [0x03, 0xC1, 0x20, 0x40];
+        var options = new CcittFaxOptions(new(width, 1), CcittFaxCompression.Group4, false);
+        var output = new byte[options.PackedByteCount];
+        CcittFax.Decode(encoded, output, options, cancellationToken);
+        await Assert.That(output[0]).IsEqualTo((byte)1);
+    }
+
+    /// <summary>Rejects a destination that overlaps the coded block.</summary>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Decode_OverlappingDestination_Throws(CancellationToken cancellationToken)
+    {
+        var options = new CcittFaxOptions(new(1, 1), CcittFaxCompression.Group4, false);
+        var shared = new byte[2];
+        await Assert.That(() => CcittFax.Decode(shared, shared, options, cancellationToken)).Throws<ArgumentException>();
+    }
+
     /// <summary>Stops at the byte boundary after the two T.6 marker codewords.</summary>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task DecodeMmr_ValidMarker_ReturnsFollowingByteOffset(CancellationToken cancellationToken)
+    public async Task DecodeModifiedModifiedRead_ValidMarker_ReturnsFollowingByteOffset(CancellationToken cancellationToken)
     {
         const int markerEnd = 4;
         ReadOnlySpan<byte> encoded = [0x80, 0x08, 0x00, 0x80, 0xF1];
         var output = new byte[1];
-        var offset = CcittFax.DecodeMmr(encoded, output, new(1, 1), true, cancellationToken);
+        var offset = CcittFax.DecodeModifiedModifiedRead(encoded, output, new(1, 1), true, cancellationToken);
         await Assert.That(offset).IsEqualTo(markerEnd);
         await Assert.That(output[0]).IsEqualTo((byte)0);
     }
@@ -156,24 +183,24 @@ public sealed class CcittFaxTests
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task DecodeMmr_NonzeroPadding_RejectsBlock(CancellationToken cancellationToken)
+    public async Task DecodeModifiedModifiedRead_NonzeroPadding_RejectsBlock(CancellationToken cancellationToken)
     {
         byte[] encoded = [0x80, 0x08, 0x00, 0x81];
         var output = new byte[1];
-        await Assert.That(() => CcittFax.DecodeMmr(encoded, output, new(1, 1), true, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => CcittFax.DecodeModifiedModifiedRead(encoded, output, new(1, 1), true, cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects the T.6 uncompressed extension forbidden by JBIG2.</summary>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task DecodeMmr_UncompressedMode_RejectsBlock(CancellationToken cancellationToken)
+    public async Task DecodeModifiedModifiedRead_UncompressedMode_RejectsBlock(CancellationToken cancellationToken)
     {
         const int width = 4;
         const int height = 2;
         byte[] encoded = [0x03, 0xC2, 0x00, 0x80];
         var output = new byte[height];
-        await Assert.That(() => CcittFax.DecodeMmr(encoded, output, new(width, height), false, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => CcittFax.DecodeModifiedModifiedRead(encoded, output, new(width, height), false, cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects a terminating code that would write beyond the declared width.</summary>

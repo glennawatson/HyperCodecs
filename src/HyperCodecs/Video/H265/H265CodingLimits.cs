@@ -8,11 +8,11 @@ namespace HyperCodecs.H265;
 internal static class H265CodingLimits
 {
     /// <summary>The base 2 logarithm of the largest coding tree block: 64 samples.</summary>
-    internal const int MaxCtbLog2 = 6;
+    internal const int MaximumCodingTreeBlockLog2 = 6;
 
     /// <summary>The base 2 logarithm of the largest transform block: 32 samples.</summary>
-    internal const int MaxTbLog2 = 5;
+    internal const int MaximumTransformBlockLog2 = 5;
 
     /// <summary>The base 2 logarithm of the smallest transform block: 4 samples.</summary>
-    internal const int MinTbLog2 = 2;
+    internal const int MinimumTransformBlockLog2 = 2;
 }

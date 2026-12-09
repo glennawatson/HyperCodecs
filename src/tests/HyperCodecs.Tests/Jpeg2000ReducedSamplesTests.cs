@@ -34,7 +34,7 @@ public sealed class Jpeg2000ReducedSamplesTests
         const int VerticalHigh = 24;
         const int Expected = Base + ((HorizontalHigh + VerticalHigh) / 2);
         var size = new ImageSize(Side, Side);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var y = 0; y < Side; y++)
         {
             for (var x = 0; x < Side; x++)
@@ -67,7 +67,7 @@ public sealed class Jpeg2000ReducedSamplesTests
         var expected = ImageDecoders.Load(source, token);
         var tiled = Jpeg2000TileInput.Build(source, new(Across, Down), wavelet: true, empty: false, token);
         Span<Jpeg2000SamplePrecision> precision = stackalloc Jpeg2000SamplePrecision[1];
-        var layout = Jpeg2000Decoder.GetComponentInfo(tiled.Data, precision, 1, token);
+        var layout = Jpeg2000Decoder.GetComponentInformation(tiled.Data, precision, 1, token);
         var samples = new int[layout.SampleCount + 1];
         samples[^1] = Sentinel;
         var actual = Jpeg2000Decoder.DecodeComponents(tiled.Data, samples, 1, token);
@@ -87,14 +87,14 @@ public sealed class Jpeg2000ReducedSamplesTests
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", Reference);
         var source = await File.ReadAllBytesAsync(path, token);
         var precision = new Jpeg2000SamplePrecision[1];
-        var info = Jpeg2000Decoder.GetComponentInfo(source, precision, 1, token);
-        var samples = new int[info.SampleCount];
-        await Assert.That(() => Jpeg2000Decoder.GetComponentInfo(source, precision, -1, token)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => Jpeg2000Decoder.GetComponentInfo(source, precision, int.MaxValue, token)).Throws<ArgumentOutOfRangeException>();
+        var information = Jpeg2000Decoder.GetComponentInformation(source, precision, 1, token);
+        var samples = new int[information.SampleCount];
+        await Assert.That(() => Jpeg2000Decoder.GetComponentInformation(source, precision, -1, token)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => Jpeg2000Decoder.GetComponentInformation(source, precision, int.MaxValue, token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Jpeg2000Decoder.DecodeComponents(source, [], 0, token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Jpeg2000Decoder.DecodeComponents(source, samples, 1, token)).Throws<ArgumentOutOfRangeException>();
         var tiled = Jpeg2000TileInput.Build(source, new(1, 1), wavelet: true, empty: true, token);
-        await Assert.That(() => Jpeg2000Decoder.GetComponentInfo(tiled.Data, precision, EmptyResolution, token)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => Jpeg2000Decoder.GetComponentInformation(tiled.Data, precision, EmptyResolution, token)).Throws<ArgumentOutOfRangeException>();
     }
 
     /// <summary>Checks clipped tiles, including high-resolution tiles with no samples on the lower grid.</summary>
@@ -105,9 +105,9 @@ public sealed class Jpeg2000ReducedSamplesTests
         const int Cases = 100;
         const int Limit = 19;
         const int TileLimit = 9;
-        const int MaxReduction = 2;
+        const int MaximumReduction = 2;
         var dimensions = Gen.Select(Gen.Int[1, Limit], Gen.Int[1, Limit], static (width, height) => new ImageSize(width, height));
-        Gen.Select(dimensions, Gen.Int[1, TileLimit], Gen.Int[1, MaxReduction], Gen.Bool, static (size, tile, reduction, layered) => new Case(size, tile, reduction, layered))
+        Gen.Select(dimensions, Gen.Int[1, TileLimit], Gen.Int[1, MaximumReduction], Gen.Bool, static (size, tile, reduction, layered) => new Case(size, tile, reduction, layered))
             .Sample(sample => CheckGeneratedTiles(sample, token), iter: Cases, threads: 1);
     }
 
@@ -119,7 +119,7 @@ public sealed class Jpeg2000ReducedSamplesTests
     {
         const ushort LayerCount = 2;
         var (size, tile, reduction, layered) = sample;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var y = 0; y < size.Height; y++)
         {
             for (var x = 0; x < size.Width; x++)
@@ -131,8 +131,8 @@ public sealed class Jpeg2000ReducedSamplesTests
         var output = new ArrayBufferWriter<byte>();
         var options = Jpeg2000EncodingOptions.Default with { TileSize = new(tile, tile), DecompositionLevels = reduction, QualityLayers = layered ? LayerCount : (ushort)1 };
         Jpeg2000Encoder.EncodeJp2(pixels, size, options, output, token);
-        Span<Jpeg2000SamplePrecision> precisions = stackalloc Jpeg2000SamplePrecision[Jpeg2000Header.MaxComponents];
-        var layout = Jpeg2000Decoder.GetComponentInfo(output.WrittenSpan, precisions, reduction, token);
+        Span<Jpeg2000SamplePrecision> precisions = stackalloc Jpeg2000SamplePrecision[Jpeg2000Header.MaximumComponents];
+        var layout = Jpeg2000Decoder.GetComponentInformation(output.WrittenSpan, precisions, reduction, token);
         var reduced = layout.Size;
         var samples = new int[layout.SampleCount];
         _ = Jpeg2000Decoder.DecodeComponents(output.WrittenSpan, samples, reduction, token);
@@ -177,7 +177,7 @@ public sealed class Jpeg2000ReducedSamplesTests
     /// <param name="size">The reduced image dimensions.</param>
     /// <param name="expected">The original low-band image as RGBA8.</param>
     /// <returns>Whether the first tile and adjacent empty tiles match.</returns>
-    private static bool MatchesTopLeftTile(ReadOnlySpan<int> samples, ImageSize size, RgbaImage expected)
+    private static bool MatchesTopLeftTile(ReadOnlySpan<int> samples, ImageSize size, RedGreenBlueAlphaImage expected)
     {
         var pixels = expected.Pixels.Span;
         for (var y = 0; y < size.Height; y++)

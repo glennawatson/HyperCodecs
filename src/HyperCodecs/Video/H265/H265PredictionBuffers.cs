@@ -8,7 +8,7 @@ namespace HyperCodecs.H265;
 internal sealed class H265PredictionBuffers
 {
     /// <summary>The largest prediction block side.</summary>
-    private const int MaxSide = 64;
+    private const int MaximumSide = 64;
 
     /// <summary>The extra rows the vertical filter needs above and below a block.</summary>
     private const int FilterExtra = 7;
@@ -16,10 +16,10 @@ internal sealed class H265PredictionBuffers
     /// <summary>Initializes a new instance of the <see cref="H265PredictionBuffers"/> class.</summary>
     internal H265PredictionBuffers()
     {
-        List0 = new short[MaxSide * MaxSide];
-        List1 = new short[MaxSide * MaxSide];
-        Horizontal = new short[(MaxSide + FilterExtra) * MaxSide];
-        Reference = new ushort[(MaxSide + FilterExtra) * (MaxSide + FilterExtra)];
+        List0 = new short[MaximumSide * MaximumSide];
+        List1 = new short[MaximumSide * MaximumSide];
+        Horizontal = new short[(MaximumSide + FilterExtra) * MaximumSide];
+        Reference = new ushort[(MaximumSide + FilterExtra) * (MaximumSide + FilterExtra)];
     }
 
     /// <summary>Gets the block of reference samples and the margins the filter reads around it, row after row.</summary>

@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.JpegXl;
 
@@ -13,7 +14,7 @@ internal sealed class JpegXlEntropy
     private const int AlphabetLog = 15;
 
     /// <summary>The maximum number of clusters in a simple context map.</summary>
-    private const int MaxClusters = 8;
+    private const int MaximumClusters = 8;
 
     /// <summary>The mapping from contexts to prefix distributions.</summary>
     private readonly int[] _clusters;
@@ -24,8 +25,8 @@ internal sealed class JpegXlEntropy
     /// <summary>The optional LZ77 run coding.</summary>
     private readonly JpegXlRunCode _runs;
 
-    /// <summary>Whether decoding uses an ANS state.</summary>
-    private readonly bool _usesAns;
+    /// <summary>Whether decoding uses an asymmetric numeral system state.</summary>
+    private readonly bool _usesAsymmetricNumeralSystem;
 
     /// <summary>The previous decoded literal, or zero before the first one.</summary>
     private uint _previous;
@@ -34,23 +35,23 @@ internal sealed class JpegXlEntropy
     private ulong _copies;
 
     /// <summary>The running entropy state.</summary>
-    private uint _state = JpegXlAnsTable.FinalState;
+    private uint _state = JpegXlAsymmetricNumeralSystemTable.FinalState;
 
     /// <summary>Initializes a new instance of the <see cref="JpegXlEntropy"/> class.</summary>
     /// <param name="clusters">The map from contexts to distributions.</param>
     /// <param name="distributions">The prefix distributions.</param>
     /// <param name="runs">The LZ77 run settings.</param>
-    /// <param name="usesAns">Whether decoding uses an ANS state.</param>
-    private JpegXlEntropy(int[] clusters, Distribution[] distributions, JpegXlRunCode runs, bool usesAns)
+    /// <param name="usesAsymmetricNumeralSystem">Whether decoding uses an asymmetric numeral system state.</param>
+    private JpegXlEntropy(int[] clusters, Distribution[] distributions, JpegXlRunCode runs, bool usesAsymmetricNumeralSystem)
     {
         _clusters = clusters;
         _distributions = distributions;
         _runs = runs;
-        _usesAns = usesAns;
+        _usesAsymmetricNumeralSystem = usesAsymmetricNumeralSystem;
     }
 
     /// <summary>Gets whether the stream ends without a pending run.</summary>
-    internal bool AtEnd => _copies == 0 && _state == JpegXlAnsTable.FinalState;
+    internal bool AtEnd => _copies == 0 && _state == JpegXlAsymmetricNumeralSystemTable.FinalState;
 
     /// <summary>Reads the prefix distributions and context map.</summary>
     /// <param name="bits">The entropy reader.</param>
@@ -72,7 +73,7 @@ internal sealed class JpegXlEntropy
     internal void Start(ref JpegXlBits bits)
     {
         const int StateBits = 32;
-        _state = _usesAns ? bits.Read(StateBits) : JpegXlAnsTable.FinalState;
+        _state = _usesAsymmetricNumeralSystem ? bits.Read(StateBits) : JpegXlAsymmetricNumeralSystemTable.FinalState;
     }
 
     /// <summary>Reads one decoded unsigned integer as specified by ISO/IEC 18181-1:2024 clause C.3.3.</summary>
@@ -95,7 +96,7 @@ internal sealed class JpegXlEntropy
             return _previous;
         }
 
-        _previous = distribution.Config.Expand(ref bits, token);
+        _previous = distribution.Configuration.Expand(ref bits, token);
         return _previous;
     }
 
@@ -135,13 +136,13 @@ internal sealed class JpegXlEntropy
     /// <summary>Reads the hybrid configurations and the selected entropy distributions.</summary>
     /// <param name="bits">The entropy reader.</param>
     /// <param name="count">The number of distributions.</param>
-    /// <param name="prefix">Whether the distributions are prefix codes or ANS tables.</param>
+    /// <param name="prefix">Whether the distributions are prefix codes or asymmetric numeral system tables.</param>
     /// <returns>The distributions indexed by cluster.</returns>
     private static Distribution[] ReadDistributions(ref JpegXlBits bits, int count, bool prefix)
     {
-        const int AnsAlphabetBase = 5;
-        var alphabetLog = prefix ? AlphabetLog : AnsAlphabetBase + (int)bits.Read(JpegXlBits.Selector);
-        Span<JpegXlHybridInteger> configurations = stackalloc JpegXlHybridInteger[MaxClusters];
+        const int AsymmetricNumeralSystemAlphabetBase = 5;
+        var alphabetLog = prefix ? AlphabetLog : AsymmetricNumeralSystemAlphabetBase + (int)bits.Read(JpegXlBits.Selector);
+        Span<JpegXlHybridInteger> configurations = stackalloc JpegXlHybridInteger[MaximumClusters];
         for (var index = 0; index < count; index++)
         {
             configurations[index] = JpegXlHybridInteger.Read(ref bits, alphabetLog);
@@ -149,19 +150,19 @@ internal sealed class JpegXlEntropy
 
         return prefix
             ? ReadPrefixDistributions(ref bits, configurations[..count])
-            : ReadAnsDistributions(ref bits, configurations[..count], alphabetLog);
+            : ReadAsymmetricNumeralSystemDistributions(ref bits, configurations[..count], alphabetLog);
     }
 
     /// <summary>Reads the alphabet sizes followed by the prefix codes.</summary>
     /// <param name="bits">The entropy reader.</param>
-    /// <param name="configs">The hybrid integer configuration of each distribution.</param>
+    /// <param name="configurations">The hybrid integer configuration of each distribution.</param>
     /// <returns>The distributions indexed by cluster.</returns>
     /// <exception cref="InvalidDataException">A distribution exceeds the permitted prefix alphabet size.</exception>
-    private static Distribution[] ReadPrefixDistributions(ref JpegXlBits bits, scoped ReadOnlySpan<JpegXlHybridInteger> configs)
+    private static Distribution[] ReadPrefixDistributions(ref JpegXlBits bits, scoped ReadOnlySpan<JpegXlHybridInteger> configurations)
     {
         const int AlphabetSizeBits = 4;
-        Span<int> sizes = stackalloc int[MaxClusters];
-        for (var index = 0; index < configs.Length; index++)
+        Span<int> sizes = stackalloc int[MaximumClusters];
+        for (var index = 0; index < configurations.Length; index++)
         {
             var size = 1;
             if (bits.Flag())
@@ -178,26 +179,26 @@ internal sealed class JpegXlEntropy
             sizes[index] = size;
         }
 
-        var result = new Distribution[configs.Length];
-        for (var index = 0; index < configs.Length; index++)
+        var result = new Distribution[configurations.Length];
+        for (var index = 0; index < configurations.Length; index++)
         {
-            result[index] = new(JpegXlPrefixCode.Read(ref bits, sizes[index]), null, configs[index]);
+            result[index] = new(JpegXlPrefixCode.Read(ref bits, sizes[index]), configurations[index]);
         }
 
         return result;
     }
 
-    /// <summary>Reads one ANS table for each configured distribution.</summary>
+    /// <summary>Reads one asymmetric numeral system table for each configured distribution.</summary>
     /// <param name="bits">The entropy reader.</param>
-    /// <param name="configs">The hybrid integer configuration of each distribution.</param>
+    /// <param name="configurations">The hybrid integer configuration of each distribution.</param>
     /// <param name="alphabetLog">The logarithm of the token alphabet.</param>
     /// <returns>The distributions indexed by cluster.</returns>
-    private static Distribution[] ReadAnsDistributions(ref JpegXlBits bits, scoped ReadOnlySpan<JpegXlHybridInteger> configs, int alphabetLog)
+    private static Distribution[] ReadAsymmetricNumeralSystemDistributions(ref JpegXlBits bits, scoped ReadOnlySpan<JpegXlHybridInteger> configurations, int alphabetLog)
     {
-        var result = new Distribution[configs.Length];
-        for (var index = 0; index < configs.Length; index++)
+        var result = new Distribution[configurations.Length];
+        for (var index = 0; index < configurations.Length; index++)
         {
-            result[index] = new(null, JpegXlAnsTable.Read(ref bits, alphabetLog), configs[index]);
+            result[index] = new(JpegXlAsymmetricNumeralSystemTable.Read(ref bits, alphabetLog), configurations[index]);
         }
 
         return result;
@@ -208,10 +209,10 @@ internal sealed class JpegXlEntropy
     /// <param name="token">The run token.</param>
     private void ReadRun(ref JpegXlBits bits, int token)
     {
-        var extra = _runs.Config.Expand(ref bits, token - _runs.Threshold);
+        var extra = _runs.Configuration.Expand(ref bits, token - _runs.Threshold);
         ref readonly var distribution = ref _distributions[_clusters[^1]];
         const int DistanceOneToken = 1;
-        var distance = distribution.Config.Expand(ref bits, ReadToken(ref bits, in distribution));
+        var distance = distribution.Configuration.Expand(ref bits, ReadToken(ref bits, in distribution));
         JpegXlHeader.RequireSupported(distance == DistanceOneToken, "LZ77 distances other than one");
         _copies = extra + (ulong)(_runs.Minimum - 1);
     }
@@ -220,21 +221,11 @@ internal sealed class JpegXlEntropy
     /// <param name="bits">The entropy reader.</param>
     /// <param name="distribution">The token distribution.</param>
     /// <returns>The decoded token.</returns>
-    /// <exception cref="InvalidOperationException">The distribution lacks both types of code.</exception>
-    private int ReadToken(ref JpegXlBits bits, in Distribution distribution)
-    {
-        if (distribution.Prefix is { } prefix)
-        {
-            return prefix.ReadSymbol(ref bits);
-        }
-
-        var ans = distribution.Ans ?? throw new InvalidOperationException("Missing JPEG XL ANS distribution.");
-        return ans.ReadSymbol(ref bits, ref _state);
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int ReadToken(ref JpegXlBits bits, in Distribution distribution) => distribution.Source.ReadSymbol(ref bits, ref _state);
 
     /// <summary>An entropy distribution and the hybrid coding of its tokens.</summary>
-    /// <param name="Prefix">The prefix symbol decoder, if used.</param>
-    /// <param name="Ans">The ANS distribution, if used.</param>
-    /// <param name="Config">The token expansion settings.</param>
-    private readonly record struct Distribution(JpegXlPrefixCode? Prefix, JpegXlAnsTable? Ans, JpegXlHybridInteger Config);
+    /// <param name="Source">The prefix code or asymmetric numeral system table that decodes the tokens.</param>
+    /// <param name="Configuration">The token expansion settings.</param>
+    private readonly record struct Distribution(IJpegXlSymbolSource Source, JpegXlHybridInteger Configuration);
 }

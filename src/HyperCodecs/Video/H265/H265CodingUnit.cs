@@ -11,8 +11,8 @@ namespace HyperCodecs.H265;
 /// <param name="Intra">Whether it is intra predicted.</param>
 /// <param name="PartMode">How it is divided into prediction blocks; one of the <see cref="H265PartMode"/> values.</param>
 /// <param name="Bypass">Whether transform and quantisation are bypassed.</param>
-/// <param name="MaxTrafoDepth">The deepest level its transform tree may reach.</param>
-internal readonly record struct H265CodingUnit(int X, int Y, int Log2Size, bool Intra, int PartMode, bool Bypass, int MaxTrafoDepth)
+/// <param name="MaximumTransformTreeDepth">The deepest level its transform tree may reach.</param>
+internal readonly record struct H265CodingUnit(int X, int Y, int Log2Size, bool Intra, int PartMode, bool Bypass, int MaximumTransformTreeDepth)
 {
     /// <summary>Gets a value indicating whether an intra coding unit is divided into four prediction blocks.</summary>
     internal bool IntraSplit => Intra && PartMode == H265PartMode.NxN;

@@ -24,7 +24,7 @@ public sealed class EmfPlusRendererTests
     private const int FillLengthOffset = 176;
 
     /// <summary>The brush ID of the first EMF+ fill record.</summary>
-    private const int BrushIdOffset = 184;
+    private const int BrushIdentifierOffset = 184;
 
     /// <summary>The horizontal distance field of the world-space translation record.</summary>
     private const int TranslationXOffset = 256;
@@ -47,12 +47,12 @@ public sealed class EmfPlusRendererTests
         var source = await File.ReadAllBytesAsync(FixturePath(), token);
         var expected = await File.ReadAllTextAsync($"{FixturePath()}.sha256", token);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = byte.MaxValue;
 
         EmfPlusRenderer.Render(source, size, output, token);
 
-        await Assert.That(Convert.ToHexString(SHA256.HashData(output.AsSpan(0, size.RgbaByteCount)))).IsEqualTo(expected.Trim());
+        await Assert.That(Convert.ToHexString(SHA256.HashData(output.AsSpan(0, size.RedGreenBlueAlphaByteCount)))).IsEqualTo(expected.Trim());
         await Assert.That(output[^1]).IsEqualTo(byte.MaxValue);
     }
 
@@ -63,7 +63,7 @@ public sealed class EmfPlusRendererTests
     [Test]
     [Arguments(CommentLengthOffset, uint.MaxValue)]
     [Arguments(FillLengthOffset, 0U)]
-    [Arguments(BrushIdOffset, 0U)]
+    [Arguments(BrushIdentifierOffset, 0U)]
     [Arguments(TranslationXOffset, 0x7F800000U)]
     public async Task RejectsInvalidRecords(int offset, uint value)
     {
@@ -71,7 +71,7 @@ public sealed class EmfPlusRendererTests
         var source = await File.ReadAllBytesAsync(FixturePath(), token);
         BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(offset), value);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(() => EmfPlusRenderer.Render(source, size, output, token)).Throws<InvalidDataException>();
     }
@@ -85,7 +85,7 @@ public sealed class EmfPlusRendererTests
         var source = await File.ReadAllBytesAsync(FixturePath(), token);
         BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(FillTypeOffset), DrawRects);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(() => EmfPlusRenderer.Render(source, size, output, token)).Throws<NotSupportedException>();
     }
@@ -109,7 +109,7 @@ public sealed class EmfPlusRendererTests
         var token = CancellationToken.None;
         var source = await File.ReadAllBytesAsync(FixturePath(), token);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = byte.MaxValue;
         var rejected = 0;
         for (var offset = 0; offset < source.Length; offset++)
@@ -136,7 +136,7 @@ public sealed class EmfPlusRendererTests
         var token = CancellationToken.None;
         var source = await File.ReadAllBytesAsync(FixturePath(), token);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var accepted = 0;
         for (var length = 0; length < source.Length; length++)
         {

@@ -12,14 +12,14 @@ namespace HyperCodecs.Benchmarks;
 /// <summary>Measures compression-7 writing with shared tables and multiple JPEG strips or tiles.</summary>
 public class TiffJpegEncoderBenchmarks
 {
-    /// <summary>The test dimensions, including partial MCUs and a partial last strip.</summary>
+    /// <summary>The test dimensions, including partial minimum coded units and a partial last strip.</summary>
     private static readonly ImageSize Size = new(513, 257);
 
     /// <summary>The tile frame size for the strided input path.</summary>
     private static readonly ImageSize TileSize = new(128, 64);
 
     /// <summary>The writer reused across operations.</summary>
-    private readonly ArrayBufferWriter<byte> _output = new(Size.RgbaByteCount);
+    private readonly ArrayBufferWriter<byte> _output = new(Size.RedGreenBlueAlphaByteCount);
 
     /// <summary>The argument pixels for the selected profile.</summary>
     private byte[] _pixels = [];

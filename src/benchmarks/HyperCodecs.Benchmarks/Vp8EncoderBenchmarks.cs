@@ -18,7 +18,7 @@ public class Vp8EncoderBenchmarks
     private const int Preview = 513;
 
     /// <summary>A high-definition benchmark width.</summary>
-    private const int Hd = 1280;
+    private const int HighDefinitionWidth = 1280;
 
     /// <summary>The numerator of the target height to width ratio.</summary>
     private const int HeightNumerator = 9;
@@ -48,7 +48,7 @@ public class Vp8EncoderBenchmarks
     private VideoFrame _pattern = new(1, 1, 0);
 
     /// <summary>Gets or sets the picture width.</summary>
-    [Params(Thumbnail, Preview, Hd)]
+    [Params(Thumbnail, Preview, HighDefinitionWidth)]
     public int Width { get; set; }
 
     /// <summary>Generates caller-owned inputs and grows the reusable output buffer before measurement.</summary>

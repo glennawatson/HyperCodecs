@@ -6,6 +6,6 @@ namespace HyperCodecs.Tests;
 
 /// <summary>One transform case.</summary>
 /// <param name="Log2Size">The base 2 logarithm of the block side.</param>
-/// <param name="Dst">Whether the block uses the DST.</param>
+/// <param name="DiscreteSineTransform">Whether the block uses the DST.</param>
 /// <param name="BitDepth">The bit depth of the samples.</param>
-public readonly record struct H265TransformTestsTransformCase(int Log2Size, bool Dst, int BitDepth);
+public readonly record struct H265TransformTestsTransformCase(int Log2Size, bool DiscreteSineTransform, int BitDepth);

@@ -45,7 +45,7 @@ public sealed class Ffv1EncoderTests
         const int Height = 289;
         const int GridSide = 2;
         const int Seed = 0x465631;
-        var format = new Ffv1Format(Width, Height, Ffv1PixelFormat.YCbCr444);
+        var format = new Ffv1Format(Width, Height, Ffv1PixelFormat.LumaChroma444);
         var samples = new byte[Width * Height * ColorPlanes];
         new SeededRandom(Seed).NextBytes(samples);
 
@@ -64,7 +64,7 @@ public sealed class Ffv1EncoderTests
     [Arguments(true)]
     public Task Encode_GeneratedPlanes_DecodeWithoutLoss(bool chroma, CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, FuzzEdge], Gen.Int[1, FuzzEdge], (width, height) =>
-                new Ffv1Format(width, height, chroma ? Ffv1PixelFormat.YCbCr444 : Ffv1PixelFormat.Gray8))
+                new Ffv1Format(width, height, chroma ? Ffv1PixelFormat.LumaChroma444 : Ffv1PixelFormat.Gray8))
             .SelectMany(format =>
                 Gen.Byte.Array[format.Width * format.Height * (chroma ? ColorPlanes : 1)]
                     .Select(samples => new TestFrame(format, samples)))
@@ -97,7 +97,7 @@ public sealed class Ffv1EncoderTests
     [Test]
     public async Task Encode_WrongPlaneLength_LeavesWriterEmpty(CancellationToken cancellationToken)
     {
-        var color = new Ffv1Format(1, 1, Ffv1PixelFormat.YCbCr444);
+        var color = new Ffv1Format(1, 1, Ffv1PixelFormat.LumaChroma444);
         var writer = new ArrayBufferWriter<byte>();
         await Assert.That(() => Ffv1Encoder.Encode(color, [0x10], [], [0x80], writer, cancellationToken))
             .Throws<ArgumentOutOfRangeException>();

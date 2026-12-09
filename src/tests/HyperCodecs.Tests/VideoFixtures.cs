@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 namespace HyperCodecs.Tests;
@@ -15,9 +16,15 @@ internal static class VideoFixtures
     /// <summary>Decodes a fixture and checks every picture against the hash list of the same name.</summary>
     /// <param name="name">The name of the fixture and of its hash list, without the extension.</param>
     /// <returns>A task representing the asynchronous check.</returns>
-    internal static async Task AssertPicturesMatchAsync(string name)
+    internal static Task AssertPicturesMatchAsync(string name) => AssertPicturesMatchAsync(name, ".mp4");
+
+    /// <summary>Decodes a fixture with a given extension and checks every picture against the hash list of the same name.</summary>
+    /// <param name="name">The name of the fixture and of its hash list, without the extension.</param>
+    /// <param name="extension">The fixture's extension, including the dot.</param>
+    /// <returns>A task representing the asynchronous check.</returns>
+    internal static async Task AssertPicturesMatchAsync(string name, string extension)
     {
-        var frames = Decode($"{name}.mp4");
+        var frames = Decode(name + extension);
         var expected = await File.ReadAllLinesAsync(Path.Combine(AppContext.BaseDirectory, FixtureFolder, $"{name}.sha256"));
 
         await Assert.That(frames.Count).IsEqualTo(expected.Length);
@@ -45,7 +52,7 @@ internal static class VideoFixtures
         using var container = MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, FixtureFolder, $"{name}.mp4")) ?? throw new InvalidDataException($"{name} did not open.");
         var index = container.FindTrack(MediaTrackKind.Video);
         using var decoder = VideoDecoders.Create(container.Tracks[index]) ?? throw new NotSupportedException($"No decoder for {name}.");
-        decoder.MaxThreads = threads;
+        decoder.MaximumThreads = threads;
         var hashes = new List<string>();
         var frames = new List<VideoFrame>();
         var packet = new MediaPacket();
@@ -71,6 +78,22 @@ internal static class VideoFixtures
         }
     }
 
+    /// <summary>Hashes the planes of a frame in the order a raw yuv or yuva file stores them.</summary>
+    /// <param name="frame">The frame.</param>
+    /// <returns>The lowercase hexadecimal SHA-256.</returns>
+    internal static string HashOf(VideoFrame frame)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(frame.Y);
+        hash.AppendData(frame.U);
+        hash.AppendData(frame.V);
+        hash.AppendData(MemoryMarshal.AsBytes(frame.Y16.AsSpan()));
+        hash.AppendData(MemoryMarshal.AsBytes(frame.U16.AsSpan()));
+        hash.AppendData(MemoryMarshal.AsBytes(frame.V16.AsSpan()));
+        hash.AppendData(frame.Alpha);
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
+
     /// <summary>Hashes every picture, hands it back to the decoder, and empties the list.</summary>
     /// <param name="decoder">The decoder.</param>
     /// <param name="frames">The pictures.</param>
@@ -84,18 +107,6 @@ internal static class VideoFixtures
         }
 
         frames.Clear();
-    }
-
-    /// <summary>Hashes the three planes of a frame in the order a raw yuv file stores them.</summary>
-    /// <param name="frame">The frame.</param>
-    /// <returns>The lowercase hexadecimal SHA-256.</returns>
-    private static string HashOf(VideoFrame frame)
-    {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(frame.Y);
-        hash.AppendData(frame.U);
-        hash.AppendData(frame.V);
-        return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
     /// <summary>Decodes every picture of a file's first video track.</summary>

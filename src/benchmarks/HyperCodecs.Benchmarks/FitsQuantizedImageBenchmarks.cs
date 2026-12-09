@@ -36,7 +36,7 @@ public class FitsQuantizedImageBenchmarks
     private readonly float[] _native = new float[Width * Height];
 
     /// <summary>The caller-owned grayscale output.</summary>
-    private readonly byte[] _rgba = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * ImageSize.PixelBytes];
 
     /// <summary>The compressed source produced before measurement.</summary>
     private byte[] _file = [];
@@ -74,10 +74,10 @@ public class FitsQuantizedImageBenchmarks
     /// <summary>Restores the original floating-point representation into native order.</summary>
     /// <returns>The reconstructed image metadata.</returns>
     [Benchmark]
-    public FitsImageInfo ReadQuantizedTiles() => FitsImages.ReadRaw(_file, _native, CancellationToken.None);
+    public FitsImageInformation ReadQuantizedTiles() => FitsImages.ReadRaw(_file, _native, CancellationToken.None);
 
     /// <summary>Renders the quantized image as a grayscale preview.</summary>
     /// <returns>The preview size.</returns>
     [Benchmark]
-    public ImageSize RenderQuantizedTiles() => FitsImages.Decode(_file, _rgba, CancellationToken.None);
+    public ImageSize RenderQuantizedTiles() => FitsImages.Decode(_file, _redGreenBlueAlpha, CancellationToken.None);
 }

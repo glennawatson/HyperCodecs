@@ -28,17 +28,17 @@ internal static class InkRows
             return limit;
         }
 
-        var at = start / BytePixels;
+        var byteIndex = start / BytePixels;
         var mask = byte.MaxValue >> (start % BytePixels);
-        var first = (uint)((row[at] ^ skip) & mask);
+        var first = (uint)((row[byteIndex] ^ skip) & mask);
         if (first != 0)
         {
-            return Math.Min(limit, ToColumn(at, first));
+            return Math.Min(limit, ToColumn(byteIndex, first));
         }
 
-        var tail = row[(at + 1)..BilevelBitmap.GetStride(limit)];
+        var tail = row[(byteIndex + 1)..BilevelBitmap.GetStride(limit)];
         var next = tail.IndexOfAnyExcept(skip);
-        return next < 0 ? limit : Math.Min(limit, ToColumn(at + 1 + next, (uint)(tail[next] ^ skip)));
+        return next < 0 ? limit : Math.Min(limit, ToColumn(byteIndex + 1 + next, (uint)(tail[next] ^ skip)));
     }
 
     /// <summary>Removes the horizontal ink run containing a known black seed.</summary>
@@ -83,14 +83,14 @@ internal static class InkRows
     /// <returns>The run's first black column.</returns>
     private static int FindLeft(ReadOnlySpan<byte> row, int seed)
     {
-        var at = seed / BytePixels;
-        var white = (uint)(row[at] & ~(byte.MaxValue >> (seed % BytePixels)));
+        var byteIndex = seed / BytePixels;
+        var white = (uint)(row[byteIndex] & ~(byte.MaxValue >> (seed % BytePixels)));
         if (white != 0)
         {
-            return (at * BytePixels) + (BytePixels - BitOperations.TrailingZeroCount(white));
+            return (byteIndex * BytePixels) + (BytePixels - BitOperations.TrailingZeroCount(white));
         }
 
-        var previous = at - 1;
+        var previous = byteIndex - 1;
         if (previous >= 0 && row[previous] == 0)
         {
             previous = row[..previous].LastIndexOfAnyExcept((byte)0);

@@ -47,14 +47,14 @@ public class HyperCodecsPngAnimationRectangleBenchmarks
         const int Offset = 7;
         const int DelayMilliseconds = 40;
         var random = new SeededRandom(Seed);
-        _poster = new byte[Canvas.RgbaByteCount];
+        _poster = new byte[Canvas.RedGreenBlueAlphaByteCount];
         random.NextBytes(_poster);
         _frames = new PngAnimationRectangle[FrameCount];
         var tile = new ImageSize(Edge, Edge);
         var delay = TimeSpan.FromMilliseconds(DelayMilliseconds);
         for (var index = 0; index < _frames.Length; index++)
         {
-            var pixels = new byte[tile.RgbaByteCount];
+            var pixels = new byte[tile.RedGreenBlueAlphaByteCount];
             random.NextBytes(pixels);
             _frames[index] = new(pixels, tile, index * Offset, Offset, delay, PngFrameBlend.Over, PngFrameDisposal.Keep);
         }

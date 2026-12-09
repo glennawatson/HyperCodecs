@@ -314,18 +314,18 @@ internal static class Jbig2DictionaryContextInput
         const uint EndClass = 0b111111;
         const int EndClassBits = 6;
         Span<byte> scratch = stackalloc byte[Scratch];
-        var writer = new MsbBitWriter(scratch);
+        var writer = new MostSignificantBitWriter(scratch);
         writer.Write(HeightTwo, sizeof(ushort));
         var bits = BitOperations.Log2((uint)(definition.Total - 1)) + 1;
-        for (var at = 0; at < definition.Count; at++)
+        for (var index = 0; index < definition.Count; index++)
         {
             token.ThrowIfCancellationRequested();
-            writer.Write(at == 0 ? WidthThree : 0, at == 0 ? WidthThreeBits : 1);
+            writer.Write(index == 0 ? WidthThree : 0, index == 0 ? WidthThreeBits : 1);
             writer.Write((definition.Flags & CustomCount) == 0 ? 1U : 0, SmallBits);
             writer.Write((uint)definition.Parent, bits);
             writer.Write(MinusOne, NegativeBits);
             writer.Write(0, 1);
-            WriteRefinementBlock(payload, ref writer, compact, definition.Seed + at, states);
+            WriteRefinementBlock(payload, ref writer, compact, definition.Seed + index, states);
         }
 
         writer.Write(EndClass, EndClassBits);
@@ -346,13 +346,13 @@ internal static class Jbig2DictionaryContextInput
     /// <param name="compact">Whether to use the compact template.</param>
     /// <param name="seed">The glyph pattern.</param>
     /// <param name="states">The current refinement probabilities.</param>
-    private static void WriteRefinementBlock(ArrayBufferWriter<byte> payload, scoped ref MsbBitWriter writer, bool compact, int seed, byte[] states)
+    private static void WriteRefinementBlock(ArrayBufferWriter<byte> payload, scoped ref MostSignificantBitWriter writer, bool compact, int seed, byte[] states)
     {
         const int Scratch = 16;
         Span<byte> coded = stackalloc byte[Scratch];
-        var mq = new Jpeg2000MqWriter(coded);
-        Jbig2ArithmeticDictionaryInput.WriteRefinement(ref mq, compact, seed, states);
-        var data = mq.Finish();
+        var arithmeticWriter = new Jpeg2000MqWriter(coded);
+        Jbig2ArithmeticDictionaryInput.WriteRefinement(ref arithmeticWriter, compact, seed, states);
+        var data = arithmeticWriter.Finish();
         writer.Write((uint)(data.Length + sizeof(ushort)), SmallBits);
         _ = writer.Complete();
         payload.Write(writer.WrittenSpan);
@@ -382,7 +382,7 @@ internal static class Jbig2DictionaryContextInput
         BinaryPrimitives.WriteUInt32BigEndian(data[(RegionHeader + sizeof(uint))..], Originals);
         data[RegionHeader + sizeof(ulong)] = 1;
         var prefix = data[..(RegionHeader + sizeof(ulong) + RunTableBytes)];
-        var writer = new MsbBitWriter(data[prefix.Length..]);
+        var writer = new MostSignificantBitWriter(data[prefix.Length..]);
         writer.Write(0, PositionBits + 1);
         writer.Write(NextPosition, DeltaBits);
         writer.Write(1, 1);

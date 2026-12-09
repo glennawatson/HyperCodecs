@@ -14,10 +14,10 @@ namespace HyperCodecs.Tests;
 public sealed class TiffEncoderTests
 {
     /// <summary>The largest generated width in pixels.</summary>
-    private const int MaxGeneratedWidth = 64;
+    private const int MaximumGeneratedWidth = 64;
 
     /// <summary>The largest generated height in rows, allowing both short and multiple strips.</summary>
-    private const int MaxGeneratedHeight = 160;
+    private const int MaximumGeneratedHeight = 160;
 
     /// <summary>The number of generated image cases.</summary>
     private const int GeneratedCases = 96;
@@ -64,7 +64,7 @@ public sealed class TiffEncoderTests
     {
         const int StripTablesOffset = 206;
         var size = new ImageSize(width, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var rowBytes = width * ImageSize.PixelBytes;
         for (var row = 0; row < height; row++)
         {
@@ -94,7 +94,7 @@ public sealed class TiffEncoderTests
         const int Height = 37;
         const int RowLength = Width * ImageSize.PixelBytes;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var row = 0; row < Height; row++)
         {
             pixels.AsSpan(row * RowLength, RowLength).Fill((byte)(row + 1));
@@ -155,7 +155,7 @@ public sealed class TiffEncoderTests
         const int Width = 64;
         const byte Sample = 0xAA;
         var size = new ImageSize(Width, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(Sample);
         var encoded = new ArrayBufferWriter<byte>();
         TiffEncoder.Encode(pixels, size, encoded, TiffEncodingCompression.PackBits, cancellationToken);
@@ -172,7 +172,7 @@ public sealed class TiffEncoderTests
         const int Width = 64;
         const int LiteralCount = 252;
         var size = new ImageSize(Width, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < pixels.Length; index++)
         {
             var residual = index < LiteralCount ? index : index - LiteralCount;
@@ -188,7 +188,7 @@ public sealed class TiffEncoderTests
         await Assert.That(MatchesEarlyChangeCodes(strip.Bytes.Span, LiteralCount)).IsTrue();
     }
 
-    /// <summary>Checks shrinkable image dimensions and arbitrary channel values, including transparent pixels with nonzero RGB.</summary>
+    /// <summary>Checks shrinkable image dimensions and arbitrary channel values, including transparent pixels with nonzero red-green-blue.</summary>
     /// <param name="compression">The strip compression used by all generated images in the test.</param>
     /// <param name="cancellationToken">Cancels encoding and decoding of generated cases.</param>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -199,8 +199,8 @@ public sealed class TiffEncoderTests
     public async Task EncodeGeneratedImagesPreservesDimensionsAndSamples(TiffEncodingCompression compression, CancellationToken cancellationToken)
     {
         var images = Gen.SelectMany(
-            Gen.Int[1, MaxGeneratedWidth],
-            Gen.Int[1, MaxGeneratedHeight],
+            Gen.Int[1, MaximumGeneratedWidth],
+            Gen.Int[1, MaximumGeneratedHeight],
             static (width, height) => GeneratePixels(new(width, height)));
         await Assert.That(() => images.Sample(
             image => RoundTrips(image, compression, cancellationToken),
@@ -219,7 +219,7 @@ public sealed class TiffEncoderTests
         const uint StringZeroOne = 258;
         const uint StringTwoThree = 260;
         const int OriginalWidth = 9;
-        var bits = new MsbBitReader(encoded);
+        var bits = new MostSignificantBitReader(encoded);
         if (bits.Read(OriginalWidth) != ClearCode)
         {
             return false;
@@ -241,7 +241,7 @@ public sealed class TiffEncoderTests
 
     /// <summary>Finds the first encoded strip and its declared compression without decoding it.</summary>
     /// <param name="source">The newly encoded TIFF.</param>
-    /// <param name="cancellationToken">Cancels IFD discovery.</param>
+    /// <param name="cancellationToken">Cancels image file directory discovery.</param>
     /// <returns>The strip bytes, codec and predictor setting.</returns>
     private static EncodedStrip InspectFirstStrip(ReadOnlyMemory<byte> source, CancellationToken cancellationToken)
     {
@@ -254,7 +254,7 @@ public sealed class TiffEncoderTests
     /// <returns>The shape paired with a shrinkable byte array.</returns>
     private static Gen<GeneratedImage> GeneratePixels(ImageSize size)
     {
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         return Gen.Select(Gen.Byte.Array[length, length], pixels => new GeneratedImage(size, pixels));
     }
 

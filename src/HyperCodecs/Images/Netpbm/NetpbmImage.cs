@@ -26,7 +26,7 @@ internal static class NetpbmImage
     internal static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         var layout = NetpbmHeader.Read(ref source, cancellationToken);
-        var length = layout.Size.RgbaByteCount;
+        var length = layout.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
 
         DecodeRaster(source, destination[..length], layout, cancellationToken);

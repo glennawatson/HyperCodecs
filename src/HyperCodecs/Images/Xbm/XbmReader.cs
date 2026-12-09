@@ -27,8 +27,8 @@ internal ref struct XbmReader
     /// <param name="cancellationToken">Cancels parsing.</param>
     internal XbmReader(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
     {
-        var utf8Bom = "\uFEFF"u8;
-        _source = source.StartsWith(utf8Bom) ? source[utf8Bom.Length..] : source;
+        var utf8ByteOrderMark = "\uFEFF"u8;
+        _source = source.StartsWith(utf8ByteOrderMark) ? source[utf8ByteOrderMark.Length..] : source;
         _cancellationToken = cancellationToken;
     }
 

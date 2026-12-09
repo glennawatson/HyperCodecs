@@ -61,11 +61,11 @@ public class WebpImageTests
         var data = await File.ReadAllBytesAsync(path, token);
         var reference = await File.ReadAllTextAsync($"{path}.sha256", token);
         var size = ImageDecoders.GetSize(data, token);
-        var pixels = new byte[size.RgbaByteCount + 1];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount + 1];
         pixels[^1] = byte.MaxValue;
 
         var decoded = ImageDecoders.Decode(data, pixels, token);
-        var actual = SHA256.HashData(pixels.AsSpan(0, size.RgbaByteCount));
+        var actual = SHA256.HashData(pixels.AsSpan(0, size.RedGreenBlueAlphaByteCount));
 
         await Assert.That(size).IsEqualTo(new(Width, Height));
         await Assert.That(decoded).IsEqualTo(size);
@@ -96,7 +96,7 @@ public class WebpImageTests
         var data = await File.ReadAllBytesAsync(Fixture(Unfiltered), token);
         var reference = await File.ReadAllBytesAsync(Fixture("image-webp-vp8-unfiltered.rgba"), token);
         var size = new ImageSize(Vp8Width, Vp8Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = ImageDecoders.Decode(data, output, token);
         await Assert.That(decoded).IsEqualTo(size);
         await Assert.That(reference.Length).IsEqualTo(output.Length);
@@ -119,7 +119,7 @@ public class WebpImageTests
         var token = CancellationToken.None;
         var data = await File.ReadAllBytesAsync(Fixture("image-webp-lossy.webp"), token);
         var size = ImageDecoders.GetSize(data, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(data, output, token)).Throws<NotSupportedException>();
     }
 
@@ -135,8 +135,8 @@ public class WebpImageTests
         const byte Opacity = 0xAD;
         var source = await File.ReadAllBytesAsync(Fixture(Unfiltered), cancellationToken).ConfigureAwait(false);
         var dimensions = new ImageSize(Vp8Width, Vp8Height);
-        var rgba = new byte[dimensions.RgbaByteCount];
-        _ = ImageDecoders.Decode(source, rgba, cancellationToken);
+        var redGreenBlueAlpha = new byte[dimensions.RedGreenBlueAlphaByteCount];
+        _ = ImageDecoders.Decode(source, redGreenBlueAlpha, cancellationToken);
         var payload = compressed ? new byte[] { 1, 0x68, 0x6B, 0x44, 0x04 } : new byte[(Vp8Width * Vp8Height) + 1];
         if (!compressed)
         {
@@ -145,13 +145,13 @@ public class WebpImageTests
 
         var withAlpha = WithSeparateAlpha(source, payload);
         var frame = ImageDecoders.Load(withAlpha, cancellationToken);
-        for (var offset = ImageSize.PixelBytes - 1; offset < rgba.Length; offset += ImageSize.PixelBytes)
+        for (var offset = ImageSize.PixelBytes - 1; offset < redGreenBlueAlpha.Length; offset += ImageSize.PixelBytes)
         {
-            rgba[offset] = Opacity;
+            redGreenBlueAlpha[offset] = Opacity;
         }
 
         await Assert.That(frame.Size).IsEqualTo(dimensions);
-        await Assert.That(frame.Pixels.Span.SequenceEqual(rgba)).IsTrue();
+        await Assert.That(frame.Pixels.Span.SequenceEqual(redGreenBlueAlpha)).IsTrue();
     }
 
     /// <summary>Compares a compressed transparency plane to an independent libwebp decode.</summary>
@@ -163,7 +163,7 @@ public class WebpImageTests
         const string ExpectedSha256 = "8E0D7D0A5A1E477377A5134F83951DEFE311B97A94B12E3B63528442BCC18C32";
         var data = await File.ReadAllBytesAsync(Fixture("image-webp-lossy.webp"), cancellationToken).ConfigureAwait(false);
         var layout = WebpContainer.Read(data, cancellationToken);
-        var output = new byte[layout.Size.RgbaByteCount];
+        var output = new byte[layout.Size.RedGreenBlueAlphaByteCount];
         WebpAlpha.Decode(layout.Alpha.Payload(data), layout.Size, output, cancellationToken);
         var alpha = new byte[layout.Size.Width * layout.Size.Height];
         for (var index = 0; index < alpha.Length; index++)
@@ -181,7 +181,7 @@ public class WebpImageTests
     {
         var token = CancellationToken.None;
         var data = await File.ReadAllBytesAsync(Fixture(Lossless), token);
-        var length = new ImageSize(Width, Height).RgbaByteCount;
+        var length = new ImageSize(Width, Height).RedGreenBlueAlphaByteCount;
         var output = new byte[length];
         await Assert.That(() => ImageDecoders.GetSize(data.AsSpan(0, data.Length - 1), token)).Throws<InvalidDataException>();
         await Assert.That(() => ImageDecoders.Decode(data.AsMemory(0, data.Length - 1), output, token)).Throws<InvalidDataException>();
@@ -200,7 +200,7 @@ public class WebpImageTests
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(sizeof(uint)), data.Length - ChunkHeaderBytes);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(FormHeaderBytes + sizeof(uint)), LosslessHeaderBytes);
         var size = ImageDecoders.GetSize(data, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(data, output, token)).Throws<InvalidDataException>();
     }
 
@@ -212,7 +212,7 @@ public class WebpImageTests
         var token = CancellationToken.None;
         var data = await File.ReadAllBytesAsync(Fixture(Lossless), token);
         var size = ImageDecoders.GetSize(data, token);
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = byte.MaxValue;
         var random = new SeededRandom(MutationSeed);
         var rejected = 0;
@@ -246,7 +246,7 @@ public class WebpImageTests
         var token = CancellationToken.None;
         var data = await File.ReadAllBytesAsync(Fixture(Lossless), token);
         var size = ImageDecoders.GetSize(data, token);
-        var output = new byte[size.RgbaByteCount - 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount - 1];
         await Assert.That(() => ImageDecoders.Decode(data, output, token)).Throws<ArgumentOutOfRangeException>();
     }
 

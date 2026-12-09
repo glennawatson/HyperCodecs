@@ -26,7 +26,7 @@ public static class DjvuImages
     public static ImageSize GetSize(ReadOnlySpan<byte> source, int pageIndex, CancellationToken cancellationToken)
     {
         var page = DjvuContainer.GetPage(source, pageIndex, cancellationToken);
-        return DjvuLayers.ReadInfo(source[..page.End], page).Size;
+        return DjvuLayers.ReadInformation(source[..page.End], page).Size;
     }
 
     /// <summary>Writes a page with full-size JPEG colour layers or a Group 4 mask as top-down RGBA8 in its stored orientation.</summary>
@@ -42,8 +42,8 @@ public static class DjvuImages
     {
         var page = DjvuContainer.GetPage(source.Span, pageIndex, cancellationToken);
         var pageSource = source[..page.End];
-        var (size, layerStart) = DjvuLayers.ReadInfo(pageSource.Span, page);
-        var length = size.RgbaByteCount;
+        var (size, layerStart) = DjvuLayers.ReadInformation(pageSource.Span, page);
+        var length = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
 
         var layers = DjvuLayers.Read(pageSource.Span, layerStart, cancellationToken);

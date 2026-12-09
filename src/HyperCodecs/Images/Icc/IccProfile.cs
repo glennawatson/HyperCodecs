@@ -21,7 +21,7 @@ public readonly ref struct IccProfile
     private const int ColorSpaceOffset = 16;
 
     /// <summary>The offset of the profile connection space signature.</summary>
-    private const int PcsOffset = 20;
+    private const int ProfileConnectionSpaceOffset = 20;
 
     /// <summary>The offset of the file signature.</summary>
     private const int SignatureOffset = 36;
@@ -84,10 +84,10 @@ public readonly ref struct IccProfile
     public ReadOnlySpan<byte> GetTag(uint signature, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        for (var i = 0; i < TagCount; i++)
+        for (var index = 0; index < TagCount; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var tag = IccTagTable.ReadEntry(_source, i);
+            var tag = IccTagTable.ReadEntry(_source, index);
             if (tag.Signature != signature)
             {
                 continue;
@@ -129,6 +129,6 @@ public readonly ref struct IccProfile
             version,
             BinaryPrimitives.ReadUInt32BigEndian(source[DeviceClassOffset..]),
             BinaryPrimitives.ReadUInt32BigEndian(source[ColorSpaceOffset..]),
-            BinaryPrimitives.ReadUInt32BigEndian(source[PcsOffset..]));
+            BinaryPrimitives.ReadUInt32BigEndian(source[ProfileConnectionSpaceOffset..]));
     }
 }

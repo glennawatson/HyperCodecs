@@ -79,7 +79,7 @@ internal ref struct Jpeg2000LayerStorage
     internal void AppendContribution(int index, int offset, int length, int segment, bool highThroughput)
     {
         ref Jpeg2000LayerStorageBlock block = ref _blocks.Items[index];
-        if (highThroughput && block.First != 0 && Jpeg2000HtPacket.IsCleanup(segment))
+        if (highThroughput && block.First != 0 && Jpeg2000HighThroughputPacket.IsCleanup(segment))
         {
             _ranges.Items[block.First - 1] = new(offset, length, segment, 0);
             block = block with { Last = block.First, Bytes = length, Scratch = 0 };

@@ -7,13 +7,13 @@ using System.Runtime.CompilerServices;
 namespace HyperCodecs.Images.Jpeg;
 
 /// <summary>Counts the symbols used by a scan for image-specific Huffman tables.</summary>
-/// <param name="frequencies">The zeroed counters for each DC and AC table.</param>
+/// <param name="frequencies">The zeroed counters for each average and detail table.</param>
 internal ref struct JpegHuffmanFrequencySink(Span<uint> frequencies) : IJpegHuffmanSink, IJpegEncoderBlockSink
 {
     /// <summary>The histogram for each table in the scan.</summary>
     private readonly Span<uint> _frequencies = frequencies;
 
-    /// <summary>The AC counters selected for this block.</summary>
+    /// <summary>The detail counters selected for this block.</summary>
     private Span<uint> _remainingCoefficientFrequencies;
 
     /// <inheritdoc/>
@@ -21,17 +21,17 @@ internal ref struct JpegHuffmanFrequencySink(Span<uint> frequencies) : IJpegHuff
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    readonly void IJpegHuffmanSink.WriteDc(int pair, int category, int value) =>
+    readonly void IJpegHuffmanSink.WriteAverage(int pair, int category, int value) =>
         _frequencies[(pair * JpegEncoderTables.Alphabet) + category]++;
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    void IJpegHuffmanSink.SelectAc(int pair) =>
+    void IJpegHuffmanSink.SelectDetail(int pair) =>
         _remainingCoefficientFrequencies = _frequencies.Slice((pair + JpegEncoderTables.TablePairs) * JpegEncoderTables.Alphabet, JpegEncoderTables.Alphabet);
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    readonly void IJpegHuffmanSink.WriteAc(int symbol, int value, int category) => _remainingCoefficientFrequencies[symbol]++;
+    readonly void IJpegHuffmanSink.WriteDetail(int symbol, int value, int category) => _remainingCoefficientFrequencies[symbol]++;
 
     /// <inheritdoc/>
     readonly void IJpegHuffmanSink.WriteBits(uint bits, int length)

@@ -54,9 +54,9 @@ public class HyperCodecsAnnexBBenchmarks
     public long ConvertAll()
     {
         var bytes = 0L;
-        foreach (var packet in _packets!)
+        foreach (var packet in Required.Value(_packets))
         {
-            _destination!.ResetWrittenCount();
+            Required.Value(_destination).ResetWrittenCount();
             _ = AnnexB.WriteUnits(packet.Data, _lengthSize, _destination);
             bytes += _destination.WrittenCount;
         }

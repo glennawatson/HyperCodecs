@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Diagnostics;
+using HyperCodecs.Audio;
 
 namespace HyperCodecs;
 
@@ -24,6 +25,9 @@ public abstract class AudioDecoder : IDisposable
 
     /// <summary>Gets the number of channels of the decoded sound.</summary>
     public int Channels { get; }
+
+    /// <summary>Gets what the channels are; pass it to <see cref="ChannelMixer"/> or <see cref="AudioResampler"/> so four channels mix correctly.</summary>
+    public virtual ChannelLayout Layout => ChannelLayout.Standard;
 
     /// <inheritdoc/>
     public void Dispose()

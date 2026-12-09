@@ -1,0 +1,10 @@
+<Project>
+  <!-- Placeholder device for heads that never run, so dotnet test device selection passes. -->
+  <Target Name="ComputeAvailableDevices" Returns="@(Devices)">
+    <ItemGroup>
+      <Devices Include="none" Description="No device; this project does not run on one" Type="Device" Status="Online" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="DeployToDevice" />
+</Project>

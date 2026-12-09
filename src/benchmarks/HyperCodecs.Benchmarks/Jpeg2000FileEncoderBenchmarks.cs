@@ -47,7 +47,7 @@ public class Jpeg2000FileEncoderBenchmarks
 
     /// <summary>Gets or sets whether this case writes JPX CMYK instead of JP2 RGB with ICC and opacity.</summary>
     [Params(false, true)]
-    public bool JpxCmyk { get; set; }
+    public bool JpxCyanMagentaYellowBlack { get; set; }
 
     /// <summary>Gets or sets the native sample precision of the packed raster.</summary>
     [Params(Jpeg2000SamplePrecision.WordBits, Jpeg2000SamplePrecision.MaximumNativeBits)]
@@ -64,7 +64,7 @@ public class Jpeg2000FileEncoderBenchmarks
         _samples = new byte[SampleCount * Jpeg2000PackedSamples.SampleBytes(BitDepth)];
         new SeededRandom(Seed).NextBytes(_samples);
         _options = Jpeg2000EncodingOptions.Default with { DecompositionLevels = Levels, TileSize = new(TileSide, TileSide) };
-        _file = JpxCmyk ? new(Jpeg2000ColorSpace.Cmyk, default, default) : new(default, Jpeg2000AlphaAssociation.Straight, BuildProfile());
+        _file = JpxCyanMagentaYellowBlack ? new(Jpeg2000ColorSpace.CyanMagentaYellowBlack, default, default) : new(default, Jpeg2000AlphaAssociation.Straight, BuildProfile());
         _ = EncodePacked();
         _encoded = _destination.WrittenMemory.ToArray();
         _ = DecodeNative();
@@ -76,7 +76,7 @@ public class Jpeg2000FileEncoderBenchmarks
     public int EncodePacked()
     {
         _destination.ResetWrittenCount();
-        if (JpxCmyk)
+        if (JpxCyanMagentaYellowBlack)
         {
             Jpeg2000Encoder.EncodePackedJpx(_samples, _layout, _options, _file, _destination, CancellationToken.None);
         }
@@ -99,7 +99,7 @@ public class Jpeg2000FileEncoderBenchmarks
     {
         const double Half = 0.5;
         const double Quarter = 0.25;
-        var profile = new IccRgbDisplayProfile(
+        var profile = new IccRedGreenBlueDisplayProfile(
             "JP2 benchmark profile",
             "CC0",
             DateTimeOffset.UnixEpoch,

@@ -13,7 +13,7 @@ internal static class Jpeg2000Subbands
     internal const int DetailBands = 3;
 
     /// <summary>The largest resolution group, with a table for each colour and opacity component.</summary>
-    internal const int MaxBandGroup = Jpeg2000Header.MaxComponents * DetailBands;
+    internal const int MaximumBandGroup = Jpeg2000Header.MaximumComponents * DetailBands;
 
     /// <summary>Finds the first subband number of a resolution in the component (T.800 Table B.1).</summary>
     /// <param name="resolution">The resolution from coarsest to finest.</param>

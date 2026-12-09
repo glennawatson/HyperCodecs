@@ -10,7 +10,7 @@ namespace HyperCodecs.H265;
 internal static class H265Reconstruction
 {
     /// <summary>The side of the block that uses the DST for intra luma.</summary>
-    private const int DstLog2 = 2;
+    private const int DiscreteSineTransformLog2 = 2;
 
     /// <summary>The side of the blocks whose skipped transform may be rotated.</summary>
     private const int RotatedSide = 4;
@@ -37,8 +37,8 @@ internal static class H265Reconstruction
     {
         var side = 1 << block.Log2Size;
         var levels = context.Coefficients.AsSpan(0, side * side);
-        var bitDepth = block.ComponentIndex == 0 ? context.Sps.BitDepthLuma : context.Sps.BitDepthChroma;
-        var rotate = context.Sps.Range.TransformSkipRotation && side == RotatedSide && block.Intra;
+        var bitDepth = block.ComponentIndex == 0 ? context.SequenceParameterSet.BitDepthLuma : context.SequenceParameterSet.BitDepthChroma;
+        var rotate = context.SequenceParameterSet.Range.TransformSkipRotation && side == RotatedSide && block.Intra;
         var residual = levels;
         var transformed = false;
         if (block.Bypass)
@@ -59,13 +59,13 @@ internal static class H265Reconstruction
             {
                 // The inverse transform writes the residual to its own buffer, so only the part of the coefficient array that held coefficients needs clearing.
                 residual = context.ResidualSamples.AsSpan(0, levels.Length);
-                var dst = block.Intra && block.Log2Size == DstLog2 && block.ComponentIndex == 0;
-                H265Transform.Inverse(levels, residual, block.Log2Size, dst, bitDepth, result.Extent, context.Scratch);
+                var discreteSineTransform = block.Intra && block.Log2Size == DiscreteSineTransformLog2 && block.ComponentIndex == 0;
+                H265Transform.Inverse(levels, residual, block.Log2Size, discreteSineTransform, bitDepth, result.Extent, context.Scratch);
                 transformed = true;
             }
         }
 
-        Accumulate(residual, side, result.Rdpcm);
+        Accumulate(residual, side, result.ResidualDifferentialPulseCodeModulation);
         AddToPicture(context, residual, block.ComponentIndex, new(x, y, side, side), bitDepth);
         if (transformed)
         {
@@ -104,9 +104,9 @@ internal static class H265Reconstruction
         var shift = ShiftTotal - bitDepth;
         var up = SkipShiftBase + block.Log2Size;
         var round = 1 << (shift - 1);
-        for (var i = 0; i < levels.Length; i++)
+        for (var index = 0; index < levels.Length; index++)
         {
-            levels[i] = ((levels[i] << up) + round) >> shift;
+            levels[index] = ((levels[index] << up) + round) >> shift;
         }
     }
 
@@ -114,9 +114,9 @@ internal static class H265Reconstruction
     /// <param name="residual">The residual samples.</param>
     /// <param name="side">The block side.</param>
     /// <param name="mode">The direction.</param>
-    private static void Accumulate(Span<int> residual, int side, H265RdpcmMode mode)
+    private static void Accumulate(Span<int> residual, int side, H265ResidualDifferentialPulseCodeModulationMode mode)
     {
-        if (mode == H265RdpcmMode.Horizontal)
+        if (mode == H265ResidualDifferentialPulseCodeModulationMode.Horizontal)
         {
             for (var y = 0; y < side; y++)
             {
@@ -126,7 +126,7 @@ internal static class H265Reconstruction
                 }
             }
         }
-        else if (mode == H265RdpcmMode.Vertical)
+        else if (mode == H265ResidualDifferentialPulseCodeModulationMode.Vertical)
         {
             for (var y = 1; y < side; y++)
             {

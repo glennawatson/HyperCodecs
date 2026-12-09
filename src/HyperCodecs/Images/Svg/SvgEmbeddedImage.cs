@@ -138,27 +138,27 @@ internal static class SvgEmbeddedImage
     {
         var token = surface.CancellationToken;
         var size = ImageDecoders.GetSize(encoded.Span, token);
-        var rect = Placement(element, frame.Viewport, size);
+        var rectangle = Placement(element, frame.Viewport, size);
         var source = new SvgViewBox(0, 0, size.Width, size.Height);
-        if (surface.Size == size && CanBlit(element, frame, rect, source))
+        if (surface.Size == size && CanBlit(element, frame, rectangle, source))
         {
             // A default placement means no resampling or clipping is needed.
             DecodeAndPaint(encoded, size, default, surface, ref context);
             return;
         }
 
-        if (rect.Width <= 0 || rect.Height <= 0 || !Matrix3x2.Invert(frame.Transform, out var viewportInverse))
+        if (rectangle.Width <= 0 || rectangle.Height <= 0 || !Matrix3x2.Invert(frame.Transform, out var viewportInverse))
         {
             return;
         }
 
-        var transform = source.Map(rect, element.GetAttribute("preserveAspectRatio")) * frame.Transform;
+        var transform = source.Map(rectangle, element.GetAttribute("preserveAspectRatio")) * frame.Transform;
         if (!Matrix3x2.Invert(transform, out var inverse))
         {
             return;
         }
 
-        var outline = new SvgShape(null, rect);
+        var outline = new SvgShape(null, rectangle);
         var bounds = SvgRaster.Bounds(outline, frame.Transform, 0, surface.Size, token);
         if (bounds.Left >= bounds.Right || bounds.Top >= bounds.Bottom)
         {
@@ -166,18 +166,18 @@ internal static class SvgEmbeddedImage
         }
 
         var clipped = SvgClipPaths.Apply(element, frame, outline, ref context, token);
-        var clip = new SvgClip(rect, viewportInverse, null, clipped.Clip);
+        var clip = new SvgClip(rectangle, viewportInverse, null, clipped.Clip);
         DecodeAndPaint(encoded, size, new(inverse, source, bounds, clip), surface, ref context);
     }
 
     /// <summary>Checks whether every source pixel maps directly to a destination pixel without a clip.</summary>
     /// <param name="element">The image element.</param>
     /// <param name="frame">Its inherited transform and clip.</param>
-    /// <param name="rect">The placement rectangle.</param>
+    /// <param name="rectangle">The placement rectangle.</param>
     /// <param name="source">The intrinsic image rectangle.</param>
     /// <returns>Whether the image can be painted without sampling coverage.</returns>
-    private static bool CanBlit(XmlReader element, in SvgFrame frame, SvgViewBox rect, SvgViewBox source) =>
-        rect == source && frame.Transform.IsIdentity && frame.Clip is null && SvgGeometry.Presentation(element, "clip-path").IsEmpty;
+    private static bool CanBlit(XmlReader element, in SvgFrame frame, SvgViewBox rectangle, SvgViewBox source) =>
+        rectangle == source && frame.Transform.IsIdentity && frame.Clip is null && SvgGeometry.Presentation(element, "clip-path").IsEmpty;
 
     /// <summary>Resolves position and dimensions, using the intrinsic aspect ratio for auto sizes.</summary>
     /// <param name="element">The image providing its geometry.</param>
@@ -206,7 +206,7 @@ internal static class SvgEmbeddedImage
     /// <param name="context">The document's raster memory budget.</param>
     private static void DecodeAndPaint(ReadOnlyMemory<byte> encoded, ImageSize size, in RasterPlacement placement, SvgSurface surface, ref SvgSceneContext context)
     {
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         context.ReserveLayer(length);
         var pool = ArrayPool<byte>.Shared;
         var raster = pool.Rent(length);

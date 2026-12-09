@@ -31,13 +31,13 @@ internal static class GzipMember
         const int TrailerBytes = sizeof(uint) + sizeof(uint);
         const int WindowBytes = 32_768;
         var header = ReadHeader(source, token);
-        var reader = new LsbBitReader(source[header..]);
+        var reader = new LeastSignificantBitReader(source[header..]);
         DeflateBlocks.Decode(ref reader, destination, WindowBytes, token);
         var trailer = reader.ReadAligned(TrailerBytes);
         const int ByteBits = 8;
         if (header + (reader.BitPosition / ByteBits) != source.Length
             || BinaryPrimitives.ReadUInt32LittleEndian(trailer[sizeof(uint)..]) != (uint)destination.Length
-            || BinaryPrimitives.ReadUInt32LittleEndian(trailer) != Crc32.Compute(destination, token))
+            || BinaryPrimitives.ReadUInt32LittleEndian(trailer) != CyclicRedundancyCheck32.Compute(destination, token))
         {
             throw new InvalidDataException("The gzip member length or checksum is invalid.");
         }
@@ -54,7 +54,7 @@ internal static class GzipMember
         const byte Extra = 0b00100;
         const byte Name = 0b01000;
         const byte Comment = 0b10000;
-        const byte HeaderCrc = 0b00010;
+        const byte HeaderCyclicRedundancyCheck = 0b00010;
         if (source.Length < HeaderBytes || !source.StartsWith(Signature) || (source[FlagsOffset] & Reserved) != 0)
         {
             throw new InvalidDataException("Invalid gzip header.");
@@ -64,7 +64,7 @@ internal static class GzipMember
         var offset = (flags & Extra) != 0 ? SkipExtra(source) : HeaderBytes;
         offset = (flags & Name) != 0 ? SkipString(source, offset) : offset;
         offset = (flags & Comment) != 0 ? SkipString(source, offset) : offset;
-        return (flags & HeaderCrc) != 0 ? ValidateHeaderCrc(source, offset, token) : offset;
+        return (flags & HeaderCyclicRedundancyCheck) != 0 ? ValidateHeaderCyclicRedundancyCheck(source, offset, token) : offset;
     }
 
     /// <summary>Skips the gzip extra field after its two-byte length.</summary>
@@ -100,10 +100,10 @@ internal static class GzipMember
     /// <param name="token">Cancels the checksum calculation.</param>
     /// <returns>The start of the compressed data.</returns>
     /// <exception cref="InvalidDataException">The header checksum is invalid or truncated.</exception>
-    private static int ValidateHeaderCrc(ReadOnlySpan<byte> source, int offset, CancellationToken token)
+    private static int ValidateHeaderCyclicRedundancyCheck(ReadOnlySpan<byte> source, int offset, CancellationToken token)
     {
         if (source.Length - offset < sizeof(ushort)
-            || BinaryPrimitives.ReadUInt16LittleEndian(source[offset..]) != (ushort)Crc32.Compute(source[..offset], token))
+            || BinaryPrimitives.ReadUInt16LittleEndian(source[offset..]) != (ushort)CyclicRedundancyCheck32.Compute(source[..offset], token))
         {
             throw new InvalidDataException("The gzip header checksum is invalid.");
         }

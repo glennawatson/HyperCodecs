@@ -18,9 +18,6 @@ internal ref struct SymbolSegmentIndex<T>
     /// <summary>The first overflow capacity, initialized only on the fifth insertion.</summary>
     private const int InitialCapacity = 16;
 
-    /// <summary>The largest power-of-two capacity representable as a positive integer.</summary>
-    private const int MaximumCapacity = 1 << 30;
-
     /// <summary>The minimum number of slots per occupied entry.</summary>
     private const int SlotsPerEntry = 2;
 
@@ -170,14 +167,8 @@ internal ref struct SymbolSegmentIndex<T>
     }
 
     /// <summary>Expands the pooled table before it becomes more than half full.</summary>
-    /// <exception cref="InvalidDataException">The index capacity cannot be represented.</exception>
     private void Grow()
     {
-        if (_capacity == MaximumCapacity)
-        {
-            throw new InvalidDataException("The JBIG2 segment index is too large.");
-        }
-
         const int Growth = 2;
         var capacity = _capacity == 0 ? InitialCapacity : _capacity * Growth;
         var next = ArrayPool<SymbolSegmentIndexEntry<T>>.Shared.Rent(capacity);

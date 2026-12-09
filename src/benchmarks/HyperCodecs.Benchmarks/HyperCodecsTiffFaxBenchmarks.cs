@@ -39,7 +39,7 @@ public class HyperCodecsTiffFaxBenchmarks
         _encoded = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", FileName));
         _stream.Write(_encoded);
         var size = TiffFaxImages.GetSize(_encoded, 0, CancellationToken.None);
-        _pixels = new byte[size.RgbaByteCount];
+        _pixels = new byte[size.RedGreenBlueAlphaByteCount];
         _packed = new byte[size.BilevelByteCount];
     }
 

@@ -17,7 +17,7 @@ internal readonly record struct JpegXtColorSpecification(int BaseTableSelectors,
     private const int BytePrecision = 8;
 
     /// <summary>The number of unassociated colour components in an RGB frame.</summary>
-    private const int RgbComponents = 3;
+    private const int RedGreenBlueComponents = 3;
 
     /// <summary>Clamps ordinary eight-bit outputs.</summary>
     private const byte ClampedByte = 0x02;
@@ -32,7 +32,7 @@ internal readonly record struct JpegXtColorSpecification(int BaseTableSelectors,
     private const byte IdentityTransform = 0x10;
 
     /// <summary>Selects the YCbCr colour transform.</summary>
-    private const byte YCbCrTransform = 0x20;
+    private const byte LumaChromaTransform = 0x20;
 
     /// <summary>Reads the colour merging specification and verifies the applicable JPEG coding.</summary>
     /// <param name="source">The SPEC box data.</param>
@@ -42,7 +42,7 @@ internal readonly record struct JpegXtColorSpecification(int BaseTableSelectors,
     /// <exception cref="NotSupportedException">The base JPEG sample depth or component count is not supported.</exception>
     internal static JpegXtColorSpecification Read(ReadOnlySpan<byte> source, in JpegHeader header, CancellationToken cancellationToken)
     {
-        if (header.Precision != BytePrecision || header.Components is not (1 or RgbComponents))
+        if (header.Precision != BytePrecision || header.Components is not (1 or RedGreenBlueComponents))
         {
             throw new NotSupportedException("Only eight-bit grayscale and RGB JPEG XT base images are supported.");
         }
@@ -108,7 +108,7 @@ internal readonly record struct JpegXtColorSpecification(int BaseTableSelectors,
         return BinaryPrimitives.ReadUInt16BigEndian(source);
     }
 
-    /// <summary>Rejects changes to the base colour transform and DCT that the JPEG decoder cannot apply.</summary>
+    /// <summary>Rejects changes to the base colour transform and discrete cosine transform that the JPEG decoder cannot apply.</summary>
     /// <param name="type">The specification subbox type.</param>
     /// <param name="source">The specification subbox payload.</param>
     /// <param name="color">The legacy JPEG colour encoding.</param>
@@ -118,7 +118,7 @@ internal readonly record struct JpegXtColorSpecification(int BaseTableSelectors,
         var valid = type switch
         {
             JpegXtBoxType.BaseTransform => MatchesLegacyColor(source, color),
-            JpegXtBoxType.BaseDct or JpegXtBoxType.RefinementSpecification => source is [0],
+            JpegXtBoxType.BaseDiscreteCosineTransform or JpegXtBoxType.RefinementSpecification => source is [0],
             _ => false,
         };
         if (!valid)
@@ -131,10 +131,14 @@ internal readonly record struct JpegXtColorSpecification(int BaseTableSelectors,
     /// <param name="source">The base transform box.</param>
     /// <param name="color">The colour encoding read from the legacy JPEG.</param>
     /// <returns>Whether the existing JPEG path applies the required transform.</returns>
-    private static bool MatchesLegacyColor(ReadOnlySpan<byte> source, JpegColor color) => color switch
+    private static bool MatchesLegacyColor(ReadOnlySpan<byte> source, JpegColor color)
     {
-        JpegColor.YCbCr => source is [YCbCrTransform],
-        JpegColor.Rgb => source is [IdentityTransform],
-        _ => false,
-    };
+        var expected = color switch
+        {
+            JpegColor.LumaChroma => LumaChromaTransform,
+            JpegColor.RedGreenBlue => IdentityTransform,
+            _ => -1,
+        };
+        return source.Length == 1 && source[0] == expected;
+    }
 }

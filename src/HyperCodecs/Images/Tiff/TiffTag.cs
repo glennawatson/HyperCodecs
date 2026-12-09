@@ -61,7 +61,7 @@ internal enum TiffTag
     /// <summary>The prediction transform of encoded samples.</summary>
     Predictor = 317,
 
-    /// <summary>The RGB palette with planar 16-bit entries.</summary>
+    /// <summary>The red-green-blue palette with planar 16-bit entries.</summary>
     ColorMap = 320,
 
     /// <summary>The stored tile width.</summary>
@@ -88,14 +88,14 @@ internal enum TiffTag
     /// <summary>The global JPEG table datastream defined by TIFF Technical Note 2.</summary>
     JpegTables = 347,
 
-    /// <summary>The YCbCr luma coefficients.</summary>
-    YCbCrCoefficients = 529,
+    /// <summary>The luma-chroma luma coefficients.</summary>
+    LumaChromaCoefficients = 529,
 
     /// <summary>The horizontal and vertical factors of chroma subsampling.</summary>
-    YCbCrSubsampling = 530,
+    LumaChromaSubsampling = 530,
 
     /// <summary>The spatial relationship between the chroma and luma samples.</summary>
-    YCbCrPositioning = 531,
+    LumaChromaPositioning = 531,
 
     /// <summary>The reference black and white code values of each component.</summary>
     ReferenceBlackWhite = 532,

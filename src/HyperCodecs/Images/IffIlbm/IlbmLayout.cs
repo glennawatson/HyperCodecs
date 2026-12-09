@@ -27,7 +27,7 @@ internal readonly record struct IlbmLayout(IlbmHeader Header, uint ViewMode, Ran
     private const int MaximumIndexedPlanes = 16;
 
     /// <summary>The depth of a deep, eight-bit-per-component ILBM.</summary>
-    private const int RgbPlanes = 24;
+    private const int RedGreenBluePlanes = 24;
 
     /// <summary>Resolves the color mode from the number of planes and the display flags.</summary>
     /// <returns>The interpretation of a complete pixel code.</returns>
@@ -39,7 +39,7 @@ internal readonly record struct IlbmLayout(IlbmHeader Header, uint ViewMode, Ran
         {
             HoldAndModifyFlag when Header.ColorPlanes is OriginalChipsetPlanes or Ham8Planes => IlbmColorMode.HoldAndModify,
             HalfBrightFlag when Header.ColorPlanes == OriginalChipsetPlanes => IlbmColorMode.ExtraHalfBright,
-            0 when Header.ColorPlanes == RgbPlanes => IlbmColorMode.Rgb,
+            0 when Header.ColorPlanes == RedGreenBluePlanes => IlbmColorMode.RedGreenBlue,
             0 when Header.ColorPlanes is > 0 and <= MaximumIndexedPlanes => IlbmColorMode.Indexed,
             _ => throw new NotSupportedException("Unsupported ILBM color mode or bitplane count."),
         };

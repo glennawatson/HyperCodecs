@@ -57,6 +57,9 @@
 
     <IsTestProject Condition="'$(IsTestProject)' == ''">$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '(^|\.)Tests$'))</IsTestProject>
     <IsBenchmarkProject Condition="'$(IsBenchmarkProject)' == ''">$(MSBuildProjectName.EndsWith('Benchmarks'))</IsBenchmarkProject>
+    <!-- The Apple tests run only on macOS and the Android tests only compile, because running them needs an emulator; Directory.Build.targets demotes them. -->
+    <IsApplePlatformTestProject Condition="'$(IsTestProject)' == 'true' and $(MSBuildProjectName.Contains('.Apple.'))">true</IsApplePlatformTestProject>
+    <IsAndroidPlatformTestProject Condition="'$(IsTestProject)' == 'true' and $(MSBuildProjectName.Contains('.Android.'))">true</IsAndroidPlatformTestProject>
   </PropertyGroup>
 
   <!-- .NET 11 compiles async methods to runtime async state machines. -->
@@ -92,6 +95,8 @@
     <None Include="$(MSBuildThisFileDirectory)testconfig.json">
       <Link>$(AssemblyName).testconfig.json</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <!-- Apple app bundles copy only files with a folder type; Assembly puts it beside the test assembly. -->
+      <PublishFolderType>Assembly</PublishFolderType>
     </None>
   </ItemGroup>
 

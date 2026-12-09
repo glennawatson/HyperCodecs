@@ -29,10 +29,10 @@ internal static class HuffmanSymbolCodes
     private const int RepeatZeroShort = 33;
 
     /// <summary>The least number of symbols in a short run.</summary>
-    private const int MinShortRun = 3;
+    private const int MinimumShortRun = 3;
 
     /// <summary>The least number of symbols in a long zero run.</summary>
-    private const int MinLongRun = 11;
+    private const int MinimumLongRun = 11;
 
     /// <summary>The suffix width of the previous-length run.</summary>
     private const int PreviousRunBits = 2;
@@ -50,7 +50,7 @@ internal static class HuffmanSymbolCodes
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The number of assigned symbol identifiers.</returns>
     /// <exception cref="InvalidDataException">A repeat exceeds the number of imported symbols or has no preceding length.</exception>
-    internal static int Read(scoped ref MsbBitReader reader, scoped Span<int> counts, scoped Span<int> symbols, CancellationToken cancellationToken)
+    internal static int Read(scoped ref MostSignificantBitReader reader, scoped Span<int> counts, scoped Span<int> symbols, CancellationToken cancellationToken)
     {
         Span<byte> lengths = stackalloc byte[RunCodeCount];
         for (var index = 0; index < RunCodeCount; index++)
@@ -86,7 +86,7 @@ internal static class HuffmanSymbolCodes
     /// <param name="cancellationToken">Cancels decoding the length runs.</param>
     /// <exception cref="InvalidDataException">A repeat extends past the imported symbols.</exception>
     private static void ReadLengths(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         scoped ReadOnlySpan<int> counts,
         scoped ReadOnlySpan<int> codes,
         scoped Span<byte> lengths,
@@ -126,16 +126,16 @@ internal static class HuffmanSymbolCodes
 
         Span<int> positions = stackalloc int[LengthSlots];
         var count = HuffmanTable.BuildPositions(counts, positions);
-        for (var id = 0; id < lengths.Length; id++)
+        for (var identifier = 0; identifier < lengths.Length; identifier++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var length = lengths[id];
+            var length = lengths[identifier];
             if (length == 0)
             {
                 continue;
             }
 
-            ordered[positions[length]] = id;
+            ordered[positions[length]] = identifier;
             positions[length]++;
         }
 
@@ -149,7 +149,7 @@ internal static class HuffmanSymbolCodes
     /// <param name="previous">The preceding code length.</param>
     /// <returns>The run to append.</returns>
     /// <exception cref="InvalidDataException">The first run tries to copy an undefined length.</exception>
-    private static LengthRun ReadRun(scoped ref MsbBitReader reader, int code, int offset, byte previous)
+    private static LengthRun ReadRun(scoped ref MostSignificantBitReader reader, int code, int offset, byte previous)
     {
         if (code == RepeatPrevious && offset == 0)
         {
@@ -159,9 +159,9 @@ internal static class HuffmanSymbolCodes
         return code switch
         {
             < RepeatPrevious => new((byte)code, 1),
-            RepeatPrevious => new(previous, MinShortRun + (int)HuffmanTable.ReadBits(ref reader, PreviousRunBits)),
-            RepeatZeroShort => new(0, MinShortRun + (int)HuffmanTable.ReadBits(ref reader, ShortZeroBits)),
-            _ => new(0, MinLongRun + (int)HuffmanTable.ReadBits(ref reader, LongZeroBits)),
+            RepeatPrevious => new(previous, MinimumShortRun + (int)HuffmanTable.ReadBits(ref reader, PreviousRunBits)),
+            RepeatZeroShort => new(0, MinimumShortRun + (int)HuffmanTable.ReadBits(ref reader, ShortZeroBits)),
+            _ => new(0, MinimumLongRun + (int)HuffmanTable.ReadBits(ref reader, LongZeroBits)),
         };
     }
 

@@ -24,8 +24,8 @@ internal readonly record struct Jpeg2000EncodeTilePacketsPlan(
     Jpeg2000BlockStyle Style)
 {
     /// <summary>Gets whether packet positions must be retained to reorder them during serialization.</summary>
-    internal bool TracksGroups => Progression > Jpeg2000Progression.Rlcp
-        || (Progression == Jpeg2000Progression.Rlcp && Layers > 1 && Levels != 0);
+    internal bool TracksGroups => Progression > Jpeg2000Progression.ResolutionLayerComponentPosition
+        || (Progression == Jpeg2000Progression.ResolutionLayerComponentPosition && Layers > 1 && Levels != 0);
 
     /// <summary>Resolves the validated encoding options into the tile packet settings.</summary>
     /// <param name="components">The number of component planes.</param>

@@ -40,13 +40,13 @@ public class HyperCodecsJpeg2000Benchmarks
     private const string EmptyMarkedGrid = "EmptyMarkedGrid";
 
     /// <summary>A clipped rectangular precinct grid in RPCL order with packet delimiters.</summary>
-    private const string MarkedRpcl = "MarkedRpcl";
+    private const string MarkedResolutionPositionComponentLayer = "MarkedRpcl";
 
     /// <summary>A clipped rectangular precinct grid in PCRL order with packet delimiters.</summary>
-    private const string MarkedPcrl = "MarkedPcrl";
+    private const string MarkedPositionComponentResolutionLayer = "MarkedPcrl";
 
     /// <summary>A clipped rectangular precinct grid in CPRL order with packet delimiters.</summary>
-    private const string MarkedCprl = "MarkedCprl";
+    private const string MarkedComponentPositionResolutionLayer = "MarkedCprl";
 
     /// <summary>The encoded input, loaded once.</summary>
     private byte[] _source = [];
@@ -55,7 +55,19 @@ public class HyperCodecsJpeg2000Benchmarks
     private byte[] _pixels = [];
 
     /// <summary>Gets or sets the source file name.</summary>
-    [Params(Jp2, J2k, Color, MultiBlock, Irreversible, WaveletTiles, PrecinctGrid, EmptyPrecinctGrid, EmptyMarkedGrid, MarkedRpcl, MarkedPcrl, MarkedCprl)]
+    [Params(
+        Jp2,
+        J2k,
+        Color,
+        MultiBlock,
+        Irreversible,
+        WaveletTiles,
+        PrecinctGrid,
+        EmptyPrecinctGrid,
+        EmptyMarkedGrid,
+        MarkedResolutionPositionComponentLayer,
+        MarkedPositionComponentResolutionLayer,
+        MarkedComponentPositionResolutionLayer)]
     public string SourceFile { get; set; } = Jp2;
 
     /// <summary>Loads the encoded input and allocates the output buffer.</summary>
@@ -65,7 +77,7 @@ public class HyperCodecsJpeg2000Benchmarks
         var fixture = SourceFile is Jp2 or Color ? SourceFile : J2k;
         var data = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture));
         _source = SelectInput(data, SourceFile);
-        _pixels = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes through the public entry point.</summary>
@@ -91,9 +103,9 @@ public class HyperCodecsJpeg2000Benchmarks
             PrecinctGrid => Jpeg2000PrecinctInput.Build(data, defaultSizes: false, resolutionFirst: true, CancellationToken.None).Data,
             EmptyPrecinctGrid => Jpeg2000PrecinctInput.BuildEmpty(data, CancellationToken.None),
             EmptyMarkedGrid => Jpeg2000PacketMarkerInput.BuildEmpty(data, CancellationToken.None),
-            MarkedRpcl => MarkedPrecincts(data, Jpeg2000Progression.Rpcl),
-            MarkedPcrl => MarkedPrecincts(data, Jpeg2000Progression.Pcrl),
-            MarkedCprl => MarkedPrecincts(data, Jpeg2000Progression.Cprl),
+            MarkedResolutionPositionComponentLayer => MarkedPrecincts(data, Jpeg2000Progression.ResolutionPositionComponentLayer),
+            MarkedPositionComponentResolutionLayer => MarkedPrecincts(data, Jpeg2000Progression.PositionComponentResolutionLayer),
+            MarkedComponentPositionResolutionLayer => MarkedPrecincts(data, Jpeg2000Progression.ComponentPositionResolutionLayer),
             _ => data,
         };
     }

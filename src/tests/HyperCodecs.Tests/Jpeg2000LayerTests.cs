@@ -90,7 +90,7 @@ public sealed class Jpeg2000LayerTests
     public async Task Decode_RejectsAnImpossibleLayerCount(int count, CancellationToken token)
     {
         var original = await ReadFixtureAsync(token);
-        var sample = Jpeg2000LayerInput.Build(original, new(0, Jpeg2000Progression.Lrcp, UseTileParts: false, ZeroLengthFirst: false), token);
+        var sample = Jpeg2000LayerInput.Build(original, new(0, Jpeg2000Progression.LayerResolutionComponentPosition, UseTileParts: false, ZeroLengthFirst: false), token);
         BinaryPrimitives.WriteUInt16BigEndian(sample.Data.AsSpan(sample.Layers), (ushort)count);
         await Assert.That(() => ImageDecoders.Load(sample.Data, token)).Throws<InvalidDataException>();
     }
@@ -126,7 +126,7 @@ public sealed class Jpeg2000LayerTests
     {
         const int Prefix = 8;
         var original = await ReadFixtureAsync(token);
-        var sample = Jpeg2000LayerInput.Build(original, new(1, Jpeg2000Progression.Pcrl, UseTileParts: true, ZeroLengthFirst: false), token);
+        var sample = Jpeg2000LayerInput.Build(original, new(1, Jpeg2000Progression.PositionComponentResolutionLayer, UseTileParts: true, ZeroLengthFirst: false), token);
         var positions = Gen.OneOf(
             Gen.Int[sample.Layers, sample.Layers + 1],
             Gen.Int[sample.InitialPacket, sample.InitialPacket + Prefix - 1],

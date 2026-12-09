@@ -108,7 +108,7 @@ public sealed class JpegHuffmanOptimizerTests
         const int Quality = 75;
         const int PixelSeed = 0x2481;
         ImageSize size = new(Width, Height);
-        var source = new byte[size.RgbaByteCount];
+        var source = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(PixelSeed).NextBytes(source);
         var options = new JpegEncodingOptions(Quality, restart);
         var fixedOutput = new ArrayBufferWriter<byte>();
@@ -148,7 +148,7 @@ public sealed class JpegHuffmanOptimizerTests
         var constantCoefficientTable = tables[..DefinitionBytes(tables)];
         var remainingCoefficientsTable = tables[constantCoefficientTable.Length..];
         var containsOnlyLuma = constantCoefficientTable[0] == 0 && remainingCoefficientsTable[0] == 0x10 && remainingCoefficientsTable.Length == DefinitionBytes(remainingCoefficientsTable);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = ImageDecoders.Decode(optimized.WrittenMemory, output, cancellationToken);
 
         await Assert.That(containsOnlyLuma).IsTrue();

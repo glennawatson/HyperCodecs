@@ -20,7 +20,7 @@ internal static class H263SlicePictures
     /// <param name="picture">The coding modes, destination and prediction state.</param>
     /// <param name="map">The optional deblocking quantizers in picture order.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
-    internal static void Read(scoped ref MsbBitReader bits, in H263PictureReconstruction picture, scoped H263DeblockingMap map, CancellationToken cancellationToken)
+    internal static void Read(scoped ref MostSignificantBitReader bits, in H263PictureReconstruction picture, scoped H263DeblockingMap map, CancellationToken cancellationToken)
     {
         var format = picture.Header.Format;
         var total = format.Columns * format.Rows;
@@ -66,7 +66,7 @@ internal static class H263SlicePictures
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
     /// <returns>The number of macroblocks supplied by the slice.</returns>
     private static int ReadAdvancedSlice(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         H263SliceRegion slice,
         in H263PictureReconstruction picture,
         scoped AdvancedWorkspace workspace,
@@ -128,7 +128,7 @@ internal static class H263SlicePictures
     /// <returns>The number of reconstructed macroblocks in the slice.</returns>
     /// <exception cref="InvalidDataException">The slice overlaps another, is empty, or does not fit the picture.</exception>
     private static int ReadSlice(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         H263SliceRegion slice,
         in H263PictureReconstruction picture,
         scoped SliceCoverage coverage,
@@ -182,7 +182,7 @@ internal static class H263SlicePictures
     /// <param name="quantizer">The luma quantizer for this macroblock.</param>
     /// <returns>The stored motion vector, or zero for an intra or skipped block.</returns>
     private static H263MotionVector ReadMacroblock(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         in H263PictureReconstruction picture,
         H263MacroblockPosition position,
         H263Macroblock macroblock,

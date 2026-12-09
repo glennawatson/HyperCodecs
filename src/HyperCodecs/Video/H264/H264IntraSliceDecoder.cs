@@ -18,26 +18,35 @@ internal sealed class H264IntraSliceDecoder
     private readonly H264IntraReconstructor _reconstructor = new();
 
     /// <summary>The picture being decoded.</summary>
-    private H264Picture _picture = null!;
+    private H264Picture? _picture;
 
     /// <summary>The picture parameter set.</summary>
-    private H264Pps _pictureParameterSet = null!;
+    private H264PictureParameterSet? _pictureParameterSet;
 
     /// <summary>The number of the slice being decoded.</summary>
     private int _slice;
 
     /// <summary>The macroblock being decoded.</summary>
-    private H264CurrentMb _macroblock = null!;
+    private H264CurrentMacroblock? _macroblock;
 
     /// <summary>The luma quantiser of the macroblock before.</summary>
     private int _quantizer;
 
     /// <summary>Gets or sets the luma quantiser of the macroblock before.</summary>
-    internal int Qp
+    internal int Quantiser
     {
         get => _quantizer;
         set => _quantizer = value;
     }
+
+    /// <summary>Gets the macroblock being decoded.</summary>
+    private H264CurrentMacroblock Macroblock => RequiredState.Value(_macroblock);
+
+    /// <summary>Gets the picture parameter set.</summary>
+    private H264PictureParameterSet PictureParameterSet => RequiredState.Value(_pictureParameterSet);
+
+    /// <summary>Gets the picture being decoded.</summary>
+    private H264Picture Picture => RequiredState.Value(_picture);
 
     /// <summary>Points the decoder at a slice, so one object serves every slice of a worker.</summary>
     /// <param name="picture">The picture to decode into.</param>
@@ -46,7 +55,7 @@ internal sealed class H264IntraSliceDecoder
     /// <param name="slice">The number of the slice.</param>
     /// <param name="startingQuantizer">The quantiser the slice starts from.</param>
     /// <param name="macroblock">The macroblock to decode into, which the decoder keeps from slice to slice.</param>
-    internal void Bind(H264Picture picture, H264Pps pictureParameterSet, H264LevelScale scale, int slice, int startingQuantizer, H264CurrentMb macroblock)
+    internal void Bind(H264Picture picture, H264PictureParameterSet pictureParameterSet, H264LevelScale scale, int slice, int startingQuantizer, H264CurrentMacroblock macroblock)
     {
         _macroblock = macroblock;
         _picture = picture;
@@ -57,18 +66,18 @@ internal sealed class H264IntraSliceDecoder
     }
 
     /// <summary>Decodes the macroblocks of a slice.</summary>
-    /// <param name="rbsp">The payload of the slice's NAL unit.</param>
+    /// <param name="rawByteSequencePayload">The payload of the slice's NAL unit.</param>
     /// <param name="dataBit">The bit index where the slice data starts.</param>
-    /// <param name="firstMb">The address of the slice's first macroblock.</param>
+    /// <param name="firstMacroblock">The address of the slice's first macroblock.</param>
     /// <exception cref="InvalidDataException">The slice data is damaged.</exception>
     /// <exception cref="NotSupportedException">The slice uses a feature this decoder does not read.</exception>
-    internal void Decode(ReadOnlySpan<byte> rbsp, long dataBit, int firstMb)
+    internal void Decode(ReadOnlySpan<byte> rawByteSequencePayload, long dataBit, int firstMacroblock)
     {
-        var reader = new MsbBitReader(rbsp);
+        var reader = new MostSignificantBitReader(rawByteSequencePayload);
         reader.Seek(dataBit);
-        var stop = ExpGolomb.StopBit(rbsp);
-        var total = _picture.MbWidth * _picture.MbHeight;
-        var address = firstMb;
+        var stop = ExponentialGolomb.StopBit(rawByteSequencePayload);
+        var total = Picture.MacroblockWidth * Picture.MacroblockHeight;
+        var address = firstMacroblock;
         do
         {
             if (address >= total)
@@ -76,11 +85,11 @@ internal sealed class H264IntraSliceDecoder
                 throw new InvalidDataException("An H.264 slice has more macroblocks than the picture.");
             }
 
-            DecodeMacroblock(ref reader, address, (int)ExpGolomb.ReadUe(ref reader));
-            H264Deblocking.MacroblockDecoded(_picture, address);
+            DecodeMacroblock(ref reader, address, (int)ExponentialGolomb.ReadUnsigned(ref reader));
+            H264Deblocking.MacroblockDecoded(Picture, address);
             address++;
         }
-        while (ExpGolomb.MoreData(reader.BitPosition, stop) && !reader.IsOverrun);
+        while (ExponentialGolomb.MoreData(reader.BitPosition, stop) && !reader.IsOverrun);
         if (reader.IsOverrun)
         {
             throw new InvalidDataException("An H.264 slice is cut short.");
@@ -93,37 +102,37 @@ internal sealed class H264IntraSliceDecoder
     /// <param name="type">The macroblock type, 0 to 25 as in an I slice.</param>
     /// <exception cref="InvalidDataException">The macroblock is damaged.</exception>
     /// <exception cref="NotSupportedException">The macroblock uses a feature this decoder does not read.</exception>
-    internal void DecodeMacroblock(ref MsbBitReader reader, int address, int type)
+    internal void DecodeMacroblock(ref MostSignificantBitReader reader, int address, int type)
     {
-        var macroblock = _macroblock;
+        var macroblock = Macroblock;
         macroblock.Address = address;
-        macroblock.X = address % _picture.MbWidth;
-        macroblock.Y = address / _picture.MbWidth;
+        macroblock.X = address % Picture.MacroblockWidth;
+        macroblock.Y = address / Picture.MacroblockWidth;
         macroblock.ClearCoefficients();
-        _picture.SliceOfMb[address] = _slice;
-        Array.Clear(_picture.Counts, address * H264Picture.CountsPerMb, H264Picture.CountsPerMb);
-        _picture.ClearMotion(address);
-        macroblock.Neighbours = H264Availability.ForIntra(_picture, macroblock.X, macroblock.Y, _slice, _pictureParameterSet.ConstrainedIntraPred);
-        if (type > H264IntraMbType.Pcm)
+        Picture.SliceOfMacroblock[address] = _slice;
+        Array.Clear(Picture.Counts, address * H264Picture.CountsPerMacroblock, H264Picture.CountsPerMacroblock);
+        Picture.ClearMotion(address);
+        macroblock.Neighbours = H264Availability.ForIntra(Picture, macroblock.X, macroblock.Y, _slice, PictureParameterSet.ConstrainedIntraPrediction);
+        if (type > H264IntraMacroblockType.PulseCodeModulation)
         {
             throw new InvalidDataException("An H.264 macroblock type is not valid for an intra slice.");
         }
 
-        if (type == H264IntraMbType.Pcm)
+        if (type == H264IntraMacroblockType.PulseCodeModulation)
         {
-            H264PcmSamples.Read(_picture, macroblock, ref reader);
+            H264PulseCodeModulationSamples.Read(Picture, macroblock, ref reader);
             return;
         }
 
         ReadHeader(ref reader, type);
-        _picture.Kinds[address] = macroblock.Kind;
-        if (macroblock.Kind == H264MbKind.Intra16x16 || macroblock.CbpLuma != 0 || macroblock.CbpChroma != 0)
+        Picture.Kinds[address] = macroblock.Kind;
+        if (macroblock.Kind == H264MacroblockKind.Intra16x16 || macroblock.CodedBlockPatternLuma != 0 || macroblock.CodedBlockPatternChroma != 0)
         {
-            _quantizer = (_quantizer + ExpGolomb.ReadSe(ref reader) + H264Layout.QpRange) % H264Layout.QpRange;
-            H264CavlcResidual.Read(ref reader, _picture, macroblock, _slice);
+            _quantizer = H264Layout.NextQuantizer(_quantizer, ExponentialGolomb.ReadSigned(ref reader));
+            H264ContextAdaptiveVariableLengthCodingResidual.Read(ref reader, Picture, macroblock, _slice);
         }
 
-        _picture.Qp[address] = (sbyte)_quantizer;
+        Picture.Quantiser[address] = (sbyte)_quantizer;
         _reconstructor.Reconstruct(macroblock, _quantizer);
     }
 
@@ -131,40 +140,40 @@ internal sealed class H264IntraSliceDecoder
     /// <param name="reader">The bits.</param>
     /// <returns>The mode.</returns>
     /// <exception cref="InvalidDataException">The mode is not valid.</exception>
-    private static int ReadChromaMode(ref MsbBitReader reader)
+    private static int ReadChromaMode(ref MostSignificantBitReader reader)
     {
-        var mode = (int)ExpGolomb.ReadUe(ref reader);
+        var mode = (int)ExponentialGolomb.ReadUnsigned(ref reader);
         return mode <= MaxChromaMode ? mode : throw new InvalidDataException("An H.264 chroma prediction mode is not valid.");
     }
 
     /// <summary>Reads the macroblock header that follows the macroblock type.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="type">The macroblock type.</param>
-    private void ReadHeader(ref MsbBitReader reader, int type)
+    private void ReadHeader(ref MostSignificantBitReader reader, int type)
     {
-        if (type == H264IntraMbType.IntraNxN)
+        if (type == H264IntraMacroblockType.IntraNxN)
         {
             ReadIntra4x4(ref reader);
             return;
         }
 
-        H264IntraMbType.ApplyIntra16x16(_picture, _macroblock, type);
-        _macroblock.ChromaMode = ReadChromaMode(ref reader);
+        H264IntraMacroblockType.ApplyIntra16x16(Picture, Macroblock, type);
+        Macroblock.ChromaMode = ReadChromaMode(ref reader);
     }
 
     /// <summary>Reads the macroblock header of an Intra 4x4 macroblock: the prediction modes and the coded block pattern.</summary>
     /// <param name="reader">The bits.</param>
     /// <exception cref="InvalidDataException">The coded block pattern is not valid.</exception>
-    private void ReadIntra4x4(ref MsbBitReader reader)
+    private void ReadIntra4x4(ref MostSignificantBitReader reader)
     {
-        var macroblock = _macroblock;
-        macroblock.Kind = H264MbKind.Intra4x4;
-        macroblock.Transform8x8 = _pictureParameterSet.Transform8x8 && reader.ReadBit();
-        _picture.Transform8x8[macroblock.Address] = macroblock.Transform8x8;
+        var macroblock = Macroblock;
+        macroblock.Kind = H264MacroblockKind.Intra4x4;
+        macroblock.Transform8x8 = PictureParameterSet.Transform8x8 && reader.ReadBit();
+        Picture.Transform8x8[macroblock.Address] = macroblock.Transform8x8;
         var blocks = macroblock.Transform8x8 ? H264IntraModes.Blocks8x8 : H264Layout.LumaBlocks;
         for (var block = 0; block < blocks; block++)
         {
-            var predicted = H264IntraModes.Predict(_picture, macroblock, block);
+            var predicted = H264IntraModes.Predict(Picture, macroblock, block);
             var mode = predicted;
             if (!reader.ReadBit())
             {
@@ -172,18 +181,18 @@ internal sealed class H264IntraSliceDecoder
                 mode = remaining < predicted ? remaining : remaining + 1;
             }
 
-            H264IntraModes.Store(_picture, macroblock, block, mode);
+            H264IntraModes.Store(Picture, macroblock, block, mode);
         }
 
         macroblock.ChromaMode = ReadChromaMode(ref reader);
-        var code = (int)ExpGolomb.ReadUe(ref reader);
+        var code = (int)ExponentialGolomb.ReadUnsigned(ref reader);
         if (code > H264CodedBlockPattern.MaxCodeNumber)
         {
             throw new InvalidDataException("An H.264 coded block pattern is not valid.");
         }
 
         var pattern = H264CodedBlockPattern.Lookup(code, true);
-        macroblock.CbpLuma = pattern & H264CodedBlockPattern.LumaMask;
-        macroblock.CbpChroma = pattern >> H264CodedBlockPattern.ChromaShift;
+        macroblock.CodedBlockPatternLuma = pattern & H264CodedBlockPattern.LumaMask;
+        macroblock.CodedBlockPatternChroma = pattern >> H264CodedBlockPattern.ChromaShift;
     }
 }

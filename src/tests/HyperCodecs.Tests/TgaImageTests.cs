@@ -46,13 +46,13 @@ public sealed class TgaImageTests
     [Arguments("gray-rle")]
     [Arguments("indexed-raw")]
     [Arguments("indexed-rle")]
-    public async Task Decode_ReferenceImage_MatchesRgba(string name, CancellationToken cancellationToken)
+    public async Task Decode_ReferenceImage_MatchesRedGreenBlueAlpha(string name, CancellationToken cancellationToken)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", $"image-tga-{name}.tga");
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = ImageDecoders.Decode(source, output, cancellationToken);
         await Assert.That(size).IsEqualTo(new(FixtureWidth, FixtureHeight));
         await Assert.That(decoded).IsEqualTo(size);
@@ -78,7 +78,7 @@ public sealed class TgaImageTests
     public async Task Decode_SignaturelessLayout_NormalizesPixels(string file, string expected, CancellationToken cancellationToken)
     {
         var source = Convert.FromHexString(file);
-        var output = new byte[ImageDecoders.GetSize(source, cancellationToken).RgbaByteCount];
+        var output = new byte[ImageDecoders.GetSize(source, cancellationToken).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(source, output, cancellationToken);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo(expected);
     }
@@ -99,7 +99,7 @@ public sealed class TgaImageTests
     {
         var image = Convert.FromHexString("0000020000000000000000000200010020282010408030200000");
         var source = WithFooter(image, (byte)type);
-        var output = new byte[ImageDecoders.GetSize(source, cancellationToken).RgbaByteCount];
+        var output = new byte[ImageDecoders.GetSize(source, cancellationToken).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(source, output, cancellationToken);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo(expected);
     }
@@ -116,7 +116,7 @@ public sealed class TgaImageTests
     public async Task Decode_InvalidRaster_RejectsData(string file, CancellationToken cancellationToken)
     {
         var source = Convert.FromHexString(file);
-        var output = new byte[ImageDecoders.GetSize(source, cancellationToken).RgbaByteCount];
+        var output = new byte[ImageDecoders.GetSize(source, cancellationToken).RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -127,7 +127,7 @@ public sealed class TgaImageTests
     public async Task Decode_TruncatedRasterBeforeExtension_RejectsData(CancellationToken cancellationToken)
     {
         var source = WithFooter(Convert.FromHexString("000002000000000000000000020001001820FFFFFF"), 0);
-        var output = new byte[ImageDecoders.GetSize(source, cancellationToken).RgbaByteCount];
+        var output = new byte[ImageDecoders.GetSize(source, cancellationToken).RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -148,7 +148,7 @@ public sealed class TgaImageTests
         var original = WithFooter(Convert.FromHexString(file), OpaqueExtension);
         var source = new byte[original.Length];
         var size = ImageDecoders.GetSize(original, cancellationToken);
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         var random = new SeededRandom(Seed);
         var accepted = 0;
         var rejected = 0;

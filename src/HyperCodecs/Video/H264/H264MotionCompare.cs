@@ -24,14 +24,14 @@ internal static class H264MotionCompare
     /// <returns><see langword="true"/> when the reference frames and vectors of all its blocks are equal.</returns>
     internal static bool IsUniform(H264Picture picture, int address)
     {
-        var vectors = address * H264Picture.BlocksPerMb;
-        var groups = address * H264Picture.GroupsPerMb;
-        return AllEqual(picture.Field0.MvX.AsSpan(vectors, H264Picture.BlocksPerMb))
-            && AllEqual(picture.Field0.MvY.AsSpan(vectors, H264Picture.BlocksPerMb))
-            && AllEqual(picture.Field1.MvX.AsSpan(vectors, H264Picture.BlocksPerMb))
-            && AllEqual(picture.Field1.MvY.AsSpan(vectors, H264Picture.BlocksPerMb))
-            && AllEqual(picture.Field0.RefUid.AsSpan(groups, H264Picture.GroupsPerMb))
-            && AllEqual(picture.Field1.RefUid.AsSpan(groups, H264Picture.GroupsPerMb));
+        var vectors = address * H264Picture.BlocksPerMacroblock;
+        var groups = address * H264Picture.GroupsPerMacroblock;
+        return AllEqual(picture.Field0.MotionVectorX.AsSpan(vectors, H264Picture.BlocksPerMacroblock))
+            && AllEqual(picture.Field0.MotionVectorY.AsSpan(vectors, H264Picture.BlocksPerMacroblock))
+            && AllEqual(picture.Field1.MotionVectorX.AsSpan(vectors, H264Picture.BlocksPerMacroblock))
+            && AllEqual(picture.Field1.MotionVectorY.AsSpan(vectors, H264Picture.BlocksPerMacroblock))
+            && AllEqual(picture.Field0.ReferenceUniqueIdentifier.AsSpan(groups, H264Picture.GroupsPerMacroblock))
+            && AllEqual(picture.Field1.ReferenceUniqueIdentifier.AsSpan(groups, H264Picture.GroupsPerMacroblock));
     }
 
     /// <summary>Tells whether every 8x8 group of a macroblock uses the same reference index in each list.</summary>
@@ -40,8 +40,8 @@ internal static class H264MotionCompare
     /// <returns><see langword="true"/> when the indices of the four groups are equal in both lists.</returns>
     internal static bool HasUniformIndices(H264Picture picture, int address)
     {
-        var groups = address * H264Picture.GroupsPerMb;
-        return AllEqual(picture.Field0.RefIdx.AsSpan(groups, H264Picture.GroupsPerMb)) && AllEqual(picture.Field1.RefIdx.AsSpan(groups, H264Picture.GroupsPerMb));
+        var groups = address * H264Picture.GroupsPerMacroblock;
+        return AllEqual(picture.Field0.ReferenceIndex.AsSpan(groups, H264Picture.GroupsPerMacroblock)) && AllEqual(picture.Field1.ReferenceIndex.AsSpan(groups, H264Picture.GroupsPerMacroblock));
     }
 
     /// <summary>Tells whether the motion of two blocks differs.</summary>
@@ -63,7 +63,9 @@ internal static class H264MotionCompare
             return true;
         }
 
-        return firstMotion.Count == 1 ? firstMotion.OnlyUid != secondMotion.OnlyUid || Far(firstMotion.OnlyVector, secondMotion.OnlyVector) : PairDiffers(firstMotion, secondMotion);
+        return firstMotion.Count == 1 ? firstMotion.OnlyUniqueIdentifier != secondMotion.OnlyUniqueIdentifier || Far(
+            firstMotion.OnlyVector,
+            secondMotion.OnlyVector) : PairDiffers(firstMotion, secondMotion);
     }
 
     /// <summary>Reads the motion of a 4x4 block for both lists.</summary>
@@ -72,13 +74,13 @@ internal static class H264MotionCompare
     /// <returns>The reference frames and vectors.</returns>
     internal static H264BlockMotion Motion(H264Picture picture, H264BlockAt block)
     {
-        var group = (block.Address * H264Picture.GroupsPerMb) + ((block.Row >> 1) * Half) + (block.Column >> 1);
-        var index = (block.Address * H264Picture.BlocksPerMb) + (block.Row * Side) + block.Column;
+        var group = (block.Address * H264Picture.GroupsPerMacroblock) + ((block.Row >> 1) * Half) + (block.Column >> 1);
+        var index = (block.Address * H264Picture.BlocksPerMacroblock) + (block.Row * Side) + block.Column;
         return new(
-            picture.Field0.RefUid[group],
-            new(picture.Field0.MvX[index], picture.Field0.MvY[index]),
-            picture.Field1.RefUid[group],
-            new(picture.Field1.MvX[index], picture.Field1.MvY[index]));
+            picture.Field0.ReferenceUniqueIdentifier[group],
+            new(picture.Field0.MotionVectorX[index], picture.Field0.MotionVectorY[index]),
+            picture.Field1.ReferenceUniqueIdentifier[group],
+            new(picture.Field1.MotionVectorX[index], picture.Field1.MotionVectorY[index]));
     }
 
     /// <summary>Compares two blocks that each use two vectors.</summary>
@@ -87,15 +89,15 @@ internal static class H264MotionCompare
     /// <returns><see langword="true"/> when they differ.</returns>
     private static bool PairDiffers(H264BlockMotion firstMotion, H264BlockMotion secondMotion)
     {
-        var same = firstMotion.Uid0 == secondMotion.Uid0 && firstMotion.Uid1 == secondMotion.Uid1;
-        if (!same && !(firstMotion.Uid0 == secondMotion.Uid1 && firstMotion.Uid1 == secondMotion.Uid0))
+        var same = firstMotion.UniqueIdentifier0 == secondMotion.UniqueIdentifier0 && firstMotion.UniqueIdentifier1 == secondMotion.UniqueIdentifier1;
+        if (!same && !(firstMotion.UniqueIdentifier0 == secondMotion.UniqueIdentifier1 && firstMotion.UniqueIdentifier1 == secondMotion.UniqueIdentifier0))
         {
             return true;
         }
 
         var straight = Far(firstMotion.Vector0, secondMotion.Vector0) || Far(firstMotion.Vector1, secondMotion.Vector1);
         var crossed = Far(firstMotion.Vector0, secondMotion.Vector1) || Far(firstMotion.Vector1, secondMotion.Vector0);
-        if (firstMotion.Uid0 == firstMotion.Uid1)
+        if (firstMotion.UniqueIdentifier0 == firstMotion.UniqueIdentifier1)
         {
             return straight && crossed;
         }

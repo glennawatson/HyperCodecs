@@ -36,7 +36,7 @@ public sealed class SgiImageTests
     private const string VerbatimFixture = "image-sgi-rgb-verbatim.sgi";
 
     /// <summary>The RGBA fixture using eight-bit run-length encoding.</summary>
-    private const string RgbaFixture = "image-sgi-rgba-rle.sgi";
+    private const string RedGreenBlueAlphaFixture = "image-sgi-rgba-rle.sgi";
 
     /// <summary>The grayscale fixture using sixteen-bit run-length encoding.</summary>
     private const string GrayFixture = "image-sgi-gray16-rle.sgi";
@@ -47,7 +47,7 @@ public sealed class SgiImageTests
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(VerbatimFixture)]
-    [Arguments(RgbaFixture)]
+    [Arguments(RedGreenBlueAlphaFixture)]
     [Arguments(GrayFixture)]
     public async Task Decode_IndependentFixture_MatchesExpectedPixels(string name, CancellationToken cancellationToken)
     {
@@ -55,10 +55,10 @@ public sealed class SgiImageTests
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount + 1];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount + 1];
         await Assert.That(size).IsEqualTo(new(FixtureWidth, FixtureHeight));
         await Assert.That(ImageDecoders.Decode(source, pixels, cancellationToken)).IsEqualTo(size);
-        await Assert.That(Convert.ToHexString(SHA256.HashData(pixels.AsSpan(0, size.RgbaByteCount)))).IsEqualTo(expected.Trim());
+        await Assert.That(Convert.ToHexString(SHA256.HashData(pixels.AsSpan(0, size.RedGreenBlueAlphaByteCount)))).IsEqualTo(expected.Trim());
         await Assert.That(pixels[^1]).IsEqualTo((byte)0);
     }
 
@@ -69,7 +69,7 @@ public sealed class SgiImageTests
     public async Task Decode_VerbatimGray16_NormalizesBigEndianSamples(CancellationToken cancellationToken)
     {
         var source = CreateImage(0, sizeof(ushort), 1, 0, [0x00, 0x00, 0x00, 0x81, 0xAA, 0x00, 0xFF, 0xFF]);
-        var pixels = new byte[new ImageSize(RowWidth, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(RowWidth, 1).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         byte[] expected = [0x00, 0x00, 0x00, 0xFF, 0x01, 0x01, 0x01, 0xFF, 0xA9, 0xA9, 0xA9, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
         await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -83,7 +83,7 @@ public sealed class SgiImageTests
     {
         const int Height = 2;
         var source = CreateImage(1, 1, Height, Height, [0x82, 0x10, 0x20, 0x02, 0x30, 0x00]);
-        var pixels = new byte[new ImageSize(RowWidth, Height).RgbaByteCount];
+        var pixels = new byte[new ImageSize(RowWidth, Height).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         byte[] row = [0x10, 0x10, 0x10, 0xFF, 0x20, 0x20, 0x20, 0xFF, 0x30, 0x30, 0x30, 0xFF, 0x30, 0x30, 0x30, 0xFF];
         byte[] expected = [.. row, .. row];
@@ -101,7 +101,7 @@ public sealed class SgiImageTests
     {
         ReadOnlySpan<byte> payload = sampleBytes == 1 ? [0x04, 0x21] : [0x00, 0x04, 0x21, 0x21];
         var source = CreateImage(1, sampleBytes, 1, 1, payload);
-        var pixels = new byte[new ImageSize(RowWidth, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(RowWidth, 1).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         byte[] expected = [0x21, 0x21, 0x21, 0xFF, 0x21, 0x21, 0x21, 0xFF, 0x21, 0x21, 0x21, 0xFF, 0x21, 0x21, 0x21, 0xFF];
         await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -114,7 +114,7 @@ public sealed class SgiImageTests
     public async Task Decode_PartialWideTerminator_Throws(CancellationToken cancellationToken)
     {
         var source = CreateImage(1, sizeof(ushort), 1, 1, [0x00, 0x04, 0x21, 0x21, 0x00]);
-        var pixels = new byte[new ImageSize(RowWidth, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(RowWidth, 1).RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -133,7 +133,7 @@ public sealed class SgiImageTests
     {
         var source = CreateImage(1, 1, 1, 1, [(byte)command, 0x21, 0x00, 0x00]);
         BinaryPrimitives.WriteUInt32BigEndian(source.AsSpan(HeaderLength + sizeof(uint)), rowLength);
-        var pixels = new byte[new ImageSize(RowWidth, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(RowWidth, 1).RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -148,7 +148,7 @@ public sealed class SgiImageTests
     {
         var source = CreateImage(1, 1, 1, 1, [0x04, 0x21, 0x00]);
         BinaryPrimitives.WriteUInt32BigEndian(source.AsSpan(HeaderLength), offset);
-        var pixels = new byte[new ImageSize(RowWidth, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(RowWidth, 1).RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -162,7 +162,7 @@ public sealed class SgiImageTests
     public async Task Decode_TruncatedData_Throws(byte storage, CancellationToken cancellationToken)
     {
         var source = CreateImage(storage, 1, 1, 0, []);
-        var pixels = new byte[new ImageSize(RowWidth, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(RowWidth, 1).RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -220,12 +220,12 @@ public sealed class SgiImageTests
     {
         const int Seed = 0x534749;
         const int Iterations = 32;
-        const int MaxRun = 127;
+        const int MaximumRun = 127;
         var random = new SeededRandom(Seed);
         for (var iteration = 0; iteration < Iterations; iteration++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var width = random.Next(1, MaxRun + 1);
+            var width = random.Next(1, MaximumRun + 1);
             var (source, expected) = CreateRandomRun(random, width, sampleBytes, (iteration & 1) == 0);
             var pixels = new byte[expected.Length];
             _ = ImageDecoders.Decode(source, pixels, cancellationToken);
@@ -245,20 +245,20 @@ public sealed class SgiImageTests
     {
         const int LiteralFlag = 0x80;
         const int CommandAndTerminatorSamples = 2;
-        const int RgbaBytes = 4;
+        const int RedGreenBlueAlphaBytes = 4;
         var byteCount = (literal ? width : 1) * sampleBytes;
         var payload = new byte[byteCount + (CommandAndTerminatorSamples * sampleBytes)];
         payload[sampleBytes - 1] = (byte)(width | (literal ? LiteralFlag : 0));
         var samples = payload.AsSpan(sampleBytes, byteCount);
         RandomData.Bytes(random.Next(int.MaxValue), byteCount).CopyTo(samples);
-        var expected = new byte[width * RgbaBytes];
+        var expected = new byte[width * RedGreenBlueAlphaBytes];
         for (var x = 0; x < width; x++)
         {
             var sample = samples[(literal ? x * sampleBytes : 0)..];
             var gray = sampleBytes == 1
                 ? sample[0]
                 : (byte)Math.Round(BinaryPrimitives.ReadUInt16BigEndian(sample) * (byte.MaxValue / (double)ushort.MaxValue));
-            var pixel = expected.AsSpan(x * RgbaBytes, RgbaBytes);
+            var pixel = expected.AsSpan(x * RedGreenBlueAlphaBytes, RedGreenBlueAlphaBytes);
             pixel.Fill(gray);
             pixel[^1] = byte.MaxValue;
         }

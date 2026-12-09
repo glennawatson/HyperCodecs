@@ -11,23 +11,23 @@ namespace HyperCodecs.Images.Png;
 internal static class PngPaletteWriter
 {
     /// <summary>The maximum number of palette colours.</summary>
-    private const int MaxEntries = byte.MaxValue + 1;
+    private const int MaximumEntries = byte.MaxValue + 1;
 
     /// <summary>The highest index in an RGBA pixel, occupied by alpha.</summary>
     private const int AlphaOffset = ImageSize.PixelBytes - 1;
 
     /// <summary>Validates the palette size and selects the smallest legal indexed depth.</summary>
-    /// <param name="rgbaPalette">Packed palette entries with straight RGBA8 channels.</param>
+    /// <param name="redGreenBlueAlphaPalette">Packed palette entries with straight RGBA8 channels.</param>
     /// <param name="lastIndex">The largest index into the palette.</param>
     /// <returns>The encoded bit depth.</returns>
-    internal static int GetDepth(ReadOnlySpan<byte> rgbaPalette, out byte lastIndex)
+    internal static int GetDepth(ReadOnlySpan<byte> redGreenBlueAlphaPalette, out byte lastIndex)
     {
         const int TwoBitDepth = 1 << (int)PngGrayscaleDepth.Two;
         const int FourBitDepth = 1 << (int)PngGrayscaleDepth.Four;
-        ArgumentOutOfRangeException.ThrowIfZero(rgbaPalette.Length, nameof(rgbaPalette));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(rgbaPalette.Length, MaxEntries * ImageSize.PixelBytes, nameof(rgbaPalette));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(rgbaPalette.Length % ImageSize.PixelBytes, 0, nameof(rgbaPalette));
-        var count = rgbaPalette.Length / ImageSize.PixelBytes;
+        ArgumentOutOfRangeException.ThrowIfZero(redGreenBlueAlphaPalette.Length, nameof(redGreenBlueAlphaPalette));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(redGreenBlueAlphaPalette.Length, MaximumEntries * ImageSize.PixelBytes, nameof(redGreenBlueAlphaPalette));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(redGreenBlueAlphaPalette.Length % ImageSize.PixelBytes, 0, nameof(redGreenBlueAlphaPalette));
+        var count = redGreenBlueAlphaPalette.Length / ImageSize.PixelBytes;
         lastIndex = (byte)(count - 1);
         return count switch
         {
@@ -39,22 +39,22 @@ internal static class PngPaletteWriter
     }
 
     /// <summary>Appends PLTE and only the tRNS entries needed to describe nonopaque colours.</summary>
-    /// <param name="rgbaPalette">The validated packed RGBA8 palette.</param>
+    /// <param name="redGreenBlueAlphaPalette">The validated packed RGBA8 palette.</param>
     /// <param name="destination">The writer after IHDR.</param>
-    /// <param name="cancellationToken">Cancels writes and CRC calculation.</param>
-    internal static void Write(ReadOnlySpan<byte> rgbaPalette, ref IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    /// <param name="cancellationToken">Cancels writes and cyclic redundancy check calculation.</param>
+    internal static void Write(ReadOnlySpan<byte> redGreenBlueAlphaPalette, ref IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        var count = rgbaPalette.Length / ImageSize.PixelBytes;
-        Span<byte> rgb = stackalloc byte[MaxEntries * PackedRgbSamples.PixelBytes];
-        var colors = rgb[..(count * PackedRgbSamples.PixelBytes)];
-        PackedRgbSamples.Copy(rgbaPalette, colors, bgr: false, Vector128.IsHardwareAccelerated);
+        var count = redGreenBlueAlphaPalette.Length / ImageSize.PixelBytes;
+        Span<byte> redGreenBlue = stackalloc byte[MaximumEntries * PackedRedGreenBlueSamples.PixelBytes];
+        var colors = redGreenBlue[..(count * PackedRedGreenBlueSamples.PixelBytes)];
+        PackedRedGreenBlueSamples.Copy(redGreenBlueAlphaPalette, colors, blueGreenRed: false, Vector128.IsHardwareAccelerated);
         PngEncodedChunk.Write(ref destination, PngChunk.Palette, colors, cancellationToken);
 
-        Span<byte> alpha = stackalloc byte[MaxEntries];
+        Span<byte> alpha = stackalloc byte[MaximumEntries];
         var transparentLength = 0;
         for (var index = 0; index < count; index++)
         {
-            var sample = rgbaPalette[(index * ImageSize.PixelBytes) + AlphaOffset];
+            var sample = redGreenBlueAlphaPalette[(index * ImageSize.PixelBytes) + AlphaOffset];
             alpha[index] = sample;
             if (sample != byte.MaxValue)
             {

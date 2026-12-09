@@ -178,12 +178,12 @@ internal static class IlbmEncodeRows
         {
             // A 32-bit shift may mix the low bits of adjacent bytes, but only the top bit of each byte is extracted.
             var shift = HighBit - bit;
-            var rg = Vector128.ShiftLeft(redGreen.AsUInt32(), shift).AsByte().ExtractMostSignificantBits();
-            var ba = Vector128.ShiftLeft(blueAlpha.AsUInt32(), shift).AsByte().ExtractMostSignificantBits();
+            var redGreenBits = Vector128.ShiftLeft(redGreen.AsUInt32(), shift).AsByte().ExtractMostSignificantBits();
+            var blueAlphaBits = Vector128.ShiftLeft(blueAlpha.AsUInt32(), shift).AsByte().ExtractMostSignificantBits();
             var offset = bit * planeBytes;
-            planes[offset] = (byte)rg;
-            planes[greenStart + offset] = (byte)(rg >> IlbmHeader.BitsPerByte);
-            planes[blueStart + offset] = (byte)ba;
+            planes[offset] = (byte)redGreenBits;
+            planes[greenStart + offset] = (byte)(redGreenBits >> IlbmHeader.BitsPerByte);
+            planes[blueStart + offset] = (byte)blueAlphaBits;
         }
 
         if (!mask)

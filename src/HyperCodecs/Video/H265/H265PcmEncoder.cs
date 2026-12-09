@@ -70,17 +70,17 @@ public static class H265PcmEncoder
         Span<byte> scratch = stackalloc byte[HeaderCapacity];
         var bits = new H265PcmHeaderBits(scratch);
         H265PcmParameterSets.Video(ref bits);
-        output.Start(H265Nal.Vps);
+        output.Start(H265NetworkAbstractionLayer.VideoParameterSet);
         output.Write(bits.Written);
 
         bits = new(scratch);
         H265PcmParameterSets.Sequence(ref bits, layout);
-        output.Start(H265Nal.Sps);
+        output.Start(H265NetworkAbstractionLayer.SequenceParameterSet);
         output.Write(bits.Written);
 
         bits = new(scratch);
         H265PcmParameterSets.Picture(ref bits);
-        output.Start(H265Nal.Pps);
+        output.Start(H265NetworkAbstractionLayer.PictureParameterSet);
         output.Write(bits.Written);
     }
 
@@ -97,7 +97,7 @@ public static class H265PcmEncoder
         bits.Unsigned(SliceTypeIntra);
         bits.Unsigned(0); // slice_qp_delta, leaving SliceQpY at 26
         bits.StopAndAlign();
-        output.Start(H265Nal.IdrNLp);
+        output.Start(H265NetworkAbstractionLayer.InstantaneousDecodingRefreshNoLeadingPictures);
         output.Write(bits.Written);
     }
 
@@ -118,12 +118,12 @@ public static class H265PcmEncoder
             cancellationToken.ThrowIfCancellationRequested();
             for (var x = 0; x < layout.CodedWidth; x += LumaSide)
             {
-                var lpsRange = CabacTables.RangeLps[(probabilityState * RangeColumns) + LargestRangeIndex];
-                probabilityState = CabacTables.TransitionMps[probabilityState];
+                var leastProbableSymbolRange = CabacTables.RangeLeastProbableSymbol[(probabilityState * RangeColumns) + LargestRangeIndex];
+                probabilityState = CabacTables.TransitionMostProbableSymbol[probabilityState];
 
                 // PART_2Nx2N is the MPS. Its subinterval is at least 268 wide, so it needs no renormalisation.
                 // Select the odd offset in the last two positions: 9.3.4.3.5 requires the last bit to be one.
-                var offset = (startingRange - lpsRange - TerminateRange) | 1;
+                var offset = (startingRange - leastProbableSymbolRange - TerminateRange) | 1;
                 BinaryPrimitives.WriteUInt16BigEndian(block, (ushort)(offset << OffsetPadding));
                 H265PcmSamples.CopyBlock(frame, new(x, y, LumaSide, LumaSide), block[sizeof(ushort)..], LumaBytes);
                 output.Write(block);

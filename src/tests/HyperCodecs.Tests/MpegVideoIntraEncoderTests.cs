@@ -9,7 +9,7 @@ using HyperCodecs.Video.MpegVideo;
 namespace HyperCodecs.Tests;
 
 /// <summary>Tests complete elementary streams written by the progressive MPEG video encoder.</summary>
-public sealed class MpegVideoIntraEncoderTests
+public sealed partial class MpegVideoIntraEncoderTests
 {
     /// <summary>The source width, which clips the final coded macroblock.</summary>
     private const int Width = 31;
@@ -43,7 +43,7 @@ public sealed class MpegVideoIntraEncoderTests
         const int FramesPerSecond = 25;
         VideoFrame[] frames = [MakeFrame(Width, EarlyLuminance), MakeFrame(Width, LateLuminance)];
         var output = new ArrayBufferWriter<byte>();
-        MpegVideoIntraEncoder.Encode(frames, new(codec, MpegVideoFrameRate.Fps25, 1), output, cancellationToken);
+        MpegVideoIntraEncoder.Encode(frames, new(codec, MpegVideoFrameRate.FramesPerSecond25, 1), output, cancellationToken);
         await using var source = new MemoryStream(output.WrittenSpan.ToArray(), false);
         using var container = MediaContainers.Open(source) ?? throw new InvalidDataException("The encoded elementary MPEG video did not open.");
         await Assert.That(container.Tracks[0].Codec).IsEqualTo(codec);
@@ -75,7 +75,7 @@ public sealed class MpegVideoIntraEncoderTests
     {
         VideoFrame[] frames = [MakeFrame(Width, EarlyLuminance), MakeFrame(Width + 1, LateLuminance)];
         var output = new ArrayBufferWriter<byte>();
-        await Assert.That(() => MpegVideoIntraEncoder.Encode(frames, new(MediaCodec.Mpeg2Video, MpegVideoFrameRate.Fps25, 1), output, cancellationToken))
+        await Assert.That(() => MpegVideoIntraEncoder.Encode(frames, new(MediaCodec.Mpeg2Video, MpegVideoFrameRate.FramesPerSecond25, 1), output, cancellationToken))
             .Throws<ArgumentOutOfRangeException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
@@ -94,7 +94,7 @@ public sealed class MpegVideoIntraEncoderTests
         const int MillisecondsPerFrame = 40;
         var frame = MakeFrame(Width, LateLuminance);
         var picture = new ArrayBufferWriter<byte>();
-        MpegVideoIntraEncoder.Encode([frame], new(videoCodec, MpegVideoFrameRate.Fps25, 1), picture, cancellationToken);
+        MpegVideoIntraEncoder.Encode([frame], new(videoCodec, MpegVideoFrameRate.FramesPerSecond25, 1), picture, cancellationToken);
         var movie = new ArrayBufferWriter<byte>();
         MatroskaVideoEncoder.Encode(
             new(mapping, Width, Height, default, TimeSpan.FromMilliseconds(MillisecondsPerFrame)),
@@ -120,14 +120,7 @@ public sealed class MpegVideoIntraEncoderTests
     /// <param name="width">The source width.</param>
     /// <param name="luminance">The sample in the luminance plane.</param>
     /// <returns>The packed 4:2:0 frame.</returns>
-    private static VideoFrame MakeFrame(int width, byte luminance)
-    {
-        var frame = new VideoFrame(width, Height, 0);
-        frame.Y.AsSpan().Fill(luminance);
-        frame.U.AsSpan().Fill(BlueDifference);
-        frame.V.AsSpan().Fill(RedDifference);
-        return frame;
-    }
+    private static VideoFrame MakeFrame(int width, byte luminance) => MakeFrame(width, Height, luminance);
 
     /// <summary>Feeds an indexed elementary stream into its video decoder.</summary>
     /// <param name="container">The open elementary video stream.</param>

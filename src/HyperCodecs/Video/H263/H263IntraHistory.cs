@@ -13,7 +13,7 @@ namespace HyperCodecs.Video.H263;
 internal sealed class H263IntraHistory
 {
     /// <summary>The coefficient width and height of one transform block.</summary>
-    private const int Side = JpegDctOrder.Side;
+    private const int Side = JpegDiscreteCosineTransformOrder.Side;
 
     /// <summary>The number of adjacent blocks across or down a luma macroblock.</summary>
     private const int LumaBlocksAcross = 2;
@@ -32,6 +32,32 @@ internal sealed class H263IntraHistory
 
     /// <summary>The most recent block above each coefficient column in the picture.</summary>
     private short[] _above = [];
+
+    /// <summary>Clips a complete 8-by-8 coefficient block before its edges and samples are used.</summary>
+    /// <param name="coefficients">The reconstructed coefficients in natural order.</param>
+    /// <param name="vectorize">Whether to clamp with vectors.</param>
+    internal static void ClipCoefficients(Span<int> coefficients, bool vectorize)
+    {
+        const int MinimumCoefficient = -CoefficientLimit;
+        const int MaximumCoefficient = CoefficientLimit - 1;
+        if (vectorize)
+        {
+            var minimum = new Vector<int>(MinimumCoefficient);
+            var maximum = new Vector<int>(MaximumCoefficient);
+            var vectors = MemoryMarshal.Cast<int, Vector<int>>(coefficients);
+            for (var index = 0; index < vectors.Length; index++)
+            {
+                vectors[index] = Vector.Min(Vector.Max(vectors[index], minimum), maximum);
+            }
+
+            return;
+        }
+
+        for (var index = 0; index < coefficients.Length; index++)
+        {
+            coefficients[index] = Math.Clamp(coefficients[index], MinimumCoefficient, MaximumCoefficient);
+        }
+    }
 
     /// <summary>Resets the predictors for a new picture, growing the row workspace only when needed.</summary>
     /// <param name="macroblockColumns">The coded width in macroblocks.</param>
@@ -112,7 +138,7 @@ internal sealed class H263IntraHistory
     /// <param name="block">The block in coding order.</param>
     internal void CompleteBlock(Span<int> coefficients, int column, int block)
     {
-        ClipCoefficients(coefficients);
+        ClipCoefficients(coefficients, Vector.IsHardwareAccelerated);
         coefficients[0] = Math.Clamp(coefficients[0] | 1, 0, CoefficientLimit - 1);
         var above = GetAbove(column, block);
         var left = GetLeft(block);
@@ -123,31 +149,6 @@ internal sealed class H263IntraHistory
         {
             above[offset] = (short)coefficients[offset];
             left[offset] = (short)coefficients[offset * Side];
-        }
-    }
-
-    /// <summary>Clips a complete 8-by-8 coefficient block before its edges and samples are used.</summary>
-    /// <param name="coefficients">The reconstructed coefficients in natural order.</param>
-    private static void ClipCoefficients(Span<int> coefficients)
-    {
-        const int MinimumCoefficient = -CoefficientLimit;
-        const int MaximumCoefficient = CoefficientLimit - 1;
-        if (Vector.IsHardwareAccelerated)
-        {
-            var minimum = new Vector<int>(MinimumCoefficient);
-            var maximum = new Vector<int>(MaximumCoefficient);
-            var vectors = MemoryMarshal.Cast<int, Vector<int>>(coefficients);
-            for (var index = 0; index < vectors.Length; index++)
-            {
-                vectors[index] = Vector.Min(Vector.Max(vectors[index], minimum), maximum);
-            }
-
-            return;
-        }
-
-        for (var index = 0; index < coefficients.Length; index++)
-        {
-            coefficients[index] = Math.Clamp(coefficients[index], MinimumCoefficient, MaximumCoefficient);
         }
     }
 

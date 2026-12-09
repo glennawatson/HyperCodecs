@@ -13,7 +13,7 @@ internal static class PictShapes
     /// <summary>The QuickDraw pen mode that replaces pixels with pattern colors.</summary>
     internal const ushort CopyPattern = 8;
 
-    /// <summary>Selects the family from a word-sized opcode.</summary>
+    /// <summary>Selects the family from a word-sized operation code.</summary>
     private const int FamilyMask = 0xFFF0;
 
     /// <summary>Selects the frame, paint, erase, invert or fill verb.</summary>
@@ -22,16 +22,16 @@ internal static class PictShapes
     /// <summary>Indicates that the shape reuses the geometry from its family.</summary>
     private const int SameBounds = 0x08;
 
-    /// <summary>The rectangle drawing opcode family.</summary>
+    /// <summary>The rectangle drawing operation code family.</summary>
     private const int RectangleFamily = 0x30;
 
-    /// <summary>The rounded rectangle drawing opcode family.</summary>
+    /// <summary>The rounded rectangle drawing operation code family.</summary>
     private const int RoundFamily = 0x40;
 
-    /// <summary>The oval drawing opcode family.</summary>
+    /// <summary>The oval drawing operation code family.</summary>
     private const int OvalFamily = 0x50;
 
-    /// <summary>The region drawing opcode family.</summary>
+    /// <summary>The region drawing operation code family.</summary>
     private const int RegionFamily = 0x80;
 
     /// <summary>The width and height of a monochrome QuickDraw pattern.</summary>
@@ -49,20 +49,20 @@ internal static class PictShapes
     /// <summary>The sample location within one unit square.</summary>
     private const double PixelCenter = 0.5;
 
-    /// <summary>Recognizes an opcode family with supported QuickDraw shape verbs.</summary>
-    /// <param name="opcode">The possible drawing operation.</param>
-    /// <returns>Whether the opcodes of the family are handled by the shape reader.</returns>
-    internal static bool Matches(ushort opcode) => (opcode & FamilyMask) is RectangleFamily or RoundFamily or OvalFamily or RegionFamily;
+    /// <summary>Recognizes an operation code family with supported QuickDraw shape verbs.</summary>
+    /// <param name="operationCode">The possible drawing operation.</param>
+    /// <returns>Whether the operation codes of the family are handled by the shape reader.</returns>
+    internal static bool Matches(ushort operationCode) => (operationCode & FamilyMask) is RectangleFamily or RoundFamily or OvalFamily or RegionFamily;
 
     /// <summary>Executes a QuickDraw shape or consumes a reserved shape payload.</summary>
-    /// <param name="opcode">The selected shape family and drawing verb.</param>
+    /// <param name="operationCode">The selected shape family and drawing verb.</param>
     /// <param name="reader">The reader at the start of the geometry.</param>
     /// <param name="canvas">The graphics state and output.</param>
-    internal static void Play(ushort opcode, ref PictReader reader, ref PictCanvas canvas)
+    internal static void Play(ushort operationCode, ref PictReader reader, ref PictCanvas canvas)
     {
-        var family = opcode & FamilyMask;
-        var shape = (PictShape)(opcode & VerbMask);
-        var same = (opcode & SameBounds) != 0;
+        var family = operationCode & FamilyMask;
+        var shape = (PictShape)(operationCode & VerbMask);
+        var same = (operationCode & SameBounds) != 0;
         if (shape > PictShape.Fill)
         {
             SkipReserved(family, same, ref reader);
@@ -82,7 +82,7 @@ internal static class PictShapes
 
     /// <summary>Skips the geometry of an unused QuickDraw shape verb.</summary>
     /// <param name="family">The shape family.</param>
-    /// <param name="same">Whether the opcode omits geometry.</param>
+    /// <param name="same">Whether the operation code omits geometry.</param>
     /// <param name="reader">The reader at the start of the optional payload.</param>
     private static void SkipReserved(int family, bool same, ref PictReader reader)
     {
@@ -97,40 +97,40 @@ internal static class PictShapes
             return;
         }
 
-        _ = reader.ReadRect();
+        _ = reader.ReadRectangle();
     }
 
     /// <summary>Reads shape bounds or reuses the last geometry for that family.</summary>
     /// <param name="family">The shape family.</param>
-    /// <param name="same">Whether the opcode reuses the previous bounds.</param>
+    /// <param name="same">Whether the operation code reuses the previous bounds.</param>
     /// <param name="reader">The reader at the start of the optional geometry.</param>
     /// <param name="canvas">The stored geometry and drawing state.</param>
     /// <returns>The rectangle enclosing the shape.</returns>
-    private static PictRect ReadBounds(int family, bool same, ref PictReader reader, ref PictCanvas canvas)
+    private static PictRectangle ReadBounds(int family, bool same, ref PictReader reader, ref PictCanvas canvas)
     {
         switch (family)
         {
             case RectangleFamily:
             {
-                canvas.LastRectangle = same ? canvas.LastRectangle : reader.ReadRect();
+                canvas.LastRectangle = same ? canvas.LastRectangle : reader.ReadRectangle();
                 return canvas.LastRectangle;
             }
 
             case RoundFamily:
             {
-                canvas.LastRoundedRectangle = same ? canvas.LastRoundedRectangle : reader.ReadRect();
+                canvas.LastRoundedRectangle = same ? canvas.LastRoundedRectangle : reader.ReadRectangle();
                 return canvas.LastRoundedRectangle;
             }
 
             case OvalFamily:
             {
-                canvas.LastOval = same ? canvas.LastOval : reader.ReadRect();
+                canvas.LastOval = same ? canvas.LastOval : reader.ReadRectangle();
                 return canvas.LastOval;
             }
 
             default:
             {
-                canvas.LastRegion = same ? canvas.LastRegion : reader.ReadRectRegion();
+                canvas.LastRegion = same ? canvas.LastRegion : reader.ReadRectangleRegion();
                 return canvas.LastRegion;
             }
         }
@@ -141,7 +141,7 @@ internal static class PictShapes
     /// <param name="bounds">The outer boundary of the primitive.</param>
     /// <param name="curve">The full corner ellipse diameters, or zero for squared corners.</param>
     /// <param name="shape">The drawing verb.</param>
-    private static void Draw(ref PictCanvas canvas, PictRect bounds, PictPoint curve, PictShape shape)
+    private static void Draw(ref PictCanvas canvas, PictRectangle bounds, PictPoint curve, PictShape shape)
     {
         var visible = canvas.Clip.Intersect(bounds);
         if (visible.IsEmpty || (shape == PictShape.Frame && (canvas.PenSize.X <= 0 || canvas.PenSize.Y <= 0)))
@@ -166,7 +166,7 @@ internal static class PictShapes
     /// <param name="pen">The pen height and width.</param>
     /// <param name="shape">The drawing verb.</param>
     /// <returns>The excluded interior, or empty bounds for other verbs.</returns>
-    private static Outline GetInnerOutline(PictRect bounds, PictPoint curve, PictPoint pen, PictShape shape) =>
+    private static Outline GetInnerOutline(PictRectangle bounds, PictPoint curve, PictPoint pen, PictShape shape) =>
         shape == PictShape.Frame
             ? new(bounds.Inset(pen.Y, pen.X), new(curve.Y - (DiameterFactor * pen.Y), curve.X - (DiameterFactor * pen.X)))
             : default;
@@ -200,7 +200,7 @@ internal static class PictShapes
     /// <param name="outside">The outer edge of the shape.</param>
     /// <param name="inside">The shape interior to omit when framing.</param>
     /// <param name="pattern">The pattern and colors for the drawing verb.</param>
-    private static void DrawRow(ref PictCanvas canvas, int y, PictRect visible, in Outline outside, in Outline inside, in Pattern pattern)
+    private static void DrawRow(ref PictCanvas canvas, int y, PictRectangle visible, in Outline outside, in Outline inside, in Pattern pattern)
     {
         var row = canvas.GetRow(y);
         var outer = GetRowExtent(outside, y);
@@ -287,7 +287,7 @@ internal static class PictShapes
     private static void Invert(Span<byte> row)
     {
         var pixels = MemoryMarshal.Cast<byte, uint>(row);
-        var mask = BitConverter.IsLittleEndian ? PictColor.RgbMask : BinaryPrimitives.ReverseEndianness(PictColor.RgbMask);
+        var mask = PictColor.ToNative(PictColor.RedGreenBlueMask);
         for (var index = 0; index < pixels.Length; index++)
         {
             pixels[index] ^= mask;
@@ -303,13 +303,13 @@ internal static class PictShapes
     private static void FillSolid(Span<byte> row, int frameLeft, int left, int right, uint color)
     {
         var pixels = MemoryMarshal.Cast<byte, uint>(row.Slice((left - frameLeft) * ImageSize.PixelBytes, (right - left) * ImageSize.PixelBytes));
-        pixels.Fill(BitConverter.IsLittleEndian ? color : BinaryPrimitives.ReverseEndianness(color));
+        pixels.Fill(PictColor.ToNative(color));
     }
 
     /// <summary>A rectangle with optional elliptical corners.</summary>
     /// <param name="Bounds">The exterior of the geometry.</param>
     /// <param name="Curve">The diameters of the corner ellipse.</param>
-    private readonly record struct Outline(PictRect Bounds, PictPoint Curve);
+    private readonly record struct Outline(PictRectangle Bounds, PictPoint Curve);
 
     /// <summary>The horizontal coverage of one scan line.</summary>
     /// <param name="Left">The first covered pixel.</param>

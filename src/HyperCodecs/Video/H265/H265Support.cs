@@ -10,7 +10,7 @@ internal static class H265Support
     /// <summary>Checks a sequence parameter set.</summary>
     /// <param name="sequenceParameterSet">The set.</param>
     /// <exception cref="NotSupportedException">The set uses a tool that is not implemented.</exception>
-    internal static void Check(H265Sps sequenceParameterSet)
+    internal static void Check(H265SequenceParameterSet sequenceParameterSet)
     {
         if (sequenceParameterSet.Range.ExtendedPrecision || sequenceParameterSet.Range.CabacBypassAlignment)
         {
@@ -26,7 +26,7 @@ internal static class H265Support
     /// <summary>Checks a picture parameter set.</summary>
     /// <param name="pictureParameterSet">The set.</param>
     /// <exception cref="NotSupportedException">The set uses a tool that is not implemented.</exception>
-    internal static void Check(H265Pps pictureParameterSet)
+    internal static void Check(H265PictureParameterSet pictureParameterSet)
     {
         if (pictureParameterSet.Range.CrossComponentPrediction)
         {

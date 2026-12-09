@@ -69,7 +69,7 @@ public class Jpeg2000ExtendedComponentsBenchmarks
     /// <summary>Reconstructs complete native planes.</summary>
     /// <returns>The image and plane layout.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo DecodePlanar() => Jpeg2000Decoder.DecodePlanar(_source, _output, CancellationToken.None);
+    public Jpeg2000PlanarInformation DecodePlanar() => Jpeg2000Decoder.DecodePlanar(_source, _output, CancellationToken.None);
 
     /// <summary>Reconstructs the same samples through the streaming row path.</summary>
     /// <returns>The number of samples delivered.</returns>

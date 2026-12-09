@@ -22,8 +22,8 @@ internal readonly record struct H263ExtendedOptions(H263SourceFormat Source, H26
     /// <summary>Gets whether Annex J filters reconstructed picture edges.</summary>
     internal bool UsesDeblockingFilter { get; init; }
 
-    /// <summary>Gets whether Annex F or Annex J permits four vectors in inter macroblocks.</summary>
-    internal bool AllowsFourVectors => UsesAdvancedPrediction || UsesDeblockingFilter;
+    /// <summary>Gets whether Annex F, Annex J or the Sorenson Spark syntax permits four vectors in inter macroblocks.</summary>
+    internal bool AllowsFourVectors => UsesAdvancedPrediction || UsesDeblockingFilter || SorensonVersion != H263SorensonVersion.None;
 
     /// <summary>Gets whether Annex T changes quantizer updates and transform levels.</summary>
     internal bool UsesModifiedQuantization { get; init; }
@@ -36,6 +36,9 @@ internal readonly record struct H263ExtendedOptions(H263SourceFormat Source, H26
 
     /// <summary>Gets the Annex K slice layout and transmission order.</summary>
     internal H263SliceMode SliceMode { get; init; }
+
+    /// <summary>Gets the Sorenson Spark format version, or <see cref="H263SorensonVersion.None"/> for an H.263 picture.</summary>
+    internal H263SorensonVersion SorensonVersion { get; init; }
 
     /// <summary>Gets the ticks per period of the selected clock.</summary>
     internal int ClockTicks => CustomClockTicks == 0 ? StandardClockTicks : CustomClockTicks;

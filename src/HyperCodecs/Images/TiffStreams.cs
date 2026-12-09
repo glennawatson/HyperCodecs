@@ -38,7 +38,7 @@ public static class TiffStreams
         return size;
     }
 
-    /// <summary>Decodes the first 8-bit grayscale, RGB or YCbCr page, including sequential JPEG, to stored-order RGBA8.</summary>
+    /// <summary>Decodes the first 8-bit grayscale, red-green-blue or luma-chroma page, including sequential JPEG, to stored-order RGBA8.</summary>
     /// <param name="source">A readable, seekable stream positioned at the TIFF header. The stream stays open.</param>
     /// <param name="destination">The output buffer, at least four bytes per pixel.</param>
     /// <param name="cancellationToken">Cancels directory discovery and pixel decoding.</param>
@@ -49,16 +49,16 @@ public static class TiffStreams
     /// <exception cref="NotSupportedException">The sample or compression layout cannot be read by the streaming decoder.</exception>
     public static async ValueTask<ImageSize> DecodeAsync(Stream source, Memory<byte> destination, CancellationToken cancellationToken)
     {
-        using var directory = await TiffStreamDirectory.ReadAsync(source, TiffStreamYCbCrLayout.FieldScratchBytes, cancellationToken).ConfigureAwait(false);
+        using var directory = await TiffStreamDirectory.ReadAsync(source, TiffStreamLumaChromaLayout.FieldScratchBytes, cancellationToken).ConfigureAwait(false);
         var size = directory.GetSize();
-        var output = GetOutput(destination, size.RgbaByteCount);
+        var output = GetOutput(destination, size.RedGreenBlueAlphaByteCount);
         if (directory.GetScalar(TiffStreamTag.Compression, 1) == TiffCompression.Jpeg)
         {
             await TiffStreamJpegPixels.DecodeAsync(directory, size, output, cancellationToken).ConfigureAwait(false);
         }
-        else if (directory.GetScalar(TiffStreamTag.Photometric, ulong.MaxValue) == (ulong)TiffPhotometric.YCbCr)
+        else if (directory.GetScalar(TiffStreamTag.Photometric, ulong.MaxValue) == (ulong)TiffPhotometric.LumaChroma)
         {
-            await TiffStreamYCbCrPixels.DecodeAsync(directory, size, output, cancellationToken).ConfigureAwait(false);
+            await TiffStreamLumaChromaPixels.DecodeAsync(directory, size, output, cancellationToken).ConfigureAwait(false);
         }
         else
         {

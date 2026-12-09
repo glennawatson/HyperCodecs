@@ -140,7 +140,7 @@ public sealed class SvgRendererTests
     /// <param name="cancellationToken">Cancels rendering.</param>
     /// <returns>A task representing the assertion.</returns>
     [Test]
-    public async Task Render_InlineGradientWithUnicodeId_InheritsReference(CancellationToken cancellationToken)
+    public async Task Render_InlineGradientWithUnicodeIdentifier_InheritsReference(CancellationToken cancellationToken)
     {
         var pixels = Render(
             """
@@ -546,8 +546,8 @@ public sealed class SvgRendererTests
         const string path = "M 1 1 C 2 0 4 0 7 2 Q 6 5 4 6 A 2 2 0 0 1 1 4 Z";
         const string mutations = "MLHVCSQTAZmlhvcsqtaz0189eE+-,. \t";
         var random = new SeededRandom(FuzzSeed);
-        var first = new byte[Size.RgbaByteCount];
-        var second = new byte[Size.RgbaByteCount];
+        var first = new byte[Size.RedGreenBlueAlphaByteCount];
+        var second = new byte[Size.RedGreenBlueAlphaByteCount];
         Span<char> replacement = stackalloc char[1];
         var consistent = true;
         for (var index = 0; index < FuzzCases; index++)
@@ -613,7 +613,7 @@ public sealed class SvgRendererTests
     /// <returns>The straight-alpha pixel bytes.</returns>
     private static byte[] Render(string source, CancellationToken cancellationToken)
     {
-        var pixels = new byte[Size.RgbaByteCount];
+        var pixels = new byte[Size.RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(Encoding.UTF8.GetBytes(source), Size, pixels, cancellationToken);
         return pixels;
     }

@@ -11,7 +11,7 @@ namespace HyperCodecs.Bits;
 /// A prefix code read with two table lookups. The first lookup uses the next few bits and either names the symbol or points to a
 /// second table for the codes that are longer than that. The table never changes after it is built, so decoders share it.
 /// </summary>
-[DebuggerDisplay("PrefixCodeTable: {_maxLength} bits at most")]
+[DebuggerDisplay("PrefixCodeTable: {_maximumLength} bits at most")]
 internal sealed class PrefixCodeTable
 {
     /// <summary>The symbol <see cref="Decode"/> returns when the bits are not the start of any code.</summary>
@@ -39,20 +39,20 @@ internal sealed class PrefixCodeTable
     private readonly int _rootBits;
 
     /// <summary>The longest code.</summary>
-    private readonly int _maxLength;
+    private readonly int _maximumLength;
 
     /// <summary>Initializes a new instance of the <see cref="PrefixCodeTable"/> class.</summary>
     /// <param name="lengths">The length of each symbol's code in bits, or 0 for a symbol that has no code.</param>
     /// <param name="codes">The code of each symbol, right-aligned.</param>
     internal PrefixCodeTable(ReadOnlySpan<byte> lengths, ReadOnlySpan<uint> codes)
     {
-        _maxLength = 0;
+        _maximumLength = 0;
         foreach (var length in lengths)
         {
-            _maxLength = Math.Max(_maxLength, length);
+            _maximumLength = Math.Max(_maximumLength, length);
         }
 
-        _rootBits = Math.Min(_maxLength, RootBitsLimit);
+        _rootBits = Math.Min(_maximumLength, RootBitsLimit);
         _root = new int[1 << _rootBits];
         var linkBits = CountLinkBits(lengths, codes, out var linkSize);
         _links = new int[linkSize];
@@ -63,15 +63,15 @@ internal sealed class PrefixCodeTable
     /// <param name="reader">The bits.</param>
     /// <returns>The symbol, or <see cref="Invalid"/> when the bits are not the start of any code, in which case nothing is consumed.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal int Decode(ref MsbBitReader reader)
+    internal int Decode(ref MostSignificantBitReader reader)
     {
-        var bits = (int)reader.Peek(_maxLength);
-        var entry = _root[bits >> (_maxLength - _rootBits)];
+        var bits = (int)reader.Peek(_maximumLength);
+        var entry = _root[bits >> (_maximumLength - _rootBits)];
         if (entry < 0)
         {
             var linkBits = entry & LengthMask;
             var start = (entry & int.MaxValue) >> LengthBits;
-            var index = (bits >> (_maxLength - _rootBits - linkBits)) & ((1 << linkBits) - 1);
+            var index = (bits >> (_maximumLength - _rootBits - linkBits)) & ((1 << linkBits) - 1);
             entry = _links[start + index];
         }
 

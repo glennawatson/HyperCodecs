@@ -7,9 +7,9 @@ namespace HyperCodecs.Images.Tiff;
 /// <summary>Controls how a TIFF page converts samples to packed byte channels.</summary>
 public enum TiffRasterConversion
 {
-    /// <summary>Rounds normalized channels, the unprofiled CMYK approximation and restored straight colours to the nearest byte.</summary>
+    /// <summary>Rounds normalized channels, the unprofiled cyan-magenta-yellow-black approximation and restored straight colours to the nearest byte.</summary>
     Nearest = 0,
 
-    /// <summary>Keeps the high byte of unsigned 16-bit samples, truncates CMYK and straight-colour arithmetic, and preserves stored colour at zero alpha.</summary>
+    /// <summary>Keeps the high byte of unsigned 16-bit samples, truncates cyan-magenta-yellow-black and straight-colour arithmetic, and preserves stored colour at zero alpha.</summary>
     Truncate = 1,
 }

@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Fits;
 
-/// <summary>Reads FITS HDU framing from sections 3, 4, 6, and 7.</summary>
+/// <summary>Reads FITS header data unit framing from sections 3, 4, 6, and 7.</summary>
 internal static class FitsHeader
 {
     /// <summary>The least element count that cannot be stored in a source span.</summary>
@@ -17,19 +17,19 @@ internal static class FitsHeader
 
     /// <summary>Reads one primary or extension header and validates its data extent.</summary>
     /// <param name="source">The complete file.</param>
-    /// <param name="start">The block-aligned HDU offset.</param>
+    /// <param name="start">The block-aligned header data unit offset.</param>
     /// <param name="cancellationToken">Cancels header scanning.</param>
-    /// <returns>The framed HDU.</returns>
+    /// <returns>The framed header data unit.</returns>
     /// <exception cref="InvalidDataException">The header or data extent is invalid.</exception>
-    internal static FitsHdu Read(ReadOnlySpan<byte> source, int start, CancellationToken cancellationToken)
+    internal static FitsHeaderDataUnit Read(ReadOnlySpan<byte> source, int start, CancellationToken cancellationToken)
     {
         var offset = start;
         var first = FitsHeaderCards.Read(source, ref offset, cancellationToken);
         var kind = ReadKind(first, start == 0);
-        var image = kind is FitsHduKind.Primary or FitsHduKind.Image;
+        var image = kind is FitsHeaderDataUnitKind.Primary or FitsHeaderDataUnitKind.Image;
         var type = FitsSampleStorage.Parse(FitsHeaderCards.RequireInteger(source, ref offset, "BITPIX  "u8, cancellationToken));
         var rank = FitsHeaderCards.RequireInteger(source, ref offset, "NAXIS   "u8, cancellationToken);
-        if (rank is < 0 or > FitsFraming.MaxAxes)
+        if (rank is < 0 or > FitsFraming.MaximumAxes)
         {
             throw new InvalidDataException("FITS NAXIS is outside the allowed range.");
         }
@@ -44,16 +44,16 @@ internal static class FitsHeader
     }
 
     /// <summary>Reads and classifies the first mandatory FITS card.</summary>
-    /// <param name="card">The first card of the HDU.</param>
-    /// <param name="primary">Whether the HDU is at the start of the file.</param>
-    /// <returns>The HDU classification.</returns>
-    /// <exception cref="InvalidDataException">The required HDU declaration is missing.</exception>
-    private static FitsHduKind ReadKind(ReadOnlySpan<byte> card, bool primary)
+    /// <param name="card">The first card of the header data unit.</param>
+    /// <param name="primary">Whether the header data unit is at the start of the file.</param>
+    /// <returns>The header data unit classification.</returns>
+    /// <exception cref="InvalidDataException">The required header data unit declaration is missing.</exception>
+    private static FitsHeaderDataUnitKind ReadKind(ReadOnlySpan<byte> card, bool primary)
     {
         var keyword = FitsHeaderCards.Name(card);
         if (primary && keyword.SequenceEqual("SIMPLE  "u8) && FitsHeaderCards.Logical(card))
         {
-            return FitsHduKind.Primary;
+            return FitsHeaderDataUnitKind.Primary;
         }
 
         if (!primary && keyword.SequenceEqual("XTENSION"u8))
@@ -61,9 +61,9 @@ internal static class FitsHeader
             var name = FitsHeaderCards.Quoted(card);
             return name switch
             {
-                _ when name.SequenceEqual("IMAGE"u8) || name.SequenceEqual("IUEIMAGE"u8) => FitsHduKind.Image,
-                _ when name.SequenceEqual("BINTABLE"u8) => FitsHduKind.Table,
-                _ => FitsHduKind.Other,
+                _ when name.SequenceEqual("IMAGE"u8) || name.SequenceEqual("IUEIMAGE"u8) => FitsHeaderDataUnitKind.Image,
+                _ when name.SequenceEqual("BINTABLE"u8) => FitsHeaderDataUnitKind.Table,
+                _ => FitsHeaderDataUnitKind.Other,
             };
         }
 
@@ -109,7 +109,7 @@ internal static class FitsHeader
     /// <summary>Reads required extension counts and any image calibration up to END.</summary>
     /// <param name="source">The complete file.</param>
     /// <param name="offset">The current offset to advance.</param>
-    /// <param name="kind">The HDU's storage layout.</param>
+    /// <param name="kind">The header data unit's storage layout.</param>
     /// <param name="type">The on-disk storage type.</param>
     /// <param name="cancellationToken">Cancels optional card scanning.</param>
     /// <returns>The optional header fields and framing counts.</returns>
@@ -117,14 +117,14 @@ internal static class FitsHeader
     private static FitsHeaderValues ReadValues(
         ReadOnlySpan<byte> source,
         ref int offset,
-        FitsHduKind kind,
+        FitsHeaderDataUnitKind kind,
         FitsSampleType type,
         CancellationToken cancellationToken)
     {
-        var primary = kind == FitsHduKind.Primary;
+        var primary = kind == FitsHeaderDataUnitKind.Primary;
         var parameterCount = primary ? 0 : FitsHeaderCards.RequireInteger(source, ref offset, "PCOUNT  "u8, cancellationToken);
         var groupCount = primary ? 1 : FitsHeaderCards.RequireInteger(source, ref offset, "GCOUNT  "u8, cancellationToken);
-        if (kind == FitsHduKind.Image && (parameterCount != 0 || groupCount != 1))
+        if (kind == FitsHeaderDataUnitKind.Image && (parameterCount != 0 || groupCount != 1))
         {
             throw new InvalidDataException("FITS IMAGE extensions require PCOUNT=0 and GCOUNT=1.");
         }
@@ -152,24 +152,24 @@ internal static class FitsHeader
     /// <param name="values">The current header fields.</param>
     /// <param name="card">The entire card.</param>
     /// <param name="keyword">The padded keyword.</param>
-    /// <param name="kind">The HDU's storage layout.</param>
+    /// <param name="kind">The header data unit's storage layout.</param>
     /// <returns>The updated fields.</returns>
     private static FitsHeaderValues ReadKeyword(
         in FitsHeaderValues values,
         ReadOnlySpan<byte> card,
         ReadOnlySpan<byte> keyword,
-        FitsHduKind kind)
+        FitsHeaderDataUnitKind kind)
     {
-        if (kind == FitsHduKind.Table)
+        if (kind == FitsHeaderDataUnitKind.Table)
         {
             return keyword.SequenceEqual("ZIMAGE  "u8) ? values with { TiledImage = FitsHeaderCards.Logical(card) } : values;
         }
 
-        return kind == FitsHduKind.Other ? values : keyword switch
+        return kind == FitsHeaderDataUnitKind.Other ? values : keyword switch
         {
-            var key when kind == FitsHduKind.Primary && key.SequenceEqual("GROUPS  "u8) => values with { RandomGroups = FitsHeaderCards.Logical(card) },
-            var key when kind == FitsHduKind.Primary && key.SequenceEqual("PCOUNT  "u8) => values with { ParameterCount = FitsHeaderCards.Integer(card) },
-            var key when kind == FitsHduKind.Primary && key.SequenceEqual("GCOUNT  "u8) => values with { GroupCount = FitsHeaderCards.Integer(card) },
+            var key when kind == FitsHeaderDataUnitKind.Primary && key.SequenceEqual("GROUPS  "u8) => values with { RandomGroups = FitsHeaderCards.Logical(card) },
+            var key when kind == FitsHeaderDataUnitKind.Primary && key.SequenceEqual("PCOUNT  "u8) => values with { ParameterCount = FitsHeaderCards.Integer(card) },
+            var key when kind == FitsHeaderDataUnitKind.Primary && key.SequenceEqual("GCOUNT  "u8) => values with { GroupCount = FitsHeaderCards.Integer(card) },
             var key when key.SequenceEqual("BSCALE  "u8) => values with { Scaling = values.Scaling with { Scale = FitsHeaderCards.Real(card) } },
             var key when key.SequenceEqual("BZERO   "u8) => values with { Scaling = values.Scaling with { Zero = FitsHeaderCards.Real(card) } },
             var key when key.SequenceEqual("BLANK   "u8) => values with { Scaling = values.Scaling with { Blank = FitsHeaderCards.Integer(card) } },
@@ -197,7 +197,7 @@ internal static class FitsHeader
         return new(header, data, (int)shape.Width, (int)shape.Height, (int)values.ParameterCount);
     }
 
-    /// <summary>Checks integer null markers and HDU counts before calculating file extents.</summary>
+    /// <summary>Checks integer null markers and header data unit counts before calculating file extents.</summary>
     /// <param name="values">The parsed header values.</param>
     /// <param name="type">The raw storage type.</param>
     /// <returns>The validated values.</returns>
@@ -219,7 +219,7 @@ internal static class FitsHeader
 
     /// <summary>Bounds the padded header and checks its ASCII-space fill.</summary>
     /// <param name="source">The entire file.</param>
-    /// <param name="start">The HDU start.</param>
+    /// <param name="start">The header data unit start.</param>
     /// <param name="end">The position following the END card.</param>
     /// <returns>The start of the data block.</returns>
     /// <exception cref="InvalidDataException">The header padding is invalid or truncated.</exception>
@@ -240,9 +240,9 @@ internal static class FitsHeader
     /// <param name="rank">The number of FITS axes.</param>
     /// <param name="shape">The stored dimensions.</param>
     /// <param name="type">The stored element type.</param>
-    /// <param name="values">The HDU grouping fields.</param>
+    /// <param name="values">The header data unit grouping fields.</param>
     /// <param name="image">Whether the data padding is defined by the image rules.</param>
-    /// <returns>The next HDU position.</returns>
+    /// <returns>The next header data unit position.</returns>
     /// <exception cref="InvalidDataException">The group geometry or data extent is invalid.</exception>
     private static int GetNextOffset(
         ReadOnlySpan<byte> source,

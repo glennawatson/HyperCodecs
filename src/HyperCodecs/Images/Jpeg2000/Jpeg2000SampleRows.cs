@@ -16,7 +16,7 @@ public readonly ref struct Jpeg2000SampleRows
     private readonly Jpeg2000FileMetadata _metadata;
 
     /// <summary>The decoded reference grid and its origin.</summary>
-    private readonly Jpeg2000PlanarInfo _layout;
+    private readonly Jpeg2000PlanarInformation _layout;
 
     /// <summary>The decoded component grids.</summary>
     private readonly ReadOnlySpan<Jpeg2000ComponentPlane> _planes;
@@ -43,7 +43,7 @@ public readonly ref struct Jpeg2000SampleRows
     /// <param name="grid">The registered presentation grid, or default for native rows.</param>
     private Jpeg2000SampleRows(
         Jpeg2000FileMetadata metadata,
-        Jpeg2000PlanarInfo layout,
+        Jpeg2000PlanarInformation layout,
         ReadOnlySpan<Jpeg2000ComponentPlane> planes,
         Jpeg2000RowSampleStorage samples,
         ReadOnlySpan<long> palette,
@@ -73,7 +73,7 @@ public readonly ref struct Jpeg2000SampleRows
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Jpeg2000SampleRows Create(
         Jpeg2000FileMetadata metadata,
-        Jpeg2000PlanarInfo layout,
+        Jpeg2000PlanarInformation layout,
         ReadOnlySpan<Jpeg2000ComponentPlane> planes,
         ReadOnlySpan<int> samples,
         Span<long> paletteWorkspace,
@@ -90,7 +90,7 @@ public readonly ref struct Jpeg2000SampleRows
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Jpeg2000SampleRows CreateWide(
         Jpeg2000FileMetadata metadata,
-        Jpeg2000PlanarInfo layout,
+        Jpeg2000PlanarInformation layout,
         ReadOnlySpan<Jpeg2000ComponentPlane> planes,
         ReadOnlySpan<long> samples,
         Span<long> paletteWorkspace,
@@ -161,7 +161,7 @@ public readonly ref struct Jpeg2000SampleRows
         // T.801 M.11.7.6 stores the key count in one byte. Compare native values before quantizing.
         Span<long> key = stackalloc long[byte.MaxValue];
         _metadata.CopyChromaKey(key, cancellationToken);
-        Jpeg2000RowWriter.WriteKey(this, y, key[.._metadata.ChromaKeyValues], destination, cancellationToken);
+        Jpeg2000RowWriter.WriteKey(this, y, key[.._metadata.ChromaKeyValues], destination, 1, cancellationToken);
     }
 
     /// <summary>Writes raw component indices for a consumer with its own colour table, without applying the file's palette or scaling.</summary>
@@ -190,8 +190,8 @@ public readonly ref struct Jpeg2000SampleRows
     /// <param name="destination">At least three bytes per pixel for red, green and blue. Extra bytes are unchanged.</param>
     /// <param name="cancellationToken">Cancels copying the row.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void CopyYccRowAsRgb(int y, Jpeg2000YccLayout layout, scoped Span<byte> destination, CancellationToken cancellationToken) =>
-        CopyYccRowCore(y, layout, destination, -1, false, [], cancellationToken);
+    public void CopyLumaChromaRowAsRedGreenBlue(int y, Jpeg2000LumaChromaLayout layout, scoped Span<byte> destination, CancellationToken cancellationToken) =>
+        CopyLumaChromaRowCore(y, layout, destination, -1, false, [], cancellationToken);
 
     /// <summary>Converts an sYCC or e-sYCC row to straight sRGB8 and writes a separate opacity row.</summary>
     /// <param name="y">The zero-based row in the decoded image.</param>
@@ -201,11 +201,18 @@ public readonly ref struct Jpeg2000SampleRows
     /// <param name="premultiplied">Whether to divide out associated opacity in the original sample range.</param>
     /// <param name="opacity">At least width bytes, separate from the colour destination. Extra bytes are unchanged.</param>
     /// <param name="cancellationToken">Cancels copying the row.</param>
-    public void CopyYccRowAsRgb(int y, Jpeg2000YccLayout layout, scoped Span<byte> destination, int opacityChannel, bool premultiplied, scoped Span<byte> opacity, CancellationToken cancellationToken)
+    public void CopyLumaChromaRowAsRedGreenBlue(
+        int y,
+        Jpeg2000LumaChromaLayout layout,
+        scoped Span<byte> destination,
+        int opacityChannel,
+        bool premultiplied,
+        scoped Span<byte> opacity,
+        CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(opacityChannel);
         ArgumentOutOfRangeException.ThrowIfLessThan(opacity.Length, Size.Width, nameof(opacity));
-        CopyYccRowCore(y, layout, destination, opacityChannel, premultiplied, opacity[..Size.Width], cancellationToken);
+        CopyLumaChromaRowCore(y, layout, destination, opacityChannel, premultiplied, opacity[..Size.Width], cancellationToken);
     }
 
     /// <summary>Converts a JPX CIELab row to packed sRGB8 using the native sample precision.</summary>
@@ -214,7 +221,7 @@ public readonly ref struct Jpeg2000SampleRows
     /// <param name="destination">At least three bytes per pixel for red, green and blue. Extra bytes are unchanged.</param>
     /// <param name="cancellationToken">Cancels copying the row.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void CopyLabRowAsRgb(int y, in Jpeg2000CieLabLayout layout, scoped Span<byte> destination, CancellationToken cancellationToken) =>
+    public void CopyLabRowAsRedGreenBlue(int y, in Jpeg2000CieLabLayout layout, scoped Span<byte> destination, CancellationToken cancellationToken) =>
         CopyLabRowCore(y, layout, destination, -1, false, [], cancellationToken);
 
     /// <summary>Converts a JPX CIELab row to straight sRGB8 and writes a separate opacity row.</summary>
@@ -225,7 +232,7 @@ public readonly ref struct Jpeg2000SampleRows
     /// <param name="premultiplied">Whether to divide out associated opacity before decoding Lab coordinates.</param>
     /// <param name="opacity">At least width bytes, separate from the colour destination. Extra bytes are unchanged.</param>
     /// <param name="cancellationToken">Cancels copying the row.</param>
-    public void CopyLabRowAsRgb(
+    public void CopyLabRowAsRedGreenBlue(
         int y,
         in Jpeg2000CieLabLayout layout,
         scoped Span<byte> destination,
@@ -262,7 +269,7 @@ public readonly ref struct Jpeg2000SampleRows
     /// <returns>The reader on the native grid.</returns>
     private static Jpeg2000SampleRows CreateCore(
         Jpeg2000FileMetadata metadata,
-        Jpeg2000PlanarInfo layout,
+        Jpeg2000PlanarInformation layout,
         ReadOnlySpan<Jpeg2000ComponentPlane> planes,
         Jpeg2000RowSampleStorage samples,
         Span<long> paletteWorkspace,
@@ -301,10 +308,10 @@ public readonly ref struct Jpeg2000SampleRows
     /// <exception cref="ArgumentException">The plane coordinates do not match the decoded layout at this reduction.</exception>
     private void ValidateRegistrationLayout(int reduction, CancellationToken token)
     {
-        Span<Jpeg2000ComponentPlane> storage = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
+        Span<Jpeg2000ComponentPlane> storage = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
         var expected = _samples.IsWide
-            ? Jpeg2000Decoder.GetWidePlanarInfo(_metadata.Codestream, storage, reduction, token)
-            : Jpeg2000Decoder.GetPlanarInfo(_metadata.Codestream, storage, reduction, token);
+            ? Jpeg2000Decoder.GetWidePlanarInformation(_metadata.Codestream, storage, reduction, token)
+            : Jpeg2000Decoder.GetPlanarInformation(_metadata.Codestream, storage, reduction, token);
         if (expected != _layout || !_planes.SequenceEqual(storage[..expected.Components]))
         {
             throw new ArgumentException("The supplied component planes and reference grid do not match the codestream at this reduction.", nameof(reduction));
@@ -371,14 +378,21 @@ public readonly ref struct Jpeg2000SampleRows
     /// <param name="opacity">The exact opacity span or an empty span.</param>
     /// <param name="token">Cancels copying.</param>
     /// <exception cref="ArgumentException">The colour and opacity outputs overlap.</exception>
-    private void CopyYccRowCore(int y, Jpeg2000YccLayout layout, scoped Span<byte> destination, int opacityChannel, bool premultiplied, scoped Span<byte> opacity, CancellationToken token)
+    private void CopyLumaChromaRowCore(
+        int y,
+        Jpeg2000LumaChromaLayout layout,
+        scoped Span<byte> destination,
+        int opacityChannel,
+        bool premultiplied,
+        scoped Span<byte> opacity,
+        CancellationToken token)
     {
-        destination = destination[..ValidateRgbRow(y, destination, opacity, token)];
+        destination = destination[..ValidateRedGreenBlueRow(y, destination, opacity, token)];
         var luma = GetChannel(layout.Luma, y);
         var blue = GetChannel(layout.BlueChroma, y);
         var red = GetChannel(layout.RedChroma, y);
         var alpha = opacityChannel < 0 ? default : GetChannel(opacityChannel, y);
-        Jpeg2000YccRows.Write(new(luma, blue, red, alpha), layout.ColorSpace, destination, PackedRgbSamples.PixelBytes, premultiplied, token);
+        Jpeg2000LumaChromaRows.Write(new(luma, blue, red, alpha), layout.ColorSpace, destination, PackedRedGreenBlueSamples.PixelBytes, premultiplied, token);
         if (!opacity.IsEmpty)
         {
             Jpeg2000RowWriter.WriteSingle(alpha, opacity, 1, token);
@@ -395,9 +409,9 @@ public readonly ref struct Jpeg2000SampleRows
     /// <param name="token">Cancels copying.</param>
     private void CopyLabRowCore(int y, in Jpeg2000CieLabLayout layout, scoped Span<byte> destination, int opacityChannel, bool premultiplied, scoped Span<byte> opacity, CancellationToken token)
     {
-        destination = destination[..ValidateRgbRow(y, destination, opacity, token)];
+        destination = destination[..ValidateRedGreenBlueRow(y, destination, opacity, token)];
         var channels = new Jpeg2000LabRowChannels(GetChannel(layout.Lightness, y), GetChannel(layout.A, y), GetChannel(layout.B, y), opacityChannel < 0 ? default : GetChannel(opacityChannel, y));
-        Jpeg2000LabRows.Write(channels, layout, destination, PackedRgbSamples.PixelBytes, premultiplied, token);
+        Jpeg2000LabRows.Write(channels, layout, destination, PackedRedGreenBlueSamples.PixelBytes, premultiplied, token);
         if (!opacity.IsEmpty)
         {
             Jpeg2000RowWriter.WriteSingle(channels.Alpha, opacity, 1, token);
@@ -411,11 +425,11 @@ public readonly ref struct Jpeg2000SampleRows
     /// <param name="token">Cancels copying.</param>
     /// <returns>The number of bytes used by the RGB row.</returns>
     /// <exception cref="ArgumentException">The colour and opacity outputs overlap.</exception>
-    private int ValidateRgbRow(int y, scoped Span<byte> destination, scoped Span<byte> opacity, CancellationToken token)
+    private int ValidateRedGreenBlueRow(int y, scoped Span<byte> destination, scoped Span<byte> opacity, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         ValidateRow(y);
-        var length = (long)Size.Width * PackedRgbSamples.PixelBytes;
+        var length = (long)Size.Width * PackedRedGreenBlueSamples.PixelBytes;
         ArgumentOutOfRangeException.ThrowIfLessThan((long)destination.Length, length, nameof(destination));
         destination = destination[..(int)length];
         ValidateDestination(destination, nameof(destination));

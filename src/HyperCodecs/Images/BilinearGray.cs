@@ -23,9 +23,9 @@ internal static class BilinearGray
         for (; index < columns.Length; index++)
         {
             var (first, second, weight) = columns[index];
-            var a = float.Lerp(top[first], top[second], weight);
-            var b = float.Lerp(bottom[first], bottom[second], weight);
-            destination[index] = (byte)MathF.Round(float.Lerp(a, b, vertical));
+            var topBlend = float.Lerp(top[first], top[second], weight);
+            var bottomBlend = float.Lerp(bottom[first], bottom[second], weight);
+            destination[index] = (byte)MathF.Round(float.Lerp(topBlend, bottomBlend, vertical));
         }
     }
 
@@ -46,20 +46,20 @@ internal static class BilinearGray
         var offset = 0;
         for (var group = 0; group < output.Length; group++)
         {
-            var a = columns[offset];
-            var b = columns[offset + 1];
-            var c = columns[offset + SecondLane];
-            var d = columns[offset + LastLane];
-            var weight = Vector128.Create(a.Weight, b.Weight, c.Weight, d.Weight);
-            var first = BilinearVectors.Lerp(
-                Vector128.ConvertToSingle(Vector128.Create((int)top[a.First], top[b.First], top[c.First], top[d.First])),
-                Vector128.ConvertToSingle(Vector128.Create((int)top[a.Second], top[b.Second], top[c.Second], top[d.Second])),
+            var firstColumn = columns[offset];
+            var secondColumn = columns[offset + 1];
+            var thirdColumn = columns[offset + SecondLane];
+            var fourthColumn = columns[offset + LastLane];
+            var weight = Vector128.Create(firstColumn.Weight, secondColumn.Weight, thirdColumn.Weight, fourthColumn.Weight);
+            var first = BilinearVectors.LinearInterpolation(
+                Vector128.ConvertToSingle(Vector128.Create((int)top[firstColumn.First], top[secondColumn.First], top[thirdColumn.First], top[fourthColumn.First])),
+                Vector128.ConvertToSingle(Vector128.Create((int)top[firstColumn.Second], top[secondColumn.Second], top[thirdColumn.Second], top[fourthColumn.Second])),
                 weight);
-            var last = BilinearVectors.Lerp(
-                Vector128.ConvertToSingle(Vector128.Create((int)bottom[a.First], bottom[b.First], bottom[c.First], bottom[d.First])),
-                Vector128.ConvertToSingle(Vector128.Create((int)bottom[a.Second], bottom[b.Second], bottom[c.Second], bottom[d.Second])),
+            var last = BilinearVectors.LinearInterpolation(
+                Vector128.ConvertToSingle(Vector128.Create((int)bottom[firstColumn.First], bottom[secondColumn.First], bottom[thirdColumn.First], bottom[fourthColumn.First])),
+                Vector128.ConvertToSingle(Vector128.Create((int)bottom[firstColumn.Second], bottom[secondColumn.Second], bottom[thirdColumn.Second], bottom[fourthColumn.Second])),
                 weight);
-            output[group] = BilinearVectors.Pack(BilinearVectors.Lerp(first, last, rowWeight));
+            output[group] = BilinearVectors.Pack(BilinearVectors.LinearInterpolation(first, last, rowWeight));
             offset += stride;
         }
 

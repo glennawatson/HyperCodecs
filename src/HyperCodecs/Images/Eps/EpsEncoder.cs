@@ -19,7 +19,7 @@ internal static class EpsEncoder
     private const int PixelsPerLine = 32;
 
     /// <summary>The number of RGB samples in each output pixel.</summary>
-    private const int RgbBytesPerPixel = ImageSize.PixelBytes - 1;
+    private const int RedGreenBlueBytesPerPixel = ImageSize.PixelBytes - 1;
 
     /// <summary>The source RGBA bytes consumed by one complete hex line.</summary>
     private const int SourceBytesPerLine = PixelsPerLine * ImageSize.PixelBytes;
@@ -45,7 +45,7 @@ internal static class EpsEncoder
         destination.Write(">\n%%EndData\ngrestore\nshowpage\n%%Trailer\n%%EOF\n"u8);
     }
 
-    /// <summary>Writes the DSC header and the image dictionary before the counted data block.</summary>
+    /// <summary>Writes the document structuring conventions header and the image dictionary before the counted data block.</summary>
     /// <param name="size">The image dimensions and corresponding bounding box in points.</param>
     /// <param name="dataLines">The number of complete lines between BeginData and EndData.</param>
     /// <param name="destination">The writer receiving the EPS document.</param>
@@ -97,15 +97,15 @@ internal static class EpsEncoder
     /// <exception cref="InvalidOperationException">The hexadecimal converter exceeds the reserved line capacity.</exception>
     private static void WriteSamples(ReadOnlySpan<byte> source, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        Span<byte> rgb = stackalloc byte[PixelsPerLine * RgbBytesPerPixel];
+        Span<byte> redGreenBlue = stackalloc byte[PixelsPerLine * RedGreenBlueBytesPerPixel];
         while (!source.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var sourceLength = Math.Min(source.Length, SourceBytesPerLine);
-            var rgbLength = (sourceLength / ImageSize.PixelBytes) * RgbBytesPerPixel;
-            var packed = rgb[..rgbLength];
-            PackedRgbSamples.Copy(source[..sourceLength], packed, bgr: false, Vector128.IsHardwareAccelerated);
-            var line = destination.GetSpan((rgbLength * DigitsPerByte) + 1);
+            var redGreenBlueLength = (sourceLength / ImageSize.PixelBytes) * RedGreenBlueBytesPerPixel;
+            var packed = redGreenBlue[..redGreenBlueLength];
+            PackedRedGreenBlueSamples.Copy(source[..sourceLength], packed, blueGreenRed: false, Vector128.IsHardwareAccelerated);
+            var line = destination.GetSpan((redGreenBlueLength * DigitsPerByte) + 1);
             if (!Convert.TryToHexString(packed, line, out var digitCount))
             {
                 throw new InvalidOperationException("The EPS sample data exceeds its reserved line capacity.");

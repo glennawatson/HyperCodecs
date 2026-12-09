@@ -43,10 +43,10 @@ public class HyperCodecsJpeg2000ComponentBenchmarks
     public void Setup()
     {
         var source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", Fixture));
-        var progression = Layout == Position ? Jpeg2000Progression.Pcrl : Jpeg2000Progression.Rlcp;
+        var progression = Layout == Position ? Jpeg2000Progression.PositionComponentResolutionLayer : Jpeg2000Progression.ResolutionLayerComponentPosition;
         var scope = ComponentOverrides ? Jpeg2000ComponentInput.Scope.TileDefault : Jpeg2000ComponentInput.Scope.Shared;
         _encoded = Jpeg2000ComponentInput.Build(source, new(progression, Layout == Layered, scope), CancellationToken.None).Data;
-        _pixels = new byte[ImageDecoders.GetSize(_encoded, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_encoded, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes the three components into a reused output buffer.</summary>

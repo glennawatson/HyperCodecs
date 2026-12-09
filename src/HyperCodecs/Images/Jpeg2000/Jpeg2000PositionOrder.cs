@@ -34,7 +34,7 @@ internal static class Jpeg2000PositionOrder
     {
         var next = -1;
         var end = heads.Length;
-        var componentFirst = order.Progression == Jpeg2000Progression.Cprl;
+        var componentFirst = order.Progression == Jpeg2000Progression.ComponentPositionResolutionLayer;
         for (var index = 0; index < end; index++)
         {
             if (heads[index].Column < 0)
@@ -42,7 +42,7 @@ internal static class Jpeg2000PositionOrder
                 continue;
             }
 
-            if (next < 0 && order.Progression == Jpeg2000Progression.Rpcl)
+            if (next < 0 && order.Progression == Jpeg2000Progression.ResolutionPositionComponentLayer)
             {
                 end = index - heads[index].Component + order.Components;
             }
@@ -63,7 +63,7 @@ internal static class Jpeg2000PositionOrder
     internal static int Next(ReadOnlySpan<Jpeg2000PositionOrderCursor> heads, Jpeg2000Progression progression)
     {
         var next = -1;
-        var componentFirst = progression == Jpeg2000Progression.Cprl;
+        var componentFirst = progression == Jpeg2000Progression.ComponentPositionResolutionLayer;
         for (var level = 0; level < heads.Length; level++)
         {
             if (heads[level].Column < 0)
@@ -71,7 +71,7 @@ internal static class Jpeg2000PositionOrder
                 continue;
             }
 
-            if (progression == Jpeg2000Progression.Rpcl)
+            if (progression == Jpeg2000Progression.ResolutionPositionComponentLayer)
             {
                 return level;
             }
@@ -93,7 +93,7 @@ internal static class Jpeg2000PositionOrder
     /// <returns>The next packet cursor for this resolution, or the exhausted cursor.</returns>
     internal static Jpeg2000PositionOrderCursor Advance(in Jpeg2000PositionOrderCursor cursor, in Jpeg2000PrecinctGrid grid, int reduction, in Jpeg2000PositionSequence order)
     {
-        var componentFirst = order.Progression == Jpeg2000Progression.Cprl;
+        var componentFirst = order.Progression == Jpeg2000Progression.ComponentPositionResolutionLayer;
         var component = cursor.Component + 1;
         if (!componentFirst && component < order.Components)
         {

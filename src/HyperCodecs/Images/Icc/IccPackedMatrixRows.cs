@@ -8,19 +8,19 @@ using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.Icc;
 
-/// <summary>Preprojects each finite component value of compact RGB rows into linear sRGB.</summary>
+/// <summary>Preprojects each finite component value of compact red-green-blue rows into linear sRGB.</summary>
 internal static class IccPackedMatrixRows
 {
     /// <summary>The largest supported byte-domain table per component.</summary>
-    private const int MaxCodes = IccPackedGrayRows.MaxCodes;
+    private const int MaximumCodes = IccPackedGrayRows.MaximumCodes;
 
     /// <summary>The three input components and colour contributions.</summary>
-    private const int Channels = IccLookupClut.PcsChannels;
+    private const int Channels = IccLookupColorLookupTable.ProfileConnectionSpaceChannels;
 
-    /// <summary>Writes the row by summing the three precomputed RGB contributions for each pixel.</summary>
+    /// <summary>Writes the row by summing the three precomputed red-green-blue contributions for each pixel.</summary>
     /// <param name="row">The validated packed row and opacity.</param>
-    /// <param name="destination">The straight BGRA output.</param>
-    /// <param name="transform">The RGB matrix and curves.</param>
+    /// <param name="destination">The straight blue-green-red-alpha output.</param>
+    /// <param name="transform">The red-green-blue matrix and curves.</param>
     /// <param name="samples">The bounded raw sample cursor and its decode ranges.</param>
     /// <param name="token">Cancels the conversion.</param>
     [SkipLocalsInit]
@@ -31,7 +31,7 @@ internal static class IccPackedMatrixRows
         scoped ref IccPackedSamples samples,
         CancellationToken token)
     {
-        Span<Vector256<double>> workspace = stackalloc Vector256<double>[Channels * MaxCodes];
+        Span<Vector256<double>> workspace = stackalloc Vector256<double>[Channels * MaximumCodes];
         var levels = samples.CodeCount;
         var red = workspace[..levels];
         var green = workspace.Slice(levels, levels);
@@ -40,12 +40,12 @@ internal static class IccPackedMatrixRows
         Build(transform.GreenColumn, green, 1, ref samples);
         Build(transform.BlueColumn, blue, Channels - 1, ref samples);
         var opacity = row.Opacity;
-        for (var i = 0; i < row.PixelCount; i++)
+        for (var index = 0; index < row.PixelCount; index++)
         {
             token.ThrowIfCancellationRequested();
-            var rgb = red[samples.ReadCode()] + green[samples.ReadCode()] + blue[samples.ReadCode()];
-            var alpha = opacity.IsEmpty ? byte.MaxValue : opacity[i];
-            BinaryPrimitives.WriteUInt32LittleEndian(destination, IccSrgb.PackBgra(rgb, alpha));
+            var redGreenBlue = red[samples.ReadCode()] + green[samples.ReadCode()] + blue[samples.ReadCode()];
+            var alpha = opacity.IsEmpty ? byte.MaxValue : opacity[index];
+            BinaryPrimitives.WriteUInt32LittleEndian(destination, IccSrgb.PackBlueGreenRedAlpha(redGreenBlue, alpha));
             destination = destination[sizeof(uint)..];
         }
     }

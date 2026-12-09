@@ -46,7 +46,7 @@ internal readonly ref struct Vp8VideoEntropy
     /// <summary>Reads coefficient probability updates using the fixed update model.</summary>
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="probabilities">The active boolean probability table.</param>
-    internal static void ReadCoefficients(scoped ref Vp8Bool bits, scoped Span<byte> probabilities)
+    internal static void ReadCoefficients(scoped ref Vp8Boolean bits, scoped Span<byte> probabilities)
     {
         var updates = Vp8Tables.CoefficientUpdates;
         for (var index = 0; index < probabilities.Length; index++)
@@ -62,7 +62,7 @@ internal readonly ref struct Vp8VideoEntropy
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="entropy">The current frame's adaptive probabilities.</param>
     /// <returns>The intra and reference selection probabilities for the current frame.</returns>
-    internal static Vp8InterProbabilities ReadInter(scoped ref Vp8Bool bits, scoped Vp8VideoEntropy entropy)
+    internal static Vp8InterProbabilities ReadInter(scoped ref Vp8Boolean bits, scoped Vp8VideoEntropy entropy)
     {
         var flags = new Vp8InterProbabilities(bits.Literal(ProbabilityBits), bits.Literal(ProbabilityBits), bits.Literal(ProbabilityBits));
         ReadModes(ref bits, entropy.Luma);
@@ -71,19 +71,10 @@ internal readonly ref struct Vp8VideoEntropy
         return flags;
     }
 
-    /// <summary>Restores the codec-defined keyframe defaults.</summary>
-    internal void Reset()
-    {
-        ReadOnlySpan<byte> modes = [0x70, 0x56, 0x8C, 0x25, 0xA2, 0x65, 0xCC];
-        Vp8Tables.CoefficientDefaults.CopyTo(Coefficients);
-        modes.CopyTo(_tables[LumaOffset..MotionOffset]);
-        Vp8MotionCoding.Defaults.CopyTo(Motion);
-    }
-
     /// <summary>Updates intra probabilities when the leading flag permits it.</summary>
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="table">The motion or prediction probabilities in bitstream order.</param>
-    private static void ReadModes(scoped ref Vp8Bool bits, scoped Span<byte> table)
+    internal static void ReadModes(scoped ref Vp8Boolean bits, scoped Span<byte> table)
     {
         if (!bits.Flag())
         {
@@ -94,5 +85,14 @@ internal readonly ref struct Vp8VideoEntropy
         {
             table[index] = (byte)bits.Literal(ProbabilityBits);
         }
+    }
+
+    /// <summary>Restores the codec-defined keyframe defaults.</summary>
+    internal void Reset()
+    {
+        ReadOnlySpan<byte> modes = [0x70, 0x56, 0x8C, 0x25, 0xA2, 0x65, 0xCC];
+        Vp8Tables.CoefficientDefaults.CopyTo(Coefficients);
+        modes.CopyTo(_tables[LumaOffset..MotionOffset]);
+        Vp8MotionCoding.Defaults.CopyTo(Motion);
     }
 }

@@ -114,7 +114,7 @@ internal static class ImageTestAssets
     private static async Task Pack(string directory, string output, Dictionary<string, Asset> manifest, CancellationToken cancellationToken)
     {
         output = Path.GetFullPath(output);
-        var parent = Directory.CreateDirectory(new FileInfo(output).DirectoryName!).FullName;
+        var parent = Directory.CreateDirectory(Path.GetDirectoryName(output.AsSpan()).ToString()).FullName;
         var temporary = Path.Combine(parent, $".image-assets-{Guid.NewGuid():N}.zip");
         try
         {

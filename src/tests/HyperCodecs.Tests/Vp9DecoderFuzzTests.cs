@@ -52,7 +52,7 @@ public sealed class Vp9DecoderFuzzTests
         List<VideoFrame> frames = [];
         try
         {
-            decoder!.Decode(packet, frames, cancellationToken);
+            Required.Value(decoder).Decode(packet, frames, cancellationToken);
             return frames.Count == 1 && frames[0].Width == Side && frames[0].Height == Side && frames[0].Y.Length == Side * Side;
         }
         catch (InvalidDataException)

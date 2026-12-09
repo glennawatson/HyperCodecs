@@ -36,7 +36,7 @@ public class EpsEncoderBenchmarks
     public void Setup()
     {
         _size = new(Edge, Edge);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < _pixels.Length; index++)
         {
             _pixels[index] = unchecked((byte)index);
@@ -48,7 +48,7 @@ public class EpsEncoderBenchmarks
     /// <summary>Writes DSC comments and wrapped RGB hexadecimal into the reused buffer.</summary>
     /// <returns>The number of bytes written.</returns>
     [Benchmark]
-    public int EncodeRgba()
+    public int EncodeRedGreenBlueAlpha()
     {
         _destination.ResetWrittenCount();
         EpsEncoder.Encode(_pixels, _size, _destination, CancellationToken.None);

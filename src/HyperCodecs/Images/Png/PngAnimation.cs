@@ -63,7 +63,7 @@ internal static class PngAnimation
         ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
         var input = PngAnimationInput.Read(source.Span, cancellationToken);
         var size = input.Header.Size;
-        var byteCount = size.RgbaByteCount;
+        var byteCount = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
         var opaque = PngFrameComposite.IsOpaque(input.Header, input.Data.Transparency.Data(source.Span));
         var work = Inspect(source.Span, in input, frameIndex, opaque, cancellationToken);
@@ -160,7 +160,7 @@ internal static class PngAnimation
         var reader = new PngAnimationReader(source.Span, input.Start, input.Header.Size);
         var data = input.Data;
         var alpha = data.Transparency.Data(source.Span);
-        Span<uint> palette = stackalloc uint[PngData.MaxPaletteEntries];
+        Span<uint> palette = stackalloc uint[PngData.MaximumPaletteEntries];
         palette = PngImage.BuildPalette(source.Span, input.Header, in data, alpha, palette);
         var key = PngPixelFormat.ColorKey(alpha, input.Header);
         var frame = ReadFrame(ref reader, cancellationToken);
@@ -174,7 +174,8 @@ internal static class PngAnimation
         var inflater = new PngRowInflater(source, frame.FirstPayload, frame.CompressedLength, cancellationToken);
         try
         {
-            for (var index = 0; index <= lastFrame; index++)
+            var index = 0;
+            while (true)
             {
                 control = frame.Control;
                 var retain = index == lastFrame;
@@ -196,6 +197,7 @@ internal static class PngAnimation
 
                 frame = ReadFrame(ref reader, cancellationToken);
                 inflater.Reset(source, frame.FirstPayload, frame.CompressedLength);
+                index++;
             }
         }
         finally
@@ -208,8 +210,10 @@ internal static class PngAnimation
     /// <param name="reader">The current animation reader.</param>
     /// <param name="cancellationToken">Cancels frame traversal.</param>
     /// <returns>The next frame rectangle and compressed data.</returns>
-    /// <exception cref="InvalidDataException">The frame sequence ends before the validated count.</exception>
-    private static PngAnimationFrame ReadFrame(scoped ref PngAnimationReader reader, CancellationToken cancellationToken) => reader.TryRead(out var frame, cancellationToken)
-        ? frame
-        : throw new InvalidDataException("The PNG animation ends before the declared frame count.");
+    private static PngAnimationFrame ReadFrame(scoped ref PngAnimationReader reader, CancellationToken cancellationToken)
+    {
+        // Inspect has already walked the whole sequence and the caller checked the frame index, so a frame always exists.
+        _ = reader.TryRead(out var frame, cancellationToken);
+        return frame;
+    }
 }

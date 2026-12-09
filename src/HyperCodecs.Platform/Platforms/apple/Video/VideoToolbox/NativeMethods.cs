@@ -25,7 +25,7 @@ internal static unsafe partial class NativeMethods
     /// <param name="instance">The object to let go of.</param>
     [LibraryImport(CoreFoundation, EntryPoint = "CFRelease")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial void CFRelease(void* instance);
+    internal static partial void CoreFoundationRelease(void* instance);
 
     /// <summary>Native <c>CFNumberCreate</c>.</summary>
     /// <param name="allocator">The allocator, or null for the default.</param>
@@ -34,7 +34,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>The number object.</returns>
     [LibraryImport(CoreFoundation, EntryPoint = "CFNumberCreate")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial void* CFNumberCreate(void* allocator, int type, int* value);
+    internal static partial void* CoreFoundationNumberCreate(void* allocator, int type, int* value);
 
     /// <summary>Native <c>CFDictionaryCreate</c>.</summary>
     /// <param name="allocator">The allocator, or null for the default.</param>
@@ -46,7 +46,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>The dictionary.</returns>
     [LibraryImport(CoreFoundation, EntryPoint = "CFDictionaryCreate")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial void* CFDictionaryCreate(void* allocator, void** keys, void** values, nint count, void* keyCallbacks, void* valueCallbacks);
+    internal static partial void* CoreFoundationDictionaryCreate(void* allocator, void** keys, void** values, nint count, void* keyCallbacks, void* valueCallbacks);
 
     /// <summary>Native <c>CMVideoFormatDescriptionCreateFromH264ParameterSets</c>.</summary>
     /// <param name="allocator">The allocator, or null for the default.</param>
@@ -58,7 +58,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>An OSStatus.</returns>
     [LibraryImport(CoreMedia, EntryPoint = "CMVideoFormatDescriptionCreateFromH264ParameterSets")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int CMVideoFormatDescriptionCreateFromH264ParameterSets(void* allocator, nint count, byte** sets, nint* sizes, int lengthSize, void** description);
+    internal static partial int CoreMediaVideoFormatDescriptionCreateFromH264ParameterSets(void* allocator, nint count, byte** sets, nint* sizes, int lengthSize, void** description);
 
     /// <summary>Native <c>CMVideoFormatDescriptionCreateFromHEVCParameterSets</c>.</summary>
     /// <param name="allocator">The allocator, or null for the default.</param>
@@ -71,7 +71,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>An OSStatus.</returns>
     [LibraryImport(CoreMedia, EntryPoint = "CMVideoFormatDescriptionCreateFromHEVCParameterSets")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int CMVideoFormatDescriptionCreateFromHEVCParameterSets(void* allocator, nint count, byte** sets, nint* sizes, int lengthSize, void* extensions, void** description);
+    internal static partial int CoreMediaVideoFormatDescriptionCreateFromHEVCParameterSets(void* allocator, nint count, byte** sets, nint* sizes, int lengthSize, void* extensions, void** description);
 
     /// <summary>Native <c>CMBlockBufferCreateWithMemoryBlock</c>.</summary>
     /// <param name="allocator">The allocator of the buffer object, or null.</param>
@@ -86,7 +86,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>An OSStatus.</returns>
     [LibraryImport(CoreMedia, EntryPoint = "CMBlockBufferCreateWithMemoryBlock")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int CMBlockBufferCreateWithMemoryBlock(
+    internal static partial int CoreMediaBlockBufferCreateWithMemoryBlock(
         void* allocator,
         void* memory,
         nint length,
@@ -105,7 +105,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>An OSStatus.</returns>
     [LibraryImport(CoreMedia, EntryPoint = "CMBlockBufferReplaceDataBytes")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int CMBlockBufferReplaceDataBytes(byte* source, void* buffer, nint offset, nint length);
+    internal static partial int CoreMediaBlockBufferReplaceDataBytes(byte* source, void* buffer, nint offset, nint length);
 
     /// <summary>Native <c>CMSampleBufferCreateReady</c>.</summary>
     /// <param name="allocator">The allocator, or null.</param>
@@ -120,7 +120,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>An OSStatus.</returns>
     [LibraryImport(CoreMedia, EntryPoint = "CMSampleBufferCreateReady")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int CMSampleBufferCreateReady(
+    internal static partial int CoreMediaSampleBufferCreateReady(
         void* allocator,
         void* data,
         void* description,
@@ -141,7 +141,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>An OSStatus.</returns>
     [LibraryImport(VideoToolbox, EntryPoint = "VTDecompressionSessionCreate")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int VTDecompressionSessionCreate(
+    internal static partial int VideoToolboxDecompressionSessionCreate(
         void* allocator,
         void* description,
         void* specification,
@@ -158,20 +158,20 @@ internal static unsafe partial class NativeMethods
     /// <returns>An OSStatus.</returns>
     [LibraryImport(VideoToolbox, EntryPoint = "VTDecompressionSessionDecodeFrame")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int VTDecompressionSessionDecodeFrame(void* session, void* sample, uint flags, void* frameReference, uint* info);
+    internal static partial int VideoToolboxDecompressionSessionDecodeFrame(void* session, void* sample, uint flags, void* frameReference, uint* info);
 
     /// <summary>Native <c>VTDecompressionSessionWaitForAsynchronousFrames</c>.</summary>
     /// <param name="session">The session.</param>
     /// <returns>An OSStatus.</returns>
     [LibraryImport(VideoToolbox, EntryPoint = "VTDecompressionSessionWaitForAsynchronousFrames")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int VTDecompressionSessionWaitForAsynchronousFrames(void* session);
+    internal static partial int VideoToolboxDecompressionSessionWaitForAsynchronousFrames(void* session);
 
     /// <summary>Native <c>VTDecompressionSessionInvalidate</c>.</summary>
     /// <param name="session">The session.</param>
     [LibraryImport(VideoToolbox, EntryPoint = "VTDecompressionSessionInvalidate")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial void VTDecompressionSessionInvalidate(void* session);
+    internal static partial void VideoToolboxDecompressionSessionInvalidate(void* session);
 
     /// <summary>Native <c>CVPixelBufferLockBaseAddress</c>.</summary>
     /// <param name="buffer">The pixel buffer.</param>
@@ -179,7 +179,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>A CVReturn.</returns>
     [LibraryImport(CoreVideo, EntryPoint = "CVPixelBufferLockBaseAddress")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int CVPixelBufferLockBaseAddress(void* buffer, ulong flags);
+    internal static partial int CoreVideoPixelBufferLockBaseAddress(void* buffer, ulong flags);
 
     /// <summary>Native <c>CVPixelBufferUnlockBaseAddress</c>.</summary>
     /// <param name="buffer">The pixel buffer.</param>
@@ -187,14 +187,14 @@ internal static unsafe partial class NativeMethods
     /// <returns>A CVReturn.</returns>
     [LibraryImport(CoreVideo, EntryPoint = "CVPixelBufferUnlockBaseAddress")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial int CVPixelBufferUnlockBaseAddress(void* buffer, ulong flags);
+    internal static partial int CoreVideoPixelBufferUnlockBaseAddress(void* buffer, ulong flags);
 
     /// <summary>Native <c>CVPixelBufferGetPixelFormatType</c>.</summary>
     /// <param name="buffer">The pixel buffer.</param>
     /// <returns>The four character code of the layout.</returns>
     [LibraryImport(CoreVideo, EntryPoint = "CVPixelBufferGetPixelFormatType")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial uint CVPixelBufferGetPixelFormatType(void* buffer);
+    internal static partial uint CoreVideoPixelBufferGetPixelFormatType(void* buffer);
 
     /// <summary>Native <c>CVPixelBufferGetBaseAddressOfPlane</c>.</summary>
     /// <param name="buffer">The pixel buffer, locked.</param>
@@ -202,7 +202,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>The start of the plane.</returns>
     [LibraryImport(CoreVideo, EntryPoint = "CVPixelBufferGetBaseAddressOfPlane")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial byte* CVPixelBufferGetBaseAddressOfPlane(void* buffer, nint plane);
+    internal static partial byte* CoreVideoPixelBufferGetBaseAddressOfPlane(void* buffer, nint plane);
 
     /// <summary>Native <c>CVPixelBufferGetBytesPerRowOfPlane</c>.</summary>
     /// <param name="buffer">The pixel buffer.</param>
@@ -210,7 +210,7 @@ internal static unsafe partial class NativeMethods
     /// <returns>The distance between rows of the plane in bytes.</returns>
     [LibraryImport(CoreVideo, EntryPoint = "CVPixelBufferGetBytesPerRowOfPlane")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial nint CVPixelBufferGetBytesPerRowOfPlane(void* buffer, nint plane);
+    internal static partial nint CoreVideoPixelBufferGetBytesPerRowOfPlane(void* buffer, nint plane);
 
     /// <summary>Native <c>CVPixelBufferGetHeightOfPlane</c>.</summary>
     /// <param name="buffer">The pixel buffer.</param>
@@ -218,5 +218,5 @@ internal static unsafe partial class NativeMethods
     /// <returns>The rows of the plane.</returns>
     [LibraryImport(CoreVideo, EntryPoint = "CVPixelBufferGetHeightOfPlane")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial nint CVPixelBufferGetHeightOfPlane(void* buffer, nint plane);
+    internal static partial nint CoreVideoPixelBufferGetHeightOfPlane(void* buffer, nint plane);
 }

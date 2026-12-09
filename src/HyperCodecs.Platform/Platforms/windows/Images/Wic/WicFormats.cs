@@ -10,7 +10,7 @@ namespace HyperCodecs.Platform.Imaging.Windows;
 internal static class WicFormats
 {
     /// <summary>The straight RGBA format requested from the default Windows converter.</summary>
-    internal static readonly Guid Rgba = new("f5c7ad2d-6a8d-43dd-a7a8-a29935261ae9");
+    internal static readonly Guid RedGreenBlueAlpha = new("f5c7ad2d-6a8d-43dd-a7a8-a29935261ae9");
 
     /// <summary>The Windows PNG decoder for Windows 8 and later.</summary>
     private static readonly Guid PngDecoder = new("e018945b-aa86-4008-9bd4-6777a1e40c11");
@@ -87,6 +87,6 @@ internal static class WicFormats
             ImageFileFormat.Jpeg => new(JpegEncoder, Bgr, BgrBytes),
             _ => default,
         };
-        return encoding.ClassId != Guid.Empty;
+        return encoding.ClassIdentifier != Guid.Empty;
     }
 }

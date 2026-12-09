@@ -25,12 +25,12 @@ public static class MatroskaVideoEncoder
     {
         ArgumentNullException.ThrowIfNull(destination);
         cancellationToken.ThrowIfCancellationRequested();
-        var codecId = GetCodecId(in track);
+        var codecIdentifier = GetCodecIdentifier(in track);
         ValidateTrack(in track);
         ValidateFrames(frames, track.Codec == MatroskaVideoCodec.MotionJpeg, cancellationToken);
-        var layout = Measure(in track, frames, codecId.Length, cancellationToken);
+        var layout = Measure(in track, frames, codecIdentifier.Length, cancellationToken);
 
-        MatroskaVideoHeaders.Write(destination, in track, codecId, in layout, cancellationToken);
+        MatroskaVideoHeaders.Write(destination, in track, codecIdentifier, in layout, cancellationToken);
         MatroskaVideoClusters.Write(destination, frames, cancellationToken);
     }
 
@@ -38,7 +38,7 @@ public static class MatroskaVideoEncoder
     /// <param name="track">The source track properties.</param>
     /// <returns>The ASCII wire identifier for the codec.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The codec has no writer mapping.</exception>
-    private static ReadOnlySpan<byte> GetCodecId(in MatroskaVideoTrack track) => track.Codec switch
+    private static ReadOnlySpan<byte> GetCodecIdentifier(in MatroskaVideoTrack track) => track.Codec switch
     {
         MatroskaVideoCodec.H264 => "V_MPEG4/ISO/AVC"u8,
         MatroskaVideoCodec.H265 => "V_MPEGH/ISO/HEVC"u8,
@@ -117,15 +117,15 @@ public static class MatroskaVideoEncoder
     /// <summary>Measures the finite Segment and calculates its optional duration fields.</summary>
     /// <param name="track">The validated track.</param>
     /// <param name="frames">The validated packets.</param>
-    /// <param name="codecIdLength">The wire length of the track's codec ID.</param>
+    /// <param name="codecIdentifierLength">The wire length of the track's codec ID.</param>
     /// <param name="cancellationToken">Cancels the size scan.</param>
     /// <returns>The information needed before writing the Segment header.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The Segment is too large or too long.</exception>
-    private static MatroskaVideoSegmentSize Measure(in MatroskaVideoTrack track, ReadOnlySpan<MatroskaVideoFrame> frames, int codecIdLength, CancellationToken cancellationToken)
+    private static MatroskaVideoSegmentSize Measure(in MatroskaVideoTrack track, ReadOnlySpan<MatroskaVideoFrame> frames, int codecIdentifierLength, CancellationToken cancellationToken)
     {
         var frameNanoseconds = (ulong)track.DefaultFrameDuration.Ticks * NanosecondsPerTick;
-        var size = MatroskaVideoHeaders.Measure(in track, codecIdLength, frameNanoseconds) + MatroskaVideoClusters.Measure(frames, cancellationToken);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(size, EbmlOutput.MaxElementSize, nameof(frames));
+        var size = MatroskaVideoHeaders.Measure(in track, codecIdentifierLength, frameNanoseconds) + MatroskaVideoClusters.Measure(frames, cancellationToken);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(size, EbmlOutput.MaximumElementSize, nameof(frames));
         var lastMilliseconds = (ulong)MatroskaVideoClusters.Milliseconds(frames[^1].Timestamp);
         var endTicks = (lastMilliseconds * TimeSpan.TicksPerMillisecond) + (ulong)track.DefaultFrameDuration.Ticks;
         ArgumentOutOfRangeException.ThrowIfGreaterThan(endTicks, (ulong)TimeSpan.MaxValue.Ticks, nameof(frames));

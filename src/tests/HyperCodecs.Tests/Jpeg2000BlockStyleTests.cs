@@ -72,7 +72,7 @@ public sealed class Jpeg2000BlockStyleTests
     /// <summary>Checks that the stuffed bit is skipped and an omitted suffix is read as one bits.</summary>
     /// <returns>A task that completes after checking the raw bits.</returns>
     [Test]
-    public async Task RawSymbols_AfterFf_UsesSevenBitsBeforePadding()
+    public async Task RawSymbols_AfterAllOnesByte_UsesSevenBitsBeforePadding()
     {
         const int Twelve = 12;
         const int Sixteen = 16;
@@ -174,7 +174,7 @@ public sealed class Jpeg2000BlockStyleTests
     [Test]
     public async Task Decode_OversizedPaddedBlock_RejectsData(CancellationToken token)
     {
-        const int Side = Jpeg2000Header.MaxBlockSide;
+        const int Side = Jpeg2000Header.MaximumBlockSide;
         var band = new Jpeg2000TileBand(0, 0, Side, Side, Jpeg2000Tile.BandKind.Low, new(1, 0), default);
         var packet = new Jpeg2000Packet(0, 0, 1, 1);
         await Assert.That(() => Jpeg2000Block.Decode([], packet, band, [], Side, token)).Throws<InvalidDataException>();

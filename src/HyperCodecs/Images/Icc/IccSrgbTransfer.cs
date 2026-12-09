@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Icc;
 
-/// <summary>Clips and quantizes linear RGB using the IEC sRGB transfer curve (T.800 J.9.3 equation J-8).</summary>
+/// <summary>Clips and quantizes linear red-green-blue using the IEC sRGB transfer curve (T.800 J.9.3 equation J-8).</summary>
 internal static class IccSrgbTransfer
 {
     /// <summary>The inverse transfer breakpoint in encoded sRGB.</summary>

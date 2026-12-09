@@ -67,13 +67,13 @@ public sealed class ProResEncoderTests
     [Test]
     public async Task Encode_GeneratedPlanes_ReconstructsAllThreeWithinFive(CancellationToken cancellationToken)
     {
-        const int MaxWidth = 33;
-        const int MaxHeight = 21;
+        const int MaximumWidth = 33;
+        const int MaximumHeight = 21;
         const int Samples = 48;
         const string Seed = "0N0XIzNsQ0O2";
         var frames = Gen.Select(
-            Gen.Int[1, MaxWidth],
-            Gen.Int[1, MaxHeight],
+            Gen.Int[1, MaximumWidth],
+            Gen.Int[1, MaximumHeight],
             Gen.Int[0, int.MaxValue],
             static (width, height, seed) => new ProResTestCase(width, height, seed));
         await frames.SampleAsync(frame => AssertRoundtripAsync(frame, cancellationToken), seed: Seed, iter: Samples, threads: 1);
@@ -87,15 +87,15 @@ public sealed class ProResEncoderTests
     {
         const int QuantizationIndex = 144;
         const ushort Luma = 608;
-        const ushort Cb = 416;
-        const ushort Cr = 704;
+        const ushort ChromaBlue = 416;
+        const ushort ChromaRed = 704;
         var output = new ArrayBufferWriter<byte>();
-        ProResEncoder.Encode([Luma], [Cb], [Cr], new(1, 1, QuantizationIndex), output, cancellationToken);
+        ProResEncoder.Encode([Luma], [ChromaBlue], [ChromaRed], new(1, 1, QuantizationIndex), output, cancellationToken);
         var decoded = ProResTestFrameReader.Read(output.WrittenSpan, cancellationToken);
 
         await Assert.That(decoded.Luma[0]).IsEqualTo(Luma);
-        await Assert.That(decoded.Cb[0]).IsEqualTo(Cb);
-        await Assert.That(decoded.Cr[0]).IsEqualTo(Cr);
+        await Assert.That(decoded.ChromaBlue[0]).IsEqualTo(ChromaBlue);
+        await Assert.That(decoded.ChromaRed[0]).IsEqualTo(ChromaRed);
     }
 
     /// <summary>Checks invalid quantization, dimensions, counts and sample values before publication.</summary>
@@ -135,21 +135,21 @@ public sealed class ProResEncoderTests
     /// <returns>A task representing the asynchronous check.</returns>
     private static async Task AssertRoundtripAsync(ProResTestCase frame, CancellationToken cancellationToken)
     {
-        const int MaxError = 5;
+        const int ErrorLimit = 5;
         var random = new SeededRandom(frame.Seed);
         var chromaWidth = (frame.Width + 1) >> 1;
         var luma = GeneratePlane(frame.Width * frame.Height, random);
-        var cb = GeneratePlane(chromaWidth * frame.Height, random);
-        var cr = GeneratePlane(cb.Length, random);
+        var chromaBlue = GeneratePlane(chromaWidth * frame.Height, random);
+        var chromaRed = GeneratePlane(chromaBlue.Length, random);
         var output = new ArrayBufferWriter<byte>();
         var options = new ProResEncodingOptions(frame.Width, frame.Height, 1);
-        ProResEncoder.Encode(luma, cb, cr, options, output, cancellationToken);
+        ProResEncoder.Encode(luma, chromaBlue, chromaRed, options, output, cancellationToken);
         var decoded = ProResTestFrameReader.Read(output.WrittenSpan, cancellationToken);
         await Assert.That(decoded.Width).IsEqualTo(frame.Width);
         await Assert.That(decoded.Height).IsEqualTo(frame.Height);
-        await Assert.That(MaximumError(luma, decoded.Luma)).IsLessThanOrEqualTo(MaxError);
-        await Assert.That(MaximumError(cb, decoded.Cb)).IsLessThanOrEqualTo(MaxError);
-        await Assert.That(MaximumError(cr, decoded.Cr)).IsLessThanOrEqualTo(MaxError);
+        await Assert.That(MaximumError(luma, decoded.Luma)).IsLessThanOrEqualTo(ErrorLimit);
+        await Assert.That(MaximumError(chromaBlue, decoded.ChromaBlue)).IsLessThanOrEqualTo(ErrorLimit);
+        await Assert.That(MaximumError(chromaRed, decoded.ChromaRed)).IsLessThanOrEqualTo(ErrorLimit);
     }
 
     /// <summary>Produces a reproducible plane with both smooth and detailed values.</summary>

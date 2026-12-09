@@ -61,9 +61,9 @@ internal static class CcittPdfFaxEncoder
             cancellationToken.ThrowIfCancellationRequested();
             var offset = row * stride;
             var scanLine = pixels.Slice(offset, stride);
-            var twoDimensional = options.K < 0 || (options.K > 0 && row % options.K != 0);
+            var twoDimensional = options.EncodingScheme < 0 || (options.EncodingScheme > 0 && row % options.EncodingScheme != 0);
             WriteLineSignal(ref output, options.EndOfLine, options.EncodedByteAlign);
-            if (options.K > 0)
+            if (options.EncodingScheme > 0)
             {
                 output.Write(twoDimensional ? TwoDimensionalTag : OneDimensionalTag);
             }
@@ -113,7 +113,7 @@ internal static class CcittPdfFaxEncoder
     private static void WriteBlockEnd<TWriter>(scoped ref FaxBitOutput<TWriter> output, in CcittPdfFaxOptions options)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
-        var group4 = options.K < 0;
+        var group4 = options.EncodingScheme < 0;
         var count = group4 ? Group4EndCodes : Group3EndCodes;
         var alignSignals = options.EncodedByteAlign && options.EndOfLine && !group4;
         if (options.EncodedByteAlign && !alignSignals)
@@ -124,7 +124,7 @@ internal static class CcittPdfFaxEncoder
         for (var index = 0; index < count; index++)
         {
             WriteLineSignal(ref output, true, alignSignals);
-            if (options.K > 0)
+            if (options.EncodingScheme > 0)
             {
                 output.Write(OneDimensionalTag);
             }

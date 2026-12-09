@@ -82,7 +82,7 @@ internal static class Vp9ProbabilityHeader
     private static void ReadPlane(scoped ref Vp9BoolReader reader, scoped Span<byte> plane)
     {
         Update(ref reader, plane);
-        for (var i = 0; i < CoefficientsPerPlane; i++)
+        for (var index = 0; index < CoefficientsPerPlane; index++)
         {
             if (!reader.Read(Unchanged))
             {

@@ -18,5 +18,5 @@ internal static class IcoEncoder
     /// <param name="cancellationToken">Cancels between scanlines. The writer may contain partial output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        WindowsIconWriter.Encode(pixels, size, destination, new(WindowsIconDirectory.IconType, 1, WindowsIconBitmapHeader.BgraDepth), cancellationToken);
+        WindowsIconWriter.Encode(pixels, size, destination, new(WindowsIconDirectory.IconType, 1, WindowsIconBitmapHeader.BlueGreenRedAlphaDepth), cancellationToken);
 }

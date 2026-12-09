@@ -17,19 +17,19 @@ public class Jpeg2000LabRowsBenchmarks
     private const int Width = 4096;
 
     /// <summary>The blue-yellow channel index.</summary>
-    private const int B = PackedRgbSamples.PixelBytes - 1;
+    private const int BlueOffset = PackedRedGreenBlueSamples.PixelBytes - 1;
 
     /// <summary>The opacity channel index.</summary>
     private const int Alpha = ImageSize.PixelBytes - 1;
 
     /// <summary>A shared output buffer for the RGB pixels.</summary>
-    private readonly byte[] _rgb = new byte[Width * PackedRgbSamples.PixelBytes];
+    private readonly byte[] _redGreenBlue = new byte[Width * PackedRedGreenBlueSamples.PixelBytes];
 
     /// <summary>A shared output buffer for a separate opacity row.</summary>
     private readonly byte[] _alpha = new byte[Width];
 
     /// <summary>Receives a complete decoded Lab raster.</summary>
-    private readonly byte[] _rgba = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * ImageSize.PixelBytes];
 
     /// <summary>The predecoded component buffers, indexed by component.</summary>
     private readonly int[] _samples = new int[Width * ImageSize.PixelBytes];
@@ -41,7 +41,7 @@ public class Jpeg2000LabRowsBenchmarks
     private byte[] _file = [];
 
     /// <summary>The common reference grid of the decoded planes.</summary>
-    private Jpeg2000PlanarInfo _info;
+    private Jpeg2000PlanarInformation _information;
 
     /// <summary>Creates a reproducible native 16-bit JPX Lab row with a mix of opacity values.</summary>
     [GlobalSetup]
@@ -65,29 +65,29 @@ public class Jpeg2000LabRowsBenchmarks
         Jpeg2000Encoder.EncodePackedJpx(packed, new(new(Width, 1), ImageSize.PixelBytes, Depth), Jpeg2000EncodingOptions.Default, options, writer, token);
         _file = writer.WrittenSpan.ToArray();
         var metadata = Jpeg2000Decoder.GetFileMetadata(_file, token);
-        _info = Jpeg2000Decoder.GetPlanarInfo(metadata.Codestream, _planes, token);
+        _information = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, _planes, token);
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, _samples, token);
     }
 
     /// <summary>Projects three native Lab channels directly to packed sRGB.</summary>
     [Benchmark]
-    public void StraightRow() => CreateRows().CopyLabRowAsRgb(0, new(0, 1, B, null), _rgb, CancellationToken.None);
+    public void StraightRow() => CreateRows().CopyLabRowAsRedGreenBlue(0, new(0, 1, BlueOffset, null), _redGreenBlue, CancellationToken.None);
 
     /// <summary>Removes native opacity before the Lab conversion and returns the separate alpha row.</summary>
     [Benchmark]
-    public void AssociatedRow() => CreateRows().CopyLabRowAsRgb(0, new(0, 1, B, null), _rgb, Alpha, true, _alpha, CancellationToken.None);
+    public void AssociatedRow() => CreateRows().CopyLabRowAsRedGreenBlue(0, new(0, 1, BlueOffset, null), _redGreenBlue, Alpha, true, _alpha, CancellationToken.None);
 
     /// <summary>Decodes the JPX image and projects the original Lab and opacity samples into RGBA.</summary>
     /// <returns>The decoded image dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodeAssociatedRaster() => ImageDecoders.Decode(_file, _rgba, CancellationToken.None);
+    public ImageSize DecodeAssociatedRaster() => ImageDecoders.Decode(_file, _redGreenBlueAlpha, CancellationToken.None);
 
     /// <summary>Applies native opacity to the three colour channels.</summary>
     /// <param name="pixel">The first byte of this pixel.</param>
     /// <param name="alpha">The native opacity value.</param>
     private static void Premultiply(Span<byte> pixel, ushort alpha)
     {
-        for (var channel = 0; channel < PackedRgbSamples.PixelBytes; channel++)
+        for (var channel = 0; channel < PackedRedGreenBlueSamples.PixelBytes; channel++)
         {
             var sample = pixel[(channel * sizeof(ushort))..];
             var value = BinaryPrimitives.ReadUInt16BigEndian(sample);
@@ -97,5 +97,5 @@ public class Jpeg2000LabRowsBenchmarks
 
     /// <summary>Constructs the native row reader over existing inputs.</summary>
     /// <returns>The row reader.</returns>
-    private Jpeg2000SampleRows CreateRows() => Jpeg2000SampleRows.Create(Jpeg2000Decoder.GetFileMetadata(_file, CancellationToken.None), _info, _planes, _samples, [], CancellationToken.None);
+    private Jpeg2000SampleRows CreateRows() => Jpeg2000SampleRows.Create(Jpeg2000Decoder.GetFileMetadata(_file, CancellationToken.None), _information, _planes, _samples, [], CancellationToken.None);
 }

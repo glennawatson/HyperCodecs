@@ -52,16 +52,46 @@ internal static class SvgLengths
     /// <param name="unit">The length unit after the number.</param>
     /// <param name="relative">The extent corresponding to 100 percent.</param>
     /// <returns>The unit scale, or NaN when the unit is unknown.</returns>
-    private static float Unit(ReadOnlySpan<char> unit, float relative) => unit switch
+    private static float Unit(ReadOnlySpan<char> unit, float relative)
     {
-        "" or "px" => 1,
-        "%" => relative / Percent,
-        "in" => PixelsPerInch,
-        "cm" => PixelsPerInch / CentimetersPerInch,
-        "mm" => PixelsPerInch / MillimetersPerInch,
-        "Q" or "q" => PixelsPerInch / MillimetersPerInch / QuarterMillimetersPerMillimeter,
-        "pt" => PixelsPerInch / PointsPerInch,
-        "pc" => PixelsPerInch / PicasPerInch,
-        _ => float.NaN,
-    };
+        if (unit.IsEmpty || unit.SequenceEqual("px"))
+        {
+            return 1;
+        }
+
+        return unit.SequenceEqual("%") ? relative / Percent : AbsoluteUnit(unit);
+    }
+
+    /// <summary>Maps the physical CSS units into pixels.</summary>
+    /// <param name="unit">The length unit after the number.</param>
+    /// <returns>The unit scale, or NaN when the unit is unknown.</returns>
+    private static float AbsoluteUnit(ReadOnlySpan<char> unit)
+    {
+        if (unit.SequenceEqual("in"))
+        {
+            return PixelsPerInch;
+        }
+
+        if (unit.SequenceEqual("cm"))
+        {
+            return PixelsPerInch / CentimetersPerInch;
+        }
+
+        if (unit.SequenceEqual("mm"))
+        {
+            return PixelsPerInch / MillimetersPerInch;
+        }
+
+        if (unit.SequenceEqual("Q") || unit.SequenceEqual("q"))
+        {
+            return PixelsPerInch / MillimetersPerInch / QuarterMillimetersPerMillimeter;
+        }
+
+        if (unit.SequenceEqual("pt"))
+        {
+            return PixelsPerInch / PointsPerInch;
+        }
+
+        return unit.SequenceEqual("pc") ? PixelsPerInch / PicasPerInch : float.NaN;
+    }
 }

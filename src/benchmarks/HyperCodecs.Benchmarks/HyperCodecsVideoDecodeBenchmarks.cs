@@ -25,6 +25,14 @@ public class HyperCodecsVideoDecodeBenchmarks
         "h264-high-p-cabac.mp4",
         "h264-b-cavlc-temporal.mp4",
         "h264-b-cabac-deblock.mp4",
+        "h264-field-cabac.mp4",
+        "h264-field-cavlc.mp4",
+        "h264-mbaff-cabac.mp4",
+        "h264-10bit-420-cabac.mp4",
+        "h264-10bit-422-cabac.mp4",
+        "h264-444-cabac.mp4",
+        "h264-444-cavlc.mp4",
+        "h264-422-cabac.mp4",
         "h265-intra.mp4",
         "h265-p.mp4",
         "h265-b.mp4",
@@ -44,5 +52,5 @@ public class HyperCodecsVideoDecodeBenchmarks
     /// <summary>Decodes every picture.</summary>
     /// <returns>The number of pictures.</returns>
     [Benchmark]
-    public int DecodeAll() => _clip!.Decode();
+    public int DecodeAll() => Required.Value(_clip).Decode();
 }

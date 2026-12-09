@@ -46,7 +46,7 @@ public class HyperCodecsBigTiffEncoderBenchmarks
     {
         const byte Sample = 0x7F;
         _size = new(Edge, Edge);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         _pixels.AsSpan().Fill(Sample);
         BigTiffEncoder.Encode(_pixels, _size, _destination, CancellationToken.None);
         _input.Dispose();

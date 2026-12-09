@@ -147,7 +147,7 @@ internal static class IlbmPixels
     /// <returns>The packed RGB value.</returns>
     private static uint GetColor(int code, uint previous, IlbmRaster raster) => raster.ColorMode switch
     {
-        IlbmColorMode.Rgb => (uint)code,
+        IlbmColorMode.RedGreenBlue => (uint)code,
         IlbmColorMode.HoldAndModify => GetHamColor(code, previous, raster.Header.ColorPlanes - HamControlBits, raster.Palette),
         IlbmColorMode.ExtraHalfBright => GetHalfBrightColor(code, raster.Palette),
         _ => GetPaletteColor(raster.Palette, code, 1 << raster.Header.ColorPlanes),

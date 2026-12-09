@@ -48,15 +48,15 @@ public class HyperCodecsOpusDecodeBenchmarks
     /// <summary>Decodes the CELT file.</summary>
     /// <returns>The samples decoded.</returns>
     [Benchmark]
-    public int DecodeCelt() => _celt!.Decode();
+    public int DecodeCelt() => Required.Value(_celt).Decode();
 
     /// <summary>Decodes the SILK file.</summary>
     /// <returns>The samples decoded.</returns>
     [Benchmark]
-    public int DecodeSilk() => _silk!.Decode();
+    public int DecodeSilk() => Required.Value(_silk).Decode();
 
     /// <summary>Decodes the hybrid file.</summary>
     /// <returns>The samples decoded.</returns>
     [Benchmark]
-    public int DecodeHybrid() => _hybrid!.Decode();
+    public int DecodeHybrid() => Required.Value(_hybrid).Decode();
 }

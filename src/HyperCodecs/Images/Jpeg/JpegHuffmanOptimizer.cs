@@ -28,8 +28,8 @@ internal static class JpegHuffmanOptimizer
     /// <summary>The portion of a leaf sort key containing the symbol number plus one.</summary>
     private const ulong KeySymbolMask = (1UL << KeySymbolBits) - 1;
 
-    /// <summary>Builds the selected DC and AC definitions and their direct lookup tables.</summary>
-    /// <param name="frequencies">The observed symbol counts in DC, then AC table order.</param>
+    /// <summary>Builds the selected average and detail definitions and their direct lookup tables.</summary>
+    /// <param name="frequencies">The observed symbol counts in average, then detail table order.</param>
     /// <param name="pairs">The number of occupied tables in each class.</param>
     /// <param name="definitions">Space for all generated DHT tables.</param>
     /// <param name="codes">The symbol lookup bank in the same order as the frequencies.</param>

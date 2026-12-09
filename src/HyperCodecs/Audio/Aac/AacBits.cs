@@ -18,7 +18,7 @@ internal static class AacBits
     /// <summary>Skips bits of any number, stopping at the end of the data.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="bits">The number of bits.</param>
-    internal static void Skip(ref MsbBitReader reader, long bits)
+    internal static void Skip(ref MostSignificantBitReader reader, long bits)
     {
         while (bits > 0 && !reader.IsOverrun)
         {

@@ -69,10 +69,10 @@ internal static class PsdRaster
         byte[]? discard = null;
         try
         {
-            for (var i = 0; i < count; i++)
+            for (var index = 0; index < count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                buffers[i] = ArrayPool<byte>.Shared.Rent(planeBytes);
+                buffers[index] = ArrayPool<byte>.Shared.Rent(planeBytes);
             }
 
             if (count < composite.Header.Channels)

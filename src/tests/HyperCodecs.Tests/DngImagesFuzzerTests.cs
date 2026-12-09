@@ -29,7 +29,7 @@ public sealed class DngImagesFuzzerTests
         var input = DngFixture.Create(!bigTiff, bigTiff, losslessJpeg);
         var mutation = input.AsSpan().ToArray();
         var samples = new uint[DngFixture.Width * DngFixture.Height];
-        var preview = new byte[new ImageSize(PreviewWidth, 1).RgbaByteCount];
+        var preview = new byte[new ImageSize(PreviewWidth, 1).RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(Seed);
         for (var index = 0; index < input.Length; index++)
         {
@@ -47,7 +47,7 @@ public sealed class DngImagesFuzzerTests
     /// <summary>Allows format errors and short caller buffers, but not incidental bounds exceptions.</summary>
     /// <param name="input">The truncated or mutated encoded file.</param>
     /// <param name="samples">The fixed-size output for raw samples.</param>
-    /// <param name="preview">The fixed-size output for rendered RGBA.</param>
+    /// <param name="preview">The fixed-size output for rendered red-green-blue-alpha.</param>
     /// <param name="cancellationToken">Cancels metadata and pixel decoding.</param>
     private static void Exercise(ReadOnlyMemory<byte> input, uint[] samples, byte[] preview, CancellationToken cancellationToken)
     {
@@ -90,7 +90,7 @@ public sealed class DngImagesFuzzerTests
 
     /// <summary>Exercises preview decoding with a bounded caller buffer.</summary>
     /// <param name="source">The truncated or mutated encoded file.</param>
-    /// <param name="destination">The fixed-size destination for RGBA pixels.</param>
+    /// <param name="destination">The fixed-size destination for red-green-blue-alpha pixels.</param>
     /// <param name="cancellationToken">Cancels preview decoding.</param>
     private static void TryDecodePreview(ReadOnlyMemory<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {

@@ -39,11 +39,11 @@ public sealed class Jpeg2000FileHeaderTests
         var output = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePlanarJp2(samples, size, planes, Jpeg2000EncodingOptions.Default, new(default, Jpeg2000AlphaAssociation.Straight, default), output, token);
         var header = FindBox(output.WrittenSpan[SignatureBytes..], "jp2h"u8);
-        ReadOnlySpan<byte> imageInfo = [0, 0, 0, Height, 0, 0, 0, Width, 0, 0x02, 0xFF, 0x07, 0, 0];
+        ReadOnlySpan<byte> imageInformation = [0, 0, 0, Height, 0, 0, 0, Width, 0, 0x02, 0xFF, 0x07, 0, 0];
         ReadOnlySpan<byte> depths = [0x0F, 0x07];
         ReadOnlySpan<byte> gray = [1, 0, 0, 0, 0, 0, 0x11];
         ReadOnlySpan<byte> definitions = [0, 0x02, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0];
-        var matchesHeader = FindBox(header, "ihdr"u8).SequenceEqual(imageInfo);
+        var matchesHeader = FindBox(header, "ihdr"u8).SequenceEqual(imageInformation);
         var matchesDepth = FindBox(header, "bpcc"u8).SequenceEqual(depths);
         var matchesColor = FindBox(header, "colr"u8).SequenceEqual(gray);
         var matchesOpacity = FindBox(header, "cdef"u8).SequenceEqual(definitions);
@@ -95,7 +95,7 @@ public sealed class Jpeg2000FileHeaderTests
         }
 
         Span<Jpeg2000ComponentPlane> decodedPlanes = stackalloc Jpeg2000ComponentPlane[1];
-        _ = Jpeg2000Decoder.GetPlanarInfo(output.WrittenSpan, decodedPlanes, token);
+        _ = Jpeg2000Decoder.GetPlanarInformation(output.WrittenSpan, decodedPlanes, token);
         var decodedPrecision = decodedPlanes[0].Precision;
         await Assert.That(decodedPrecision).IsEqualTo(precision);
         await Assert.That(Reconstructs(output, samples, token)).IsTrue();
@@ -105,7 +105,7 @@ public sealed class Jpeg2000FileHeaderTests
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task EncodePackedJpx_Cmyk_WritesPartTwoMetadata(CancellationToken token)
+    public async Task EncodePackedJpx_CyanMagentaYellowBlack_WritesPartTwoMetadata(CancellationToken token)
     {
         const int Width = 23;
         const int Height = 15;
@@ -114,7 +114,7 @@ public sealed class Jpeg2000FileHeaderTests
         const int Seed = 456;
         const byte FullMask = 0x7F;
         const int LastFeature = 0x17;
-        const ushort CmykFeature = 55;
+        const ushort CyanMagentaYellowBlackFeature = 55;
         var layout = new Jpeg2000PackedLayout(new(Width, Height), Ink, Depth);
         var (packed, expected) = MakeSamples(layout, Seed);
         var output = new ArrayBufferWriter<byte>();
@@ -123,20 +123,20 @@ public sealed class Jpeg2000FileHeaderTests
         var header = FindBox(boxes, "jp2h"u8);
         var requirements = FindBox(boxes, "rreq"u8);
         ReadOnlySpan<byte> brand = [.. "jpx "u8, 0, 0, 0, 1, .. "jpx "u8];
-        ReadOnlySpan<byte> cmyk = [1, 0, 1, 0, 0, 0, 0x0C];
+        ReadOnlySpan<byte> cyanMagentaYellowBlack = [1, 0, 1, 0, 0, 0, 0x0C];
         var matchesBrand = FindBox(boxes, "ftyp"u8).SequenceEqual(brand);
         var mask = requirements[1];
         var colorFeature = BinaryPrimitives.ReadUInt16BigEndian(requirements[LastFeature..]);
         var uniformDepth = FindBox(header, "bpcc"u8).IsEmpty;
-        var matchesColor = FindBox(header, "colr"u8).SequenceEqual(cmyk);
+        var matchesColor = FindBox(header, "colr"u8).SequenceEqual(cyanMagentaYellowBlack);
         await Assert.That(matchesBrand).IsTrue();
         await Assert.That(mask).IsEqualTo(FullMask);
-        await Assert.That(colorFeature).IsEqualTo(CmykFeature);
+        await Assert.That(colorFeature).IsEqualTo(CyanMagentaYellowBlackFeature);
         await Assert.That(uniformDepth).IsTrue();
         await Assert.That(matchesColor).IsTrue();
         await Assert.That(Reconstructs(output, expected, token)).IsTrue();
-        var rgba = new byte[layout.Size.RgbaByteCount];
-        await Assert.That(() => ImageDecoders.Decode(output.WrittenMemory, rgba, token)).Throws<NotSupportedException>();
+        var redGreenBlueAlpha = new byte[layout.Size.RedGreenBlueAlphaByteCount];
+        await Assert.That(() => ImageDecoders.Decode(output.WrittenMemory, redGreenBlueAlpha, token)).Throws<NotSupportedException>();
     }
 
     /// <summary>Checks both CIELab reader features and the wire order of an explicit illuminant and offsets.</summary>
@@ -178,16 +178,16 @@ public sealed class Jpeg2000FileHeaderTests
     [Test]
     public async Task EncodePlanarJpx_CieLabSignedChromaticChannels_PreserveNativeValues(CancellationToken token)
     {
-        const int BOffset = 2;
+        const int BlueYellowOffset = 2;
         const int Depth = Jpeg2000SamplePrecision.ByteBits;
         var size = new ImageSize(1, 1);
-        Jpeg2000ComponentPlane[] planes = [new(size, 0, 0, 0, 1, 1, new(Depth, false)), new(size, 1, 0, 0, 1, 1, new(Depth, true)), new(size, BOffset, 0, 0, 1, 1, new(Depth, true))];
+        Jpeg2000ComponentPlane[] planes = [new(size, 0, 0, 0, 1, 1, new(Depth, false)), new(size, 1, 0, 0, 1, 1, new(Depth, true)), new(size, BlueYellowOffset, 0, 0, 1, 1, new(Depth, true))];
         var output = new ArrayBufferWriter<byte>();
         var file = new Jpeg2000FileOptions(Jpeg2000ColorSpace.CieLab, default, default);
         Jpeg2000Encoder.EncodePlanarJpx([0xA0, sbyte.MinValue, sbyte.MaxValue], size, planes, Jpeg2000EncodingOptions.Default, file, output, token);
 
         var metadata = Jpeg2000Decoder.GetFileMetadata(output.WrittenSpan, token);
-        var signed = metadata.GetChannelPrecision(1).Signed && metadata.GetChannelPrecision(BOffset).Signed;
+        var signed = metadata.GetChannelPrecision(1).Signed && metadata.GetChannelPrecision(BlueYellowOffset).Signed;
         await Assert.That(signed).IsTrue();
         await Assert.That(Reconstructs(output, [0xA0, sbyte.MinValue, sbyte.MaxValue], token)).IsTrue();
     }
@@ -245,7 +245,7 @@ public sealed class Jpeg2000FileHeaderTests
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task DecodePlanar_JpxCmykWithOpacity_PreservesFiveNativePlanes(CancellationToken token)
+    public async Task DecodePlanar_JpxCyanMagentaYellowBlackWithOpacity_PreservesFiveNativePlanes(CancellationToken token)
     {
         const int Width = 31;
         const int Height = 23;
@@ -254,16 +254,16 @@ public sealed class Jpeg2000FileHeaderTests
         const int Seed = 713;
         var layout = new Jpeg2000PackedLayout(new(Width, Height), Channels, Depth);
         var (packed, expected) = MakeSamples(layout, Seed);
-        var metadata = new Jpeg2000FileOptions(Jpeg2000ColorSpace.Cmyk, Jpeg2000AlphaAssociation.Straight, default);
+        var metadata = new Jpeg2000FileOptions(Jpeg2000ColorSpace.CyanMagentaYellowBlack, Jpeg2000AlphaAssociation.Straight, default);
         var output = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePackedJpx(packed, layout, Jpeg2000EncodingOptions.Default, metadata, output, token);
         var precisions = new Jpeg2000SamplePrecision[Channels];
-        var info = Jpeg2000Decoder.GetComponentInfo(output.WrittenSpan, precisions, token);
-        var decoded = new int[info.SampleCount];
+        var information = Jpeg2000Decoder.GetComponentInformation(output.WrittenSpan, precisions, token);
+        var decoded = new int[information.SampleCount];
         var result = Jpeg2000Decoder.DecodeComponents(output.WrittenSpan, decoded, token);
 
-        await Assert.That(result).IsEqualTo(info);
-        await Assert.That(info.Components).IsEqualTo(Channels);
+        await Assert.That(result).IsEqualTo(information);
+        await Assert.That(information.Components).IsEqualTo(Channels);
         await Assert.That(precisions[^1]).IsEqualTo(new(Depth, false));
         await Assert.That(decoded.AsSpan().SequenceEqual(expected)).IsTrue();
         await Assert.That(Reconstructs(output, expected, token)).IsTrue();
@@ -323,7 +323,7 @@ public sealed class Jpeg2000FileHeaderTests
         var options = Jpeg2000EncodingOptions.Default;
         var profile = BuildProfile(token);
         await Assert.That(() => Jpeg2000Encoder.EncodePackedJp2([], layout, options, default, writer, token)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => Jpeg2000Encoder.EncodePackedJp2([0, 0, 0, 0], layout, options, new(Jpeg2000ColorSpace.Cmyk, default, default), writer, token))
+        await Assert.That(() => Jpeg2000Encoder.EncodePackedJp2([0, 0, 0, 0], layout, options, new(Jpeg2000ColorSpace.CyanMagentaYellowBlack, default, default), writer, token))
             .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Jpeg2000Encoder.EncodePackedJp2([0, 0, 0, 0], layout, options, new(default, default, profile), writer, token))
             .Throws<ArgumentOutOfRangeException>();
@@ -334,7 +334,7 @@ public sealed class Jpeg2000FileHeaderTests
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task GetPlanarInfo_InvalidJpxRequirementSizes_Throws(CancellationToken token)
+    public async Task GetPlanarInformation_InvalidJpxRequirementSizes_Throws(CancellationToken token)
     {
         const int JpxBaselineFileTypeBytes = 24;
         const int MaskOffset = SignatureBytes + JpxBaselineFileTypeBytes + PrefixBytes;
@@ -345,17 +345,17 @@ public sealed class Jpeg2000FileHeaderTests
         var file = writer.WrittenSpan.ToArray();
         var destination = new Jpeg2000ComponentPlane[1];
         file[MaskOffset] = InvalidMask;
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(file, destination, token)).Throws<InvalidDataException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(file, destination, token)).Throws<InvalidDataException>();
         file[MaskOffset] = 1;
         file[MaskOffset + ColorPrefix] = byte.MaxValue;
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(file, destination, token)).Throws<InvalidDataException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(file, destination, token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects JPX composition, duplicate requirements and files with no contiguous codestream.</summary>
     /// <param name="token">Cancels encoding and box parsing.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task GetPlanarInfo_InvalidJpxBoxSequence_Throws(CancellationToken token)
+    public async Task GetPlanarInformation_InvalidJpxBoxSequence_Throws(CancellationToken token)
     {
         const int JpxBaselineFileTypeBytes = 24;
         const int RequirementsOffset = SignatureBytes + JpxBaselineFileTypeBytes;
@@ -366,14 +366,15 @@ public sealed class Jpeg2000FileHeaderTests
         var imageHeader = RequirementsOffset + (int)BinaryPrimitives.ReadUInt32BigEndian(source.AsSpan(RequirementsOffset));
         var codestream = imageHeader + (int)BinaryPrimitives.ReadUInt32BigEndian(source.AsSpan(imageHeader));
         var planes = new Jpeg2000ComponentPlane[1];
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(source.AsSpan(0, codestream), planes, token)).Throws<InvalidDataException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(source.AsSpan(0, codestream), planes, token)).Throws<InvalidDataException>();
         "free"u8.CopyTo(source.AsSpan(RequirementsOffset + sizeof(uint)));
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(source, planes, token)).Throws<InvalidDataException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(source, planes, token)).Throws<InvalidDataException>();
         "rreq"u8.CopyTo(source.AsSpan(RequirementsOffset + sizeof(uint)));
         "rreq"u8.CopyTo(source.AsSpan(imageHeader + sizeof(uint)));
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(source, planes, token)).Throws<InvalidDataException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(source, planes, token)).Throws<InvalidDataException>();
+        "jpx "u8.CopyTo(source.AsSpan(RequirementsOffset - sizeof(uint)));
         "comp"u8.CopyTo(source.AsSpan(imageHeader + sizeof(uint)));
-        await Assert.That(() => Jpeg2000Decoder.GetPlanarInfo(source, planes, token)).Throws<NotSupportedException>();
+        await Assert.That(() => Jpeg2000Decoder.GetPlanarInformation(source, planes, token)).Throws<NotSupportedException>();
     }
 
     /// <summary>Checks out-of-range packed source values in both a vector row and a scalar tail.</summary>
@@ -398,13 +399,13 @@ public sealed class Jpeg2000FileHeaderTests
     public void EncodePackedJp2_GeneratedRaster_RecoversAllComponents(CancellationToken token)
     {
         const int Cases = 80;
-        const int MaxWidth = 43;
-        const int MaxHeight = 17;
-        const int MaxChannels = 4;
-        var shape = Gen.Select(Gen.Int[1, MaxWidth], Gen.Int[1, MaxHeight], static (width, height) => new ImageSize(width, height));
+        const int MaximumWidth = 43;
+        const int MaximumHeight = 17;
+        const int MaximumChannels = 4;
+        var shape = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
         var layouts = Gen.Select(
             shape,
-            Gen.Int[1, MaxChannels],
+            Gen.Int[1, MaximumChannels],
             Gen.Int[1, Jpeg2000SamplePrecision.MaximumNativeBits],
             static (size, channels, bits) => new Jpeg2000PackedLayout(size, channels, bits));
         Gen.Select(layouts, Gen.Int, static (layout, seed) => new PackedCase(layout, seed))
@@ -416,12 +417,12 @@ public sealed class Jpeg2000FileHeaderTests
     private static Jpeg2000CieLabParameters LabParameters()
     {
         const uint LightnessRange = 0x64;
-        const uint ARange = 0xB0;
-        const uint AOffset = 0x90;
-        const uint BRange = 0xCF;
-        const uint BOffset = 0x75;
+        const uint GreenRedRange = 0xB0;
+        const uint GreenRedOffset = 0x90;
+        const uint BlueYellowRange = 0xCF;
+        const uint BlueYellowOffset = 0x75;
         const uint Illuminant = 0x43541D4C;
-        return new(new(LightnessRange, 1), new(ARange, AOffset), new(BRange, BOffset), Illuminant);
+        return new(new(LightnessRange, 1), new(GreenRedRange, GreenRedOffset), new(BlueYellowRange, BlueYellowOffset), Illuminant);
     }
 
     /// <summary>Reads CIELab metadata without letting the ref struct escape to an async test.</summary>
@@ -436,7 +437,7 @@ public sealed class Jpeg2000FileHeaderTests
     {
         const double Half = 0.5;
         const double Quarter = 0.25;
-        var profile = new IccRgbDisplayProfile(
+        var profile = new IccRedGreenBlueDisplayProfile(
             "JP2 test display",
             "CC0",
             DateTimeOffset.UnixEpoch,
@@ -459,10 +460,10 @@ public sealed class Jpeg2000FileHeaderTests
         const int TileHeight = 9;
         const int Levels = 2;
         const int GrayAlpha = 2;
-        const int Rgba = 4;
+        const int RedGreenBlueAlpha = 4;
         var (layout, seed) = value;
         var (packed, expected) = MakeSamples(layout, seed);
-        var opacity = layout.Components is GrayAlpha or Rgba ? Jpeg2000AlphaAssociation.Straight : Jpeg2000AlphaAssociation.None;
+        var opacity = layout.Components is GrayAlpha or RedGreenBlueAlpha ? Jpeg2000AlphaAssociation.Straight : Jpeg2000AlphaAssociation.None;
         var options = Jpeg2000EncodingOptions.Default with { DecompositionLevels = Levels, TileSize = new(TileWidth, TileHeight) };
         var writer = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePackedJp2(packed, layout, options, new(default, opacity, default), writer, token);
@@ -555,8 +556,8 @@ public sealed class Jpeg2000FileHeaderTests
     private static bool Reconstructs(ArrayBufferWriter<byte> writer, ReadOnlySpan<int> expected, CancellationToken token)
     {
         var output = new int[expected.Length];
-        var info = Jpeg2000Decoder.DecodePlanar(writer.WrittenSpan, output, token);
-        return info.SampleCount == expected.Length && output.AsSpan().SequenceEqual(expected);
+        var information = Jpeg2000Decoder.DecodePlanar(writer.WrittenSpan, output, token);
+        return information.SampleCount == expected.Length && output.AsSpan().SequenceEqual(expected);
     }
 
     /// <summary>Gets the payload of one finite test box from its emitted length and type.</summary>

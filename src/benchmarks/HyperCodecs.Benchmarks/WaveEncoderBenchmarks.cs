@@ -27,10 +27,10 @@ public class WaveEncoderBenchmarks
     private byte[] _packed = [];
 
     /// <summary>The reusable source for the stream overload.</summary>
-    private MemoryStream _inputStream = null!;
+    private MemoryStream? _inputStream;
 
     /// <summary>The reusable destination for the stream overload.</summary>
-    private MemoryStream _outputStream = null!;
+    private MemoryStream? _outputStream;
 
     /// <summary>Gets or sets the frame count, spanning either a small buffer or more than one copy block.</summary>
     [Params(513, 16_511)]
@@ -59,8 +59,8 @@ public class WaveEncoderBenchmarks
     [GlobalCleanup]
     public void Cleanup()
     {
-        _inputStream.Dispose();
-        _outputStream.Dispose();
+        Required.Value(_inputStream).Dispose();
+        Required.Value(_outputStream).Dispose();
     }
 
     /// <summary>Writes the header and copies ready-to-store PCM.</summary>
@@ -88,9 +88,9 @@ public class WaveEncoderBenchmarks
     [Benchmark]
     public long EncodeStream()
     {
-        _inputStream.Position = 0;
-        _outputStream.Position = 0;
-        WaveEncoder.Encode(_inputStream, Frames, new(Rate, Channels, WaveSampleFormat.Pcm16), _outputStream, CancellationToken.None);
-        return _outputStream.Position;
+        Required.Value(_inputStream).Position = 0;
+        Required.Value(_outputStream).Position = 0;
+        WaveEncoder.Encode(Required.Value(_inputStream), Frames, new(Rate, Channels, WaveSampleFormat.Pcm16), Required.Value(_outputStream), CancellationToken.None);
+        return Required.Value(_outputStream).Position;
     }
 }

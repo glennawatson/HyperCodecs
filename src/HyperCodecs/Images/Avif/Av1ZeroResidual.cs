@@ -10,25 +10,25 @@ namespace HyperCodecs.Images.Avif;
 internal static class Av1ZeroResidual
 {
     /// <summary>The minimum transform size.</summary>
-    private const int MinTxSize = 4;
+    private const int MinimumTransformSize = 4;
 
     /// <summary>The maximum transform size.</summary>
-    private const int MaxTxSize = 64;
+    private const int MaximumTransformSize = 64;
 
-    /// <summary>The per-context count of transform sizes in the coefficient CDF table.</summary>
-    private const int TxSizeCount = 5;
+    /// <summary>The per-context count of transform sizes in the coefficient cumulative distribution table.</summary>
+    private const int TransformSizeCount = 5;
 
     /// <summary>The count of zero-coefficient contexts that lack nonzero neighbours.</summary>
     private const int ZeroContexts = 2;
 
     /// <summary>The first coefficient probability bucket's largest quantizer index.</summary>
-    private const int LowQ = 20;
+    private const int LowQuantizer = 20;
 
     /// <summary>The second coefficient probability bucket's largest quantizer index.</summary>
-    private const int MediumQ = 60;
+    private const int MediumQuantizer = 60;
 
     /// <summary>The third coefficient probability bucket's largest quantizer index.</summary>
-    private const int HighQ = 120;
+    private const int HighQuantizer = 120;
 
     /// <summary>Gets the first two entries for each transform size and quantizer from Default_Txb_Skip_Cdf.</summary>
     private static ReadOnlySpan<ushort> AllZeroProbabilities =>
@@ -39,17 +39,17 @@ internal static class Av1ZeroResidual
         0x6907, 0x1A49, 0x7C9F, 0x07FC, 0x7EFE, 0x20EE, 0x7BB7, 0x0808, 0x7B33, 0x20F1,
     ];
 
-    /// <summary>Gets the neighbour-free 8-pixel transform depth CDF.</summary>
-    private static ReadOnlySpan<ushort> Tx8DepthCdf => [0x4E00, Av1SymbolReader.Scale];
+    /// <summary>Gets the neighbour-free 8-pixel transform depth cumulative distribution.</summary>
+    private static ReadOnlySpan<ushort> Transform8DepthCumulativeDistribution => [0x4E00, Av1SymbolReader.Scale];
 
-    /// <summary>Gets the neighbour-free 16-pixel transform depth CDF.</summary>
-    private static ReadOnlySpan<ushort> Tx16DepthCdf => [0x2FF0, 0x75DC, Av1SymbolReader.Scale];
+    /// <summary>Gets the neighbour-free 16-pixel transform depth cumulative distribution.</summary>
+    private static ReadOnlySpan<ushort> Transform16DepthCumulativeDistribution => [0x2FF0, 0x75DC, Av1SymbolReader.Scale];
 
-    /// <summary>Gets the neighbour-free 32-pixel transform depth CDF.</summary>
-    private static ReadOnlySpan<ushort> Tx32DepthCdf => [0x32BA, 0x3B4C, Av1SymbolReader.Scale];
+    /// <summary>Gets the neighbour-free 32-pixel transform depth cumulative distribution.</summary>
+    private static ReadOnlySpan<ushort> Transform32DepthCumulativeDistribution => [0x32BA, 0x3B4C, Av1SymbolReader.Scale];
 
-    /// <summary>Gets the neighbour-free 64-pixel transform depth CDF.</summary>
-    private static ReadOnlySpan<ushort> Tx64DepthCdf => [0x1696, 0x2CD3, Av1SymbolReader.Scale];
+    /// <summary>Gets the neighbour-free 64-pixel transform depth cumulative distribution.</summary>
+    private static ReadOnlySpan<ushort> Transform64DepthCumulativeDistribution => [0x1696, 0x2CD3, Av1SymbolReader.Scale];
 
     /// <summary>Reads transform depth even for a skipped intra block, then validates every coded residual.</summary>
     /// <param name="symbols">The arithmetic reader positioned after the mode and palette syntax.</param>
@@ -60,22 +60,22 @@ internal static class Av1ZeroResidual
     /// <exception cref="NotSupportedException">A transform block contains nonzero coefficients.</exception>
     internal static void Check(ref Av1SymbolReader symbols, Av1StillFrame frame, ImageSize paddedSize, int blockSize, bool skip)
     {
-        var transformSize = ReadTxSize(ref symbols, frame, blockSize);
+        var transformSize = ReadTransformSize(ref symbols, frame, blockSize);
         if (skip)
         {
             return;
         }
 
         var quantizerContext = GetQuantizerContext(frame.BaseQuantizer);
-        var transformIndex = BitOperations.Log2((uint)transformSize) - BitOperations.Log2((uint)MinTxSize);
-        var offset = (((quantizerContext * TxSizeCount) + transformIndex) * ZeroContexts) + (transformSize == blockSize ? 0 : 1);
-        var cdf = new Av1BinaryCdf(AllZeroProbabilities[offset]);
+        var transformIndex = BitOperations.Log2((uint)transformSize) - BitOperations.Log2((uint)MinimumTransformSize);
+        var offset = (((quantizerContext * TransformSizeCount) + transformIndex) * ZeroContexts) + (transformSize == blockSize ? 0 : 1);
+        var cumulativeDistribution = new Av1BinaryCumulativeDistribution(AllZeroProbabilities[offset]);
         var horizontal = (paddedSize.Width + transformSize - 1) / transformSize;
         var vertical = (paddedSize.Height + transformSize - 1) / transformSize;
         var transformCount = horizontal * vertical;
         for (var index = 0; index < transformCount; index++)
         {
-            if (symbols.ReadAdaptiveBit(ref cdf) == 0)
+            if (symbols.ReadAdaptiveBit(ref cumulativeDistribution) == 0)
             {
                 throw new NotSupportedException("AVIF decoding does not support nonzero AV1 transform coefficients.");
             }
@@ -87,14 +87,14 @@ internal static class Av1ZeroResidual
     /// <param name="frame">The quantizer and transform mode.</param>
     /// <param name="blockSize">The square prediction block size.</param>
     /// <returns>The transform dimension in pixels.</returns>
-    private static int ReadTxSize(ref Av1SymbolReader symbols, Av1StillFrame frame, int blockSize)
+    private static int ReadTransformSize(ref Av1SymbolReader symbols, Av1StillFrame frame, int blockSize)
     {
         if (frame.BaseQuantizer == 0)
         {
-            return MinTxSize;
+            return MinimumTransformSize;
         }
 
-        var maximum = Math.Min(blockSize, MaxTxSize);
+        var maximum = Math.Min(blockSize, MaximumTransformSize);
         var depth = frame.SelectTransformSize ? ReadDepth(ref symbols, maximum) : 0;
         return maximum >> depth;
     }
@@ -105,15 +105,15 @@ internal static class Av1ZeroResidual
     /// <returns>The number of times the transform size is halved.</returns>
     private static int ReadDepth(ref Av1SymbolReader symbols, int size)
     {
-        const int Tx8 = 8;
-        const int Tx16 = 16;
-        const int Tx32 = 32;
+        const int Transform8 = 8;
+        const int Transform16 = 16;
+        const int Transform32 = 32;
         return size switch
         {
-            Tx8 => symbols.Read(Tx8DepthCdf),
-            Tx16 => symbols.Read(Tx16DepthCdf),
-            Tx32 => symbols.Read(Tx32DepthCdf),
-            _ => symbols.Read(Tx64DepthCdf),
+            Transform8 => symbols.Read(Transform8DepthCumulativeDistribution),
+            Transform16 => symbols.Read(Transform16DepthCumulativeDistribution),
+            Transform32 => symbols.Read(Transform32DepthCumulativeDistribution),
+            _ => symbols.Read(Transform64DepthCumulativeDistribution),
         };
     }
 
@@ -126,9 +126,9 @@ internal static class Av1ZeroResidual
         const int Highest = 3;
         return quantizer switch
         {
-            <= LowQ => 0,
-            <= MediumQ => 1,
-            <= HighQ => High,
+            <= LowQuantizer => 0,
+            <= MediumQuantizer => 1,
+            <= HighQuantizer => High,
             _ => Highest,
         };
     }

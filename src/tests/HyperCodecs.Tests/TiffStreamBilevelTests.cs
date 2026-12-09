@@ -22,7 +22,7 @@ public sealed class TiffStreamBilevelTests
     private const uint Literal = 0x02;
 
     /// <summary>The T4Options flag for fill before end-of-line codes.</summary>
-    private const uint AlignedEol = 0x04;
+    private const uint AlignedEndOfLine = 0x04;
 
     /// <summary>One T.6 black pixel followed by a complete early end-of-block marker.</summary>
     private const string EarlyGroup4 = "50010010";
@@ -35,13 +35,13 @@ public sealed class TiffStreamBilevelTests
     /// <param name="height">The declared height, which can exceed the number of Group 4 rows.</param>
     /// <param name="compression">The active CCITT compression.</param>
     /// <param name="options">The active TIFF fax options.</param>
-    /// <param name="encoded">The strip's line codes in MSB-first hexadecimal.</param>
+    /// <param name="encoded">The strip's line codes in most significant bit-first hexadecimal.</param>
     /// <param name="pixels">The expected packed white-is-one rows in hexadecimal.</param>
     /// <param name="cancellationToken">Cancels reading or decoding.</param>
     /// <returns>A task representing the asynchronous assertions.</returns>
     [Test]
     [Arguments(1, 3, Group4, 0U, EarlyGroup4, "008080")]
-    [Arguments(1, 2, Group3, AlignedEol, "00011C00011C", "8080")]
+    [Arguments(1, 2, Group3, AlignedEndOfLine, "00011C00011C", "8080")]
     [Arguments(4, 1, Group3, Literal, LiteralGroup3, "E0")]
     [Arguments(4, 2, Group4, 0U, "03C20080", "F070")]
     [Arguments(1, 3, Group4, Literal, "03E040020020", "008080")]
@@ -79,7 +79,7 @@ public sealed class TiffStreamBilevelTests
     /// <returns>A task representing the asynchronous assertions.</returns>
     [Test]
     [Arguments(1, 3, Group4, 0U, "50010000")]
-    [Arguments(1, 1, Group3, AlignedEol, "0011C0")]
+    [Arguments(1, 1, Group3, AlignedEndOfLine, "0011C0")]
     [Arguments(4, 1, Group3, 0U, LiteralGroup3)]
     [Arguments(1, 3, Group4, 1U, EarlyGroup4)]
     [Arguments(1, 1, Group3, 8U, "0011C0")]
@@ -121,7 +121,7 @@ public sealed class TiffStreamBilevelTests
     [Test]
     [Arguments("image-tiff-fx-f.tif")]
     [Arguments("image-tiff-fx-s.tif")]
-    public async Task DecodeBilevelAsync_TiffFxPage_MatchesPackedMemoryReader(string fileName, CancellationToken cancellationToken)
+    public async Task DecodeBilevelAsync_TiffCompressedXPage_MatchesPackedMemoryReader(string fileName, CancellationToken cancellationToken)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fileName);
         var file = await File.ReadAllBytesAsync(path, cancellationToken);
@@ -161,7 +161,7 @@ public sealed class TiffStreamBilevelTests
             Gen.Bool,
             Gen.Bool,
             Gen.Bool,
-            static (pixels, tiles, packed, white, lsb) => new BilevelCase(pixels, tiles, packed, white, lsb));
+            static (pixels, tiles, packed, white, leastSignificantBit) => new BilevelCase(pixels, tiles, packed, white, leastSignificantBit));
         await layouts.SampleAsync(sample => MatchesGeneratedAsync(sample, cancellationToken), iter: Iterations, threads: 1);
     }
 
@@ -181,7 +181,7 @@ public sealed class TiffStreamBilevelTests
             pixels[offset] &= mask;
         }
 
-        var file = TiffBilevelFixture.Build(pixels, sample.Tiled, sample.PackBits, sample.WhiteIsZero, sample.LsbFirst);
+        var file = TiffBilevelFixture.Build(pixels, sample.Tiled, sample.PackBits, sample.WhiteIsZero, sample.LeastSignificantBitFirst);
         var output = new byte[pixels.Length + 1];
         output[^1] = byte.MaxValue;
         await using var stream = new MemoryStream(file, writable: false);
@@ -225,6 +225,6 @@ public sealed class TiffStreamBilevelTests
     /// <param name="Tiled">Whether to write tiles instead of strips.</param>
     /// <param name="PackBits">Whether to compress rows using PackBits.</param>
     /// <param name="WhiteIsZero">Whether the stored page represents white with zero.</param>
-    /// <param name="LsbFirst">Whether the stored bytes have reversed bit order.</param>
-    private sealed record BilevelCase(byte[] Pixels, bool Tiled, bool PackBits, bool WhiteIsZero, bool LsbFirst);
+    /// <param name="LeastSignificantBitFirst">Whether the stored bytes have reversed bit order.</param>
+    private sealed record BilevelCase(byte[] Pixels, bool Tiled, bool PackBits, bool WhiteIsZero, bool LeastSignificantBitFirst);
 }

@@ -45,20 +45,20 @@ internal static class EmfLine
             return false;
         }
 
-        var dx = end.X - start.X;
-        var dy = end.Y - start.Y;
+        var deltaX = end.X - start.X;
+        var deltaY = end.Y - start.Y;
         double from = 0;
         double until = 1;
-        if (!ClipEdge(-dx, start.X - clip.Left, ref from, ref until)
-            || !ClipEdge(dx, clip.Right - 1 - start.X, ref from, ref until)
-            || !ClipEdge(-dy, start.Y - clip.Top, ref from, ref until)
-            || !ClipEdge(dy, clip.Bottom - 1 - start.Y, ref from, ref until))
+        if (!ClipEdge(-deltaX, start.X - clip.Left, ref from, ref until)
+            || !ClipEdge(deltaX, clip.Right - 1 - start.X, ref from, ref until)
+            || !ClipEdge(-deltaY, start.Y - clip.Top, ref from, ref until)
+            || !ClipEdge(deltaY, clip.Bottom - 1 - start.Y, ref from, ref until))
         {
             return false;
         }
 
-        first = new(start.X + (from * dx), start.Y + (from * dy));
-        last = until is 1 ? end : new(start.X + (until * dx), start.Y + (until * dy));
+        first = new(start.X + (from * deltaX), start.Y + (from * deltaY));
+        last = until is 1 ? end : new(start.X + (until * deltaX), start.Y + (until * deltaY));
         return true;
     }
 
@@ -106,28 +106,28 @@ internal static class EmfLine
     private static void Rasterize(Span<uint> pixels, int width, uint pixel, EmfRectangle endpoints, bool excludeFinal, CancellationToken token)
     {
         var (x, y, endX, endY) = endpoints;
-        var dx = Math.Abs(endX - x);
-        var dy = -Math.Abs(endY - y);
+        var deltaX = Math.Abs(endX - x);
+        var deltaY = -Math.Abs(endY - y);
         var stepX = x < endX ? 1 : -1;
         var stepY = y < endY ? 1 : -1;
-        var error = dx + dy;
+        var error = deltaX + deltaY;
         while (x != endX || y != endY)
         {
             token.ThrowIfCancellationRequested();
             pixels[(y * width) + x] = pixel;
             var doubled = error + error;
-            if (doubled >= dy)
+            if (doubled >= deltaY)
             {
-                error += dy;
+                error += deltaY;
                 x += stepX;
             }
 
-            if (doubled > dx)
+            if (doubled > deltaX)
             {
                 continue;
             }
 
-            error += dx;
+            error += deltaX;
             y += stepY;
         }
 

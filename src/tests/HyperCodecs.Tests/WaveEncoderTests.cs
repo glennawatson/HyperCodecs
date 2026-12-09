@@ -77,7 +77,7 @@ public sealed class WaveEncoderTests
 
         await Assert.That(file.Length - data - ChunkHeader).IsEqualTo(input.Length + (input.Length & 1));
         await using var stream = new MemoryStream(file);
-        using var wave = MediaContainers.Open(stream)!;
+        using var wave = Required.Value(MediaContainers.Open(stream));
         var packet = new MediaPacket();
         await Assert.That(wave.Tracks[0].Codec).IsEqualTo(codec);
         await Assert.That(wave.Tracks[0].BitsPerSample).IsEqualTo(width * ByteBits);
@@ -128,14 +128,14 @@ public sealed class WaveEncoderTests
     [Test]
     public Task EncodePcm16_FuzzedSamples_EqualReference(CancellationToken token)
     {
-        const int MaxSize = 75;
+        const int MaximumSize = 75;
         const int Cases = 160;
         const float Half = 0.5F;
         const float Range = 32_768F;
         const string Seed = "0N0XIzNsQ0O2";
         var arbitrary = Gen.Int.Select(BitConverter.Int32BitsToSingle);
         var nearHalf = Gen.Int[short.MinValue, short.MaxValue].Select(static value => (value + Half) / Range);
-        var inputs = Gen.Int[1, MaxSize].SelectMany(size => Gen.OneOf(arbitrary, nearHalf).Array[size]);
+        var inputs = Gen.Int[1, MaximumSize].SelectMany(size => Gen.OneOf(arbitrary, nearHalf).Array[size]);
         return inputs.SampleAsync(samples => VerifyPcm16Async(samples, token), seed: Seed, iter: Cases, threads: 1);
     }
 
@@ -206,7 +206,7 @@ public sealed class WaveEncoderTests
         await Assert.That(source.Position).IsEqualTo(0);
         await Assert.That(output.Length).IsEqualTo((long)PcmHeader);
         output.Position = 0;
-        using var wave = MediaContainers.Open(output)!;
+        using var wave = Required.Value(MediaContainers.Open(output));
         await Assert.That(wave.ReadPacket(new())).IsFalse();
     }
 

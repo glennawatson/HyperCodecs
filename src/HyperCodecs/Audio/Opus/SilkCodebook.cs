@@ -27,19 +27,19 @@ internal readonly record struct SilkCodebook(bool Wide)
     internal int Order => Wide ? WideOrder : NarrowOrder;
 
     /// <summary>Gets the step of the quantiser of the residual, in Q16.</summary>
-    internal int QuantStep => Wide ? WideStep : NarrowStep;
+    internal int QuantisationStep => Wide ? WideStep : NarrowStep;
 
     /// <summary>Gets the vectors of the first stage, in Q8.</summary>
     internal ReadOnlySpan<byte> Vectors => Wide ? SilkCodebookTables.WideVectors : SilkCodebookTables.NarrowVectors;
 
     /// <summary>Gets the inverse cumulative frequencies of the first stage index, for unvoiced then voiced frames.</summary>
-    internal ReadOnlySpan<byte> IndexIcdf => Wide ? SilkCodebookTables.WideIndexIcdf : SilkCodebookTables.NarrowIndexIcdf;
+    internal ReadOnlySpan<byte> IndexProbabilityTable => Wide ? SilkCodebookTables.WideIndexProbabilityTable : SilkCodebookTables.NarrowIndexProbabilityTable;
 
     /// <summary>Gets how the second stage is coded for each vector.</summary>
     internal ReadOnlySpan<byte> Select => Wide ? SilkCodebookTables.WideSelect : SilkCodebookTables.NarrowSelect;
 
     /// <summary>Gets the inverse cumulative frequencies of the residuals of the second stage.</summary>
-    internal ReadOnlySpan<byte> ResidualIcdf => Wide ? SilkCodebookTables.WideResidualIcdf : SilkCodebookTables.NarrowResidualIcdf;
+    internal ReadOnlySpan<byte> ResidualProbabilityTable => Wide ? SilkCodebookTables.WideResidualProbabilityTable : SilkCodebookTables.NarrowResidualProbabilityTable;
 
     /// <summary>Gets the predictors of the residuals, in Q8.</summary>
     internal ReadOnlySpan<byte> Predictor => Wide ? SilkCodebookTables.WidePredictor : SilkCodebookTables.NarrowPredictor;

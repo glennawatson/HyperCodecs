@@ -11,11 +11,14 @@ namespace HyperCodecs.Images.Pict;
 /// <summary>Separates packed RGBA8 into the three QuickDraw colour planes.</summary>
 internal static class PictEncoderPlanes
 {
-    /// <summary>The bit position of green in a little-endian RGBA word.</summary>
-    private const int GreenShift = 8;
+    /// <summary>The number of bits in a byte.</summary>
+    private const int ByteBits = 8;
 
-    /// <summary>The bit position of blue in a little-endian RGBA word.</summary>
-    private const int BlueShift = 16;
+    /// <summary>The bit position of the first byte of a pixel in a big-endian word.</summary>
+    private const int LastByteShift = 24;
+
+    /// <summary>The factor that turns the little-endian position of a byte into its distance from the big-endian position.</summary>
+    private const int ReversedBytePair = 2;
 
     /// <summary>The byte offset of blue in a packed RGBA pixel.</summary>
     private const int BlueOffset = 2;
@@ -25,9 +28,19 @@ internal static class PictEncoderPlanes
     /// <param name="red">Space for its red samples.</param>
     /// <param name="green">Space for its green samples.</param>
     /// <param name="blue">Space for its blue samples.</param>
-    internal static void Split(ReadOnlySpan<byte> source, Span<byte> red, Span<byte> green, Span<byte> blue)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void Split(ReadOnlySpan<byte> source, Span<byte> red, Span<byte> green, Span<byte> blue) =>
+        Split(source, red, green, blue, Vector128.IsHardwareAccelerated);
+
+    /// <summary>Stores three consecutive component planes, optionally sixteen samples at a time, discarding alpha.</summary>
+    /// <param name="source">The packed pixels of one scan line.</param>
+    /// <param name="red">Space for its red samples.</param>
+    /// <param name="green">Space for its green samples.</param>
+    /// <param name="blue">Space for its blue samples.</param>
+    /// <param name="vectorized">Whether to separate sixteen samples at a time.</param>
+    internal static void Split(ReadOnlySpan<byte> source, Span<byte> red, Span<byte> green, Span<byte> blue, bool vectorized)
     {
-        var index = Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian ? SplitVectors(source, red, green, blue) : 0;
+        var index = vectorized ? SplitVectors(source, red, green, blue) : 0;
         for (; index < red.Length; index++)
         {
             var offset = index * ImageSize.PixelBytes;
@@ -37,7 +50,7 @@ internal static class PictEncoderPlanes
         }
     }
 
-    /// <summary>Separates sixteen samples at a time using little-endian RGBA words.</summary>
+    /// <summary>Separates sixteen samples at a time by shifting each channel out of native-order words.</summary>
     /// <param name="source">The packed RGBA scan line.</param>
     /// <param name="red">The red plane.</param>
     /// <param name="green">The green plane.</param>
@@ -46,6 +59,9 @@ internal static class PictEncoderPlanes
     private static int SplitVectors(ReadOnlySpan<byte> source, Span<byte> red, Span<byte> green, Span<byte> blue)
     {
         var mask = Vector128.Create((uint)byte.MaxValue);
+        var redShift = BytePosition(0);
+        var greenShift = BytePosition(1);
+        var blueShift = BytePosition(BlueOffset);
         ref var pixels = ref MemoryMarshal.GetReference(source);
         var index = 0;
         for (; index <= red.Length - Vector128<byte>.Count; index += Vector128<byte>.Count)
@@ -55,14 +71,25 @@ internal static class PictEncoderPlanes
             var second = Vector128.LoadUnsafe(ref pixels, (nuint)(offset + Vector128<byte>.Count)).AsUInt32();
             var third = Vector128.LoadUnsafe(ref pixels, (nuint)(offset + Vector256<byte>.Count)).AsUInt32();
             var fourth = Vector128.LoadUnsafe(ref pixels, (nuint)(offset + Vector256<byte>.Count + Vector128<byte>.Count)).AsUInt32();
-            Narrow(first & mask, second & mask, third & mask, fourth & mask).StoreUnsafe(ref MemoryMarshal.GetReference(red), (nuint)index);
-            Narrow((first >>> GreenShift) & mask, (second >>> GreenShift) & mask, (third >>> GreenShift) & mask, (fourth >>> GreenShift) & mask)
+            Narrow((first >>> redShift) & mask, (second >>> redShift) & mask, (third >>> redShift) & mask, (fourth >>> redShift) & mask)
+                .StoreUnsafe(ref MemoryMarshal.GetReference(red), (nuint)index);
+            Narrow((first >>> greenShift) & mask, (second >>> greenShift) & mask, (third >>> greenShift) & mask, (fourth >>> greenShift) & mask)
                 .StoreUnsafe(ref MemoryMarshal.GetReference(green), (nuint)index);
-            Narrow((first >>> BlueShift) & mask, (second >>> BlueShift) & mask, (third >>> BlueShift) & mask, (fourth >>> BlueShift) & mask)
+            Narrow((first >>> blueShift) & mask, (second >>> blueShift) & mask, (third >>> blueShift) & mask, (fourth >>> blueShift) & mask)
                 .StoreUnsafe(ref MemoryMarshal.GetReference(blue), (nuint)index);
         }
 
         return index;
+    }
+
+    /// <summary>Finds the bit position that a byte of a pixel occupies in a native-order word.</summary>
+    /// <param name="index">The position of the byte in memory.</param>
+    /// <returns>The shift that brings the byte to the low end of the word.</returns>
+    private static int BytePosition(int index)
+    {
+        // Reading a known byte sequence tells the host byte order without a branch.
+        var bigEndian = (int)(MemoryMarshal.Read<uint>([1, 0, 0, 0]) >> LastByteShift);
+        return (index * ByteBits) + (bigEndian * (LastByteShift - (index * ByteBits * ReversedBytePair)));
     }
 
     /// <summary>Concatenates four low-byte vectors in pixel order.</summary>

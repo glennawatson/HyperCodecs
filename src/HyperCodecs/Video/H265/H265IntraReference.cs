@@ -54,18 +54,18 @@ internal static class H265IntraReference
     internal static void Gather(H265SliceContext context, in H265IntraBlock block, Span<int> line, Span<bool> available)
     {
         var picture = context.Picture;
-        var sequenceParameterSet = context.Sps;
+        var sequenceParameterSet = context.SequenceParameterSet;
         var component = block.ComponentIndex;
-        var subW = component == 0 ? 1 : sequenceParameterSet.SubWidthC;
-        var subH = component == 0 ? 1 : sequenceParameterSet.SubHeightC;
+        var horizontalSubsampling = component == 0 ? 1 : sequenceParameterSet.SubWidthChroma;
+        var verticalSubsampling = component == 0 ? 1 : sequenceParameterSet.SubHeightChroma;
         var source = new H265NeighbourSource(
             picture.PlaneOf(component),
             picture.StrideOf(component),
-            subW,
-            subH,
-            block.X * subW,
-            block.Y * subH,
-            context.Pps.Flags.ConstrainedIntraPred);
+            horizontalSubsampling,
+            verticalSubsampling,
+            block.X * horizontalSubsampling,
+            block.Y * verticalSubsampling,
+            context.PictureParameterSet.Flags.ConstrainedIntraPrediction);
         var any = GatherLeft(context, source, block, line, available);
         any |= GatherCorner(context, source, block, line, available);
         any |= GatherTop(context, source, block, line, available);
@@ -79,7 +79,7 @@ internal static class H265IntraReference
     /// <param name="scratch">Scratch of the same length.</param>
     internal static void Filter(H265SliceContext context, in H265IntraBlock block, Span<int> line, Span<int> scratch)
     {
-        var sequenceParameterSet = context.Sps;
+        var sequenceParameterSet = context.SequenceParameterSet;
         if (sequenceParameterSet.Range.IntraSmoothingDisabled || (block.ComponentIndex != 0 && sequenceParameterSet.ChromaArrayType != ChromaSampling.Yuv444))
         {
             return;
@@ -98,9 +98,9 @@ internal static class H265IntraReference
 
         var last = ((1 << block.Log2Size) << ArmShift) << 1;
         line[..(last + 1)].CopyTo(scratch);
-        for (var k = 1; k < last; k++)
+        for (var innermostIndex = 1; innermostIndex < last; innermostIndex++)
         {
-            line[k] = (scratch[k - 1] + (scratch[k] << 1) + scratch[k + 1] + SmoothRound) >> SmoothShift;
+            line[innermostIndex] = (scratch[innermostIndex - 1] + (scratch[innermostIndex] << 1) + scratch[innermostIndex + 1] + SmoothRound) >> SmoothShift;
         }
     }
 
@@ -114,17 +114,17 @@ internal static class H265IntraReference
     private static bool GatherLeft(H265SliceContext context, in H265NeighbourSource source, in H265IntraBlock block, Span<int> line, Span<bool> available)
     {
         var arm = (1 << block.Log2Size) << ArmShift;
-        var unit = Math.Max(1, (1 << UnitLog2) / source.SubH);
+        var unit = Math.Max(1, (1 << UnitLog2) / source.VerticalSubsampling);
         var any = false;
         for (var y = 0; y < arm; y += unit)
         {
-            var ok = IsUsable(context, source, block.X - 1, block.Y + y);
-            any |= ok;
-            for (var j = 0; j < unit; j++)
+            var usable = IsUsable(context, source, block.X - 1, block.Y + y);
+            any |= usable;
+            for (var innerIndex = 0; innerIndex < unit; innerIndex++)
             {
-                var k = arm - 1 - (y + j);
-                available[k] = ok;
-                line[k] = ok ? source.Plane[((block.Y + y + j) * source.Stride) + block.X - 1] : 0;
+                var innermostIndex = arm - 1 - (y + innerIndex);
+                available[innermostIndex] = usable;
+                line[innermostIndex] = usable ? source.Plane[((block.Y + y + innerIndex) * source.Stride) + block.X - 1] : 0;
             }
         }
 
@@ -141,10 +141,10 @@ internal static class H265IntraReference
     private static bool GatherCorner(H265SliceContext context, in H265NeighbourSource source, in H265IntraBlock block, Span<int> line, Span<bool> available)
     {
         var arm = (1 << block.Log2Size) << ArmShift;
-        var ok = IsUsable(context, source, block.X - 1, block.Y - 1);
-        available[arm] = ok;
-        line[arm] = ok ? source.Plane[((block.Y - 1) * source.Stride) + block.X - 1] : 0;
-        return ok;
+        var usable = IsUsable(context, source, block.X - 1, block.Y - 1);
+        available[arm] = usable;
+        line[arm] = usable ? source.Plane[((block.Y - 1) * source.Stride) + block.X - 1] : 0;
+        return usable;
     }
 
     /// <summary>Reads the top row from left to right, and records which samples are available.</summary>
@@ -157,17 +157,17 @@ internal static class H265IntraReference
     private static bool GatherTop(H265SliceContext context, in H265NeighbourSource source, in H265IntraBlock block, Span<int> line, Span<bool> available)
     {
         var arm = (1 << block.Log2Size) << ArmShift;
-        var unit = Math.Max(1, (1 << UnitLog2) / source.SubW);
+        var unit = Math.Max(1, (1 << UnitLog2) / source.HorizontalSubsampling);
         var any = false;
         for (var x = 0; x < arm; x += unit)
         {
-            var ok = IsUsable(context, source, block.X + x, block.Y - 1);
-            any |= ok;
-            for (var i = 0; i < unit; i++)
+            var usable = IsUsable(context, source, block.X + x, block.Y - 1);
+            any |= usable;
+            for (var index = 0; index < unit; index++)
             {
-                var k = arm + 1 + x + i;
-                available[k] = ok;
-                line[k] = ok ? source.Plane[((block.Y - 1) * source.Stride) + block.X + x + i] : 0;
+                var innermostIndex = arm + 1 + x + index;
+                available[innermostIndex] = usable;
+                line[innermostIndex] = usable ? source.Plane[((block.Y - 1) * source.Stride) + block.X + x + index] : 0;
             }
         }
 
@@ -191,12 +191,12 @@ internal static class H265IntraReference
     /// <returns><see langword="true"/> when the strong filter applies.</returns>
     private static bool UsesStrongFilter(H265SliceContext context, in H265IntraBlock block, ReadOnlySpan<int> line)
     {
-        if (!context.Sps.Tools.StrongIntraSmoothing || block.ComponentIndex != 0 || block.Log2Size != StrongLog2)
+        if (!context.SequenceParameterSet.Tools.StrongIntraSmoothing || block.ComponentIndex != 0 || block.Log2Size != StrongLog2)
         {
             return false;
         }
 
-        var threshold = 1 << (context.Sps.BitDepthLuma - StrongShift);
+        var threshold = 1 << (context.SequenceParameterSet.BitDepthLuma - StrongShift);
         var corner = line[StrongCorner];
         var top = Math.Abs(corner + line[StrongEnd] - (line[StrongTopMiddle] << 1));
         var left = Math.Abs(corner + line[0] - (line[StrongSide] << 1));
@@ -210,10 +210,10 @@ internal static class H265IntraReference
         var corner = line[StrongCorner];
         var bottom = line[0];
         var right = line[StrongEnd];
-        for (var i = 0; i < StrongTotal - 1; i++)
+        for (var index = 0; index < StrongTotal - 1; index++)
         {
-            line[StrongCorner - 1 - i] = (((StrongTotal - 1 - i) * corner) + ((i + 1) * bottom) + StrongSide) >> StrongRampShift;
-            line[StrongCorner + 1 + i] = (((StrongTotal - 1 - i) * corner) + ((i + 1) * right) + StrongSide) >> StrongRampShift;
+            line[StrongCorner - 1 - index] = (((StrongTotal - 1 - index) * corner) + ((index + 1) * bottom) + StrongSide) >> StrongRampShift;
+            line[StrongCorner + 1 + index] = (((StrongTotal - 1 - index) * corner) + ((index + 1) * right) + StrongSide) >> StrongRampShift;
         }
     }
 
@@ -225,8 +225,8 @@ internal static class H265IntraReference
     /// <returns><see langword="true"/> when the sample is available for intra prediction.</returns>
     private static bool IsUsable(H265SliceContext context, in H265NeighbourSource source, int neighbourX, int neighbourY)
     {
-        var lumaX = neighbourX * source.SubW;
-        var lumaY = neighbourY * source.SubH;
+        var lumaX = neighbourX * source.HorizontalSubsampling;
+        var lumaY = neighbourY * source.VerticalSubsampling;
         if (!H265Availability.IsAvailable(context, source.CurrentX, source.CurrentY, lumaX, lumaY))
         {
             return false;
@@ -250,20 +250,20 @@ internal static class H265IntraReference
 
         if (!available[0])
         {
-            var k = 1;
-            while (!available[k])
+            var innermostIndex = 1;
+            while (!available[innermostIndex])
             {
-                k++;
+                innermostIndex++;
             }
 
-            line[0] = line[k];
+            line[0] = line[innermostIndex];
         }
 
-        for (var k = 1; k < line.Length; k++)
+        for (var thirdIndex = 1; thirdIndex < line.Length; thirdIndex++)
         {
-            if (!available[k])
+            if (!available[thirdIndex])
             {
-                line[k] = line[k - 1];
+                line[thirdIndex] = line[thirdIndex - 1];
             }
         }
     }

@@ -47,7 +47,7 @@ internal static class XpmImage
         try
         {
             var header = XpmHeader.Read(reader.Read(), source.Length);
-            ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, header.Size.RgbaByteCount, nameof(destination));
+            ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, header.Size.RedGreenBlueAlphaByteCount, nameof(destination));
 
             if (header.SymbolLength == 1)
             {
@@ -114,7 +114,7 @@ internal static class XpmImage
         {
             // The span search and fill both use vector operations on supported runtimes.
             var pixel = (uint)(palette[symbols[0]] - 1);
-            MemoryMarshal.Cast<byte, uint>(destination).Fill(BitConverter.IsLittleEndian ? pixel : BinaryPrimitives.ReverseEndianness(pixel));
+            MemoryMarshal.Cast<byte, uint>(destination).Fill(NativeWords.Reorder(pixel));
             return;
         }
 

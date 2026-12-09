@@ -4,19 +4,19 @@
 
 namespace HyperCodecs.Images.Jpeg;
 
-/// <summary>The DC and AC conditioning bounds for one arithmetic table destination.</summary>
-/// <param name="LowerDifferenceBound">The first leading magnitude bit classified as a small DC difference.</param>
-/// <param name="UpperDifferenceBound">The last leading magnitude bit classified as a small DC difference.</param>
-/// <param name="MagnitudeContextThreshold">The last zigzag position that uses the low AC magnitude contexts.</param>
+/// <summary>The average and detail conditioning bounds for one arithmetic table destination.</summary>
+/// <param name="LowerDifferenceBound">The first leading magnitude bit classified as a small average difference.</param>
+/// <param name="UpperDifferenceBound">The last leading magnitude bit classified as a small average difference.</param>
+/// <param name="MagnitudeContextThreshold">The last zigzag position that uses the low detail magnitude contexts.</param>
 internal readonly record struct JpegArithmeticCondition(int LowerDifferenceBound, int UpperDifferenceBound, int MagnitudeContextThreshold)
 {
-    /// <summary>The number of available DC and AC table destinations in T.81 B.2.4.3.</summary>
+    /// <summary>The number of available average and detail table destinations in T.81 B.2.4.3.</summary>
     internal const int Destinations = 4;
 
-    /// <summary>The default AC conditioning value Kx (T.81 F.1.4.4.2.1).</summary>
+    /// <summary>The default detail conditioning value Kx (T.81 F.1.4.4.2.1).</summary>
     private const int DefaultPivot = 5;
 
-    /// <summary>Gets the scan conditioning defaults, with DC L=0 and U=1.</summary>
+    /// <summary>Gets the scan conditioning defaults, with average L=0 and U=1.</summary>
     internal static JpegArithmeticCondition Default => new(0, 1, DefaultPivot);
 
     /// <summary>Updates the table destinations appearing in a DAC marker payload.</summary>
@@ -41,16 +41,16 @@ internal readonly record struct JpegArithmeticCondition(int LowerDifferenceBound
             }
 
             var value = payload[offset + 1];
-            table[destination] = tableClass == 0 ? DefineDc(table[destination], value) : DefineAc(table[destination], value);
+            table[destination] = tableClass == 0 ? DefineAverage(table[destination], value) : DefineDetail(table[destination], value);
         }
     }
 
-    /// <summary>Translates the DC conditioning exponents to comparable leading-bit values.</summary>
+    /// <summary>Translates the average conditioning exponents to comparable leading-bit values.</summary>
     /// <param name="condition">The current conditioning values for this destination.</param>
-    /// <param name="value">The packed upper and lower DC exponents.</param>
-    /// <returns>The configuration with the new DC bounds.</returns>
+    /// <param name="value">The packed upper and lower average exponents.</param>
+    /// <returns>The configuration with the new average bounds.</returns>
     /// <exception cref="InvalidDataException">The lower exponent exceeds the upper exponent.</exception>
-    private static JpegArithmeticCondition DefineDc(JpegArithmeticCondition condition, byte value)
+    private static JpegArithmeticCondition DefineAverage(JpegArithmeticCondition condition, byte value)
     {
         var low = value & JpegHeader.NibbleMask;
         var high = value >> JpegHeader.NibbleBits;
@@ -62,13 +62,13 @@ internal readonly record struct JpegArithmeticCondition(int LowerDifferenceBound
         return condition with { LowerDifferenceBound = (1 << low) >> 1, UpperDifferenceBound = (1 << high) >> 1 };
     }
 
-    /// <summary>Sets the zigzag threshold for the AC magnitude contexts.</summary>
+    /// <summary>Sets the zigzag threshold for the detail magnitude contexts.</summary>
     /// <param name="condition">The current conditioning values for this destination.</param>
     /// <param name="value">The new spectral threshold.</param>
-    /// <returns>The configuration with the new AC threshold.</returns>
-    /// <exception cref="InvalidDataException">The threshold is outside the AC coefficient band.</exception>
-    private static JpegArithmeticCondition DefineAc(JpegArithmeticCondition condition, byte value) =>
-        value is >= 1 and < JpegDctOrder.Coefficients
+    /// <returns>The configuration with the new detail threshold.</returns>
+    /// <exception cref="InvalidDataException">The threshold is outside the detail coefficient band.</exception>
+    private static JpegArithmeticCondition DefineDetail(JpegArithmeticCondition condition, byte value) =>
+        (uint)(value - 1) < JpegDiscreteCosineTransformOrder.Coefficients - 1
             ? condition with { MagnitudeContextThreshold = value }
             : throw new InvalidDataException("Invalid JPEG arithmetic AC conditioning threshold.");
 }

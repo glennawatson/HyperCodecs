@@ -17,5 +17,5 @@ internal enum IlbmColorMode
     HoldAndModify = 2,
 
     /// <summary>Eight consecutive planes per component in red, green, blue order.</summary>
-    Rgb = 3,
+    RedGreenBlue = 3,
 }

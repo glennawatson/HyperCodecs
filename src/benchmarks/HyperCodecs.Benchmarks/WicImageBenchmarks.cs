@@ -36,8 +36,8 @@ public class WicImageBenchmarks
         const int Blue = 2;
         const int Alpha = 3;
         var size = new ImageSize(Side, Side);
-        _pixels = new byte[size.RgbaByteCount];
-        _decoded = new byte[size.RgbaByteCount];
+        _pixels = new byte[size.RedGreenBlueAlphaByteCount];
+        _decoded = new byte[size.RedGreenBlueAlphaByteCount];
         for (var offset = 0; offset < _pixels.Length; offset += sizeof(uint))
         {
             var pixelIndex = offset / sizeof(uint);
@@ -54,6 +54,7 @@ public class WicImageBenchmarks
 
     /// <summary>Reads the size without copying the frame pixels.</summary>
     /// <returns>The image dimensions.</returns>
+    /// <exception cref="InvalidOperationException">Windows Imaging Component cannot read the PNG dimensions.</exception>
     [Benchmark]
     public ImageSize ReadSize()
     {
@@ -63,6 +64,7 @@ public class WicImageBenchmarks
 
     /// <summary>Decodes the managed PNG into the reusable caller buffer.</summary>
     /// <returns>The first pixel component.</returns>
+    /// <exception cref="InvalidOperationException">Windows Imaging Component cannot decode the PNG.</exception>
     [Benchmark]
     public byte DecodePng()
     {
@@ -72,6 +74,7 @@ public class WicImageBenchmarks
 
     /// <summary>Encodes the RGBA raster using the native PNG path and a reusable writer.</summary>
     /// <returns>The encoded file length.</returns>
+    /// <exception cref="InvalidOperationException">Windows Imaging Component cannot encode the PNG.</exception>
     [Benchmark]
     public int EncodePng()
     {

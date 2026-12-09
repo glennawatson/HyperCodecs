@@ -19,7 +19,7 @@ public sealed class BmpImagesTests
         + "FF0000FFFFFFAABB0000FF00FF00CCDD";
 
     /// <summary>A 24-bit row with a full shuffle block, a scalar tail, and nonzero alignment bytes.</summary>
-    private const string WideRgb24 =
+    private const string WideRedGreenBlue24 =
         "28000000070000000100000001001800000000001800000000000000000000000000000000000000"
         + "0302010605040908070C0B0A0F0E0D121110151413AABBCC";
 
@@ -46,31 +46,31 @@ public sealed class BmpImagesTests
         + "0000F03F00FC0F00FF030000000000C0FF031880";
 
     /// <summary>A one-bit palette with green and red rather than black and white.</summary>
-    private const string ColourMono = "0C000000030001000100010000FF000000FFA0000000";
+    private const string ColourMonochrome = "0C000000030001000100010000FF000000FFA0000000";
 
     /// <summary>The core header stores monochrome pixels and RGBTRIPLE palette entries.</summary>
-    private const string CoreMono = "0C0000000300010001000100000000FFFFFFA0000000";
+    private const string CoreMonochrome = "0C0000000300010001000100000000FFFFFFA0000000";
 
     /// <summary>The RLE4 bitmap has one alternating encoded run and an odd absolute run.</summary>
-    private const string Rle4 =
+    private const string RunLength4 =
         "28000000050000000200000001000400020000000C00000000000000000000000300000000000000"
         + "000000000000FF0000FF0000"
         + "051200000005121210000001";
 
     /// <summary>The RLE8 bitmap combines a delta, an absolute run with word padding, EOL and EOB.</summary>
-    private const string Rle8 =
+    private const string RunLength8 =
         "28000000050000000200000001000800010000001000000000000000000000000300000000000000"
         + "000000000000FF0000FF0000"
         + "000201000003010201AA000002020001";
 
     /// <summary>An RLE8 bitmap with a blue background, vertical deltas, and an early end marker.</summary>
-    private const string SparseRle8 =
+    private const string SparseRunLength8 =
         "28000000040000000500000001000800010000000E00000000000000000000000200000000000000"
         + "FF0000000000FF00"
         + "0002010202010002000101010001";
 
     /// <summary>The RLE4 bitmap includes absolute and alternating runs starting at odd columns.</summary>
-    private const string Rle4OddColumns =
+    private const string RunLength4OddColumns =
         "28000000080000000100000001000400020000000A00000000000000000000000400000000000000"
         + "000000000000FF0000FF0000FF000000"
         + "01100004231203310001";
@@ -100,23 +100,23 @@ public sealed class BmpImagesTests
     /// <param name="dib">A complete packed DIB, as hexadecimal bytes.</param>
     /// <param name="width">The expected width.</param>
     /// <param name="height">The expected height.</param>
-    /// <param name="rgba">The expected top-down, packed RGBA bytes.</param>
+    /// <param name="redGreenBlueAlpha">The expected top-down, packed RGBA bytes.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(BottomUp, 2, 2, "FF0000FF00FF00FF0000FFFFFFFFFFFF")]
     [Arguments(Alpha, 1, 1, "33221144")]
     [Arguments(Masks565, 1, 1, "FF8284FF")]
-    [Arguments(CoreMono, 3, 1, "FFFFFFFF000000FFFFFFFFFF")]
-    [Arguments(Rle4, 5, 2, "FF0000FF00FF00FFFF0000FF00FF00FFFF0000FFFF0000FF00FF00FFFF0000FF00FF00FFFF0000FF")]
-    [Arguments(Rle8, 5, 2, "00FF00FF00FF00FF000000FF000000FF000000FF000000FFFF0000FF00FF00FFFF0000FF000000FF")]
-    public async Task DecodeDib_ValidStorageLayout_MatchesReference(string dib, int width, int height, string rgba)
+    [Arguments(CoreMonochrome, 3, 1, "FFFFFFFF000000FFFFFFFFFF")]
+    [Arguments(RunLength4, 5, 2, "FF0000FF00FF00FFFF0000FF00FF00FFFF0000FFFF0000FF00FF00FFFF0000FF00FF00FFFF0000FF")]
+    [Arguments(RunLength8, 5, 2, "00FF00FF00FF00FF000000FF000000FF000000FF000000FFFF0000FF00FF00FFFF0000FF000000FF")]
+    public async Task DecodeDib_ValidStorageLayout_MatchesReference(string dib, int width, int height, string redGreenBlueAlpha)
     {
         var source = Convert.FromHexString(dib);
         var size = new ImageSize(width, height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(BmpImages.GetDibSize(source, CancellationToken.None)).IsEqualTo(size);
         await Assert.That(BmpImages.DecodeDib(source, output, CancellationToken.None)).IsEqualTo(size);
-        await Assert.That(Convert.ToHexString(output)).IsEqualTo(rgba);
+        await Assert.That(Convert.ToHexString(output)).IsEqualTo(redGreenBlueAlpha);
     }
 
     /// <summary>Checks compact output from independent DIB rows and run-length commands.</summary>
@@ -126,18 +126,18 @@ public sealed class BmpImagesTests
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The output layout, bytes, and canary assertions.</returns>
     [Test]
-    [Arguments(BottomUp, BmpRasterFormat.Rgb24, "FF000000FF000000FFFFFFFF")]
-    [Arguments(WideRgb24, BmpRasterFormat.Rgb24, "0102030405060708090A0B0C0D0E0F101112131415")]
-    [Arguments(ReservedByte, BmpRasterFormat.Rgb24, "3322118000FF")]
-    [Arguments(Masks565, BmpRasterFormat.Rgb24, "FF8183")]
-    [Arguments(Alpha, BmpRasterFormat.Bgra32, "11223344")]
-    [Arguments(Masks1010102, BmpRasterFormat.Bgra32, "FF7F00AA")]
-    [Arguments(CoreMono, BmpRasterFormat.Bilevel1, "A0")]
-    [Arguments(ColourMono, BmpRasterFormat.Rgb24, "FF000000FF00FF0000")]
-    [Arguments(TopDownIndexed, BmpRasterFormat.Rgb24, "FF000000FF0000000000FF00000000FF0000")]
-    [Arguments(Rle4, BmpRasterFormat.Rgb24, "FF000000FF00FF000000FF00FF0000" + "FF000000FF00FF000000FF00FF0000")]
-    [Arguments(Rle8, BmpRasterFormat.Rgb24, "00FF0000FF00000000000000000000" + "000000FF000000FF00FF0000000000")]
-    [Arguments(SparseRle8, BmpRasterFormat.Rgb24, "0000FF0000FF0000FF0000FF" + "0000FF0000FF0000FFFF0000" + "0000FFFF0000FF00000000FF"
+    [Arguments(BottomUp, BmpRasterFormat.RedGreenBlue24, "FF000000FF000000FFFFFFFF")]
+    [Arguments(WideRedGreenBlue24, BmpRasterFormat.RedGreenBlue24, "0102030405060708090A0B0C0D0E0F101112131415")]
+    [Arguments(ReservedByte, BmpRasterFormat.RedGreenBlue24, "3322118000FF")]
+    [Arguments(Masks565, BmpRasterFormat.RedGreenBlue24, "FF8183")]
+    [Arguments(Alpha, BmpRasterFormat.BlueGreenRedAlpha32, "11223344")]
+    [Arguments(Masks1010102, BmpRasterFormat.BlueGreenRedAlpha32, "FF7F00AA")]
+    [Arguments(CoreMonochrome, BmpRasterFormat.Bilevel1, "A0")]
+    [Arguments(ColourMonochrome, BmpRasterFormat.RedGreenBlue24, "FF000000FF00FF0000")]
+    [Arguments(TopDownIndexed, BmpRasterFormat.RedGreenBlue24, "FF000000FF0000000000FF00000000FF0000")]
+    [Arguments(RunLength4, BmpRasterFormat.RedGreenBlue24, "FF000000FF00FF000000FF00FF0000" + "FF000000FF00FF000000FF00FF0000")]
+    [Arguments(RunLength8, BmpRasterFormat.RedGreenBlue24, "00FF0000FF00000000000000000000" + "000000FF000000FF00FF0000000000")]
+    [Arguments(SparseRunLength8, BmpRasterFormat.RedGreenBlue24, "0000FF0000FF0000FF0000FF" + "0000FF0000FF0000FFFF0000" + "0000FFFF0000FF00000000FF"
         + "0000FF0000FF0000FF0000FF" + "0000FF0000FF0000FF0000FF")]
     public async Task DecodeRaster_ValidStorageLayout_MatchesReference(string dib, BmpRasterFormat format, string expected, CancellationToken cancellationToken)
     {
@@ -160,7 +160,7 @@ public sealed class BmpImagesTests
     [Test]
     public async Task OpenRaster_ExplicitFileOffset_UsesOnlyTheDeclaredPixels(CancellationToken cancellationToken)
     {
-        var file = WrapRgb24(Convert.FromHexString(BottomUp), sizeof(uint));
+        var file = WrapRedGreenBlue24(Convert.FromHexString(BottomUp), sizeof(uint));
         var raster = BmpImages.OpenRaster(file, cancellationToken);
         var output = new byte[raster.ByteCount];
         raster.Decode(output, cancellationToken);
@@ -180,7 +180,7 @@ public sealed class BmpImagesTests
             "28000000100000000100000001000800000000001000000000000000000000000100000000000000"
             + "10111200" + "00000000000000000000000000000001");
         const int Width = 16;
-        var output = new byte[Width * PackedRgbSamples.PixelBytes];
+        var output = new byte[Width * PackedRedGreenBlueSamples.PixelBytes];
         await Assert.That(() => BmpImages.OpenRasterDib(source, cancellationToken).Decode(output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -214,10 +214,10 @@ public sealed class BmpImagesTests
     [Arguments(true)]
     public void DecodeRaster_GeneratedMaskedRows_PreserveStraightAlpha(bool topDown, CancellationToken cancellationToken)
     {
-        const int MaxWidth = 97;
+        const int MaximumWidth = 97;
         const int Height = 3;
         const int Iterations = 64;
-        Gen.SelectMany(Gen.Int[1, MaxWidth], static width => Gen.Byte.Array[width * Height * ImageSize.PixelBytes]).Sample(
+        Gen.SelectMany(Gen.Int[1, MaximumWidth], static width => Gen.Byte.Array[width * Height * ImageSize.PixelBytes]).Sample(
             pixels => MatchesMaskedRaster(pixels, Height, topDown, cancellationToken),
             iter: Iterations,
             threads: 1);
@@ -231,23 +231,23 @@ public sealed class BmpImagesTests
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(CoreMono, 1, "A0", "000000FFFFFF")]
-    [Arguments(Rle4, 4, "121210121210", "000000FF000000FF00")]
-    [Arguments(Rle4OddColumns, 4, "12312313", "000000FF000000FF000000FF")]
-    [Arguments(Rle8, 8, "02020000000001020100", "000000FF000000FF00")]
+    [Arguments(CoreMonochrome, 1, "A0", "000000FFFFFF")]
+    [Arguments(RunLength4, 4, "121210121210", "000000FF000000FF00")]
+    [Arguments(RunLength4OddColumns, 4, "12312313", "000000FF000000FF000000FF")]
+    [Arguments(RunLength8, 8, "02020000000001020100", "000000FF000000FF00")]
     [Arguments(TopDownIndexed, 4, "12002010", "000000FF000000FF00")]
     public async Task OpenIndexedDib_DecodesPackedIndicesAndPalette(string dib, int depth, string indices, string palette, CancellationToken cancellationToken)
     {
         var image = BmpImages.OpenIndexedDib(Convert.FromHexString(dib), cancellationToken);
         var decoded = new byte[image.ByteCount + 1];
         decoded[^1] = FuzzCanary;
-        var rgb = new byte[palette.Length / sizeof(ushort)];
+        var redGreenBlue = new byte[palette.Length / sizeof(ushort)];
         image.Decode(decoded, cancellationToken);
-        image.CopyPaletteRgb(rgb, cancellationToken);
+        image.CopyPaletteRedGreenBlue(redGreenBlue, cancellationToken);
         await Assert.That(image.BitDepth).IsEqualTo(depth);
         await Assert.That(Convert.ToHexString(decoded.AsSpan(0, decoded.Length - 1))).IsEqualTo(indices);
         await Assert.That(decoded[^1]).IsEqualTo(FuzzCanary);
-        await Assert.That(Convert.ToHexString(rgb)).IsEqualTo(palette);
+        await Assert.That(Convert.ToHexString(redGreenBlue)).IsEqualTo(palette);
     }
 
     /// <summary>Checks black-and-white polarity without losing the original indices or including unused bits.</summary>
@@ -296,7 +296,7 @@ public sealed class BmpImagesTests
     [Test]
     public async Task DecodeBilevel_NonBilevelPalette_ThrowsNotSupportedException(CancellationToken cancellationToken)
     {
-        var source = Convert.FromHexString(Rle4);
+        var source = Convert.FromHexString(RunLength4);
         await Assert.That(() => BmpImages.OpenIndexedDib(source, cancellationToken).DecodeBilevel([], cancellationToken)).Throws<NotSupportedException>();
     }
 
@@ -306,18 +306,18 @@ public sealed class BmpImagesTests
     [Test]
     public async Task DecodeIndexed_InvalidDestination_RejectsBeforeWriting(CancellationToken cancellationToken)
     {
-        var source = Convert.FromHexString(CoreMono);
+        var source = Convert.FromHexString(CoreMonochrome);
         await Assert.That(() => BmpImages.OpenIndexedDib(source, cancellationToken).Decode([], cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => BmpImages.OpenIndexedDib(source, cancellationToken).Decode(source, cancellationToken)).Throws<ArgumentException>();
-        await Assert.That(Convert.ToHexString(source)).IsEqualTo(CoreMono);
+        await Assert.That(Convert.ToHexString(source)).IsEqualTo(CoreMonochrome);
     }
 
     /// <summary>Rejects reading palette data from a view that did not open a bitmap.</summary>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task CopyPaletteRgb_DefaultView_ThrowsInvalidOperationException(CancellationToken cancellationToken) =>
-        await Assert.That(() => default(BmpIndexedImage).CopyPaletteRgb([], cancellationToken)).Throws<InvalidOperationException>();
+    public async Task CopyPaletteRedGreenBlue_DefaultView_ThrowsInvalidOperationException(CancellationToken cancellationToken) =>
+        await Assert.That(() => default(BmpIndexedImage).CopyPaletteRedGreenBlue([], cancellationToken)).Throws<InvalidOperationException>();
 
     /// <summary>Verifies that BMP file offsets can skip a gap before the pixel array.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -327,9 +327,9 @@ public sealed class BmpImagesTests
         const int Width = 2;
         const int Height = 2;
         var dib = Convert.FromHexString(BottomUp);
-        var source = WrapRgb24(dib, sizeof(uint));
+        var source = WrapRedGreenBlue24(dib, sizeof(uint));
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(BmpImages.GetSize(source, CancellationToken.None)).IsEqualTo(size);
         await Assert.That(BmpImages.Decode(source, output, CancellationToken.None)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo("FF0000FF00FF00FF0000FFFFFFFFFFFF");
@@ -348,17 +348,17 @@ public sealed class BmpImagesTests
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-gradient-rgb.png");
         var png = await File.ReadAllBytesAsync(path, token);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", token);
-        var dib = new byte[BmpHeader.InfoLength + png.Length];
-        BinaryPrimitives.WriteInt32LittleEndian(dib, BmpHeader.InfoLength);
+        var dib = new byte[BmpHeader.InformationLength + png.Length];
+        BinaryPrimitives.WriteInt32LittleEndian(dib, BmpHeader.InformationLength);
         BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(sizeof(uint)), PngWidth);
         BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(HeightField), PngHeight);
         BinaryPrimitives.WriteUInt16LittleEndian(dib.AsSpan(PlanesField), 1);
         BinaryPrimitives.WriteUInt32LittleEndian(dib.AsSpan(CompressionField), (uint)BmpCompression.Png);
         BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(ImageLengthField), png.Length);
-        png.CopyTo(dib.AsSpan(BmpHeader.InfoLength));
+        png.CopyTo(dib.AsSpan(BmpHeader.InformationLength));
 
         var size = new ImageSize(PngWidth, PngHeight);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(BmpImages.DecodeDib(dib, output, token)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expected.Trim());
         await Assert.That(() => BmpImages.OpenRasterDib(dib, token).RowBytes).Throws<NotSupportedException>();
@@ -371,7 +371,7 @@ public sealed class BmpImagesTests
     {
         var source = Convert.FromHexString(BottomUp);
         var size = BmpImages.GetDibSize(source, CancellationToken.None);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => BmpImages.DecodeDib(source.AsMemory(0, source.Length - 1), output, CancellationToken.None)).Throws<InvalidDataException>();
     }
 
@@ -380,11 +380,11 @@ public sealed class BmpImagesTests
     [Test]
     public async Task DecodeDib_EncodedRunCrossesBoundary_ThrowsInvalidDataException()
     {
-        const int FirstRun = BmpHeader.InfoLength + (3 * sizeof(uint));
+        const int FirstRun = BmpHeader.InformationLength + (3 * sizeof(uint));
         const byte RunLength = 6;
-        var source = Convert.FromHexString(Rle4);
+        var source = Convert.FromHexString(RunLength4);
         var size = BmpImages.GetDibSize(source, CancellationToken.None);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         source[FirstRun] = RunLength;
         await Assert.That(() => BmpImages.DecodeDib(source, output, CancellationToken.None)).Throws<InvalidDataException>();
     }
@@ -403,9 +403,9 @@ public sealed class BmpImagesTests
     /// <param name="stride">The bytes per stored pixel, with or without a reserved byte.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(BmpBgrRows.BgrBytes)]
+    [Arguments(BmpBlueGreenRedRows.BlueGreenRedBytes)]
     [Arguments(sizeof(uint))]
-    public async Task DecodeBgr_VectorBlocksAndTail_MatchReference(int stride)
+    public async Task DecodeBlueGreenRed_VectorBlocksAndTail_MatchReference(int stride)
     {
         const int Width = 17;
         var source = new byte[(Width * stride) + 1];
@@ -413,9 +413,9 @@ public sealed class BmpImagesTests
         var scalar = new byte[expected.Length];
         var vector = new byte[expected.Length];
         new SeededRandom(0).NextBytes(source);
-        GenerateBgrReference(source, expected, stride);
-        BmpBgrRows.Decode(source, scalar, stride, vectorize: false);
-        BmpBgrRows.Decode(source, vector, stride, BmpBgrRows.IsShuffleAccelerated);
+        GenerateBlueGreenRedReference(source, expected, stride);
+        BmpBlueGreenRedRows.Decode(source, scalar, stride, vectorize: false);
+        BmpBlueGreenRedRows.Decode(source, vector, stride, BmpBlueGreenRedRows.IsShuffleAccelerated);
         await Assert.That(scalar.AsSpan().SequenceEqual(expected)).IsTrue();
         await Assert.That(vector.AsSpan().SequenceEqual(expected)).IsTrue();
     }
@@ -429,15 +429,15 @@ public sealed class BmpImagesTests
     [Arguments(BottomUp, true)]
     [Arguments(Alpha, false)]
     [Arguments(Masks565, false)]
-    [Arguments(CoreMono, false)]
-    [Arguments(Rle4, false)]
-    [Arguments(Rle8, false)]
+    [Arguments(CoreMonochrome, false)]
+    [Arguments(RunLength4, false)]
+    [Arguments(RunLength8, false)]
     public async Task Decode_SingleBitMutations_StayWithinOutput(string dib, bool asFile)
     {
         var source = Convert.FromHexString(dib);
         if (asFile)
         {
-            source = WrapRgb24(source, sizeof(uint));
+            source = WrapRedGreenBlue24(source, sizeof(uint));
         }
 
         var buffer = new byte[(FuzzDimension * FuzzDimension * ImageSize.PixelBytes) + sizeof(ulong)];
@@ -452,14 +452,14 @@ public sealed class BmpImagesTests
     [Test]
     [Arguments(BottomUp, 2, 2)]
     [Arguments(Masks565, 1, 1)]
-    [Arguments(CoreMono, 3, 1)]
-    [Arguments(Rle4, 5, 2)]
-    [Arguments(Rle8, 5, 2)]
+    [Arguments(CoreMonochrome, 3, 1)]
+    [Arguments(RunLength4, 5, 2)]
+    [Arguments(RunLength8, 5, 2)]
     public async Task DecodeDib_TruncatedPrefixes_ThrowInvalidDataException(string dib, int width, int height)
     {
         var source = Convert.FromHexString(dib);
         var size = new ImageSize(width, height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         for (var length = 0; length < source.Length; length++)
         {
             var prefix = source.AsMemory(0, length);
@@ -471,15 +471,15 @@ public sealed class BmpImagesTests
     /// <param name="dib">The DIB with no gap between its header and pixel array.</param>
     /// <param name="gap">The number of bytes before the pixel array.</param>
     /// <returns>The BMP file bytes.</returns>
-    private static byte[] WrapRgb24(ReadOnlySpan<byte> dib, int gap)
+    private static byte[] WrapRedGreenBlue24(ReadOnlySpan<byte> dib, int gap)
     {
-        var offset = BmpFileHeader.Length + BmpHeader.InfoLength + gap;
+        var offset = BmpFileHeader.Length + BmpHeader.InformationLength + gap;
         var source = new byte[BmpFileHeader.Length + dib.Length + gap];
         "BM"u8.CopyTo(source);
         BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(sizeof(ushort)), source.Length);
         BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(FilePixelOffsetField), offset);
-        dib[..BmpHeader.InfoLength].CopyTo(source.AsSpan(BmpFileHeader.Length));
-        dib[BmpHeader.InfoLength..].CopyTo(source.AsSpan(offset));
+        dib[..BmpHeader.InformationLength].CopyTo(source.AsSpan(BmpFileHeader.Length));
+        dib[BmpHeader.InformationLength..].CopyTo(source.AsSpan(offset));
         return source;
     }
 
@@ -502,15 +502,15 @@ public sealed class BmpImagesTests
         BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(sizeof(uint)), width);
         BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(HeightField), topDown ? -height : height);
         BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(ImageLengthField), pixels.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(dib.AsSpan(BmpHeader.InfoLength), RedMask);
-        BinaryPrimitives.WriteUInt32LittleEndian(dib.AsSpan(BmpHeader.InfoLength + sizeof(ulong)), BlueMask);
+        BinaryPrimitives.WriteUInt32LittleEndian(dib.AsSpan(BmpHeader.InformationLength), RedMask);
+        BinaryPrimitives.WriteUInt32LittleEndian(dib.AsSpan(BmpHeader.InformationLength + sizeof(ulong)), BlueMask);
         pixels.CopyTo(dib.AsSpan(BmpHeader.V3Length));
 
         var raster = BmpImages.OpenRasterDib(dib, cancellationToken);
         var output = new byte[pixels.Length + 1];
         output[^1] = FuzzCanary;
         raster.Decode(output, cancellationToken);
-        return raster.Format == BmpRasterFormat.Bgra32 && output[^1] == FuzzCanary && MatchesBgraRows(pixels, output, rowBytes, height, topDown);
+        return raster.Format == BmpRasterFormat.BlueGreenRedAlpha32 && output[^1] == FuzzCanary && MatchesBlueGreenRedAlphaRows(pixels, output, rowBytes, height, topDown);
     }
 
     /// <summary>Checks each BGRA channel against the generated file-order bytes.</summary>
@@ -520,7 +520,7 @@ public sealed class BmpImagesTests
     /// <param name="height">The number of rows.</param>
     /// <param name="topDown">The file's row orientation.</param>
     /// <returns>Whether each colour and alpha byte matched.</returns>
-    private static bool MatchesBgraRows(ReadOnlySpan<byte> source, ReadOnlySpan<byte> output, int rowBytes, int height, bool topDown)
+    private static bool MatchesBlueGreenRedAlphaRows(ReadOnlySpan<byte> source, ReadOnlySpan<byte> output, int rowBytes, int height, bool topDown)
     {
         for (var y = 0; y < height; y++)
         {
@@ -544,7 +544,7 @@ public sealed class BmpImagesTests
     /// <param name="source">The row in BGR or BGRX format.</param>
     /// <param name="destination">The reference RGBA pixels.</param>
     /// <param name="stride">The bytes per stored pixel.</param>
-    private static void GenerateBgrReference(ReadOnlySpan<byte> source, Span<byte> destination, int stride)
+    private static void GenerateBlueGreenRedReference(ReadOnlySpan<byte> source, Span<byte> destination, int stride)
     {
         const int Red = 2;
         const int AlphaIndex = 3;
@@ -602,7 +602,7 @@ public sealed class BmpImagesTests
             var size = asFile ? BmpImages.GetSize(source.Span, cancellationToken) : BmpImages.GetDibSize(source.Span, cancellationToken);
             if (size.Width <= FuzzDimension && size.Height <= FuzzDimension)
             {
-                outputEnd += size.RgbaByteCount;
+                outputEnd += size.RedGreenBlueAlphaByteCount;
                 DecodeMutation(source, buffer[Guard..outputEnd], asFile, cancellationToken);
             }
         }

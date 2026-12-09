@@ -23,7 +23,7 @@ internal static class H263QuantizedBlock
         var step = quantizer << 1;
         var maximum = modifiedQuantization ? MaximumModifiedLevel(quantizer, step) : MaximumLevel;
         var last = -1;
-        var zigzag = JpegDctOrder.Zigzag;
+        var zigzag = JpegDiscreteCosineTransformOrder.Zigzag;
         for (var index = start; index < zigzag.Length; index++)
         {
             var position = zigzag[index];

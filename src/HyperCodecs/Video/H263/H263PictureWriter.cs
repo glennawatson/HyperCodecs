@@ -64,11 +64,11 @@ internal static class H263PictureWriter
         cancellationToken.ThrowIfCancellationRequested();
         var format = picture.Format.Geometry;
         var predictive = picture.Reference is not null;
-        Span<float> factors = stackalloc float[JpegDctOrder.Coefficients];
+        Span<float> factors = stackalloc float[JpegDiscreteCosineTransformOrder.Coefficients];
         factors.Fill(1F);
         if (!predictive && picture.IntraHistory is null)
         {
-            factors[0] = 1F / JpegDctOrder.Side;
+            factors[0] = 1F / JpegDiscreteCosineTransformOrder.Side;
         }
 
         // The writer exposes only written bytes. The first row predicts from its left neighbour, not the uninitialized row above.
@@ -78,7 +78,7 @@ internal static class H263PictureWriter
         Span<byte> filterQuantizers = deblocks ? stackalloc byte[H263Format.MaximumMacroblocks] : [];
         var map = new H263DeblockingMap(filterQuantizers[..(deblocks ? format.Columns * format.Rows : 0)], format.Columns);
         var quantizers = new H263WriteQuantizers(macroblockQuantizers, map);
-        var writer = new MsbBitWriter(scratch);
+        var writer = new MostSignificantBitWriter(scratch);
         H263PictureHeader.WriteWithCoding(ref writer, picture.Format, picture.Time, picture.Quantizer, predictive, picture.Coding);
         if (predictive && picture.Coding.Motion.AllowsFourVectors)
         {
@@ -95,7 +95,7 @@ internal static class H263PictureWriter
 
         if (deblocks)
         {
-            H263DeblockingFilter.Apply(picture.Reconstruction!, map, picture.Coding.UsesModifiedQuantization, cancellationToken);
+            H263DeblockingFilter.Apply(picture.RequiredReconstruction, map, picture.Coding.UsesModifiedQuantization, cancellationToken);
         }
 
         _ = writer.Complete();
@@ -133,7 +133,7 @@ internal static class H263PictureWriter
         }
 
         var capacity = headerBytes + ((remaining + ByteBits - 1) / ByteBits);
-        var writer = new MsbBitWriter(destination.GetSpan(capacity));
+        var writer = new MostSignificantBitWriter(destination.GetSpan(capacity));
         H263PictureHeader.WriteWithCoding(ref writer, format, time, quantizer, predictive: true, coding);
         WriteSkipFlags(ref writer, remaining);
         destination.Advance(writer.Complete());
@@ -142,7 +142,7 @@ internal static class H263PictureWriter
     /// <summary>Writes a run of one-bit skip flags without reconstructing any macroblocks.</summary>
     /// <param name="writer">The picture bit writer.</param>
     /// <param name="remaining">The number of skipped macroblocks.</param>
-    internal static void WriteSkipFlags(scoped ref MsbBitWriter writer, int remaining)
+    internal static void WriteSkipFlags(scoped ref MostSignificantBitWriter writer, int remaining)
     {
         const int WordBits = sizeof(uint) * 8;
         while (remaining >= WordBits)
@@ -164,7 +164,7 @@ internal static class H263PictureWriter
     /// <param name="isCoded">Whether the emitted macroblock is coded rather than skipped.</param>
     /// <returns>The coded motion vector, or zero for an intra macroblock.</returns>
     internal static H263MotionVector WriteMacroblock(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263PictureToEncode picture,
         H263MacroblockPosition position,
         H263MotionVector predictor,
@@ -194,7 +194,7 @@ internal static class H263PictureWriter
     /// <param name="writer">The picture bit writer.</param>
     /// <param name="destination">The caller's picture output buffer.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void FlushChunk(scoped ref MsbBitWriter writer, IBufferWriter<byte> destination)
+    internal static void FlushChunk(scoped ref MostSignificantBitWriter writer, IBufferWriter<byte> destination)
     {
         if (writer.WrittenCount < ChunkBytes - MaximumMacroblockBytes)
         {
@@ -214,7 +214,7 @@ internal static class H263PictureWriter
     /// <param name="destination">Receives completed bytes as the bit writer fills.</param>
     /// <param name="cancellationToken">Cancels between macroblocks.</param>
     private static void WriteMacroblocks(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263PictureToEncode picture,
         scoped Span<H263MotionVector> above,
         scoped ReadOnlySpan<float> factors,
@@ -257,7 +257,7 @@ internal static class H263PictureWriter
     /// <param name="isCoded">Whether the emitted macroblock is coded rather than skipped.</param>
     /// <returns>The motion vector used by this macroblock.</returns>
     private static H263MotionVector WritePredictedMacroblock(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         in H263PictureToEncode picture,
         H263MacroblockPosition position,
         H263MotionVector predictor,
@@ -266,10 +266,11 @@ internal static class H263PictureWriter
         out bool isCoded)
     {
         var motion = picture.Coding.Motion;
-        var reference = picture.Reference!;
+        var reference = picture.RequiredReference;
+        var reconstruction = picture.RequiredReconstruction;
         var vector = H263MotionSearch.Find(picture.Source, reference, position, predictor, motion);
-        H263Motion.Predict(reference, picture.Reconstruction!, position, vector, motion);
-        var prediction = new H263MacroblockPrediction(picture.Source, picture.Reconstruction!, position, vector, predictor, quantization, motion.UsesExtendedVectors)
+        H263Motion.Predict(reference, reconstruction, position, vector, motion);
+        var prediction = new H263MacroblockPrediction(picture.Source, reconstruction, position, vector, predictor, quantization, motion.UsesExtendedVectors)
         {
             UsesAlternativeInterCodes = picture.Coding.UsesAlternativeInterCodes,
         };

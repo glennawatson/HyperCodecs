@@ -40,11 +40,11 @@ public sealed class Jbig2SymbolSegmentIndexTests
         SymbolSegmentIndex<int> index = default;
         try
         {
-            for (var at = 0; at < layout.Count; at++)
+            for (var position = 0; position < layout.Count; position++)
             {
                 token.ThrowIfCancellationRequested();
-                var key = GetKey(layout.Seed, at);
-                if (!index.TryAdd(key, at) || index.TryAdd(key, -1))
+                var key = GetKey(layout.Seed, position);
+                if (!index.TryAdd(key, position) || index.TryAdd(key, -1))
                 {
                     return false;
                 }
@@ -55,10 +55,10 @@ public sealed class Jbig2SymbolSegmentIndexTests
                 return false;
             }
 
-            for (var at = layout.Count - 1; at >= 0; at--)
+            for (var reversePosition = layout.Count - 1; reversePosition >= 0; reversePosition--)
             {
                 token.ThrowIfCancellationRequested();
-                if (!index.TryGetValue(GetKey(layout.Seed, at), out var value) || value != at)
+                if (!index.TryGetValue(GetKey(layout.Seed, reversePosition), out var value) || value != reversePosition)
                 {
                     return false;
                 }

@@ -20,6 +20,9 @@
     <!-- Short FLAC files made by an independent encoder; the MD5 of the sound is inside each. -->
     <None Include="Fixtures\*.flac" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\*.mp3" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.zst" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.mp1" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.mp2" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\*.ogg" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\*.opus" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\*.m4a" CopyToOutputDirectory="PreserveNewest" />
@@ -27,6 +30,15 @@
     <None Include="Fixtures\*.aac" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\*.mkv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\*.webm" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.flv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.avi" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.ts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.mpg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.asf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.packets" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\jxl-*.jxl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\openjpeg-*.j2k" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\openjpeg-*.jp2" CopyToOutputDirectory="PreserveNewest" />
     <!-- Reference SHA-256 values from independent decoders, one per line. -->
     <None Include="Fixtures\*.sha256" Exclude="Fixtures\image-*;Fixtures\ccitt-*;Fixtures\jbig2-*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

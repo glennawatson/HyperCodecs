@@ -47,7 +47,7 @@ public sealed class Jpeg2000PacketMarkerTests
         const int LastLengthByte = 3;
         const int LastSequenceByte = 5;
         var source = await ReadFixtureAsync(token);
-        var sample = Jpeg2000PacketMarkerInput.Build(source, Jpeg2000Progression.Pcrl, Both, omitFirst: true, token);
+        var sample = Jpeg2000PacketMarkerInput.Build(source, Jpeg2000Progression.PositionComponentResolutionLayer, Both, omitFirst: true, token);
         var badLength = ChangeByte(sample.Data, sample.Start + LastLengthByte);
         var badNumber = ChangeByte(sample.Data, sample.Start + LastSequenceByte);
         var badEnd = ChangeByte(sample.Data, sample.EndHeader + 1);
@@ -64,12 +64,12 @@ public sealed class Jpeg2000PacketMarkerTests
     public async Task Decode_SupportsIndependentSopAndEphFlags(CancellationToken token)
     {
         var source = await ReadFixtureAsync(token);
-        var sop = Jpeg2000PacketMarkerInput.Build(source, Jpeg2000Progression.Rpcl, Jpeg2000PacketMarkers.Start, omitFirst: false, token);
-        var eph = Jpeg2000PacketMarkerInput.Build(source, Jpeg2000Progression.Rpcl, Jpeg2000PacketMarkers.EndHeader, omitFirst: false, token);
-        await Assert.That(ImageDecoders.Load(sop.Data, token).Pixels.Span.SequenceEqual(ImageDecoders.Load(eph.Data, token).Pixels.Span)).IsTrue();
+        var startOfPacket = Jpeg2000PacketMarkerInput.Build(source, Jpeg2000Progression.ResolutionPositionComponentLayer, Jpeg2000PacketMarkers.Start, omitFirst: false, token);
+        var endOfPacketHeader = Jpeg2000PacketMarkerInput.Build(source, Jpeg2000Progression.ResolutionPositionComponentLayer, Jpeg2000PacketMarkers.EndHeader, omitFirst: false, token);
+        await Assert.That(ImageDecoders.Load(startOfPacket.Data, token).Pixels.Span.SequenceEqual(ImageDecoders.Load(endOfPacketHeader.Data, token).Pixels.Span)).IsTrue();
 
-        sop.Data[sop.Coding] ^= (byte)Jpeg2000PacketMarkers.Start;
-        await Assert.That(() => ImageDecoders.Load(sop.Data, token)).Throws<InvalidDataException>();
+        startOfPacket.Data[startOfPacket.Coding] ^= (byte)Jpeg2000PacketMarkers.Start;
+        await Assert.That(() => ImageDecoders.Load(startOfPacket.Data, token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Checks a long run of empty marked headers and rejects an invalid delimiter at its end.</summary>
@@ -92,7 +92,7 @@ public sealed class Jpeg2000PacketMarkerTests
     [Test]
     public async Task Sequence_WrapsAfter65536Packets()
     {
-        const int BytesInSop = sizeof(uint) + sizeof(ushort);
+        const int BytesInStartOfPacket = sizeof(uint) + sizeof(ushort);
         const byte SegmentLength = sizeof(uint);
         var sequence = new Jpeg2000PacketSequence(Jpeg2000PacketMarkers.Start);
         for (var index = 0; index < ushort.MaxValue; index++)
@@ -102,8 +102,8 @@ public sealed class Jpeg2000PacketMarkerTests
 
         var last = sequence.ReadStart([0xFF, 0x91, 0, SegmentLength, 0xFF, 0xFF]);
         var first = sequence.ReadStart([0xFF, 0x91, 0, SegmentLength, 0, 0]);
-        await Assert.That(last).IsEqualTo(BytesInSop);
-        await Assert.That(first).IsEqualTo(BytesInSop);
+        await Assert.That(last).IsEqualTo(BytesInStartOfPacket);
+        await Assert.That(first).IsEqualTo(BytesInStartOfPacket);
     }
 
     /// <summary>Checks that B.10.1 stuffing is consumed before the EPH delimiter.</summary>
@@ -115,7 +115,7 @@ public sealed class Jpeg2000PacketMarkerTests
         const int BodyOffset = 4;
         var reader = new Jpeg2000PacketHeaderBits([0xFF, 0, 0xFF, 0x92, 0x17]);
         _ = reader.ReadBits(ByteBits);
-        var offset = reader.EndHeader(requiresEph: true);
+        var offset = reader.EndHeader(requiresEndOfPacketHeader: true);
         await Assert.That(offset).IsEqualTo(BodyOffset);
     }
 
@@ -128,9 +128,9 @@ public sealed class Jpeg2000PacketMarkerTests
         const int Trials = 100;
         const string Seed = "0N0XIzNsQ0O2";
         var source = await ReadFixtureAsync(token);
-        var sample = Jpeg2000PacketMarkerInput.Build(source, Jpeg2000Progression.Cprl, Both, omitFirst: true, token);
+        var sample = Jpeg2000PacketMarkerInput.Build(source, Jpeg2000Progression.ComponentPositionResolutionLayer, Both, omitFirst: true, token);
         var size = ImageDecoders.GetSize(sample.Data, token);
-        var pixels = new byte[size.RgbaByteCount + 1];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount + 1];
         var positions = Gen.OneOf(Gen.Int[sample.Start, sample.Start + sizeof(uint) + sizeof(ushort) - 1], Gen.Int[sample.EndHeader, sample.EndHeader + 1]);
         Gen.Select(positions, Gen.Byte[1, byte.MaxValue], static (offset, mask) => new Mutation(offset, mask))
             .Sample(mutation => CheckMutation(ChangeByte(sample.Data, mutation.Offset, mutation.Mask), pixels, size, token), seed: Seed, iter: Trials, threads: 1);

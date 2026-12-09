@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Buffers.Binary;
 using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.Jpeg2000;
@@ -88,33 +89,47 @@ internal static class Jpeg2000RowWriter
         WriteRuns(channel, destination, stride, width, token);
     }
 
+    /// <summary>Resamples grayscale once and writes all four packed lanes together.</summary>
+    /// <param name="channel">The registered grayscale channel.</param>
+    /// <param name="destination">The exact packed RGBA row.</param>
+    /// <param name="token">Cancels resampling.</param>
+    internal static void WriteRegisteredGrayRedGreenBlueAlpha(Jpeg2000RowChannel channel, Span<byte> destination, CancellationToken token)
+    {
+        const uint GrayLanes = 0x00010101;
+        const uint OpaqueAlpha = 0xFF000000;
+        var maximum = channel.Maximum;
+        var bias = channel.Bias;
+        var width = destination.Length / ImageSize.PixelBytes;
+        var cursor = channel.Registration.Begin();
+        for (var x = 0; x < width; x++)
+        {
+            CheckCancellation(x, token);
+            var code = channel.ReadSample(cursor.Next());
+            var gray = Scale((ulong)Math.Clamp(code + bias, 0, maximum), (ulong)maximum);
+            BinaryPrimitives.WriteUInt32LittleEndian(destination[(x * ImageSize.PixelBytes)..], OpaqueAlpha | (gray * GrayLanes));
+        }
+    }
+
     /// <summary>Writes a mask by comparing each logical channel with the T.801 M.11.7.6 native key.</summary>
     /// <param name="rows">The decoded image and channel metadata.</param>
     /// <param name="y">The selected reference row.</param>
     /// <param name="key">The native key values, or empty for an opaque mask.</param>
-    /// <param name="destination">The exact byte mask row.</param>
+    /// <param name="destination">The mask row starting at the first opacity byte.</param>
+    /// <param name="stride">The distance between successive opacity bytes.</param>
     /// <param name="token">Cancels comparing samples.</param>
-    internal static void WriteKey(Jpeg2000SampleRows rows, int y, ReadOnlySpan<long> key, Span<byte> destination, CancellationToken token)
+    internal static void WriteKey(Jpeg2000SampleRows rows, int y, ReadOnlySpan<long> key, Span<byte> destination, int stride, CancellationToken token)
     {
+        FillKey(destination, stride, key.IsEmpty ? byte.MaxValue : (byte)0);
         if (key.IsEmpty)
         {
-            destination.Fill(byte.MaxValue);
             return;
         }
 
-        destination.Clear();
+        var width = rows.Size.Width;
         for (var index = 0; index < key.Length; index++)
         {
             var channel = rows.GetChannel(index, y);
-            var expected = key[index];
-            for (var x = 0; x < destination.Length; x++)
-            {
-                CheckCancellation(x, token);
-                if (channel.Read(x) != expected)
-                {
-                    destination[x] = byte.MaxValue;
-                }
-            }
+            MarkKeyMismatches(channel, key[index], destination, stride, width, token);
         }
     }
 
@@ -155,6 +170,67 @@ internal static class Jpeg2000RowWriter
         }
     }
 
+    /// <summary>Initializes a packed or separate opacity row without touching the colour bytes.</summary>
+    /// <param name="destination">The row starting at its first opacity byte.</param>
+    /// <param name="stride">The distance between successive opacity bytes.</param>
+    /// <param name="value">The initial opacity.</param>
+    private static void FillKey(Span<byte> destination, int stride, byte value)
+    {
+        if (stride == 1)
+        {
+            destination.Fill(value);
+            return;
+        }
+
+        for (var offset = 0; offset < destination.Length; offset += stride)
+        {
+            destination[offset] = value;
+        }
+    }
+
+    /// <summary>Marks nonmatching samples in one logical channel without discarding native precision.</summary>
+    /// <param name="channel">The mapped native samples.</param>
+    /// <param name="expected">The transparent code for this channel.</param>
+    /// <param name="destination">The mask starting at its first opacity byte.</param>
+    /// <param name="stride">The byte distance between adjacent opacity samples.</param>
+    /// <param name="width">The number of output columns.</param>
+    /// <param name="token">Cancels scanning the row.</param>
+    private static void MarkKeyMismatches(Jpeg2000RowChannel channel, long expected, Span<byte> destination, int stride, int width, CancellationToken token)
+    {
+        if (channel.Palette.IsEmpty && channel.IsContiguous(width))
+        {
+            MarkContiguousKeyMismatches(channel.Samples[..width], (int)expected, destination, stride, token);
+            return;
+        }
+
+        for (var column = 0; column < width; column++)
+        {
+            CheckCancellation(column, token);
+            if (channel.Read(column) != expected)
+            {
+                destination[column * stride] = byte.MaxValue;
+            }
+        }
+    }
+
+    /// <summary>Compares direct samples without computing their positions on the reference grid.</summary>
+    /// <param name="samples">One native code per output column.</param>
+    /// <param name="expected">The transparent code for this channel.</param>
+    /// <param name="destination">The mask starting at its first opacity byte.</param>
+    /// <param name="stride">The byte distance between adjacent opacity samples.</param>
+    /// <param name="token">Cancels scanning the row.</param>
+    private static void MarkContiguousKeyMismatches(ReadOnlySpan<int> samples, int expected, Span<byte> destination, int stride, CancellationToken token)
+    {
+        for (var column = 0; column < samples.Length; column++)
+        {
+            CheckCancellation(column, token);
+            if (samples[column] != expected)
+            {
+                destination[column * stride] = byte.MaxValue;
+            }
+        }
+    }
+
     /// <summary>Writes full-resolution samples without recomputing the component grid.</summary>
     /// <param name="channel">The full-resolution row and its optional palette column.</param>
     /// <param name="destination">The output starting at this channel's first byte.</param>
@@ -167,13 +243,13 @@ internal static class Jpeg2000RowWriter
         var palette = channel.Palette;
         var last = palette.Length - 1;
         var bias = channel.Bias;
-        var max = channel.Maximum;
+        var maximum = channel.Maximum;
         for (var x = 0; x < samples.Length; x++)
         {
             CheckCancellation(x, token);
             var sample = samples[x];
-            var value = palette.IsEmpty ? Math.Clamp(sample + bias, 0, max) : palette[Math.Clamp(sample, 0, last)] + bias;
-            destination[x * stride] = Scale((ulong)value, (ulong)max);
+            var value = palette.IsEmpty ? Math.Clamp(sample + bias, 0, maximum) : palette[Math.Clamp(sample, 0, last)] + bias;
+            destination[x * stride] = Scale((ulong)value, (ulong)maximum);
         }
     }
 
@@ -186,14 +262,14 @@ internal static class Jpeg2000RowWriter
     private static void WriteRuns(Jpeg2000RowChannel channel, Span<byte> destination, int stride, int width, CancellationToken token)
     {
         var column = channel.FirstRun(out var columns);
-        var max = channel.Maximum;
+        var maximum = channel.Maximum;
         var bias = channel.Bias;
         var x = 0;
         while (x < width)
         {
             var limit = x + Math.Min(columns, width - x);
-            var magnitude = Math.Clamp(channel.ReadSample(column) + bias, 0, max);
-            var value = Scale((ulong)magnitude, (ulong)max);
+            var magnitude = Math.Clamp(channel.ReadSample(column) + bias, 0, maximum);
+            var value = Scale((ulong)magnitude, (ulong)maximum);
             for (; x < limit; x++)
             {
                 CheckCancellation(x, token);
@@ -226,14 +302,14 @@ internal static class Jpeg2000RowWriter
             return;
         }
 
-        var max = channel.Maximum;
+        var maximum = channel.Maximum;
         var bias = channel.Bias;
         var cursor = channel.Registration.Begin();
         for (var x = 0; x < width; x++)
         {
             CheckCancellation(x, token);
             var code = channel.ReadSample(cursor.Next());
-            destination[x * stride] = Scale((ulong)Math.Clamp(code + bias, 0, max), (ulong)max);
+            destination[x * stride] = Scale((ulong)Math.Clamp(code + bias, 0, maximum), (ulong)maximum);
         }
     }
 
@@ -248,20 +324,20 @@ internal static class Jpeg2000RowWriter
     {
         var colors = channel.Samples[..width];
         var opacities = alpha.Samples[..width];
-        var max = channel.Maximum;
+        var maximum = channel.Maximum;
         var colorBias = channel.Bias;
         var alphaBias = alpha.Bias;
         for (var x = 0; x < colors.Length; x++)
         {
             CheckCancellation(x, token);
-            var opacity = (uint)Math.Clamp(opacities[x] + alphaBias, 0, max);
+            var opacity = (uint)Math.Clamp(opacities[x] + alphaBias, 0, maximum);
             if (opacity == 0)
             {
                 destination[x * stride] = 0;
                 continue;
             }
 
-            var color = (uint)Math.Clamp(colors[x] + colorBias, 0, max);
+            var color = (uint)Math.Clamp(colors[x] + colorBias, 0, maximum);
             destination[x * stride] = color >= opacity ? byte.MaxValue : (byte)(((color * byte.MaxValue) + (opacity >> 1)) / opacity);
         }
     }

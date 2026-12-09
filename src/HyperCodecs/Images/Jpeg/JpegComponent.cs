@@ -5,19 +5,19 @@
 namespace HyperCodecs.Images.Jpeg;
 
 /// <summary>Describes a component plane including interleaved scan padding.</summary>
-/// <param name="Id">The identifier referenced by scan headers.</param>
+/// <param name="Identifier">The identifier referenced by scan headers.</param>
 /// <param name="Sampling">The samples of this component per minimum coded unit.</param>
 /// <param name="Size">The number of displayed samples on each axis before expansion.</param>
 /// <param name="Stride">The width including interleaved scan padding.</param>
 /// <param name="Offset">The first sample in the shared buffer.</param>
 /// <param name="Quantisation">The inverse quantisation table, or zero for lossless.</param>
-internal readonly record struct JpegComponent(byte Id, ImageSize Sampling, ImageSize Size, int Stride, int Offset, int Quantisation)
+internal readonly record struct JpegComponent(byte Identifier, ImageSize Sampling, ImageSize Size, int Stride, int Offset, int Quantisation)
 {
     /// <summary>Reads each component's geometry and lays out its working plane.</summary>
     /// <param name="source">The component descriptors in frame order.</param>
     /// <param name="size">The full image dimensions.</param>
     /// <param name="components">The destination plane descriptions.</param>
-    /// <param name="side">The sample count per data unit side: one sample or one DCT block.</param>
+    /// <param name="side">The sample count per data unit side: one sample or one discrete cosine transform block.</param>
     /// <returns>The maximum sampling width and height and the combined plane length.</returns>
     /// <exception cref="InvalidDataException">The component planes exceed the maximum array length.</exception>
     internal static JpegLayout Read(ReadOnlySpan<byte> source, ImageSize size, Span<JpegComponent> components, int side)
@@ -50,14 +50,14 @@ internal readonly record struct JpegComponent(byte Id, ImageSize Sampling, Image
 
     /// <summary>Finds the component index referenced by the scan.</summary>
     /// <param name="components">The frame descriptions.</param>
-    /// <param name="id">The scan's component selector.</param>
+    /// <param name="identifier">The scan's component selector.</param>
     /// <returns>The frame index of the selected component.</returns>
     /// <exception cref="InvalidDataException">The component identifier does not occur in the frame.</exception>
-    internal static int Find(ReadOnlySpan<JpegComponent> components, byte id)
+    internal static int Find(ReadOnlySpan<JpegComponent> components, byte identifier)
     {
         for (var index = 0; index < components.Length; index++)
         {
-            if (components[index].Id == id)
+            if (components[index].Identifier == identifier)
             {
                 return index;
             }
@@ -95,12 +95,12 @@ internal readonly record struct JpegComponent(byte Id, ImageSize Sampling, Image
     }
 
     /// <summary>Rejects a duplicate component identifier or invalid quantisation table selector.</summary>
-    /// <param name="id">The component identifier.</param>
+    /// <param name="identifier">The component identifier.</param>
     /// <param name="table">The quantisation table selector.</param>
     /// <param name="previous">The preceding component descriptors.</param>
     /// <param name="side">The length of the data unit's side.</param>
     /// <exception cref="InvalidDataException">The identifier is repeated or its quantisation table is invalid.</exception>
-    private static void ValidateDescriptor(byte id, int table, ReadOnlySpan<JpegComponent> previous, int side)
+    private static void ValidateDescriptor(byte identifier, int table, ReadOnlySpan<JpegComponent> previous, int side)
     {
         if (table >= JpegHuffman.TablesPerClass || (side == 1 && table != 0))
         {
@@ -109,7 +109,7 @@ internal readonly record struct JpegComponent(byte Id, ImageSize Sampling, Image
 
         foreach (var component in previous)
         {
-            if (component.Id == id)
+            if (component.Identifier == identifier)
             {
                 throw new InvalidDataException("Duplicate JPEG frame component.");
             }

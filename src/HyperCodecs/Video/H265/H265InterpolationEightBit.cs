@@ -33,9 +33,9 @@ internal static class H265InterpolationEightBit
     /// <param name="vectors">Receives a vector for each tap; at least as long as <paramref name="taps"/>.</param>
     internal static void Broadcast(ReadOnlySpan<sbyte> taps, Span<Vector128<short>> vectors)
     {
-        for (var k = 0; k < taps.Length; k++)
+        for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
         {
-            vectors[k] = Vector128.Create((short)taps[k]);
+            vectors[tapIndex] = Vector128.Create((short)taps[tapIndex]);
         }
     }
 
@@ -53,7 +53,7 @@ internal static class H265InterpolationEightBit
         ref var origin = ref MemoryMarshal.GetReference(reference);
         ref var target = ref MemoryMarshal.GetReference(destination);
         Span<Vector<short>> wideStore = stackalloc Vector<short>[H265InterpolationFilters.LumaTaps];
-        var wide = H265InterpolationWide.ShortTaps(taps, wideStore);
+        var wide = H265InterpolationWide.ShortTaps(taps, wideStore, H265InterpolationWide.IsHardwareAccelerated);
         for (var y = 0; y < area.Height; y++)
         {
             var row = (first + y) * area.Stride;
@@ -86,7 +86,7 @@ internal static class H265InterpolationEightBit
         ref var origin = ref MemoryMarshal.GetReference(reference);
         ref var target = ref MemoryMarshal.GetReference(destination);
         Span<Vector<short>> wideStore = stackalloc Vector<short>[H265InterpolationFilters.LumaTaps];
-        var wide = H265InterpolationWide.ShortTaps(taps, wideStore);
+        var wide = H265InterpolationWide.ShortTaps(taps, wideStore, H265InterpolationWide.IsHardwareAccelerated);
         for (var y = 0; y < size.Height; y++)
         {
             var x = H265InterpolationWide.Sum(ref origin, y * stride, stride, width, wide, ref Unsafe.Add(ref target, y * width));
@@ -119,7 +119,7 @@ internal static class H265InterpolationEightBit
         ref var origin = ref MemoryMarshal.GetReference(source);
         ref var target = ref MemoryMarshal.GetReference(destination);
         Span<Vector<int>> wideStore = stackalloc Vector<int>[H265InterpolationFilters.LumaTaps];
-        var wide = H265InterpolationWide.IntTaps(taps, wideStore);
+        var wide = H265InterpolationWide.IntTaps(taps, wideStore, H265InterpolationWide.IsHardwareAccelerated);
         for (var y = 0; y < size.Height; y++)
         {
             var x = H265InterpolationWide.Intermediate(ref origin, y * stride, stride, width, wide, shift, ref Unsafe.Add(ref target, y * width));
@@ -142,7 +142,7 @@ internal static class H265InterpolationEightBit
     /// <param name="last">The index of the last sample read.</param>
     /// <exception cref="InvalidOperationException">The kernel would read outside the samples.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void CheckReadable(int length, int last)
+    internal static void CheckReadable(int length, int last)
     {
         if (last >= length)
         {
@@ -160,9 +160,9 @@ internal static class H265InterpolationEightBit
     private static Vector128<short> Sum(ref ushort origin, int index, int step, ReadOnlySpan<Vector128<short>> taps)
     {
         var sum = Vector128<short>.Zero;
-        for (var k = 0; k < taps.Length; k++)
+        for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
         {
-            sum += Vector128.LoadUnsafe(ref origin, (nuint)(index + (k * step))).AsInt16() * taps[k];
+            sum += Vector128.LoadUnsafe(ref origin, (nuint)(index + (tapIndex * step))).AsInt16() * taps[tapIndex];
         }
 
         return sum;
@@ -180,10 +180,10 @@ internal static class H265InterpolationEightBit
     {
         var low = Vector128<int>.Zero;
         var high = Vector128<int>.Zero;
-        for (var k = 0; k < taps.Length; k++)
+        for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
         {
-            var values = Vector128.LoadUnsafe(ref origin, (nuint)(index + (k * step)));
-            var tap = taps[k];
+            var values = Vector128.LoadUnsafe(ref origin, (nuint)(index + (tapIndex * step)));
+            var tap = taps[tapIndex];
             low += Vector128.WidenLower(values) * Vector128.WidenLower(tap);
             high += Vector128.WidenUpper(values) * Vector128.WidenUpper(tap);
         }

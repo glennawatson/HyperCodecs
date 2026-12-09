@@ -41,46 +41,46 @@ internal static class TiffFaxResolution
     private const uint A3High = 4864;
 
     /// <summary>The imperial low vertical resolution.</summary>
-    private const double LowDpi = 100;
+    private const double LowDotsPerInch = 100;
 
     /// <summary>The metric fax equivalent of 100 dpi.</summary>
-    private const double LowMetricDpi = 98;
+    private const double LowMetricDotsPerInch = 98;
 
     /// <summary>The imperial standard horizontal or fine vertical resolution.</summary>
-    private const double StandardDpi = 200;
+    private const double StandardDotsPerInch = 200;
 
     /// <summary>The metric fax equivalent of the standard horizontal resolution.</summary>
-    private const double StandardMetricHorizontalDpi = 204;
+    private const double StandardMetricHorizontalDotsPerInch = 204;
 
     /// <summary>The metric fax equivalent of the fine vertical resolution.</summary>
-    private const double StandardMetricVerticalDpi = 196;
+    private const double StandardMetricVerticalDotsPerInch = 196;
 
     /// <summary>The square-pixel medium resolution.</summary>
-    private const double MediumDpi = 300;
+    private const double MediumDotsPerInch = 300;
 
     /// <summary>The imperial high resolution.</summary>
-    private const double HighDpi = 400;
+    private const double HighDotsPerInch = 400;
 
     /// <summary>The metric fax equivalent of the high horizontal resolution.</summary>
-    private const double HighMetricHorizontalDpi = 408;
+    private const double HighMetricHorizontalDotsPerInch = 408;
 
     /// <summary>The metric fax equivalent of the high vertical resolution.</summary>
-    private const double HighMetricVerticalDpi = 391;
+    private const double HighMetricVerticalDotsPerInch = 391;
 
     /// <summary>The standard horizontal resolution in metric units.</summary>
-    private const double StandardPixelsPerCm = 80;
+    private const double StandardPixelsPerCentimetre = 80;
 
     /// <summary>The high horizontal resolution in metric units.</summary>
-    private const double HighPixelsPerCm = 160;
+    private const double HighPixelsPerCentimetre = 160;
 
     /// <summary>The low vertical resolution in metric units.</summary>
-    private const double LowRowsPerCm = 38.5;
+    private const double LowRowsPerCentimetre = 38.5;
 
     /// <summary>The fine vertical resolution in metric units.</summary>
-    private const double FineRowsPerCm = 77;
+    private const double FineRowsPerCentimetre = 77;
 
     /// <summary>The high vertical resolution in metric units.</summary>
-    private const double HighRowsPerCm = 154;
+    private const double HighRowsPerCentimetre = 154;
 
     /// <summary>Checks a page's width against its declared unit and resolution.</summary>
     /// <param name="page">The page directory.</param>
@@ -119,8 +119,8 @@ internal static class TiffFaxResolution
     /// <param name="vertical">Scanlines per inch.</param>
     /// <returns>True when both resolutions are in the low or fine group.</returns>
     private static bool IsLowOrFine(double horizontal, double vertical) =>
-        horizontal is StandardDpi or StandardMetricHorizontalDpi
-        && vertical is LowDpi or LowMetricDpi or StandardDpi or StandardMetricVerticalDpi;
+        horizontal is StandardDotsPerInch or StandardMetricHorizontalDotsPerInch
+        && vertical is LowDotsPerInch or LowMetricDotsPerInch or StandardDotsPerInch or StandardMetricVerticalDotsPerInch;
 
     /// <summary>Checks the inch-based density combinations in RFC 3949 section 4.2.1.</summary>
     /// <param name="width">The number of pixels in a scanline.</param>
@@ -130,7 +130,7 @@ internal static class TiffFaxResolution
     private static bool IsInchResolution(uint width, double horizontal, double vertical) => width switch
     {
         A4Standard or B4Standard or A3Standard => IsStandardWidthResolution(horizontal, vertical),
-        A4Medium or B4Medium or A3Medium => horizontal is MediumDpi && vertical is MediumDpi,
+        A4Medium or B4Medium or A3Medium => horizontal is MediumDotsPerInch && vertical is MediumDotsPerInch,
         A4High or B4High or A3High => IsHighResolution(horizontal, vertical),
         _ => false
     };
@@ -141,14 +141,14 @@ internal static class TiffFaxResolution
     /// <returns>True if the densities use standard-width pages.</returns>
     private static bool IsStandardWidthResolution(double horizontal, double vertical) =>
         IsLowOrFine(horizontal, vertical)
-        || (horizontal is StandardDpi or StandardMetricHorizontalDpi && vertical is HighMetricVerticalDpi);
+        || (horizontal is StandardDotsPerInch or StandardMetricHorizontalDotsPerInch && vertical is HighMetricVerticalDotsPerInch);
 
     /// <summary>Checks the imperial and metric-equivalent high resolutions.</summary>
     /// <param name="horizontal">Samples per inch.</param>
     /// <param name="vertical">Scanlines per inch.</param>
     /// <returns>True if both densities are high resolution.</returns>
     private static bool IsHighResolution(double horizontal, double vertical) =>
-        horizontal is HighDpi or HighMetricHorizontalDpi && vertical is HighDpi or HighMetricVerticalDpi;
+        horizontal is HighDotsPerInch or HighMetricHorizontalDotsPerInch && vertical is HighDotsPerInch or HighMetricVerticalDotsPerInch;
 
     /// <summary>Checks the density combinations in metric units.</summary>
     /// <param name="width">The number of pixels in a scanline.</param>
@@ -157,9 +157,9 @@ internal static class TiffFaxResolution
     /// <returns>True if the densities match the page width.</returns>
     private static bool IsMetricResolution(uint width, double horizontal, double vertical) => width switch
     {
-        A4Standard or B4Standard or A3Standard => horizontal is StandardPixelsPerCm
-            && vertical is LowRowsPerCm or FineRowsPerCm or HighRowsPerCm,
-        A4High or B4High or A3High => horizontal is HighPixelsPerCm && vertical is HighRowsPerCm,
+        A4Standard or B4Standard or A3Standard => horizontal is StandardPixelsPerCentimetre
+            && vertical is LowRowsPerCentimetre or FineRowsPerCentimetre or HighRowsPerCentimetre,
+        A4High or B4High or A3High => horizontal is HighPixelsPerCentimetre && vertical is HighRowsPerCentimetre,
         _ => false
     };
 }

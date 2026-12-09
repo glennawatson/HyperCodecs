@@ -5,7 +5,11 @@
 using System.Buffers.Binary;
 using HyperCodecs.Aac;
 using HyperCodecs.Containers;
+using HyperCodecs.Containers.Asf;
+using HyperCodecs.Containers.Avi;
+using HyperCodecs.Containers.Flv;
 using HyperCodecs.Containers.MpegProgram;
+using HyperCodecs.Containers.MpegTs;
 using HyperCodecs.Flac;
 using HyperCodecs.Matroska;
 using HyperCodecs.Mp3;
@@ -42,6 +46,7 @@ public static class MediaContainers
     {
         ArgumentNullException.ThrowIfNull(stream);
         return TryOpenVideoStream(stream)
+            ?? AviContainer.TryOpen(stream)
             ?? WaveContainer.TryOpen(stream)
             ?? FlacContainer.TryOpen(stream)
             ?? OggContainer.TryOpen(stream)
@@ -52,7 +57,7 @@ public static class MediaContainers
             ?? (MediaContainer?)Mp3Container.TryOpen(stream);
     }
 
-    /// <summary>Recognizes MPEG and H.263 video before probing unrelated container formats.</summary>
+    /// <summary>Recognizes Flash Video, ASF, MPEG, MPEG transport streams and H.263 video before probing unrelated container formats.</summary>
     /// <param name="stream">The original media input.</param>
     /// <returns>A video container, or null without changing the stream position.</returns>
     private static MediaContainer? TryOpenVideoStream(Stream stream)
@@ -72,11 +77,14 @@ public static class MediaContainers
         }
 
         const uint VideoSequence = 0x00000100 | MpegVideoStartCodes.Sequence;
-        return BinaryPrimitives.ReadUInt32BigEndian(prefix) switch
+        const int LeadByteShift = 24;
+        return FlvIndexReader.HasSignature(prefix) ? FlvContainer.TryOpen(stream) : BinaryPrimitives.ReadUInt32BigEndian(prefix) switch
         {
             VideoSequence => MpegVideoElementaryContainer.TryOpen(stream),
             MpegProgramPackHeader.StartCode => MpegProgramContainer.TryOpen(stream),
+            AsfObjectHeader.HeaderSignature => AsfContainer.TryOpen(stream),
             var code when H263PictureHeader.HasStartPrefix(code) => H263ElementaryContainer.TryOpen(stream),
+            var code when code >> LeadByteShift == MpegTsPacketHeader.SyncByte => MpegTsContainer.TryOpen(stream),
             _ => null,
         };
     }

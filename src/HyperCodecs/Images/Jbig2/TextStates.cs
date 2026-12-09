@@ -9,13 +9,13 @@ internal readonly ref struct TextStates
 {
     /// <summary>Initializes a new instance of the <see cref="TextStates"/> struct.</summary>
     /// <param name="symbols">The available symbol bitmaps.</param>
-    /// <param name="ids">The symbol identifier coder.</param>
+    /// <param name="identifiers">The symbol identifier coder.</param>
     /// <param name="integers">The integer probability states.</param>
     /// <param name="refinements">The refinement probability states.</param>
-    internal TextStates(ReadOnlySpan<SymbolBitmap> symbols, ArithmeticSymbolIds ids, Span<byte> integers, Span<byte> refinements)
+    internal TextStates(ReadOnlySpan<SymbolBitmap> symbols, ArithmeticSymbolIdentifiers identifiers, Span<byte> integers, Span<byte> refinements)
     {
         Symbols = symbols;
-        Ids = ids;
+        Identifiers = identifiers;
         Integers = integers;
         Refinements = refinements;
     }
@@ -24,7 +24,7 @@ internal readonly ref struct TextStates
     internal ReadOnlySpan<SymbolBitmap> Symbols { get; }
 
     /// <summary>Gets the adaptive prefix states for symbol identifiers.</summary>
-    internal ArithmeticSymbolIds Ids { get; }
+    internal ArithmeticSymbolIdentifiers Identifiers { get; }
 
     /// <summary>Gets the adaptive probability states for arithmetic integers.</summary>
     internal Span<byte> Integers { get; }

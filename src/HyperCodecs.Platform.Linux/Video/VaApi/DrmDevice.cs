@@ -15,7 +15,7 @@ internal sealed class DrmDevice : SafeHandleZeroOrMinusOneIsInvalid
     private const int ReadWrite = 2;
 
     /// <summary>The open flag that closes the file in child processes (<c>O_CLOEXEC</c> on Linux).</summary>
-    private const int CloseOnExec = 0x80000;
+    private const int CloseOnExecute = 0x80000;
 
     /// <summary>Initializes a new instance of the <see cref="DrmDevice"/> class that owns nothing.</summary>
     private DrmDevice()
@@ -31,7 +31,7 @@ internal sealed class DrmDevice : SafeHandleZeroOrMinusOneIsInvalid
     /// <returns>The device, or <see langword="null"/> when it could not be opened.</returns>
     internal static DrmDevice? TryOpen(string path)
     {
-        var descriptor = NativeMethods.OpenDevice(path, ReadWrite | CloseOnExec);
+        var descriptor = NativeMethods.OpenDevice(path, ReadWrite | CloseOnExecute);
         if (descriptor < 0)
         {
             return null;

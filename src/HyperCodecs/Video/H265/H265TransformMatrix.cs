@@ -16,22 +16,22 @@ internal static class H265TransformMatrix
     private const int HalfSide = Side / 2;
 
     /// <summary>The side of the DST.</summary>
-    private const int DstSide = 4;
+    private const int DiscreteSineTransformSide = 4;
 
     /// <summary>The 32x32 DCT: row j is the basis function of frequency j, column i the position.</summary>
-    private static readonly sbyte[] DctMatrix = BuildDct();
+    private static readonly sbyte[] DiscreteCosineTransformMatrix = BuildDiscreteCosineTransform();
 
     /// <summary>The 4x4 DST: row j is the basis function of frequency j.</summary>
-    private static readonly sbyte[] DstMatrix = BuildDst();
+    private static readonly sbyte[] DiscreteSineTransformMatrix = BuildDiscreteSineTransform();
 
     /// <summary>The 32x32 DCT with each entry as a 32 bit value, so the transform can multiply whole vectors by them.</summary>
-    private static readonly int[] DctWideMatrix = Widen(DctMatrix);
+    private static readonly int[] DiscreteCosineTransformWideMatrix = Widen(DiscreteCosineTransformMatrix);
 
     /// <summary>The 4x4 DST with each entry as a 32 bit value.</summary>
-    private static readonly int[] DstWideMatrix = Widen(DstMatrix);
+    private static readonly int[] DiscreteSineTransformWideMatrix = Widen(DiscreteSineTransformMatrix);
 
     /// <summary>Gets the 4x4 DST as two's complement bytes.</summary>
-    private static ReadOnlySpan<byte> DstBytes =>
+    private static ReadOnlySpan<byte> DiscreteSineTransformBytes =>
     [
         0x1D, 0x37, 0x4A, 0x54,
         0x4A, 0x4A, 0x00, 0xB6,
@@ -79,22 +79,22 @@ internal static class H265TransformMatrix
     /// <summary>Gets the 32x32 DCT, row after row.</summary>
     /// <returns>The matrix.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ReadOnlySpan<sbyte> Dct() => DctMatrix;
+    internal static ReadOnlySpan<sbyte> DiscreteCosineTransform() => DiscreteCosineTransformMatrix;
 
     /// <summary>Gets the 4x4 DST, row after row: row j is the basis function of frequency j.</summary>
     /// <returns>The matrix.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ReadOnlySpan<sbyte> Dst() => DstMatrix;
+    internal static ReadOnlySpan<sbyte> DiscreteSineTransform() => DiscreteSineTransformMatrix;
 
     /// <summary>Gets the 32x32 DCT with 32 bit entries, row after row.</summary>
     /// <returns>The matrix.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ReadOnlySpan<int> DctWide() => DctWideMatrix;
+    internal static ReadOnlySpan<int> DiscreteCosineTransformWide() => DiscreteCosineTransformWideMatrix;
 
     /// <summary>Gets the 4x4 DST with 32 bit entries, row after row.</summary>
     /// <returns>The matrix.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ReadOnlySpan<int> DstWide() => DstWideMatrix;
+    internal static ReadOnlySpan<int> DiscreteSineTransformWide() => DiscreteSineTransformWideMatrix;
 
     /// <summary>Copies a matrix of bytes into a matrix of 32 bit values.</summary>
     /// <param name="matrix">The matrix.</param>
@@ -102,9 +102,9 @@ internal static class H265TransformMatrix
     private static int[] Widen(sbyte[] matrix)
     {
         var wide = new int[matrix.Length];
-        for (var i = 0; i < matrix.Length; i++)
+        for (var index = 0; index < matrix.Length; index++)
         {
-            wide[i] = matrix[i];
+            wide[index] = matrix[index];
         }
 
         return wide;
@@ -112,13 +112,13 @@ internal static class H265TransformMatrix
 
     /// <summary>Reads the DST from its bytes.</summary>
     /// <returns>The matrix.</returns>
-    private static sbyte[] BuildDst()
+    private static sbyte[] BuildDiscreteSineTransform()
     {
-        var matrix = new sbyte[DstSide * DstSide];
-        var bytes = DstBytes;
-        for (var i = 0; i < matrix.Length; i++)
+        var matrix = new sbyte[DiscreteSineTransformSide * DiscreteSineTransformSide];
+        var bytes = DiscreteSineTransformBytes;
+        for (var index = 0; index < matrix.Length; index++)
         {
-            matrix[i] = (sbyte)bytes[i];
+            matrix[index] = (sbyte)bytes[index];
         }
 
         return matrix;
@@ -126,7 +126,7 @@ internal static class H265TransformMatrix
 
     /// <summary>Builds the whole matrix: the last sixteen positions mirror the first sixteen, with odd frequencies changing sign.</summary>
     /// <returns>The matrix.</returns>
-    private static sbyte[] BuildDct()
+    private static sbyte[] BuildDiscreteCosineTransform()
     {
         var matrix = new sbyte[Side * Side];
         var half = FirstHalf;

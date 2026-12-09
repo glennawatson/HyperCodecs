@@ -56,13 +56,13 @@ public class IcoImagesTests
         var source = await File.ReadAllBytesAsync(path, token);
         var hashes = await File.ReadAllLinesAsync($"{path}.sha256", token);
         var expectedSize = new ImageSize(dimension, dimension);
-        var output = new byte[expectedSize.RgbaByteCount + 1];
+        var output = new byte[expectedSize.RedGreenBlueAlphaByteCount + 1];
         const int expectedCount = PngIndex + 1;
 
         await Assert.That(IcoImages.GetImageCount(source, token)).IsEqualTo(expectedCount);
         await Assert.That(IcoImages.GetSize(source, index, token)).IsEqualTo(expectedSize);
         await Assert.That(IcoImages.Decode(source, index, output, token)).IsEqualTo(expectedSize);
-        await Assert.That(Convert.ToHexString(SHA256.HashData(output.AsSpan(0, expectedSize.RgbaByteCount)))).IsEqualTo(hashes[index]);
+        await Assert.That(Convert.ToHexString(SHA256.HashData(output.AsSpan(0, expectedSize.RedGreenBlueAlphaByteCount)))).IsEqualTo(hashes[index]);
         await Assert.That(output[^1]).IsEqualTo((byte)0);
     }
 
@@ -76,7 +76,7 @@ public class IcoImagesTests
         var source = await File.ReadAllBytesAsync(path, token);
         var hashes = await File.ReadAllLinesAsync($"{path}.sha256", token);
         var expectedSize = new ImageSize(PngDimension, PngDimension);
-        var output = new byte[expectedSize.RgbaByteCount];
+        var output = new byte[expectedSize.RedGreenBlueAlphaByteCount];
 
         await Assert.That(ImageDecoders.GetSize(source, token)).IsEqualTo(expectedSize);
         await Assert.That(ImageDecoders.Decode(source, output, token)).IsEqualTo(expectedSize);
@@ -94,7 +94,7 @@ public class IcoImagesTests
         var hashes = await File.ReadAllLinesAsync($"{path}.sha256", token);
         BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(CountOffset), PngIndex);
         var expectedSize = new ImageSize(DibDimension, DibDimension);
-        var output = new byte[expectedSize.RgbaByteCount];
+        var output = new byte[expectedSize.RedGreenBlueAlphaByteCount];
 
         await Assert.That(ImageDecoders.Decode(source, output, token)).IsEqualTo(expectedSize);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(hashes[1]);
@@ -143,7 +143,7 @@ public class IcoImagesTests
     {
         var source = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, FixtureDirectory, FixtureName), token);
         var size = new ImageSize(DibDimension, DibDimension);
-        var output = new byte[size.RgbaByteCount - 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount - 1];
 
         await Assert.That(() => IcoImages.Decode(source, 0, output, token)).Throws<ArgumentOutOfRangeException>();
     }
@@ -156,7 +156,7 @@ public class IcoImagesTests
     {
         var source = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, FixtureDirectory, FixtureName), token);
         var size = new ImageSize(PngDimension, PngDimension);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var available = source.Length - DirectoryHeaderLength;
         for (var iteration = 0; iteration < FuzzCases; iteration++)
         {
@@ -179,7 +179,7 @@ public class IcoImagesTests
         var payloadOffset = BinaryPrimitives.ReadInt32LittleEndian(source.AsSpan(FirstImageOffset));
         var payloadLength = BinaryPrimitives.ReadInt32LittleEndian(source.AsSpan(FirstImageOffset - sizeof(uint)));
         var expected = new ImageSize(DibDimension, DibDimension);
-        var output = new byte[expected.RgbaByteCount + 1];
+        var output = new byte[expected.RedGreenBlueAlphaByteCount + 1];
         output[^1] = Sentinel;
         var decoded = 0;
         for (var iteration = 0; iteration < FuzzCases; iteration++)

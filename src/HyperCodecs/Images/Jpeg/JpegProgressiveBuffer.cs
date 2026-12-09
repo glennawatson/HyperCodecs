@@ -27,9 +27,9 @@ internal readonly ref struct JpegProgressiveBuffer(Span<short> single, ReadOnlyS
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Span<short> Page(int page) => _pages.IsEmpty ? _single : _pages[page].AsSpan(0, Layout.PageSamples(page));
 
-    /// <summary>Gets all padded MCUs in one row.</summary>
-    /// <param name="row">The interleaved MCU row index.</param>
-    /// <returns>The row in MCU order.</returns>
+    /// <summary>Gets all padded minimum coded units in one row.</summary>
+    /// <param name="row">The interleaved minimum coded unit row index.</param>
+    /// <returns>The row in minimum coded unit order.</returns>
     internal ReadOnlySpan<short> Row(int row)
     {
         if (_pages.IsEmpty)

@@ -13,8 +13,8 @@ namespace HyperCodecs.Images.Ktx;
 internal readonly record struct KtxTransform(bool FlipX, bool FlipY, bool FlipZ, KtxAlphaMode AlphaMode, uint Swizzle)
 {
     /// <summary>The packed ASCII selectors for unmodified RGBA.</summary>
-    internal const uint Rgba = 0x61626772U;
+    internal const uint RedGreenBlueAlpha = 0x61626772U;
 
     /// <summary>Gets whether the file's pixels have no presentation transform.</summary>
-    internal bool Identity => !FlipX && !FlipY && AlphaMode == KtxAlphaMode.Straight && Swizzle == Rgba;
+    internal bool Identity => !FlipX && !FlipY && AlphaMode == KtxAlphaMode.Straight && Swizzle == RedGreenBlueAlpha;
 }

@@ -79,18 +79,18 @@ internal static class AvifProperties
     /// <summary>Reads the associated spatial properties for the grid's input tiles in one metadata pass.</summary>
     /// <param name="source">The file bytes.</param>
     /// <param name="metadata">The file-level metadata content.</param>
-    /// <param name="cells">The grid references sorted by item ID.</param>
+    /// <param name="cells">The grid references sorted by item identifier.</param>
     /// <param name="cancellationToken">Cancels box traversal.</param>
     internal static void ReadGrid(ReadOnlySpan<byte> source, Mp4Box metadata, Span<AvifGridCell> cells, CancellationToken cancellationToken)
     {
         var properties = AvifBoxes.Require(source, metadata, AvifBoxes.ItemProperties, cancellationToken);
         var container = AvifBoxes.Require(source, properties, AvifBoxes.PropertyContainer, cancellationToken);
-        var maxProperties = Math.Min(Essential16 - 1, (container.End - container.Start) / Mp4Boxes.HeaderSize);
+        var maximumProperties = Math.Min(Essential16 - 1, (container.End - container.Start) / Mp4Boxes.HeaderSize);
         Mp4Box[]? rented = null;
-        Span<Mp4Box> entries = maxProperties <= StackProperties ? stackalloc Mp4Box[StackProperties] : rented = ArrayPool<Mp4Box>.Shared.Rent(maxProperties);
+        Span<Mp4Box> entries = maximumProperties <= StackProperties ? stackalloc Mp4Box[StackProperties] : rented = ArrayPool<Mp4Box>.Shared.Rent(maximumProperties);
         try
         {
-            var index = ReadPropertyIndex(source, container, entries[..maxProperties], cancellationToken);
+            var index = ReadPropertyIndex(source, container, entries[..maximumProperties], cancellationToken);
             var position = properties.Start;
             while (position < properties.End)
             {
@@ -146,9 +146,9 @@ internal static class AvifProperties
         for (uint entry = 0; entry < entryCount; entry++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var itemId = version == 0 ? reader.UInt16() : reader.UInt32();
+            var itemIdentifier = version == 0 ? reader.UInt16() : reader.UInt32();
             var associations = ReadAssociationIndices(ref reader, wide);
-            if (itemId == primaryItem)
+            if (itemIdentifier == primaryItem)
             {
                 ApplyAssociations(source, container, associations, wide, [], ref selected, cancellationToken);
             }
@@ -184,7 +184,7 @@ internal static class AvifProperties
     /// <param name="box">The association box.</param>
     /// <param name="container">The property container.</param>
     /// <param name="index">The already indexed properties.</param>
-    /// <param name="cells">The tiles sorted by item ID.</param>
+    /// <param name="cells">The tiles sorted by item identifier.</param>
     /// <param name="cancellationToken">Cancels association traversal.</param>
     /// <exception cref="InvalidDataException">The association box has trailing data.</exception>
     private static void ReadGridAssociations(
@@ -199,9 +199,9 @@ internal static class AvifProperties
         for (var entry = 0U; entry < count; entry++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var id = version == 0 ? reader.UInt16() : reader.UInt32();
+            var identifier = version == 0 ? reader.UInt16() : reader.UInt32();
             var associations = ReadAssociationIndices(ref reader, wide);
-            var match = AvifGridCell.Find(cells, id);
+            var match = AvifGridCell.Find(cells, identifier);
             if (match < 0)
             {
                 continue;
@@ -220,7 +220,7 @@ internal static class AvifProperties
 
     /// <summary>Opens a property association box and reads its version, field widths and entry count.</summary>
     /// <param name="payload">The full box payload.</param>
-    /// <param name="version">Receives the version, which selects the item ID width.</param>
+    /// <param name="version">Receives the version, which selects the item identifier width.</param>
     /// <param name="wide">Receives whether indices are stored as two-byte values.</param>
     /// <param name="count">Receives the entry count.</param>
     /// <returns>The remaining association fields.</returns>

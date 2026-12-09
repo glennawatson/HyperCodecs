@@ -26,14 +26,14 @@ internal static class H263IntraMacroblock
     /// <param name="factors">The forward transform factors.</param>
     [SkipLocalsInit]
     internal static void Write(
-        scoped ref MsbBitWriter writer,
+        scoped ref MostSignificantBitWriter writer,
         VideoFrame frame,
         VideoFrame? reconstruction,
         H263MacroblockPosition position,
         H263MacroblockQuantization quantization,
         scoped ReadOnlySpan<float> factors)
     {
-        const int BlockSize = JpegDctOrder.Coefficients;
+        const int BlockSize = JpegDiscreteCosineTransformOrder.Coefficients;
 
         // Each forward transform and last-position assignment overwrites one complete block.
         Span<int> coefficients = stackalloc int[Blocks * BlockSize];
@@ -70,8 +70,8 @@ internal static class H263IntraMacroblock
     [SkipLocalsInit]
     internal static void TransformSamples(H263BlockRegion region, ReadOnlySpan<float> factors, Span<int> coefficients)
     {
-        const int Side = JpegDctOrder.Side;
-        Span<float> samples = stackalloc float[JpegDctOrder.Coefficients];
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
+        Span<float> samples = stackalloc float[JpegDiscreteCosineTransformOrder.Coefficients];
         var (plane, offset, stride) = region;
         for (var row = 0; row < Side; row++)
         {
@@ -83,7 +83,7 @@ internal static class H263IntraMacroblock
             }
         }
 
-        JpegForwardDct.Transform(samples, factors, coefficients);
+        JpegForwardDiscreteCosineTransform.Transform(samples, factors, coefficients);
     }
 
     /// <summary>Writes the intra macroblock mode, block flags and quantizer update.</summary>
@@ -91,7 +91,7 @@ internal static class H263IntraMacroblock
     /// <param name="codedBlocks">The coded block pattern in wire order.</param>
     /// <param name="quantization">The current and previous luma quantizers.</param>
     /// <param name="intraPrediction">The Annex I prediction mode, if enabled.</param>
-    internal static void WriteHeader(scoped ref MsbBitWriter writer, int codedBlocks, H263MacroblockQuantization quantization, H263IntraPrediction intraPrediction)
+    internal static void WriteHeader(scoped ref MostSignificantBitWriter writer, int codedBlocks, H263MacroblockQuantization quantization, H263IntraPrediction intraPrediction)
     {
         const int IntraWithQuantizerOffset = 1 << H263PictureCodes.ChromaBlocks;
         var chromaCode = (codedBlocks & H263PictureCodes.ChromaMask) + (quantization.HasUpdate ? IntraWithQuantizerOffset : 0);

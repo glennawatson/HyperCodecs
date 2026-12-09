@@ -17,7 +17,7 @@ public class HyperCodecsH265TransformBenchmarks
     private const int Largest = 32;
 
     /// <summary>The base 2 logarithm of the side of the block that uses the DST.</summary>
-    private const int DstLog2 = 2;
+    private const int DestinationLog2 = 2;
 
     /// <summary>The side of the corner that holds coefficients when the block is sparse.</summary>
     private const int SparseSide = 4;
@@ -76,7 +76,7 @@ public class HyperCodecsH265TransformBenchmarks
     {
         var side = 1 << Log2Size;
         var reach = Full ? side : Math.Min(side, SparseSide);
-        H265Transform.Inverse(_source, _block, Log2Size, Log2Size == DstLog2, BitDepth, new(reach - 1, reach - 1), _scratch);
+        H265Transform.Inverse(_source, _block, Log2Size, Log2Size == DestinationLog2, BitDepth, new(reach - 1, reach - 1), _scratch);
         return _block[0];
     }
 }

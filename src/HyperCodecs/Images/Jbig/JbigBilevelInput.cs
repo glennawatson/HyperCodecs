@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Runtime.InteropServices;
+
 namespace HyperCodecs.Images.Jbig;
 
 /// <summary>Reads opaque black and white RGBA8 pixels with a white border.</summary>
@@ -13,14 +15,8 @@ internal static class JbigBilevelInput
     /// <summary>The native word for four white bytes.</summary>
     private const uint White = uint.MaxValue;
 
-    /// <summary>The native little-endian word for opaque black.</summary>
-    private const uint BlackLittleEndian = 0xff00_0000;
-
-    /// <summary>The native big-endian word for opaque black.</summary>
-    private const uint BlackBigEndian = 0x0000_00ff;
-
-    /// <summary>Gets the native word for an opaque black pixel.</summary>
-    private static uint Black => BitConverter.IsLittleEndian ? BlackLittleEndian : BlackBigEndian;
+    /// <summary>The native word for opaque black, whose bytes are zero red, green and blue and a full alpha.</summary>
+    private static readonly uint Black = MemoryMarshal.Read<uint>([0, 0, 0, byte.MaxValue]);
 
     /// <summary>Checks the exact bilevel colors before any output is committed.</summary>
     /// <param name="pixels">Packed RGBA8 pixels as native words.</param>

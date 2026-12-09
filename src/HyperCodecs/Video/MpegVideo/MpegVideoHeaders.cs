@@ -40,8 +40,8 @@ internal static class MpegVideoHeaders
         const int AspectRatioBits = 4;
         const int FrameRateBits = 4;
         const int BitRateBits = 18;
-        const int VbvAndConstrained = 11;
-        var bits = new MsbBitReader(source);
+        const int VideoBufferingVerifierAndConstrained = 11;
+        var bits = new MostSignificantBitReader(source);
         var width = (int)bits.Read(DimensionBits);
         var height = (int)bits.Read(DimensionBits);
         if (width == 0 || height == 0)
@@ -58,7 +58,7 @@ internal static class MpegVideoHeaders
 
         bits.Skip(BitRateBits);
         ReadMarker(ref bits);
-        bits.Skip(VbvAndConstrained);
+        bits.Skip(VideoBufferingVerifierAndConstrained);
         MpegVideoQuantization.ReadSequence(ref bits, matrices);
         RequireComplete(ref bits);
         return new(width, height, ChromaSampling.Yuv420, true, false, false, frameRate);
@@ -69,10 +69,10 @@ internal static class MpegVideoHeaders
     /// <param name="sequence">The preceding base sequence.</param>
     /// <returns>The extended MPEG-2 sequence geometry.</returns>
     /// <exception cref="InvalidDataException">The extension has a reserved chroma format.</exception>
-    internal static MpegVideoSequence ReadSequenceExtension(scoped ref MsbBitReader bits, MpegVideoSequence sequence)
+    internal static MpegVideoSequence ReadSequenceExtension(scoped ref MostSignificantBitReader bits, MpegVideoSequence sequence)
     {
         const int ProfileBits = 8;
-        const int VbvExtensionBits = 8;
+        const int VideoBufferingVerifierExtensionBits = 8;
         const int RateNumeratorBits = 2;
         const int RateDenominatorBits = 5;
         bits.Skip(ProfileBits);
@@ -82,7 +82,7 @@ internal static class MpegVideoHeaders
         var height = sequence.Height | ((int)bits.Read(PairBits) << DimensionBits);
         bits.Skip(DimensionBits);
         ReadMarker(ref bits);
-        bits.Skip(VbvExtensionBits);
+        bits.Skip(VideoBufferingVerifierExtensionBits);
         var lowDelay = bits.ReadBit();
         var rateNumerator = 1 + (int)bits.Read(RateNumeratorBits);
         var rateDenominator = 1 + (int)bits.Read(RateDenominatorBits);
@@ -104,10 +104,10 @@ internal static class MpegVideoHeaders
     /// <exception cref="InvalidDataException">The picture coding type is reserved.</exception>
     internal static MpegVideoPictureHeader ReadPicture(ReadOnlySpan<byte> source, MpegVideoSequence sequence, CancellationToken cancellationToken)
     {
-        const int VbvDelayBits = 16;
-        var bits = new MsbBitReader(source);
+        const int VideoBufferingVerifierDelayBits = 16;
+        var bits = new MostSignificantBitReader(source);
         var header = ReadPictureIdentity(ref bits, sequence.Mpeg2);
-        bits.Skip(VbvDelayBits);
+        bits.Skip(VideoBufferingVerifierDelayBits);
         var forward = header.Type is MpegVideoPictureType.Predictive or MpegVideoPictureType.Bidirectional ? ReadMpeg1Motion(ref bits) : default;
         var backward = header.Type == MpegVideoPictureType.Bidirectional ? ReadMpeg1Motion(ref bits) : default;
         ReadExtraInformation(ref bits, cancellationToken);
@@ -120,7 +120,7 @@ internal static class MpegVideoHeaders
     /// <param name="mpeg2">Whether MPEG-2 picture syntax applies.</param>
     /// <returns>The picture identity for indexing.</returns>
     /// <exception cref="InvalidDataException">The picture type is reserved or the identity is truncated.</exception>
-    internal static MpegVideoPictureHeader ReadPictureIdentity(scoped ref MsbBitReader bits, bool mpeg2)
+    internal static MpegVideoPictureHeader ReadPictureIdentity(scoped ref MostSignificantBitReader bits, bool mpeg2)
     {
         const int TemporalBits = 10;
         const int PictureTypeBits = 3;
@@ -139,7 +139,7 @@ internal static class MpegVideoHeaders
     /// <param name="header">The picture header, whose motion vector codes are replaced by the MPEG-2 ones.</param>
     /// <returns>The intra transform parameters.</returns>
     /// <exception cref="InvalidDataException">The picture structure is reserved.</exception>
-    internal static MpegVideoPictureCoding ReadPictureExtension(scoped ref MsbBitReader bits, ref MpegVideoPictureHeader header)
+    internal static MpegVideoPictureCoding ReadPictureExtension(scoped ref MostSignificantBitReader bits, ref MpegVideoPictureHeader header)
     {
         const int SamplingAndProgressiveFlags = 2;
         const int CompositeDisplayBits = 20;
@@ -173,7 +173,7 @@ internal static class MpegVideoHeaders
     /// <summary>Reads a series of one-bit flags and associated extra information bytes.</summary>
     /// <param name="bits">The bitstream at the first extra information flag.</param>
     /// <param name="cancellationToken">Cancels while reading the extra information.</param>
-    internal static void ReadExtraInformation(scoped ref MsbBitReader bits, CancellationToken cancellationToken)
+    internal static void ReadExtraInformation(scoped ref MostSignificantBitReader bits, CancellationToken cancellationToken)
     {
         while (bits.ReadBit())
         {
@@ -185,7 +185,7 @@ internal static class MpegVideoHeaders
     /// <summary>Rejects a header that consumed bits beyond its bounded unit.</summary>
     /// <param name="bits">The bounded bitstream cursor.</param>
     /// <exception cref="InvalidDataException">The unit ended inside a field.</exception>
-    internal static void RequireComplete(scoped ref MsbBitReader bits)
+    internal static void RequireComplete(scoped ref MostSignificantBitReader bits)
     {
         if (bits.IsOverrun)
         {
@@ -196,7 +196,7 @@ internal static class MpegVideoHeaders
     /// <summary>Reads a required one-bit marker.</summary>
     /// <param name="bits">The bitstream at the marker position.</param>
     /// <exception cref="InvalidDataException">The marker is missing or zero.</exception>
-    private static void ReadMarker(scoped ref MsbBitReader bits)
+    private static void ReadMarker(scoped ref MostSignificantBitReader bits)
     {
         if (!bits.ReadBit())
         {
@@ -207,18 +207,18 @@ internal static class MpegVideoHeaders
     /// <summary>Reads the original MPEG motion vector precision and shared axis code.</summary>
     /// <param name="bits">The picture header at a motion vector flag.</param>
     /// <returns>The same range code for both axes.</returns>
-    private static MpegVideoVectorCode ReadMpeg1Motion(scoped ref MsbBitReader bits)
+    private static MpegVideoVectorCode ReadMpeg1Motion(scoped ref MostSignificantBitReader bits)
     {
         const int RangeBits = 3;
-        var fullPel = bits.ReadBit();
+        var fullPixel = bits.ReadBit();
         var range = (int)bits.Read(RangeBits);
-        return new(range, range, fullPel);
+        return new(range, range, fullPixel);
     }
 
     /// <summary>Reads the two H.262 motion vector range codes of one prediction direction.</summary>
     /// <param name="bits">The extension at the horizontal f_code for a direction.</param>
     /// <returns>The separate horizontal and vertical codes.</returns>
-    private static MpegVideoVectorCode ReadMpeg2Motion(scoped ref MsbBitReader bits)
+    private static MpegVideoVectorCode ReadMpeg2Motion(scoped ref MostSignificantBitReader bits)
     {
         const int RangeBits = 4;
         return new((int)bits.Read(RangeBits), (int)bits.Read(RangeBits), false);

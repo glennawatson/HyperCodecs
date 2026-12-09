@@ -9,8 +9,8 @@ using System.Runtime.CompilerServices;
 namespace HyperCodecs.Images.Dds;
 
 /// <summary>Captures the storage metadata for a standalone 2D DDS texture.</summary>
-/// <param name="Size">The largest mip level dimensions.</param>
-/// <param name="LevelCount">The number of mip levels.</param>
+/// <param name="Size">The largest mipmap level dimensions.</param>
+/// <param name="LevelCount">The number of mipmap levels.</param>
 /// <param name="Storage">The channel layout and compression.</param>
 /// <param name="Pitch">The optional declared top-level row pitch.</param>
 /// <param name="DataOffset">The file offset of the top-level pixels.</param>
@@ -44,7 +44,7 @@ internal readonly record struct DdsHeader(ImageSize Size, int LevelCount, DdsSto
     internal const int FormatOffset = 76;
 
     /// <summary>The offset of dwCaps.</summary>
-    internal const int CapsOffset = 108;
+    internal const int CapabilitiesOffset = 108;
 
     /// <summary>The required legacy texture flags: caps, dimensions, and pixel format.</summary>
     internal const uint RequiredFlags = 0x1007;
@@ -59,10 +59,10 @@ internal readonly record struct DdsHeader(ImageSize Size, int LevelCount, DdsSto
     internal const uint LevelsFlag = 0x20000;
 
     /// <summary>Indicates a single texture surface.</summary>
-    internal const uint TextureCaps = 0x1000;
+    internal const uint TextureCapabilities = 0x1000;
 
-    /// <summary>Indicates a complex texture with mip levels.</summary>
-    internal const uint MipmapCaps = 0x400008;
+    /// <summary>Indicates a complex texture with mipmap levels.</summary>
+    internal const uint MipmapCapabilities = 0x400008;
 
     /// <summary>The D3D10_RESOURCE_DIMENSION value for a two-dimensional texture.</summary>
     internal const uint Texture2D = 3;
@@ -80,13 +80,13 @@ internal readonly record struct DdsHeader(ImageSize Size, int LevelCount, DdsSto
     private const int DepthOffset = 24;
 
     /// <summary>The offset of dwCaps2.</summary>
-    private const int Caps2Offset = 112;
+    private const int Capabilities2Offset = 112;
 
     /// <summary>The cube map, faces and volume bits in dwCaps2.</summary>
     private const uint CubeOrVolume = 0x20FE00;
 
     /// <summary>The relative offset of miscFlag in DDS_HEADER_DXT10.</summary>
-    private const int MiscOffset = 8;
+    private const int MiscellaneousOffset = 8;
 
     /// <summary>Indicates the DX10 texture is a cube map.</summary>
     private const uint TextureCube = 0x4;
@@ -104,7 +104,7 @@ internal readonly record struct DdsHeader(ImageSize Size, int LevelCount, DdsSto
     /// <param name="source">The DDS file bytes.</param>
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <returns>The validated texture metadata.</returns>
-    /// <exception cref="InvalidDataException">The header or mip dimensions are invalid.</exception>
+    /// <exception cref="InvalidDataException">The header or mipmap dimensions are invalid.</exception>
     /// <exception cref="NotSupportedException">The texture type is unsupported.</exception>
     internal static DdsHeader Read(ReadOnlySpan<byte> source, CancellationToken cancellationToken)
     {
@@ -115,7 +115,7 @@ internal readonly record struct DdsHeader(ImageSize Size, int LevelCount, DdsSto
         }
 
         var size = ReadSize(source);
-        if ((ReadField(source, Caps2Offset) & CubeOrVolume) != 0 || ReadField(source, DepthOffset) > 1)
+        if ((ReadField(source, Capabilities2Offset) & CubeOrVolume) != 0 || ReadField(source, DepthOffset) > 1)
         {
             throw new NotSupportedException("DDS cube maps and volume textures are unsupported.");
         }
@@ -137,16 +137,16 @@ internal readonly record struct DdsHeader(ImageSize Size, int LevelCount, DdsSto
 
     /// <summary>Gets the number of possible levels down to a one-by-one image.</summary>
     /// <param name="size">The top-level dimensions.</param>
-    /// <returns>The maximum mip count.</returns>
+    /// <returns>The maximum mipmap count.</returns>
     internal static int MaximumLevels(ImageSize size) => 1 + BitOperations.Log2((uint)Math.Max(size.Width, size.Height));
 
-    /// <summary>Returns the dimensions at a given mip level.</summary>
+    /// <summary>Returns the dimensions at a given mipmap level.</summary>
     /// <param name="top">The top-level dimensions.</param>
     /// <param name="level">The zero-based level.</param>
-    /// <returns>The requested mip dimensions.</returns>
+    /// <returns>The requested mipmap dimensions.</returns>
     internal static ImageSize SizeAt(ImageSize top, int level) => new(Math.Max(1, top.Width >> level), Math.Max(1, top.Height >> level));
 
-    /// <summary>Reads a little-endian DWORD at a fixed header offset.</summary>
+    /// <summary>Reads a little-endian double word at a fixed header offset.</summary>
     /// <param name="source">The header bytes.</param>
     /// <param name="offset">The offset of the field.</param>
     /// <returns>The unsigned field value.</returns>
@@ -167,7 +167,7 @@ internal readonly record struct DdsHeader(ImageSize Size, int LevelCount, DdsSto
         }
 
         ImageSize size = new((int)width, (int)height);
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         return size;
     }
 
@@ -182,16 +182,16 @@ internal readonly record struct DdsHeader(ImageSize Size, int LevelCount, DdsSto
         var flags = DdsPixelFormat.Get(format, DdsPixelFormat.FlagsField);
         var headerFlags = ReadField(source, FlagsOffset);
         var pitch = (headerFlags & PitchFlag) != 0 ? ReadField(source, PitchOffset) : 0;
-        if ((flags & DdsPixelFormat.FourCc) == 0)
+        if ((flags & DdsPixelFormat.FourCharacterCode) == 0)
         {
             var masks = DdsPixelFormat.ReadMasks(format, flags);
             return new(size, levelCount, new(DdsBlockFormat.None, masks, DdsAlphaMode.Unknown), pitch, BaseLength);
         }
 
-        var code = DdsPixelFormat.Get(format, DdsPixelFormat.FourCcField);
+        var code = DdsPixelFormat.Get(format, DdsPixelFormat.FourCharacterCodeField);
         return code == DdsStorage.Dx10
             ? new(size, levelCount, ReadDx10(source[BaseLength..]), pitch, BaseLength + ExtensionLength)
-            : new(size, levelCount, DdsStorage.FromFourCc(code), 0, BaseLength);
+            : new(size, levelCount, DdsStorage.FromFourCharacterCode(code), 0, BaseLength);
     }
 
     /// <summary>Reads DDS_HEADER_DXT10, limiting playback to a single non-cube 2D texture.</summary>
@@ -206,7 +206,7 @@ internal readonly record struct DdsHeader(ImageSize Size, int LevelCount, DdsSto
             throw new InvalidDataException("The DDS DX10 extension is truncated or has an empty array.");
         }
 
-        if (ReadField(extension, DimensionOffset) != Texture2D || ReadField(extension, ArraySizeOffset) != 1 || (ReadField(extension, MiscOffset) & TextureCube) != 0)
+        if (ReadField(extension, DimensionOffset) != Texture2D || ReadField(extension, ArraySizeOffset) != 1 || (ReadField(extension, MiscellaneousOffset) & TextureCube) != 0)
         {
             throw new NotSupportedException("Only a single DDS DX10 two-dimensional texture is supported.");
         }

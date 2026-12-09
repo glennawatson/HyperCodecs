@@ -43,10 +43,10 @@ internal sealed unsafe class MediaCodecDecoder : VideoDecoder
     private const int LumaPlane = 0;
 
     /// <summary>The plane of an image that holds Cb.</summary>
-    private const int CbPlane = 1;
+    private const int ChromaBluePlane = 1;
 
     /// <summary>The plane of an image that holds Cr.</summary>
-    private const int CrPlane = 2;
+    private const int ChromaRedPlane = 2;
 
     /// <summary>The decoder.</summary>
     private readonly AndroidCodec _codec;
@@ -119,9 +119,9 @@ internal sealed unsafe class MediaCodecDecoder : VideoDecoder
         };
         var lengthSize = AnnexB.LengthSize(track.Codec, track.Configuration.Span);
         var sets = new ArrayBufferWriter<byte>();
-        var usable = OperatingSystem.IsAndroid() && mime is not null && track.Kind == MediaTrackKind.Video && track.Width > 0 && track.Height > 0;
-        return usable && lengthSize != 0 && AnnexB.WriteParameterSets(track.Codec, track.Configuration.Span, sets)
-            ? Start(track, mime!, lengthSize, sets.WrittenMemory.ToArray(), out failure)
+        var usable = OperatingSystem.IsAndroid() && track.Kind == MediaTrackKind.Video && track.Width > 0 && track.Height > 0;
+        return usable && mime is { } mimeType && lengthSize != 0 && AnnexB.WriteParameterSets(track.Codec, track.Configuration.Span, sets)
+            ? Start(track, mimeType, lengthSize, sets.WrittenMemory.ToArray(), out failure)
             : null;
     }
 
@@ -327,8 +327,8 @@ internal sealed unsafe class MediaCodecDecoder : VideoDecoder
         using var crop = image.CropRect ?? new Rect(0, 0, Width, Height);
         var frame = RentFrame(Width, Height, time);
         CopyPlane(planes[LumaPlane], frame.Width, frame.Height, OffsetOf(planes[LumaPlane], crop.Left, crop.Top), frame.Y);
-        CopyPlane(planes[CbPlane], frame.ChromaWidth, frame.ChromaHeight, OffsetOf(planes[CbPlane], crop.Left / ChromaSubsampling, crop.Top / ChromaSubsampling), frame.U);
-        CopyPlane(planes[CrPlane], frame.ChromaWidth, frame.ChromaHeight, OffsetOf(planes[CrPlane], crop.Left / ChromaSubsampling, crop.Top / ChromaSubsampling), frame.V);
+        CopyPlane(planes[ChromaBluePlane], frame.ChromaWidth, frame.ChromaHeight, OffsetOf(planes[ChromaBluePlane], crop.Left / ChromaSubsampling, crop.Top / ChromaSubsampling), frame.U);
+        CopyPlane(planes[ChromaRedPlane], frame.ChromaWidth, frame.ChromaHeight, OffsetOf(planes[ChromaRedPlane], crop.Left / ChromaSubsampling, crop.Top / ChromaSubsampling), frame.V);
         return frame;
     }
 }

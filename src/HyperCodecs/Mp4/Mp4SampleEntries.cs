@@ -50,14 +50,17 @@ internal static class Mp4SampleEntries
     /// <summary>The object type indication of MPEG-1 audio, which is MP3.</summary>
     private const int ObjectMpeg1Audio = 0x6B;
 
+    /// <summary>The object type indication of MPEG-4 visual.</summary>
+    private const int ObjectMpeg4Visual = 0x20;
+
     /// <summary>The tag of an elementary stream descriptor.</summary>
     private const int TagElementaryStream = 0x03;
 
     /// <summary>The tag of a decoder configuration descriptor.</summary>
-    private const int TagDecoderConfig = 0x04;
+    private const int TagDecoderConfiguration = 0x04;
 
     /// <summary>The tag of a decoder specific information descriptor.</summary>
-    private const int TagSpecificInfo = 0x05;
+    private const int TagSpecificInformation = 0x05;
 
     /// <summary>The flag in an elementary stream descriptor that says a stream dependence follows.</summary>
     private const int FlagDependence = 0x80;
@@ -75,13 +78,13 @@ internal static class Mp4SampleEntries
     private const int LengthContinue = 0x80;
 
     /// <summary>The bytes of a descriptor length at most.</summary>
-    private const int LengthBytesMax = 4;
+    private const int LengthBytesMaximum = 4;
 
     /// <summary>The bits each length byte of a descriptor adds.</summary>
     private const int LengthShift = 7;
 
     /// <summary>The bytes of the decoder configuration descriptor before its specific info.</summary>
-    private const int DecoderConfigFixed = 13;
+    private const int DecoderConfigurationFixed = 13;
 
     /// <summary>The bytes of the version, channel count and flags of an Opus specific box before the pre-skip.</summary>
     private const int OpusSpecificLead = 2;
@@ -108,7 +111,7 @@ internal static class Mp4SampleEntries
     private const int FlacBlockHeader = 4;
 
     /// <summary>The bytes of a FLAC stream information block.</summary>
-    private const int FlacStreamInfoLength = 34;
+    private const int FlacStreamInformationLength = 34;
 
     /// <summary>Gets the identification header's magic text.</summary>
     private static ReadOnlySpan<byte> OpusMagic => "OpusHead"u8;
@@ -180,7 +183,7 @@ internal static class Mp4SampleEntries
         else if (entry.Type == Mp4Boxes.Type("fLaC"u8))
         {
             codec = MediaCodec.Flac;
-            configuration = FindFlacInfo(data, boxes, entry.End);
+            configuration = FindFlacInformation(data, boxes, entry.End);
         }
 
         if (codec is MediaCodec.Opus or MediaCodec.Flac && configuration.IsEmpty)
@@ -221,6 +224,11 @@ internal static class Mp4SampleEntries
             return new(index, MediaTrackKind.Video, MediaCodec.MotionJpeg, 0, 0, 0, width, height, configuration);
         }
 
+        if (entry.Type == Mp4Boxes.Type("mp4v"u8))
+        {
+            return DescribeMpeg4Visual(data, entry, index, width, height);
+        }
+
         var coding = VisualCodingOf(entry.Type);
         if (coding.Type == 0)
         {
@@ -231,6 +239,28 @@ internal static class Mp4SampleEntries
         var configured = Mp4Boxes.TryFind(data, start + VideoBoxesAt, entry.End, coding.Type, out box) && box.Start < box.End;
         ReadOnlyMemory<byte> settings = configured ? data[box.Start..box.End].ToArray() : default;
         return new(index, MediaTrackKind.Video, configured ? coding.Codec : MediaCodec.Unknown, 0, 0, 0, width, height, settings);
+    }
+
+    /// <summary>Describes an MPEG-4 Part 2 visual sample entry, whose layer header is the decoder specific information of its elementary stream descriptor.</summary>
+    /// <param name="data">The bytes of the movie box.</param>
+    /// <param name="entry">The sample entry.</param>
+    /// <param name="index">The track's number.</param>
+    /// <param name="width">The width in the sample entry.</param>
+    /// <param name="height">The height in the sample entry.</param>
+    /// <returns>The track; its coding is unknown when the stream is not MPEG-4 visual.</returns>
+    private static MediaTrack DescribeMpeg4Visual(ReadOnlySpan<byte> data, Mp4Box entry, int index, int width, int height)
+    {
+        var unknown = new MediaTrack(index, MediaTrackKind.Video, MediaCodec.Unknown, 0, 0, 0, width, height, default);
+        if (!Mp4Boxes.TryFind(data, entry.Start + VideoBoxesAt, entry.End, Mp4Boxes.Type("esds"u8), out var esds)
+            || !FindDecoderConfiguration(data, esds, out var position, out var configurationEnd)
+            || data[position] != ObjectMpeg4Visual)
+        {
+            return unknown;
+        }
+
+        position += DecoderConfigurationFixed;
+        ReadOnlyMemory<byte> configuration = ReadDescriptor(data, ref position, configurationEnd, TagSpecificInformation, out var informationEnd) ? data[position..informationEnd].ToArray() : default;
+        return unknown with { Codec = MediaCodec.Mpeg4Visual, Configuration = configuration };
     }
 
     /// <summary>Finds a named extension within a visual sample entry.</summary>
@@ -269,27 +299,27 @@ internal static class Mp4SampleEntries
             return new(MediaCodec.Unknown, default);
         }
 
-        if (!FindDecoderConfig(data, esds, out var position, out var configEnd))
+        if (!FindDecoderConfiguration(data, esds, out var position, out var configurationEnd))
         {
             return new(MediaCodec.Unknown, default);
         }
 
         var objectType = data[position];
-        position += DecoderConfigFixed;
+        position += DecoderConfigurationFixed;
         if (objectType is ObjectMpeg1Audio or ObjectMpeg2Audio)
         {
             return new(MediaCodec.Mp3, Mp3StreamTag.FromStartSkip(skipSamples).ToConfiguration());
         }
 
         var isAac = objectType is ObjectAac or (>= ObjectAacMpeg2First and <= ObjectAacMpeg2Last);
-        if (!isAac || !ReadDescriptor(data, ref position, configEnd, TagSpecificInfo, out var infoEnd))
+        if (!isAac || !ReadDescriptor(data, ref position, configurationEnd, TagSpecificInformation, out var informationEnd))
         {
             return new(MediaCodec.Unknown, default);
         }
 
-        var configuration = new byte[sizeof(int) + (infoEnd - position)];
+        var configuration = new byte[sizeof(int) + (informationEnd - position)];
         BinaryPrimitives.WriteInt32LittleEndian(configuration, skipSamples);
-        data[position..infoEnd].CopyTo(configuration.AsSpan(sizeof(int)));
+        data[position..informationEnd].CopyTo(configuration.AsSpan(sizeof(int)));
         return new(MediaCodec.Aac, configuration);
     }
 
@@ -299,7 +329,7 @@ internal static class Mp4SampleEntries
     /// <param name="position">Receives the start of the decoder configuration's content.</param>
     /// <param name="end">Receives the end of the decoder configuration.</param>
     /// <returns><see langword="true"/> when found.</returns>
-    private static bool FindDecoderConfig(ReadOnlySpan<byte> data, Mp4Box esds, out int position, out int end)
+    private static bool FindDecoderConfiguration(ReadOnlySpan<byte> data, Mp4Box esds, out int position, out int end)
     {
         position = esds.Start + Mp4Boxes.FullBoxSize;
         end = 0;
@@ -314,7 +344,7 @@ internal static class Mp4SampleEntries
         position += (flags & FlagDependence) != 0 ? sizeof(ushort) : 0;
         position += (flags & FlagUrl) != 0 && position < streamEnd ? 1 + data[position] : 0;
         position += (flags & FlagOcr) != 0 ? sizeof(ushort) : 0;
-        return ReadDescriptor(data, ref position, streamEnd, TagDecoderConfig, out end) && end - position >= DecoderConfigFixed;
+        return ReadDescriptor(data, ref position, streamEnd, TagDecoderConfiguration, out end) && end - position >= DecoderConfigurationFixed;
     }
 
     /// <summary>Reads the tag and length of a descriptor and checks the tag.</summary>
@@ -334,7 +364,7 @@ internal static class Mp4SampleEntries
 
         position++;
         var length = 0;
-        for (var step = 0; step < LengthBytesMax && position < limit; step++)
+        for (var step = 0; step < LengthBytesMaximum && position < limit; step++)
         {
             var next = data[position];
             position++;
@@ -385,7 +415,7 @@ internal static class Mp4SampleEntries
     /// <param name="start">The start of the boxes of the sample entry.</param>
     /// <param name="end">The end of the sample entry.</param>
     /// <returns>The 34 bytes of stream information, or nothing when the box is missing.</returns>
-    private static ReadOnlyMemory<byte> FindFlacInfo(ReadOnlySpan<byte> data, int start, int end)
+    private static ReadOnlyMemory<byte> FindFlacInformation(ReadOnlySpan<byte> data, int start, int end)
     {
         if (!Mp4Boxes.TryFind(data, start, end, Mp4Boxes.Type("dfLa"u8), out var box))
         {
@@ -393,7 +423,7 @@ internal static class Mp4SampleEntries
         }
 
         var first = box.Start + Mp4Boxes.FullBoxSize + FlacBlockHeader;
-        return first + FlacStreamInfoLength <= box.End ? data.Slice(first, FlacStreamInfoLength).ToArray() : default;
+        return first + FlacStreamInformationLength <= box.End ? data.Slice(first, FlacStreamInformationLength).ToArray() : default;
     }
 
     /// <summary>The coding and configuration type assigned to an MP4 visual sample entry.</summary>

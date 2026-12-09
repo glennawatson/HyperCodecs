@@ -40,7 +40,7 @@ internal static class MpegVideoEncodeHeaders
         const int AspectAndRateBits = 4;
         const int DisabledFlags = 3;
         const int SquareSamples = 1;
-        var bits = new MsbBitWriter(destination.GetSpan(SequenceOverhead));
+        var bits = new MostSignificantBitWriter(destination.GetSpan(SequenceOverhead));
         WriteStart(ref bits, MpegVideoStartCodes.Sequence);
         bits.Write((uint)layout.Sequence.Width, DimensionBits);
         bits.Write((uint)layout.Sequence.Height, DimensionBits);
@@ -66,7 +66,7 @@ internal static class MpegVideoEncodeHeaders
     internal static void WriteGroup(IBufferWriter<byte> destination, int pictureNumber, MpegVideoEncodeRate rate)
     {
         const int GroupBytes = sizeof(uint) + sizeof(uint);
-        var bits = new MsbBitWriter(destination.GetSpan(GroupBytes));
+        var bits = new MostSignificantBitWriter(destination.GetSpan(GroupBytes));
         WriteGroupHeader(ref bits, pictureNumber, rate);
         destination.Advance(bits.Complete());
     }
@@ -75,7 +75,7 @@ internal static class MpegVideoEncodeHeaders
     /// <param name="bits">The output writer at a byte boundary.</param>
     /// <param name="layout">The sequence's codec and chroma sampling.</param>
     /// <param name="temporalReference">The frame's temporal reference in the GOP, modulo 1024.</param>
-    internal static void WritePicture(scoped ref MsbBitWriter bits, in MpegVideoEncodeLayout layout, int temporalReference)
+    internal static void WritePicture(scoped ref MostSignificantBitWriter bits, in MpegVideoEncodeLayout layout, int temporalReference)
     {
         const int PictureTypeBits = 3;
         const int DelayBits = 16;
@@ -97,7 +97,7 @@ internal static class MpegVideoEncodeHeaders
     /// <param name="bits">The active bitstream writer.</param>
     /// <param name="marker">The start code's final byte.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void WriteStart(scoped ref MsbBitWriter bits, byte marker) => bits.Write(Prefix | marker, sizeof(uint) * VideoFrame.ByteSampleBits);
+    internal static void WriteStart(scoped ref MostSignificantBitWriter bits, byte marker) => bits.Write(Prefix | marker, sizeof(uint) * VideoFrame.ByteSampleBits);
 
     /// <summary>Appends the start code that terminates the video sequence.</summary>
     /// <param name="destination">Receives the final marker.</param>
@@ -111,7 +111,7 @@ internal static class MpegVideoEncodeHeaders
     /// <param name="bits">The byte-aligned bit writer.</param>
     /// <param name="pictureNumber">The absolute presentation index of the first picture in the group.</param>
     /// <param name="rate">The frame rate from which to derive nominal time code ticks.</param>
-    private static void WriteGroupHeader(scoped ref MsbBitWriter bits, int pictureNumber, MpegVideoEncodeRate rate)
+    private static void WriteGroupHeader(scoped ref MostSignificantBitWriter bits, int pictureNumber, MpegVideoEncodeRate rate)
     {
         const int HourBits = 5;
         const int TimeFieldBits = 6;
@@ -135,7 +135,7 @@ internal static class MpegVideoEncodeHeaders
     /// <summary>Writes a progressive MPEG-2 extension with an unmodified base frame rate.</summary>
     /// <param name="bits">The active sequence buffer.</param>
     /// <param name="layout">The exact profile and video buffer parameters.</param>
-    private static void WriteSequenceExtension(scoped ref MsbBitWriter bits, in MpegVideoEncodeLayout layout)
+    private static void WriteSequenceExtension(scoped ref MostSignificantBitWriter bits, in MpegVideoEncodeLayout layout)
     {
         const int ChromaBits = 2;
         const int SizeExtensionBits = 4;
@@ -157,15 +157,15 @@ internal static class MpegVideoEncodeHeaders
     /// <summary>Writes frame-based transform flags with linear quantization and normal scan order.</summary>
     /// <param name="bits">The byte-aligned picture writer.</param>
     /// <param name="chroma">The picture's chroma sampling.</param>
-    private static void WritePictureExtension(scoped ref MsbBitWriter bits, int chroma)
+    private static void WritePictureExtension(scoped ref MostSignificantBitWriter bits, int chroma)
     {
         const uint FrameWithNoMotion = 0x8FFFF3;
         const int InitialBits = 24;
-        const uint FrameDct = 0x40;
+        const uint FrameDiscreteCosineTransform = 0x40;
         const uint ProgressiveFrame = 0x80;
         WriteStart(ref bits, MpegVideoStartCodes.Extension);
         bits.Write(FrameWithNoMotion, InitialBits);
-        bits.Write(FrameDct | (chroma == ChromaSampling.Yuv420 ? 1U : 0U), VideoFrame.ByteSampleBits);
+        bits.Write(FrameDiscreteCosineTransform | (chroma == ChromaSampling.Yuv420 ? 1U : 0U), VideoFrame.ByteSampleBits);
         bits.Write(ProgressiveFrame, VideoFrame.ByteSampleBits);
     }
 }

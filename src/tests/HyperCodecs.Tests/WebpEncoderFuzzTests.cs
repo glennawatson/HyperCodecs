@@ -33,7 +33,7 @@ public sealed class WebpEncoderFuzzTests
     public void Decode_FlippedEncoderEntropy_StaysWithinOutput(CancellationToken cancellationToken)
     {
         var size = new ImageSize(Side, Side);
-        Gen.Select(Gen.Byte.Array[size.RgbaByteCount], Gen.UInt, static (pixels, mutation) => new Sample(pixels, mutation))
+        Gen.Select(Gen.Byte.Array[size.RedGreenBlueAlphaByteCount], Gen.UInt, static (pixels, mutation) => new Sample(pixels, mutation))
             .Sample(sample => CheckMutation(sample, size, cancellationToken), seed: Seed, iter: Cases, threads: 1);
     }
 
@@ -49,7 +49,7 @@ public sealed class WebpEncoderFuzzTests
         var file = writer.WrittenSpan.ToArray();
         var bit = sample.Mutation % (uint)((file.Length - EntropyStart) * ByteBits);
         file[EntropyStart + (int)(bit / ByteBits)] ^= (byte)(1 << (int)(bit % ByteBits));
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = byte.MaxValue;
         try
         {

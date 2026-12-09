@@ -84,7 +84,7 @@ public class H263SliceBenchmarks
     public int EncodeIntraPicture()
     {
         _encoded.ResetWrittenCount();
-        _ = _encoder!.Encode(_source, true, _encoded, CancellationToken.None);
+        _ = Required.Value(_encoder).Encode(_source, true, _encoded, CancellationToken.None);
         return _encoded.WrittenCount;
     }
 
@@ -94,7 +94,7 @@ public class H263SliceBenchmarks
     public int EncodeSkippedPicture()
     {
         _encoded.ResetWrittenCount();
-        _ = _skipEncoder!.Encode(_flat, false, _encoded, CancellationToken.None);
+        _ = Required.Value(_skipEncoder).Encode(_flat, false, _encoded, CancellationToken.None);
         return _encoded.WrittenCount;
     }
 
@@ -102,7 +102,7 @@ public class H263SliceBenchmarks
     [Benchmark]
     public void DecodeIntraPicture()
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         decoder.Decode(_packet, _decoded);
         decoder.Recycle(_decoded[0]);
         _decoded.Clear();

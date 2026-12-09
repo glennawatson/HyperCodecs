@@ -19,7 +19,7 @@ public static class EpsImages
         cancellationToken.ThrowIfCancellationRequested();
         var container = EpsContainer.Read(source);
         var postScript = source[container.PostScript.Offset..container.PostScript.End];
-        return EpsDscReader.Read(postScript, cancellationToken).Bounds;
+        return EpsDocumentStructuringConventionsReader.Read(postScript, cancellationToken).Bounds;
     }
 
     /// <summary>Reads the TIFF or EPSI preview dimensions, or uses one pixel per drawing point for WMF and PostScript artwork.</summary>
@@ -31,8 +31,8 @@ public static class EpsImages
         cancellationToken.ThrowIfCancellationRequested();
         var container = EpsContainer.Read(source);
         var postScript = source[container.PostScript.Offset..container.PostScript.End];
-        var dsc = EpsDscReader.Read(postScript, cancellationToken);
-        return GetRasterSize(source, container, dsc, cancellationToken);
+        var documentStructuringConventions = EpsDocumentStructuringConventionsReader.Read(postScript, cancellationToken);
+        return GetRasterSize(source, container, documentStructuringConventions, cancellationToken);
     }
 
     /// <summary>Decodes an embedded TIFF, WMF, or EPSI preview, or renders the artwork if none is available.</summary>
@@ -47,26 +47,26 @@ public static class EpsImages
         cancellationToken.ThrowIfCancellationRequested();
         var container = EpsContainer.Read(source.Span);
         var postScript = source.Span[container.PostScript.Offset..container.PostScript.End];
-        var dsc = EpsDscReader.Read(postScript, cancellationToken);
+        var documentStructuringConventions = EpsDocumentStructuringConventionsReader.Read(postScript, cancellationToken);
         if (container.Tiff.Length != 0)
         {
             return TiffImages.Decode(source[container.Tiff.Offset..container.Tiff.End], 0, destination, cancellationToken);
         }
 
-        var size = GetRasterSize(source.Span, container, dsc, cancellationToken);
+        var size = GetRasterSize(source.Span, container, documentStructuringConventions, cancellationToken);
         var output = GetOutput(destination, size);
         if (container.Metafile.Length != 0)
         {
-            WmfImage.RenderRgba32(source.Span[container.Metafile.Offset..container.Metafile.End], size.Width, size.Height, output, cancellationToken);
+            WmfImage.RenderRedGreenBlueAlpha32(source.Span[container.Metafile.Offset..container.Metafile.End], size.Width, size.Height, output, cancellationToken);
         }
-        else if (dsc.Preview.Data.Length != 0)
+        else if (documentStructuringConventions.Preview.Data.Length != 0)
         {
-            var data = dsc.Preview.Data;
-            EpsPreview.Decode(dsc.Preview, postScript[data.Offset..data.End], output, cancellationToken);
+            var data = documentStructuringConventions.Preview.Data;
+            EpsPreview.Decode(documentStructuringConventions.Preview, postScript[data.Offset..data.End], output, cancellationToken);
         }
         else
         {
-            EpsArtwork.Render(postScript, dsc.Bounds, size, output, cancellationToken);
+            EpsArtwork.Render(postScript, documentStructuringConventions.Bounds, size, output, cancellationToken);
         }
 
         return size;
@@ -85,25 +85,26 @@ public static class EpsImages
         var output = GetOutput(destination, size);
         var container = EpsContainer.Read(source);
         var postScript = source[container.PostScript.Offset..container.PostScript.End];
-        var dsc = EpsDscReader.Read(postScript, cancellationToken);
-        EpsArtwork.Render(postScript, dsc.Bounds, size, output, cancellationToken);
+        var documentStructuringConventions = EpsDocumentStructuringConventionsReader.Read(postScript, cancellationToken);
+        EpsArtwork.Render(postScript, documentStructuringConventions.Bounds, size, output, cancellationToken);
     }
 
     /// <summary>Resolves the preferred raster dimensions without decoding its pixels.</summary>
     /// <param name="source">The encoded EPS image.</param>
     /// <param name="container">The binary section ranges.</param>
-    /// <param name="dsc">The document metadata.</param>
+    /// <param name="documentStructuringConventions">The document metadata.</param>
     /// <param name="cancellationToken">Cancels discovery of the preview dimensions.</param>
     /// <returns>The preferred preview or artwork dimensions.</returns>
-    private static ImageSize GetRasterSize(ReadOnlySpan<byte> source, EpsContainer container, in EpsDsc dsc, CancellationToken cancellationToken)
+    private static ImageSize GetRasterSize(ReadOnlySpan<byte> source, EpsContainer container, in EpsDocumentStructuringConventions documentStructuringConventions, CancellationToken cancellationToken)
     {
         if (container.Tiff.Length != 0)
         {
             return TiffImages.GetSize(source[container.Tiff.Offset..container.Tiff.End], 0, cancellationToken);
         }
 
-        var size = dsc.Preview.Data.Length == 0 || container.Metafile.Length != 0 ? dsc.Bounds.RasterSize : dsc.Preview.Size;
-        _ = size.RgbaByteCount;
+        var hasRasterBounds = documentStructuringConventions.Preview.Data.Length == 0 || container.Metafile.Length != 0;
+        var size = hasRasterBounds ? documentStructuringConventions.Bounds.RasterSize : documentStructuringConventions.Preview.Size;
+        _ = size.RedGreenBlueAlphaByteCount;
         return size;
     }
 
@@ -114,7 +115,7 @@ public static class EpsImages
     /// <exception cref="ArgumentOutOfRangeException">The buffer cannot hold the viewport.</exception>
     private static Span<byte> GetOutput(Span<byte> destination, ImageSize size)
     {
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
         return destination[..length];
     }

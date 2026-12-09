@@ -9,7 +9,7 @@ using HyperCodecs.Video.H263;
 namespace HyperCodecs.Tests;
 
 /// <summary>Checks baseline H.263 intra and predictive picture reconstruction.</summary>
-public sealed class H263DecoderTests
+public sealed partial class H263DecoderTests
 {
     /// <summary>The luma width of a sub-QCIF picture.</summary>
     private const int Width = 128;
@@ -121,7 +121,7 @@ public sealed class H263DecoderTests
         const int PacketBytes = 512;
         const int ByteBits = 8;
         Span<byte> storage = stackalloc byte[PacketBytes];
-        var writer = new MsbBitWriter(storage);
+        var writer = new MostSignificantBitWriter(storage);
         WriteHeader(ref writer, predictive);
         for (var block = 0; block < Macroblocks; block++)
         {
@@ -153,7 +153,7 @@ public sealed class H263DecoderTests
     /// <summary>Writes the fixed-format picture fields in H.263 section 5.1.</summary>
     /// <param name="writer">The packet bit writer.</param>
     /// <param name="predictive">Whether the macroblocks can refer to the preceding picture.</param>
-    private static void WriteHeader(scoped ref MsbBitWriter writer, bool predictive)
+    private static void WriteHeader(scoped ref MostSignificantBitWriter writer, bool predictive)
     {
         const int StartCodeBits = 22;
         const uint StartCode = 0x20;

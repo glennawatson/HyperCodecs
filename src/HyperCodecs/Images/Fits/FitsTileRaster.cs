@@ -14,18 +14,18 @@ internal static class FitsTileRaster
     /// <summary>Writes one plane in FITS storage order.</summary>
     /// <param name="source">The complete source file.</param>
     /// <param name="destination">The exact plane's output bytes.</param>
-    /// <param name="info">The logical image geometry and BITPIX.</param>
+    /// <param name="information">The logical image geometry and BITPIX.</param>
     /// <param name="layout">The table and tile layout.</param>
     /// <param name="native">Whether the codec writes directly in native byte order.</param>
     /// <param name="token">Cancels between tiles.</param>
-    internal static void Read(ReadOnlySpan<byte> source, Span<byte> destination, in FitsImageInfo info, in FitsTileLayout layout, bool native, CancellationToken token)
+    internal static void Read(ReadOnlySpan<byte> source, Span<byte> destination, in FitsImageInformation information, in FitsTileLayout layout, bool native, CancellationToken token)
     {
-        var sampleBytes = FitsSampleStorage.Width(info.SampleType);
-        var stride = info.Size.Width * sampleBytes;
+        var sampleBytes = FitsSampleStorage.Width(information.SampleType);
+        var stride = information.Size.Width * sampleBytes;
         var grid = layout.Grid;
         var tileBytes = FitsTileHeader.BoundedLength((long)grid.Width * grid.Height, sampleBytes);
         var totalBytes = FitsTileHeader.BoundedLength(tileBytes, grid.Slices);
-        var lengths = ScratchLengths(info.Size.Width, layout, sampleBytes, totalBytes);
+        var lengths = ScratchLengths(information.Size.Width, layout, sampleBytes, totalBytes);
         var scratchBytes = FitsTileHeader.BoundedLength((long)lengths.Tile + lengths.Shuffle, 1);
         var scratch = scratchBytes != 0 ? ArrayPool<byte>.Shared.Rent(scratchBytes) : null;
         var state = new RasterState(stride, new(sampleBytes, native));
@@ -34,7 +34,7 @@ internal static class FitsTileRaster
             var rows = source[layout.Table.DataOffset..];
             var heap = source.Slice(layout.HeapOffset, layout.HeapLength);
             var work = new TileScratch(scratch.AsSpan(0, lengths.Tile), scratch.AsSpan(lengths.Tile, lengths.Shuffle));
-            ReadTiles(new(rows, heap, grid.FirstRow), destination, work, info.Size, in layout, ref state, token);
+            ReadTiles(new(rows, heap, grid.FirstRow), destination, work, information.Size, in layout, ref state, token);
         }
         finally
         {
@@ -232,7 +232,7 @@ internal static class FitsTileRaster
     /// <param name="format">The requested order and sample width.</param>
     private static void ConvertFallback(Span<byte> target, SampleFormat format)
     {
-        if (!format.Native || !BitConverter.IsLittleEndian || format.Bytes == 1)
+        if (!format.Native || format.Bytes == 1)
         {
             return;
         }

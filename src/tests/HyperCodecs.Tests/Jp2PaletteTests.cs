@@ -34,7 +34,7 @@ public sealed class Jp2PaletteTests
     [Arguments(true, false)]
     [Arguments(false, true)]
     [Arguments(true, true)]
-    public async Task Decode_ExpandsPaletteIntoRgb(bool mixed, bool lossy, CancellationToken token)
+    public async Task Decode_ExpandsPaletteIntoRedGreenBlue(bool mixed, bool lossy, CancellationToken token)
     {
         var source = await LoadFixtureAsync(token);
         if (lossy)
@@ -43,7 +43,7 @@ public sealed class Jp2PaletteTests
         }
 
         var raw = ImageDecoders.Load(source, token);
-        var indexed = mixed ? Jp2PaletteInput.BuildMixedRgb(source) : Jp2PaletteInput.BuildRgb(source);
+        var indexed = mixed ? Jp2PaletteInput.BuildMixedRedGreenBlue(source) : Jp2PaletteInput.BuildRedGreenBlue(source);
         var decoded = ImageDecoders.Load(indexed, token);
         await Assert.That(decoded.Size).IsEqualTo(raw.Size);
         await Assert.That(MatchesBytePalette(raw.Pixels.Span, decoded.Pixels.Span, mixed)).IsTrue();
@@ -53,7 +53,7 @@ public sealed class Jp2PaletteTests
     /// <param name="token">Cancels fixture loading and decoding.</param>
     /// <returns>A task that completes after comparing the transformed colors and mapped opacity.</returns>
     [Test]
-    public async Task Decode_InvertsRgbTransformBeforeAnOpacityLookup(CancellationToken token)
+    public async Task Decode_InvertsRedGreenBlueTransformBeforeAnOpacityLookup(CancellationToken token)
     {
         const string Fixture = "image-jpeg2000-color.jp2";
         const int TransformField = sizeof(uint) + sizeof(uint);
@@ -64,7 +64,7 @@ public sealed class Jp2PaletteTests
         var direct = ImageDecoders.Load(raw, token);
         var table = Jp2PaletteInput.BuildBytePalette(byte.MaxValue + 1);
         ReadOnlySpan<byte> mapping = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0x02, 0, 0, 0, 0, 1, 0x02];
-        var encoded = Jp2PaletteInput.Wrap(raw, true, table, mapping, Jp2PaletteInput.StraightRgba);
+        var encoded = Jp2PaletteInput.Wrap(raw, true, table, mapping, Jp2PaletteInput.StraightRedGreenBlueAlpha);
         var decoded = ImageDecoders.Load(encoded, token);
         await Assert.That(MatchesTransformedOpacity(direct.Pixels.Span, decoded.Pixels.Span)).IsTrue();
     }
@@ -83,7 +83,7 @@ public sealed class Jp2PaletteTests
         var input = await LoadFixtureAsync(token);
         var source = MakeEmptyTile(input, precision, token);
         var palette = Jp2PaletteInput.BuildBytePalette(entryCount);
-        var encoded = Jp2PaletteInput.Wrap(source, true, palette, Jp2PaletteInput.IndexedRgb, []);
+        var encoded = Jp2PaletteInput.Wrap(source, true, palette, Jp2PaletteInput.IndexedRedGreenBlue, []);
         var image = ImageDecoders.Load(encoded, token);
         await Assert.That(MatchesConstant(image.Pixels.Span, expected)).IsTrue();
     }
@@ -127,8 +127,8 @@ public sealed class Jp2PaletteTests
     {
         var raw = await LoadFixtureAsync(token);
         ReadOnlySpan<byte> palette = [0, 1, 0x04, 0x07, 0x07, 0x07, 0x87, 0, 0, 0, 0];
-        byte[] mapping = [.. Jp2PaletteInput.IndexedRgb, 0, 0, 1, 0x03];
-        var encoded = Jp2PaletteInput.Wrap(raw, true, palette, mapping, Jp2PaletteInput.StraightRgba);
+        byte[] mapping = [.. Jp2PaletteInput.IndexedRedGreenBlue, 0, 0, 1, 0x03];
+        var encoded = Jp2PaletteInput.Wrap(raw, true, palette, mapping, Jp2PaletteInput.StraightRedGreenBlueAlpha);
         await Assert.That(() => ImageDecoders.Load(encoded, token)).Throws<InvalidDataException>();
     }
 
@@ -178,9 +178,9 @@ public sealed class Jp2PaletteTests
     {
         const int Trials = 300;
         var raw = await LoadFixtureAsync(token);
-        var encoded = Jp2PaletteInput.BuildRgb(raw);
+        var encoded = Jp2PaletteInput.BuildRedGreenBlue(raw);
         var offset = encoded.AsSpan().IndexOf("pclr"u8);
-        var right = encoded.AsSpan().IndexOf("cmap"u8) + sizeof(uint) + Jp2PaletteInput.IndexedRgb.Length - 1;
+        var right = encoded.AsSpan().IndexOf("cmap"u8) + sizeof(uint) + Jp2PaletteInput.IndexedRedGreenBlue.Length - 1;
         Jpeg2000HeaderMutations.Check(encoded, Gen.Int[offset - sizeof(uint), right], Trials, token);
     }
 
@@ -207,7 +207,7 @@ public sealed class Jp2PaletteTests
     /// <param name="token">Cancels compiling.</param>
     private static void CompileMixedPrecisionPalette(ReadOnlySpan<byte> data, Span<uint> entries, CancellationToken token)
     {
-        var boxes = Jp2PaletteBoxes.Create(data, Jp2PaletteInput.IndexedRgb);
+        var boxes = Jp2PaletteBoxes.Create(data, Jp2PaletteInput.IndexedRedGreenBlue);
         Span<Jp2PaletteRoute> routes = stackalloc Jp2PaletteRoute[1];
         var channels = Jp2Channels.Opaque(Jpeg2000Header.ColorComponents) with { Components = 1 };
         _ = Jp2Palette.Compile(boxes, channels, [new(Jpeg2000SamplePrecision.ByteBits, false)], routes, entries, token);
@@ -220,7 +220,7 @@ public sealed class Jp2PaletteTests
     private static byte[] MakeMixed(ReadOnlySpan<byte> source, bool premultiplied)
     {
         const byte PremultipliedOpacity = 2;
-        var definitions = Jp2PaletteInput.StraightRgba.ToArray();
+        var definitions = Jp2PaletteInput.StraightRedGreenBlueAlpha.ToArray();
         definitions[sizeof(ushort) + Jp2OpacityInput.AssociationOffset + 1] = 0x02;
         definitions[sizeof(ushort) + Jp2OpacityInput.DefinitionBytes + Jp2OpacityInput.AssociationOffset + 1] = 1;
         if (premultiplied)
@@ -233,38 +233,38 @@ public sealed class Jp2PaletteTests
 
     /// <summary>Compares each output pixel with the independently calculated palette colour.</summary>
     /// <param name="indices">The grayscale fixture decoded without a palette.</param>
-    /// <param name="rgba">The mapped destination.</param>
+    /// <param name="redGreenBlueAlpha">The mapped destination.</param>
     /// <param name="mixed">Whether the green sample is used directly.</param>
     /// <returns>Whether all channels match their expected byte.</returns>
-    private static bool MatchesBytePalette(ReadOnlySpan<byte> indices, ReadOnlySpan<byte> rgba, bool mixed)
+    private static bool MatchesBytePalette(ReadOnlySpan<byte> indices, ReadOnlySpan<byte> redGreenBlueAlpha, bool mixed)
     {
         for (var offset = 0; offset < indices.Length; offset += ImageSize.PixelBytes)
         {
             var index = indices[offset];
-            if (!rgba.Slice(offset, ImageSize.PixelBytes).SequenceEqual([index, mixed ? index : (byte)0, (byte)(byte.MaxValue - index), byte.MaxValue]))
+            if (!redGreenBlueAlpha.Slice(offset, ImageSize.PixelBytes).SequenceEqual([index, mixed ? index : (byte)0, (byte)(byte.MaxValue - index), byte.MaxValue]))
             {
                 return false;
             }
         }
 
-        return rgba.Length == indices.Length;
+        return redGreenBlueAlpha.Length == indices.Length;
     }
 
     /// <summary>Checks that alpha comes from the complement of reconstructed red.</summary>
     /// <param name="color">The transformed RGB reference.</param>
-    /// <param name="rgba">The palette output.</param>
+    /// <param name="redGreenBlueAlpha">The palette output.</param>
     /// <returns>Whether colour and opacity agree for all pixels.</returns>
-    private static bool MatchesTransformedOpacity(ReadOnlySpan<byte> color, ReadOnlySpan<byte> rgba)
+    private static bool MatchesTransformedOpacity(ReadOnlySpan<byte> color, ReadOnlySpan<byte> redGreenBlueAlpha)
     {
         for (var offset = 0; offset < color.Length; offset += ImageSize.PixelBytes)
         {
-            if (!rgba.Slice(offset, ImageSize.PixelBytes).SequenceEqual([color[offset], color[offset + 1], color[offset + Blue], (byte)~color[offset]]))
+            if (!redGreenBlueAlpha.Slice(offset, ImageSize.PixelBytes).SequenceEqual([color[offset], color[offset + 1], color[offset + Blue], (byte)~color[offset]]))
             {
                 return false;
             }
         }
 
-        return rgba.Length == color.Length;
+        return redGreenBlueAlpha.Length == color.Length;
     }
 
     /// <summary>Checks a byte-exact packed colour across the entire tile.</summary>

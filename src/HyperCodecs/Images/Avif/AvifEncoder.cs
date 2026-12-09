@@ -34,7 +34,7 @@ internal static class AvifEncoder
             return;
         }
 
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         Span<byte> packet = stackalloc byte[PacketCapacity];
         var length = EncodePacket(pixels, size, paddedSize, blockSize, packet, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -53,7 +53,7 @@ internal static class AvifEncoder
     [SkipLocalsInit]
     internal static int EncodePacket(ReadOnlySpan<byte> pixels, ImageSize size, ImageSize paddedSize, int blockSize, Span<byte> packet, CancellationToken cancellationToken)
     {
-        Span<byte> palette = stackalloc byte[Av1Palette.MaxColors];
+        Span<byte> palette = stackalloc byte[Av1Palette.MaximumColors];
         var count = Av1PaletteInput.Read(MemoryMarshal.Cast<byte, uint>(pixels), palette, out var uniform);
         var colors = palette[..count];
         Span<byte> map = stackalloc byte[Av1PaletteWriter.MaximumIndices];
@@ -71,8 +71,8 @@ internal static class AvifEncoder
     private static int GetBlockSize(ImageSize size, out ImageSize paddedSize)
     {
         paddedSize = default;
-        if (size.Width is < Av1StillHeaderWriter.MinLevelDimension or > Av1Palette.MaxBlock
-            || size.Height is < Av1StillHeaderWriter.MinLevelDimension or > Av1Palette.MaxBlock)
+        if (size.Width is < Av1StillHeaderWriter.MinimumLevelDimension or > Av1Palette.MaximumBlock
+            || size.Height is < Av1StillHeaderWriter.MinimumLevelDimension or > Av1Palette.MaximumBlock)
         {
             return 0;
         }

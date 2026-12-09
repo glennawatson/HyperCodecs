@@ -29,25 +29,25 @@ internal static class TiffNativeRows
         var opaque = samples.Photo switch
         {
             TiffPhotometric.WhiteIsZero or TiffPhotometric.BlackIsZero => TiffRasterFormat.Gray8,
-            TiffPhotometric.Rgb or TiffPhotometric.Palette or TiffPhotometric.Separated => TiffRasterFormat.Rgb24,
+            TiffPhotometric.RedGreenBlue or TiffPhotometric.Palette or TiffPhotometric.Separated => TiffRasterFormat.RedGreenBlue24,
             _ => throw new NotSupportedException("Use TIFF RGBA decoding for this photometric interpretation."),
         };
-        return samples.Alpha < 0 ? opaque : TiffRasterFormat.Bgra32;
+        return samples.Alpha < 0 ? opaque : TiffRasterFormat.BlueGreenRedAlpha32;
     }
 
     /// <summary>Gets the sample count of a byte-aligned packed pixel.</summary>
-    /// <param name="format">The packed output layout, or null for RGBA.</param>
+    /// <param name="format">The packed output layout, or null for red-green-blue-alpha.</param>
     /// <returns>The bytes per pixel.</returns>
     internal static int BytesPerPixel(TiffRasterFormat? format) => format switch
     {
         TiffRasterFormat.Gray8 => 1,
-        TiffRasterFormat.Rgb24 => TiffRgb8.Components,
+        TiffRasterFormat.RedGreenBlue24 => TiffRedGreenBlue8.Components,
         _ => ImageSize.PixelBytes,
     };
 
     /// <summary>Checks whether decoded bytes can be copied as a block, with at most a channel or polarity change.</summary>
     /// <param name="samples">The stored sample layout.</param>
-    /// <param name="format">The packed output layout, or null for RGBA.</param>
+    /// <param name="format">The packed output layout, or null for red-green-blue-alpha.</param>
     /// <returns>Whether the sample and raster buffer sizes and ordering agree.</returns>
     internal static bool CanTransfer(TiffSampleLayout samples, TiffRasterFormat? format)
     {
@@ -59,9 +59,8 @@ internal static class TiffNativeRows
         return format switch
         {
             TiffRasterFormat.Gray8 => samples.Samples == 1,
-            TiffRasterFormat.Rgb24 => samples is { Photo: TiffPhotometric.Rgb, Samples: TiffRgb8.Components },
-            null or TiffRasterFormat.Bgra32 => samples is { Photo: TiffPhotometric.Rgb, Samples: ImageSize.PixelBytes, Alpha: TiffRgb8.Components, Associated: false },
-            _ => false,
+            TiffRasterFormat.RedGreenBlue24 => samples is { Photo: TiffPhotometric.RedGreenBlue, Samples: TiffRedGreenBlue8.Components },
+            _ => samples is { Photo: TiffPhotometric.RedGreenBlue, Samples: ImageSize.PixelBytes, Alpha: TiffRedGreenBlue8.Components, Associated: false },
         };
     }
 
@@ -69,11 +68,11 @@ internal static class TiffNativeRows
     /// <param name="source">The decoded samples.</param>
     /// <param name="output">The packed raster, possibly the same span as the input.</param>
     /// <param name="samples">The stored sample layout.</param>
-    /// <param name="format">The packed format, or null for RGBA.</param>
+    /// <param name="format">The packed format, or null for red-green-blue-alpha.</param>
     /// <param name="cancellationToken">Cancels conversion.</param>
     internal static void Transfer(ReadOnlySpan<byte> source, Span<byte> output, TiffSampleLayout samples, TiffRasterFormat? format, CancellationToken cancellationToken)
     {
-        if (format == TiffRasterFormat.Bgra32)
+        if (format == TiffRasterFormat.BlueGreenRedAlpha32)
         {
             SwapRedBlue(source, output, cancellationToken);
         }
@@ -121,15 +120,15 @@ internal static class TiffNativeRows
                 return;
             }
 
-            case TiffRasterFormat.Rgb24:
+            case TiffRasterFormat.RedGreenBlue24:
             {
-                if (TiffCmyk8.CanWrite(samples))
+                if (TiffCyanMagentaYellowBlack8.CanWrite(samples))
                 {
-                    TiffCmyk8.Write(data[rowOffset..], output, raster.Conversion);
+                    TiffCyanMagentaYellowBlack8.Write(data[rowOffset..], output, raster.Conversion);
                 }
                 else
                 {
-                    TiffColorRows.WriteRgb(new(data, samples, planeBytes, rowOffset, raster.Conversion), samples, layout.Palette, output);
+                    TiffColorRows.WriteRedGreenBlue(new(data, samples, planeBytes, rowOffset, raster.Conversion), samples, layout.Palette, output);
                 }
 
                 return;
@@ -138,15 +137,15 @@ internal static class TiffNativeRows
             default:
             {
                 TiffColorRows.Write(data, layout, planeBytes, rowOffset, output, raster.Conversion);
-                TgaBgr.SwapRedBlue(output, output);
+                TgaBlueGreenRed.SwapRedBlue(output, output);
                 return;
             }
         }
     }
 
     /// <summary>Swaps channel order in vector-friendly chunks so long strips stay cancellable.</summary>
-    /// <param name="source">The RGBA bytes.</param>
-    /// <param name="destination">The packed BGRA destination, which may be the same span.</param>
+    /// <param name="source">The red-green-blue-alpha bytes.</param>
+    /// <param name="destination">The packed blue-green-red-alpha destination, which may be the same span.</param>
     /// <param name="cancellationToken">Cancels the channel swap.</param>
     private static void SwapRedBlue(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
@@ -155,7 +154,7 @@ internal static class TiffNativeRows
         {
             cancellationToken.ThrowIfCancellationRequested();
             var length = Math.Min(source.Length, BlockBytes);
-            TgaBgr.SwapRedBlue(source[..length], destination[..length]);
+            TgaBlueGreenRed.SwapRedBlue(source[..length], destination[..length]);
             source = source[length..];
             destination = destination[length..];
         }

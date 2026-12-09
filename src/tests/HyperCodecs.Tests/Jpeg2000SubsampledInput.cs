@@ -129,28 +129,28 @@ internal static class Jpeg2000SubsampledInput
     /// <param name="quantization">The matching quantization payload.</param>
     internal static void WriteComponentMarkers(ArrayBufferWriter<byte> output, in Jpeg2000SubsampledInputComponentStyle style, ReadOnlySpan<byte> quantization)
     {
-        const ushort Coc = 0xFF53;
-        const ushort Qcc = 0xFF5D;
-        const int CocPrefixLength = 7;
+        const ushort CodingStyleComponent = 0xFF53;
+        const ushort QuantizationComponent = 0xFF5D;
+        const int CodingStyleComponentPrefixLength = 7;
         const int BlockExponent = 4;
-        var length = CocPrefixLength + style.Levels + 1;
-        Span<byte> coding = stackalloc byte[CocPrefixLength + Jpeg2000Header.MaximumDecodedLevels + 1];
+        var length = CodingStyleComponentPrefixLength + style.Levels + 1;
+        Span<byte> coding = stackalloc byte[CodingStyleComponentPrefixLength + Jpeg2000Header.MaximumDecodedLevels + 1];
         coding[0] = style.Index;
         coding[1] = 1;
         coding[sizeof(ushort)] = (byte)style.Levels;
-        coding[CocPrefixLength - sizeof(uint)] = BlockExponent;
+        coding[CodingStyleComponentPrefixLength - sizeof(uint)] = BlockExponent;
         coding[sizeof(uint)] = BlockExponent;
-        coding[CocPrefixLength - sizeof(ushort)] = 0;
-        coding[CocPrefixLength - 1] = (byte)(style.QuantizationStep == 0F ? 1 : 0);
-        coding[CocPrefixLength..length].Fill(style.PrecinctExponent);
-        WriteMarker(output, Coc, coding[..length]);
+        coding[CodingStyleComponentPrefixLength - sizeof(ushort)] = 0;
+        coding[CodingStyleComponentPrefixLength - 1] = (byte)(style.QuantizationStep == 0F ? 1 : 0);
+        coding[CodingStyleComponentPrefixLength..length].Fill(style.PrecinctExponent);
+        WriteMarker(output, CodingStyleComponent, coding[..length]);
 
         const int MaximumSteps = 1 + (sizeof(ushort) * (1 + (Jpeg2000Header.MaximumDecodedLevels * Jpeg2000Subbands.DetailBands)));
         Span<byte> steps = stackalloc byte[MaximumSteps + 1];
         steps = steps[..(quantization.Length + 1)];
         steps[0] = style.Index;
         quantization.CopyTo(steps[1..]);
-        WriteMarker(output, Qcc, steps);
+        WriteMarker(output, QuantizationComponent, steps);
     }
 
     /// <summary>Returns the centered value used to generate one component sample.</summary>
@@ -269,8 +269,8 @@ internal static class Jpeg2000SubsampledInput
         var address = Compare(first.Address, second.Address, order);
         return order switch
         {
-            Jpeg2000Progression.Lrcp => FirstDifference(layer, resolution, address),
-            Jpeg2000Progression.Rlcp => FirstDifference(resolution, layer, address),
+            Jpeg2000Progression.LayerResolutionComponentPosition => FirstDifference(layer, resolution, address),
+            Jpeg2000Progression.ResolutionLayerComponentPosition => FirstDifference(resolution, layer, address),
             _ => FirstDifference(address, layer, 0),
         };
     }
@@ -290,19 +290,19 @@ internal static class Jpeg2000SubsampledInput
         byte total,
         Jpeg2000ProgressionVolumesVolume volume)
     {
-        const int SotBytes = 12;
+        const int StartOfTilePartBytes = 12;
         const int TileLengthIndex = sizeof(uint) + sizeof(ushort);
         var original = new ArrayBufferWriter<byte>();
         Jpeg2000EncodeHeaders.WriteTile(original, tile, packets);
-        Span<byte> header = stackalloc byte[SotBytes];
-        original.WrittenSpan[..SotBytes].CopyTo(header);
+        Span<byte> header = stackalloc byte[StartOfTilePartBytes];
+        original.WrittenSpan[..StartOfTilePartBytes].CopyTo(header);
         header[^sizeof(ushort)] = number;
         header[^1] = total;
         var length = original.WrittenCount + sizeof(uint) + Jpeg2000ProgressionVolumes.VolumeBytes;
         BinaryPrimitives.WriteInt32BigEndian(header[TileLengthIndex..], length);
         output.Write(header);
         WriteProgressions(output, [volume]);
-        output.Write(original.WrittenSpan[SotBytes..]);
+        output.Write(original.WrittenSpan[StartOfTilePartBytes..]);
     }
 
     /// <summary>Writes the explicit progression volumes as a standard POC segment.</summary>
@@ -351,7 +351,7 @@ internal static class Jpeg2000SubsampledInput
     /// <returns>The serialized main header.</returns>
     private static byte[] MainHeader(in Jpeg2000SubsampledInputOptions options, ReadOnlySpan<Jpeg2000SubsampledInputSampling> sampling, ReadOnlySpan<byte> quantization)
     {
-        Span<byte> precincts = stackalloc byte[Jpeg2000Header.MaxLevels + 1];
+        Span<byte> precincts = stackalloc byte[Jpeg2000Header.MaximumLevels + 1];
         precincts = precincts[..(options.Levels + 1)];
         precincts.Fill(options.PrecinctExponent);
         var shape = Jpeg2000EncodingOptions.Default with
@@ -378,9 +378,9 @@ internal static class Jpeg2000SubsampledInput
             bytes[offset + ComponentBytes - 1] = vertical;
         }
 
-        var cod = ComponentOffset + (sampling.Length * ComponentBytes);
-        bytes[cod + ProgressionOffset] = (byte)options.Order;
-        bytes[cod + CodeBlockStyleOffset] = 0;
+        var codingStyleDefault = ComponentOffset + (sampling.Length * ComponentBytes);
+        bytes[codingStyleDefault + ProgressionOffset] = (byte)options.Order;
+        bytes[codingStyleDefault + CodeBlockStyleOffset] = 0;
         return bytes;
     }
 
@@ -506,13 +506,13 @@ internal static class Jpeg2000SubsampledInput
         var all = CollectionsMarshal.AsSpan(packets);
         switch (order)
         {
-            case Jpeg2000Progression.Lrcp:
+            case Jpeg2000Progression.LayerResolutionComponentPosition:
                 {
                     WriteGroup(payload, all, options.Layers);
                     break;
                 }
 
-            case Jpeg2000Progression.Rlcp:
+            case Jpeg2000Progression.ResolutionLayerComponentPosition:
                 {
                     for (var first = 0; first < all.Length;)
                     {
@@ -567,7 +567,7 @@ internal static class Jpeg2000SubsampledInput
     private static int EncodePacket(ReadOnlySpan<short> coefficients, int stride, ReadOnlySpan<Jpeg2000TileBand> bands, Span<byte> scratch, CancellationToken token)
     {
         Span<Jpeg2000EncodePacketBlock> blocks = stackalloc Jpeg2000EncodePacketBlock[Jpeg2000Subbands.DetailBands];
-        var body = Jpeg2000EncodePacket.MaxHeaderBytes;
+        var body = Jpeg2000EncodePacket.MaximumHeaderBytes;
         for (var band = 0; band < bands.Length; band++)
         {
             var block = Jpeg2000EncodeBlock.WriteBand(coefficients, stride, bands[band], scratch[body..], token);
@@ -602,9 +602,9 @@ internal static class Jpeg2000SubsampledInput
         var position = row == 0 ? first.X.CompareTo(second.X) : row;
         return order switch
         {
-            Jpeg2000Progression.Rpcl => FirstDifference(resolution, position, component),
-            Jpeg2000Progression.Pcrl => FirstDifference(position, component, resolution),
-            Jpeg2000Progression.Cprl => FirstDifference(component, position, resolution),
+            Jpeg2000Progression.ResolutionPositionComponentLayer => FirstDifference(resolution, position, component),
+            Jpeg2000Progression.PositionComponentResolutionLayer => FirstDifference(position, component, resolution),
+            Jpeg2000Progression.ComponentPositionResolutionLayer => FirstDifference(component, position, resolution),
             _ => FirstDifference(resolution, component, position),
         };
     }

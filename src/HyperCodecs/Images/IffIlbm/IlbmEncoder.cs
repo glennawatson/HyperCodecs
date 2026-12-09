@@ -37,7 +37,7 @@ internal static class IlbmEncoder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height, nameof(size));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, (int)ushort.MaxValue, nameof(size));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, (int)ushort.MaxValue, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
 
         var mask = IlbmEncodeRows.HasTransparency(pixels, cancellationToken) ? IlbmMask.Plane : IlbmMask.None;

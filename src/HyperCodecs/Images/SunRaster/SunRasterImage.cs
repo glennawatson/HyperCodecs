@@ -23,7 +23,7 @@ internal static class SunRasterImage
     internal static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         var header = SunRasterHeader.Read(source, cancellationToken);
-        var outputLength = header.Size.RgbaByteCount;
+        var outputLength = header.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, outputLength, nameof(destination));
 
         var payload = source[SunRasterHeader.HeaderBytes..];
@@ -32,7 +32,7 @@ internal static class SunRasterImage
             throw new InvalidDataException("Truncated Sun rasterfile colour map or image data.");
         }
 
-        Span<uint> palette = stackalloc uint[SunRasterPixels.MaxColors];
+        Span<uint> palette = stackalloc uint[SunRasterPixels.MaximumColors];
 
         // Direct colour pixels have all three channels and do not use the indexed colour map.
         var colors = header.Depth <= SunRasterHeader.ByteDepth ? SunRasterPixels.FillPalette(payload[..header.MapLength], header.Depth, palette) : 0;

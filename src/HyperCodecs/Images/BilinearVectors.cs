@@ -16,7 +16,7 @@ internal static class BilinearVectors
     /// <param name="weight">The contribution of the second samples.</param>
     /// <returns>The interpolated samples.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static Vector128<float> Lerp(Vector128<float> first, Vector128<float> second, Vector128<float> weight) =>
+    internal static Vector128<float> LinearInterpolation(Vector128<float> first, Vector128<float> second, Vector128<float> weight) =>
         (first * (Vector128<float>.One - weight)) + (second * weight);
 
     /// <summary>Interpolates eight corresponding samples.</summary>
@@ -25,7 +25,7 @@ internal static class BilinearVectors
     /// <param name="weight">The contribution of the second samples.</param>
     /// <returns>The interpolated samples.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static Vector256<float> Lerp(Vector256<float> first, Vector256<float> second, Vector256<float> weight) =>
+    internal static Vector256<float> LinearInterpolation(Vector256<float> first, Vector256<float> second, Vector256<float> weight) =>
         (first * (Vector256<float>.One - weight)) + (second * weight);
 
     /// <summary>Rounds four in-range samples to the nearest byte using ties to even.</summary>

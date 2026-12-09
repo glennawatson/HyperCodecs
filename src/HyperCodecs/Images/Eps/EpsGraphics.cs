@@ -46,18 +46,18 @@ internal static class EpsGraphics
     /// <param name="state">The active graphics state.</param>
     /// <param name="gray">The gray component, where 1 is white.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void SetGray(scoped ref EpsDrawingState state, float gray) => SetRgb(ref state, gray, gray, gray);
+    internal static void SetGray(scoped ref EpsDrawingState state, float gray) => SetRedGreenBlue(ref state, gray, gray, gray);
 
     /// <summary>Updates the paint colour using clamped RGB components.</summary>
     /// <param name="state">The active graphics state.</param>
     /// <param name="red">The red component.</param>
     /// <param name="green">The green component.</param>
     /// <param name="blue">The blue component.</param>
-    internal static void SetRgb(scoped ref EpsDrawingState state, float red, float green, float blue)
+    internal static void SetRedGreenBlue(scoped ref EpsDrawingState state, float red, float green, float blue)
     {
         const int GreenShift = 8;
         const int RedShift = 16;
-        state.Pen = state.Pen with { Color = (RgbByte(red) << RedShift) | (RgbByte(green) << GreenShift) | RgbByte(blue) };
+        state.Pen = state.Pen with { Color = (RedGreenBlueByte(red) << RedShift) | (RedGreenBlueByte(green) << GreenShift) | RedGreenBlueByte(blue) };
     }
 
     /// <summary>Sets the thickness of the stroke in the current coordinate system.</summary>
@@ -135,5 +135,5 @@ internal static class EpsGraphics
     /// <summary>Converts one clamped PostScript colour component to an eight-bit channel.</summary>
     /// <param name="value">The user colour component.</param>
     /// <returns>The nearest eight-bit sample.</returns>
-    private static uint RgbByte(float value) => (uint)MathF.Round(Math.Clamp(value, 0, 1) * byte.MaxValue);
+    private static uint RedGreenBlueByte(float value) => (uint)MathF.Round(Math.Clamp(value, 0, 1) * byte.MaxValue);
 }

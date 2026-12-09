@@ -8,30 +8,30 @@ using System.Runtime.CompilerServices;
 namespace HyperCodecs.Images.Webp;
 
 /// <summary>A validated chunk range in a WebP RIFF file.</summary>
-/// <param name="Type">The FourCC interpreted as a little-endian value.</param>
+/// <param name="Type">The four-character code interpreted as a little-endian value.</param>
 /// <param name="Offset">The payload offset.</param>
 /// <param name="Length">The payload length before padding.</param>
 internal readonly record struct WebpChunk(uint Type, int Offset, int Length)
 {
-    /// <summary>The extended canvas header FourCC.</summary>
+    /// <summary>The extended canvas header four-character code.</summary>
     internal const uint Extended = 0x58385056U;
 
-    /// <summary>The lossless bitstream FourCC.</summary>
+    /// <summary>The lossless bitstream four-character code.</summary>
     internal const uint Lossless = 0x4C385056U;
 
-    /// <summary>The lossy bitstream FourCC.</summary>
+    /// <summary>The lossy bitstream four-character code.</summary>
     internal const uint Lossy = 0x20385056U;
 
-    /// <summary>The animation header FourCC.</summary>
+    /// <summary>The animation header four-character code.</summary>
     internal const uint Animation = 0x4D494E41U;
 
-    /// <summary>The animation frame FourCC.</summary>
+    /// <summary>The animation frame four-character code.</summary>
     internal const uint Frame = 0x464D4E41U;
 
-    /// <summary>The separate alpha bitstream FourCC.</summary>
+    /// <summary>The separate alpha bitstream four-character code.</summary>
     internal const uint Alpha = 0x48504C41U;
 
-    /// <summary>The FourCC and payload length prefix.</summary>
+    /// <summary>The four-character code and payload length prefix.</summary>
     internal const int HeaderBytes = sizeof(uint) * 2;
 
     /// <summary>Reads a header and validates its payload and alignment within the parent chunk.</summary>

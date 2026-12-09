@@ -45,8 +45,8 @@ public sealed class FitsImagesTests
     {
         var file = FitsTestFiles.ByteImage();
         var size = new ImageSize(FixtureSide, FixtureSide);
-        var rgba = new byte[size.RgbaByteCount + 1];
-        rgba[^1] = byte.MaxValue;
+        var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount + 1];
+        redGreenBlueAlpha[^1] = byte.MaxValue;
         byte[] expected =
         [
             0, 0, 0, 0xFF, 0x40, 0x40, 0x40, 0xFF,
@@ -55,9 +55,9 @@ public sealed class FitsImagesTests
 
         await Assert.That(FitsImages.Matches(file)).IsTrue();
         await Assert.That(FitsImages.GetSize(file, cancellationToken)).IsEqualTo(size);
-        await Assert.That(FitsImages.Decode(file, rgba, cancellationToken)).IsEqualTo(size);
-        await Assert.That(rgba.AsSpan(0, size.RgbaByteCount).SequenceEqual(expected)).IsTrue();
-        await Assert.That(rgba[^1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(FitsImages.Decode(file, redGreenBlueAlpha, cancellationToken)).IsEqualTo(size);
+        await Assert.That(redGreenBlueAlpha.AsSpan(0, size.RedGreenBlueAlphaByteCount).SequenceEqual(expected)).IsTrue();
+        await Assert.That(redGreenBlueAlpha[^1]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Reads exact signed integers, calibrated numbers and the transparent null projection.</summary>
@@ -78,41 +78,41 @@ public sealed class FitsImagesTests
         var size = new ImageSize(FixtureSide, FixtureSide);
         var raw = new short[Pixels];
         var physical = new double[Pixels];
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         short[] expectedRaw = [-1, 2, short.MinValue, 3];
-        byte[] expectedRgba =
+        byte[] expectedRedGreenBlueAlpha =
         [
             0, 0, 0, 0xFF, 0xBF, 0xBF, 0xBF, 0xFF,
             0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF,
         ];
 
-        var rawInfo = FitsImages.ReadRaw(source, raw, cancellationToken);
-        var physicalInfo = FitsImages.ReadPhysical(source, physical, cancellationToken);
-        await Assert.That(rawInfo).IsEqualTo(physicalInfo);
-        await Assert.That(rawInfo.SampleType).IsEqualTo(FitsSampleType.Int16);
-        await Assert.That(rawInfo.Scaling).IsEqualTo(new(Scale, Zero, short.MinValue));
+        var rawInformation = FitsImages.ReadRaw(source, raw, cancellationToken);
+        var physicalInformation = FitsImages.ReadPhysical(source, physical, cancellationToken);
+        await Assert.That(rawInformation).IsEqualTo(physicalInformation);
+        await Assert.That(rawInformation.SampleType).IsEqualTo(FitsSampleType.Int16);
+        await Assert.That(rawInformation.Scaling).IsEqualTo(new(Scale, Zero, short.MinValue));
         await Assert.That(raw.AsSpan().SequenceEqual(expectedRaw)).IsTrue();
         await Assert.That(physical[0]).IsEqualTo(Black);
         await Assert.That(physical[1]).IsEqualTo(Intermediate);
         await Assert.That(double.IsNaN(physical[ThirdSample])).IsTrue();
         await Assert.That(physical[LastSample]).IsEqualTo(White);
         await Assert.That(FitsImages.Decode(source, pixels, cancellationToken)).IsEqualTo(size);
-        await Assert.That(pixels.AsSpan().SequenceEqual(expectedRgba)).IsTrue();
+        await Assert.That(pixels.AsSpan().SequenceEqual(expectedRedGreenBlueAlpha)).IsTrue();
         await Assert.That(FitsImages.Decode(source, pixels, new(0, 0), new(Black, White), cancellationToken)).IsEqualTo(size);
-        await Assert.That(pixels.AsSpan().SequenceEqual(expectedRgba)).IsTrue();
+        await Assert.That(pixels.AsSpan().SequenceEqual(expectedRedGreenBlueAlpha)).IsTrue();
     }
 
     /// <summary>Walks past an empty primary and binary table to read either plane of a FITS image extension.</summary>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the test.</returns>
     [Test]
-    public async Task GetInfo_TableBeforeImage_SelectsTheCorrectPlane(CancellationToken cancellationToken)
+    public async Task GetInformation_TableBeforeImage_SelectsTheCorrectPlane(CancellationToken cancellationToken)
     {
-        const int ImageHdu = 2;
+        const int ImageHeaderDataUnit = 2;
         byte[] file =
         [
-            ..FitsTestFiles.Hdu([], ["SIMPLE  =                    T", ByteSamples, "NAXIS   =                    0", "EXTEND  =                    T"]),
-            ..FitsTestFiles.Hdu(
+            ..FitsTestFiles.HeaderDataUnit([], ["SIMPLE  =                    T", ByteSamples, "NAXIS   =                    0", "EXTEND  =                    T"]),
+            ..FitsTestFiles.HeaderDataUnit(
                 [0x10, 0x11, 0x12, 0x13],
                 [
                 "XTENSION= 'BINTABLE'",
@@ -125,7 +125,7 @@ public sealed class FitsImagesTests
                 "TFIELDS =                    1",
                 "TFORM1  = '1J      '",
             ]),
-            ..FitsTestFiles.Hdu(
+            ..FitsTestFiles.HeaderDataUnit(
                 [0x01, 0x02, 0x03, 0x04],
                 [
                 "XTENSION= 'IMAGE   '",
@@ -139,16 +139,16 @@ public sealed class FitsImagesTests
             ]),
         ];
 
-        var info = FitsImages.GetInfo(file, cancellationToken);
+        var information = FitsImages.GetInformation(file, cancellationToken);
         var samples = new byte[FixtureSide];
-        var selected = FitsImages.ReadRaw(file, samples, new(ImageHdu, 1), cancellationToken);
-        await Assert.That(info.HduIndex).IsEqualTo(ImageHdu);
-        await Assert.That(info.PlaneCount).IsEqualTo(FixtureSide);
-        await Assert.That(info).IsEqualTo(selected);
+        var selected = FitsImages.ReadRaw(file, samples, new(ImageHeaderDataUnit, 1), cancellationToken);
+        await Assert.That(information.HeaderDataUnitIndex).IsEqualTo(ImageHeaderDataUnit);
+        await Assert.That(information.PlaneCount).IsEqualTo(FixtureSide);
+        await Assert.That(information).IsEqualTo(selected);
         byte[] expectedSamples = [0x03, 0x04];
         await Assert.That(samples.AsSpan().SequenceEqual(expectedSamples)).IsTrue();
-        await Assert.That(() => FitsImages.GetInfo(file, new(ImageHdu, FixtureSide), cancellationToken)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => FitsImages.GetInfo(file, new(1, 0), cancellationToken)).Throws<NotSupportedException>();
+        await Assert.That(() => FitsImages.GetInformation(file, new(ImageHeaderDataUnit, FixtureSide), cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => FitsImages.GetInformation(file, new(1, 0), cancellationToken)).Throws<NotSupportedException>();
     }
 
     /// <summary>Writes fixed card fields, big-endian data, and exact header and raster padding.</summary>
@@ -157,14 +157,14 @@ public sealed class FitsImagesTests
     [Test]
     public async Task Encode_GrayImage_MatchesIndependentlyWrittenFile(CancellationToken cancellationToken)
     {
-        byte[] rgba =
+        byte[] redGreenBlueAlpha =
         [
             0, 0, 0, 0xFF, 0x40, 0x40, 0x40, 0xFF,
             0x80, 0x80, 0x80, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
         ];
 
         var writer = new ArrayBufferWriter<byte>();
-        FitsImages.Encode(rgba, new(FixtureSide, FixtureSide), writer, cancellationToken);
+        FitsImages.Encode(redGreenBlueAlpha, new(FixtureSide, FixtureSide), writer, cancellationToken);
         await Assert.That(writer.WrittenSpan.SequenceEqual(FitsTestFiles.ByteImage())).IsTrue();
     }
 
@@ -188,15 +188,15 @@ public sealed class FitsImagesTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the test.</returns>
     [Test]
-    public async Task EncodeImageExtension_EmptyPrimary_WritesCompleteImageHdu(CancellationToken cancellationToken)
+    public async Task EncodeImageExtension_EmptyPrimary_WritesCompleteImageHeaderDataUnit(CancellationToken cancellationToken)
     {
         var writer = new ArrayBufferWriter<byte>();
         FitsImages.EncodeSamples<byte>([], [], FitsScaling.Identity, writer, cancellationToken);
         FitsImages.EncodeImageExtension([-1], [1], FitsScaling.Identity, writer, cancellationToken);
         byte[] expected =
         [
-            ..FitsTestFiles.Hdu([], ["SIMPLE  =                    T", ByteSamples, "NAXIS   =                    0", "EXTEND  =                    T"]),
-            ..FitsTestFiles.Hdu(
+            ..FitsTestFiles.HeaderDataUnit([], ["SIMPLE  =                    T", ByteSamples, "NAXIS   =                    0", "EXTEND  =                    T"]),
+            ..FitsTestFiles.HeaderDataUnit(
                 [0xFF, 0xFF, 0xFF, 0xFF],
                 [
                 "XTENSION= 'IMAGE   '",
@@ -212,16 +212,16 @@ public sealed class FitsImagesTests
     }
 
     /// <summary>Rejects colored or transparent pixels before writing any FITS bytes.</summary>
-    /// <param name="rgba">The packed pixel that cannot round trip.</param>
+    /// <param name="redGreenBlueAlpha">The packed pixel that cannot round trip.</param>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the test.</returns>
     [Test]
     [Arguments(0x010100FFU)]
     [Arguments(0x0101017FU)]
-    public async Task Encode_PixelCannotRoundTrip_LeavesOutputUntouched(uint rgba, CancellationToken cancellationToken)
+    public async Task Encode_PixelCannotRoundTrip_LeavesOutputUntouched(uint redGreenBlueAlpha, CancellationToken cancellationToken)
     {
         var raster = new byte[sizeof(uint)];
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(raster, rgba);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(raster, redGreenBlueAlpha);
         var writer = new ArrayBufferWriter<byte>();
 
         await Assert.That(() => FitsImages.Encode(raster, new(1, 1), writer, cancellationToken)).Throws<ArgumentException>();
@@ -255,9 +255,9 @@ public sealed class FitsImagesTests
         var writer = new ArrayBufferWriter<byte>();
         FitsImages.EncodeSamples([Sample], axes, FitsScaling.Identity, writer, cancellationToken);
         var decoded = new byte[1];
-        var info = FitsImages.ReadRaw(writer.WrittenSpan, decoded, cancellationToken);
+        var information = FitsImages.ReadRaw(writer.WrittenSpan, decoded, cancellationToken);
         await Assert.That(writer.WrittenSpan[^FitsTestFiles.Block]).IsEqualTo(Sample);
-        await Assert.That(info.PlaneCount).IsEqualTo(1);
+        await Assert.That(information.PlaneCount).IsEqualTo(1);
         await Assert.That(decoded[0]).IsEqualTo(Sample);
     }
 

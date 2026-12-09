@@ -107,7 +107,7 @@ internal sealed class Vp9Picture
         CopyPlane(Plane(0), frame.Y, Columns * CellSide, Width, Height, cancellationToken);
         var chromaStride = (Columns * CellSide) >> HorizontalChromaShift;
         CopyPlane(Plane(1), frame.U, chromaStride, frame.ChromaWidth, frame.ChromaHeight, cancellationToken);
-        CopyPlane(Plane(Vp9NeighborContext.CrPlane), frame.V, chromaStride, frame.ChromaWidth, frame.ChromaHeight, cancellationToken);
+        CopyPlane(Plane(Vp9NeighborContext.ChromaRedPlane), frame.V, chromaStride, frame.ChromaWidth, frame.ChromaHeight, cancellationToken);
     }
 
     /// <summary>Releases the reusable storage when the decoder is disposed.</summary>

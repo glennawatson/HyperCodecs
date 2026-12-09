@@ -37,19 +37,19 @@ internal static class Av1StillHeaders
     private const int ColorDescriptionBits = 24;
 
     /// <summary>Reads the sequence header and checks its mandatory trailing bits.</summary>
-    /// <param name="payload">The sequence header OBU body.</param>
+    /// <param name="payload">The sequence header open bitstream unit body.</param>
     /// <param name="cancellationToken">Cancels padding validation.</param>
     /// <returns>The dimensions and decoding options of the reduced still sequence.</returns>
     /// <exception cref="NotSupportedException">The profile, operating mode, dimensions, or prediction tools are outside the implemented subset.</exception>
     internal static Av1StillSequence ReadSequence(ReadOnlySpan<byte> payload, CancellationToken cancellationToken)
     {
-        var reader = new MsbBitReader(payload);
+        var reader = new MostSignificantBitReader(payload);
         var profile = reader.Read(ProfileBits);
         var stillPicture = reader.ReadBit();
         var reducedHeader = reader.ReadBit();
         if (profile != 0 || !stillPicture || !reducedHeader)
         {
-            ThrowUnsupported(ref reader, "AVIF decoding supports only AV1 Main profile reduced-still headers.");
+            throw CreateUnsupported(ref reader, "AVIF decoding supports only AV1 Main profile reduced-still headers.");
         }
 
         reader.Skip(LevelBits);
@@ -59,7 +59,7 @@ internal static class Av1StillHeaders
         var fullRange = ReadColor(ref reader);
         if (reader.ReadBit() || size.Width > superblock || size.Height > superblock)
         {
-            ThrowUnsupported(ref reader, "AVIF decoding does not support film grain or more than one superblock.");
+            throw CreateUnsupported(ref reader, "AVIF decoding does not support film grain or more than one superblock.");
         }
 
         CheckTrailing(ref reader, cancellationToken);
@@ -67,14 +67,14 @@ internal static class Av1StillHeaders
     }
 
     /// <summary>Reads the reduced key frame header up to its byte-aligned tile data.</summary>
-    /// <param name="payload">The frame OBU body.</param>
+    /// <param name="payload">The frame open bitstream unit body.</param>
     /// <returns>The tile offset, quantizer and block coding flags.</returns>
     /// <exception cref="InvalidDataException">The frame header is truncated or its alignment bits are not zero.</exception>
     internal static Av1StillFrame ReadFrame(ReadOnlySpan<byte> payload)
     {
-        var reader = new MsbBitReader(payload);
-        var updateCdf = !reader.ReadBit();
-        var screenTools = ReadTileInfo(ref reader);
+        var reader = new MostSignificantBitReader(payload);
+        var updateCumulativeDistribution = !reader.ReadBit();
+        var screenTools = ReadTileInformation(ref reader);
         var baseQuantizer = ReadQuantizer(ref reader);
         var selectTransformSize = ReadFilterAndTransform(ref reader, baseQuantizer);
         reader.Skip(1); // reduced_tx_set has no effect on zero-residual reconstruction.
@@ -84,13 +84,13 @@ internal static class Av1StillHeaders
             throw new InvalidDataException("Invalid AV1 frame header alignment.");
         }
 
-        return new((int)(reader.BitPosition / ByteBits), baseQuantizer, selectTransformSize, screenTools, updateCdf);
+        return new((int)(reader.BitPosition / ByteBits), baseQuantizer, selectTransformSize, screenTools, updateCumulativeDistribution);
     }
 
     /// <summary>Reads the coded width and height, both stored as one less than their values.</summary>
     /// <param name="reader">The sequence header bits.</param>
     /// <returns>The coded frame size in pixels.</returns>
-    private static ImageSize ReadSize(ref MsbBitReader reader)
+    private static ImageSize ReadSize(ref MostSignificantBitReader reader)
     {
         var widthBits = (int)reader.Read(SizeWidthBits) + 1;
         var heightBits = (int)reader.Read(SizeWidthBits) + 1;
@@ -99,25 +99,25 @@ internal static class Av1StillHeaders
 
     /// <summary>Rejects intra filtering, super-resolution, CDEF and restoration.</summary>
     /// <param name="reader">The sequence header bits.</param>
-    private static void CheckSequenceTools(ref MsbBitReader reader)
+    private static void CheckSequenceTools(ref MostSignificantBitReader reader)
     {
         var filterIntra = reader.ReadBit();
-        reader.Skip(1); // Intra-edge filtering has no effect on DC prediction.
+        reader.Skip(1); // Intra-edge filtering has no effect on average prediction.
         const int PostfilterBits = 3;
         if (filterIntra || reader.Read(PostfilterBits) != 0)
         {
-            ThrowUnsupported(ref reader, "AVIF decoding does not support filter-intra, super-resolution, CDEF or restoration.");
+            throw CreateUnsupported(ref reader, "AVIF decoding does not support filter-intra, super-resolution, CDEF or restoration.");
         }
     }
 
     /// <summary>Reads only eight-bit monochrome colour configurations.</summary>
     /// <param name="reader">The sequence header bits.</param>
     /// <returns>True for full-range luma.</returns>
-    private static bool ReadColor(ref MsbBitReader reader)
+    private static bool ReadColor(ref MostSignificantBitReader reader)
     {
         if (reader.ReadBit() || !reader.ReadBit())
         {
-            ThrowUnsupported(ref reader, "AVIF decoding supports only 8-bit monochrome AV1.");
+            throw CreateUnsupported(ref reader, "AVIF decoding supports only 8-bit monochrome AV1.");
         }
 
         if (reader.ReadBit())
@@ -128,11 +128,11 @@ internal static class Av1StillHeaders
         return reader.ReadBit();
     }
 
-    /// <summary>Validates the sequence OBU's trailing one bit and any zero padding.</summary>
+    /// <summary>Validates the sequence open bitstream unit's trailing one bit and any zero padding.</summary>
     /// <param name="reader">The sequence header bits.</param>
     /// <param name="cancellationToken">Cancels padding validation.</param>
     /// <exception cref="InvalidDataException">The trailing bits are missing or malformed.</exception>
-    private static void CheckTrailing(ref MsbBitReader reader, CancellationToken cancellationToken)
+    private static void CheckTrailing(ref MostSignificantBitReader reader, CancellationToken cancellationToken)
     {
         if (!reader.ReadBit() || reader.IsOverrun)
         {
@@ -152,7 +152,7 @@ internal static class Av1StillHeaders
     /// <summary>Reads screen tools and skips the single-superblock uniform tile flag.</summary>
     /// <param name="reader">The frame header bits.</param>
     /// <returns>True if palette coding may be present.</returns>
-    private static bool ReadTileInfo(ref MsbBitReader reader)
+    private static bool ReadTileInformation(ref MostSignificantBitReader reader)
     {
         var screenTools = reader.ReadBit();
         if (screenTools)
@@ -163,7 +163,7 @@ internal static class Av1StillHeaders
         var differentRenderSize = reader.ReadBit();
         if (differentRenderSize || (screenTools && reader.ReadBit()))
         {
-            ThrowUnsupported(ref reader, "AVIF decoding does not support alternate render sizes or intra block copy.");
+            throw CreateUnsupported(ref reader, "AVIF decoding does not support alternate render sizes or intra block copy.");
         }
 
         reader.Skip(1); // Both uniform and non-uniform spacing infer a single tile for one superblock.
@@ -173,12 +173,12 @@ internal static class Av1StillHeaders
     /// <summary>Reads the base quantizer while rejecting per-block quantization tools.</summary>
     /// <param name="reader">The frame header bits.</param>
     /// <returns>The base quantizer index.</returns>
-    private static int ReadQuantizer(ref MsbBitReader reader)
+    private static int ReadQuantizer(ref MostSignificantBitReader reader)
     {
         var baseQuantizer = (int)reader.Read(ByteBits);
         if (reader.ReadBit() || reader.ReadBit() || reader.ReadBit() || (baseQuantizer != 0 && reader.ReadBit()))
         {
-            ThrowUnsupported(ref reader, "AVIF decoding does not support DC quantizer deltas, quantization matrices, segmentation or block quantizers.");
+            throw CreateUnsupported(ref reader, "AVIF decoding does not support DC quantizer deltas, quantization matrices, segmentation or block quantizers.");
         }
 
         return baseQuantizer;
@@ -188,7 +188,7 @@ internal static class Av1StillHeaders
     /// <param name="reader">The frame header bits.</param>
     /// <param name="baseQuantizer">The base quantizer index, zero for lossless.</param>
     /// <returns>True for explicit transform size selection.</returns>
-    private static bool ReadFilterAndTransform(ref MsbBitReader reader, int baseQuantizer)
+    private static bool ReadFilterAndTransform(ref MostSignificantBitReader reader, int baseQuantizer)
     {
         if (baseQuantizer == 0)
         {
@@ -199,7 +199,7 @@ internal static class Av1StillHeaders
         reader.Skip(SharpnessBits);
         if (level != 0 || (reader.ReadBit() && reader.ReadBit()))
         {
-            ThrowUnsupported(ref reader, "AVIF decoding does not support frame deblocking or updated loop filter deltas.");
+            throw CreateUnsupported(ref reader, "AVIF decoding does not support frame deblocking or updated loop filter deltas.");
         }
 
         return reader.ReadBit();
@@ -208,15 +208,7 @@ internal static class Av1StillHeaders
     /// <summary>Distinguishes missing header bits from an unimplemented coding tool.</summary>
     /// <param name="reader">The reader at the unsupported field.</param>
     /// <param name="message">The reason the coding tool is unsupported.</param>
-    /// <exception cref="InvalidDataException">The field ran past the header.</exception>
-    /// <exception cref="NotSupportedException">The coding tool is outside the implemented subset.</exception>
-    private static void ThrowUnsupported(ref MsbBitReader reader, string message)
-    {
-        if (reader.IsOverrun)
-        {
-            throw new InvalidDataException("Truncated AV1 header.");
-        }
-
-        throw new NotSupportedException(message);
-    }
+    /// <returns>An invalid data error for a truncated header, otherwise a not supported error.</returns>
+    private static Exception CreateUnsupported(ref MostSignificantBitReader reader, string message) =>
+        reader.IsOverrun ? new InvalidDataException("Truncated AV1 header.") : new NotSupportedException(message);
 }

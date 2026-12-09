@@ -39,10 +39,10 @@ public class Yuv4Mpeg2EncoderBenchmarks
     private byte[] _y = [];
 
     /// <summary>The input blue-difference chroma plane.</summary>
-    private byte[] _cb = [];
+    private byte[] _chromaBlue = [];
 
     /// <summary>The input red-difference chroma plane.</summary>
-    private byte[] _cr = [];
+    private byte[] _chromaRed = [];
 
     /// <summary>The format of the benchmark stream.</summary>
     private Yuv4Mpeg2Format _format;
@@ -60,13 +60,13 @@ public class Yuv4Mpeg2EncoderBenchmarks
     {
         _format = new(Edge, Edge, Yuv4Mpeg2Chroma.Yuv420Mpeg2, Yuv4Mpeg2Interlace.Progressive, new(FrameRateNumerator, FrameRateDenominator), new(1, 1));
         _y = new byte[Edge * Edge];
-        _cb = new byte[_y.Length / LumaToChroma];
-        _cr = new byte[_cb.Length];
+        _chromaBlue = new byte[_y.Length / LumaToChroma];
+        _chromaRed = new byte[_chromaBlue.Length];
         var random = new SeededRandom(SampleSeed);
         random.NextBytes(_y);
-        random.NextBytes(_cb);
-        random.NextBytes(_cr);
-        _output = new(HeaderCapacity + _y.Length + _cb.Length + _cr.Length);
+        random.NextBytes(_chromaBlue);
+        random.NextBytes(_chromaRed);
+        _output = new(HeaderCapacity + _y.Length + _chromaBlue.Length + _chromaRed.Length);
     }
 
     /// <summary>Writes a stream header, one frame marker and the 4:2:0 planes.</summary>
@@ -75,7 +75,7 @@ public class Yuv4Mpeg2EncoderBenchmarks
     public int Encode()
     {
         _output.ResetWrittenCount();
-        Yuv4Mpeg2Encoder.Encode(_format, new(_y, _cb, _cr), _output, CancellationToken.None);
+        Yuv4Mpeg2Encoder.Encode(_format, new(_y, _chromaBlue, _chromaRed), _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 
@@ -95,7 +95,7 @@ public class Yuv4Mpeg2EncoderBenchmarks
     public int WriteFrame()
     {
         _output.ResetWrittenCount();
-        Yuv4Mpeg2Encoder.WriteFrame(_format, new(_y, _cb, _cr), _output, CancellationToken.None);
+        Yuv4Mpeg2Encoder.WriteFrame(_format, new(_y, _chromaBlue, _chromaRed), _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 }

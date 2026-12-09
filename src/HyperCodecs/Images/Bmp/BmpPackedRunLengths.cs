@@ -22,7 +22,7 @@ internal static class BmpPackedRunLengths
         cancellationToken.ThrowIfCancellationRequested();
         destination.Clear();
         var packed = layout.Header.BitsPerPixel == BmpHeader.NibbleDepth;
-        var reader = new BmpRleReader(source, layout.Header.Size, packed);
+        var reader = new BmpRunLengthReader(source, layout.Header.Size, packed);
         while (reader.TryRead(out var run, cancellationToken))
         {
             var row = destination.Slice(run.Row * stride, stride);
@@ -39,9 +39,9 @@ internal static class BmpPackedRunLengths
 
     /// <summary>Writes one RLE8 run without looking up colors.</summary>
     /// <param name="target">The exact bytes covered by the run.</param>
-    /// <param name="run">The validated RLE command.</param>
+    /// <param name="run">The validated run-length command.</param>
     /// <param name="entries">The number of palette entries.</param>
-    private static void WriteBytes(Span<byte> target, scoped in BmpRleRun run, int entries)
+    private static void WriteBytes(Span<byte> target, scoped in BmpRunLengthRun run, int entries)
     {
         if (run.Literal.IsEmpty)
         {
@@ -50,7 +50,7 @@ internal static class BmpPackedRunLengths
             return;
         }
 
-        if (entries < BmpPalette.MaxEntries)
+        if (entries < BmpPalette.MaximumEntries)
         {
             BmpPackedRows.ValidateIndices(run.Literal, run.Count, BmpHeader.IndexDepth, entries);
         }
@@ -60,9 +60,9 @@ internal static class BmpPackedRunLengths
 
     /// <summary>Writes an RLE4 run, preserving nibbles outside its bounds.</summary>
     /// <param name="row">The destination scanline.</param>
-    /// <param name="run">The validated RLE command.</param>
+    /// <param name="run">The validated run-length command.</param>
     /// <param name="entries">The number of palette entries.</param>
-    private static void WriteNibbles(Span<byte> row, scoped in BmpRleRun run, int entries)
+    private static void WriteNibbles(Span<byte> row, scoped in BmpRunLengthRun run, int entries)
     {
         var target = row[(run.Column / BmpRows.NibblesPerByte)..];
         var odd = (run.Column & 1) != 0;

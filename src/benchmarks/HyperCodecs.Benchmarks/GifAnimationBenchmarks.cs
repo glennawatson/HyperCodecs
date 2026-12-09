@@ -69,7 +69,7 @@ public class GifAnimationBenchmarks
 
         remaining[0] = fixture[^1];
         _source = source;
-        _output = new byte[GifImage.GetSize(source, CancellationToken.None).RgbaByteCount];
+        _output = new byte[GifImage.GetSize(source, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Writes the indexed image after composing any preceding frames.</summary>

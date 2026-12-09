@@ -17,7 +17,7 @@ internal readonly record struct JpegXtAlphaComposition(JpegXtAlphaMode Mode, ush
     private const int MatteOffset = sizeof(ushort);
 
     /// <summary>The byte offset of the final reserved field.</summary>
-    private const int ReservedOffset = MatteOffset + ((JpegXtRgba.Blue + 1) * sizeof(ushort));
+    private const int ReservedOffset = MatteOffset + ((JpegXtRedGreenBlueAlpha.Blue + 1) * sizeof(ushort));
 
     /// <summary>Reads the Part 9 alpha composition method.</summary>
     /// <param name="source">The AMUL box payload.</param>
@@ -44,6 +44,6 @@ internal readonly record struct JpegXtAlphaComposition(JpegXtAlphaMode Mode, ush
             mode,
             BinaryPrimitives.ReadUInt16BigEndian(matte),
             BinaryPrimitives.ReadUInt16BigEndian(matte[sizeof(ushort)..]),
-            BinaryPrimitives.ReadUInt16BigEndian(matte[(JpegXtRgba.Blue * sizeof(ushort))..]));
+            BinaryPrimitives.ReadUInt16BigEndian(matte[(JpegXtRedGreenBlueAlpha.Blue * sizeof(ushort))..]));
     }
 }

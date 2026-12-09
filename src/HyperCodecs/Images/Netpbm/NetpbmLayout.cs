@@ -19,8 +19,8 @@ internal readonly record struct NetpbmLayout(ImageSize Size, int Depth, int Maxi
     internal const int GrayAlphaDepth = sizeof(ushort);
 
     /// <summary>The depth of a truecolor pixel.</summary>
-    internal const int RgbDepth = ImageSize.PixelBytes - 1;
+    internal const int RedGreenBlueDepth = ImageSize.PixelBytes - 1;
 
     /// <summary>The depth of a truecolor pixel with alpha.</summary>
-    internal const int RgbAlphaDepth = ImageSize.PixelBytes;
+    internal const int RedGreenBlueAlphaDepth = ImageSize.PixelBytes;
 }

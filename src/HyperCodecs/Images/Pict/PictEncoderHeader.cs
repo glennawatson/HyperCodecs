@@ -17,7 +17,7 @@ internal static class PictEncoderHeader
     internal const int ComponentCount = 3;
 
     /// <summary>The high-order rowBytes bit that distinguishes a PixMap from a BitMap.</summary>
-    private const int PixMapFlag = 0x8000;
+    private const int PixelMapFlag = 0x8000;
 
     /// <summary>The low rowBytes bits available for the unpacked stride.</summary>
     private const int RowBytesMask = 0x3FFF;
@@ -28,17 +28,17 @@ internal static class PictEncoderHeader
     /// <summary>The size of the picture header through its extended HeaderOp payload.</summary>
     private const int PictureHeaderBytes = 40;
 
-    /// <summary>The size of a Clip record with a rectangular region, including the opcode.</summary>
+    /// <summary>The size of a Clip record with a rectangular region, including the operation code.</summary>
     private const int ClipRecordBytes = 12;
 
-    /// <summary>The size of DirectBitsRect's opcode and fixed operands.</summary>
+    /// <summary>The size of DirectBitsRect's operation code and fixed operands.</summary>
     private const int BitmapHeaderBytes = 70;
 
-    /// <summary>The version opcode and version marker.</summary>
+    /// <summary>The version operation code and version marker.</summary>
     private const uint VersionTag = 0x001102FF;
 
-    /// <summary>The HeaderOp opcode.</summary>
-    private const ushort HeaderOp = 0x0C00;
+    /// <summary>The HeaderOp operation code.</summary>
+    private const ushort HeaderOperation = 0x0C00;
 
     /// <summary>The header version word for extended version 2.</summary>
     private const ushort ExtendedVersion = 0xFFFE;
@@ -46,14 +46,14 @@ internal static class PictEncoderHeader
     /// <summary>The stored resolution as a 16.16 fixed-point value indicating 72 dpi.</summary>
     private const uint Resolution = 0x00480000;
 
-    /// <summary>The opcode that establishes the clip region.</summary>
-    private const ushort ClipOp = 0x0001;
+    /// <summary>The operation code that establishes the clip region.</summary>
+    private const ushort ClipOperation = 0x0001;
 
     /// <summary>The size of a fully rectangular region, including its size word.</summary>
     private const ushort RectangleRegionBytes = ClipRecordBytes - sizeof(ushort);
 
-    /// <summary>The DirectBitsRect opcode.</summary>
-    private const ushort DirectBitsRect = 0x009A;
+    /// <summary>The DirectBitsRect operation code.</summary>
+    private const ushort DirectBitsRectangle = 0x009A;
 
     /// <summary>The required PixMap base address placeholder.</summary>
     private const uint BaseAddress = 0x000000FF;
@@ -81,7 +81,7 @@ internal static class PictEncoderHeader
         file.Clear();
         var fields = file[PreambleBytes..];
         WritePicture(ref fields, size);
-        Word(ref fields, ClipOp);
+        Word(ref fields, ClipOperation);
         Word(ref fields, RectangleRegionBytes);
         Rectangle(ref fields, size);
         WriteBitmap(ref fields, size);
@@ -97,7 +97,7 @@ internal static class PictEncoderHeader
         Word(ref fields, 0);
         Rectangle(ref fields, size);
         Long(ref fields, VersionTag);
-        Word(ref fields, HeaderOp);
+        Word(ref fields, HeaderOperation);
         Word(ref fields, ExtendedVersion);
         Word(ref fields, 0);
         Long(ref fields, Resolution);
@@ -111,9 +111,9 @@ internal static class PictEncoderHeader
     /// <param name="size">The dimensions of all three rectangles.</param>
     private static void WriteBitmap(ref Span<byte> fields, ImageSize size)
     {
-        Word(ref fields, DirectBitsRect);
+        Word(ref fields, DirectBitsRectangle);
         Long(ref fields, BaseAddress);
-        Word(ref fields, (ushort)(PixMapFlag | (size.Width * ImageSize.PixelBytes)));
+        Word(ref fields, (ushort)(PixelMapFlag | (size.Width * ImageSize.PixelBytes)));
         Rectangle(ref fields, size);
         Word(ref fields, 0);
         Word(ref fields, size.Width == 1 ? (ushort)1 : PackComponents);

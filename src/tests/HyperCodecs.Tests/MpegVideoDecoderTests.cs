@@ -5,7 +5,7 @@
 namespace HyperCodecs.Tests;
 
 /// <summary>Tests MPEG pictures and their presentation order at the public video decoder entry point.</summary>
-public sealed class MpegVideoDecoderTests
+public sealed partial class MpegVideoDecoderTests
 {
     /// <summary>The width and height of one 4:2:0 macroblock.</summary>
     private const int Side = 16;
@@ -193,7 +193,7 @@ public sealed class MpegVideoDecoderTests
         var destination = packet.Begin(0, StartBytes + PictureHeaderBytes + slice.Length, time, 0, false);
         ReadOnlySpan<byte> start = [0, 0, 1, 0];
         start.CopyTo(destination);
-        var bits = new Bits.MsbBitWriter(destination.Slice(StartBytes, PictureHeaderBytes));
+        var bits = new Bits.MostSignificantBitWriter(destination.Slice(StartBytes, PictureHeaderBytes));
         bits.Write((uint)time, TemporalBits);
         bits.Write((uint)type, TypeBits);
         bits.Write(ushort.MaxValue, DelayBits);

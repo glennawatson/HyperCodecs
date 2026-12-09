@@ -8,7 +8,7 @@ namespace HyperCodecs.Images.Psd;
 internal static class PsdColorMath
 {
     /// <summary>The maximum packed sample.</summary>
-    private const float SampleMax = byte.MaxValue;
+    private const float SampleMaximum = byte.MaxValue;
 
     /// <summary>The offset for rounding a nonnegative float to the nearest byte.</summary>
     private const float RoundHalfUp = 0.5F;
@@ -20,7 +20,7 @@ internal static class PsdColorMath
     private const float WordChromaNeutral = 32768F / ushort.MaxValue;
 
     /// <summary>The CIELAB luminance limit.</summary>
-    private const float LabLumaMax = 100;
+    private const float LabLumaMaximum = 100;
 
     /// <summary>The luminance transform offset.</summary>
     private const float LabOffset = 16;
@@ -95,7 +95,7 @@ internal static class PsdColorMath
     /// <param name="value">A linear or encoded sample, depending on the caller.</param>
     /// <returns>The eight-bit sample.</returns>
     internal static byte Quantize(float value) => value > 0
-        ? (byte)((MathF.Min(value, 1) * SampleMax) + RoundHalfUp)
+        ? (byte)((MathF.Min(value, 1) * SampleMaximum) + RoundHalfUp)
         : (byte)0;
 
     /// <summary>Unblends a partially transparent sample from its matte.</summary>
@@ -110,7 +110,7 @@ internal static class PsdColorMath
     /// <summary>Returns the normalized sample representing neutral chroma.</summary>
     /// <param name="depth">The Lab sample depth.</param>
     /// <returns>The neutral sample.</returns>
-    internal static float LabNeutral(int depth) => depth == PsdHeader.ByteDepth ? ByteChromaMidpoint / SampleMax : WordChromaNeutral;
+    internal static float LabNeutral(int depth) => depth == PsdHeader.ByteDepth ? ByteChromaMidpoint / SampleMaximum : WordChromaNeutral;
 
     /// <summary>Converts D50 Lab to nominal sRGB.</summary>
     /// <param name="lightness">The normalized lightness.</param>
@@ -122,12 +122,12 @@ internal static class PsdColorMath
     internal static void WriteLab(float lightness, float redGreen, float yellowBlue, int depth, float alpha, Span<byte> destination)
     {
         var neutral = LabNeutral(depth);
-        var fy = ((lightness * LabLumaMax) + LabOffset) / LabScale;
-        var fx = fy + (((redGreen - neutral) * SampleMax) / LabChromaAScale);
-        var fz = fy - (((yellowBlue - neutral) * SampleMax) / LabChromaBScale);
-        var x = WhiteX * ToXyz(fx);
-        var y = ToXyz(fy);
-        var z = WhiteZ * ToXyz(fz);
+        var compressedY = ((lightness * LabLumaMaximum) + LabOffset) / LabScale;
+        var compressedX = compressedY + (((redGreen - neutral) * SampleMaximum) / LabChromaAScale);
+        var compressedZ = compressedY - (((yellowBlue - neutral) * SampleMaximum) / LabChromaBScale);
+        var x = WhiteX * ToXyz(compressedX);
+        var y = ToXyz(compressedY);
+        var z = WhiteZ * ToXyz(compressedZ);
         var red = ToSrgb((RedX * x) + (RedY * y) + (RedZ * z));
         var green = ToSrgb((GreenX * x) + (GreenY * y) + (GreenZ * z));
         var blue = ToSrgb((BlueX * x) + (BlueY * y) + (BlueZ * z));

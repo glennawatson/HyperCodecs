@@ -21,13 +21,13 @@ internal sealed class H264PictureJob : DecodeJob
     private readonly List<H264Picture> _users = [];
 
     /// <summary>Gets the picture the job decodes into.</summary>
-    internal H264Picture Picture { get; private set; } = null!;
+    internal H264Picture Picture { get => RequiredState.Value(field); private set; }
 
     /// <summary>Gets the sequence parameter set of the picture, which gives the cropping.</summary>
-    internal H264Sps? Sps { get; private set; }
+    internal H264SequenceParameterSet? SequenceParameterSet { get; private set; }
 
     /// <summary>Gets the frame the finished picture is copied into.</summary>
-    internal VideoFrame Frame { get; private set; } = null!;
+    internal VideoFrame Frame { get => RequiredState.Value(field); private set; }
 
     /// <summary>Gets the number of slices.</summary>
     internal int SliceCount { get; private set; }
@@ -45,7 +45,7 @@ internal sealed class H264PictureJob : DecodeJob
     {
         Picture = picture;
         Frame = frame;
-        Sps = null;
+        SequenceParameterSet = null;
         SliceCount = 0;
         StartRun();
         Use(picture);
@@ -67,7 +67,7 @@ internal sealed class H264PictureJob : DecodeJob
 
     /// <summary>Notes the sequence parameter set the picture is decoded with.</summary>
     /// <param name="sequenceParameterSet">The set.</param>
-    internal void SetSps(H264Sps sequenceParameterSet) => Sps = sequenceParameterSet;
+    internal void SetSequenceParameterSet(H264SequenceParameterSet sequenceParameterSet) => SequenceParameterSet = sequenceParameterSet;
 
     /// <summary>Holds a picture in use until the job is done, unless the job already does.</summary>
     /// <param name="picture">The picture.</param>

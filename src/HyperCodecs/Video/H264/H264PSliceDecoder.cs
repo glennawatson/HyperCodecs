@@ -10,7 +10,7 @@ namespace HyperCodecs.H264;
 
 /// <summary>Reads the macroblocks of P slices coded with CAVLC and has them reconstructed.</summary>
 [DebuggerDisplay("H264PSliceDecoder")]
-internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
+internal sealed class H264PSliceDecoder : IH264ContextAdaptiveVariableLengthCodingMacroblocks
 {
     /// <summary>The first mb_type of the intra macroblocks in a P slice.</summary>
     private const int IntraOffset = 5;
@@ -19,7 +19,7 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
     private const int Partitions8x8 = 3;
 
     /// <summary>The mb_type of a macroblock of four 8x8 partitions that all use the first reference.</summary>
-    private const int Partitions8x8FirstRef = 4;
+    private const int Partitions8x8FirstReference = 4;
 
     /// <summary>The largest sub_mb_type.</summary>
     private const int MaxSubType = 3;
@@ -40,7 +40,7 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
     private readonly H264IntraSliceDecoder _intra = new();
 
     /// <summary>The macroblock being decoded.</summary>
-    private readonly H264CurrentMb _macroblock;
+    private readonly H264CurrentMacroblock _macroblock;
 
     /// <summary>The work area that holds the macroblock the intra decoder works on.</summary>
     private readonly H264SliceWork _work;
@@ -49,10 +49,10 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
     private readonly H264MotionPrediction _motion = new();
 
     /// <summary>The picture being decoded.</summary>
-    private H264Picture _picture = null!;
+    private H264Picture? _picture;
 
     /// <summary>The frames the slice predicts from, by reference index.</summary>
-    private H264RefPicture[] _refs = null!;
+    private H264ReferencePicture[]? _references;
 
     /// <summary>Whether the pictures may use the 8x8 transform.</summary>
     private bool _transform8x8Allowed;
@@ -70,10 +70,16 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
     /// <param name="work">The decoder's working memory.</param>
     internal H264PSliceDecoder(H264SliceWork work)
     {
-        _macroblock = work.Mb;
+        _macroblock = work.Macroblock;
         _work = work;
         _predictor = new(work);
     }
+
+    /// <summary>Gets the frames the slice predicts from, by reference index.</summary>
+    private H264ReferencePicture[] References => RequiredState.Value(_references);
+
+    /// <summary>Gets the picture being decoded.</summary>
+    private H264Picture Picture => RequiredState.Value(_picture);
 
     /// <summary>Points the decoder at a P slice, so one object serves every slice of a worker.</summary>
     /// <param name="picture">The picture to decode into.</param>
@@ -81,70 +87,75 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
     /// <param name="scale">The level scale factors.</param>
     /// <param name="slice">The number of the slice.</param>
     /// <param name="header">The slice header, which gives the starting quantiser and the weights.</param>
-    /// <param name="refs">Reference list 0.</param>
-    internal void Bind(H264Picture picture, H264Pps pictureParameterSet, H264LevelScale scale, int slice, H264SliceHeader header, H264RefPicture[] refs)
+    /// <param name="references">Reference list 0.</param>
+    internal void Bind(H264Picture picture, H264PictureParameterSet pictureParameterSet, H264LevelScale scale, int slice, H264SliceHeader header, H264ReferencePicture[] references)
     {
-        var startingQuantizer = pictureParameterSet.PicInitQp + header.Tail.QpDelta;
+        var startingQuantizer = pictureParameterSet.PictureInitialisationQuantiser + header.Tail.QuantiserDelta;
         _picture = picture;
-        _refs = refs;
-        _predictor.Bind(picture, pictureParameterSet.WeightedPred ? H264InterPredictor.Explicit : H264InterPredictor.Unweighted, header.Refs.Weights);
+        _references = references;
+        _predictor.Bind(picture, pictureParameterSet.WeightedPrediction ? H264InterPredictor.Explicit : H264InterPredictor.Unweighted, header.References.Weights);
         _transform8x8Allowed = pictureParameterSet.Transform8x8;
         _reconstructor.Bind(picture, pictureParameterSet, scale);
-        _intra.Bind(picture, pictureParameterSet, scale, slice, startingQuantizer, _work.IntraMb);
+        _intra.Bind(picture, pictureParameterSet, scale, slice, startingQuantizer, _work.IntraMacroblock);
         _slice = slice;
         _quantizer = startingQuantizer;
         _motion.Bind(picture, _macroblock, slice, picture.Field0);
     }
 
     /// <summary>Decodes the macroblocks of a slice.</summary>
-    /// <param name="rbsp">The payload of the slice's NAL unit.</param>
+    /// <param name="rawByteSequencePayload">The payload of the slice's NAL unit.</param>
     /// <param name="dataBit">The bit index where the slice data starts.</param>
-    /// <param name="firstMb">The address of the slice's first macroblock.</param>
+    /// <param name="firstMacroblock">The address of the slice's first macroblock.</param>
     /// <exception cref="InvalidDataException">The slice data is damaged.</exception>
     /// <exception cref="NotSupportedException">The slice uses a feature this decoder does not read.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void Decode(ReadOnlySpan<byte> rbsp, long dataBit, int firstMb) => H264CavlcSliceLoop.Run(this, _picture, rbsp, dataBit, firstMb);
+    internal void Decode(ReadOnlySpan<byte> rawByteSequencePayload, long dataBit, int firstMacroblock) => H264ContextAdaptiveVariableLengthCodingSliceLoop.Run(
+        this,
+        Picture,
+        rawByteSequencePayload,
+        dataBit,
+        firstMacroblock);
 
     /// <summary>Sets up the macroblock being decoded as an inter macroblock with no motion yet.</summary>
     /// <param name="address">The macroblock's address.</param>
     private void BeginInter(int address)
     {
-        H264InterMacroblock.Begin(_macroblock, _picture, _slice, address);
+        H264InterMacroblock.Begin(_macroblock, Picture, _slice, address);
         _allow8x8 = true;
         _motion.Begin();
     }
 
     /// <summary>Reconstructs a P_Skip macroblock: the prediction from the first reference with the predicted vector.</summary>
     /// <param name="address">The macroblock's address.</param>
-    void IH264CavlcMacroblocks.SkipMacroblock(int address)
+    void IH264ContextAdaptiveVariableLengthCodingMacroblocks.SkipMacroblock(int address)
     {
         BeginInter(address);
         var whole = H264PartitionGeometry.Macroblock(H264BTypes.Shape16x16, 0);
         var vector = _motion.Skip();
         SetMotion(whole, 0, vector);
         Compensate(whole, 0, vector);
-        _picture.Qp[address] = (sbyte)_quantizer;
+        Picture.Quantiser[address] = (sbyte)_quantizer;
     }
 
     /// <summary>Reads and reconstructs one macroblock.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="address">The macroblock's address.</param>
     /// <exception cref="InvalidDataException">The macroblock is damaged.</exception>
-    void IH264CavlcMacroblocks.DecodeMacroblock(ref MsbBitReader reader, int address)
+    void IH264ContextAdaptiveVariableLengthCodingMacroblocks.DecodeMacroblock(ref MostSignificantBitReader reader, int address)
     {
-        var type = (int)ExpGolomb.ReadUe(ref reader);
+        var type = (int)ExponentialGolomb.ReadUnsigned(ref reader);
         if (type >= IntraOffset)
         {
-            _intra.Qp = _quantizer;
+            _intra.Quantiser = _quantizer;
             _intra.DecodeMacroblock(ref reader, address, type - IntraOffset);
-            _quantizer = _intra.Qp;
+            _quantizer = _intra.Quantiser;
             return;
         }
 
         BeginInter(address);
         if (type >= Partitions8x8)
         {
-            ReadSubMacroblocks(ref reader, type == Partitions8x8FirstRef);
+            ReadSubMacroblocks(ref reader, type == Partitions8x8FirstReference);
         }
         else
         {
@@ -152,49 +163,49 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
         }
 
         ReadResidual(ref reader);
-        _picture.Qp[address] = (sbyte)_quantizer;
+        Picture.Quantiser[address] = (sbyte)_quantizer;
     }
 
     /// <summary>Reads the coded block pattern, the quantiser change and the residual of an inter macroblock, and adds the residual to the prediction.</summary>
     /// <param name="reader">The bits.</param>
     /// <exception cref="InvalidDataException">The coded block pattern is not valid.</exception>
-    private void ReadResidual(ref MsbBitReader reader)
+    private void ReadResidual(ref MostSignificantBitReader reader)
     {
-        var code = (int)ExpGolomb.ReadUe(ref reader);
+        var code = (int)ExponentialGolomb.ReadUnsigned(ref reader);
         if (code > H264CodedBlockPattern.MaxCodeNumber)
         {
             throw new InvalidDataException("An H.264 coded block pattern is not valid.");
         }
 
         var pattern = H264CodedBlockPattern.Lookup(code, false);
-        _macroblock.CbpLuma = pattern & H264CodedBlockPattern.LumaMask;
-        _macroblock.CbpChroma = pattern >> H264CodedBlockPattern.ChromaShift;
+        _macroblock.CodedBlockPatternLuma = pattern & H264CodedBlockPattern.LumaMask;
+        _macroblock.CodedBlockPatternChroma = pattern >> H264CodedBlockPattern.ChromaShift;
         if (pattern == 0)
         {
             return;
         }
 
-        if (_transform8x8Allowed && _allow8x8 && _macroblock.CbpLuma != 0)
+        if (_transform8x8Allowed && _allow8x8 && _macroblock.CodedBlockPatternLuma != 0)
         {
             _macroblock.Transform8x8 = reader.ReadBit();
-            _picture.Transform8x8[_macroblock.Address] = _macroblock.Transform8x8;
+            Picture.Transform8x8[_macroblock.Address] = _macroblock.Transform8x8;
         }
 
-        _quantizer = (_quantizer + ExpGolomb.ReadSe(ref reader) + H264Layout.QpRange) % H264Layout.QpRange;
-        H264CavlcResidual.Read(ref reader, _picture, _macroblock, _slice);
+        _quantizer = H264Layout.NextQuantizer(_quantizer, ExponentialGolomb.ReadSigned(ref reader));
+        H264ContextAdaptiveVariableLengthCodingResidual.Read(ref reader, Picture, _macroblock, _slice);
         _reconstructor.AddInterResidual(_macroblock, _quantizer);
     }
 
     /// <summary>Reads the reference indices and motion vectors of a 16x16, 16x8 or 8x16 macroblock.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="type">The mb_type, 0 to 2.</param>
-    private void ReadPartitions(ref MsbBitReader reader, int type)
+    private void ReadPartitions(ref MostSignificantBitReader reader, int type)
     {
         var count = type == 0 ? 1 : TwoPartitions;
         Span<int> referenceIndex = stackalloc int[TwoPartitions];
         for (var index = 0; index < count; index++)
         {
-            referenceIndex[index] = ReadRefIdx(ref reader);
+            referenceIndex[index] = ReadReferenceIndex(ref reader);
         }
 
         for (var index = 0; index < count; index++)
@@ -205,15 +216,15 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
 
     /// <summary>Reads the reference indices and motion vectors of a macroblock of four 8x8 partitions.</summary>
     /// <param name="reader">The bits.</param>
-    /// <param name="firstRefOnly">Whether every partition uses the first reference, so no indices are sent.</param>
+    /// <param name="firstReferenceOnly">Whether every partition uses the first reference, so no indices are sent.</param>
     /// <exception cref="InvalidDataException">A sub_mb_type is not valid.</exception>
-    private void ReadSubMacroblocks(ref MsbBitReader reader, bool firstRefOnly)
+    private void ReadSubMacroblocks(ref MostSignificantBitReader reader, bool firstReferenceOnly)
     {
         Span<int> subTypes = stackalloc int[Groups];
         Span<int> referenceIndex = stackalloc int[Groups];
         for (var group = 0; group < Groups; group++)
         {
-            subTypes[group] = (int)ExpGolomb.ReadUe(ref reader);
+            subTypes[group] = (int)ExponentialGolomb.ReadUnsigned(ref reader);
             if (subTypes[group] > MaxSubType)
             {
                 throw new InvalidDataException("An H.264 sub-macroblock type is not valid.");
@@ -224,7 +235,7 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
 
         for (var group = 0; group < Groups; group++)
         {
-            referenceIndex[group] = firstRefOnly ? 0 : ReadRefIdx(ref reader);
+            referenceIndex[group] = firstReferenceOnly ? 0 : ReadReferenceIndex(ref reader);
         }
 
         for (var group = 0; group < Groups; group++)
@@ -240,25 +251,25 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
     /// <param name="reader">The bits.</param>
     /// <returns>The reference index.</returns>
     /// <exception cref="InvalidDataException">The index names a frame that is not in the list.</exception>
-    private int ReadRefIdx(ref MsbBitReader reader)
+    private int ReadReferenceIndex(ref MostSignificantBitReader reader)
     {
-        if (_refs.Length == 1)
+        if (References.Length == 1)
         {
             return 0;
         }
 
-        var index = ExpGolomb.ReadTe(ref reader, _refs.Length - 1);
-        return index < _refs.Length ? index : throw new InvalidDataException("An H.264 reference index is not valid.");
+        var index = ExponentialGolomb.ReadTruncated(ref reader, References.Length - 1);
+        return index < References.Length ? index : throw new InvalidDataException("An H.264 reference index is not valid.");
     }
 
     /// <summary>Reads a motion vector difference, adds it to the prediction, and predicts the samples.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="partition">The partition.</param>
     /// <param name="referenceIndex">The partition's reference index.</param>
-    private void ReadVector(ref MsbBitReader reader, H264Partition partition, int referenceIndex)
+    private void ReadVector(ref MostSignificantBitReader reader, H264Partition partition, int referenceIndex)
     {
         var predicted = _motion.Predict(partition, referenceIndex);
-        var vector = new MotionVector(predicted.X + ExpGolomb.ReadSe(ref reader), predicted.Y + ExpGolomb.ReadSe(ref reader));
+        var vector = new MotionVector(predicted.X + ExponentialGolomb.ReadSigned(ref reader), predicted.Y + ExponentialGolomb.ReadSigned(ref reader));
         SetMotion(partition, referenceIndex, vector);
         Compensate(partition, referenceIndex, vector);
     }
@@ -269,7 +280,7 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
     /// <param name="vector">The motion vector.</param>
     private void SetMotion(H264Partition partition, int referenceIndex, MotionVector vector)
     {
-        H264PMotionStore.Store(_picture, _macroblock.Address, partition, referenceIndex, _refs[referenceIndex].Picture.Uid, vector);
+        H264PMotionStore.Store(Picture, _macroblock.Address, partition, referenceIndex, References[referenceIndex].Picture.UniqueIdentifier, vector);
         _motion.MarkDecoded(partition);
     }
 
@@ -279,5 +290,5 @@ internal sealed class H264PSliceDecoder : IH264CavlcMacroblocks
     /// <param name="vector">The motion vector.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Compensate(H264Partition partition, int referenceIndex, MotionVector vector) =>
-        _predictor.Compensate(_macroblock, partition, new(new(_refs[referenceIndex], referenceIndex, vector), default));
+        _predictor.Compensate(_macroblock, partition, new(new(References[referenceIndex], referenceIndex, vector), default));
 }

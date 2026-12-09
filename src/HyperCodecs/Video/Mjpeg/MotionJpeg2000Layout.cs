@@ -8,5 +8,5 @@ namespace HyperCodecs.Mjpeg;
 /// <param name="Precision">The precision of the output video planes.</param>
 /// <param name="HorizontalShift">The horizontal chroma subsampling shift.</param>
 /// <param name="VerticalShift">The vertical chroma subsampling shift.</param>
-/// <param name="Rgb">Whether the source components need conversion from RGB.</param>
-internal readonly record struct MotionJpeg2000Layout(int Precision, int HorizontalShift, int VerticalShift, bool Rgb);
+/// <param name="RedGreenBlue">Whether the source components need conversion from RGB.</param>
+internal readonly record struct MotionJpeg2000Layout(int Precision, int HorizontalShift, int VerticalShift, bool RedGreenBlue);

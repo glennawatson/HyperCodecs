@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -20,12 +21,6 @@ internal ref struct IccPackedSamples
 
     /// <summary>The number of bits stored in a big-endian word.</summary>
     private const int WordBits = 16;
-
-    /// <summary>The number of bits stored in a nibble.</summary>
-    private const int NibbleBits = 4;
-
-    /// <summary>The number of bits stored in a two-bit sample.</summary>
-    private const int PairBits = 2;
 
     /// <summary>The length of one component's decode pair.</summary>
     private const int PairSize = 2;
@@ -69,7 +64,7 @@ internal ref struct IccPackedSamples
     /// <summary>Initializes a new instance of the <see cref="IccPackedSamples"/> struct and bounds the complete output.</summary>
     /// <param name="row">The packed row and its metadata.</param>
     /// <param name="channels">The number of device components from the validated ICC profile.</param>
-    /// <param name="destination">The caller-owned BGRA output.</param>
+    /// <param name="destination">The caller-owned blue-green-red-alpha output.</param>
     /// <exception cref="ArgumentException">The decode endpoints, opacity, or buffers are invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The pixel count, sample width, or buffer lengths are invalid.</exception>
     internal IccPackedSamples(IccPackedRow row, int channels, Span<byte> destination)
@@ -78,7 +73,7 @@ internal ref struct IccPackedSamples
         var bits = row.BitsPerComponent;
         ArgumentOutOfRangeException.ThrowIfNegative(pixels, nameof(row));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(pixels, destination.Length / PixelBytes, nameof(destination));
-        if (bits is not (1 or PairBits or NibbleBits or ByteBits or WordBits))
+        if ((uint)(bits - 1) >= WordBits || !BitOperations.IsPow2(bits))
         {
             throw new ArgumentOutOfRangeException(nameof(row), "ICC packed samples must contain 1, 2, 4, 8, or 16 bits.");
         }
@@ -118,7 +113,7 @@ internal ref struct IccPackedSamples
     {
         if (_bits == ByteBits && _decode.IsEmpty)
         {
-            IccLookupClut.LoadBytes(_source[_offset..], values);
+            IccLookupColorLookupTable.LoadBytes(_source[_offset..], values);
             _offset += values.Length;
             return;
         }

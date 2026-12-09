@@ -35,7 +35,7 @@ internal static class EmfContext
             EmfCommand.SetMapMode => state with { Map = ChangeMode(record, state.Map) },
             EmfCommand.SetWorldTransform or EmfCommand.ModifyWorldTransform => state with { Map = ChangeWorld(command, record, state.Map) },
             EmfCommand.IntersectClipRectangle => state with { Clip = Intersect(record, state, origin) },
-            EmfCommand.SetPolyFillMode => state with { Winding = ReadFillMode(record) },
+            EmfCommand.SetPolygonFillMode => state with { Winding = ReadFillMode(record) },
             _ => ValidateNeutral(command, record, state),
         };
 
@@ -47,14 +47,22 @@ internal static class EmfContext
     private static EmfMapping ChangeCoordinate(EmfCommand command, ReadOnlySpan<byte> record, in EmfMapping map)
     {
         var point = EmfShapes.ReadPoint(record[Data..], compact: false);
-        return command switch
+        if (command == EmfCommand.SetWindowOrigin)
         {
-            EmfCommand.SetWindowOrigin => map with { WindowOrigin = point },
-            EmfCommand.SetViewportOrigin => map with { ViewportOrigin = point },
-            EmfCommand.SetWindowExtent when UsableExtent(point, map.Mode) => map with { WindowExtent = point },
-            EmfCommand.SetViewportExtent when UsableExtent(point, map.Mode) => map with { ViewportExtent = point },
-            _ => map,
-        };
+            return map with { WindowOrigin = point };
+        }
+
+        if (command == EmfCommand.SetViewportOrigin)
+        {
+            return map with { ViewportOrigin = point };
+        }
+
+        if (!UsableExtent(point, map.Mode))
+        {
+            return map;
+        }
+
+        return command == EmfCommand.SetWindowExtent ? map with { WindowExtent = point } : map with { ViewportExtent = point };
     }
 
     /// <summary>Checks whether the current mapping can apply a new scale.</summary>
@@ -110,17 +118,17 @@ internal static class EmfContext
     /// <returns>The affine transform.</returns>
     private static Matrix3x2 ReadTransform(ReadOnlySpan<byte> data)
     {
-        const int M21 = 8;
-        const int M22 = 12;
-        const int Dx = 16;
-        const int Dy = 20;
+        const int ShearXOffset = 8;
+        const int ScaleYOffset = 12;
+        const int DeltaX = 16;
+        const int DeltaY = 20;
         return new(
             EmfRecord.Single(data, 0),
             EmfRecord.Single(data, sizeof(float)),
-            EmfRecord.Single(data, M21),
-            EmfRecord.Single(data, M22),
-            EmfRecord.Single(data, Dx),
-            EmfRecord.Single(data, Dy));
+            EmfRecord.Single(data, ShearXOffset),
+            EmfRecord.Single(data, ScaleYOffset),
+            EmfRecord.Single(data, DeltaX),
+            EmfRecord.Single(data, DeltaY));
     }
 
     /// <summary>Checks the result of transform composition.</summary>

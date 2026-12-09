@@ -18,7 +18,7 @@ public class SvgStylesheetBenchmarks
     private static readonly ImageSize Size = new(1, 1);
 
     /// <summary>The caller-owned output raster reused across iterations.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The document with child and descendant selectors.</summary>
     private ReadOnlyMemory<byte> _document;

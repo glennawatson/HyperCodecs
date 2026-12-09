@@ -9,7 +9,7 @@ namespace HyperCodecs.Images.Tiff;
 /// <summary>Serializes the BigTIFF header and the directory for one stripped RGBA8 image.</summary>
 internal static class BigTiffDirectoryWriter
 {
-    /// <summary>Gets the header and directory size, including the terminal next-IFD offset.</summary>
+    /// <summary>Gets the header and directory size, including the terminal next-image file directory offset.</summary>
     internal const int MetadataBytes = FirstEntry + (EntryCount * EntrySize) + sizeof(ulong);
 
     /// <summary>The Deflate metadata, including Predictor and trailing alignment.</summary>
@@ -130,7 +130,7 @@ internal static class BigTiffDirectoryWriter
         return entry[EntrySize..];
     }
 
-    /// <summary>Writes the sorted directory entries and a zero next-IFD offset.</summary>
+    /// <summary>Writes the sorted directory entries and a zero next-image file directory offset.</summary>
     /// <param name="entries">The start of the first entry.</param>
     /// <param name="size">The image dimensions in pixels.</param>
     /// <param name="layout">The strip layout.</param>
@@ -143,7 +143,7 @@ internal static class BigTiffDirectoryWriter
         entries = WriteEntry(entries, TiffTag.Height, TiffFieldType.Long, 1, (uint)size.Height);
         entries = WriteEntry(entries, TiffTag.BitsPerSample, TiffFieldType.Short, ImageSize.PixelBytes, BitsPerSample);
         entries = WriteEntry(entries, TiffTag.Compression, TiffFieldType.Short, 1, (ushort)slots.Compression);
-        entries = WriteEntry(entries, TiffTag.Photometric, TiffFieldType.Short, 1, (uint)TiffPhotometric.Rgb);
+        entries = WriteEntry(entries, TiffTag.Photometric, TiffFieldType.Short, 1, (uint)TiffPhotometric.RedGreenBlue);
         entries = WriteEntry(entries, TiffTag.StripOffsets, TiffFieldType.Long8, stripCount, slots.Offsets);
         entries = WriteEntry(entries, TiffTag.SamplesPerPixel, TiffFieldType.Short, 1, ImageSize.PixelBytes);
         entries = WriteEntry(entries, TiffTag.RowsPerStrip, TiffFieldType.Long, 1, (uint)layout.RowsPerStrip);

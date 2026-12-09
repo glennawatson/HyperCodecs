@@ -148,7 +148,7 @@ public static class DngImages
         }
 
         var size = selection.Preview.Size;
-        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, size.RgbaByteCount, nameof(destination));
+        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, size.RedGreenBlueAlphaByteCount, nameof(destination));
 
         DngPreview.Decode(source, selection, destination, cancellationToken);
         return size;
@@ -172,7 +172,7 @@ public static class DngImages
         CancellationToken cancellationToken) =>
         DngRawWriter.Encode(samples, options, 1, DngRawWriter.GetPattern(pattern), destination, cancellationToken);
 
-    /// <summary>Appends an uncompressed DNG with interleaved linear camera RGB sensor samples.</summary>
+    /// <summary>Appends an uncompressed DNG with interleaved linear camera red-green-blue sensor samples.</summary>
     /// <param name="samples">Red, green and blue codes for each pixel in row order, without masked borders or an alpha plane.</param>
     /// <param name="options">The sample dimensions, precision and camera calibration.</param>
     /// <param name="destination">The output writer, which may contain partial output if canceled during writing.</param>
@@ -181,12 +181,12 @@ public static class DngImages
     /// <exception cref="ArgumentOutOfRangeException">The precision, dimensions, levels or sample values are invalid.</exception>
     /// <exception cref="ArgumentException">The camera model or matrix calibration is invalid.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeLinearRawRgb(
+    public static void EncodeLinearRawRedGreenBlue(
         ReadOnlySpan<ushort> samples,
         DngRawEncodingOptions options,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken) =>
-        DngRawWriter.Encode(samples, options, DngRawWriter.RgbChannels, 0, destination, cancellationToken);
+        DngRawWriter.Encode(samples, options, DngRawWriter.RedGreenBlueChannels, 0, destination, cancellationToken);
 
     /// <summary>Converts packed specification version octets to a public version.</summary>
     /// <param name="version">The four DNG version bytes with the major version in the high byte.</param>
@@ -232,20 +232,20 @@ public static class DngImages
     /// <exception cref="InvalidDataException">The dimensions, plane indices or color codes are invalid.</exception>
     private static DngColorFilterPattern ReadPattern(DngDirectory raw, CancellationToken cancellationToken)
     {
-        var repeats = raw.Find(DngTags.CfaRepeatPatternDim);
+        var repeats = raw.Find(DngTags.ColorFilterArrayRepeatPatternDimension);
         if (repeats.Type != TiffFieldType.Short || repeats.Count != PatternDimensions)
         {
             throw new InvalidDataException("Missing Digital Negative color filter dimensions.");
         }
 
         var size = new ImageSize((int)repeats.ReadUnsigned(1), (int)repeats.ReadUnsigned(0));
-        var indices = raw.Find(DngTags.CfaPattern);
+        var indices = raw.Find(DngTags.ColorFilterArrayPattern);
         if (indices.Type != TiffFieldType.Byte || size.Width == 0 || size.Height == 0 || indices.Count != (long)size.Width * size.Height)
         {
             throw new InvalidDataException("Invalid Digital Negative color filter pattern.");
         }
 
-        var palette = raw.Find(DngTags.CfaPlaneColor);
+        var palette = raw.Find(DngTags.ColorFilterArrayPlaneColor);
         var planeColors = palette.Count == 0 ? DefaultPlaneColors : palette.Data;
         ValidatePlaneColors(indices.Data, planeColors, palette, cancellationToken);
         return new(size, indices.Data.ToArray(), planeColors.ToArray());

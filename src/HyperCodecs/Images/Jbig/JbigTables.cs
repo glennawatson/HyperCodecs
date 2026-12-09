@@ -20,9 +20,9 @@ internal static class JbigTables
     internal const int IntervalShift = 16;
 
     /// <summary>The shift that selects the more probable transition from a table entry.</summary>
-    internal const int MpsShift = 8;
+    internal const int MoreProbableSymbolShift = 8;
 
-    /// <summary>Gets Table 24, with interval width in the upper word and the MPS and LPS transitions below it.</summary>
+    /// <summary>Gets Table 24, with interval width in the upper word and the more probable symbol and less probable symbol transitions below it.</summary>
     internal static ReadOnlySpan<uint> ProbabilityStates =>
     [
         0x5a1d0181, 0x2586020e, 0x11140310, 0x080b0412, 0x03d80514, 0x01da0617,

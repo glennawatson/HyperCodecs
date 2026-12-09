@@ -189,10 +189,10 @@ public sealed class JpegQualityTests
     [Test]
     public async Task TryEstimate_GeneratedMarkers_ReturnsOnlyBoundedEstimates(CancellationToken cancellationToken)
     {
-        const int MaxBytes = 384;
+        const int MaximumBytes = 384;
         const int Iterations = 512;
         var tested = 0;
-        Gen.Int[sizeof(ushort), MaxBytes].SelectMany(static length => Gen.Byte.Array[length]).Sample(
+        Gen.Int[sizeof(ushort), MaximumBytes].SelectMany(static length => Gen.Byte.Array[length]).Sample(
             jpeg =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -217,9 +217,9 @@ public sealed class JpegQualityTests
     public async Task Sum_GeneratedTables_UsesUnsignedEntriesAndRejectsZero(bool wide, CancellationToken cancellationToken)
     {
         const int Iterations = 160;
-        var max = wide ? ushort.MaxValue : byte.MaxValue;
+        var maximum = wide ? ushort.MaxValue : byte.MaxValue;
         var tested = 0;
-        Gen.Int[0, max].Array[Steps].Sample(
+        Gen.Int[0, maximum].Array[Steps].Sample(
             values =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -269,7 +269,7 @@ public sealed class JpegQualityTests
         return output;
     }
 
-    /// <summary>Writes an extended DCT frame with one component.</summary>
+    /// <summary>Writes an extended discrete cosine transform frame with one component.</summary>
     /// <param name="output">The JPEG writer.</param>
     /// <param name="precision">The frame sample precision.</param>
     /// <param name="selector">The frame table selector.</param>

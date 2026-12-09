@@ -23,7 +23,7 @@ internal ref struct OpusRangeDecoder
     private const int CodeExtra = 7;
 
     /// <summary>The largest value of a symbol.</summary>
-    private const int SymbolMax = 255;
+    private const int SymbolMaximum = 255;
 
     /// <summary>The top of the range of the code value.</summary>
     private const uint CodeTop = 1U << (CodeBits - 1);
@@ -41,7 +41,7 @@ internal ref struct OpusRangeDecoder
     private const int FractionBits = 3;
 
     /// <summary>The most bits a call may read raw at once.</summary>
-    private const int MaxRawBits = 25;
+    private const int MaximumRawBits = 25;
 
     /// <summary>The most bits a quantity read by <see cref="ReadUnsigned"/> may spread over before the top is coded with a model.</summary>
     private const int ModelledBits = 8;
@@ -117,7 +117,7 @@ internal ref struct OpusRangeDecoder
         // The range is cut to sixteen bits, and squaring it finds one more bit of its logarithm each time.
         var length = BitOperations.Log2(_range) + 1;
         var scaled = _range >> (length - SixteenBits);
-        for (var i = 0; i < FractionBits; i++)
+        for (var fractionIndex = 0; fractionIndex < FractionBits; fractionIndex++)
         {
             scaled = (scaled * scaled) >> FifteenBits;
             var carry = scaled >> SixteenBits;
@@ -159,13 +159,13 @@ internal ref struct OpusRangeDecoder
     }
 
     /// <summary>Reads a bit that is set with a probability of one over a power of two.</summary>
-    /// <param name="logProbability">The base two logarithm of the reciprocal of the probability that the bit is set.</param>
+    /// <param name="logarithmProbability">The base two logarithm of the reciprocal of the probability that the bit is set.</param>
     /// <returns><see langword="true"/> when the bit is set.</returns>
-    internal bool ReadBit(int logProbability)
+    internal bool ReadBit(int logarithmProbability)
     {
         var range = _range;
         var value = _value;
-        var split = range >> logProbability;
+        var split = range >> logarithmProbability;
         var set = value < split;
         if (!set)
         {
@@ -178,10 +178,10 @@ internal ref struct OpusRangeDecoder
     }
 
     /// <summary>Reads a symbol from a table of inverse cumulative frequencies.</summary>
-    /// <param name="inverseCdf">For each symbol, the total less the cumulative frequency after it; the last entry is zero.</param>
+    /// <param name="inverseCumulativeDistribution">For each symbol, the total less the cumulative frequency after it; the last entry is zero.</param>
     /// <param name="totalBits">The bits of the total.</param>
     /// <returns>The symbol.</returns>
-    internal int ReadSymbol(scoped ReadOnlySpan<byte> inverseCdf, int totalBits)
+    internal int ReadSymbol(scoped ReadOnlySpan<byte> inverseCumulativeDistribution, int totalBits)
     {
         var value = _value;
         var span = _range;
@@ -192,7 +192,7 @@ internal ref struct OpusRangeDecoder
         {
             previous = span;
             symbol++;
-            span = unit * inverseCdf[symbol];
+            span = unit * inverseCumulativeDistribution[symbol];
         }
         while (value < span);
 
@@ -207,7 +207,7 @@ internal ref struct OpusRangeDecoder
     /// <returns>The bits as a number.</returns>
     internal uint ReadRaw(int bits)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(bits, MaxRawBits);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(bits, MaximumRawBits);
         var window = _endWindow;
         var available = _endBits;
         if (available < bits)
@@ -287,7 +287,7 @@ internal ref struct OpusRangeDecoder
             var symbol = _remainder;
             _remainder = ReadFront();
             symbol = ((symbol << SymbolBits) | _remainder) >> (SymbolBits - CodeExtra);
-            _value = ((_value << SymbolBits) + (uint)(SymbolMax & ~symbol)) & (CodeTop - 1);
+            _value = ((_value << SymbolBits) + (uint)(SymbolMaximum & ~symbol)) & (CodeTop - 1);
         }
     }
 }

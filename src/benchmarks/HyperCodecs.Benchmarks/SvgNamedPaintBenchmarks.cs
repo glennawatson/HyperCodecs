@@ -18,7 +18,7 @@ public class SvgNamedPaintBenchmarks
     private static readonly ImageSize Size = new(1, 1);
 
     /// <summary>The reused output pixel.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The generated SVG document.</summary>
     private ReadOnlyMemory<byte> _source;

@@ -11,7 +11,7 @@ using HyperCodecs.Video;
 namespace HyperCodecs.Tests;
 
 /// <summary>Checks YUV4MPEG2 stream syntax, frame boundaries, and raw plane preservation.</summary>
-public sealed class Yuv4Mpeg2EncoderTests
+public sealed partial class Yuv4Mpeg2EncoderTests
 {
     /// <summary>Checks 4:2:0 output, including exact non-integer timing and Cb/Cr order.</summary>
     /// <param name="cancellationToken">Cancels encoding.</param>

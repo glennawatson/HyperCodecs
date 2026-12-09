@@ -36,12 +36,12 @@ public sealed class Jpeg2000TileTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task DecodeTiles_UsesRasterIndicesAndRefGridPhase(bool wavelet, CancellationToken token)
+    public async Task DecodeTiles_UsesRasterIndicesAndReferenceGridPhase(bool wavelet, CancellationToken token)
     {
         var original = await ReadFixtureAsync(token);
         var sample = Jpeg2000TileInput.Build(original, TileGrid, wavelet, empty: false, token);
         var reference = ImageDecoders.Load(original, token);
-        var pixels = new byte[sample.Size.RgbaByteCount + 1];
+        var pixels = new byte[sample.Size.RedGreenBlueAlphaByteCount + 1];
         pixels[^1] = Guard;
 
         await Assert.That(ImageDecoders.GetSize(sample.Data, token)).IsEqualTo(sample.Size);
@@ -94,7 +94,7 @@ public sealed class Jpeg2000TileTests
         var original = await ReadFixtureAsync(token);
         var sample = Jpeg2000TileInput.Build(original, TileGrid, wavelet: true, empty: false, token);
         var encoded = new byte[sample.Data.Length];
-        var pixels = new byte[sample.Size.RgbaByteCount + 1];
+        var pixels = new byte[sample.Size.RedGreenBlueAlphaByteCount + 1];
         pixels[^1] = Guard;
         Gen.Select(Gen.Int[sample.FirstTile, sample.SecondTile + MarkerBytes - 1], Gen.Byte[1, byte.MaxValue], static (offset, mask) => new Mutation(offset, mask))
             .Sample(mutation => CheckMutation(sample, encoded, pixels, mutation, token), seed: Seed, iter: Trials, threads: 1);
@@ -128,7 +128,7 @@ public sealed class Jpeg2000TileTests
     /// <param name="wavelet">Whether to apply the independent low-only synthesis.</param>
     /// <param name="token">Cancels pixel comparisons.</param>
     /// <returns>Whether the entire image matches.</returns>
-    private static bool MatchesCanvas(ReadOnlySpan<byte> pixels, in Jpeg2000TileInputSample sample, RgbaImage original, bool wavelet, CancellationToken token)
+    private static bool MatchesCanvas(ReadOnlySpan<byte> pixels, in Jpeg2000TileInputSample sample, RedGreenBlueAlphaImage original, bool wavelet, CancellationToken token)
     {
         for (var y = 0; y < sample.Size.Height; y++)
         {
@@ -153,7 +153,7 @@ public sealed class Jpeg2000TileTests
     /// <param name="y">The tile-relative row.</param>
     /// <param name="wavelet">Whether the tile starts on an odd coordinate and needs synthesis.</param>
     /// <returns>The expected byte value.</returns>
-    private static byte ExpectedGray(RgbaImage image, int x, int y, bool wavelet)
+    private static byte ExpectedGray(RedGreenBlueAlphaImage image, int x, int y, bool wavelet)
     {
         if (!wavelet)
         {
@@ -172,7 +172,7 @@ public sealed class Jpeg2000TileTests
     /// <param name="x">The column.</param>
     /// <param name="y">The row.</param>
     /// <returns>The sample value.</returns>
-    private static byte Gray(RgbaImage image, int x, int y) => image.Pixels.Span[((y * image.Size.Width) + x) * ImageSize.PixelBytes];
+    private static byte Gray(RedGreenBlueAlphaImage image, int x, int y) => image.Pixels.Span[((y * image.Size.Width) + x) * ImageSize.PixelBytes];
 
     /// <summary>Reads the released zero-decomposition source fixture.</summary>
     /// <param name="token">Cancels reading.</param>

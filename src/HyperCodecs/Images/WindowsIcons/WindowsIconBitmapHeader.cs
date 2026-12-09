@@ -14,7 +14,7 @@ namespace HyperCodecs.Images.WindowsIcons;
 internal readonly record struct WindowsIconBitmapHeader(int HeaderLength, bool TopDown, int Depth, uint Compression)
 {
     /// <summary>BI_RGB, representing an uncompressed bitmap with implicit channels.</summary>
-    internal const uint Rgb = 0;
+    internal const uint RedGreenBlue = 0;
 
     /// <summary>BI_BITFIELDS, representing an uncompressed bitmap with explicit channel masks.</summary>
     internal const uint Bitfields = 3;
@@ -23,7 +23,7 @@ internal readonly record struct WindowsIconBitmapHeader(int HeaderLength, bool T
     internal const uint AlphaBitfields = 6;
 
     /// <summary>The DIB header with no channel masks built into it.</summary>
-    internal const int InfoLength = 40;
+    internal const int InformationLength = 40;
 
     /// <summary>The DIB header with RGB masks built into it.</summary>
     internal const int V2Length = 52;
@@ -44,10 +44,10 @@ internal readonly record struct WindowsIconBitmapHeader(int HeaderLength, bool T
     internal const int WordDepth = 16;
 
     /// <summary>The DIB depth for bitmaps with three bytes per color pixel.</summary>
-    internal const int BgrDepth = 24;
+    internal const int BlueGreenRedDepth = 24;
 
     /// <summary>The DIB depth for bitmaps with four bytes per color pixel.</summary>
-    internal const int BgraDepth = 32;
+    internal const int BlueGreenRedAlphaDepth = 32;
 
     /// <summary>Reads the header and checks the complete frame dimensions against the directory.</summary>
     /// <param name="source">The DIB payload.</param>
@@ -88,13 +88,13 @@ internal readonly record struct WindowsIconBitmapHeader(int HeaderLength, bool T
     {
         const int V4Length = 108;
         const int V5Length = 124;
-        if (source.Length < InfoLength)
+        if (source.Length < InformationLength)
         {
             throw new InvalidDataException("The Windows image bitmap header is truncated.");
         }
 
         var length = BinaryPrimitives.ReadInt32LittleEndian(source);
-        if (length is not (InfoLength or V2Length or V3Length or V4Length or V5Length) || length > source.Length)
+        if (length is not (InformationLength or V2Length or V3Length or V4Length or V5Length) || length > source.Length)
         {
             throw new InvalidDataException("The Windows image bitmap header length is invalid or unsupported.");
         }
@@ -108,12 +108,10 @@ internal readonly record struct WindowsIconBitmapHeader(int HeaderLength, bool T
     /// <exception cref="InvalidDataException">The depth and compression pair is unsupported.</exception>
     private static void ValidateEncoding(int depth, uint compression)
     {
-        var valid = compression switch
-        {
-            Rgb => depth is MonochromeDepth or NibbleDepth or IndexedDepth or WordDepth or BgrDepth or BgraDepth,
-            Bitfields or AlphaBitfields => depth is WordDepth or BgraDepth,
-            _ => false
-        };
+        ReadOnlySpan<int> plainDepths = [MonochromeDepth, NibbleDepth, IndexedDepth, WordDepth, BlueGreenRedDepth, BlueGreenRedAlphaDepth];
+        ReadOnlySpan<int> maskedDepths = [WordDepth, BlueGreenRedAlphaDepth];
+        ReadOnlySpan<uint> maskedCompressions = [Bitfields, AlphaBitfields];
+        var valid = compression == RedGreenBlue ? plainDepths.Contains(depth) : maskedCompressions.Contains(compression) && maskedDepths.Contains(depth);
 
         if (!valid)
         {

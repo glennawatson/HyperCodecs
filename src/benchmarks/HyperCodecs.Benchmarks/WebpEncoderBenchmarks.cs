@@ -34,13 +34,13 @@ public class WebpEncoderBenchmarks
     private readonly ArrayBufferWriter<byte> _writer = new();
 
     /// <summary>A transparent raster with identical pixels.</summary>
-    private readonly byte[] _uniform = new byte[Size.RgbaByteCount];
+    private readonly byte[] _uniform = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The alpha gradient with spatially predictable components.</summary>
-    private readonly byte[] _gradient = new byte[Size.RgbaByteCount];
+    private readonly byte[] _gradient = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>Input with varying red, green, blue and alpha.</summary>
-    private readonly byte[] _noise = new byte[Size.RgbaByteCount];
+    private readonly byte[] _noise = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>Creates the input patterns without loading external images.</summary>
     [GlobalSetup]

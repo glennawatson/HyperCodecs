@@ -53,7 +53,7 @@ internal static class Vp8MotionCoding
     /// <summary>Applies the optional even-probability updates for both components.</summary>
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="table">The motion or prediction probabilities in bitstream order.</param>
-    internal static void Update(scoped ref Vp8Bool bits, scoped Span<byte> table)
+    internal static void Update(scoped ref Vp8Boolean bits, scoped Span<byte> table)
     {
         var updates = Updates;
         for (var index = 0; index < TableSize; index++)
@@ -72,7 +72,7 @@ internal static class Vp8MotionCoding
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="table">The motion or prediction probabilities in bitstream order.</param>
     /// <returns>The decoded values for the current frame or prediction unit.</returns>
-    internal static Vp8MotionVector Read(scoped ref Vp8Bool bits, scoped ReadOnlySpan<byte> table)
+    internal static Vp8MotionVector Read(scoped ref Vp8Boolean bits, scoped ReadOnlySpan<byte> table)
     {
         var y = ReadComponent(ref bits, table[..ComponentSize]);
         var x = ReadComponent(ref bits, table[ComponentSize..]);
@@ -83,7 +83,7 @@ internal static class Vp8MotionCoding
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="table">The motion or prediction probabilities in bitstream order.</param>
     /// <returns>The signed motion component.</returns>
-    private static int ReadComponent(scoped ref Vp8Bool bits, scoped ReadOnlySpan<byte> table)
+    private static int ReadComponent(scoped ref Vp8Boolean bits, scoped ReadOnlySpan<byte> table)
     {
         var magnitude = bits.Read(table[0]) == 0
             ? bits.Symbol(SmallTree, table[SmallOffset..LargeOffset], 0)
@@ -95,7 +95,7 @@ internal static class Vp8MotionCoding
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="table">The motion or prediction probabilities in bitstream order.</param>
     /// <returns>The decoded unsigned long magnitude.</returns>
-    private static int ReadLarge(scoped ref Vp8Bool bits, scoped ReadOnlySpan<byte> table)
+    private static int ReadLarge(scoped ref Vp8Boolean bits, scoped ReadOnlySpan<byte> table)
     {
         var magnitude = 0;
         for (var index = 0; index < ConditionalBit; index++)

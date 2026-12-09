@@ -32,7 +32,7 @@ internal readonly record struct OpenExrChunkGrid(ImageSize Size, ImageSize Block
     {
         var rowsPerBlock = header.Compression switch
         {
-            OpenExrCompression.None or OpenExrCompression.Rle or OpenExrCompression.Zips => 1,
+            OpenExrCompression.None or OpenExrCompression.RunLength or OpenExrCompression.Zips => 1,
             OpenExrCompression.Zip => ZipRows,
             _ => throw new NotSupportedException($"OpenEXR compression method {(int)header.Compression} is unsupported."),
         };

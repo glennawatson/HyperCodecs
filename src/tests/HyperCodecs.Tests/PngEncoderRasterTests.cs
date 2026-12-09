@@ -26,10 +26,10 @@ public sealed class PngEncoderRasterTests
     [Test]
     [Arguments(PngInputLayout.Gray8, 32_771)]
     [Arguments(PngInputLayout.GrayAlpha8, 16_391)]
-    [Arguments(PngInputLayout.Rgb24, 11_003)]
-    [Arguments(PngInputLayout.Rgba8, 8_203)]
-    [Arguments(PngInputLayout.PremultipliedBgra8, 8_203)]
-    [Arguments(PngInputLayout.Bgrx8, 11_003)]
+    [Arguments(PngInputLayout.RedGreenBlue24, 11_003)]
+    [Arguments(PngInputLayout.RedGreenBlueAlpha8, 8_203)]
+    [Arguments(PngInputLayout.PremultipliedBlueGreenRedAlpha8, 8_203)]
+    [Arguments(PngInputLayout.BlueGreenRedUnused8, 11_003)]
     public async Task Encode_WidePaddedRows_PreservesSamplesAcrossBlocks(PngInputLayout layout, int width, CancellationToken cancellationToken)
     {
         const int Height = 17;
@@ -49,13 +49,13 @@ public sealed class PngEncoderRasterTests
     [Arguments(true)]
     public async Task Encode_GeneratedLayouts_RoundTripsWithExpectedColourType(bool interlaced, CancellationToken cancellationToken)
     {
-        const int MaxDimension = 47;
-        const int MaxPadding = 19;
+        const int MaximumDimension = 47;
+        const int MaximumPadding = 19;
         const string Seed = "0N0XIzNsQ0O2";
-        var dimensions = Gen.Select(Gen.Int[1, MaxDimension], Gen.Int[1, MaxDimension], static (width, height) => new ImageSize(width, height));
-        var layouts = Gen.Int[(int)PngInputLayout.Gray8, (int)PngInputLayout.Bgrx8].Select(static value => (PngInputLayout)value);
+        var dimensions = Gen.Select(Gen.Int[1, MaximumDimension], Gen.Int[1, MaximumDimension], static (width, height) => new ImageSize(width, height));
+        var layouts = Gen.Int[(int)PngInputLayout.Gray8, (int)PngInputLayout.BlueGreenRedUnused8].Select(static value => (PngInputLayout)value);
         var tested = 0;
-        Gen.Select(dimensions, layouts, Gen.Int[0, MaxPadding], Gen.Int, CreateSample).Sample(
+        Gen.Select(dimensions, layouts, Gen.Int[0, MaximumPadding], Gen.Int, CreateSample).Sample(
             sample =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -75,10 +75,10 @@ public sealed class PngEncoderRasterTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task Encode_PackedRgba_MatchesExistingWireOutput(bool interlaced, CancellationToken cancellationToken)
+    public async Task Encode_PackedRedGreenBlueAlpha_MatchesExistingWireOutput(bool interlaced, CancellationToken cancellationToken)
     {
         const int Seed = 2_903;
-        var sample = CreateSample(new(0x11, 0x13), PngInputLayout.Rgba8, 0, Seed);
+        var sample = CreateSample(new(0x11, 0x13), PngInputLayout.RedGreenBlueAlpha8, 0, Seed);
         var destination = new ArrayBufferWriter<byte>();
         var packed = new ArrayBufferWriter<byte>();
         destination.Write("prefix"u8);
@@ -97,10 +97,10 @@ public sealed class PngEncoderRasterTests
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>A task that completes when the validation error is checked.</returns>
     [Test]
-    [Arguments(0, 1, 8, PngInputLayout.Rgba8, "size")]
-    [Arguments(1, 0, 8, PngInputLayout.Rgba8, "size")]
-    [Arguments(int.MaxValue, 1, int.MaxValue, PngInputLayout.Rgb24, "size")]
-    [Arguments(3, 1, 8, PngInputLayout.Rgb24, "stride")]
+    [Arguments(0, 1, 8, PngInputLayout.RedGreenBlueAlpha8, "size")]
+    [Arguments(1, 0, 8, PngInputLayout.RedGreenBlueAlpha8, "size")]
+    [Arguments(int.MaxValue, 1, int.MaxValue, PngInputLayout.RedGreenBlue24, "size")]
+    [Arguments(3, 1, 8, PngInputLayout.RedGreenBlue24, "stride")]
     [Arguments(1, 1, -1, PngInputLayout.Gray8, "stride")]
     [Arguments(1, 2, int.MaxValue, PngInputLayout.Gray8, "pixels")]
     [Arguments(1, int.MaxValue, int.MaxValue, PngInputLayout.Gray8, "pixels")]
@@ -121,7 +121,8 @@ public sealed class PngEncoderRasterTests
     {
         var destination = new ArrayBufferWriter<byte>();
         var cancellationToken = new CancellationToken(canceled: true);
-        await Assert.That(() => PngEncoder.Encode([0x12], new(1, 1), 1, PngInputLayout.Gray8, interlaced: false, null!, cancellationToken)).Throws<ArgumentNullException>();
+        var missing = TestArguments.Null<IBufferWriter<byte>>();
+        await Assert.That(() => PngEncoder.Encode([0x12], new(1, 1), 1, PngInputLayout.Gray8, interlaced: false, missing, cancellationToken)).Throws<ArgumentNullException>();
         await Assert.That(() => PngEncoder.Encode([0x12], new(1, 1), 1, PngInputLayout.Gray8, interlaced: false, destination, cancellationToken)).Throws<OperationCanceledException>();
         await Assert.That(destination.WrittenCount).IsEqualTo(0);
     }
@@ -138,7 +139,7 @@ public sealed class PngEncoderRasterTests
         var position = SignatureLength;
         var chunk = PngChunk.Read(destination.WrittenSpan, ref position, cancellationToken);
         var header = PngHeader.Read(chunk.Data(destination.WrittenSpan));
-        var decoded = new byte[sample.Size.RgbaByteCount];
+        var decoded = new byte[sample.Size.RedGreenBlueAlphaByteCount];
         var size = ImageDecoders.Decode(destination.WrittenMemory, decoded, cancellationToken);
         return chunk.Type == PngChunk.Header && header.Color == sample.Color && header.Interlaced == interlaced && size == sample.Size && decoded.AsSpan().SequenceEqual(sample.Expected);
     }
@@ -152,27 +153,27 @@ public sealed class PngEncoderRasterTests
     private static RasterSample CreateSample(ImageSize size, PngInputLayout layout, int padding, int seed)
     {
         const int GrayAlpha = 4;
-        const int Rgb = 2;
-        const int Rgba = 6;
+        const int RedGreenBlue = 2;
+        const int RedGreenBlueAlpha = 6;
         var color = layout switch
         {
             PngInputLayout.Gray8 => 0,
             PngInputLayout.GrayAlpha8 => GrayAlpha,
-            PngInputLayout.Rgb24 or PngInputLayout.Bgrx8 => Rgb,
-            _ => Rgba,
+            PngInputLayout.RedGreenBlue24 or PngInputLayout.BlueGreenRedUnused8 => RedGreenBlue,
+            _ => RedGreenBlueAlpha,
         };
         var pixelBytes = layout switch
         {
             PngInputLayout.Gray8 => 1,
             PngInputLayout.GrayAlpha8 => sizeof(ushort),
-            PngInputLayout.Rgb24 => ImageSize.PixelBytes - 1,
+            PngInputLayout.RedGreenBlue24 => ImageSize.PixelBytes - 1,
             _ => ImageSize.PixelBytes,
         };
         var active = size.Width * pixelBytes;
         var stride = active + padding;
         var pixels = new byte[((size.Height - 1) * stride) + active];
         new SeededRandom(seed).NextBytes(pixels);
-        var expected = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         for (var row = 0; row < size.Height; row++)
         {
             for (var x = 0; x < size.Width; x++)
@@ -203,7 +204,7 @@ public sealed class PngEncoderRasterTests
                 break;
             }
 
-            case PngInputLayout.PremultipliedBgra8:
+            case PngInputLayout.PremultipliedBlueGreenRedAlpha8:
             {
                 var alpha = source[Alpha];
                 target[0] = Straight(source[Blue], alpha);
@@ -213,7 +214,7 @@ public sealed class PngEncoderRasterTests
                 break;
             }
 
-            case PngInputLayout.Bgrx8:
+            case PngInputLayout.BlueGreenRedUnused8:
             {
                 target[0] = source[Blue];
                 target[1] = source[1];
@@ -225,7 +226,7 @@ public sealed class PngEncoderRasterTests
             default:
             {
                 source.CopyTo(target);
-                target[Alpha] = layout == PngInputLayout.Rgba8 ? source[Alpha] : byte.MaxValue;
+                target[Alpha] = layout == PngInputLayout.RedGreenBlueAlpha8 ? source[Alpha] : byte.MaxValue;
                 break;
             }
         }

@@ -8,16 +8,16 @@ namespace HyperCodecs.Opus;
 internal static class OpusPacket
 {
     /// <summary>The most frames a packet may hold.</summary>
-    internal const int MaxFrames = 48;
+    internal const int MaximumFrames = 48;
 
     /// <summary>The longest frame in bytes.</summary>
-    private const int MaxFrameBytes = 1_275;
+    private const int MaximumFrameBytes = 1_275;
 
     /// <summary>The first length byte value that says a second byte follows.</summary>
     private const int TwoByteLength = 252;
 
     /// <summary>The most samples at 48 kHz a packet may hold: 120 ms.</summary>
-    private const int MaxPacketSamples = 5_760;
+    private const int MaximumPacketSamples = 5_760;
 
     /// <summary>The bit of the first byte after the table of contents that says frame lengths are coded.</summary>
     private const int VariableBit = 0x80;
@@ -29,7 +29,7 @@ internal static class OpusPacket
     private const int CountMask = 0x3F;
 
     /// <summary>The bits the configuration number is shifted up by in the table of contents.</summary>
-    private const int ConfigShift = 3;
+    private const int ConfigurationShift = 3;
 
     /// <summary>The bit of the table of contents that says the frames are stereo.</summary>
     private const int StereoBit = 0x04;
@@ -65,16 +65,16 @@ internal static class OpusPacket
     private const int ShortestFrame = 120;
 
     /// <summary>The samples at 48 kHz in a frame of 10 ms.</summary>
-    private const int TenMs = 480;
+    private const int TenMilliseconds = 480;
 
     /// <summary>The samples at 48 kHz in a frame of 20 ms.</summary>
-    private const int TwentyMs = 960;
+    private const int TwentyMilliseconds = 960;
 
     /// <summary>The samples at 48 kHz in a frame of 40 ms.</summary>
-    private const int FortyMs = 1_920;
+    private const int FortyMilliseconds = 1_920;
 
     /// <summary>The samples at 48 kHz in a frame of 60 ms.</summary>
-    private const int SixtyMs = 2_880;
+    private const int SixtyMilliseconds = 2_880;
 
     /// <summary>The first configuration number of the hybrid modes.</summary>
     private const int FirstHybrid = 12;
@@ -90,20 +90,20 @@ internal static class OpusPacket
 
     /// <summary>Splits a packet.</summary>
     /// <param name="packet">The packet.</param>
-    /// <param name="frames">Receives the frames; at least <see cref="MaxFrames"/> long.</param>
-    /// <param name="info">Receives what the table of contents says.</param>
+    /// <param name="frames">Receives the frames; at least <see cref="MaximumFrames"/> long.</param>
+    /// <param name="information">Receives what the table of contents says.</param>
     /// <returns><see langword="true"/> when the packet is well formed.</returns>
-    internal static bool TryParse(ReadOnlySpan<byte> packet, Span<OpusFrame> frames, out OpusPacketInfo info)
+    internal static bool TryParse(ReadOnlySpan<byte> packet, Span<OpusFrame> frames, out OpusPacketInformation information)
     {
-        info = default;
+        information = default;
         if (packet.IsEmpty)
         {
             return false;
         }
 
         var table = packet[0];
-        var config = table >> ConfigShift;
-        var frameSamples = GetFrameSamples(config);
+        var configuration = table >> ConfigurationShift;
+        var frameSamples = GetFrameSamples(configuration);
         var body = packet[HeaderBytes..];
         int count;
         var padding = 0;
@@ -135,60 +135,60 @@ internal static class OpusPacket
             }
         }
 
-        if (count <= 0 || count * frameSamples > MaxPacketSamples || !FramesFit(frames[..count], packet.Length - padding))
+        if (count <= 0 || count * frameSamples > MaximumPacketSamples || !FramesFit(frames[..count], packet.Length - padding))
         {
             return false;
         }
 
-        info = new(GetMode(config), GetBandwidth(config), frameSamples, (table & StereoBit) != 0, count);
+        information = new(GetMode(configuration), GetBandwidth(configuration), frameSamples, (table & StereoBit) != 0, count);
         return true;
     }
 
     /// <summary>Gets the length of a frame in samples at 48 kHz.</summary>
-    /// <param name="config">The configuration number from the table of contents.</param>
+    /// <param name="configuration">The configuration number from the table of contents.</param>
     /// <returns>The samples.</returns>
-    private static int GetFrameSamples(int config)
+    private static int GetFrameSamples(int configuration)
     {
         // SILK frames are 10, 20, 40 or 60 ms, hybrid frames 10 or 20 ms, and CELT frames 2.5, 5, 10 or 20 ms.
-        if (config < FirstHybrid)
+        if (configuration < FirstHybrid)
         {
-            ReadOnlySpan<int> silk = [TenMs, TwentyMs, FortyMs, SixtyMs];
-            return silk[config & CodeMask];
+            ReadOnlySpan<int> silk = [TenMilliseconds, TwentyMilliseconds, FortyMilliseconds, SixtyMilliseconds];
+            return silk[configuration & CodeMask];
         }
 
-        return config < FirstCelt ? TenMs << (config & 1) : ShortestFrame << (config & CodeMask);
+        return configuration < FirstCelt ? TenMilliseconds << (configuration & 1) : ShortestFrame << (configuration & CodeMask);
     }
 
     /// <summary>Gets the coding mode a configuration number names.</summary>
-    /// <param name="config">The configuration number.</param>
+    /// <param name="configuration">The configuration number.</param>
     /// <returns>The mode.</returns>
-    private static OpusMode GetMode(int config)
+    private static OpusMode GetMode(int configuration)
     {
-        if (config < FirstHybrid)
+        if (configuration < FirstHybrid)
         {
             return OpusMode.Silk;
         }
 
-        return config < FirstCelt ? OpusMode.Hybrid : OpusMode.Celt;
+        return configuration < FirstCelt ? OpusMode.Hybrid : OpusMode.Celt;
     }
 
     /// <summary>Gets the audio bandwidth a configuration number names.</summary>
-    /// <param name="config">The configuration number.</param>
+    /// <param name="configuration">The configuration number.</param>
     /// <returns>The bandwidth.</returns>
-    private static OpusBandwidth GetBandwidth(int config)
+    private static OpusBandwidth GetBandwidth(int configuration)
     {
-        if (config < FirstHybrid)
+        if (configuration < FirstHybrid)
         {
-            return (OpusBandwidth)(config >> BandwidthShift);
+            return (OpusBandwidth)(configuration >> BandwidthShift);
         }
 
-        if (config < FirstCelt)
+        if (configuration < FirstCelt)
         {
-            return config < FirstHybridFullBand ? OpusBandwidth.SuperWide : OpusBandwidth.Full;
+            return configuration < FirstHybridFullBand ? OpusBandwidth.SuperWide : OpusBandwidth.Full;
         }
 
         // CELT has no medium band, so its four groups are narrow, wide, super wide and full.
-        var celt = (config - FirstCelt) >> BandwidthShift;
+        var celt = (configuration - FirstCelt) >> BandwidthShift;
         return celt == 0 ? OpusBandwidth.Narrow : (OpusBandwidth)(celt + 1);
     }
 
@@ -206,9 +206,9 @@ internal static class OpusPacket
         }
 
         var size = body.Length / count;
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
-            frames[i] = new(offset + (i * size), size);
+            frames[index] = new(offset + (index * size), size);
         }
 
         return count;
@@ -249,7 +249,7 @@ internal static class OpusPacket
         var header = body[0];
         var count = header & CountMask;
         var position = 1;
-        if (count == 0 || count > MaxFrames)
+        if (count == 0 || count > MaximumFrames)
         {
             return -1;
         }
@@ -264,6 +264,11 @@ internal static class OpusPacket
         }
 
         var end = body.Length - padding;
+        if (end < position)
+        {
+            return -1;
+        }
+
         return (header & VariableBit) != 0 ? SplitVariable(body[..end], offset, position, count, frames) : SplitEqual(body[position..end], offset + position, count, frames);
     }
 
@@ -276,18 +281,18 @@ internal static class OpusPacket
     /// <returns>The frame count, or -1.</returns>
     private static int SplitVariable(ReadOnlySpan<byte> body, int offset, int position, int count, Span<OpusFrame> frames)
     {
-        Span<int> sizes = stackalloc int[MaxFrames];
+        Span<int> sizes = stackalloc int[MaximumFrames];
         var total = 0;
-        for (var i = 0; i < count - 1; i++)
+        for (var index = 0; index < count - 1; index++)
         {
-            var used = ReadLength(body[position..], out sizes[i]);
+            var used = ReadLength(body[position..], out sizes[index]);
             if (used < 0)
             {
                 return -1;
             }
 
             position += used;
-            total += sizes[i];
+            total += sizes[index];
         }
 
         var last = body.Length - position - total;
@@ -298,10 +303,10 @@ internal static class OpusPacket
 
         sizes[count - 1] = last;
         var start = offset + position;
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
-            frames[i] = new(start, sizes[i]);
-            start += sizes[i];
+            frames[index] = new(start, sizes[index]);
+            start += sizes[index];
         }
 
         return count;
@@ -367,7 +372,7 @@ internal static class OpusPacket
     {
         foreach (var frame in frames)
         {
-            if (frame.Length > MaxFrameBytes || frame.Offset + frame.Length > end)
+            if (frame.Length > MaximumFrameBytes || frame.Offset + frame.Length > end)
             {
                 return false;
             }

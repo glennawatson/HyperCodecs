@@ -45,8 +45,8 @@ internal static class MpegVideoPrediction
     /// <param name="vector">The active motion predictor.</param>
     /// <param name="code">Whether the predictor is on a whole-sample lattice.</param>
     /// <returns>The motion vector in half samples.</returns>
-    private static MpegVideoVector ToHalfPel(MpegVideoVector vector, MpegVideoVectorCode code) =>
-        code.FullPel ? new(vector.X << 1, vector.Y << 1) : vector;
+    internal static MpegVideoVector ToHalfPixel(MpegVideoVector vector, MpegVideoVectorCode code) =>
+        code.FullPixel ? new(vector.X << 1, vector.Y << 1) : vector;
 
     /// <summary>Copies or averages a macroblock prediction from one reference frame.</summary>
     /// <param name="frame">The current coded surface.</param>
@@ -68,7 +68,7 @@ internal static class MpegVideoPrediction
         var source = RequireReference(frame, reference);
         if (mode == MpegVideoMotionMode.Frame)
         {
-            WriteLattice(frame, source, address, ToHalfPel(direction.Top, code), default, average);
+            WriteLattice(frame, source, address, ToHalfPixel(direction.Top, code), default, average);
             return;
         }
 

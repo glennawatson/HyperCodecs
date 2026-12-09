@@ -11,10 +11,10 @@ namespace HyperCodecs.Opus;
 internal sealed class SilkResampler
 {
     /// <summary>The rate the decoder resamples to, in kHz.</summary>
-    internal const int OutputKhz = 48;
+    internal const int OutputKilohertz = 48;
 
     /// <summary>The milliseconds of input one batch holds.</summary>
-    private const int BatchMs = 10;
+    private const int BatchMilliseconds = 10;
 
     /// <summary>The taps of the polyphase filter.</summary>
     private const int FilterTaps = 8;
@@ -32,7 +32,7 @@ internal sealed class SilkResampler
     private const int ChainLength = 3;
 
     /// <summary>The most samples an input batch holds.</summary>
-    private const int MaxBatch = BatchMs * SilkConstants.WidebandKhz;
+    private const int MaximumBatch = BatchMilliseconds * SilkConstants.WidebandKilohertz;
 
     /// <summary>The bits the samples are scaled up by inside the upsampler.</summary>
     private const int InternalBits = 10;
@@ -53,7 +53,7 @@ internal sealed class SilkResampler
     private const int RatioShift = 2;
 
     /// <summary>The output rate in Hz.</summary>
-    private const int OutputHz = OutputKhz * SilkConstants.HertzPerKilohertz;
+    private const int OutputHertz = OutputKilohertz * SilkConstants.HertzPerKilohertz;
 
     /// <summary>The filter state of the two all-pass chains of the upsampler.</summary>
     private readonly int[] _upsamplerState = new int[UpsamplerStates];
@@ -62,10 +62,10 @@ internal sealed class SilkResampler
     private readonly short[] _filterState = new short[FilterTaps];
 
     /// <summary>The samples held back to delay the input.</summary>
-    private readonly short[] _delayBuffer = new short[SilkConstants.WidebandKhz];
+    private readonly short[] _delayBuffer = new short[SilkConstants.WidebandKilohertz];
 
     /// <summary>The upsampled batch with the filter state in front.</summary>
-    private readonly short[] _batch = new short[(SilkConstants.Pair * MaxBatch) + FilterTaps];
+    private readonly short[] _batch = new short[(SilkConstants.Pair * MaximumBatch) + FilterTaps];
 
     /// <summary>The samples of delay in front of the input.</summary>
     private readonly int _inputDelay;
@@ -77,22 +77,22 @@ internal sealed class SilkResampler
     private readonly int _inverseRatio;
 
     /// <summary>Initializes a new instance of the <see cref="SilkResampler"/> class.</summary>
-    /// <param name="inputKhz">The input rate in kHz: 8, 12 or 16.</param>
-    internal SilkResampler(int inputKhz)
+    /// <param name="inputKilohertz">The input rate in kHz: 8, 12 or 16.</param>
+    internal SilkResampler(int inputKilohertz)
     {
-        InputKhz = inputKhz;
-        _inputDelay = InputDelays[SilkConstants.RateIndex(inputKhz)];
-        _batchSize = inputKhz * BatchMs;
-        var inputHz = inputKhz * SilkConstants.HertzPerKilohertz;
-        _inverseRatio = ((inputHz << RatioBits) / OutputHz) << RatioShift;
-        while (SilkMath.MultiplyWord(_inverseRatio, OutputHz) < (inputHz << 1))
+        InputKilohertz = inputKilohertz;
+        _inputDelay = InputDelays[SilkConstants.RateIndex(inputKilohertz)];
+        _batchSize = inputKilohertz * BatchMilliseconds;
+        var inputHertz = inputKilohertz * SilkConstants.HertzPerKilohertz;
+        _inverseRatio = ((inputHertz << RatioBits) / OutputHertz) << RatioShift;
+        while (SilkMath.MultiplyWord(_inverseRatio, OutputHertz) < (inputHertz << 1))
         {
             _inverseRatio++;
         }
     }
 
     /// <summary>Gets the input rate in kHz.</summary>
-    internal int InputKhz { get; }
+    internal int InputKilohertz { get; }
 
     /// <summary>Gets the samples of delay the decoder adds to each input rate to equalise the delay of the different rates, for 8, 12 and 16 kHz.</summary>
     private static ReadOnlySpan<byte> InputDelays => [0x00, 0x04, 0x07];
@@ -102,10 +102,10 @@ internal sealed class SilkResampler
     /// <param name="input">The signal.</param>
     internal void Resample(Span<short> output, ReadOnlySpan<short> input)
     {
-        var count = InputKhz - _inputDelay;
+        var count = InputKilohertz - _inputDelay;
         input[..count].CopyTo(_delayBuffer.AsSpan(_inputDelay));
-        var written = UpsampleBatches(output, _delayBuffer.AsSpan(0, InputKhz));
-        _ = UpsampleBatches(output[written..], input.Slice(count, input.Length - InputKhz));
+        var written = UpsampleBatches(output, _delayBuffer.AsSpan(0, InputKilohertz));
+        _ = UpsampleBatches(output[written..], input.Slice(count, input.Length - InputKilohertz));
         input.Slice(input.Length - _inputDelay, _inputDelay).CopyTo(_delayBuffer);
     }
 
@@ -134,11 +134,11 @@ internal sealed class SilkResampler
     {
         var even = SilkResamplerTables.UpsampleEven;
         var odd = SilkResamplerTables.UpsampleOdd;
-        for (var k = 0; k < input.Length; k++)
+        for (var inputIndex = 0; inputIndex < input.Length; inputIndex++)
         {
-            var value = input[k] << InternalBits;
-            output[SilkConstants.Pair * k] = (short)AllPass(state, 0, even, value);
-            output[(SilkConstants.Pair * k) + 1] = (short)AllPass(state, ChainLength, odd, value);
+            var value = input[inputIndex] << InternalBits;
+            output[SilkConstants.Pair * inputIndex] = (short)AllPass(state, 0, even, value);
+            output[(SilkConstants.Pair * inputIndex) + 1] = (short)AllPass(state, ChainLength, odd, value);
         }
     }
 
@@ -150,46 +150,46 @@ internal sealed class SilkResampler
     /// <returns>The output sample, saturated to 16 bits.</returns>
     private static int AllPass(Span<int> state, int first, ReadOnlySpan<short> coefficients, int value)
     {
-        var y = value - state[first];
-        var x = SilkMath.MultiplyWordBottom(y, coefficients[0]);
-        var one = state[first] + x;
-        state[first] = value + x;
-        y = one - state[first + 1];
-        x = SilkMath.MultiplyWordBottom(y, coefficients[1]);
-        var two = state[first + 1] + x;
-        state[first + 1] = one + x;
-        y = two - state[first + SilkConstants.Pair];
-        x = SilkMath.MultiplyAddWordBottom(y, y, coefficients[SilkConstants.Pair]);
-        var three = state[first + SilkConstants.Pair] + x;
-        state[first + SilkConstants.Pair] = two + x;
+        var difference = value - state[first];
+        var scaled = SilkMath.MultiplyWordBottom(difference, coefficients[0]);
+        var one = state[first] + scaled;
+        state[first] = value + scaled;
+        difference = one - state[first + 1];
+        scaled = SilkMath.MultiplyWordBottom(difference, coefficients[1]);
+        var two = state[first + 1] + scaled;
+        state[first + 1] = one + scaled;
+        difference = two - state[first + SilkConstants.Pair];
+        scaled = SilkMath.MultiplyAddWordBottom(difference, difference, coefficients[SilkConstants.Pair]);
+        var three = state[first + SilkConstants.Pair] + scaled;
+        state[first + SilkConstants.Pair] = two + scaled;
         return SilkMath.Saturate16(SilkMath.RoundShift(three, InternalBits));
     }
 
     /// <summary>Interpolates the upsampled signal at the positions of the output samples.</summary>
     /// <param name="output">Receives the samples.</param>
     /// <param name="batch">The upsampled signal, with the filter state in front.</param>
-    /// <param name="maxIndex">The position in Q16 at which to stop.</param>
+    /// <param name="maximumIndex">The position in Q16 at which to stop.</param>
     /// <param name="increment">The step between output positions in Q16.</param>
     /// <returns>The samples written.</returns>
-    private static int Interpolate(Span<short> output, ReadOnlySpan<short> batch, int maxIndex, int increment)
+    private static int Interpolate(Span<short> output, ReadOnlySpan<short> batch, int maximumIndex, int increment)
     {
         var taps = SilkResamplerTables.InterpolationTaps;
         var written = 0;
-        for (var index = 0; index < maxIndex; index += increment)
+        for (var index = 0; index < maximumIndex; index += increment)
         {
             var phase = SilkMath.MultiplyWordBottom(index & PositionMask, Phases);
             var window = batch.Slice(index >> PositionBits, FilterTaps);
             var front = phase * TapsPerHalf;
             var mirrored = (Phases - 1 - phase) * TapsPerHalf;
             var sum = SilkMath.MultiplyBottoms(window[0], taps[front]);
-            for (var t = 1; t < TapsPerHalf; t++)
+            for (var innerIndex = 1; innerIndex < TapsPerHalf; innerIndex++)
             {
-                sum = SilkMath.MultiplyAddBottoms(sum, window[t], taps[front + t]);
+                sum = SilkMath.MultiplyAddBottoms(sum, window[innerIndex], taps[front + innerIndex]);
             }
 
-            for (var t = 0; t < TapsPerHalf; t++)
+            for (var innerIndex = 0; innerIndex < TapsPerHalf; innerIndex++)
             {
-                sum = SilkMath.MultiplyAddBottoms(sum, window[TapsPerHalf + t], taps[mirrored + TapsPerHalf - 1 - t]);
+                sum = SilkMath.MultiplyAddBottoms(sum, window[TapsPerHalf + innerIndex], taps[mirrored + TapsPerHalf - 1 - innerIndex]);
             }
 
             output[written] = (short)SilkMath.Saturate16(SilkMath.RoundShift(sum, SampleBits));

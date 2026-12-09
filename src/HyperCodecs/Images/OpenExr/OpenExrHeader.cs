@@ -190,7 +190,7 @@ internal readonly record struct OpenExrHeader(
         }
 
         var size = new ImageSize((int)width, (int)height);
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         return header with { Size = size, Top = top };
     }
 

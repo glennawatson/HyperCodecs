@@ -16,7 +16,7 @@ internal static class H263AdvancedMacroblockDecoder
     /// <param name="pending">The previously read inter macroblock waiting for right-hand motion.</param>
     /// <param name="coefficients">The reusable buffer for one inter residual.</param>
     internal static void Read(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         in H263PictureReconstruction picture,
         in H263AdvancedMacroblock current,
         ref H263AdvancedMacroblock? pending,
@@ -25,7 +25,7 @@ internal static class H263AdvancedMacroblockDecoder
         var (position, macroblock, quantizer, motion, _) = current;
         if (!macroblock.IsIntra)
         {
-            H263AdvancedPrediction.ValidateMotion(picture.Reference!, position, motion.Vectors, macroblock.HasFourVectors, picture.Header.Motion);
+            H263AdvancedPrediction.ValidateMotion(picture.RequiredReference, position, motion.Vectors, macroblock.HasFourVectors, picture.Header.Motion);
         }
 
         if (!picture.Header.Motion.UsesAdvancedPrediction)
@@ -64,7 +64,7 @@ internal static class H263AdvancedMacroblockDecoder
         }
 
         var (position, syntax, _, motion, neighbours) = macroblock;
-        H263AdvancedPrediction.Predict(picture.Reference!, picture.Destination, position, motion.Vectors, neighbours with { Right = right }, picture.Header.Motion);
+        H263AdvancedPrediction.Predict(picture.RequiredReference, picture.Destination, position, motion.Vectors, neighbours with { Right = right }, picture.Header.Motion);
         if (syntax.BlockMask != 0)
         {
             H263ResidualBlocks.RenderDeferredInter(picture.Destination, position, coefficients, syntax.BlockMask);
@@ -77,13 +77,13 @@ internal static class H263AdvancedMacroblockDecoder
     /// <param name="bits">The macroblock reader at the inter residual or intra coefficients.</param>
     /// <param name="picture">The picture and its reference.</param>
     /// <param name="current">The macroblock being reconstructed.</param>
-    private static void ReadUnblended(scoped ref MsbBitReader bits, in H263PictureReconstruction picture, in H263AdvancedMacroblock current)
+    private static void ReadUnblended(scoped ref MostSignificantBitReader bits, in H263PictureReconstruction picture, in H263AdvancedMacroblock current)
     {
         var (position, macroblock, quantizer, motion, _) = current;
         if (!macroblock.IsIntra)
         {
             picture.History?.SkipMacroblock(position.Column);
-            H263AdvancedPrediction.PredictUnblended(picture.Reference!, picture.Destination, position, motion.Vectors, macroblock.HasFourVectors, picture.Header.Motion);
+            H263AdvancedPrediction.PredictUnblended(picture.RequiredReference, picture.Destination, position, motion.Vectors, macroblock.HasFourVectors, picture.Header.Motion);
         }
 
         if (macroblock.IsSkipped)

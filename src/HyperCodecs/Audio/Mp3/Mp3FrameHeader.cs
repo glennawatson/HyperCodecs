@@ -3,13 +3,14 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Mp3;
 
 /// <summary>The four byte header at the start of every MPEG audio frame.</summary>
 /// <param name="Version">The MPEG version.</param>
 /// <param name="Layer">The layer, 1 to 3.</param>
-/// <param name="HasCrc">Whether a 16 bit check follows the header.</param>
+/// <param name="HasCyclicRedundancyCheck">Whether a 16 bit check follows the header.</param>
 /// <param name="BitRate">The bits a second the frame is coded at.</param>
 /// <param name="SampleRate">The samples a second for each channel.</param>
 /// <param name="SampleRateIndex">The two bit sample rate code, which also picks the scale factor band tables.</param>
@@ -22,7 +23,7 @@ namespace HyperCodecs.Mp3;
 internal readonly record struct Mp3FrameHeader(
     MpegVersion Version,
     int Layer,
-    bool HasCrc,
+    bool HasCyclicRedundancyCheck,
     int BitRate,
     int SampleRate,
     int SampleRateIndex,
@@ -42,9 +43,12 @@ internal readonly record struct Mp3FrameHeader(
     internal const int JointStereoMode = 1;
 
     /// <summary>The bytes of the check that follows a header when the frame is protected.</summary>
-    internal const int CrcLength = 2;
+    internal const int CyclicRedundancyCheckLength = 2;
 
-    /// <summary>The number of the layer this reader decodes.</summary>
+    /// <summary>The number of layer 1.</summary>
+    internal const int Layer1 = 1;
+
+    /// <summary>The number of layer 3.</summary>
     internal const int Layer3 = 3;
 
     /// <summary>The first sync byte.</summary>
@@ -101,7 +105,7 @@ internal readonly record struct Mp3FrameHeader(
     /// <summary>The factor in the length of a layer 1 frame: 384 samples over 32 samples a slot.</summary>
     private const int Layer1Factor = 12;
 
-    /// <summary>The bit rate code that means the rate is free, which this reader does not support.</summary>
+    /// <summary>The bit rate code that means the rate is free: the frames are a fixed length that the header does not give.</summary>
     private const int FreeBitRate = 0;
 
     /// <summary>The bit rate code that is not allowed.</summary>
@@ -140,11 +144,17 @@ internal readonly record struct Mp3FrameHeader(
     /// <summary>Gets the number of channels.</summary>
     internal int Channels => ChannelMode == MonoMode ? 1 : StereoChannels;
 
+    /// <summary>Gets a value indicating whether the bit rate is free, so <see cref="BitRate"/> and <see cref="FrameLength"/> are zero.</summary>
+    internal bool IsFreeFormat => BitRate == 0;
+
+    /// <summary>Gets the bytes of one padding slot: four for layer 1, one for the other layers.</summary>
+    internal int PaddingBytes => Layer == Layer1 ? Layer1SlotBytes : 1;
+
     /// <summary>Gets a value indicating whether the stream is MPEG 1, which codes two granules in each frame.</summary>
     internal bool IsMpeg1 => Version == MpegVersion.Mpeg1;
 
     /// <summary>Gets the bytes of the side information of a layer 3 frame.</summary>
-    internal int SideInfoLength => SideInfoSizes[(IsMpeg1 ? 0 : StereoChannels) + Channels - 1];
+    internal int SideInformationLength => SideInformationSizes[(IsMpeg1 ? 0 : StereoChannels) + Channels - 1];
 
     /// <summary>Gets the bit rates in kilobits, 15 for each of five sets: MPEG 1 layers 1, 2 and 3, then MPEG 2 and 2.5 layer 1, then layers 2 and 3.</summary>
     private static ReadOnlySpan<ushort> BitRates =>
@@ -157,7 +167,7 @@ internal readonly record struct Mp3FrameHeader(
     ];
 
     /// <summary>Gets the bytes of side information: MPEG 1 with one channel and with two, then MPEG 2 and 2.5 with one and with two.</summary>
-    private static ReadOnlySpan<byte> SideInfoSizes => [0x11, 0x20, 0x09, 0x11];
+    private static ReadOnlySpan<byte> SideInformationSizes => [0x11, 0x20, 0x09, 0x11];
 
     /// <summary>Gets the sample rates of MPEG 1, then MPEG 2, then MPEG 2.5, three for each.</summary>
     private static ReadOnlySpan<ushort> SampleRates =>
@@ -171,10 +181,31 @@ internal readonly record struct Mp3FrameHeader(
     /// <param name="data">The bytes from the start of the frame; at least <see cref="Length"/>.</param>
     /// <param name="header">Receives the header.</param>
     /// <returns><see langword="true"/> when the bytes are a header this reader supports.</returns>
-    internal static bool TryParse(ReadOnlySpan<byte> data, out Mp3FrameHeader header)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool TryParse(ReadOnlySpan<byte> data, out Mp3FrameHeader header) => TryParse(data, false, out header);
+
+    /// <summary>Reads a header, accepting the free bit rate, which has no length in the header.</summary>
+    /// <param name="data">The bytes from the start of the frame; at least <see cref="Length"/>.</param>
+    /// <param name="header">Receives the header; for a free bit rate <see cref="BitRate"/> and <see cref="FrameLength"/> are zero.</param>
+    /// <returns><see langword="true"/> when the bytes are a header this reader supports.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool TryParseFreeFormat(ReadOnlySpan<byte> data, out Mp3FrameHeader header) => TryParse(data, true, out header);
+
+    /// <summary>Tells whether another header belongs to the same stream: the same version, layer, sample rate and channel count.</summary>
+    /// <param name="other">The other header.</param>
+    /// <returns>Whether they match.</returns>
+    internal bool IsSameStream(in Mp3FrameHeader other) =>
+        Version == other.Version && Layer == other.Layer && SampleRate == other.SampleRate && Channels == other.Channels;
+
+    /// <summary>Reads a header.</summary>
+    /// <param name="data">The bytes from the start of the frame.</param>
+    /// <param name="allowFreeFormat">Whether the free bit rate is accepted.</param>
+    /// <param name="header">Receives the header.</param>
+    /// <returns><see langword="true"/> when the bytes are a header this reader supports.</returns>
+    private static bool TryParse(ReadOnlySpan<byte> data, bool allowFreeFormat, out Mp3FrameHeader header)
     {
         header = default;
-        if (data.Length < Length || data[0] != SyncFirst || (data[1] & SyncMask) != SyncMask)
+        if (!HasSync(data))
         {
             return false;
         }
@@ -183,7 +214,13 @@ internal readonly record struct Mp3FrameHeader(
         var layerCode = (data[1] >> LayerShift) & TwoBitMask;
         var bitRateCode = (data[2] >> BitRateShift) & NibbleMask;
         var rateCode = (data[2] >> RateShift) & TwoBitMask;
-        if (versionCode == ReservedVersion || layerCode == 0 || bitRateCode is FreeBitRate or InvalidBitRate || rateCode == InvalidSampleRate)
+        var isFree = bitRateCode == FreeBitRate;
+        if (versionCode == ReservedVersion || layerCode == 0 || bitRateCode == InvalidBitRate || rateCode == InvalidSampleRate)
+        {
+            return false;
+        }
+
+        if (isFree && !allowFreeFormat)
         {
             return false;
         }
@@ -203,16 +240,16 @@ internal readonly record struct Mp3FrameHeader(
             hasPadding,
             data[3] >> ChannelModeShift,
             (data[3] >> ModeExtensionShift) & TwoBitMask,
-            LengthOf(version, layer, bitRate, sampleRate, hasPadding),
+            isFree ? 0 : LengthOf(version, layer, bitRate, sampleRate, hasPadding),
             SamplesOf(version, layer));
         return true;
     }
 
-    /// <summary>Tells whether another header belongs to the same stream: the same version, layer, sample rate and channel count.</summary>
-    /// <param name="other">The other header.</param>
-    /// <returns>Whether they match.</returns>
-    internal bool IsSameStream(in Mp3FrameHeader other) =>
-        Version == other.Version && Layer == other.Layer && SampleRate == other.SampleRate && Channels == other.Channels;
+    /// <summary>Tells whether the bytes hold a whole header that starts with the eleven bit sync.</summary>
+    /// <param name="data">The bytes.</param>
+    /// <returns>Whether the sync is there.</returns>
+    private static bool HasSync(ReadOnlySpan<byte> data) =>
+        data.Length >= Length && data[0] == SyncFirst && (data[1] & SyncMask) == SyncMask;
 
     /// <summary>Gets the version a code stands for.</summary>
     /// <param name="code">The two bit version code.</param>

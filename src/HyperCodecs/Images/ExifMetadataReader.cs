@@ -24,9 +24,9 @@ public static class ExifMetadataReader
     public static ExifMetadata Read(ReadOnlyMemory<byte> source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (source.Span.StartsWith(ExifApp1.Identifier))
+        if (source.Span.StartsWith(ExifApplicationSegment1.Identifier))
         {
-            source = source[ExifApp1.Identifier.Length..];
+            source = source[ExifApplicationSegment1.Identifier.Length..];
         }
 
         var littleEndian = ReadByteOrder(source.Span);
@@ -75,7 +75,7 @@ public static class ExifMetadataReader
 
             var start = source.Length - remaining.Length + sizeof(ushort);
             var segment = JpegHeader.ReadSegment(ref remaining);
-            if (marker == ExifApp1.Marker && segment.StartsWith(ExifApp1.Identifier))
+            if (marker == ExifApplicationSegment1.Marker && segment.StartsWith(ExifApplicationSegment1.Identifier))
             {
                 return source.Slice(start, segment.Length);
             }

@@ -166,10 +166,10 @@ public sealed class H263ExtendedPictureTests
         const int DifferenceBits = 17;
         const uint DifferenceCode = 0x5554;
         Span<byte> buffer = stackalloc byte[Capacity];
-        var writer = new MsbBitWriter(buffer);
+        var writer = new MostSignificantBitWriter(buffer);
         writer.Write(DifferenceCode, DifferenceBits);
         writer.Write(1, 1);
-        var reader = new MsbBitReader(buffer[..writer.Complete()]);
+        var reader = new MostSignificantBitReader(buffer[..writer.Complete()]);
         return H263ExtendedMotionCodes.Read(ref reader, default);
     }
 
@@ -180,7 +180,7 @@ public sealed class H263ExtendedPictureTests
     /// <returns>The parsed header.</returns>
     private static H263PictureHeader ReadHeader(ReadOnlySpan<byte> data, in H263ExtendedOptions previous, CancellationToken cancellationToken)
     {
-        var reader = new MsbBitReader(data);
+        var reader = new MostSignificantBitReader(data);
         return H263PictureHeader.Read(ref reader, previous, cancellationToken);
     }
 
@@ -220,7 +220,7 @@ public sealed class H263ExtendedPictureTests
         const uint PredictedPictureType = 0b0100_0001;
         const int ExtendedTimeBits = 2;
         const int QuantizerBits = 5;
-        var writer = new MsbBitWriter(output.GetSpan(Capacity));
+        var writer = new MostSignificantBitWriter(output.GetSpan(Capacity));
         writer.Write(Prefix, StartBits);
         writer.Write((uint)(temporalReference & byte.MaxValue), ByteBits);
         writer.Write(0b10, ExtendedTimeBits);
@@ -257,7 +257,7 @@ public sealed class H263ExtendedPictureTests
     /// <param name="writer">The writer at the first macroblock.</param>
     /// <param name="intra">Whether to write the independent reference.</param>
     /// <param name="shifted">Whether the first predicted macroblock moves.</param>
-    private static void WriteMacroblocks(scoped ref MsbBitWriter writer, bool intra, bool shifted)
+    private static void WriteMacroblocks(scoped ref MostSignificantBitWriter writer, bool intra, bool shifted)
     {
         const int Macroblocks = (Width / H263Format.MacroblockSide) * (Height / H263Format.MacroblockSide);
         const int IntraHeaderBits = 5;

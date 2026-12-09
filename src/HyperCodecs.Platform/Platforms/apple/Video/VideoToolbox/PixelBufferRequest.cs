@@ -45,7 +45,7 @@ internal static unsafe class PixelBufferRequest
 
         var format = stackalloc int[1];
         format[0] = (int)VideoRangeNv12;
-        var number = NativeMethods.CFNumberCreate(null, SignedInt32, format);
+        var number = NativeMethods.CoreFoundationNumberCreate(null, SignedInt32, format);
         if (number is null)
         {
             return null;
@@ -53,7 +53,7 @@ internal static unsafe class PixelBufferRequest
 
         using CoreFoundationHandle numberHandle = new(number);
         var key = *(void**)keyAddress;
-        var dictionary = NativeMethods.CFDictionaryCreate(null, &key, &number, PairCount, (void*)keyCallbacks, (void*)valueCallbacks);
+        var dictionary = NativeMethods.CoreFoundationDictionaryCreate(null, &key, &number, PairCount, (void*)keyCallbacks, (void*)valueCallbacks);
         return dictionary is null ? null : new CoreFoundationHandle(dictionary);
     }
 }

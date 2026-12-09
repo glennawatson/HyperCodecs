@@ -59,13 +59,13 @@ internal static class DngRaw
             throw new InvalidDataException("Invalid Digital Negative raw sample precision or format.");
         }
 
-        var cfa = directory.ReadScalar(DngTags.Photometric, 0) == DngSelection.ColorFilterArray;
-        if (cfa && samples != 1)
+        var colorFilterArray = directory.ReadScalar(DngTags.Photometric, 0) == DngSelection.ColorFilterArray;
+        if (colorFilterArray && samples != 1)
         {
             throw new InvalidDataException("A Digital Negative color filter array must use one sample per pixel.");
         }
 
-        return ApplyActiveArea(directory.Find(DngTags.ActiveArea), new(size, samples, (int)bits, format == FloatFormat, cfa, 0, 0, size));
+        return ApplyActiveArea(directory.Find(DngTags.ActiveArea), new(size, samples, (int)bits, format == FloatFormat, colorFilterArray, 0, 0, size));
     }
 
     /// <summary>Reads the row-major sensor samples into the caller's buffer.</summary>
@@ -196,7 +196,7 @@ internal static class DngRaw
         }
     }
 
-    /// <summary>Reads a sample using file byte order for native widths and MSB-first otherwise.</summary>
+    /// <summary>Reads a sample using file byte order for native widths and most significant bit-first otherwise.</summary>
     /// <param name="row">The encoded row including its final partial byte.</param>
     /// <param name="index">The zero-based sample index in the row.</param>
     /// <param name="bits">The precision of one sample.</param>
@@ -211,7 +211,7 @@ internal static class DngRaw
     };
 
     /// <summary>Unpacks a non-native sample without reading beyond the row.</summary>
-    /// <param name="row">The MSB-first packed row.</param>
+    /// <param name="row">The most significant bit-first packed row.</param>
     /// <param name="bitOffset">The sample's first bit relative to the row.</param>
     /// <param name="bits">The number of bits in the sample.</param>
     /// <returns>The unpacked unsigned value.</returns>

@@ -36,7 +36,7 @@ public sealed class SvgEncoderTests
     /// <param name="cancellationToken">Cancels the encoding and payload decode.</param>
     /// <returns>A task that completes when the document and pixels match.</returns>
     [Test]
-    public async Task Encode_StraightRgba_WritesSizedSvgWithEmbeddedPng(CancellationToken cancellationToken)
+    public async Task Encode_StraightRedGreenBlueAlpha_WritesSizedSvgWithEmbeddedPng(CancellationToken cancellationToken)
     {
         const int Columns = 3;
         const int Rows = 2;
@@ -57,12 +57,12 @@ public sealed class SvgEncoderTests
         await Assert.That(reader.NamespaceURI).IsEqualTo(Svg);
         await Assert.That(reader.GetAttribute("version")).IsEqualTo("1.1");
         await Assert.That(reader.GetAttribute("viewBox")).IsEqualTo("0 0 3 2");
-        await Assert.That(XmlConvert.ToInt32(reader.GetAttribute("width")!)).IsEqualTo(Columns);
-        await Assert.That(XmlConvert.ToInt32(reader.GetAttribute("height")!)).IsEqualTo(Rows);
+        await Assert.That(XmlConvert.ToInt32(Required.Value(reader.GetAttribute("width")))).IsEqualTo(Columns);
+        await Assert.That(XmlConvert.ToInt32(Required.Value(reader.GetAttribute("height")))).IsEqualTo(Rows);
         await Assert.That(reader.ReadToDescendant("image", Svg)).IsTrue();
         await Assert.That(reader.Depth).IsEqualTo(1);
-        await Assert.That(XmlConvert.ToInt32(reader.GetAttribute("width")!)).IsEqualTo(Columns);
-        await Assert.That(XmlConvert.ToInt32(reader.GetAttribute("height")!)).IsEqualTo(Rows);
+        await Assert.That(XmlConvert.ToInt32(Required.Value(reader.GetAttribute("width")))).IsEqualTo(Columns);
+        await Assert.That(XmlConvert.ToInt32(Required.Value(reader.GetAttribute("height")))).IsEqualTo(Rows);
         await Assert.That(DecodePixels(reader, size, pixels, cancellationToken)).IsTrue();
         await Assert.That(FinishDocument(reader)).IsTrue();
     }
@@ -77,7 +77,7 @@ public sealed class SvgEncoderTests
         const int Rows = 79;
         const int Seed = 21_392;
         var size = new ImageSize(Columns, Rows);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(Seed);
         random.NextBytes(pixels);
         await Assert.That(RoundTrips(new(size, pixels), cancellationToken)).IsTrue();
@@ -88,12 +88,12 @@ public sealed class SvgEncoderTests
     /// <returns>A task that completes after the bounded generated cases.</returns>
     [Test]
     [Timeout(CaseTimeoutMilliseconds)]
-    public async Task Encode_GeneratedImages_PreservesPhysicalRgbaBytes(CancellationToken cancellationToken)
+    public async Task Encode_GeneratedImages_PreservesPhysicalRedGreenBlueAlphaBytes(CancellationToken cancellationToken)
     {
         const string Seed = "0N0XIzNsQ0O2";
         var tested = 0;
         var images = Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], static (columns, rows) => new ImageSize(columns, rows))
-            .SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Sample(size, pixels)));
+            .SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Sample(size, pixels)));
         images.Sample(
             sample =>
             {

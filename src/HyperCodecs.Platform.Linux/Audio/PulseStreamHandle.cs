@@ -18,7 +18,7 @@ internal sealed class PulseStreamHandle : SafeHandleZeroOrMinusOneIsInvalid
     /// <inheritdoc/>
     protected override bool ReleaseHandle()
     {
-        NativeMethods.PaSimpleFree(handle);
+        NativeMethods.PulseAudioSimpleFree(handle);
         return true;
     }
 }

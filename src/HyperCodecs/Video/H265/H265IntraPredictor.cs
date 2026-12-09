@@ -8,16 +8,16 @@ namespace HyperCodecs.H265;
 internal static class H265IntraPredictor
 {
     /// <summary>The samples in the line of neighbours of the largest block: four sides and the corner.</summary>
-    private const int MaxLine = (MaxSide * SidesPerBlock) + 1;
+    private const int MaximumLine = (MaximumSide * SidesPerBlock) + 1;
 
     /// <summary>The longest block side.</summary>
-    private const int MaxSide = 32;
+    private const int MaximumSide = 32;
 
     /// <summary>The block sides the neighbouring line covers: the left column twice and the top row twice.</summary>
     private const int SidesPerBlock = 4;
 
     /// <summary>The samples in the main reference line of the largest block, with the projected samples before it.</summary>
-    private const int MaxReference = (MaxSide * 3) + 2;
+    private const int MaximumReference = (MaximumSide * 3) + 2;
 
     /// <summary>The bits of the fraction of an angle step.</summary>
     private const int FractionBits = 5;
@@ -44,7 +44,7 @@ internal static class H265IntraPredictor
     private const int BoundaryAverageShift = 2;
 
     /// <summary>The largest block side that gets the boundary smoothing of the DC, horizontal and vertical modes.</summary>
-    private const int BoundarySmoothingBelow = MaxSide;
+    private const int BoundarySmoothingBelow = MaximumSide;
 
     /// <summary>The first mode that predicts from the top row.</summary>
     private const int FirstVerticalMode = 18;
@@ -54,9 +54,9 @@ internal static class H265IntraPredictor
     /// <param name="block">The block.</param>
     internal static void Predict(H265SliceContext context, in H265IntraBlock block)
     {
-        Span<int> line = stackalloc int[MaxLine];
-        Span<int> scratch = stackalloc int[MaxLine];
-        Span<bool> available = stackalloc bool[MaxLine];
+        Span<int> line = stackalloc int[MaximumLine];
+        Span<int> scratch = stackalloc int[MaximumLine];
+        Span<bool> available = stackalloc bool[MaximumLine];
         var size = 1 << block.Log2Size;
         var used = (size * SidesPerBlock) + 1;
         H265IntraReference.Gather(context, block, line[..used], available[..used]);
@@ -65,7 +65,7 @@ internal static class H265IntraPredictor
         var picture = context.Picture;
         var stride = picture.StrideOf(block.ComponentIndex);
         var target = new H265PredictionTarget(picture.PlaneOf(block.ComponentIndex), stride, (block.Y * stride) + block.X);
-        var bitDepth = block.ComponentIndex == 0 ? context.Sps.BitDepthLuma : context.Sps.BitDepthChroma;
+        var bitDepth = block.ComponentIndex == 0 ? context.SequenceParameterSet.BitDepthLuma : context.SequenceParameterSet.BitDepthChroma;
         if (block.Mode == H265IntraModes.Planar)
         {
             PredictPlanar(neighbours, target, block.Log2Size);
@@ -76,7 +76,7 @@ internal static class H265IntraPredictor
         }
         else
         {
-            PredictAngular(neighbours, target, block, bitDepth, context.Sps.Range.ImplicitRdpcm && block.Bypass);
+            PredictAngular(neighbours, target, block, bitDepth, context.SequenceParameterSet.Range.ImplicitResidualDifferentialPulseCodeModulation && block.Bypass);
         }
     }
 
@@ -150,23 +150,23 @@ internal static class H265IntraPredictor
         var mode = block.Mode;
         var angle = H265IntraTables.AngleOf(mode);
         var vertical = mode >= FirstVerticalMode;
-        Span<int> reference = stackalloc int[MaxReference];
+        Span<int> reference = stackalloc int[MaximumReference];
         BuildReference(neighbouringSamples, reference, size, mode, angle, vertical);
         var origin = size;
         var along = vertical ? 1 : target.Stride;
         var across = vertical ? target.Stride : 1;
-        for (var j = 0; j < size; j++)
+        for (var innerIndex = 0; innerIndex < size; innerIndex++)
         {
-            var index = ((j + 1) * angle) >> FractionBits;
-            var fraction = ((j + 1) * angle) & FractionMask;
-            for (var i = 0; i < size; i++)
+            var index = ((innerIndex + 1) * angle) >> FractionBits;
+            var fraction = ((innerIndex + 1) * angle) & FractionMask;
+            for (var outerIndex = 0; outerIndex < size; outerIndex++)
             {
-                var position = origin + i + index + 1;
+                var position = origin + outerIndex + index + 1;
                 var first = reference[position];
                 var value = fraction != 0
                     ? (((FractionTotal - fraction) * first) + (fraction * reference[position + 1]) + FractionRound) >> FractionBits
                     : first;
-                target.Plane[target.Offset + (j * across) + (i * along)] = (ushort)value;
+                target.Plane[target.Offset + (innerIndex * across) + (outerIndex * along)] = (ushort)value;
             }
         }
 

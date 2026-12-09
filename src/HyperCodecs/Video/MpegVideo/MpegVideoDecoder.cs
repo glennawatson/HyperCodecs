@@ -218,9 +218,10 @@ internal sealed class MpegVideoDecoder : VideoDecoder
     /// <exception cref="InvalidDataException">The types, position, or temporal reference differ.</exception>
     private static void ValidateFieldPair(in MpegVideoPendingField first, in MpegVideoSlicePlan second)
     {
-        var a = first.Plan;
-        if (!second.Picture.IsField || a.Picture.Structure == second.Picture.Structure || a.Sequence != second.Sequence
-            || a.Header.TemporalReference != second.Header.TemporalReference || (a.Header.Type == MpegVideoPictureType.Bidirectional) != (second.Header.Type == MpegVideoPictureType.Bidirectional))
+        var firstPlan = first.Plan;
+        if (!second.Picture.IsField || firstPlan.Picture.Structure == second.Picture.Structure || firstPlan.Sequence != second.Sequence
+            || firstPlan.Header.TemporalReference != second.Header.TemporalReference
+                || (firstPlan.Header.Type == MpegVideoPictureType.Bidirectional) != (second.Header.Type == MpegVideoPictureType.Bidirectional))
         {
             throw new InvalidDataException("An MPEG-2 field is not paired with the opposite field of the same frame.");
         }
@@ -349,21 +350,11 @@ internal sealed class MpegVideoDecoder : VideoDecoder
     private void PublishFrame(VideoFrame coded, double time, List<VideoFrame> output, in MpegVideoSlicePlan plan, CancellationToken cancellationToken)
     {
         var frame = RentFrame(Width, Height, time, plan.Sequence.HorizontalShift, plan.Sequence.VerticalShift, VideoFrame.ByteSampleBits);
-        var complete = false;
-        try
-        {
-            MpegVideoCodedFrames.CopyVisible(coded, frame, cancellationToken);
-            Present(frame, output, plan);
-            _coded.Commit(coded, plan.Header.Type);
-            complete = true;
-        }
-        finally
-        {
-            if (!complete)
-            {
-                Recycle(frame);
-            }
-        }
+
+        // A cancelled copy leaves the rented picture to the garbage collector instead of returning it to the spares.
+        MpegVideoCodedFrames.CopyVisible(coded, frame, cancellationToken);
+        Present(frame, output, plan);
+        _coded.Commit(coded, plan.Header.Type);
     }
 
     /// <summary>Publishes a reconstructed picture in display order, delaying anchors when necessary.</summary>

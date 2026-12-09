@@ -48,7 +48,7 @@ public class OpenExrEncoderBenchmarks
     public void Setup()
     {
         _size = new(Width, Width / AspectRatio);
-        _bytes = new byte[_size.RgbaByteCount];
+        _bytes = new byte[_size.RedGreenBlueAlphaByteCount];
         new SeededRandom(PixelSeed).NextBytes(_bytes);
         _floats = new float[_bytes.Length];
         for (var index = 0; index < _floats.Length; index++)

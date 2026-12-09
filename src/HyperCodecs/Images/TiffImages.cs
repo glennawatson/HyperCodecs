@@ -25,7 +25,7 @@ public static class TiffImages
     public static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, TiffEncodingCompression compression, CancellationToken cancellationToken) =>
         TiffEncoder.Encode(pixels, size, destination, compression, cancellationToken);
 
-    /// <summary>Appends a classic TIFF with centered, full-range YCbCr and no alpha channel.</summary>
+    /// <summary>Appends a classic TIFF with centered, full-range luma-chroma and no alpha channel.</summary>
     /// <param name="pixels">The exact top-down RGBA8 raster. The alpha bytes are ignored.</param>
     /// <param name="size">Dimensions divisible by the selected horizontal and vertical sampling factors.</param>
     /// <param name="destination">The forward-only output writer.</param>
@@ -35,16 +35,16 @@ public static class TiffImages
     /// <exception cref="ArgumentNullException">The destination is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The pixel count, sampling, compression or classic TIFF size is invalid.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeYCbCr(
+    public static void EncodeLumaChroma(
         ReadOnlySpan<byte> pixels,
         ImageSize size,
         IBufferWriter<byte> destination,
         TiffChromaSubsampling subsampling,
         TiffEncodingCompression compression,
         CancellationToken cancellationToken) =>
-        TiffYCbCrEncoder.Encode(pixels, size, destination, subsampling, compression, cancellationToken);
+        TiffLumaChromaEncoder.Encode(pixels, size, destination, subsampling, compression, cancellationToken);
 
-    /// <summary>Appends a classic TIFF with baseline JPEG YCbCr strips and one shared table set.</summary>
+    /// <summary>Appends a classic TIFF with baseline JPEG luma-chroma strips and one shared table set.</summary>
     /// <param name="pixels">The exact top-down RGBA8 raster. Alpha is not stored.</param>
     /// <param name="size">The visible dimensions, with a maximum width of 65,535.</param>
     /// <param name="destination">The forward-only TIFF writer.</param>
@@ -59,7 +59,7 @@ public static class TiffImages
         int quality,
         JpegChromaSubsampling subsampling,
         CancellationToken cancellationToken) =>
-        TiffJpegEncoder.Encode(new(pixels, size, JpegEncoderSampling.ForColour(subsampling), JpegEncoderLayout.Rgbx32), quality, destination, cancellationToken);
+        TiffJpegEncoder.Encode(new(pixels, size, JpegEncoderSampling.ForColour(subsampling), JpegEncoderLayout.RedGreenBlueUnused32), quality, destination, cancellationToken);
 
     /// <summary>Appends a classic TIFF with baseline JPEG grayscale strips and one shared table set.</summary>
     /// <param name="pixels">One top-down grayscale byte per pixel, with black at zero.</param>
@@ -93,7 +93,7 @@ public static class TiffImages
         int quality,
         JpegChromaSubsampling subsampling,
         CancellationToken cancellationToken) =>
-        TiffJpegEncoder.EncodeTiles(new(pixels, size, JpegEncoderSampling.ForColour(subsampling), JpegEncoderLayout.Rgbx32), tileSize, quality, destination, cancellationToken);
+        TiffJpegEncoder.EncodeTiles(new(pixels, size, JpegEncoderSampling.ForColour(subsampling), JpegEncoderLayout.RedGreenBlueUnused32), tileSize, quality, destination, cancellationToken);
 
     /// <summary>Appends a classic TIFF with independently decodable baseline JPEG grayscale tiles and one shared table set.</summary>
     /// <param name="pixels">One top-down grayscale byte per visible pixel, with black at zero.</param>
@@ -135,7 +135,7 @@ public static class TiffImages
         return TiffPageLayout.GetSize(source, pageIndex, cancellationToken);
     }
 
-    /// <summary>Opens a bilevel, grayscale, RGB, palette, or CMYK page for packed output without an RGBA raster.</summary>
+    /// <summary>Opens a bilevel, grayscale, red-green-blue, palette, or cyan-magenta-yellow-black page for packed output without a red-green-blue-alpha raster.</summary>
     /// <param name="source">The classic TIFF or BigTIFF file, which must remain unchanged while the returned view is in use.</param>
     /// <param name="pageIndex">The zero-based page index.</param>
     /// <param name="cancellationToken">Cancels directory and layout discovery.</param>
@@ -149,7 +149,7 @@ public static class TiffImages
     /// <summary>Opens a TIFF page for packed byte output with an explicit conversion rule.</summary>
     /// <param name="source">The encoded TIFF or BigTIFF.</param>
     /// <param name="pageIndex">The zero-based page index.</param>
-    /// <param name="conversion">How the decoder reduces unsigned 16-bit samples and converts CMYK and associated alpha.</param>
+    /// <param name="conversion">How the decoder reduces unsigned 16-bit samples and converts cyan-magenta-yellow-black and associated alpha.</param>
     /// <param name="cancellationToken">Cancels directory and layout discovery.</param>
     /// <returns>The page dimensions, packed output format, and decoder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The page index or conversion is invalid.</exception>
@@ -161,7 +161,7 @@ public static class TiffImages
     /// <summary>Opens a TIFF page for packed byte output without copying the encoded file.</summary>
     /// <param name="source">The encoded TIFF or BigTIFF. Keep its bytes unchanged while using the returned view.</param>
     /// <param name="pageIndex">The zero-based page index.</param>
-    /// <param name="conversion">How the decoder reduces unsigned 16-bit samples and converts CMYK and associated alpha.</param>
+    /// <param name="conversion">How the decoder reduces unsigned 16-bit samples and converts cyan-magenta-yellow-black and associated alpha.</param>
     /// <param name="cancellationToken">Cancels directory and layout discovery.</param>
     /// <returns>The page dimensions, packed output format, and decoder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The page index or conversion is invalid.</exception>
@@ -186,7 +186,7 @@ public static class TiffImages
         cancellationToken.ThrowIfCancellationRequested();
         var layout = TiffPageLayout.Read(source.Span, pageIndex, cancellationToken);
         var size = layout.Geometry.Size;
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
 
         var output = destination[..length];
@@ -200,7 +200,7 @@ public static class TiffImages
         return size;
     }
 
-    /// <summary>Decodes a bilevel TIFF page without expanding it to RGBA.</summary>
+    /// <summary>Decodes a bilevel TIFF page without expanding it to red-green-blue-alpha.</summary>
     /// <param name="source">The classic TIFF or BigTIFF file.</param>
     /// <param name="pageIndex">The zero-based page index.</param>
     /// <param name="destination">Receives byte-aligned rows in stored order, most significant bit first. One means white; unused bits are zero.</param>

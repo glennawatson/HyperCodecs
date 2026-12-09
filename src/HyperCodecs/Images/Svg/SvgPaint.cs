@@ -7,7 +7,7 @@ namespace HyperCodecs.Images.Svg;
 /// <summary>A solid SVG paint or a reference with a fallback colour.</summary>
 /// <param name="Color">The fixed colour when currentColor is not requested.</param>
 /// <param name="Current">Whether to use the element's inherited colour.</param>
-/// <param name="Reference">The optional local paint-server ID.</param>
+/// <param name="Reference">The optional local paint-server identifier.</param>
 internal readonly record struct SvgPaint(SvgColor Color, bool Current, ReadOnlyMemory<char> Reference)
 {
     /// <summary>Validates a packed colour or a URL with an optional supported fallback.</summary>

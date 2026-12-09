@@ -7,7 +7,7 @@ using System.Buffers.Text;
 
 namespace HyperCodecs.Images.Eps;
 
-/// <summary>Scans the ASCII syntax shared by DSC and PostScript.</summary>
+/// <summary>Scans the ASCII syntax shared by document structuring conventions and PostScript.</summary>
 internal static class EpsText
 {
     /// <summary>Whitespace bytes recognized by the PostScript scanner.</summary>
@@ -22,11 +22,11 @@ internal static class EpsText
     internal static bool HasHeader(ReadOnlySpan<byte> line)
     {
         var adobe = "%!PS-Adobe-"u8;
-        var epsf = "EPSF-"u8;
+        var encapsulatedPostScript = "EPSF-"u8;
         var version = ReadWord(ref line);
         var format = ReadWord(ref line);
         return version.StartsWith(adobe) && IsVersion(version[adobe.Length..])
-            && format.StartsWith(epsf) && IsVersion(format[epsf.Length..]);
+            && format.StartsWith(encapsulatedPostScript) && IsVersion(format[encapsulatedPostScript.Length..]);
     }
 
     /// <summary>Consumes a line terminated by CR, LF or both.</summary>
@@ -43,9 +43,9 @@ internal static class EpsText
         }
 
         var line = source[..end];
-        var hasCr = source[end] == '\r';
+        var hasCarriageReturn = source[end] == '\r';
         source = source[(end + 1)..];
-        if (hasCr && !source.IsEmpty && source[0] == '\n')
+        if (hasCarriageReturn && !source.IsEmpty && source[0] == '\n')
         {
             source = source[1..];
         }
@@ -53,7 +53,7 @@ internal static class EpsText
         return line;
     }
 
-    /// <summary>Consumes a whitespace-delimited word in a DSC comment.</summary>
+    /// <summary>Consumes a whitespace-delimited word in a document structuring conventions comment.</summary>
     /// <param name="source">The unconsumed text.</param>
     /// <returns>The next word or an empty span.</returns>
     internal static ReadOnlySpan<byte> ReadWord(ref ReadOnlySpan<byte> source)
@@ -84,7 +84,7 @@ internal static class EpsText
         return token;
     }
 
-    /// <summary>Consumes a signed integer field in a DSC comment.</summary>
+    /// <summary>Consumes a signed integer field in a document structuring conventions comment.</summary>
     /// <param name="source">The unconsumed comment.</param>
     /// <returns>The complete integer field.</returns>
     /// <exception cref="InvalidDataException">The comment field is not a valid signed integer.</exception>

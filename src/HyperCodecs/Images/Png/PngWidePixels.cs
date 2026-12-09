@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace HyperCodecs.Images.Png;
@@ -38,7 +39,7 @@ internal static class PngWidePixels
     /// <param name="step">The distance between output pixels in words.</param>
     internal static void Write(ReadOnlySpan<byte> source, Span<ushort> target, PngHeader header, ReadOnlySpan<uint> palette, long key, int width, int step)
     {
-        if (step == Channels && header.Color == PngHeader.Rgba && header.Depth == PngHeader.WideDepth)
+        if (step == Channels && header.Color == PngHeader.RedGreenBlueAlpha && header.Depth == PngHeader.WideDepth)
         {
             CopyWords(source, target);
             return;
@@ -69,18 +70,9 @@ internal static class PngWidePixels
     /// <summary>Copies an RGBA16 row, converting network-order words (§7.2).</summary>
     /// <param name="source">One complete reconstructed RGBA16 row.</param>
     /// <param name="target">The native-order destination.</param>
-    private static void CopyWords(ReadOnlySpan<byte> source, Span<ushort> target)
-    {
-        var words = MemoryMarshal.Cast<byte, ushort>(source);
-        if (BitConverter.IsLittleEndian)
-        {
-            BinaryPrimitives.ReverseEndianness(words, target);
-        }
-        else
-        {
-            words.CopyTo(target);
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void CopyWords(ReadOnlySpan<byte> source, Span<ushort> target) =>
+        BinaryPrimitives.ReverseEndianness(MemoryMarshal.Cast<byte, ushort>(source), target);
 
     /// <summary>Looks up packed indices and expands the palette's eight-bit channels.</summary>
     /// <param name="source">The indexed scanline.</param>
@@ -152,7 +144,7 @@ internal static class PngWidePixels
         target[0] = (ushort)(red * scale);
         target[1] = (ushort)(green * scale);
         target[Blue] = (ushort)(blue * scale);
-        target[Alpha] = header.Color == PngHeader.Rgba
+        target[Alpha] = header.Color == PngHeader.RedGreenBlueAlpha
             ? (ushort)(PngPixelFormat.Sample(source, depth, index + Alpha) * scale)
             : KeyAlpha(PngPixelFormat.PackKey(red, green, blue), key);
     }

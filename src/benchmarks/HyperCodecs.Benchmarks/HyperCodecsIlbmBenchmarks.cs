@@ -21,7 +21,7 @@ public class HyperCodecsIlbmBenchmarks
     public void Setup()
     {
         _source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-ilbm-indexed.lbm"));
-        _pixels = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes a ByteRun1 image with word-padded plane rows.</summary>

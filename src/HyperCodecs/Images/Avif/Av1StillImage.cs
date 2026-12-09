@@ -11,7 +11,7 @@ internal static class Av1StillImage
     /// <param name="item">The primary item's compressed bytes.</param>
     /// <param name="target">The expected coded dimensions and visible output tile.</param>
     /// <param name="destination">The packed RGBA output buffer.</param>
-    /// <param name="cancellationToken">Cancels OBU parsing or pixel decoding.</param>
+    /// <param name="cancellationToken">Cancels open bitstream unit parsing or pixel decoding.</param>
     /// <exception cref="ArgumentOutOfRangeException">The destination is too short.</exception>
     /// <exception cref="InvalidDataException">The sequence or frame is missing, out of order, or has inconsistent dimensions.</exception>
     internal static void Decode(ReadOnlySpan<byte> item, in Av1RasterTarget target, Span<byte> destination, CancellationToken cancellationToken)
@@ -31,12 +31,12 @@ internal static class Av1StillImage
         Av1StillBlock.Decode(framePayload[frame.TileOffset..], in layout, destination[..required], cancellationToken);
     }
 
-    /// <summary>Finds exactly one nonempty sequence header and one frame OBU in that order.</summary>
+    /// <summary>Finds exactly one nonempty sequence header and one frame open bitstream unit in that order.</summary>
     /// <param name="item">The compressed AV1 bytes.</param>
     /// <param name="sequence">Receives the sequence header payload.</param>
     /// <param name="frame">Receives the combined frame header and tile payload.</param>
-    /// <param name="cancellationToken">Cancels OBU traversal.</param>
-    /// <exception cref="InvalidDataException">Required OBUs are missing, repeated, empty or out of order.</exception>
+    /// <param name="cancellationToken">Cancels open bitstream unit traversal.</param>
+    /// <exception cref="InvalidDataException">Required open bitstream units are missing, repeated, empty or out of order.</exception>
     /// <exception cref="NotSupportedException">The item contains unsupported coding data.</exception>
     private static void ReadItem(ReadOnlySpan<byte> item, out ReadOnlySpan<byte> sequence, out ReadOnlySpan<byte> frame, CancellationToken cancellationToken)
     {
@@ -45,29 +45,29 @@ internal static class Av1StillImage
         while (!item.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var payload = Av1Obu.Read(item, out var type, out var consumed);
+            var payload = Av1OpenBitstreamUnit.Read(item, out var type, out var consumed);
             switch (type)
             {
-                case Av1Obu.SequenceHeader when sequence.IsEmpty && !payload.IsEmpty:
+                case Av1OpenBitstreamUnit.SequenceHeader when sequence.IsEmpty && !payload.IsEmpty:
                 {
                     sequence = payload;
                     break;
                 }
 
-                case Av1Obu.Frame when !sequence.IsEmpty && frame.IsEmpty && !payload.IsEmpty:
+                case Av1OpenBitstreamUnit.Frame when !sequence.IsEmpty && frame.IsEmpty && !payload.IsEmpty:
                 {
                     frame = payload;
                     break;
                 }
 
-                case Av1Obu.Metadata or Av1Obu.Padding or Av1Obu.TemporalDelimiter:
+                case Av1OpenBitstreamUnit.Metadata or Av1OpenBitstreamUnit.Padding or Av1OpenBitstreamUnit.TemporalDelimiter:
                 {
                     break;
                 }
 
                 default:
                 {
-                    throw UnsupportedObu(type);
+                    throw UnsupportedOpenBitstreamUnit(type);
                 }
             }
 
@@ -80,10 +80,10 @@ internal static class Av1StillImage
         }
     }
 
-    /// <summary>Distinguishes an invalid mandatory OBU from an unimplemented OBU kind.</summary>
-    /// <param name="type">The AV1 OBU type.</param>
-    /// <returns>The exception describing the unsupported or invalid OBU.</returns>
-    private static Exception UnsupportedObu(int type) => type is Av1Obu.SequenceHeader or Av1Obu.Frame
+    /// <summary>Distinguishes an invalid mandatory open bitstream unit from an unimplemented open bitstream unit kind.</summary>
+    /// <param name="type">The AV1 open bitstream unit type.</param>
+    /// <returns>The exception describing the unsupported or invalid open bitstream unit.</returns>
+    private static Exception UnsupportedOpenBitstreamUnit(int type) => type is Av1OpenBitstreamUnit.SequenceHeader or Av1OpenBitstreamUnit.Frame
         ? new InvalidDataException("AV1 sequence or frame OBU is empty, repeated or out of order.")
         : new NotSupportedException("AVIF decoding does not support independent tile groups or other AV1 coding OBUs.");
 }

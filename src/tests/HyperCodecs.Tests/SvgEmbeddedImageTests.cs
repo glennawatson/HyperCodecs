@@ -23,10 +23,10 @@ public sealed class SvgEmbeddedImageTests
     /// <param name="cancellationToken">Cancels writing or rendering.</param>
     /// <returns>A task that completes after the generated comparisons.</returns>
     [Test]
-    public async Task Render_EncodedSvg_PreservesVisibleStraightRgba(CancellationToken cancellationToken)
+    public async Task Render_EncodedSvg_PreservesVisibleStraightRedGreenBlueAlpha(CancellationToken cancellationToken)
     {
         var images = Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], static (width, height) => new ImageSize(width, height))
-            .SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(bytes => new Sample(size, bytes)));
+            .SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(bytes => new Sample(size, bytes)));
         var count = 0;
         images.Sample(
             sample =>
@@ -58,7 +58,7 @@ public sealed class SvgEmbeddedImageTests
         var size = new ImageSize(ViewportSide, ViewportSide);
         var uri = EncodeData(ImageFileFormat.Png, new(ViewportSide, 1), cancellationToken);
         var source = Svg($"""<image width="4" height="4" preserveAspectRatio="{alignment}" href="{uri}"/>""");
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(source, size, pixels, cancellationToken);
         await Assert.That((int)pixels[ImageSize.PixelBytes - 1]).IsEqualTo(expectedCornerAlpha);
         await Assert.That((int)pixels[(MiddleRow * ViewportSide * ImageSize.PixelBytes) + ImageSize.PixelBytes - 1]).IsEqualTo(expectedMiddleAlpha);
@@ -76,7 +76,7 @@ public sealed class SvgEmbeddedImageTests
             <defs><clipPath id="visible"><rect width="1" height="1"/></clipPath></defs>
             <image href="{uri}" transform="translate(1 0)" clip-path="url(#visible)" opacity=".5"/>
             """);
-        var pixels = new byte[new ImageSize(Extent, Extent).RgbaByteCount];
+        var pixels = new byte[new ImageSize(Extent, Extent).RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(source, new(Extent, Extent), pixels, cancellationToken);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo("00000000FFFFFF800000000000000000");
     }
@@ -94,7 +94,7 @@ public sealed class SvgEmbeddedImageTests
         ImageEncoders.Encode(ImageFileFormat.Png, original, size, encoded, cancellationToken);
         var uri = Convert.ToBase64String(encoded.WrittenSpan);
         var source = Svg($"""<rect width="4" height="1" fill="blue"/><image href="data:image/png;base64,{uri}"/>""");
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(source, size, pixels, cancellationToken);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo("0000FFFFFF0000FF80007FFF4000BFFF");
     }
@@ -149,6 +149,84 @@ public sealed class SvgEmbeddedImageTests
         await Assert.That(() => SvgRenderer.Render(source, new(1, 1), pixel, cancellationToken)).Throws<InvalidDataException>();
     }
 
+    /// <summary>Draws nothing for a hidden image.</summary>
+    /// <param name="cancellationToken">Cancels rendering.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Render_HiddenImage_PaintsNothing(CancellationToken cancellationToken)
+    {
+        var uri = EncodeData(ImageFileFormat.Png, new(1, 1), cancellationToken);
+        var source = Svg($"""<image visibility="hidden" href="{uri}" width="1" height="1"/>""");
+        var pixel = new byte[ImageSize.PixelBytes];
+
+        SvgRenderer.Render(source, new(1, 1), pixel, cancellationToken);
+
+        await Assert.That(Convert.ToHexString(pixel)).IsEqualTo("00000000");
+    }
+
+    /// <summary>Refuses a writer-shaped document whose payload is not a PNG, after trying the standalone path.</summary>
+    /// <param name="payload">The payload between the data URL prefix and the closing markup.</param>
+    /// <param name="cancellationToken">Cancels rendering.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("!!!!")]
+    [Arguments("QUJDRA==")]
+    public async Task Render_WriterEnvelopeWithBadPayload_ThrowsInvalidData(string payload, CancellationToken cancellationToken)
+    {
+        var header = new byte[SvgRasterEnvelope.MaximumHeaderBytes];
+        var length = SvgRasterEnvelope.WriteHeader(header, new(1, 1));
+        var source = header.AsSpan(0, length).ToArray().Concat(Encoding.UTF8.GetBytes(payload)).Concat(SvgRasterEnvelope.Close.ToArray()).ToArray();
+        var pixel = new byte[ImageSize.PixelBytes];
+
+        await Assert.That(() => SvgRenderer.Render(source, new(1, 1), pixel, cancellationToken)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Draws nothing when the placement is empty, singular, tiny or off the canvas, and sizes from one dimension.</summary>
+    /// <param name="attributes">The image attributes.</param>
+    /// <param name="wrapper">The wrapping group attributes.</param>
+    /// <param name="expectedPainted">Whether any pixel is painted.</param>
+    /// <param name="cancellationToken">Cancels rendering.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("width=\"0\" height=\"4\"", "", false)]
+    [Arguments("width=\"4\" height=\"0\"", "", false)]
+    [Arguments("width=\"4\" height=\"4\"", "transform=\"scale(0)\"", false)]
+    [Arguments("width=\"1e-30\" height=\"1e-30\"", "", false)]
+    [Arguments("x=\"100\" width=\"4\" height=\"4\"", "", false)]
+    [Arguments("height=\"4\"", "", true)]
+    [Arguments("width=\"4\"", "", true)]
+    public async Task Render_ImagePlacement_PaintsOnlyWhenVisible(string attributes, string wrapper, bool expectedPainted, CancellationToken cancellationToken)
+    {
+        const int Side = 4;
+        var uri = EncodeData(ImageFileFormat.Png, new(Side, Side), cancellationToken);
+        var source = Svg($"""<g {wrapper}><image {attributes} href="{uri}"/></g>""");
+        var pixels = new byte[new ImageSize(Side, Side).RedGreenBlueAlphaByteCount];
+
+        SvgRenderer.Render(source, new(Side, Side), pixels, cancellationToken);
+
+        await Assert.That(Array.Exists(pixels, static value => value != 0)).IsEqualTo(expectedPainted);
+    }
+
+    /// <summary>Copies whole opaque and whole transparent blocks of an aligned raster over the backdrop.</summary>
+    /// <param name="cancellationToken">Cancels rendering.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Render_AlignedRasterWithWholeBlocks_ReplacesOrKeepsTheBackdrop(CancellationToken cancellationToken)
+    {
+        const int Width = 8;
+        var size = new ImageSize(Width, 1);
+        var original = Convert.FromHexString("FF0000FFFF0000FFFF0000FFFF0000FF" + "00000000000000000000000000000000");
+        var encoded = new ArrayBufferWriter<byte>();
+        ImageEncoders.Encode(ImageFileFormat.Png, original, size, encoded, cancellationToken);
+        var uri = Convert.ToBase64String(encoded.WrittenSpan);
+        var source = Svg($"""<rect width="8" height="1" fill="blue"/><image href="data:image/png;base64,{uri}"/>""");
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
+
+        SvgRenderer.Render(source, size, pixels, cancellationToken);
+
+        await Assert.That(Convert.ToHexString(pixels)).IsEqualTo("FF0000FFFF0000FFFF0000FFFF0000FF" + "0000FFFF0000FFFF0000FFFF0000FFFF");
+    }
+
     /// <summary>Checks direct rendering of output from the SVG writer.</summary>
     /// <param name="sample">The generated source raster.</param>
     /// <param name="token">Cancels the round trip.</param>
@@ -178,7 +256,7 @@ public sealed class SvgEmbeddedImageTests
     /// <returns>The inline data URL.</returns>
     private static string EncodeData(ImageFileFormat format, ImageSize size, CancellationToken token)
     {
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(byte.MaxValue);
         var encoded = new ArrayBufferWriter<byte>();
         ImageEncoders.Encode(format, pixels, size, encoded, token);

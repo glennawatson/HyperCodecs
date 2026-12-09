@@ -10,7 +10,7 @@ namespace HyperCodecs.Images.Jpeg2000;
 /// <param name="Bytes">The number of bytes in the current segment.</param>
 /// <param name="Scratch">The largest reassembly buffer needed for a split segment.</param>
 /// <param name="Passes">The cumulative coding pass count.</param>
-/// <param name="PackedPlanes">The significant plane count and the HT cleanup tracking state.</param>
+/// <param name="PackedPlanes">The significant plane count and the high throughput cleanup tracking state.</param>
 /// <param name="LengthBits">The Lblock field carried between layers.</param>
 internal readonly record struct Jpeg2000LayerStorageBlock(int First, int Last, int Bytes, int Scratch, ushort Passes, ushort PackedPlanes, int LengthBits)
 {
@@ -20,12 +20,12 @@ internal readonly record struct Jpeg2000LayerStorageBlock(int First, int Last, i
     /// <summary>Gets the number of significant magnitude planes from the first inclusion.</summary>
     internal int Planes => PackedPlanes & ((1 << PlaneBits) - 1);
 
-    /// <summary>Gets the HT cleanup state without widening the per-block record.</summary>
-    internal Jpeg2000HtPacket.Cleanup HtCleanup => (Jpeg2000HtPacket.Cleanup)(PackedPlanes >> PlaneBits);
+    /// <summary>Gets the high throughput cleanup state without widening the per-block record.</summary>
+    internal Jpeg2000HighThroughputPacket.Cleanup HighThroughputCleanup => (Jpeg2000HighThroughputPacket.Cleanup)(PackedPlanes >> PlaneBits);
 
-    /// <summary>Combines the plane count and HT cleanup state into the existing depth field.</summary>
+    /// <summary>Combines the plane count and high throughput cleanup state into the existing depth field.</summary>
     /// <param name="planes">The significant count, bounded by the nominal limit and one-byte Maxshift.</param>
-    /// <param name="cleanup">The most recent HT cleanup state.</param>
+    /// <param name="cleanup">The most recent high throughput cleanup state.</param>
     /// <returns>The packed state.</returns>
-    internal static ushort PackPlanes(int planes, Jpeg2000HtPacket.Cleanup cleanup) => (ushort)(planes | ((int)cleanup << PlaneBits));
+    internal static ushort PackPlanes(int planes, Jpeg2000HighThroughputPacket.Cleanup cleanup) => (ushort)(planes | ((int)cleanup << PlaneBits));
 }

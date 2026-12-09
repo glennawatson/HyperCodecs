@@ -19,7 +19,7 @@ internal static class Ffv1RiceDecoder
     /// <param name="index">The current run exponent index for this plane.</param>
     /// <returns>The length and whether a differing sample follows.</returns>
     /// <exception cref="InvalidDataException">The run crosses the end of the row.</exception>
-    internal static Ffv1RiceDecoderRun ReadRun(ref MsbBitReader bits, int available, ref int index)
+    internal static Ffv1RiceDecoderRun ReadRun(ref MostSignificantBitReader bits, int available, ref int index)
     {
         var remaining = available;
         while (bits.ReadBit())
@@ -53,7 +53,7 @@ internal static class Ffv1RiceDecoder
     /// <param name="state">The selected context's adaptive statistics.</param>
     /// <returns>The signed, wrapped sample difference.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int ReadDifference(ref MsbBitReader bits, ref Ffv1RiceState state)
+    internal static int ReadDifference(ref MostSignificantBitReader bits, ref Ffv1RiceState state)
     {
         var (error, drift, bias, count) = state;
         var folded = ReadFolded(ref bits, Ffv1RiceModel.Order(error, count));
@@ -68,7 +68,7 @@ internal static class Ffv1RiceDecoder
     /// <param name="order">The adaptive suffix width.</param>
     /// <returns>The folded symbol.</returns>
     /// <exception cref="InvalidDataException">The prefix or escape suffix encodes an invalid value.</exception>
-    internal static int ReadFolded(ref MsbBitReader bits, int order)
+    internal static int ReadFolded(ref MostSignificantBitReader bits, int order)
     {
         var value = (int)bits.ReadRice(order, Ffv1RiceModel.EscapePrefix, Ffv1RiceModel.SampleBits, out var escaped);
         if (escaped)

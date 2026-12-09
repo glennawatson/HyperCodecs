@@ -28,10 +28,10 @@ public class JpegXrBenchmarks
     {
         var file = Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-jpeg-xr-color-dc.jxr");
         _source = File.ReadAllBytes(file);
-        _destination = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RgbaByteCount];
+        _destination = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RedGreenBlueAlphaByteCount];
         var gray = Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-jpeg-xr-gray-dc.jxr");
         _graySource = File.ReadAllBytes(gray);
-        _grayDestination = new byte[ImageDecoders.GetSize(_graySource, CancellationToken.None).RgbaByteCount];
+        _grayDestination = new byte[ImageDecoders.GetSize(_graySource, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Measures the container and codestream header without pixel reconstruction.</summary>
@@ -42,10 +42,10 @@ public class JpegXrBenchmarks
     /// <summary>Reconstructs the full RGBA raster into the reusable buffer.</summary>
     /// <returns>The display size.</returns>
     [Benchmark]
-    public ImageSize DecodeJpegXrColorDc() => ImageDecoders.Decode(_source, _destination, CancellationToken.None);
+    public ImageSize DecodeJpegXrColorAverage() => ImageDecoders.Decode(_source, _destination, CancellationToken.None);
 
     /// <summary>Decodes macroblocks with rounding differences in the spatial grayscale fixture.</summary>
     /// <returns>The display size.</returns>
     [Benchmark]
-    public ImageSize DecodeJpegXrGrayDc() => ImageDecoders.Decode(_graySource, _grayDestination, CancellationToken.None);
+    public ImageSize DecodeJpegXrGrayAverage() => ImageDecoders.Decode(_graySource, _grayDestination, CancellationToken.None);
 }

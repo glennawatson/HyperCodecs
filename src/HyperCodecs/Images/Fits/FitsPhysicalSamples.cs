@@ -16,47 +16,34 @@ internal static class FitsPhysicalSamples
     /// <summary>Writes calibrated samples to the caller's destination.</summary>
     /// <param name="source">The FITS big-endian samples.</param>
     /// <param name="destination">The exact output span.</param>
-    /// <param name="info">The storage type and calibration.</param>
+    /// <param name="information">The storage type and calibration.</param>
     /// <param name="cancellationToken">Cancels sample processing.</param>
-    internal static void Read(ReadOnlySpan<byte> source, Span<double> destination, in FitsImageInfo info, CancellationToken cancellationToken)
+    internal static void Read(ReadOnlySpan<byte> source, Span<double> destination, in FitsImageInformation information, CancellationToken cancellationToken)
     {
-        switch (info.SampleType)
+        var type = information.SampleType;
+        if (type == FitsSampleType.UnsignedByte)
         {
-            case FitsSampleType.UnsignedByte:
-            {
-                ReadSamples<byte>(source, destination, info, cancellationToken);
-                break;
-            }
-
-            case FitsSampleType.Int16:
-            {
-                ReadSamples<short>(source, destination, info, cancellationToken);
-                break;
-            }
-
-            case FitsSampleType.Int32:
-            {
-                ReadSamples<int>(source, destination, info, cancellationToken);
-                break;
-            }
-
-            case FitsSampleType.Int64:
-            {
-                ReadSamples<long>(source, destination, info, cancellationToken);
-                break;
-            }
-
-            case FitsSampleType.Single:
-            {
-                ReadSamples<float>(source, destination, info, cancellationToken);
-                break;
-            }
-
-            default:
-            {
-                ReadSamples<double>(source, destination, info, cancellationToken);
-                break;
-            }
+            ReadSamples<byte>(source, destination, information, cancellationToken);
+        }
+        else if (type == FitsSampleType.Int16)
+        {
+            ReadSamples<short>(source, destination, information, cancellationToken);
+        }
+        else if (type == FitsSampleType.Int32)
+        {
+            ReadSamples<int>(source, destination, information, cancellationToken);
+        }
+        else if (type == FitsSampleType.Int64)
+        {
+            ReadSamples<long>(source, destination, information, cancellationToken);
+        }
+        else if (type == FitsSampleType.Single)
+        {
+            ReadSamples<float>(source, destination, information, cancellationToken);
+        }
+        else
+        {
+            ReadSamples<double>(source, destination, information, cancellationToken);
         }
     }
 
@@ -64,13 +51,13 @@ internal static class FitsPhysicalSamples
     /// <typeparam name="T">The exact managed sample type.</typeparam>
     /// <param name="source">The FITS big-endian samples.</param>
     /// <param name="destination">The exact output span.</param>
-    /// <param name="info">The storage type and calibration.</param>
+    /// <param name="information">The storage type and calibration.</param>
     /// <param name="cancellationToken">Cancels processing between batches.</param>
-    private static void ReadSamples<T>(ReadOnlySpan<byte> source, Span<double> destination, in FitsImageInfo info, CancellationToken cancellationToken)
+    private static void ReadSamples<T>(ReadOnlySpan<byte> source, Span<double> destination, in FitsImageInformation information, CancellationToken cancellationToken)
         where T : unmanaged, INumberBase<T>
     {
-        var width = FitsSampleStorage.Width(info.SampleType);
-        var convertByteOrder = BitConverter.IsLittleEndian && width > 1;
+        var width = FitsSampleStorage.Width(information.SampleType);
+        var convertByteOrder = width > 1;
         Span<T> scratch = stackalloc T[BatchSamples];
         while (!destination.IsEmpty)
         {
@@ -81,11 +68,11 @@ internal static class FitsPhysicalSamples
             {
                 var samples = scratch[..count];
                 FitsSampleStorage.Copy(bytes, MemoryMarshal.AsBytes(samples), width);
-                Calibrate(samples, destination[..count], info.Scaling);
+                Calibrate(samples, destination[..count], information.Scaling);
             }
             else
             {
-                Calibrate(MemoryMarshal.Cast<byte, T>(bytes), destination[..count], info.Scaling);
+                Calibrate(MemoryMarshal.Cast<byte, T>(bytes), destination[..count], information.Scaling);
             }
 
             source = source[bytes.Length..];

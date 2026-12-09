@@ -39,7 +39,7 @@ internal static class JpegXlPredictionTree
     /// <exception cref="InvalidDataException">A decision property is outside the standard range.</exception>
     internal static JpegXlTreeLayout Read(ref JpegXlBits bits, scoped Span<JpegXlDecision> nodes, CancellationToken cancellationToken)
     {
-        const int MaxProperty = 256;
+        const int MaximumProperty = 256;
         var entropy = JpegXlEntropy.Read(ref bits, TreeContexts, allowRuns: false);
         entropy.Start(ref bits);
         var pending = 1;
@@ -61,7 +61,7 @@ internal static class JpegXlPredictionTree
                 continue;
             }
 
-            if (property > MaxProperty)
+            if (property > MaximumProperty)
             {
                 throw new InvalidDataException("Invalid JPEG XL prediction tree property.");
             }
@@ -121,8 +121,8 @@ internal static class JpegXlPredictionTree
         var offset = JpegXlHybridInteger.Signed(entropy.ReadValue(ref bits, OffsetContext));
         var log = entropy.ReadValue(ref bits, MultiplierLogContext);
         var multiplier = entropy.ReadValue(ref bits, MultiplierBitsContext);
-        const int MaxLog = 31;
-        if (log >= MaxLog || multiplier >= (1U << (MaxLog - (int)log)) - 1)
+        const int MaximumLog = 31;
+        if (log >= MaximumLog || multiplier >= (1U << (MaximumLog - (int)log)) - 1)
         {
             throw new InvalidDataException("Invalid JPEG XL Modular multiplier.");
         }

@@ -34,11 +34,11 @@ public static class PngDecoder
     /// <returns>The dimensions of the default image.</returns>
     /// <exception cref="InvalidDataException">The PNG is invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The output buffer is too short.</exception>
-    public static ImageSize DecodeRgba16(ReadOnlyMemory<byte> source, Span<ushort> destination, CancellationToken cancellationToken)
+    public static ImageSize DecodeRedGreenBlueAlpha16(ReadOnlyMemory<byte> source, Span<ushort> destination, CancellationToken cancellationToken)
     {
         var position = PngImage.SignatureLength;
         var header = ReadHeader(source.Span, ref position, cancellationToken);
-        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, header.Size.RgbaSampleCount, nameof(destination));
+        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, header.Size.RedGreenBlueAlphaSampleCount, nameof(destination));
         return PngImage.DecodeRows(source, destination, header, position, header.Size.Width * PngWidePixels.Channels, cancellationToken);
     }
 
@@ -50,7 +50,7 @@ public static class PngDecoder
     /// <returns>The dimensions of the default image.</returns>
     /// <exception cref="InvalidDataException">The PNG is invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The stride is too short or the destination does not fit the rows.</exception>
-    public static ImageSize DecodeRgba16(ReadOnlyMemory<byte> source, Span<ushort> destination, int stride, CancellationToken cancellationToken)
+    public static ImageSize DecodeRedGreenBlueAlpha16(ReadOnlyMemory<byte> source, Span<ushort> destination, int stride, CancellationToken cancellationToken)
     {
         var position = PngImage.SignatureLength;
         var header = ReadHeader(source.Span, ref position, cancellationToken);

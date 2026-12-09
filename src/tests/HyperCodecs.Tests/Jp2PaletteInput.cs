@@ -25,20 +25,20 @@ internal static class Jp2PaletteInput
     private const int ImageHeaderBytes = 14;
 
     /// <summary>Gets the standard mapping of one index component to three palette columns.</summary>
-    internal static ReadOnlySpan<byte> IndexedRgb => [0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0x02];
+    internal static ReadOnlySpan<byte> IndexedRedGreenBlue => [0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0x02];
 
     /// <summary>Gets CDEF entries for RGB followed by straight opacity.</summary>
-    internal static ReadOnlySpan<byte> StraightRgba => [0x00, 0x04, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0x02, 0, 0x02, 0, 0, 0, 0x03, 0, 0x03, 0, 1, 0, 0];
+    internal static ReadOnlySpan<byte> StraightRedGreenBlueAlpha => [0x00, 0x04, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0x02, 0, 0x02, 0, 0, 0, 0x03, 0, 0x03, 0, 1, 0, 0];
 
     /// <summary>Wraps a single-component codestream in a three-channel, eight-bit palette.</summary>
     /// <param name="source">The raw index codestream.</param>
     /// <returns>The JP2 image with a generated palette.</returns>
-    internal static byte[] BuildRgb(ReadOnlySpan<byte> source) => Wrap(source, true, BuildBytePalette(ByteEntries), IndexedRgb, []);
+    internal static byte[] BuildRedGreenBlue(ReadOnlySpan<byte> source) => Wrap(source, true, BuildBytePalette(ByteEntries), IndexedRedGreenBlue, []);
 
     /// <summary>Wraps a codestream so one RGB channel is direct and two use the palette.</summary>
     /// <param name="source">The raw single-component codestream.</param>
     /// <returns>The JP2 container with a mixed component mapping.</returns>
-    internal static byte[] BuildMixedRgb(ReadOnlySpan<byte> source) =>
+    internal static byte[] BuildMixedRedGreenBlue(ReadOnlySpan<byte> source) =>
         Wrap(source, true, BuildBytePalette(ByteEntries), [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0x02], []);
 
     /// <summary>Builds an RGB palette whose channels depend differently on the entry index.</summary>
@@ -66,16 +66,16 @@ internal static class Jp2PaletteInput
 
     /// <summary>Wraps a raw codestream with freely constructed PCLR, CMAP and optional CDEF payloads.</summary>
     /// <param name="source">The raw codestream.</param>
-    /// <param name="rgb">Whether COLR declares RGB rather than grayscale.</param>
+    /// <param name="redGreenBlue">Whether COLR declares RGB rather than grayscale.</param>
     /// <param name="palette">The PCLR payload or empty to omit it.</param>
     /// <param name="mapping">The CMAP payload or empty to omit it.</param>
     /// <param name="definition">The optional CDEF payload.</param>
     /// <returns>The independent image container.</returns>
-    internal static byte[] Wrap(ReadOnlySpan<byte> source, bool rgb, ReadOnlySpan<byte> palette, ReadOnlySpan<byte> mapping, ReadOnlySpan<byte> definition)
+    internal static byte[] Wrap(ReadOnlySpan<byte> source, bool redGreenBlue, ReadOnlySpan<byte> palette, ReadOnlySpan<byte> mapping, ReadOnlySpan<byte> definition)
     {
-        const byte Rgb = 16;
+        const byte RedGreenBlue = 16;
         const byte Gray = 17;
-        return WrapColor(source, [1, 0, 0, 0, 0, 0, rgb ? Rgb : Gray], palette, mapping, definition);
+        return WrapColor(source, [1, 0, 0, 0, 0, 0, redGreenBlue ? RedGreenBlue : Gray], palette, mapping, definition);
     }
 
     /// <summary>Wraps a codestream with a supplied colour specification and optional channel metadata.</summary>

@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.Dds;
@@ -83,7 +84,7 @@ internal static class DdsBc7Encoder
         const uint LowBits = 0x01010101;
         var low = value & LowBits;
 
-        // Preserve fully opaque or fully transparent endpoints. Otherwise prefer the majority parity.
+        // Preserve fully opaque or fully transparent endpoints. Otherwise prefer the majority low bit.
         var alpha = (byte)(value >> (DdsBc7Endpoints.AlphaChannel * DdsBc7Endpoints.ChannelBits));
         var odd = alpha is 0 or byte.MaxValue ? (alpha & 1) != 0 : System.Numerics.BitOperations.PopCount(low) >= sizeof(ushort);
         return odd ? value | LowBits : value & ~LowBits;
@@ -119,9 +120,9 @@ internal static class DdsBc7Encoder
     private static UInt128 PackEndpoints(uint first, uint second)
     {
         const int ByteBits = DdsBc7Endpoints.ChannelBits;
-        const int PBitOffset = IndexOffset - sizeof(ushort);
+        const int SharedLowBitOffset = IndexOffset - sizeof(ushort);
         const int ValuesPerChannel = sizeof(ushort);
-        var block = Mode | ((UInt128)(first & 1) << PBitOffset) | ((UInt128)(second & 1) << (PBitOffset + 1));
+        var block = Mode | ((UInt128)(first & 1) << SharedLowBitOffset) | ((UInt128)(second & 1) << (SharedLowBitOffset + 1));
         var offset = ComponentBits;
         for (var channel = 0; channel < ImageSize.PixelBytes; channel++)
         {
@@ -135,13 +136,9 @@ internal static class DdsBc7Encoder
     }
 
     /// <summary>Expands a packed pixel to four integer lanes for the distance and projection math.</summary>
-    /// <param name="rgba">The packed RGBA pixel.</param>
+    /// <param name="redGreenBlueAlpha">The packed RGBA pixel.</param>
     /// <returns>The four RGBA components.</returns>
-    private static Vector128<int> Unpack(uint rgba)
-    {
-        const int ByteBits = DdsBc7Endpoints.ChannelBits;
-        return BitConverter.IsLittleEndian
-            ? Vector128.WidenLower(Vector128.WidenLower(Vector128.CreateScalar(rgba).AsByte())).AsInt32()
-            : Vector128.Create((byte)rgba, (byte)(rgba >> ByteBits), (byte)(rgba >> (ByteBits + ByteBits)), (int)(rgba >> (ByteBits * DdsBc7Endpoints.AlphaChannel)));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Unpack(uint redGreenBlueAlpha) =>
+        Vector128.WidenLower(Vector128.WidenLower(Vector128.CreateScalar(redGreenBlueAlpha).AsByte())).AsInt32();
 }

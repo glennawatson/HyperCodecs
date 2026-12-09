@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
@@ -73,8 +72,8 @@ internal static class XpmEncoderPalette
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static uint ColorKey(uint pixel)
     {
-        var rgba = LittleEndian(pixel);
-        return (rgba & AlphaMask) == 0 ? 0 : rgba;
+        var redGreenBlueAlpha = LittleEndian(pixel);
+        return (redGreenBlueAlpha & AlphaMask) == 0 ? 0 : redGreenBlueAlpha;
     }
 
     /// <summary>Writes an index as a fixed-width base-64 symbol.</summary>
@@ -147,9 +146,9 @@ internal static class XpmEncoderPalette
     /// <returns>Whether the alpha channel is zero or fully opaque.</returns>
     private static bool TryColorKey(uint pixel, out uint color)
     {
-        var rgba = LittleEndian(pixel);
-        var alpha = rgba & AlphaMask;
-        color = alpha == 0 ? 0 : rgba;
+        var redGreenBlueAlpha = LittleEndian(pixel);
+        var alpha = redGreenBlueAlpha & AlphaMask;
+        color = alpha == 0 ? 0 : redGreenBlueAlpha;
         return alpha is 0 or AlphaMask;
     }
 
@@ -157,5 +156,5 @@ internal static class XpmEncoderPalette
     /// <param name="pixel">The native word read from RGBA bytes.</param>
     /// <returns>The little-endian word.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint LittleEndian(uint pixel) => BitConverter.IsLittleEndian ? pixel : BinaryPrimitives.ReverseEndianness(pixel);
+    private static uint LittleEndian(uint pixel) => NativeWords.Reorder(pixel);
 }

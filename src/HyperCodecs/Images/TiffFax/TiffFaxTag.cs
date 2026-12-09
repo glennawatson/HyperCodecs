@@ -71,7 +71,7 @@ internal enum TiffFaxTag
     SampleFormat = 339,
 
     /// <summary>Locates the optional fax session parameter directory.</summary>
-    GlobalParametersIfd = 400,
+    GlobalParametersImageFileDirectory = 400,
 
     /// <summary>Identifies the type of fax data stored in the file.</summary>
     ProfileType = 401,

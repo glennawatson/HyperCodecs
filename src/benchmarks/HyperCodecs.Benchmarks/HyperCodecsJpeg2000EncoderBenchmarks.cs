@@ -22,10 +22,10 @@ public class HyperCodecsJpeg2000EncoderBenchmarks
     private static readonly ImageSize Size = new(Width, Height);
 
     /// <summary>The packed source pixels, initialized outside measurement.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The reusable output writer.</summary>
-    private readonly ArrayBufferWriter<byte> _output = new(Size.RgbaByteCount);
+    private readonly ArrayBufferWriter<byte> _output = new(Size.RedGreenBlueAlphaByteCount);
 
     /// <summary>Gets or sets a value indicating whether to write an alpha-associated JP2 file.</summary>
     [Params(false, true)]

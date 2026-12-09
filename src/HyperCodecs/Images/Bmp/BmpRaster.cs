@@ -34,7 +34,7 @@ public readonly ref struct BmpRaster
         _layout = layout;
         _mode = mode;
         var indexed = new BmpIndexedImage(source[dibOffset..], in layout);
-        var color = layout.Masks.Alpha.Maximum == 0 ? BmpRasterFormat.Rgb24 : BmpRasterFormat.Bgra32;
+        var color = layout.Masks.Alpha.Maximum == 0 ? BmpRasterFormat.RedGreenBlue24 : BmpRasterFormat.BlueGreenRedAlpha32;
         Format = indexed.IsBlackAndWhite ? BmpRasterFormat.Bilevel1 : color;
     }
 
@@ -49,7 +49,7 @@ public readonly ref struct BmpRaster
     public int RowBytes => Format switch
     {
         BmpRasterFormat.Bilevel1 => Size.Width == 0 ? 0 : ImageSize.BilevelRowBytes(Size.Width),
-        BmpRasterFormat.Rgb24 => GetLength((long)Size.Width * PackedRgbSamples.PixelBytes),
+        BmpRasterFormat.RedGreenBlue24 => GetLength((long)Size.Width * PackedRedGreenBlueSamples.PixelBytes),
         _ => GetLength((long)Size.Width * ImageSize.PixelBytes),
     };
 
@@ -76,11 +76,11 @@ public readonly ref struct BmpRaster
 
         var header = _layout.Header;
         var pixels = dib.Slice(_layout.PixelOffset, _layout.PixelLength);
-        Span<uint> paletteStorage = _layout.PaletteCount == 0 ? [] : stackalloc uint[BmpPalette.MaxEntries];
+        Span<uint> paletteStorage = _layout.PaletteCount == 0 ? [] : stackalloc uint[BmpPalette.MaximumEntries];
         var palette = ReadPalette(dib, paletteStorage, cancellationToken);
-        if (header.Compression is BmpCompression.Rle4 or BmpCompression.Rle8)
+        if (header.Compression is BmpCompression.RunLength4 or BmpCompression.RunLength8)
         {
-            BmpRunLengths.Decode(pixels, output, header, palette, rgb: true, cancellationToken);
+            BmpRunLengths.Decode(pixels, output, header, palette, redGreenBlue: true, cancellationToken);
             return;
         }
 

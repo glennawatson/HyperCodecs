@@ -18,7 +18,7 @@ public static class GifAnimationEncoder
     private const long MaximumDelayTicks = ushort.MaxValue * TicksPerCentisecond;
 
     /// <summary>The maximum value of a packed red, green and blue background colour.</summary>
-    private const uint MaximumRgb = 0xFF_FFFF;
+    private const uint MaximumRedGreenBlue = 0xFF_FFFF;
 
     /// <summary>The largest reusable one-byte-per-pixel index buffer; larger frames use direct palette lookups.</summary>
     private const int IndexLimit = 65_536;
@@ -42,22 +42,22 @@ public static class GifAnimationEncoder
     /// <param name="frames">The images in display order. Delays are rounded to the nearest centisecond, up at ties.</param>
     /// <param name="size">The logical screen size.</param>
     /// <param name="repeatCount">Additional plays, zero to repeat forever, or null to omit the repeat extension.</param>
-    /// <param name="backgroundRgb">A packed 0xRRGGBB logical screen background, or null for no global colour table.</param>
+    /// <param name="backgroundRedGreenBlue">A packed 0xRRGGBB logical screen background, or null for no global colour table.</param>
     /// <param name="destination">The writer that receives the GIF.</param>
     /// <param name="cancellationToken">Cancels encoding, which may leave incomplete output.</param>
     public static void Encode(
         ReadOnlySpan<GifAnimationFrame> frames,
         ImageSize size,
         ushort? repeatCount,
-        uint? backgroundRgb,
+        uint? backgroundRedGreenBlue,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken)
     {
         GifEncoder.Validate(size, destination, cancellationToken);
         ArgumentOutOfRangeException.ThrowIfGreaterThan((long)size.Width * size.Height, int.MaxValue / ImageSize.PixelBytes, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(backgroundRgb.GetValueOrDefault(), MaximumRgb, nameof(backgroundRgb));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(backgroundRedGreenBlue.GetValueOrDefault(), MaximumRedGreenBlue, nameof(backgroundRedGreenBlue));
         var workspace = ValidateFrames(frames, size, cancellationToken);
-        WriteScreen(size, backgroundRgb, destination);
+        WriteScreen(size, backgroundRedGreenBlue, destination);
         if (repeatCount is { } repeats)
         {
             GifWriteHeaders.WriteRepeat(destination, repeats);
@@ -103,7 +103,7 @@ public static class GifAnimationEncoder
         ArgumentOutOfRangeException.ThrowIfNegative(frame.Top, nameof(frame.Top));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Size.Width, size.Width - frame.Left, nameof(frame.Size));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Size.Height, size.Height - frame.Top, nameof(frame.Size));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Pixels.Length, frame.Size.RgbaByteCount, nameof(frame.Pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Pixels.Length, frame.Size.RedGreenBlueAlphaByteCount, nameof(frame.Pixels));
         ArgumentOutOfRangeException.ThrowIfNegative(frame.Delay.Ticks, nameof(frame.Delay));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Delay.Ticks, MaximumDelayTicks, nameof(frame.Delay));
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)frame.Disposal, (uint)GifDisposal.RestorePrevious, nameof(frame.Disposal));
@@ -117,8 +117,8 @@ public static class GifAnimationEncoder
     {
         const int GreenShift = 8;
         const int RedShift = 16;
-        var rgb = background.GetValueOrDefault();
-        Span<byte> entry = [(byte)(rgb >> RedShift), (byte)(rgb >> GreenShift), (byte)rgb];
+        var redGreenBlue = background.GetValueOrDefault();
+        Span<byte> entry = [(byte)(redGreenBlue >> RedShift), (byte)(redGreenBlue >> GreenShift), (byte)redGreenBlue];
         var palette = background.HasValue ? entry : Span<byte>.Empty;
         var width = GifWriteHeaders.PaletteWidth(palette);
         var length = GifWriteHeaders.ScreenLength + GifWriteHeaders.PaletteBytes(width);
@@ -139,9 +139,9 @@ public static class GifAnimationEncoder
         Span<uint> scratch = rented is null ? stackalloc uint[StackWords] : rented;
         try
         {
-            Span<uint> colours = stackalloc uint[GifColours.MaxColours];
+            Span<uint> colours = stackalloc uint[GifColours.MaximumColours];
             Span<ushort> lookup = stackalloc ushort[GifEncoderPalette.Slots];
-            Span<byte> palette = stackalloc byte[GifColours.MaxColours * GifColours.EntryBytes];
+            Span<byte> palette = stackalloc byte[GifColours.MaximumColours * GifColours.EntryBytes];
             var table = scratch[..workspace.Dictionary];
             var indices = MemoryMarshal.AsBytes(scratch[workspace.Dictionary..words])[..workspace.IndexBytes];
             var frameScratch = new FrameScratch(colours, lookup, palette, table, indices);
@@ -175,9 +175,9 @@ public static class GifAnimationEncoder
         var indices = count <= scratch.Indices.Length ? scratch.Indices[..count] : default;
         var exact = new GifEncoderPalette(scratch.Colours, scratch.Lookup);
         exact.IndexPixels(pixels, frame.Size.Width, indices, token);
-        var rgb = scratch.Palette[..(exact.Count * GifColours.EntryBytes)];
-        exact.WriteRgb(rgb);
-        var minimum = WriteFrameHeader(frame, rgb, exact.TransparentIndex, destination);
+        var redGreenBlue = scratch.Palette[..(exact.Count * GifColours.EntryBytes)];
+        exact.WriteRedGreenBlue(redGreenBlue);
+        var minimum = WriteFrameHeader(frame, redGreenBlue, exact.TransparentIndex, destination);
         var table = scratch.Dictionary[..GifLzwEncoderDictionary.GetSlotCount(count)];
         var source = indices.IsEmpty ? new GifEncoderIndices(pixels, scratch.Colours, scratch.Lookup) : new(indices);
         GifLzwEncoder.EncodeCore(source, frame.Size, minimum, destination, table, token);
@@ -185,21 +185,21 @@ public static class GifAnimationEncoder
 
     /// <summary>Writes a frame's graphic control, image descriptor and local colour table.</summary>
     /// <param name="frame">The rectangle and its display settings.</param>
-    /// <param name="rgb">The unpadded local palette.</param>
+    /// <param name="redGreenBlue">The unpadded local palette.</param>
     /// <param name="transparent">The transparent index, or -1.</param>
     /// <param name="destination">The GIF writer.</param>
     /// <returns>The frame's minimum LZW code width.</returns>
-    private static int WriteFrameHeader(in GifAnimationFrame frame, ReadOnlySpan<byte> rgb, int transparent, IBufferWriter<byte> destination)
+    private static int WriteFrameHeader(in GifAnimationFrame frame, ReadOnlySpan<byte> redGreenBlue, int transparent, IBufferWriter<byte> destination)
     {
         const int PaletteOffset = GifWriteHeaders.ControlLength + GifWriteHeaders.ImageLength;
         const int Half = 2;
-        var width = GifWriteHeaders.PaletteWidth(rgb);
+        var width = GifWriteHeaders.PaletteWidth(redGreenBlue);
         var length = PaletteOffset + GifWriteHeaders.PaletteBytes(width) + 1;
         var bytes = destination.GetSpan(length)[..length];
         var delay = (ushort)((frame.Delay.Ticks + (TicksPerCentisecond / Half)) / TicksPerCentisecond);
         GifWriteHeaders.WriteControl(bytes, frame.Disposal, delay, transparent);
         GifWriteHeaders.WriteImage(bytes[GifWriteHeaders.ControlLength..], frame.Size, frame.Left, frame.Top, width);
-        GifWriteHeaders.WritePalette(bytes[PaletteOffset..^1], rgb);
+        GifWriteHeaders.WritePalette(bytes[PaletteOffset..^1], redGreenBlue);
         var minimum = GifWriteHeaders.MinimumWidth(width);
         bytes[^1] = (byte)minimum;
         destination.Advance(length);

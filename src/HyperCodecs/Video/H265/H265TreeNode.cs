@@ -11,5 +11,5 @@ namespace HyperCodecs.H265;
 /// <param name="YBase">The row of the parent node's top-left luma sample.</param>
 /// <param name="Log2Size">The base 2 logarithm of the node's side.</param>
 /// <param name="Depth">The depth below the coding unit.</param>
-/// <param name="BlkIdx">The node's index among the four children of its parent.</param>
-internal readonly record struct H265TreeNode(int X, int Y, int XBase, int YBase, int Log2Size, int Depth, int BlkIdx);
+/// <param name="BlockIndex">The node's index among the four children of its parent.</param>
+internal readonly record struct H265TreeNode(int X, int Y, int XBase, int YBase, int Log2Size, int Depth, int BlockIndex);

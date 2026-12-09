@@ -21,7 +21,7 @@ public class JpegPdfImagesBenchmarks
     /// <summary>The JPEG quality used for the generated image.</summary>
     private const int Quality = 91;
 
-    /// <summary>The generated DCT stream.</summary>
+    /// <summary>The generated discrete cosine transform stream.</summary>
     private byte[] _encoded = [];
 
     /// <summary>The reused destination planes.</summary>
@@ -39,23 +39,23 @@ public class JpegPdfImagesBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        const int RgbChannels = 3;
+        const int RedGreenBlueChannels = 3;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[Width * Height * RgbChannels];
+        var pixels = new byte[Width * Height * RedGreenBlueChannels];
         for (var y = 0; y < Height; y++)
         {
             for (var x = 0; x < Width; x++)
             {
-                var offset = ((y * Width) + x) * RgbChannels;
+                var offset = ((y * Width) + x) * RedGreenBlueChannels;
                 pixels[offset] = (byte)x;
                 pixels[offset + 1] = (byte)y;
-                pixels[offset + RgbChannels - 1] = (byte)(x + y);
+                pixels[offset + RedGreenBlueChannels - 1] = (byte)(x + y);
             }
         }
 
         var output = new ArrayBufferWriter<byte>();
         var options = new JpegEncodingOptions(Quality, 0) { Progressive = Progressive };
-        JpegEncoder.EncodeRgb24(pixels, size, options, JpegChromaSubsampling.Yuv420, output, CancellationToken.None);
+        JpegEncoder.EncodeRedGreenBlue24(pixels, size, options, JpegChromaSubsampling.Yuv420, output, CancellationToken.None);
         _encoded = output.WrittenSpan.ToArray();
         _samples = new byte[pixels.Length];
     }
@@ -63,11 +63,11 @@ public class JpegPdfImagesBenchmarks
     /// <summary>Decodes all the component planes.</summary>
     /// <returns>The reconstructed frame and plane layout.</returns>
     [Benchmark]
-    public JpegPdfInfo Decode() => JpegPdfImages.Decode(_encoded, _samples, Transform, CancellationToken.None);
+    public JpegPdfInformation Decode() => JpegPdfImages.Decode(_encoded, _samples, Transform, CancellationToken.None);
 
     /// <summary>Reconstructs a damaged Huffman image into the same reusable planes.</summary>
     /// <returns>The reconstructed frame and plane layout.</returns>
     [Benchmark]
-    public JpegPdfInfo DecodeTruncated() =>
+    public JpegPdfInformation DecodeTruncated() =>
         JpegPdfImages.Decode(_encoded.AsSpan(0, _encoded.Length - sizeof(uint)), _samples, Transform, JpegPdfReadMode.Compatible, CancellationToken.None);
 }

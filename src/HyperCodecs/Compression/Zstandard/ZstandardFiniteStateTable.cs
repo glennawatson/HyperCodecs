@@ -52,7 +52,7 @@ internal static class ZstandardFiniteStateTable
         Span<ZstandardFiniteStateEntry> table,
         out int accuracy)
     {
-        var bits = new LsbBitReader(description);
+        var bits = new LeastSignificantBitReader(description);
         accuracy = (int)bits.Read(AccuracyBits) + MinimumAccuracy;
         if (accuracy > maximumAccuracy)
         {
@@ -91,7 +91,7 @@ internal static class ZstandardFiniteStateTable
     /// <param name="accuracy">The declared table accuracy.</param>
     /// <returns>The number of symbols up to and including the last represented symbol.</returns>
     /// <exception cref="InvalidDataException">The table is truncated or does not describe the full probability mass.</exception>
-    private static int ReadProbabilities(scoped ref LsbBitReader bits, scoped Span<short> probabilities, int accuracy)
+    private static int ReadProbabilities(scoped ref LeastSignificantBitReader bits, scoped Span<short> probabilities, int accuracy)
     {
         var available = 1 << accuracy;
         var symbol = 0;
@@ -124,7 +124,7 @@ internal static class ZstandardFiniteStateTable
     /// <param name="bits">The forward table-description bits.</param>
     /// <param name="available">The probability mass still unassigned.</param>
     /// <returns>The signed normalized probability.</returns>
-    private static int ReadProbability(scoped ref LsbBitReader bits, int available)
+    private static int ReadProbability(scoped ref LeastSignificantBitReader bits, int available)
     {
         var lowWidth = BitOperations.Log2((uint)(available + 1));
         var threshold = 1 << lowWidth;
@@ -146,7 +146,7 @@ internal static class ZstandardFiniteStateTable
     /// <param name="probabilities">The remaining symbols in the alphabet.</param>
     /// <returns>The number of positions cleared.</returns>
     /// <exception cref="InvalidDataException">The runs continue beyond the alphabet.</exception>
-    private static int ReadZeroRun(scoped ref LsbBitReader bits, scoped Span<short> probabilities)
+    private static int ReadZeroRun(scoped ref LeastSignificantBitReader bits, scoped Span<short> probabilities)
     {
         var length = 0;
         int chunk;

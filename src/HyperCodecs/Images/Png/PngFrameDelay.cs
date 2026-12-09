@@ -10,7 +10,7 @@ namespace HyperCodecs.Images.Png;
 internal readonly record struct PngFrameDelay(ushort Numerator, ushort Denominator)
 {
     /// <summary>The longest frame duration representable by fcTL, in ticks.</summary>
-    internal const long MaxTicks = ushort.MaxValue * TimeSpan.TicksPerSecond;
+    internal const long MaximumTicks = ushort.MaxValue * TimeSpan.TicksPerSecond;
 
     /// <summary>Encodes a validated delay exactly when it fits, otherwise rounding within fcTL's field widths.</summary>
     /// <param name="ticks">The validated delay in ticks, at most 65,535 seconds.</param>
@@ -30,7 +30,7 @@ internal readonly record struct PngFrameDelay(ushort Numerator, ushort Denominat
             return new((ushort)numerator, (ushort)denominator);
         }
 
-        denominator = Math.Min(ushort.MaxValue, MaxTicks / ticks);
+        denominator = Math.Min(ushort.MaxValue, MaximumTicks / ticks);
         numerator = Math.Max(1, ((ticks * denominator) + (TimeSpan.TicksPerSecond >> 1)) / TimeSpan.TicksPerSecond);
         return new((ushort)numerator, (ushort)denominator);
     }

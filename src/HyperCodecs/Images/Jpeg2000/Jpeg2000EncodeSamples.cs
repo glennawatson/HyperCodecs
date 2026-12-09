@@ -117,7 +117,7 @@ internal static class Jpeg2000EncodeSamples
     private static void ReadRow(ReadOnlySpan<byte> source, int component, Span<short> values)
     {
         var pixels = 0;
-        if (BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated)
+        if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
         {
             pixels = ReadVectors(MemoryMarshal.Cast<byte, uint>(source), component * Jpeg2000SamplePrecision.ByteBits, values);
         }

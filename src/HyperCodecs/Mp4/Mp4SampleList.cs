@@ -155,29 +155,6 @@ internal sealed class Mp4SampleList
         Count = 0;
     }
 
-    /// <summary>Finds the first sample at or after a file offset.</summary>
-    /// <param name="offset">The offset.</param>
-    /// <returns>The index, which is <see cref="Count"/> when every sample is before the offset.</returns>
-    internal int LowerBound(long offset)
-    {
-        var low = 0;
-        var high = Count;
-        while (low < high)
-        {
-            var middle = low + ((high - low) >> 1);
-            if (_offsets[middle] < offset)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle;
-            }
-        }
-
-        return low;
-    }
-
     /// <summary>Puts the first items of an array in a new order, using a second array from the pool and giving the first back.</summary>
     /// <typeparam name="T">The item type.</typeparam>
     /// <param name="array">The array, which is replaced.</param>

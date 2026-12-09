@@ -14,7 +14,7 @@ internal enum OpenExrCompression
     None = 0,
 
     /// <summary>Byte prediction followed by run-length encoding.</summary>
-    Rle = 1,
+    RunLength = 1,
 
     /// <summary>One scanline per zlib chunk.</summary>
     Zips = 2,

@@ -52,7 +52,7 @@ public sealed class WebpAlphaTests
     }
 
     /// <summary>Rejects reserved methods, truncated data, and alpha planes with too many samples.</summary>
-    /// <param name="payloadHex">The alpha chunk payload in hexadecimal.</param>
+    /// <param name="payloadHexadecimal">The alpha chunk payload in hexadecimal.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -62,9 +62,9 @@ public sealed class WebpAlphaTests
     [Arguments("0100")]
     [Arguments("02FF")]
     [Arguments("03FF")]
-    public async Task InvalidAlphaPayload_RejectsMalformedData(string payloadHex, CancellationToken cancellationToken)
+    public async Task InvalidAlphaPayload_RejectsMalformedData(string payloadHexadecimal, CancellationToken cancellationToken)
     {
-        var payload = Convert.FromHexString(payloadHex);
+        var payload = Convert.FromHexString(payloadHexadecimal);
         var output = new byte[ImageSize.PixelBytes];
         await Assert.That(() => WebpAlpha.Decode(payload, new(1, 1), output, cancellationToken)).Throws<InvalidDataException>();
     }

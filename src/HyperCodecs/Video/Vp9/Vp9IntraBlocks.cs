@@ -76,7 +76,7 @@ internal static class Vp9IntraBlocks
     /// <param name="offset">The bordering transform position.</param>
     /// <param name="available">Whether the outside neighbor is available.</param>
     /// <returns>The mode used by the entropy model.</returns>
-    private static byte NeighborMode(ReadOnlySpan<byte> modes, int offset, bool available) => available ? modes[offset] : (byte)Vp9IntraPrediction.Dc;
+    private static byte NeighborMode(ReadOnlySpan<byte> modes, int offset, bool available) => available ? modes[offset] : (byte)Vp9IntraPrediction.Average;
 
     /// <summary>Fills the covered 4x4 prediction blocks with one mode.</summary>
     /// <param name="modes">The 2x2 cell's modes.</param>

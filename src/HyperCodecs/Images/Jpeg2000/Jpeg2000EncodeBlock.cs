@@ -54,7 +54,7 @@ internal static class Jpeg2000EncodeBlock
             block,
             Jpeg2000EncodePacket.ByteNominalPlanes,
             (uint)magnitudeBits,
-            target[Jpeg2000EncodePacket.MaxHeaderBytes..],
+            target[Jpeg2000EncodePacket.MaximumHeaderBytes..],
             token);
         return Jpeg2000EncodePacket.Write(target, [contribution]);
     }

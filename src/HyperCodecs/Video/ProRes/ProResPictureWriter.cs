@@ -44,6 +44,26 @@ internal static class ProResPictureWriter
         }
     }
 
+    /// <summary>Leaves room for the complete worst-case following slice without a second encoding pass.</summary>
+    /// <param name="used">The bytes already reserved or written.</param>
+    /// <param name="buffer">The staging rental that is grown on demand.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The complete frame does not fit in a managed staging buffer.</exception>
+    internal static void ReserveSlice(int used, ref byte[] buffer)
+    {
+        if (buffer.Length - used >= ProResSliceWriter.MaximumSliceBytes)
+        {
+            return;
+        }
+
+        var required = (long)used + ProResSliceWriter.MaximumSliceBytes;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(required, (long)Array.MaxLength);
+        var nextLength = Math.Max(required, Math.Min((long)buffer.Length + (buffer.Length >> 1), Array.MaxLength));
+        var replacement = ArrayPool<byte>.Shared.Rent((int)nextLength);
+        buffer.AsSpan(0, used).CopyTo(replacement);
+        ArrayPool<byte>.Shared.Return(buffer);
+        buffer = replacement;
+    }
+
     /// <summary>Writes slices in raster order and records their coded sizes, per SMPTE RDD 36 §5.2.</summary>
     /// <param name="image">The planar source frame.</param>
     /// <param name="layout">The macroblock and slice geometry.</param>
@@ -77,26 +97,6 @@ internal static class ProResPictureWriter
         }
 
         return offset;
-    }
-
-    /// <summary>Leaves room for the complete worst-case following slice without a second encoding pass.</summary>
-    /// <param name="used">The bytes already reserved or written.</param>
-    /// <param name="buffer">The staging rental that is grown on demand.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The complete frame does not fit in a managed staging buffer.</exception>
-    private static void ReserveSlice(int used, ref byte[] buffer)
-    {
-        if (buffer.Length - used >= ProResSliceWriter.MaximumSliceBytes)
-        {
-            return;
-        }
-
-        var required = (long)used + ProResSliceWriter.MaximumSliceBytes;
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(required, (long)Array.MaxLength);
-        var nextLength = Math.Max(required, Math.Min((long)buffer.Length + (buffer.Length >> 1), Array.MaxLength));
-        var replacement = ArrayPool<byte>.Shared.Rent((int)nextLength);
-        buffer.AsSpan(0, used).CopyTo(replacement);
-        ArrayPool<byte>.Shared.Return(buffer);
-        buffer = replacement;
     }
 
     /// <summary>Copies the staged frame without requiring one large contiguous destination segment.</summary>

@@ -5,6 +5,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics;
+using HyperCodecs.Containers;
 
 namespace HyperCodecs.Mp4;
 
@@ -16,10 +17,10 @@ namespace HyperCodecs.Mp4;
 internal sealed class Mp4Container : MediaContainer
 {
     /// <summary>The most bytes of a movie box that are read.</summary>
-    private const int MaxMovieBytes = 256 << 20;
+    private const int MaximumMovieBytes = 256 << 20;
 
     /// <summary>The most bytes of a movie fragment box that are read.</summary>
-    private const int MaxFragmentBytes = 64 << 20;
+    private const int MaximumFragmentBytes = 64 << 20;
 
     /// <summary>The seconds of sound before a seek target that decoding starts at, so filters that need earlier sound have it.</summary>
     private const double SoundPreRoll = 0.1;
@@ -53,7 +54,7 @@ internal sealed class Mp4Container : MediaContainer
         _samples = samples;
         Tracks = tracks;
         _trackSamples = BucketByTrack(samples, tracks.Length);
-        Duration = TimeSpan.FromSeconds(seconds > 0 ? seconds : EndOf(samples));
+        Duration = ContainerDuration.FromSeconds(seconds > 0 ? seconds : EndOf(samples));
     }
 
     /// <inheritdoc/>
@@ -74,14 +75,25 @@ internal sealed class Mp4Container : MediaContainer
         var index = _next;
         _next++;
         var track = _samples.Track(index);
-        _stream.Position = _samples.Offset(index);
+        var offset = _samples.Offset(index);
+        var size = _samples.Size(index);
+        if (offset < 0 || size < 0)
+        {
+            throw new InvalidDataException("An MP4 sample has a negative offset or size.");
+        }
+
+        if (size > _stream.Length - offset)
+        {
+            return false;
+        }
+
+        _stream.Position = offset;
         var time = Math.Max(0, _samples.Time(index));
         if (Tracks[track].Codec == MediaCodec.Text)
         {
             return ReadText(packet, index, time);
         }
 
-        var size = _samples.Size(index);
         var data = packet.Begin(track, size, time, _samples.Duration(index), _samples.IsKey(index));
         return _stream.ReadAtLeast(data, size, false) == size;
     }
@@ -99,7 +111,7 @@ internal sealed class Mp4Container : MediaContainer
             }
         }
 
-        _next = first == _samples.Count ? 0 : first;
+        _next = first;
         return true;
     }
 
@@ -121,11 +133,7 @@ internal sealed class Mp4Container : MediaContainer
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (!disposing)
-        {
-            return;
-        }
-
+        // The container has no finalizer, so this runs only from Dispose().
         _samples.Release();
         _stream.Dispose();
     }
@@ -188,8 +196,8 @@ internal sealed class Mp4Container : MediaContainer
     /// <returns>The container, which keeps the sample list, or <see langword="null"/> when the file has no track or sample this reader plays.</returns>
     private static Mp4Container? ReadSamples(Stream stream, List<Mp4TopBox> boxes, in Mp4TopBox movie, Mp4SampleList samples)
     {
-        var infos = new List<Mp4TrackInfo>();
-        var seconds = ReadBox(stream, movie, MaxMovieBytes, samples, infos, null);
+        var infos = new List<Mp4TrackInformation>();
+        var seconds = ReadBox(stream, movie, MaximumMovieBytes, samples, infos, null);
         if (infos.Count == 0)
         {
             return null;
@@ -200,7 +208,7 @@ internal sealed class Mp4Container : MediaContainer
         {
             if (box.Type == Mp4Boxes.Moof && box.IsComplete)
             {
-                _ = ReadBox(stream, box, MaxFragmentBytes, samples, infos, nextDecode);
+                _ = ReadBox(stream, box, MaximumFragmentBytes, samples, infos, nextDecode);
             }
         }
 
@@ -216,6 +224,7 @@ internal sealed class Mp4Container : MediaContainer
             tracks[index] = infos[index].Track;
         }
 
+        Mp4MpegAudioLayers.Refine(stream, samples, tracks);
         return new(stream, samples, tracks, seconds);
     }
 
@@ -228,7 +237,7 @@ internal sealed class Mp4Container : MediaContainer
     /// <param name="nextDecode">For a fragment, the next decode time of each track; <see langword="null"/> for a movie box.</param>
     /// <returns>The length of the movie in seconds for a movie box, otherwise 0.</returns>
     /// <exception cref="InvalidDataException">The box is too big or is not a box.</exception>
-    private static double ReadBox(Stream stream, in Mp4TopBox box, int limit, Mp4SampleList samples, List<Mp4TrackInfo> infos, long[]? nextDecode)
+    private static double ReadBox(Stream stream, in Mp4TopBox box, int limit, Mp4SampleList samples, List<Mp4TrackInformation> infos, long[]? nextDecode)
     {
         if (box.Size > limit)
         {

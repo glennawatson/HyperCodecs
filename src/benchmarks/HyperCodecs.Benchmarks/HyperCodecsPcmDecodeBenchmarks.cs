@@ -33,5 +33,5 @@ public class HyperCodecsPcmDecodeBenchmarks
     /// <summary>Decodes every packet.</summary>
     /// <returns>The samples decoded.</returns>
     [Benchmark]
-    public int DecodeAll() => _clip!.Decode();
+    public int DecodeAll() => Required.Value(_clip).Decode();
 }

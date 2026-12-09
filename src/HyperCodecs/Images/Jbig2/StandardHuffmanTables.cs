@@ -10,41 +10,41 @@ namespace HyperCodecs.Images.Jbig2;
 internal static class StandardHuffmanTables
 {
     /// <summary>Gets table B.1 for bitmap sizes and export runs.</summary>
-    internal static HuffmanTable A { get; } = Create(
+    internal static HuffmanTable TableB1 { get; } = Create(
     [
         new(1, 0x04, 0), new(0x02, 0x08, 0x10), new(0x03, 0x10, 0x110), new(0x03, 0x20, 0x10110),
     ]);
 
     /// <summary>Gets table B.2 for unsigned width deltas and their end marker.</summary>
-    internal static HuffmanTable B { get; } = Create(
+    internal static HuffmanTable TableB2 { get; } = Create(
     [
         new(1, 0, 0), new(0x02, 0, 1), new(0x03, 0, 0x02), new(0x04, 0x03, 0x03),
         new(0x05, 0x06, 0x0B), new(0x06, 0x20, 0x4B), End(0x06),
     ]);
 
     /// <summary>Gets table B.3 for signed width deltas and their end marker.</summary>
-    internal static HuffmanTable C { get; } = Create(
+    internal static HuffmanTable TableB3 { get; } = Create(
     [
         new(0x08, 0x08, -0x100), new(1, 0, 0), new(0x02, 0, 1), new(0x03, 0, 0x02), new(0x04, 0x03, 0x03),
         new(0x05, 0x06, 0x0B), Lower(0x08, -0x101), new(0x07, 0x20, 0x4B), End(0x06),
     ]);
 
     /// <summary>Gets table B.4 for positive height deltas.</summary>
-    internal static HuffmanTable D { get; } = Create(
+    internal static HuffmanTable TableB4 { get; } = Create(
     [
         new(1, 0, 1), new(0x02, 0, 0x02), new(0x03, 0, 0x03), new(0x04, 0x03, 0x04),
         new(0x05, 0x06, 0x0C), new(0x05, 0x20, 0x4C),
     ]);
 
     /// <summary>Gets table B.5 for signed height deltas.</summary>
-    internal static HuffmanTable E { get; } = Create(
+    internal static HuffmanTable TableB5 { get; } = Create(
     [
         new(0x07, 0x08, -0xFF), new(1, 0, 1), new(0x02, 0, 0x02), new(0x03, 0, 0x03), new(0x04, 0x03, 0x04),
         new(0x05, 0x06, 0x0C), Lower(0x07, -0x100), new(0x06, 0x20, 0x4C),
     ]);
 
     /// <summary>Gets table B.6 for the first primary coordinate in a text strip.</summary>
-    internal static HuffmanTable F { get; } = Create(
+    internal static HuffmanTable TableB6 { get; } = Create(
     [
         new(0x05, 0x0A, -0x800), new(0x04, 0x09, -0x400), new(0x04, 0x08, -0x200), new(0x04, 0x07, -0x100),
         new(0x05, 0x06, -0x80), new(0x05, 0x05, -0x40), new(0x04, 0x05, -0x20), new(0x02, 0x07, 0),
@@ -53,7 +53,7 @@ internal static class StandardHuffmanTables
     ]);
 
     /// <summary>Gets table B.7 for the first primary coordinate in a text strip.</summary>
-    internal static HuffmanTable G { get; } = Create(
+    internal static HuffmanTable TableB7 { get; } = Create(
     [
         new(0x04, 0x09, -0x400), new(0x03, 0x08, -0x200), new(0x04, 0x07, -0x100), new(0x05, 0x06, -0x80),
         new(0x05, 0x05, -0x40), new(0x04, 0x05, -0x20), new(0x04, 0x05, 0), new(0x05, 0x05, 0x20),
@@ -62,7 +62,7 @@ internal static class StandardHuffmanTables
     ]);
 
     /// <summary>Gets table B.8 for subsequent text symbols or the end of a strip.</summary>
-    internal static HuffmanTable H { get; } = Create(
+    internal static HuffmanTable TableB8 { get; } = Create(
     [
         new(0x08, 0x03, -0x0F), new(0x09, 1, -0x07), new(0x08, 1, -0x05), new(0x09, 0, -0x03),
         new(0x07, 0, -0x02), new(0x04, 0, -1), new(0x02, 1, 0), new(0x05, 0, 0x02), new(0x06, 0, 0x03),
@@ -72,7 +72,7 @@ internal static class StandardHuffmanTables
     ]);
 
     /// <summary>Gets table B.9 for subsequent text symbols or the end of a strip.</summary>
-    internal static HuffmanTable I { get; } = Create(
+    internal static HuffmanTable TableB9 { get; } = Create(
     [
         new(0x08, 0x04, -0x1F), new(0x09, 0x02, -0x0F), new(0x08, 0x02, -0x0B), new(0x09, 1, -0x07),
         new(0x07, 1, -0x05), new(0x04, 1, -0x03), new(0x03, 1, -1), new(0x03, 1, 1), new(0x05, 1, 0x03),
@@ -82,7 +82,7 @@ internal static class StandardHuffmanTables
     ]);
 
     /// <summary>Gets table B.10 for subsequent text symbols or the end of a strip.</summary>
-    internal static HuffmanTable J { get; } = Create(
+    internal static HuffmanTable TableB10 { get; } = Create(
     [
         new(0x07, 0x04, -0x15), new(0x08, 0, -0x05), new(0x07, 0, -0x04), new(0x05, 0, -0x03),
         new(0x02, 0x02, -0x02), new(0x05, 0, 0x02), new(0x06, 0, 0x03), new(0x07, 0, 0x04),
@@ -92,7 +92,7 @@ internal static class StandardHuffmanTables
     ]);
 
     /// <summary>Gets table B.11 for text strip deltas.</summary>
-    internal static HuffmanTable K { get; } = Create(
+    internal static HuffmanTable TableB11 { get; } = Create(
     [
         new(1, 0, 1), new(0x02, 1, 0x02), new(0x04, 0, 0x04), new(0x04, 1, 0x05), new(0x05, 1, 0x07),
         new(0x05, 0x02, 0x09), new(0x06, 0x02, 0x0D), new(0x07, 0x02, 0x11), new(0x07, 0x03, 0x15),
@@ -100,7 +100,7 @@ internal static class StandardHuffmanTables
     ]);
 
     /// <summary>Gets table B.12 for text strip deltas.</summary>
-    internal static HuffmanTable L { get; } = Create(
+    internal static HuffmanTable TableB12 { get; } = Create(
     [
         new(1, 0, 1), new(0x02, 0, 0x02), new(0x03, 1, 0x03), new(0x05, 0, 0x05), new(0x05, 1, 0x06),
         new(0x06, 1, 0x08), new(0x07, 0, 0x0A), new(0x07, 1, 0x0B), new(0x07, 0x02, 0x0D),
@@ -108,7 +108,7 @@ internal static class StandardHuffmanTables
     ]);
 
     /// <summary>Gets table B.13 for text strip deltas.</summary>
-    internal static HuffmanTable M { get; } = Create(
+    internal static HuffmanTable TableB13 { get; } = Create(
     [
         new(1, 0, 1), new(0x03, 0, 0x02), new(0x04, 0, 0x03), new(0x05, 0, 0x04), new(0x04, 1, 0x05),
         new(0x03, 0x03, 0x07), new(0x06, 1, 0x0F), new(0x06, 0x02, 0x11), new(0x06, 0x03, 0x15),
@@ -116,13 +116,13 @@ internal static class StandardHuffmanTables
     ]);
 
     /// <summary>Gets table B.14 for small refinement deltas.</summary>
-    internal static HuffmanTable N { get; } = Create(
+    internal static HuffmanTable TableB14 { get; } = Create(
     [
         new(0x03, 0, -0x02), new(0x03, 0, -1), new(1, 0, 0), new(0x03, 0, 1), new(0x03, 0, 0x02),
     ]);
 
     /// <summary>Gets table B.15 for refinement deltas with open-ended ranges.</summary>
-    internal static HuffmanTable O { get; } = Create(
+    internal static HuffmanTable TableB15 { get; } = Create(
     [
         new(0x07, 0x04, -0x18), new(0x06, 0x02, -0x08), new(0x05, 1, -0x04), new(0x04, 0, -0x02),
         new(0x03, 0, -1), new(1, 0, 0), new(0x03, 0, 1), new(0x04, 0, 0x02), new(0x05, 1, 0x03),
@@ -140,7 +140,7 @@ internal static class StandardHuffmanTables
     /// <param name="rangeBase">The largest integer in the range.</param>
     /// <returns>The lower range line.</returns>
     private static HuffmanLine Lower(byte prefixLength, int rangeBase) =>
-        new(prefixLength, HuffmanTable.MaxRangeBits, rangeBase, HuffmanLineKind.LowerRange);
+        new(prefixLength, HuffmanTable.MaximumRangeBits, rangeBase, HuffmanLineKind.LowerRange);
 
     /// <summary>Declares the out-of-band line in a standard table.</summary>
     /// <param name="prefixLength">The prefix width.</param>

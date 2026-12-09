@@ -96,6 +96,7 @@ internal static class GenericRegions
             throw new InvalidDataException("The JBIG2 generic region dimensions are invalid.");
         }
 
+        ValidateWithinPage(width, height, page);
         var operation = data[OperationOffset];
         ValidateOperation(operation, page, replaceRequired);
         var flags = data[SegmentPayloads.GenericFlagsOffset];
@@ -164,6 +165,21 @@ internal static class GenericRegions
         }
     }
 
+    /// <summary>Rejects a region whose declared size exceeds its page.</summary>
+    /// <param name="width">The declared region width.</param>
+    /// <param name="height">The declared region height.</param>
+    /// <param name="page">The page's dimensions and stripe height.</param>
+    /// <exception cref="InvalidDataException">The region is wider or taller than the page, or than a stripe of an unknown-height page.</exception>
+    private static void ValidateWithinPage(uint width, uint height, PageInformation page)
+    {
+        // Arithmetic decoding must visit every declared pixel, so a region larger than its page lets a few damaged
+        // bytes drive gigapixels of work. A page of unknown height has already been resolved from its stripes.
+        if (width > page.Size.Width || height > page.Size.Height)
+        {
+            throw new InvalidDataException("The JBIG2 region is larger than its page.");
+        }
+    }
+
     /// <summary>Validates a region's requested composition operator.</summary>
     /// <param name="operation">The operator requested by the region.</param>
     /// <param name="page">The associated page information.</param>
@@ -191,18 +207,18 @@ internal static class GenericRegions
         }
     }
 
-    /// <summary>Decodes the generic region's arithmetic or MMR bitmap.</summary>
+    /// <summary>Decodes the generic region's arithmetic or doubly modified read bitmap.</summary>
     /// <param name="data">The adaptive offsets and entropy payload.</param>
     /// <param name="region">The generic region header.</param>
     /// <param name="bitmap">The packed output.</param>
-    /// <param name="streamingLength">True when the MMR end-of-block marker is required.</param>
+    /// <param name="streamingLength">True when the doubly modified read end-of-block marker is required.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <exception cref="InvalidDataException">The adaptive offset bytes are truncated.</exception>
     private static void ReadBitmap(ReadOnlySpan<byte> data, GenericRegion region, Span<byte> bitmap, bool streamingLength, CancellationToken cancellationToken)
     {
-        if ((region.Flags & SegmentPayloads.MmrFlag) != 0)
+        if ((region.Flags & SegmentPayloads.ModifiedModifiedReadFlag) != 0)
         {
-            ReadMmr(data, region, bitmap, streamingLength, cancellationToken);
+            ReadModifiedModifiedRead(data, region, bitmap, streamingLength, cancellationToken);
             return;
         }
 
@@ -214,7 +230,7 @@ internal static class GenericRegions
         }
 
         var template = (region.Flags >> 1) & SegmentPayloads.TemplateMask;
-        Span<short> offsets = stackalloc short[GenericTemplate.MaxPixels * sizeof(ushort)];
+        Span<short> offsets = stackalloc short[GenericTemplate.MaximumPixels * sizeof(ushort)];
         var adaptive = data[..templateBytes];
         var count = templateBytes == SegmentPayloads.ExtendedTemplateBytes
             ? GenericTemplate.PrepareExtended(adaptive, offsets)
@@ -234,23 +250,23 @@ internal static class GenericRegions
         }
     }
 
-    /// <summary>Reads MMR and verifies the end-of-block marker if the encoder omitted the data length.</summary>
+    /// <summary>Reads doubly modified read and verifies the end-of-block marker if the encoder omitted the data length.</summary>
     /// <param name="data">The entropy payload, including the streaming marker if applicable.</param>
     /// <param name="region">The generic region header.</param>
     /// <param name="bitmap">The packed output.</param>
-    /// <param name="streamingLength">True when the MMR end-of-block marker is required.</param>
+    /// <param name="streamingLength">True when the doubly modified read end-of-block marker is required.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
-    /// <exception cref="InvalidDataException">An MMR region uses a nonzero template or its terminator does not follow its end-of-block marker.</exception>
-    private static void ReadMmr(ReadOnlySpan<byte> data, GenericRegion region, Span<byte> bitmap, bool streamingLength, CancellationToken cancellationToken)
+    /// <exception cref="InvalidDataException">A doubly modified read region uses a nonzero template or its terminator does not follow its end-of-block marker.</exception>
+    private static void ReadModifiedModifiedRead(ReadOnlySpan<byte> data, GenericRegion region, Span<byte> bitmap, bool streamingLength, CancellationToken cancellationToken)
     {
         if (((region.Flags >> 1) & SegmentPayloads.TemplateMask) != 0)
         {
             throw new InvalidDataException("A JBIG2 MMR region cannot use an arithmetic template.");
         }
 
-        var mmrLength = streamingLength ? data.Length - sizeof(ushort) : data.Length;
-        var consumed = CcittFax.DecodeMmr(data[..mmrLength], bitmap, region.Size, streamingLength, cancellationToken);
-        if (streamingLength && consumed != mmrLength)
+        var modifiedModifiedReadLength = streamingLength ? data.Length - sizeof(ushort) : data.Length;
+        var consumed = CcittFax.DecodeModifiedModifiedRead(data[..modifiedModifiedReadLength], bitmap, region.Size, streamingLength, cancellationToken);
+        if (streamingLength && consumed != modifiedModifiedReadLength)
         {
             throw new InvalidDataException("The JBIG2 MMR terminator does not follow its end-of-block marker.");
         }
@@ -277,7 +293,7 @@ internal static class GenericRegions
         var rowStart = row * stride;
         var output = bitmap.Slice(rowStart, stride);
         var skip = template.Skip.IsEmpty ? default : template.Skip.Slice(rowStart, stride);
-        Span<GenericTemplateContextPixel> pixels = stackalloc GenericTemplateContextPixel[GenericTemplate.MaxPixels];
+        Span<GenericTemplateContextPixel> pixels = stackalloc GenericTemplateContextPixel[GenericTemplate.MaximumPixels];
         var run = GenericTemplate.PrepareRow(template.Offsets, size.Width, stride, row, pixels);
         var active = pixels[..run.Count];
         for (var column = 0; column < size.Width; column++)

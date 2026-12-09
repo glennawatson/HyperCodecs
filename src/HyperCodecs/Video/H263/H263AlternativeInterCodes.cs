@@ -15,7 +15,7 @@ internal static class H263AlternativeInterCodes
     /// <returns>Whether to use Table I.2 for this block.</returns>
     internal static bool IsShorter(ReadOnlySpan<int> block, int last)
     {
-        var scan = JpegDctOrder.Zigzag;
+        var scan = JpegDiscreteCosineTransformOrder.Zigzag;
         var standardBits = 0;
         var alternativeBits = 0;
         var positionsUnderStandardTable = 0;
@@ -39,6 +39,6 @@ internal static class H263AlternativeInterCodes
             run = 0;
         }
 
-        return positionsUnderStandardTable > JpegDctOrder.Coefficients && alternativeBits < standardBits;
+        return positionsUnderStandardTable > JpegDiscreteCosineTransformOrder.Coefficients && alternativeBits < standardBits;
     }
 }

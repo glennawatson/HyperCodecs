@@ -30,7 +30,7 @@ public class FitsImageBenchmarks
     private ImageSize _size;
 
     /// <summary>The input packed grayscale pixels.</summary>
-    private byte[] _rgba = [];
+    private byte[] _redGreenBlueAlpha = [];
 
     /// <summary>The output plane for preview benchmarks.</summary>
     private byte[] _preview = [];
@@ -71,8 +71,8 @@ public class FitsImageBenchmarks
 
         _size = new(Width, Height);
         var samples = Width * Height;
-        _rgba = new byte[_size.RgbaByteCount];
-        _preview = new byte[_rgba.Length];
+        _redGreenBlueAlpha = new byte[_size.RedGreenBlueAlphaByteCount];
+        _preview = new byte[_redGreenBlueAlpha.Length];
         _stored = new short[samples];
         _raw = new short[samples];
         _physical = new double[samples];
@@ -82,14 +82,14 @@ public class FitsImageBenchmarks
         {
             var gray = (byte)(pixel & byte.MaxValue);
             var offset = pixel * ImageSize.PixelBytes;
-            _rgba[offset] = gray;
-            _rgba[offset + 1] = gray;
-            _rgba[offset + Blue] = gray;
-            _rgba[offset + Alpha] = byte.MaxValue;
+            _redGreenBlueAlpha[offset] = gray;
+            _redGreenBlueAlpha[offset + 1] = gray;
+            _redGreenBlueAlpha[offset + Blue] = gray;
+            _redGreenBlueAlpha[offset + Alpha] = byte.MaxValue;
             _stored[pixel] = (short)((pixel % ScientificRange) - CalibrationOffset);
         }
 
-        FitsImages.Encode(_rgba, _size, _output, CancellationToken.None);
+        FitsImages.Encode(_redGreenBlueAlpha, _size, _output, CancellationToken.None);
         _byteImage = _output.WrittenSpan.ToArray();
         _output.ResetWrittenCount();
         FitsImages.EncodeSamples(_stored, [Width, Height], new(CalibrationScale, CalibrationOffset, short.MinValue), _output, CancellationToken.None);
@@ -119,12 +119,12 @@ public class FitsImageBenchmarks
     /// <summary>Reads signed samples without computing physical units.</summary>
     /// <returns>The metadata of the selected plane.</returns>
     [Benchmark]
-    public FitsImageInfo ReadNativePlane() => FitsImages.ReadRaw(_scientificImage, _raw, CancellationToken.None);
+    public FitsImageInformation ReadNativePlane() => FitsImages.ReadRaw(_scientificImage, _raw, CancellationToken.None);
 
     /// <summary>Reads signed samples and projects them to physical units.</summary>
     /// <returns>The metadata of the selected plane.</returns>
     [Benchmark]
-    public FitsImageInfo ReadCalibratedPlane() => FitsImages.ReadPhysical(_scientificImage, _physical, CancellationToken.None);
+    public FitsImageInformation ReadCalibratedPlane() => FitsImages.ReadPhysical(_scientificImage, _physical, CancellationToken.None);
 
     /// <summary>Validates and writes the opaque grayscale image.</summary>
     /// <returns>The output byte count.</returns>
@@ -132,7 +132,7 @@ public class FitsImageBenchmarks
     public int EncodeGray()
     {
         _output.ResetWrittenCount();
-        FitsImages.Encode(_rgba, _size, _output, CancellationToken.None);
+        FitsImages.Encode(_redGreenBlueAlpha, _size, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 

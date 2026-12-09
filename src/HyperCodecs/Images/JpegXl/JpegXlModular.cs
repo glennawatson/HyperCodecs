@@ -19,7 +19,7 @@ internal static class JpegXlModular
     {
         var bits = new JpegXlBits(group);
         JpegXlHeader.RequireSupported(bits.Flag() && bits.Flag(), "non-default global Modular data");
-        var channelCount = (metadata.Gray ? 1 : JpegXlPixels.RgbChannels) + (metadata.Alpha ? 1 : 0);
+        var channelCount = (metadata.Gray ? 1 : JpegXlPixels.RedGreenBlueChannels) + (metadata.Alpha ? 1 : 0);
         Span<JpegXlDecision> nodes = stackalloc JpegXlDecision[JpegXlPredictionTree.MaximumNodes];
         var layout = JpegXlPredictionTree.Read(ref bits, nodes, cancellationToken);
         var entropy = JpegXlEntropy.Read(ref bits, layout.Contexts, allowRuns: true);

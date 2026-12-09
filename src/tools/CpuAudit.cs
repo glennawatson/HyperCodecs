@@ -2,6 +2,7 @@
 #:include CpuAuditSampleReader.cs
 #:include CpuAuditBenchmarkProfile.cs
 #:include CpuAuditMethodTime.cs
+#:include AuditTraceFiles.cs
 #:property TargetFramework=net11.0
 #:package Microsoft.Diagnostics.Tracing.TraceEvent
 #:property IsAotCompatible=false
@@ -123,9 +124,8 @@ namespace HyperCodecs.Scripts
             var runs = new List<List<CpuAuditBenchmarkProfile>>();
             foreach (var path in paths.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                var traces = Directory.Exists(path) ? Directory.GetFiles(path, "*.nettrace", SearchOption.AllDirectories) : [path];
-                var run = new List<CpuAuditBenchmarkProfile>(traces.Length);
-                foreach (var trace in traces)
+                var run = new List<CpuAuditBenchmarkProfile>();
+                foreach (var trace in AuditTraceFiles.Enumerate(path))
                 {
                     Read(trace, run);
                 }

@@ -33,18 +33,32 @@ internal static class Mp3Bands
     /// or the long bands then the short ones for a mixed block.
     /// </summary>
     /// <param name="header">The frame header.</param>
-    /// <param name="info">The coding of the granule.</param>
+    /// <param name="information">The coding of the granule.</param>
     /// <returns>The widths.</returns>
-    internal static ReadOnlySpan<byte> Widths(in Mp3FrameHeader header, Mp3GranuleChannel info)
+    internal static ReadOnlySpan<byte> Widths(in Mp3FrameHeader header, Mp3GranuleChannel information)
     {
         var row = RowOf(header);
-        if (!info.IsShort)
+        if (!information.IsShort)
         {
             return Mp3TableData.LongBands.Slice(row * LongRowLength, LongBandCount);
         }
 
-        var widths = (info.MixedBlock ? Mp3TableData.MixedBands : Mp3TableData.ShortBands).Slice(row * ShortRowLength, ShortRowLength);
+        var widths = information.MixedBlock ? MixedRow(row) : Mp3TableData.ShortBands.Slice(row * ShortRowLength, ShortRowLength);
         return widths[..widths.IndexOf((byte)0)];
+    }
+
+    /// <summary>Gets a row of the mixed band table, whose rows are not all the same length: each ends with the zero that is also how a row is found.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The row and the zero that ends it, with whatever follows.</returns>
+    private static ReadOnlySpan<byte> MixedRow(int row)
+    {
+        var table = Mp3TableData.MixedBands;
+        for (var skipped = 0; skipped < row; skipped++)
+        {
+            table = table[(table.IndexOf((byte)0) + 1)..];
+        }
+
+        return table;
     }
 
     /// <summary>Gets the row of the band tables for a sample rate.</summary>

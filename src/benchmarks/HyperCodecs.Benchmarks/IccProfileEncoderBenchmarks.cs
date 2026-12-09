@@ -39,7 +39,7 @@ public class IccProfileEncoderBenchmarks
     private readonly ArrayBufferWriter<byte> _writer = new();
 
     /// <summary>The profile describing the current curve shape.</summary>
-    private IccRgbDisplayProfile _profile = null!;
+    private IccRedGreenBlueDisplayProfile? _profile;
 
     /// <summary>Gets or sets the number of entries per channel curve.</summary>
     [Params(0, GammaEntries, SampledEntries, LargeEntries)]
@@ -56,23 +56,23 @@ public class IccProfileEncoderBenchmarks
         }
         else
         {
-            for (var i = 0; i < curve.Length; i++)
+            for (var index = 0; index < curve.Length; index++)
             {
-                curve[i] = (ushort)((long)i * ushort.MaxValue / (curve.Length - 1));
+                curve[index] = (ushort)((long)index * ushort.MaxValue / (curve.Length - 1));
             }
         }
 
         _profile = new("Display profile test", "CC0", DateTimeOffset.UnixEpoch, White, new(Red, curve), new(Green, curve), new(Blue, curve));
-        _ = _writer.GetSpan(IccProfileEncoder.GetEncodedSize(_profile, CancellationToken.None));
+        _ = _writer.GetSpan(IccProfileEncoder.GetEncodedSize(Required.Value(_profile), CancellationToken.None));
     }
 
-    /// <summary>Serializes one complete RGB matrix profile.</summary>
+    /// <summary>Serializes one complete red-green-blue matrix profile.</summary>
     /// <returns>The written size including tag padding.</returns>
     [Benchmark]
     public int Encode()
     {
         _writer.ResetWrittenCount();
-        IccProfileEncoder.Encode(_profile, _writer, CancellationToken.None);
+        IccProfileEncoder.Encode(Required.Value(_profile), _writer, CancellationToken.None);
         return _writer.WrittenCount;
     }
 }

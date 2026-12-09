@@ -37,7 +37,7 @@ internal static class Vp9HeaderReader
     private const int SmallFieldBits = 3;
 
     /// <summary>The color space reserved for planar RGB signaling.</summary>
-    private const uint RgbColorSpace = 7;
+    private const uint RedGreenBlueColorSpace = 7;
 
     /// <summary>The wire code for profile 1, which transmits the low profile bit first.</summary>
     private const uint ProfileOne = 2;
@@ -61,8 +61,8 @@ internal static class Vp9HeaderReader
     /// <exception cref="NotSupportedException">The profile is not supported.</exception>
     internal static Vp9FrameHeader Read(ReadOnlySpan<byte> frame)
     {
-        var bits = new MsbBitReader(frame);
-        if (bits.Read(PairBits) != FrameMarker || bits.IsOverrun)
+        var bits = new MostSignificantBitReader(frame);
+        if (bits.Read(PairBits) != FrameMarker)
         {
             throw new InvalidDataException("The VP9 frame marker is missing.");
         }
@@ -81,11 +81,11 @@ internal static class Vp9HeaderReader
     /// <param name="length">The full frame length.</param>
     /// <returns>A display-only header.</returns>
     /// <exception cref="InvalidDataException">The display-only packet has an invalid length.</exception>
-    private static Vp9FrameHeader ReadExisting(ref MsbBitReader bits, int length)
+    private static Vp9FrameHeader ReadExisting(ref MostSignificantBitReader bits, int length)
     {
         // A keyframe refreshes every slot; no intervening partial refresh is supported.
         bits.Skip(SmallFieldBits);
-        if (bits.IsOverrun || length != 1)
+        if (length != 1)
         {
             throw new InvalidDataException("Invalid VP9 reference-display packet length.");
         }
@@ -100,7 +100,7 @@ internal static class Vp9HeaderReader
     /// <returns>The geometry and partition organization.</returns>
     /// <exception cref="InvalidDataException">The compressed header or tile data is missing.</exception>
     /// <exception cref="NotSupportedException">The frame is not a keyframe.</exception>
-    private static Vp9FrameHeader ReadKeyframe(ref MsbBitReader bits, int length, bool explicitSampling)
+    private static Vp9FrameHeader ReadKeyframe(ref MostSignificantBitReader bits, int length, bool explicitSampling)
     {
         if (bits.ReadBit())
         {
@@ -133,14 +133,14 @@ internal static class Vp9HeaderReader
     /// <param name="vertical">The vertical chroma shift.</param>
     /// <exception cref="InvalidDataException">The sync word is missing or the color format contradicts the profile.</exception>
     /// <exception cref="NotSupportedException">The coded planes are RGB, not YCbCr.</exception>
-    private static void ReadColor(ref MsbBitReader bits, bool explicitSampling, out byte horizontal, out byte vertical)
+    private static void ReadColor(ref MostSignificantBitReader bits, bool explicitSampling, out byte horizontal, out byte vertical)
     {
-        if (bits.Read(SyncBits) != SyncCode || bits.IsOverrun)
+        if (bits.Read(SyncBits) != SyncCode)
         {
             throw new InvalidDataException("The VP9 keyframe synchronization word is missing.");
         }
 
-        if (bits.Read(SmallFieldBits) == RgbColorSpace)
+        if (bits.Read(SmallFieldBits) == RedGreenBlueColorSpace)
         {
             if (explicitSampling)
             {
@@ -164,7 +164,7 @@ internal static class Vp9HeaderReader
     /// <param name="horizontal">The horizontal chroma shift.</param>
     /// <param name="vertical">The vertical chroma shift.</param>
     /// <exception cref="InvalidDataException">The chroma configuration is invalid.</exception>
-    private static void ReadSampling(ref MsbBitReader bits, out byte horizontal, out byte vertical)
+    private static void ReadSampling(ref MostSignificantBitReader bits, out byte horizontal, out byte vertical)
     {
         horizontal = (byte)bits.Read(1);
         vertical = (byte)bits.Read(1);
@@ -177,7 +177,7 @@ internal static class Vp9HeaderReader
     /// <summary>Consumes the optional render dimensions and frame context fields.</summary>
     /// <param name="bits">The uncompressed header bits.</param>
     /// <param name="resilient">Whether context updates are disabled by error resilience.</param>
-    private static void SkipDisplaySettings(ref MsbBitReader bits, bool resilient)
+    private static void SkipDisplaySettings(ref MostSignificantBitReader bits, bool resilient)
     {
         if (bits.ReadBit())
         {
@@ -191,13 +191,13 @@ internal static class Vp9HeaderReader
     /// <param name="bits">The uncompressed header bits.</param>
     /// <exception cref="InvalidDataException">The header is truncated.</exception>
     /// <exception cref="NotSupportedException">The frame needs segmentation, filtering, or lossy quantization.</exception>
-    private static void ReadCodingSettings(ref MsbBitReader bits)
+    private static void ReadCodingSettings(ref MostSignificantBitReader bits)
     {
         var filter = bits.Read(LoopDeltaBits);
         bits.Skip(SmallFieldBits);
         SkipFilterDeltas(ref bits);
         var quantizer = bits.Read(ByteBits);
-        for (var i = 0; i < SmallFieldBits; i++)
+        for (var index = 0; index < SmallFieldBits; index++)
         {
             if (!bits.ReadBit())
             {
@@ -221,14 +221,14 @@ internal static class Vp9HeaderReader
 
     /// <summary>Consumes the signed optional loop filter offsets.</summary>
     /// <param name="bits">The uncompressed header bits.</param>
-    private static void SkipFilterDeltas(ref MsbBitReader bits)
+    private static void SkipFilterDeltas(ref MostSignificantBitReader bits)
     {
         if (!bits.ReadBit() || !bits.ReadBit())
         {
             return;
         }
 
-        for (var i = 0; i < FilterDeltas; i++)
+        for (var index = 0; index < FilterDeltas; index++)
         {
             if (!bits.ReadBit())
             {
@@ -243,7 +243,7 @@ internal static class Vp9HeaderReader
     /// <param name="bits">The uncompressed header bits.</param>
     /// <param name="superblockColumns">The coded width rounded up to superblocks.</param>
     /// <returns>The tile column exponent.</returns>
-    private static int ReadTileColumnBits(ref MsbBitReader bits, int superblockColumns)
+    private static int ReadTileColumnBits(ref MostSignificantBitReader bits, int superblockColumns)
     {
         var minimum = 0;
         while ((MaximumTileWidth << minimum) < superblockColumns)
@@ -269,7 +269,7 @@ internal static class Vp9HeaderReader
     /// <param name="bits">The uncompressed header bits.</param>
     /// <returns>The byte-aligned offset.</returns>
     /// <exception cref="InvalidDataException">The header has invalid padding.</exception>
-    private static int ReadPadding(ref MsbBitReader bits)
+    private static int ReadPadding(ref MostSignificantBitReader bits)
     {
         var padding = (int)((-bits.BitPosition) & (ByteBits - 1));
         if (bits.Read(padding) != 0 || bits.IsOverrun)

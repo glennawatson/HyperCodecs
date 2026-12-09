@@ -73,7 +73,7 @@ internal static class CeltTimeFrequency
             CeltBandMath.Interleave(shape, sizeBlock >> reshape.Recombine, blocks << reshape.Recombine, reshape.LongBlocks);
         }
 
-        for (var k = 0; k < reshape.TimeDivide; k++)
+        for (var timeDivideIndex = 0; timeDivideIndex < reshape.TimeDivide; timeDivideIndex++)
         {
             blocks >>= 1;
             sizeBlock <<= 1;
@@ -81,10 +81,10 @@ internal static class CeltTimeFrequency
             CeltBandMath.Haar(shape, sizeBlock, blocks);
         }
 
-        for (var k = 0; k < reshape.Recombine; k++)
+        for (var recombineIndex = 0; recombineIndex < reshape.Recombine; recombineIndex++)
         {
             collapse = BitDeinterleave[(int)collapse];
-            CeltBandMath.Haar(shape, size >> k, 1 << k);
+            CeltBandMath.Haar(shape, size >> recombineIndex, 1 << recombineIndex);
         }
 
         SaveForFolding(shape, size, lowbandOut);
@@ -103,9 +103,9 @@ internal static class CeltTimeFrequency
         }
 
         var scale = MathF.Sqrt(size);
-        for (var j = 0; j < size; j++)
+        for (var index = 0; index < size; index++)
         {
-            lowbandOut[j] = scale * shape[j];
+            lowbandOut[index] = scale * shape[index];
         }
     }
 
@@ -117,11 +117,11 @@ internal static class CeltTimeFrequency
     /// <returns>The fill mask after recombining.</returns>
     private static int Recombine(Span<float> lowband, int size, int recombine, int fill)
     {
-        for (var k = 0; k < recombine; k++)
+        for (var recombineIndex = 0; recombineIndex < recombine; recombineIndex++)
         {
             if (!lowband.IsEmpty)
             {
-                CeltBandMath.Haar(lowband, size >> k, 1 << k);
+                CeltBandMath.Haar(lowband, size >> recombineIndex, 1 << recombineIndex);
             }
 
             fill = BitInterleave[fill & NibbleMask] | (BitInterleave[fill >> NibbleShift] << NibblePair);

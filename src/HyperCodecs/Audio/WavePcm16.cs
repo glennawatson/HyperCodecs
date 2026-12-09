@@ -20,7 +20,7 @@ internal static class WavePcm16
     internal static void Quantize(ReadOnlySpan<float> samples, Span<byte> output)
     {
         var done = 0;
-        if (BitConverter.IsLittleEndian && Vector.IsHardwareAccelerated)
+        if (Vector.IsHardwareAccelerated)
         {
             done = QuantizeVectors(samples, MemoryMarshal.Cast<byte, short>(output));
         }

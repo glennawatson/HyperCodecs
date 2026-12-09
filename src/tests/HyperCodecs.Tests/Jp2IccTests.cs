@@ -14,10 +14,10 @@ namespace HyperCodecs.Tests;
 public sealed class Jp2IccTests
 {
     /// <summary>The RGB ICC v4 fixture using parametric transfer curves.</summary>
-    private const string RgbV4 = "image-icc-srgb-v4.icc";
+    private const string RedGreenBlueV4 = "image-icc-srgb-v4.icc";
 
     /// <summary>The offset of the ICC profile connection space signature.</summary>
-    private const int PcsOffset = 20;
+    private const int ProfileConnectionSpaceOffset = 20;
 
     /// <summary>The offset of blue in a packed RGBA pixel.</summary>
     private const int BlueOffset = 2;
@@ -31,12 +31,12 @@ public sealed class Jp2IccTests
     /// <param name="token">Cancels loading and decoding.</param>
     /// <returns>A task that completes after comparing all output pixels.</returns>
     [Test]
-    [Arguments(Jp2IccInput.RgbProfile, false)]
-    [Arguments(RgbV4, false)]
-    [Arguments(Jp2IccInput.RgbProfile, true)]
+    [Arguments(Jp2IccInput.RedGreenBlueProfile, false)]
+    [Arguments(RedGreenBlueV4, false)]
+    [Arguments(Jp2IccInput.RedGreenBlueProfile, true)]
     public async Task Decode_AppliesTheIccMatrixAndTransferCurves(string name, bool swapped, CancellationToken token)
     {
-        var source = await FixtureAsync(Jp2IccInput.Rgb, token);
+        var source = await FixtureAsync(Jp2IccInput.RedGreenBlue, token);
         var profile = await FixtureAsync(name, token);
         if (swapped)
         {
@@ -46,7 +46,7 @@ public sealed class Jp2IccTests
         var reference = ImageDecoders.Load(source, token);
         var decoded = ImageDecoders.Load(Jp2IccInput.Embed(source, profile, token), token);
         await Assert.That(decoded.Size).IsEqualTo(reference.Size);
-        await Assert.That(MatchesRgb(reference.Pixels.Span, decoded.Pixels.Span, swapped)).IsTrue();
+        await Assert.That(MatchesRedGreenBlue(reference.Pixels.Span, decoded.Pixels.Span, swapped)).IsTrue();
     }
 
     /// <summary>Applies the ICC transform after palette expansion rather than to the index byte.</summary>
@@ -56,14 +56,14 @@ public sealed class Jp2IccTests
     public async Task Decode_AppliesRestrictedIccAfterPaletteMapping(CancellationToken token)
     {
         var raw = await FixtureAsync(Jp2IccInput.Gray, token);
-        var profile = await FixtureAsync(Jp2IccInput.RgbProfile, token);
+        var profile = await FixtureAsync(Jp2IccInput.RedGreenBlueProfile, token);
         Jp2IccInput.SwapColorants(profile);
-        var reference = ImageDecoders.Load(Jp2PaletteInput.BuildRgb(raw), token);
+        var reference = ImageDecoders.Load(Jp2PaletteInput.BuildRedGreenBlue(raw), token);
         var colors = Jp2IccInput.ColorSpecification(profile);
         var palette = Jp2PaletteInput.BuildBytePalette(byte.MaxValue + 1);
-        var encoded = Jp2PaletteInput.WrapColor(raw, colors, palette, Jp2PaletteInput.IndexedRgb, []);
+        var encoded = Jp2PaletteInput.WrapColor(raw, colors, palette, Jp2PaletteInput.IndexedRedGreenBlue, []);
         var decoded = ImageDecoders.Load(encoded, token);
-        await Assert.That(MatchesRgb(reference.Pixels.Span, decoded.Pixels.Span, true)).IsTrue();
+        await Assert.That(MatchesRedGreenBlue(reference.Pixels.Span, decoded.Pixels.Span, true)).IsTrue();
     }
 
     /// <summary>Recovers optional unassociated grayscale before applying the nonlinear destination curve.</summary>
@@ -116,15 +116,15 @@ public sealed class Jp2IccTests
     /// <param name="token">Cancels reading the profile or converting pixels.</param>
     /// <returns>A task that completes after checking the opaque, partial and transparent cases.</returns>
     [Test]
-    public async Task Convert_AssociatedRgbRecoversColourBeforeApplyingTheProfile(CancellationToken token)
+    public async Task Convert_AssociatedRedGreenBlueRecoversColourBeforeApplyingTheProfile(CancellationToken token)
     {
         const int Width = 3;
-        var bytes = await FixtureAsync(RgbV4, token);
+        var bytes = await FixtureAsync(RedGreenBlueV4, token);
         var transform = IccMatrixTransform.Read(IccProfile.Read(bytes, token), token);
         byte[] associated = [0x30, 0x40, 0x20, 0x80, 0x12, 0x56, 0x94, 0xFF, 0x10, 0x20, 0x30, 0];
         byte[] straight = [0x60, 0x80, 0x40, 0x80, 0x12, 0x56, 0x94, 0xFF, 0, 0, 0, 0];
         IccSrgb.Apply(transform, associated, Width, true, token);
-        await Assert.That(MatchesRgb(straight, associated, false)).IsTrue();
+        await Assert.That(MatchesRedGreenBlue(straight, associated, false)).IsTrue();
     }
 
     /// <summary>Rejects palette colour that would otherwise be quantized before ICC conversion.</summary>
@@ -149,7 +149,7 @@ public sealed class Jp2IccTests
     {
         var raw = await FixtureAsync(Jp2IccInput.Gray, token);
         var profile = await FixtureAsync(Jp2IccInput.GrayProfile, token);
-        "Lab "u8.CopyTo(profile.AsSpan(PcsOffset));
+        "Lab "u8.CopyTo(profile.AsSpan(ProfileConnectionSpaceOffset));
         var encoded = Jp2IccInput.Embed(raw, profile, token);
         await Assert.That(() => ImageDecoders.Load(encoded, token)).Throws<InvalidDataException>();
     }
@@ -204,7 +204,7 @@ public sealed class Jp2IccTests
     /// <param name="result">The converted output.</param>
     /// <param name="swapped">Whether red and blue should be exchanged.</param>
     /// <returns>Whether every sample is within one code and opacity is identical.</returns>
-    private static bool MatchesRgb(ReadOnlySpan<byte> reference, ReadOnlySpan<byte> result, bool swapped)
+    private static bool MatchesRedGreenBlue(ReadOnlySpan<byte> reference, ReadOnlySpan<byte> result, bool swapped)
     {
         var red = swapped ? BlueOffset : 0;
         var blue = swapped ? 0 : BlueOffset;

@@ -92,6 +92,20 @@ public sealed class AudioResamplerTests
         await Assert.That(output.Samples.ToArray()).IsEquivalentTo(input);
     }
 
+    /// <summary>Verifies that chunks too short to give any output wait for more sound.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task ShortChunks_GiveNothingYet()
+    {
+        var resampler = new AudioResampler(CdRate, Stereo, OutputRate);
+        var output = new PcmBuffer();
+
+        resampler.Process(new float[Stereo], output);
+        resampler.Process(new float[Stereo], output);
+
+        await Assert.That(output.Count).IsEqualTo(0);
+    }
+
     /// <summary>Verifies that mono sound is played from both sides.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

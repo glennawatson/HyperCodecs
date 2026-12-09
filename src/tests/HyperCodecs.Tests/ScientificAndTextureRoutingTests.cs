@@ -33,7 +33,7 @@ public sealed class ScientificAndTextureRoutingTests
 
         var output = new ArrayBufferWriter<byte>();
         ImageEncoders.Encode(extension, pixels, size, output, cancellationToken);
-        var decoded = new byte[size.RgbaByteCount];
+        var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.GetSize(output.WrittenSpan, cancellationToken)).IsEqualTo(size);
         await Assert.That(ImageDecoders.Decode(output.WrittenMemory, decoded, cancellationToken)).IsEqualTo(size);
         await Assert.That(decoded.AsSpan().SequenceEqual(pixels)).IsTrue();

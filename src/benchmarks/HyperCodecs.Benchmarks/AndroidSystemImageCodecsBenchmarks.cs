@@ -40,7 +40,7 @@ public class AndroidSystemImageCodecsBenchmarks
     {
         const int Seed = 601;
         _size = new(Side, Side);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         _decoded = new byte[_pixels.Length];
         new SeededRandom(Seed).NextBytes(_pixels);
         var input = new ArrayBufferWriter<byte>();

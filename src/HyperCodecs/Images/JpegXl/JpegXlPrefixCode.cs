@@ -3,14 +3,15 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.JpegXl;
 
 /// <summary>A canonical JPEG XL prefix code, as specified in Annex C.</summary>
-internal sealed class JpegXlPrefixCode
+internal sealed class JpegXlPrefixCode : IJpegXlSymbolSource
 {
     /// <summary>The maximum symbol code length.</summary>
-    private const int MaxLength = 15;
+    private const int MaximumLength = 15;
 
     /// <summary>The symbol for repeating zero lengths.</summary>
     private const int RepeatZero = 17;
@@ -22,7 +23,7 @@ internal sealed class JpegXlPrefixCode
     private const int Four = 4;
 
     /// <summary>The width of the longest length-length code.</summary>
-    private const int MaxLengthLength = 5;
+    private const int MaximumLengthLength = 5;
 
     /// <summary>The count of codes at each length.</summary>
     private readonly int[] _counts;
@@ -60,7 +61,6 @@ internal sealed class JpegXlPrefixCode
     /// <summary>Reads the next symbol using canonical prefix ordering.</summary>
     /// <param name="bits">The entropy reader.</param>
     /// <returns>The decoded symbol.</returns>
-    /// <exception cref="InvalidDataException">No defined code matches the input.</exception>
     internal int ReadSymbol(ref JpegXlBits bits)
     {
         if (_symbols.Length == 1)
@@ -71,7 +71,10 @@ internal sealed class JpegXlPrefixCode
         var match = 0;
         var first = 0;
         var start = 0;
-        for (var length = 1; length < _counts.Length; length++)
+        var length = 1;
+
+        // A canonical code built by FromLengths is complete, so some length always matches.
+        while (true)
         {
             match = (match << 1) | (int)bits.Read(1);
             var count = _counts[length];
@@ -83,9 +86,8 @@ internal sealed class JpegXlPrefixCode
 
             start += count;
             first = (first + count) << 1;
+            length++;
         }
-
-        throw new InvalidDataException("Invalid JPEG XL prefix symbol.");
     }
 
     /// <summary>Reads a compact prefix code with at most four symbols.</summary>
@@ -126,7 +128,7 @@ internal sealed class JpegXlPrefixCode
             lengths[symbols[index]] = shape[index];
         }
 
-        return FromLengths(lengths, MaxLength);
+        return FromLengths(lengths, MaximumLength);
     }
 
     /// <summary>Reads a prefix distribution described by a compressed length table.</summary>
@@ -138,7 +140,7 @@ internal sealed class JpegXlPrefixCode
     {
         Span<int> lengthCode = stackalloc int[RepeatZero + 1];
         lengthCode.Clear();
-        var space = 1 << MaxLengthLength;
+        var space = 1 << MaximumLengthLength;
         foreach (var symbol in LengthOrder[skip..])
         {
             if (space <= 0)
@@ -148,12 +150,12 @@ internal sealed class JpegXlPrefixCode
 
             var length = ReadLengthLength(ref bits);
             lengthCode[symbol] = length;
-            space -= length == 0 ? 0 : 1 << (MaxLengthLength - length);
+            space -= length == 0 ? 0 : 1 << (MaximumLengthLength - length);
         }
 
-        var intermediate = FromLengths(lengthCode, MaxLengthLength);
+        var intermediate = FromLengths(lengthCode, MaximumLengthLength);
         var lengths = ReadLengths(ref bits, intermediate, alphabetSize);
-        return FromLengths(lengths, MaxLength);
+        return FromLengths(lengths, MaximumLength);
     }
 
     /// <summary>Reads a length of the intermediate prefix code.</summary>
@@ -177,7 +179,7 @@ internal sealed class JpegXlPrefixCode
             return JpegXlBits.Selector;
         }
 
-        return bits.Flag() ? MaxLengthLength : 1;
+        return bits.Flag() ? MaximumLengthLength : 1;
     }
 
     /// <summary>Expands literal lengths and repeat codes.</summary>
@@ -191,7 +193,7 @@ internal sealed class JpegXlPrefixCode
         var lengths = new int[alphabetSize];
         var repeat = new LengthRepeat();
         var index = 0;
-        var space = 1 << MaxLength;
+        var space = 1 << MaximumLength;
         while (index < lengths.Length && space > 0)
         {
             var (length, count) = repeat.Read(ref bits, code);
@@ -202,7 +204,7 @@ internal sealed class JpegXlPrefixCode
 
             lengths.AsSpan(index, count).Fill(length);
             index += count;
-            space -= length == 0 ? 0 : count << (MaxLength - length);
+            space -= length == 0 ? 0 : count << (MaximumLength - length);
         }
 
         if (space != 0)
@@ -259,6 +261,10 @@ internal sealed class JpegXlPrefixCode
 
         return new(counts, symbols);
     }
+
+    /// <inheritdoc />
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    int IJpegXlSymbolSource.ReadSymbol(ref JpegXlBits bits, ref uint state) => ReadSymbol(ref bits);
 
     /// <summary>A run of one or more equal code lengths.</summary>
     /// <param name="Length">The repeated code length.</param>

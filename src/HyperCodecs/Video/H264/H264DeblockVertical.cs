@@ -71,7 +71,7 @@ internal static class H264DeblockVertical
     /// <param name="plane">The plane.</param>
     /// <param name="start">The index of q0 in the first row of the edge.</param>
     /// <param name="stride">The samples in a row of the plane.</param>
-    /// <param name="strengths">The boundary strengths of the four segments, which <see cref="H264DeblockHorizontal.Handles"/> accepted.</param>
+    /// <param name="strengths">The boundary strengths of the four segments, which <see cref="H264DeblockHorizontal.CanHandle"/> accepted.</param>
     /// <param name="limits">The thresholds.</param>
     /// <param name="chroma">Whether the plane is chroma: the edge is eight rows and only p0 and q0 change.</param>
     /// <exception cref="InvalidDataException">The edge reaches outside the plane.</exception>

@@ -63,7 +63,7 @@ internal static class EmfPlusRasterPlayback
         }
 
         ValidateRectangles(record.Data, bitmap.Size, compressed, transform);
-        surface.CopyBitmap(source.Slice(bitmap.Offset, bitmap.Size.RgbaByteCount), bitmap.Size, cancellationToken);
+        surface.CopyBitmap(source.Slice(bitmap.Offset, bitmap.Size.RedGreenBlueAlphaByteCount), bitmap.Size, cancellationToken);
     }
 
     /// <summary>Reads a tightly packed top-down bitmap and retains its offset instead of copying it.</summary>
@@ -81,7 +81,7 @@ internal static class EmfPlusRasterPlayback
 
         EmfPlusRecord.ValidateVersion(BinaryPrimitives.ReadUInt32LittleEndian(data));
         if (BinaryPrimitives.ReadUInt32LittleEndian(data[sizeof(uint)..]) != EmfPlusRasterFormat.Bitmap
-            || BinaryPrimitives.ReadUInt32LittleEndian(data[EmfPlusRasterFormat.PixelFormatOffset..]) != EmfPlusRasterFormat.Argb32
+            || BinaryPrimitives.ReadUInt32LittleEndian(data[EmfPlusRasterFormat.PixelFormatOffset..]) != EmfPlusRasterFormat.AlphaRedGreenBlue32
             || BinaryPrimitives.ReadUInt32LittleEndian(data[EmfPlusRasterFormat.BitmapDataTypeOffset..]) != EmfPlusRasterFormat.RawPixels)
         {
             throw new NotSupportedException("Only uncompressed EMF+ ARGB32 bitmaps are supported.");
@@ -92,7 +92,7 @@ internal static class EmfPlusRasterPlayback
         var size = new ImageSize(width, height);
         var pixels = data[EmfPlusRasterFormat.BitmapHeaderBytes..];
         var stride = BinaryPrimitives.ReadInt32LittleEndian(data[EmfPlusRasterFormat.StrideOffset..]);
-        if (pixels.Length != size.RgbaByteCount || stride != width * ImageSize.PixelBytes || !source.Overlaps(pixels, out var offset))
+        if (pixels.Length != size.RedGreenBlueAlphaByteCount || stride != width * ImageSize.PixelBytes || !source.Overlaps(pixels, out var offset))
         {
             throw new InvalidDataException("The EMF+ bitmap pixel length or stride is invalid.");
         }

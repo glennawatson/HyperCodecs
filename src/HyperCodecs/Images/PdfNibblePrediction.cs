@@ -46,10 +46,10 @@ internal static class PdfNibblePrediction
         }
 
         var previous = vectorEnd == 0 ? 0 : (decode ? target[vectorEnd - 1] : source[vectorEnd - 1]) & Nibble;
-        for (var i = vectorEnd; i < complete; i++)
+        for (var index = vectorEnd; index < complete; index++)
         {
-            CheckCancellation(i, cancellationToken);
-            var value = source[i];
+            CheckCancellation(index, cancellationToken);
+            var value = source[index];
             var low = value & Nibble;
             var high = value >> NibbleBits;
             if (decode)
@@ -66,7 +66,7 @@ internal static class PdfNibblePrediction
                 previous = oldLow;
             }
 
-            target[i] = (byte)(((high & Nibble) << NibbleBits) | (low & Nibble));
+            target[index] = (byte)(((high & Nibble) << NibbleBits) | (low & Nibble));
         }
 
         if (complete == source.Length)

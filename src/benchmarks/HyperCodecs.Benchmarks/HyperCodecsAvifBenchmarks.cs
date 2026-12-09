@@ -34,7 +34,7 @@ public class HyperCodecsAvifBenchmarks
         _compressed = new byte[AvifImages.GetPrimaryAv1ByteCount(_source, CancellationToken.None)];
         _uniformImage = File.ReadAllBytes(Path.Combine(fixtures, "image-avif-monochrome-dc.avif"));
         _paletteImage = File.ReadAllBytes(Path.Combine(fixtures, "image-avif-monochrome-palette.avif"));
-        _pixels = new byte[ImageDecoders.GetSize(_uniformImage, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_uniformImage, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Reads the display width without touching the bitstream.</summary>
@@ -50,7 +50,7 @@ public class HyperCodecsAvifBenchmarks
     /// <summary>Decodes a monochrome image predicted from the default DC sample.</summary>
     /// <returns>The first output sample.</returns>
     [Benchmark]
-    public byte DecodeMonochromeDc()
+    public byte DecodeMonochromeAverage()
     {
         _ = ImageDecoders.Decode(_uniformImage, _pixels, CancellationToken.None);
         return _pixels[0];

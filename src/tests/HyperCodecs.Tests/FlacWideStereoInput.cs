@@ -75,10 +75,10 @@ internal static class FlacWideStereoInput
         Generate(assignment, coding, seed, side, samples, other);
         var format = new FlacEncodingFormat(Rate, Channels, Depth, size);
         var output = new ArrayBufferWriter<byte>();
-        FlacWriteHeaders.WriteStreamInfo(output, format, size);
+        FlacWriteHeaders.WriteStreamInformation(output, format, size);
         var frame = output.GetSpan(FlacFrameHeader.MaximumLength + (size * (Channels * sizeof(long))) + sizeof(ushort));
         var header = FlacWriteHeaders.WriteFrameHeader(frame, format, size, assignment, 0);
-        var writer = new MsbBitWriter(frame[header..]);
+        var writer = new MostSignificantBitWriter(frame[header..]);
         if (assignment != SideRight)
         {
             WriteOther(ref writer, other, assignment);
@@ -91,7 +91,7 @@ internal static class FlacWideStereoInput
         }
 
         var checksum = header + writer.Complete();
-        BinaryPrimitives.WriteUInt16BigEndian(frame[checksum..], Crc16.Compute(frame[..checksum]));
+        BinaryPrimitives.WriteUInt16BigEndian(frame[checksum..], CyclicRedundancyCheck16.Compute(frame[..checksum]));
         output.Advance(checksum + sizeof(ushort));
         return new(output.WrittenSpan.ToArray(), samples);
     }
@@ -134,7 +134,7 @@ internal static class FlacWideStereoInput
     /// <param name="writer">The frame writer.</param>
     /// <param name="other">The values of the left or right plane.</param>
     /// <param name="assignment">The stereo assignment.</param>
-    private static void WriteOther(ref MsbBitWriter writer, ReadOnlySpan<int> other, int assignment)
+    private static void WriteOther(ref MostSignificantBitWriter writer, ReadOnlySpan<int> other, int assignment)
     {
         if (assignment == MidSide)
         {
@@ -154,7 +154,7 @@ internal static class FlacWideStereoInput
     /// <param name="writer">The frame writer, with no padding between subframes.</param>
     /// <param name="side">The signed channel differences.</param>
     /// <param name="coding">The subframe coding.</param>
-    private static void WriteSide(ref MsbBitWriter writer, ReadOnlySpan<long> side, Coding coding)
+    private static void WriteSide(ref MostSignificantBitWriter writer, ReadOnlySpan<long> side, Coding coding)
     {
         const int WastedBits = Depth - 1;
         const uint WastedMask = 0x03;
@@ -203,7 +203,7 @@ internal static class FlacWideStereoInput
     /// <summary>Writes a first-order fixed predictor with alternating residuals of one and zero.</summary>
     /// <param name="writer">The frame writer.</param>
     /// <param name="side">The signed channel differences.</param>
-    private static void WriteFixed(ref MsbBitWriter writer, ReadOnlySpan<long> side)
+    private static void WriteFixed(ref MostSignificantBitWriter writer, ReadOnlySpan<long> side)
     {
         const int Header = 0x12;
         const int RiceHeaderBits = 10;
@@ -220,7 +220,7 @@ internal static class FlacWideStereoInput
     /// <summary>Writes an order-two LPC predictor and an escaped zero-width residual.</summary>
     /// <param name="writer">The frame writer.</param>
     /// <param name="side">The signed channel differences.</param>
-    private static void WriteLinear(ref MsbBitWriter writer, ReadOnlySpan<long> side)
+    private static void WriteLinear(ref MostSignificantBitWriter writer, ReadOnlySpan<long> side)
     {
         const int Header = 0x42;
         const int CoefficientBits = 3;
@@ -241,7 +241,7 @@ internal static class FlacWideStereoInput
     /// <summary>Writes one signed 33-bit value, high bit first.</summary>
     /// <param name="writer">The destination.</param>
     /// <param name="value">The side sample.</param>
-    private static void WriteSample(ref MsbBitWriter writer, long value)
+    private static void WriteSample(ref MostSignificantBitWriter writer, long value)
     {
         writer.Write((uint)((value >> Depth) & 1), 1);
         writer.Write((uint)value, Depth);

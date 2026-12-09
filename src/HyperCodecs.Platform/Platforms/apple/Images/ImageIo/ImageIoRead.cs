@@ -87,7 +87,7 @@ internal static unsafe class ImageIoRead
     /// <param name="provider">The provider wrapping the pinned input.</param>
     /// <returns>An owned source, or zero if no image format matched.</returns>
     private static ImageIoObject Open(ImageIoObject provider) =>
-        provider.Handle == 0 ? default : new(NativeMethods.CGImageSourceCreateWithDataProvider(provider.Handle, 0));
+        provider.Handle == 0 ? default : new(NativeMethods.CoreGraphicsImageSourceCreateWithDataProvider(provider.Handle, 0));
 
     /// <summary>Validates the decoded dimensions and selects a pixel path compatible with straight RGBA8.</summary>
     /// <param name="source">The native image source.</param>
@@ -98,10 +98,10 @@ internal static unsafe class ImageIoRead
     /// <returns>Whether a complete frame fits the pixel contract.</returns>
     private static bool TryWritePixels(nint source, ImageSize size, Span<byte> destination, out string? reason, CancellationToken cancellationToken)
     {
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
         cancellationToken.ThrowIfCancellationRequested();
-        using var image = new ImageIoObject(NativeMethods.CGImageSourceCreateImageAtIndex(source, 0, 0));
+        using var image = new ImageIoObject(NativeMethods.CoreGraphicsImageSourceCreateImageAtIndex(source, 0, 0));
         if (!IsComplete(source, image.Handle, size))
         {
             reason = InvalidSource;
@@ -109,7 +109,7 @@ internal static unsafe class ImageIoRead
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var flags = NativeMethods.CGImageGetBitmapInfo(image.Handle);
+        var flags = NativeMethods.CoreGraphicsImageGetBitmapInfo(image.Handle);
         var alpha = flags & ImageIoPixels.AlphaMask;
         var output = destination[..length];
         if (alpha is ImageIoPixels.NoAlpha or ImageIoPixels.SkipLast or ImageIoPixels.SkipFirst)
@@ -120,7 +120,7 @@ internal static unsafe class ImageIoRead
             return rendered;
         }
 
-        var copied = IsStraightRgba(image.Handle, flags) && CopyStraightRgba(image.Handle, size, output, cancellationToken);
+        var copied = IsStraightRedGreenBlueAlpha(image.Handle, flags) && CopyStraightRedGreenBlueAlpha(image.Handle, size, output, cancellationToken);
         reason = copied ? null : "Apple Image I/O could not preserve the straight-alpha color samples.";
         return copied;
     }
@@ -132,23 +132,23 @@ internal static unsafe class ImageIoRead
     /// <returns>Whether the decoded frame is ready to copy.</returns>
     private static bool IsComplete(nint source, nint image, ImageSize expected) =>
         image != 0
-        && NativeMethods.CGImageSourceGetStatusAtIndex(source, 0) == CompleteFrame
-        && NativeMethods.CGImageGetWidth(image) == (nuint)expected.Width
-        && NativeMethods.CGImageGetHeight(image) == (nuint)expected.Height;
+        && NativeMethods.CoreGraphicsImageSourceGetStatusAtIndex(source, 0) == CompleteFrame
+        && NativeMethods.CoreGraphicsImageGetWidth(image) == (nuint)expected.Width
+        && NativeMethods.CoreGraphicsImageGetHeight(image) == (nuint)expected.Height;
 
     /// <summary>Identifies native bytes that can be copied without unpremultiplication or swizzling.</summary>
     /// <param name="image">The decoded native image.</param>
     /// <param name="flags">The CGBitmapInfo flags.</param>
     /// <returns>Whether the provider stores straight RGBA8.</returns>
-    private static bool IsStraightRgba(nint image, uint flags)
+    private static bool IsStraightRedGreenBlueAlpha(nint image, uint flags)
     {
         const uint Mask = ImageIoPixels.AlphaMask | ImageIoPixels.ByteOrderMask | ImageIoPixels.FloatComponents;
-        const uint StraightRgba = ImageIoPixels.StraightLast | ImageIoPixels.ByteOrderBig;
-        var space = NativeMethods.CGImageGetColorSpace(image);
-        return (flags & Mask) == StraightRgba
-            && NativeMethods.CGImageGetBitsPerComponent(image) == ImageIoPixels.ComponentBits
-            && NativeMethods.CGImageGetBitsPerPixel(image) == ImageIoPixels.BitsPerPixel
-            && space != 0 && NativeMethods.CGColorSpaceGetModel(space) == ImageIoPixels.RgbModel;
+        const uint StraightRedGreenBlueAlpha = ImageIoPixels.StraightLast | ImageIoPixels.ByteOrderBig;
+        var space = NativeMethods.CoreGraphicsImageGetColorSpace(image);
+        return (flags & Mask) == StraightRedGreenBlueAlpha
+            && NativeMethods.CoreGraphicsImageGetBitsPerComponent(image) == ImageIoPixels.ComponentBits
+            && NativeMethods.CoreGraphicsImageGetBitsPerPixel(image) == ImageIoPixels.BitsPerPixel
+            && space != 0 && NativeMethods.CoreGraphicsColorSpaceGetModel(space) == ImageIoPixels.RedGreenBlueModel;
     }
 
     /// <summary>Copies a straight-alpha bitmap without touching padding or hidden RGB.</summary>
@@ -157,15 +157,15 @@ internal static unsafe class ImageIoRead
     /// <param name="destination">The exact packed output span.</param>
     /// <param name="cancellationToken">Cancels between row copies.</param>
     /// <returns>Whether the provider furnished all rows.</returns>
-    private static bool CopyStraightRgba(nint image, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
+    private static bool CopyStraightRedGreenBlueAlpha(nint image, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
     {
-        var provider = NativeMethods.CGImageGetDataProvider(image);
+        var provider = NativeMethods.CoreGraphicsImageGetDataProvider(image);
         if (provider == 0)
         {
             return false;
         }
 
-        var nativeStride = NativeMethods.CGImageGetBytesPerRow(image);
+        var nativeStride = NativeMethods.CoreGraphicsImageGetBytesPerRow(image);
         var rowBytes = size.Width * ImageIoPixels.BytesPerPixel;
         if (nativeStride < (nuint)rowBytes || nativeStride > int.MaxValue)
         {
@@ -173,13 +173,13 @@ internal static unsafe class ImageIoRead
         }
 
         var stride = (int)nativeStride;
-        using var data = new ImageIoObject(NativeMethods.CGDataProviderCopyData(provider));
-        if (data.Handle == 0 || NativeMethods.CFDataGetLength(data.Handle) < ((long)stride * (size.Height - 1)) + rowBytes)
+        using var data = new ImageIoObject(NativeMethods.CoreGraphicsDataProviderCopyData(provider));
+        if (data.Handle == 0 || NativeMethods.CoreFoundationDataGetLength(data.Handle) < ((long)stride * (size.Height - 1)) + rowBytes)
         {
             return false;
         }
 
-        var bytes = NativeMethods.CFDataGetBytePtr(data.Handle);
+        var bytes = NativeMethods.CoreFoundationDataGetBytePointer(data.Handle);
         if (bytes is null)
         {
             return false;
@@ -216,17 +216,22 @@ internal static unsafe class ImageIoRead
 
         fixed (byte* output = destination)
         {
-            const uint Rgba = ImageIoPixels.ByteOrderBig | ImageIoPixels.PremultipliedLast;
-            using var context = new ImageIoObject(NativeMethods.CGBitmapContextCreate(
-                output, (nuint)size.Width, (nuint)size.Height, ImageIoPixels.ComponentBits,
-                (nuint)size.Width * ImageIoPixels.BytesPerPixel, space.Handle, Rgba));
+            const uint RedGreenBlueAlpha = ImageIoPixels.ByteOrderBig | ImageIoPixels.PremultipliedLast;
+            using var context = new ImageIoObject(NativeMethods.CoreGraphicsBitmapContextCreate(
+                output,
+                (nuint)size.Width,
+                (nuint)size.Height,
+                ImageIoPixels.ComponentBits,
+                (nuint)size.Width * ImageIoPixels.BytesPerPixel,
+                space.Handle,
+                RedGreenBlueAlpha));
             if (context.Handle == 0)
             {
                 return false;
             }
 
-            NativeMethods.CGContextSetBlendMode(context.Handle, BlendCopy);
-            NativeMethods.CGContextDrawImage(context.Handle, new(0, 0, size.Width, size.Height), image);
+            NativeMethods.CoreGraphicsContextSetBlendMode(context.Handle, BlendCopy);
+            NativeMethods.CoreGraphicsContextDrawImage(context.Handle, new(0, 0, size.Width, size.Height), image);
             return true;
         }
     }

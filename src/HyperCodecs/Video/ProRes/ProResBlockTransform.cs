@@ -40,19 +40,19 @@ internal static class ProResBlockTransform
         ReadOnlySpan<float> factors,
         Span<int> scanned)
     {
-        var blockCount = scanned.Length / JpegDctOrder.Coefficients;
+        var blockCount = scanned.Length / JpegDiscreteCosineTransformOrder.Coefficients;
         var blocksPerMacroblock = blockCount / slice.Macroblocks;
-        var macroblockWidth = blockColumns * JpegDctOrder.Side;
+        var macroblockWidth = blockColumns * JpegDiscreteCosineTransformOrder.Side;
         var originY = slice.Y * ProResPictureLayout.MacroblockSide;
-        Span<float> samples = stackalloc float[JpegDctOrder.Coefficients];
-        Span<int> coefficients = stackalloc int[JpegDctOrder.Coefficients];
+        Span<float> samples = stackalloc float[JpegDiscreteCosineTransformOrder.Coefficients];
+        Span<int> coefficients = stackalloc int[JpegDiscreteCosineTransformOrder.Coefficients];
         for (var index = 0; index < blockCount; index++)
         {
             var block = index % blocksPerMacroblock;
-            var x = ((slice.X + (index / blocksPerMacroblock)) * macroblockWidth) + ((block % blockColumns) * JpegDctOrder.Side);
-            var y = originY + ((block / blockColumns) * JpegDctOrder.Side);
-            LoadBlock(plane, x, y, samples);
-            JpegForwardDct.Transform(samples, factors, coefficients);
+            var x = ((slice.X + (index / blocksPerMacroblock)) * macroblockWidth) + ((block % blockColumns) * JpegDiscreteCosineTransformOrder.Side);
+            var y = originY + ((block / blockColumns) * JpegDiscreteCosineTransformOrder.Side);
+            LoadBlock(plane, x, y, samples, Vector128.IsHardwareAccelerated);
+            JpegForwardDiscreteCosineTransform.Transform(samples, factors, coefficients);
             ScanBlock(coefficients, scanned[index..], blockCount);
         }
     }
@@ -62,13 +62,14 @@ internal static class ProResBlockTransform
     /// <param name="x">The horizontal block start in samples.</param>
     /// <param name="y">The vertical block start in samples.</param>
     /// <param name="destination">The centred sample block in row order.</param>
-    private static void LoadBlock(ProResPlane plane, int x, int y, Span<float> destination)
+    /// <param name="vectorize">Whether full blocks may be loaded with vectors.</param>
+    internal static void LoadBlock(ProResPlane plane, int x, int y, Span<float> destination, bool vectorize)
     {
-        var useVector = Vector128.IsHardwareAccelerated && x <= plane.Width - JpegDctOrder.Side;
-        for (var row = 0; row < JpegDctOrder.Side; row++)
+        var useVector = vectorize && x <= plane.Width - JpegDiscreteCosineTransformOrder.Side;
+        for (var row = 0; row < JpegDiscreteCosineTransformOrder.Side; row++)
         {
             var source = plane.GetPaddedRow(y + row);
-            var target = destination.Slice(row * JpegDctOrder.Side, JpegDctOrder.Side);
+            var target = destination.Slice(row * JpegDiscreteCosineTransformOrder.Side, JpegDiscreteCosineTransformOrder.Side);
             if (useVector)
             {
                 LoadVectorRow(source[x..], target);

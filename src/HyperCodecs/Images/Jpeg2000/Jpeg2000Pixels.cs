@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -31,16 +30,16 @@ internal static class Jpeg2000Pixels
     private const uint Opaque = 0xFF000000;
 
     /// <summary>The Cr coefficient for red in T.800 equation G-12.</summary>
-    private const float RedCr = 1.402F;
+    private const float RedChromaRed = 1.402F;
 
     /// <summary>The Cb coefficient subtracted from green in T.800 equation G-13.</summary>
-    private const float GreenCb = 0.34413F;
+    private const float GreenChromaBlue = 0.34413F;
 
     /// <summary>The Cr coefficient subtracted from green in T.800 equation G-13.</summary>
-    private const float GreenCr = 0.71414F;
+    private const float GreenChromaRed = 0.71414F;
 
     /// <summary>The Cb coefficient for blue in T.800 equation G-14.</summary>
-    private const float BlueCb = 1.772F;
+    private const float BlueChromaBlue = 1.772F;
 
     /// <summary>Writes the inverse level shift for a tile with no coded coefficients (T.800 G.1.2).</summary>
     /// <param name="size">The tile dimensions.</param>
@@ -99,7 +98,7 @@ internal static class Jpeg2000Pixels
             }
             else
             {
-                PackRgb(red.Slice(start, size.Width), green.Slice(start, size.Width), blue.Slice(start, size.Width), transform, target);
+                PackRedGreenBlue(red.Slice(start, size.Width), green.Slice(start, size.Width), blue.Slice(start, size.Width), transform, target);
             }
 
             if (!alpha.IsEmpty)
@@ -169,7 +168,7 @@ internal static class Jpeg2000Pixels
     /// <param name="pixel">The packed pixel.</param>
     /// <returns>The pixel written in the opposite representation if the platform is big-endian.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static uint Native(uint pixel) => BitConverter.IsLittleEndian ? pixel : BinaryPrimitives.ReverseEndianness(pixel);
+    internal static uint Native(uint pixel) => Jpeg2000ByteOrder.Native(pixel, BitConverter.IsLittleEndian);
 
     /// <summary>Inverts the reversible component transform (T.800 G.2.2).</summary>
     /// <param name="first">Luma, replaced with red.</param>
@@ -205,9 +204,9 @@ internal static class Jpeg2000Pixels
     internal static void Restore(ref float first, ref float second, ref float third)
     {
         var luma = first;
-        first = luma + (RedCr * third);
-        var green = (luma - (GreenCb * second)) - (GreenCr * third);
-        third = luma + (BlueCb * second);
+        first = luma + (RedChromaRed * third);
+        var green = (luma - (GreenChromaBlue * second)) - (GreenChromaRed * third);
+        third = luma + (BlueChromaBlue * second);
         second = green;
     }
 
@@ -219,9 +218,9 @@ internal static class Jpeg2000Pixels
     internal static void Restore(ref Vector128<float> first, ref Vector128<float> second, ref Vector128<float> third)
     {
         var luma = first;
-        first = luma + (Vector128.Create(RedCr) * third);
-        var green = (luma - (Vector128.Create(GreenCb) * second)) - (Vector128.Create(GreenCr) * third);
-        third = luma + (Vector128.Create(BlueCb) * second);
+        first = luma + (Vector128.Create(RedChromaRed) * third);
+        var green = (luma - (Vector128.Create(GreenChromaBlue) * second)) - (Vector128.Create(GreenChromaRed) * third);
+        third = luma + (Vector128.Create(BlueChromaBlue) * second);
         second = green;
     }
 
@@ -245,7 +244,7 @@ internal static class Jpeg2000Pixels
 
         var second = planes.Slice(start + area, count);
         var third = planes.Slice(start + area + area, count);
-        PackRgb(first, second, third, transform, pixels);
+        PackRedGreenBlue(first, second, third, transform, pixels);
     }
 
     /// <summary>Packs the grayscale component using its reversible or irreversible representation.</summary>
@@ -274,7 +273,7 @@ internal static class Jpeg2000Pixels
     /// <param name="transform">Whether to undo the colour transform.</param>
     /// <param name="pixels">The packed output.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void PackRgb<T>(ReadOnlySpan<T> first, ReadOnlySpan<T> second, ReadOnlySpan<T> third, bool transform, Span<uint> pixels)
+    private static void PackRedGreenBlue<T>(ReadOnlySpan<T> first, ReadOnlySpan<T> second, ReadOnlySpan<T> third, bool transform, Span<uint> pixels)
         where T : unmanaged
     {
         if (typeof(T) == typeof(int))
@@ -292,20 +291,20 @@ internal static class Jpeg2000Pixels
     /// <param name="pixels">The output pixels.</param>
     private static void PackGray(ReadOnlySpan<int> samples, Span<uint> pixels)
     {
-        var i = 0;
-        if (BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated)
+        var index = 0;
+        if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
         {
-            for (; i <= samples.Length - Vector128<int>.Count; i += Vector128<int>.Count)
+            for (; index <= samples.Length - Vector128<int>.Count; index += Vector128<int>.Count)
             {
-                var gray = Unsigned(Vector128.LoadUnsafe(in samples[i]));
-                var rgba = (gray * Vector128.Create(ReplicateGray)) | Vector128.Create(Opaque);
-                rgba.StoreUnsafe(ref pixels[i]);
+                var gray = Unsigned(Vector128.LoadUnsafe(in samples[index]));
+                var redGreenBlueAlpha = (gray * Vector128.Create(ReplicateGray)) | Vector128.Create(Opaque);
+                redGreenBlueAlpha.StoreUnsafe(ref pixels[index]);
             }
         }
 
-        for (; i < samples.Length; i++)
+        for (; index < samples.Length; index++)
         {
-            pixels[i] = Native(Unsigned(samples[i]) * ReplicateGray | Opaque);
+            pixels[index] = Native(Unsigned(samples[index]) * ReplicateGray | Opaque);
         }
     }
 
@@ -315,7 +314,7 @@ internal static class Jpeg2000Pixels
     private static void PackGray(ReadOnlySpan<float> samples, Span<uint> pixels)
     {
         var index = 0;
-        if (BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated)
+        if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
         {
             for (; index <= samples.Length - Vector128<float>.Count; index += Vector128<float>.Count)
             {
@@ -338,27 +337,27 @@ internal static class Jpeg2000Pixels
     /// <param name="pixels">The output pixels.</param>
     private static void PackColor(ReadOnlySpan<int> first, ReadOnlySpan<int> second, ReadOnlySpan<int> third, bool transform, Span<uint> pixels)
     {
-        var i = 0;
-        if (BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated)
+        var index = 0;
+        if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
         {
-            for (; i <= first.Length - Vector128<int>.Count; i += Vector128<int>.Count)
+            for (; index <= first.Length - Vector128<int>.Count; index += Vector128<int>.Count)
             {
-                var red = Vector128.LoadUnsafe(in first[i]);
-                var green = Vector128.LoadUnsafe(in second[i]);
-                var blue = Vector128.LoadUnsafe(in third[i]);
+                var red = Vector128.LoadUnsafe(in first[index]);
+                var green = Vector128.LoadUnsafe(in second[index]);
+                var blue = Vector128.LoadUnsafe(in third[index]);
                 if (transform)
                 {
                     Restore(ref red, ref green, ref blue);
                 }
 
-                var rgba = Unsigned(red) | (Unsigned(green) << GreenOffset) | (Unsigned(blue) << BlueOffset) | Vector128.Create(Opaque);
-                rgba.StoreUnsafe(ref pixels[i]);
+                var redGreenBlueAlpha = Unsigned(red) | (Unsigned(green) << GreenOffset) | (Unsigned(blue) << BlueOffset) | Vector128.Create(Opaque);
+                redGreenBlueAlpha.StoreUnsafe(ref pixels[index]);
             }
         }
 
-        for (; i < first.Length; i++)
+        for (; index < first.Length; index++)
         {
-            pixels[i] = PackOne(first[i], second[i], third[i], transform);
+            pixels[index] = PackOne(first[index], second[index], third[index], transform);
         }
     }
 
@@ -371,7 +370,7 @@ internal static class Jpeg2000Pixels
     private static void PackColor(ReadOnlySpan<float> first, ReadOnlySpan<float> second, ReadOnlySpan<float> third, bool transform, Span<uint> pixels)
     {
         var index = 0;
-        if (BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated)
+        if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
         {
             for (; index <= first.Length - Vector128<float>.Count; index += Vector128<float>.Count)
             {
@@ -383,8 +382,8 @@ internal static class Jpeg2000Pixels
                     Restore(ref red, ref green, ref blue);
                 }
 
-                var rgba = Unsigned(red) | (Unsigned(green) << GreenOffset) | (Unsigned(blue) << BlueOffset) | Vector128.Create(Opaque);
-                rgba.StoreUnsafe(ref pixels[index]);
+                var redGreenBlueAlpha = Unsigned(red) | (Unsigned(green) << GreenOffset) | (Unsigned(blue) << BlueOffset) | Vector128.Create(Opaque);
+                redGreenBlueAlpha.StoreUnsafe(ref pixels[index]);
             }
         }
 

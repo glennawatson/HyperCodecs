@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Flac;
 
@@ -23,22 +24,32 @@ internal static class FlacWideStereo
     /// <param name="left">Receives the left channel and holds the encoded plane unless the side comes first.</param>
     /// <param name="right">Receives the right channel and holds the encoded plane when the side comes first.</param>
     /// <param name="assignment">The stored stereo assignment.</param>
-    internal static void Restore(ReadOnlySpan<long> side, Span<int> left, Span<int> right, int assignment)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void Restore(ReadOnlySpan<long> side, Span<int> left, Span<int> right, int assignment) =>
+        Restore(side, left, right, assignment, Vector.IsHardwareAccelerated);
+
+    /// <summary>Reconstructs the independent left and right samples.</summary>
+    /// <param name="side">The wide differences.</param>
+    /// <param name="left">Receives the left channel and holds the encoded plane unless the side comes first.</param>
+    /// <param name="right">Receives the right channel and holds the encoded plane when the side comes first.</param>
+    /// <param name="assignment">The stored stereo assignment.</param>
+    /// <param name="vectors">Whether to restore whole groups with vectors before the scalar tail; tests pass both values.</param>
+    internal static void Restore(ReadOnlySpan<long> side, Span<int> left, Span<int> right, int assignment, bool vectors)
     {
         var other = assignment == SideRight ? right : left;
-        var index = Vector.IsHardwareAccelerated ? RestoreVectors(side, other, left, right, assignment) : 0;
+        var index = vectors ? RestoreVectors(side, other, left, right, assignment) : 0;
         for (; index < side.Length; index++)
         {
             var difference = side[index];
             var value = other[index];
-            var r = assignment switch
+            var rightValue = assignment switch
             {
                 LeftSide => value - difference,
                 MidSide => value - (difference >> 1),
                 _ => value,
             };
-            left[index] = (int)(r + difference);
-            right[index] = (int)r;
+            left[index] = (int)(rightValue + difference);
+            right[index] = (int)rightValue;
         }
     }
 
@@ -62,14 +73,14 @@ internal static class FlacWideStereo
             var difference = Vector.Narrow(low, high);
 
             // For mid-side, R = M - floor(S / 2). Halve the signed 33-bit difference before narrowing.
-            var r = assignment switch
+            var rightValues = assignment switch
             {
                 LeftSide => value - difference,
                 MidSide => value - Vector.Narrow(low >> 1, high >> 1),
                 _ => value,
             };
-            (r + difference).CopyTo(left[index..]);
-            r.CopyTo(right[index..]);
+            (rightValues + difference).CopyTo(left[index..]);
+            rightValues.CopyTo(right[index..]);
         }
 
         return index;

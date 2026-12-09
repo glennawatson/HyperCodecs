@@ -10,14 +10,14 @@ using HyperCodecs.Images.Tiff;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Checks TIFF bilevel rows before any RGBA expansion.</summary>
+/// <summary>Checks TIFF bilevel rows before any red-green-blue-alpha expansion.</summary>
 public sealed class TiffBilevelImagesTests
 {
     /// <summary>Checks random rasters across strip and tile boundaries, both polarities and fill orders.</summary>
     /// <param name="tiled">Whether the source uses tiles.</param>
     /// <param name="packBits">Whether the source uses compressed rows.</param>
     /// <param name="whiteIsZero">Whether the source stores white as zero.</param>
-    /// <param name="lsbFirst">Whether source samples start in the low bit.</param>
+    /// <param name="leastSignificantBitFirst">Whether source samples start in the low bit.</param>
     /// <param name="token">Cancels decoding.</param>
     [Test]
     [Arguments(false, false, false, false)]
@@ -26,7 +26,7 @@ public sealed class TiffBilevelImagesTests
     [Arguments(true, false, true, false)]
     [Arguments(true, false, false, true)]
     [Arguments(true, true, true, false)]
-    public void DecodeBilevel_GeneratedSegments_PreservePackedBits(bool tiled, bool packBits, bool whiteIsZero, bool lsbFirst, CancellationToken token)
+    public void DecodeBilevel_GeneratedSegments_PreservePackedBits(bool tiled, bool packBits, bool whiteIsZero, bool leastSignificantBitFirst, CancellationToken token)
     {
         const int Checks = 64;
         var size = TiffBilevelFixture.Size;
@@ -34,7 +34,7 @@ public sealed class TiffBilevelImagesTests
             samples =>
             {
                 ClearPadding(samples, size);
-                var encoded = TiffBilevelFixture.Build(samples, tiled, packBits, whiteIsZero, lsbFirst);
+                var encoded = TiffBilevelFixture.Build(samples, tiled, packBits, whiteIsZero, leastSignificantBitFirst);
                 var output = new byte[samples.Length + 1];
                 output.AsSpan().Fill(byte.MaxValue);
                 return size == TiffImages.DecodeBilevel(encoded, 0, output, token) && output[^1] == byte.MaxValue && output.AsSpan(0, samples.Length).SequenceEqual(samples);
@@ -53,7 +53,7 @@ public sealed class TiffBilevelImagesTests
         var encoded = TiffBilevelFixture.Build(samples, false, false, true, false);
         var writer = new ArrayBufferWriter<byte>();
         var size = new ImageSize(1, 1);
-        TiffImages.Encode(new byte[size.RgbaByteCount], size, writer, TiffEncodingCompression.PackBits, token);
+        TiffImages.Encode(new byte[size.RedGreenBlueAlphaByteCount], size, writer, TiffEncodingCompression.PackBits, token);
         await Assert.That(() => TiffImages.DecodeBilevel(encoded, 0, [], token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => TiffImages.DecodeBilevel(encoded, 0, encoded, token)).Throws<ArgumentException>();
         await Assert.That(() => TiffImages.DecodeBilevel(encoded, -1, samples, token)).Throws<ArgumentOutOfRangeException>();
@@ -99,7 +99,7 @@ public sealed class TiffBilevelImagesTests
 
     /// <summary>Checks the shared bit-reversal kernel on a partial vector and two complete vector widths.</summary>
     /// <param name="length">The number of bytes to convert.</param>
-    /// <param name="polarity">The XOR mask applied to the reversed samples.</param>
+    /// <param name="polarity">The exclusive or mask applied to the reversed samples.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(7, (byte)0)]

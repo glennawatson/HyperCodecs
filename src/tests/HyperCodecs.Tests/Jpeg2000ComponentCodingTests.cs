@@ -20,7 +20,7 @@ public sealed class Jpeg2000ComponentCodingTests
     private const byte Alternate = 1;
 
     /// <summary>The SOT fields before any first tile-part markers.</summary>
-    private const int SotBytes = 12;
+    private const int StartOfTilePartBytes = 12;
 
     /// <summary>The tile-part length field offset within SOT.</summary>
     private const int TileLengthOffset = sizeof(uint) + sizeof(ushort);
@@ -43,8 +43,8 @@ public sealed class Jpeg2000ComponentCodingTests
         var options = Jpeg2000EncodingOptions.Default;
         var source = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePackedCodestream(input, new(new(1, 1), components, Jpeg2000SamplePrecision.ByteBits), options, source, token);
-        ReadOnlySpan<byte> qcd = [0xFF, 0x5C];
-        var offset = source.WrittenSpan.IndexOf(qcd);
+        ReadOnlySpan<byte> quantizationDefault = [0xFF, 0x5C];
+        var offset = source.WrittenSpan.IndexOf(quantizationDefault);
         var end = offset + sizeof(ushort) + BinaryPrimitives.ReadUInt16BigEndian(source.WrittenSpan[(offset + sizeof(ushort))..]);
         var output = new ArrayBufferWriter<byte>();
         output.Write(source.WrittenSpan[..offset]);
@@ -82,12 +82,12 @@ public sealed class Jpeg2000ComponentCodingTests
         var alternate = Jpeg2000SubsampledInput.Build(options, spacing, new(Alternate, options.Levels + 1, SmallPrecinct, 0), token);
         VerifyPlanes(alternate, ordinary, options.Size, 0, token);
         VerifyPlanes(alternate, ordinary, options.Size, 1, token);
-        var rgba = new byte[options.Size.RgbaByteCount];
-        var expected = new byte[rgba.Length];
+        var redGreenBlueAlpha = new byte[options.Size.RedGreenBlueAlphaByteCount];
+        var expected = new byte[redGreenBlueAlpha.Length];
         _ = ImageDecoders.Decode(ordinary, expected, token);
-        var size = ImageDecoders.Decode(alternate, rgba, token);
+        var size = ImageDecoders.Decode(alternate, redGreenBlueAlpha, token);
         await Assert.That(size).IsEqualTo(options.Size);
-        await Assert.That(rgba.AsSpan().SequenceEqual(expected)).IsTrue();
+        await Assert.That(redGreenBlueAlpha.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 
     /// <summary>Checks an irreversible component alongside two reversible components in native and RGBA output.</summary>
@@ -99,13 +99,13 @@ public sealed class Jpeg2000ComponentCodingTests
         const float QuantizationStep = 0.5F;
         const int Tolerance = 1;
         const int Pixels = ImageSize.PixelBytes;
-        var options = Shape(Jpeg2000Progression.Rlcp) with { Patterned = false };
+        var options = Shape(Jpeg2000Progression.ResolutionLayerComponentPosition) with { Patterned = false };
         var encoded = Jpeg2000SubsampledInput.Build(options, [new(1, 1), new(1, 1), new(1, 1)], new(Alternate, 1, SmallPrecinct, QuantizationStep), token);
-        var rgba = new byte[options.Size.RgbaByteCount];
+        var redGreenBlueAlpha = new byte[options.Size.RedGreenBlueAlphaByteCount];
         var area = options.Size.Width * options.Size.Height;
         var samples = new int[area * Jpeg2000Header.ColorComponents];
         _ = Jpeg2000Decoder.DecodePlanar(encoded, samples, token);
-        _ = ImageDecoders.Decode(encoded, rgba, token);
+        _ = ImageDecoders.Decode(encoded, redGreenBlueAlpha, token);
         for (var component = 0; component < Jpeg2000Header.ColorComponents; component++)
         {
             var centered = Jpeg2000SubsampledInput.Sample(0, 0, component, false);
@@ -114,7 +114,7 @@ public sealed class Jpeg2000ComponentCodingTests
             for (var index = 0; index < area; index++)
             {
                 var native = samples[(component * area) + index];
-                var packed = rgba[(index * Pixels) + component];
+                var packed = redGreenBlueAlpha[(index * Pixels) + component];
                 maximum = Math.Max(maximum, Math.Max(Math.Abs(native - expected), Math.Abs(native - packed)));
             }
 
@@ -126,6 +126,23 @@ public sealed class Jpeg2000ComponentCodingTests
         await Assert.That(Rejects(encoded, samples, token)).IsTrue();
     }
 
+    /// <summary>Checks that mixed wavelet families still map every component through its palette column.</summary>
+    /// <param name="token">Cancels vector generation and decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Decode_MixedWaveletFamiliesWithPalette_MapsEveryComponent(CancellationToken token)
+    {
+        const float QuantizationStep = 0.5F;
+        var options = Shape(Jpeg2000Progression.ResolutionLayerComponentPosition) with { Patterned = false };
+        var encoded = Jpeg2000SubsampledInput.Build(options, [new(1, 1), new(1, 1), new(1, 1)], new(Alternate, 1, SmallPrecinct, QuantizationStep), token);
+        ReadOnlySpan<byte> mapping = [0, 0, 1, 0, 0, 1, 1, 1, 0, 0x2, 1, 0x2];
+        var file = Jp2PaletteInput.Wrap(encoded, true, Jp2PaletteInput.BuildBytePalette(1 << Jpeg2000SamplePrecision.ByteBits), mapping, []);
+
+        var image = ImageDecoders.Load(file, token);
+
+        await Assert.That(image.Size).IsEqualTo(options.Size);
+    }
+
     /// <summary>Checks that an irreversible transform still operates on the first three components when COC changes the geometry.</summary>
     /// <param name="token">Cancels generation and decoding.</param>
     /// <returns>The native and packed sample comparison.</returns>
@@ -133,13 +150,13 @@ public sealed class Jpeg2000ComponentCodingTests
     public async Task DecodePlanar_IrreversibleComponentTransform_UsesTheResolvedWavelets(CancellationToken token)
     {
         const float Step = 0.5F;
-        var shape = Shape(Jpeg2000Progression.Pcrl) with { QuantizationStep = Step, Patterned = false };
+        var shape = Shape(Jpeg2000Progression.PositionComponentResolutionLayer) with { QuantizationStep = Step, Patterned = false };
         var encoded = Jpeg2000SubsampledInput.Build(shape, [new(1, 1), new(1, 1), new(1, 1)], new(Alternate, shape.Levels + 1, SmallPrecinct, Step), token);
         var coding = Jpeg2000Header.ReadSize(encoded).Position;
         encoded[coding + Jpeg2000SubsampledInput.TransformOffset] = 1;
         var area = shape.Size.Width * shape.Size.Height;
         var samples = new int[area * Jpeg2000Header.ColorComponents];
-        var pixels = new byte[shape.Size.RgbaByteCount];
+        var pixels = new byte[shape.Size.RedGreenBlueAlphaByteCount];
         _ = Jpeg2000Decoder.DecodePlanar(encoded, samples, token);
         _ = ImageDecoders.Decode(encoded, pixels, token);
 
@@ -163,7 +180,7 @@ public sealed class Jpeg2000ComponentCodingTests
     public async Task DecodePlanar_TileCodingPrecedence_UsesTheMostSpecificMarker(bool tileOverride, CancellationToken token)
     {
         const int Side = 29;
-        var options = Shape(Jpeg2000Progression.Pcrl) with { Size = new(Side, Side), Tile = new(Side, Side), OddOrigin = false };
+        var options = Shape(Jpeg2000Progression.PositionComponentResolutionLayer) with { Size = new(Side, Side), Tile = new(Side, Side), OddOrigin = false };
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> spacing = [new(1, 1), new(1, 1), new(1, 1)];
         var original = Jpeg2000SubsampledInput.Build(options, spacing, token);
         var layout = Jpeg2000Header.ReadSize(original);
@@ -194,14 +211,14 @@ public sealed class Jpeg2000ComponentCodingTests
     [Test]
     public async Task DecodePlanar_InvalidComponentHeaders_RejectsThem(CancellationToken token)
     {
-        const byte BadScoc = 2;
-        var shape = Shape(Jpeg2000Progression.Lrcp);
+        const byte BadComponentCodingStyle = 2;
+        var shape = Shape(Jpeg2000Progression.LayerResolutionComponentPosition);
         var source = Jpeg2000SubsampledInput.Build(shape, [new(1, 1), new(1, 1), new(1, 1)], new(Alternate, 1, SmallPrecinct, 0), token);
         var layout = Jpeg2000Header.ReadSize(source);
         var main = Jpeg2000Header.ReadMainHeader(source, layout, token);
         var marker = main.ComponentCoding.Get(Alternate) - sizeof(ushort);
         var samples = new int[shape.Size.Width * shape.Size.Height * Jpeg2000Header.ColorComponents];
-        Gen.Byte[BadScoc, byte.MaxValue].Sample(
+        Gen.Byte[BadComponentCodingStyle, byte.MaxValue].Sample(
             value =>
             {
                 var mutated = source.AsSpan().ToArray();
@@ -236,7 +253,7 @@ public sealed class Jpeg2000ComponentCodingTests
     {
         const int Levels = Jpeg2000Header.MaximumDecodedLevels;
         const byte ReversibleGuard = 0x40;
-        var options = new Jpeg2000SubsampledInputOptions(new(1, 1), new(1, 1), 0, 1, Jpeg2000Progression.Cprl, false, false);
+        var options = new Jpeg2000SubsampledInputOptions(new(1, 1), new(1, 1), 0, 1, Jpeg2000Progression.ComponentPositionResolutionLayer, false, false);
         var original = Jpeg2000SubsampledInput.Build(options, [new(1, 1)], token);
         var main = Jpeg2000Header.ReadMainHeader(original, Jpeg2000Header.ReadSize(original), token);
         var output = new ArrayBufferWriter<byte>();
@@ -280,9 +297,9 @@ public sealed class Jpeg2000ComponentCodingTests
     {
         var actual = new int[size.Width * size.Height * Jpeg2000Header.ColorComponents];
         var expected = new int[actual.Length];
-        var expectedInfo = Jpeg2000Decoder.DecodePlanar(reference, expected, reduction, token);
-        var info = Jpeg2000Decoder.DecodePlanar(source, actual, reduction, token);
-        if (info != expectedInfo || !actual.AsSpan().SequenceEqual(expected))
+        var expectedInformation = Jpeg2000Decoder.DecodePlanar(reference, expected, reduction, token);
+        var information = Jpeg2000Decoder.DecodePlanar(source, actual, reduction, token);
+        if (information != expectedInformation || !actual.AsSpan().SequenceEqual(expected))
         {
             throw new InvalidOperationException("JPEG 2000 component coding changed the reconstructed samples.");
         }
@@ -302,9 +319,9 @@ public sealed class Jpeg2000ComponentCodingTests
         output.Write(source[..endOfDefaults]);
         output.Write(mainMarkers);
         var tile = output.WrittenCount;
-        output.Write(source.Slice(original.FirstTile, SotBytes));
+        output.Write(source.Slice(original.FirstTile, StartOfTilePartBytes));
         output.Write(tileMarkers);
-        output.Write(source[(original.FirstTile + SotBytes)..]);
+        output.Write(source[(original.FirstTile + StartOfTilePartBytes)..]);
         var result = output.WrittenSpan.ToArray();
         var length = BinaryPrimitives.ReadUInt32BigEndian(result.AsSpan(tile + TileLengthOffset));
         BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(tile + TileLengthOffset), length + (uint)tileMarkers.Length);

@@ -12,7 +12,7 @@ namespace HyperCodecs.Tests;
 /// <summary>Checks TIFF Technical Note 2 with exact synthetic JPEG components.</summary>
 public sealed class TiffJpegPixelsTests
 {
-    /// <summary>A single baseline DCT block on each axis.</summary>
+    /// <summary>A single baseline discrete cosine transform block on each axis.</summary>
     private const int BlockSide = 8;
 
     /// <summary>The smallest tile edge permitted by TIFF 6.0.</summary>
@@ -35,10 +35,10 @@ public sealed class TiffJpegPixelsTests
     public async Task DecodeGrayHonorsPhotometricPolarity(bool whiteFirst, uint expected, CancellationToken cancellationToken)
     {
         var size = new ImageSize(BlockSide, BlockSide);
-        var component = TiffJpegFixtures.Jpeg(size, 1, hasTables: true, neutral: false, rgbIds: false);
+        var component = TiffJpegFixtures.Jpeg(size, 1, hasTables: true, neutral: false, redGreenBlueIdentifiers: false);
         var photo = whiteFirst ? TiffPhotometric.WhiteIsZero : TiffPhotometric.BlackIsZero;
         var source = TiffJpegFixtures.Wrap(size, BlockSide, photo, false, [component], []);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(TiffImages.Decode(source, 0, pixels, cancellationToken)).IsEqualTo(size);
         await Assert.That(IsSolid(pixels, expected)).IsTrue();
         Array.Clear(pixels);
@@ -51,15 +51,15 @@ public sealed class TiffJpegPixelsTests
     /// <param name="cancellationToken">Cancels segment decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task DecodeAbbreviatedRgbTilesCropsEdgesAndIgnoresGlobalRestartInterval(CancellationToken cancellationToken)
+    public async Task DecodeAbbreviatedRedGreenBlueTilesCropsEdgesAndIgnoresGlobalRestartInterval(CancellationToken cancellationToken)
     {
         const int Width = 21;
         const int Height = 19;
         const uint Expected = 0x4080C0FF;
         var size = new ImageSize(Width, Height);
-        var tile = TiffJpegFixtures.Jpeg(new(TileSide, TileSide), ColorSamples, hasTables: false, neutral: false, rgbIds: false);
-        var source = TiffJpegFixtures.Wrap(size, TileSide, TiffPhotometric.Rgb, true, [tile, tile, tile, tile], TiffJpegFixtures.SharedTables());
-        var pixels = new byte[size.RgbaByteCount];
+        var tile = TiffJpegFixtures.Jpeg(new(TileSide, TileSide), ColorSamples, hasTables: false, neutral: false, redGreenBlueIdentifiers: false);
+        var source = TiffJpegFixtures.Wrap(size, TileSide, TiffPhotometric.RedGreenBlue, true, [tile, tile, tile, tile], TiffJpegFixtures.SharedTables());
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(TiffImages.Decode(source, 0, pixels, cancellationToken)).IsEqualTo(size);
         await Assert.That(IsSolid(pixels, Expected)).IsTrue();
         Array.Clear(pixels);
@@ -72,19 +72,19 @@ public sealed class TiffJpegPixelsTests
     /// <param name="cancellationToken">Cancels segment decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task DecodeAbbreviatedYCbCrStripsUsesTiffColorAndKeepsRowOrder(CancellationToken cancellationToken)
+    public async Task DecodeAbbreviatedLumaChromaStripsUsesTiffColorAndKeepsRowOrder(CancellationToken cancellationToken)
     {
         const uint FirstColor = 0x9A1240FF;
         const uint SecondColor = 0x808080FF;
         var strip = new ImageSize(BlockSide, BlockSide);
         var size = new ImageSize(BlockSide, BlockSide + BlockSide);
-        var first = TiffJpegFixtures.Jpeg(strip, ColorSamples, hasTables: false, neutral: false, rgbIds: true);
-        var second = TiffJpegFixtures.Jpeg(strip, ColorSamples, hasTables: false, neutral: true, rgbIds: true);
-        var encoded = TiffJpegFixtures.Wrap(size, BlockSide, TiffPhotometric.YCbCr, false, [first, second], TiffJpegFixtures.SharedTables());
-        var pixels = new byte[size.RgbaByteCount];
+        var first = TiffJpegFixtures.Jpeg(strip, ColorSamples, hasTables: false, neutral: false, redGreenBlueIdentifiers: true);
+        var second = TiffJpegFixtures.Jpeg(strip, ColorSamples, hasTables: false, neutral: true, redGreenBlueIdentifiers: true);
+        var encoded = TiffJpegFixtures.Wrap(size, BlockSide, TiffPhotometric.LumaChroma, false, [first, second], TiffJpegFixtures.SharedTables());
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(encoded, pixels, cancellationToken)).IsEqualTo(size);
-        await Assert.That(IsSolid(pixels.AsSpan(0, strip.RgbaByteCount), FirstColor)).IsTrue();
-        await Assert.That(IsSolid(pixels.AsSpan(strip.RgbaByteCount), SecondColor)).IsTrue();
+        await Assert.That(IsSolid(pixels.AsSpan(0, strip.RedGreenBlueAlphaByteCount), FirstColor)).IsTrue();
+        await Assert.That(IsSolid(pixels.AsSpan(strip.RedGreenBlueAlphaByteCount), SecondColor)).IsTrue();
     }
 
     /// <summary>Checks that a frame cannot omit absent tables or redefine its global tables.</summary>
@@ -97,10 +97,10 @@ public sealed class TiffJpegPixelsTests
     public async Task DecodeRejectsMissingOrRedefinedTables(bool duplicates, CancellationToken cancellationToken)
     {
         var size = new ImageSize(BlockSide, BlockSide);
-        var jpeg = TiffJpegFixtures.Jpeg(size, 1, hasTables: duplicates, neutral: false, rgbIds: false);
+        var jpeg = TiffJpegFixtures.Jpeg(size, 1, hasTables: duplicates, neutral: false, redGreenBlueIdentifiers: false);
         var tables = duplicates ? TiffJpegFixtures.SharedTables() : [];
         var source = TiffJpegFixtures.Wrap(size, BlockSide, TiffPhotometric.BlackIsZero, false, [jpeg], tables);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => TiffImages.Decode(source, 0, output, cancellationToken)).Throws<InvalidDataException>();
         await using var stream = new MemoryStream(source, writable: false);
         await Assert.That(async () => await TiffStreams.DecodeAsync(stream, output, cancellationToken)).Throws<InvalidDataException>();
@@ -113,7 +113,7 @@ public sealed class TiffJpegPixelsTests
     public async Task DecodeMutatedTablesRejectsOrKeepsWritesInsideDeclaredImage(CancellationToken cancellationToken)
     {
         var size = new ImageSize(BlockSide, BlockSide);
-        var jpeg = TiffJpegFixtures.Jpeg(size, 1, hasTables: false, neutral: false, rgbIds: false);
+        var jpeg = TiffJpegFixtures.Jpeg(size, 1, hasTables: false, neutral: false, redGreenBlueIdentifiers: false);
         var tables = TiffJpegFixtures.SharedTables();
         var generator = Gen.Select(
             Gen.Int[0, tables.Length - 1],
@@ -159,11 +159,11 @@ public sealed class TiffJpegPixelsTests
         var mutated = tables.ToArray();
         mutated[mutation.Index] ^= mutation.Mask;
         var encoded = TiffJpegFixtures.Wrap(size, BlockSide, TiffPhotometric.BlackIsZero, false, [jpeg], mutated[..mutation.Length]);
-        var pixels = new byte[size.RgbaByteCount + GuardBytes + GuardBytes];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount + GuardBytes + GuardBytes];
         pixels.AsSpan().Fill(Guard);
         try
         {
-            if (TiffImages.Decode(encoded, 0, pixels.AsSpan(GuardBytes, size.RgbaByteCount), cancellationToken) != size)
+            if (TiffImages.Decode(encoded, 0, pixels.AsSpan(GuardBytes, size.RedGreenBlueAlphaByteCount), cancellationToken) != size)
             {
                 return false;
             }

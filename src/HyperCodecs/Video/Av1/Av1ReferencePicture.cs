@@ -9,5 +9,5 @@ namespace HyperCodecs.Video.Av1;
 /// <param name="Kind">The stored picture's coded type.</param>
 /// <param name="OrderHint">The stored order hint.</param>
 /// <param name="Showable">Whether the picture may be presented by a show-existing header.</param>
-/// <param name="DefaultCdf">Whether this frame retains default probabilities.</param>
-internal readonly record struct Av1ReferencePicture(int Buffer, Av1FrameKind Kind, int OrderHint, bool Showable, bool DefaultCdf);
+/// <param name="DefaultCumulativeDistributionFunction">Whether this frame retains default probabilities.</param>
+internal readonly record struct Av1ReferencePicture(int Buffer, Av1FrameKind Kind, int OrderHint, bool Showable, bool DefaultCumulativeDistributionFunction);

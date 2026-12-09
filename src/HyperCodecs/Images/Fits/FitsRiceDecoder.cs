@@ -20,7 +20,7 @@ internal static class FitsRiceDecoder
     internal static void Decode(ReadOnlySpan<byte> source, Span<byte> pixels, int width, int blockSize, CancellationToken token)
     {
         var format = FitsRiceFormat.ForWidth(width);
-        var bits = new MsbBitReader(source);
+        var bits = new MostSignificantBitReader(source);
         var previous = bits.Read(format.SampleBits);
         var blockBytes = blockSize * width;
         while (!pixels.IsEmpty && !bits.IsOverrun)
@@ -45,7 +45,7 @@ internal static class FitsRiceDecoder
     /// <param name="format">The block framing.</param>
     /// <returns>The last reconstructed sample.</returns>
     /// <exception cref="InvalidDataException">The block parameter is reserved.</exception>
-    private static uint ReadBlock(ref MsbBitReader bits, Span<byte> pixels, int width, uint previous, FitsRiceFormat format)
+    private static uint ReadBlock(ref MostSignificantBitReader bits, Span<byte> pixels, int width, uint previous, FitsRiceFormat format)
     {
         var marker = bits.Read(format.HeaderBits);
         if (marker > format.Direct)
@@ -55,7 +55,7 @@ internal static class FitsRiceDecoder
 
         if (marker == 0)
         {
-            FitsSampleStorage.Fill(pixels, width, previous, BitConverter.IsLittleEndian);
+            FitsSampleStorage.Fill(pixels, width, previous, swap: true);
             return previous;
         }
 
@@ -80,7 +80,7 @@ internal static class FitsRiceDecoder
     /// <param name="mask">The maximum folded residual.</param>
     /// <returns>The folded residual.</returns>
     /// <exception cref="InvalidDataException">A quotient is out of range.</exception>
-    private static uint ReadResidual(ref MsbBitReader bits, int order, uint mask)
+    private static uint ReadResidual(ref MostSignificantBitReader bits, int order, uint mask)
     {
         var value = bits.ReadRice(order);
         if (value > mask)

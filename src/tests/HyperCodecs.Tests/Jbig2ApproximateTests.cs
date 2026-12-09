@@ -164,7 +164,7 @@ public sealed class Jbig2ApproximateTests
         await Assert.That(globals.WrittenSpan.SequenceEqual(exactGlobals.WrittenSpan) && output.WrittenSpan.SequenceEqual(exact.WrittenSpan)).IsTrue();
     }
 
-    /// <summary>Checks that an opted-in approximation smaller locally than MMR is not emitted if it cannot pay for globals.</summary>
+    /// <summary>Checks that an opted-in approximation smaller locally than doubly modified read is not emitted if it cannot pay for globals.</summary>
     /// <param name="token">Cancels encoding.</param>
     /// <returns>The selected independent result and exact samples.</returns>
     [Test]

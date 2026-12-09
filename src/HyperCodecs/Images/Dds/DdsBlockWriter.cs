@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Dds;
 
-/// <summary>Writes row-major compressed blocks for a DDS mip level.</summary>
+/// <summary>Writes row-major compressed blocks for a DDS mipmap level.</summary>
 internal static class DdsBlockWriter
 {
     /// <summary>Encodes a level using bounded writes and stack-only block buffers.</summary>
@@ -20,7 +20,7 @@ internal static class DdsBlockWriter
     internal static void Write(ReadOnlySpan<byte> pixels, ImageSize size, DdsBlockFormat format, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
         WriteBlocks(pixels, size, format, ref destination, cancellationToken);
 
-    /// <summary>Encodes a mip level into pre-sized memory.</summary>
+    /// <summary>Encodes a mipmap level into pre-sized memory.</summary>
     /// <param name="pixels">The packed source RGBA8 pixels.</param>
     /// <param name="size">The level's dimensions.</param>
     /// <param name="format">The selected BC format.</param>
@@ -49,8 +49,8 @@ internal static class DdsBlockWriter
     {
         const int edge = DdsBlockDecoder.Edge;
         var blockLength = DdsBlockDecoder.GetBlockLength(format);
-        var columns = DdsMipLayout.BlockCount(size.Width);
-        var maxBlocks = DdsEncoder.WriteChunkBytes / blockLength;
+        var columns = DdsMipmapLayout.BlockCount(size.Width);
+        var maximumBlocks = DdsEncoder.WriteChunkBytes / blockLength;
         var stride = size.Width * ImageSize.PixelBytes;
         Span<byte> scratch = stackalloc byte[DdsBlockDecoder.DecodedLength];
         for (var y = 0; y < size.Height; y += edge)
@@ -60,7 +60,7 @@ internal static class DdsBlockWriter
             for (var start = 0; start < columns;)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var count = Math.Min(maxBlocks, columns - start);
+                var count = Math.Min(maximumBlocks, columns - start);
                 var length = count * blockLength;
                 var output = destination.GetSpan(length)[..length];
                 for (var index = 0; index < count; index++)
@@ -148,7 +148,7 @@ internal static class DdsBlockWriter
 
     /// <summary>Fills the reserved block memory without allocating an output writer.</summary>
     /// <param name="destination">The pre-sized block memory.</param>
-    private ref struct FixedBlockOutput(Memory<byte> destination) : IBufferWriter<byte>
+    internal ref struct FixedBlockOutput(Memory<byte> destination) : IBufferWriter<byte>
     {
         /// <summary>The slice not yet filled.</summary>
         private Memory<byte> _remaining = destination;

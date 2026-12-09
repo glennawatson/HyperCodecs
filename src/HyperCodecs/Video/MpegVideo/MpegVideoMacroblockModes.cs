@@ -13,11 +13,11 @@ internal static class MpegVideoMacroblockModes
     /// <param name="bits">The macroblock at its type code.</param>
     /// <param name="type">The current picture type.</param>
     /// <returns>The macroblock flags.</returns>
-    internal static MpegVideoMacroblockMode Read(scoped ref MsbBitReader bits, MpegVideoPictureType type) => type switch
+    internal static MpegVideoMacroblockMode Read(scoped ref MostSignificantBitReader bits, MpegVideoPictureType type) => type switch
     {
         MpegVideoPictureType.Intra => ReadIntra(ref bits),
-        MpegVideoPictureType.Predictive => (MpegVideoMacroblockMode)MpegVideoVlc.Read(ref bits, MpegVideoPredictionVlcs.ForwardMacroblocks),
-        MpegVideoPictureType.Bidirectional => (MpegVideoMacroblockMode)MpegVideoVlc.Read(ref bits, MpegVideoPredictionVlcs.BidirectionalMacroblocks),
+        MpegVideoPictureType.Predictive => (MpegVideoMacroblockMode)MpegVideoVariableLengthCode.Read(ref bits, MpegVideoPredictionVlcs.ForwardMacroblocks),
+        MpegVideoPictureType.Bidirectional => (MpegVideoMacroblockMode)MpegVideoVariableLengthCode.Read(ref bits, MpegVideoPredictionVlcs.BidirectionalMacroblocks),
         _ => ReadConstantCoefficientMode(ref bits),
     };
 
@@ -27,7 +27,7 @@ internal static class MpegVideoMacroblockModes
     /// <param name="picture">The picture structure and implied motion mode.</param>
     /// <returns>The motion lattice used by the macroblock.</returns>
     /// <exception cref="InvalidDataException">The motion mode is missing or reserved.</exception>
-    internal static MpegVideoMotionMode ReadMotionMode(scoped ref MsbBitReader bits, MpegVideoMacroblockMode mode, in MpegVideoPictureCoding picture)
+    internal static MpegVideoMotionMode ReadMotionMode(scoped ref MostSignificantBitReader bits, MpegVideoMacroblockMode mode, in MpegVideoPictureCoding picture)
     {
         const int MotionTypeBits = 2;
         if (picture.FramePrediction || (mode & (MpegVideoMacroblockMode.Forward | MpegVideoMacroblockMode.Backward)) == 0)
@@ -50,7 +50,7 @@ internal static class MpegVideoMacroblockModes
     /// <param name="sequence">The chroma layout.</param>
     /// <returns>The coded block flags, in descending bit order.</returns>
     /// <exception cref="InvalidDataException">The mask is empty or missing despite the macroblock flag.</exception>
-    internal static int ReadPattern(scoped ref MsbBitReader bits, MpegVideoMacroblockMode mode, MpegVideoSequence sequence)
+    internal static int ReadPattern(scoped ref MostSignificantBitReader bits, MpegVideoMacroblockMode mode, MpegVideoSequence sequence)
     {
         const int BaseBlocks = 6;
         var count = MpegVideoMacroblockBlocks.Count(sequence);
@@ -64,7 +64,7 @@ internal static class MpegVideoMacroblockModes
             return 0;
         }
 
-        var pattern = MpegVideoVlc.Read(ref bits, MpegVideoPredictionVlcs.CodedBlockPattern);
+        var pattern = MpegVideoVariableLengthCode.Read(ref bits, MpegVideoPredictionVlcs.CodedBlockPattern);
         var extra = count - BaseBlocks;
         pattern = (pattern << extra) | (int)bits.Read(extra);
         if (pattern == 0 || bits.IsOverrun)
@@ -79,7 +79,7 @@ internal static class MpegVideoMacroblockModes
     /// <param name="bits">The start of the macroblock.</param>
     /// <returns>Intra, with or without a new quantizer scale.</returns>
     /// <exception cref="InvalidDataException">The type is not a valid intra code.</exception>
-    private static MpegVideoMacroblockMode ReadIntra(scoped ref MsbBitReader bits)
+    private static MpegVideoMacroblockMode ReadIntra(scoped ref MostSignificantBitReader bits)
     {
         if (bits.ReadBit())
         {
@@ -98,6 +98,6 @@ internal static class MpegVideoMacroblockModes
     /// <param name="bits">The macroblock type bit.</param>
     /// <returns>The intra macroblock flag.</returns>
     /// <exception cref="InvalidDataException">The D-picture type bit is missing or zero.</exception>
-    private static MpegVideoMacroblockMode ReadConstantCoefficientMode(scoped ref MsbBitReader bits) =>
+    private static MpegVideoMacroblockMode ReadConstantCoefficientMode(scoped ref MostSignificantBitReader bits) =>
         bits.ReadBit() ? MpegVideoMacroblockMode.Intra : throw new InvalidDataException("Invalid MPEG-1 D-picture macroblock type.");
 }

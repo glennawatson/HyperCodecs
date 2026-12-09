@@ -11,7 +11,7 @@ namespace HyperCodecs.Images.Dds;
 /// <param name="SelectionBits">The width of the index selection flag.</param>
 /// <param name="ColorBits">The width of each RGB component.</param>
 /// <param name="AlphaBits">The width of the alpha component, or zero for opaque.</param>
-/// <param name="EndpointsPerPBit">Zero if absent, one if per endpoint, or two if shared.</param>
+/// <param name="EndpointsPerSharedLowBit">Zero if absent, one if per endpoint, or two if shared.</param>
 /// <param name="PrimaryBits">The width of a primary index.</param>
 /// <param name="SecondaryBits">The width of a secondary index.</param>
 internal readonly record struct DdsBc7Mode(
@@ -21,7 +21,7 @@ internal readonly record struct DdsBc7Mode(
     int SelectionBits,
     int ColorBits,
     int AlphaBits,
-    int EndpointsPerPBit,
+    int EndpointsPerSharedLowBit,
     int PrimaryBits,
     int SecondaryBits)
 {

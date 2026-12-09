@@ -17,19 +17,19 @@ internal readonly ref struct Vp8Planes
         var chromaLength = (stride >> 1) * (rows >> 1);
         LumaStride = stride;
         LumaRows = rows;
-        Y = storage[..lumaLength];
-        U = storage.Slice(lumaLength, chromaLength);
-        V = storage.Slice(lumaLength + chromaLength, chromaLength);
+        Luma = storage[..lumaLength];
+        ChromaBlue = storage.Slice(lumaLength, chromaLength);
+        ChromaRed = storage.Slice(lumaLength + chromaLength, chromaLength);
     }
 
     /// <summary>Gets the reconstructed luma samples.</summary>
-    internal Span<byte> Y { get; }
+    internal Span<byte> Luma { get; }
 
     /// <summary>Gets the reconstructed U samples.</summary>
-    internal Span<byte> U { get; }
+    internal Span<byte> ChromaBlue { get; }
 
     /// <summary>Gets the reconstructed V samples.</summary>
-    internal Span<byte> V { get; }
+    internal Span<byte> ChromaRed { get; }
 
     /// <summary>Gets the padded luma row length.</summary>
     internal int LumaStride { get; }

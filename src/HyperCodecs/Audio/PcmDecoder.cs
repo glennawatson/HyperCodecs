@@ -222,7 +222,7 @@ internal sealed class PcmDecoder : AudioDecoder
     private static void Convert16(ReadOnlySpan<byte> data, Span<float> samples)
     {
         var index = 0;
-        if (BitConverter.IsLittleEndian && Vector.IsHardwareAccelerated)
+        if (Vector.IsHardwareAccelerated)
         {
             var shorts = MemoryMarshal.Cast<byte, short>(data);
             var scale = new Vector<float>(Scale16);

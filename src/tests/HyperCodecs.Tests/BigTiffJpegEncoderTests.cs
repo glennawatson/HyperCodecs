@@ -63,9 +63,9 @@ public sealed class BigTiffJpegEncoderTests
         await using var output = new MemoryStream();
         var size = new ImageSize(1, 1);
         await BigTiffEncoder.EncodeJpegGrayTilesAsync(input, size, new(TileEdge, TileEdge), output, JpegEncoderTables.DefaultQuality, cancellationToken);
-        var rgba = new byte[size.RgbaByteCount];
-        await Assert.That(TiffImages.Decode(output.GetBuffer().AsMemory(0, (int)output.Length), 0, rgba, cancellationToken)).IsEqualTo(size);
-        await Assert.That(rgba.AsSpan().IndexOfAnyExcept(byte.MaxValue)).IsEqualTo(-1);
+        var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
+        await Assert.That(TiffImages.Decode(output.GetBuffer().AsMemory(0, (int)output.Length), 0, redGreenBlueAlpha, cancellationToken)).IsEqualTo(size);
+        await Assert.That(redGreenBlueAlpha.AsSpan().IndexOfAnyExcept(byte.MaxValue)).IsEqualTo(-1);
     }
 
     /// <summary>Checks that an unseekable multi-column source is rejected before any output is written.</summary>
@@ -143,7 +143,7 @@ public sealed class BigTiffJpegEncoderTests
     private static async Task<bool> CheckAsync(Picture picture, CancellationToken cancellationToken)
     {
         var size = picture.Size;
-        var source = new byte[1 + (picture.Gray ? size.Width * size.Height : size.RgbaByteCount)];
+        var source = new byte[1 + (picture.Gray ? size.Width * size.Height : size.RedGreenBlueAlphaByteCount)];
         new SeededRandom(picture.Seed).NextBytes(source);
         await using var input = new MemoryStream(source, writable: false);
         await using var output = new MemoryStream();
@@ -154,7 +154,7 @@ public sealed class BigTiffJpegEncoderTests
         var file = output.GetBuffer().AsMemory(1, (int)output.Length - 1);
         var classic = new ArrayBufferWriter<byte>();
         WriteClassic(source.AsSpan(1), classic, picture, cancellationToken);
-        var reference = new byte[size.RgbaByteCount];
+        var reference = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = new byte[reference.Length];
         var positionsMatch = output.Position == output.Length && input.Position == input.Length && output.GetBuffer()[0] == byte.MaxValue;
         output.Position = 1;

@@ -37,7 +37,7 @@ public class RadianceEncoderBenchmarks
     private ArrayBufferWriter<byte> _output = new();
 
     /// <summary>The source RGBA8 image.</summary>
-    private byte[] _rgba = [];
+    private byte[] _redGreenBlueAlpha = [];
 
     /// <summary>The source HDR RGB image.</summary>
     private float[] _linear = [];
@@ -53,17 +53,17 @@ public class RadianceEncoderBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        const int MaxExpansion = 2;
+        const int MaximumExpansion = 2;
         _size = new(Width, Height);
-        _rgba = new byte[_size.RgbaByteCount];
+        _redGreenBlueAlpha = new byte[_size.RedGreenBlueAlphaByteCount];
         _linear = new float[RadianceImages.GetSampleCount(_size)];
-        new SeededRandom(Seed).NextBytes(_rgba);
-        _output = new((_rgba.Length * MaxExpansion) + MetadataCapacity);
-        for (var pixel = 0; pixel < _rgba.Length / ImageSize.PixelBytes; pixel++)
+        new SeededRandom(Seed).NextBytes(_redGreenBlueAlpha);
+        _output = new((_redGreenBlueAlpha.Length * MaximumExpansion) + MetadataCapacity);
+        for (var pixel = 0; pixel < _redGreenBlueAlpha.Length / ImageSize.PixelBytes; pixel++)
         {
             for (var component = 0; component < Channels; component++)
             {
-                _linear[(pixel * Channels) + component] = _rgba[(pixel * ImageSize.PixelBytes) + component];
+                _linear[(pixel * Channels) + component] = _redGreenBlueAlpha[(pixel * ImageSize.PixelBytes) + component];
             }
         }
     }
@@ -81,10 +81,10 @@ public class RadianceEncoderBenchmarks
     /// <summary>Linearizes and writes the sRGB image without alpha.</summary>
     /// <returns>The length of the encoded image.</returns>
     [Benchmark]
-    public int EncodeRgba()
+    public int EncodeRedGreenBlueAlpha()
     {
         _output.ResetWrittenCount();
-        RadianceEncoder.EncodeRgba(_rgba, _size, _output, CancellationToken.None);
+        RadianceEncoder.EncodeRedGreenBlueAlpha(_redGreenBlueAlpha, _size, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 }

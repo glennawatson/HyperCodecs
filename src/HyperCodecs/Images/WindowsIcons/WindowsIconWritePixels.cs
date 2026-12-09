@@ -45,7 +45,7 @@ internal static class WindowsIconWritePixels
 
     /// <summary>Marks fully transparent pixels from the high bit of each byte, leaving all padding zero.</summary>
     /// <param name="source">A packed source scanline in RGBA order.</param>
-    /// <param name="mask">The DWORD-aligned mask scanline.</param>
+    /// <param name="mask">The double word-aligned mask scanline.</param>
     internal static void WriteMask(ReadOnlySpan<byte> source, Span<byte> mask)
     {
         const int HighBit = 0x80;
@@ -75,11 +75,11 @@ internal static class WindowsIconWritePixels
         var offset = 0;
         for (; offset <= source.Length - Vector128<byte>.Count; offset += Vector128<byte>.Count)
         {
-            var rgba = Vector128.LoadUnsafe(in input, (nuint)offset);
-            var alpha = (rgba & WindowsIconBitmap.AlphaMask).AsUInt32();
+            var redGreenBlueAlpha = Vector128.LoadUnsafe(in input, (nuint)offset);
+            var alpha = (redGreenBlueAlpha & WindowsIconBitmap.AlphaMask).AsUInt32();
             var transparent = Vector128.Equals(alpha, Vector128<uint>.Zero).AsByte();
-            var bgra = Vector128.Shuffle(rgba, WindowsIconBitmap.RedBlueIndices);
-            (bgra & ~transparent).StoreUnsafe(ref output, (nuint)offset);
+            var blueGreenRedAlpha = Vector128.Shuffle(redGreenBlueAlpha, WindowsIconBitmap.RedBlueIndices);
+            (blueGreenRedAlpha & ~transparent).StoreUnsafe(ref output, (nuint)offset);
         }
 
         return offset;

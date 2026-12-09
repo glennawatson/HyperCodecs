@@ -18,13 +18,16 @@ public sealed class EpsEncoderTests
     private const int ExactSide = 2;
 
     /// <summary>The maximum DSC line length, excluding its terminator.</summary>
-    private const int MaxDscLineLength = 255;
+    private const int MaximumDocumentStructuringConventionsLineLength = 255;
 
     /// <summary>The largest generated dimension, long enough to require multiple hex lines.</summary>
-    private const int MaxFuzzDimension = 67;
+    private const int MaximumFuzzDimension = 67;
 
     /// <summary>The number of shrinkable generated images.</summary>
     private const int FuzzCases = 128;
+
+    /// <summary>The largest span that the header may ask for.</summary>
+    private const int HeaderCapacity = 512;
 
     /// <summary>The required prefix before the data line count.</summary>
     private const string DataPrefix = "%%BeginData: ";
@@ -93,13 +96,50 @@ public sealed class EpsEncoderTests
         await Assert.That(destination.WrittenCount).IsEqualTo(0);
     }
 
+    /// <summary>Refuses a writer that cannot hold the header, wherever the text runs out.</summary>
+    /// <param name="cancellationToken">Cancels EPS encoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Encode_HeaderDoesNotFit_ThrowsInvalidOperation(CancellationToken cancellationToken)
+    {
+        var pixels = new byte[ImageSize.PixelBytes];
+        var refused = 0;
+        for (var capacity = 0; capacity <= HeaderCapacity; capacity++)
+        {
+            var destination = new LimitedWriter(capacity, HeaderCapacity);
+            try
+            {
+                EpsEncoder.Encode(pixels, new(1, 1), destination, cancellationToken);
+            }
+            catch (InvalidOperationException)
+            {
+                refused++;
+            }
+        }
+
+        await Assert.That(refused).IsGreaterThan(HeaderCapacity / ExactSide);
+        await Assert.That(refused).IsLessThan(HeaderCapacity);
+    }
+
+    /// <summary>Refuses a writer that cannot hold a line of sample digits.</summary>
+    /// <param name="cancellationToken">Cancels EPS encoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Encode_LineDoesNotFit_ThrowsInvalidOperation(CancellationToken cancellationToken)
+    {
+        var pixels = new byte[ImageSize.PixelBytes];
+        var destination = new LimitedWriter(HeaderCapacity, 0);
+
+        await Assert.That(() => EpsEncoder.Encode(pixels, new(1, 1), destination, cancellationToken)).Throws<InvalidOperationException>();
+    }
+
     /// <summary>Checks DSC counts, line lengths, dimensions and preserved RGB samples for generated images.</summary>
     /// <param name="cancellationToken">Cancels the sample encoding and metadata validation.</param>
     [Test]
-    public void Encode_GeneratedPixels_PreservesRgbAndCountsAsciiHex(CancellationToken cancellationToken)
+    public void Encode_GeneratedPixels_PreservesRedGreenBlueAndCountsAsciiHex(CancellationToken cancellationToken)
     {
-        var sizes = Gen.Select(Gen.Int[1, MaxFuzzDimension], Gen.Int[1, MaxFuzzDimension], static (width, height) => new ImageSize(width, height));
-        var images = Gen.SelectMany(sizes, static size => Gen.Byte.Array[size.RgbaByteCount], static (size, pixels) => new SampleImage(size, pixels));
+        var sizes = Gen.Select(Gen.Int[1, MaximumFuzzDimension], Gen.Int[1, MaximumFuzzDimension], static (width, height) => new ImageSize(width, height));
+        var images = Gen.SelectMany(sizes, static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount], static (size, pixels) => new SampleImage(size, pixels));
 
         images.Sample(image => WritesCompleteImage(image, cancellationToken), iter: FuzzCases, threads: 1);
     }
@@ -135,15 +175,15 @@ public sealed class EpsEncoderTests
 
         foreach (var line in lines)
         {
-            if (line.Length > MaxDscLineLength)
+            if (line.Length > MaximumDocumentStructuringConventionsLineLength)
             {
                 return false;
             }
         }
 
         var sampleLines = lines.AsSpan(begin + FixedLines, count - FixedLines);
-        var rgb = Convert.FromHexString(string.Concat(sampleLines));
-        return MatchesRgb(source, rgb);
+        var redGreenBlue = Convert.FromHexString(string.Concat(sampleLines));
+        return MatchesRedGreenBlue(source, redGreenBlue);
     }
 
     /// <summary>Checks the DSC header number independently of the encoder's wrapping formula.</summary>
@@ -159,27 +199,54 @@ public sealed class EpsEncoderTests
     }
 
     /// <summary>Checks sample order and ignores the source alpha byte.</summary>
-    /// <param name="rgba">The unmodified source bytes.</param>
-    /// <param name="rgb">The bytes recovered from the EPS hexadecimal data.</param>
+    /// <param name="redGreenBlueAlpha">The unmodified source bytes.</param>
+    /// <param name="redGreenBlue">The bytes recovered from the EPS hexadecimal data.</param>
     /// <returns>Whether the primary channels have the same values and order.</returns>
-    private static bool MatchesRgb(ReadOnlySpan<byte> rgba, ReadOnlySpan<byte> rgb)
+    private static bool MatchesRedGreenBlue(ReadOnlySpan<byte> redGreenBlueAlpha, ReadOnlySpan<byte> redGreenBlue)
     {
         const int Channels = ImageSize.PixelBytes - 1;
-        if (rgb.Length != (rgba.Length / ImageSize.PixelBytes) * Channels)
+        if (redGreenBlue.Length != (redGreenBlueAlpha.Length / ImageSize.PixelBytes) * Channels)
         {
             return false;
         }
 
-        for (var index = 0; index < rgb.Length; index += Channels)
+        for (var index = 0; index < redGreenBlue.Length; index += Channels)
         {
             var sourceOffset = (index / Channels) * ImageSize.PixelBytes;
-            if (!rgba.Slice(sourceOffset, Channels).SequenceEqual(rgb.Slice(index, Channels)))
+            if (!redGreenBlueAlpha.Slice(sourceOffset, Channels).SequenceEqual(redGreenBlue.Slice(index, Channels)))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /// <summary>A writer whose spans are shorter than the size that the caller asks for.</summary>
+    /// <param name="headerCapacity">The length of the first span.</param>
+    /// <param name="lineCapacity">The length of every later span.</param>
+    private sealed class LimitedWriter(int headerCapacity, int lineCapacity) : IBufferWriter<byte>
+    {
+        /// <summary>The backing bytes.</summary>
+        private readonly byte[] _buffer = new byte[Math.Max(headerCapacity, HeaderCapacity)];
+
+        /// <summary>Whether the first span was handed out, as zero or one.</summary>
+        private int _headerGiven;
+
+        /// <inheritdoc/>
+        public void Advance(int count)
+        {
+        }
+
+        /// <inheritdoc/>
+        public Memory<byte> GetMemory(int sizeHint = 0) => _buffer.AsMemory(0, NextCapacity());
+
+        /// <inheritdoc/>
+        public Span<byte> GetSpan(int sizeHint = 0) => _buffer.AsSpan(0, NextCapacity());
+
+        /// <summary>Chooses the length of the next span.</summary>
+        /// <returns>The span length.</returns>
+        private int NextCapacity() => Interlocked.Exchange(ref _headerGiven, 1) == 0 ? headerCapacity : lineCapacity;
     }
 
     /// <summary>A shrinkable raster input for the EPS writer.</summary>

@@ -15,18 +15,18 @@ internal static class H265PictureRunner
         try
         {
             job.Picture.ClearData();
-            context.Begin(job.Sps, job.Pps, job.Layout, job.Picture);
+            context.Begin(job.SequenceParameterSet, job.PictureParameterSet, job.Layout, job.Picture);
             for (var index = 0; index < job.SliceCount; index++)
             {
                 var slice = job.Slice(index);
                 context.LoadSlice(slice);
-                H265SliceDecoder.Decode(slice.Rbsp.AsSpan(0, slice.Length), context);
+                H265SliceDecoder.Decode(slice.RawByteSequencePayload.AsSpan(0, slice.Length), context);
             }
 
             H265LoopFilter.Finish(context);
             if (job.Frame is { } frame)
             {
-                _ = H265FrameConverter.Convert(job.Picture, job.Sps, frame);
+                _ = H265FrameConverter.Convert(job.Picture, job.SequenceParameterSet, frame);
             }
         }
         catch (Exception exception)

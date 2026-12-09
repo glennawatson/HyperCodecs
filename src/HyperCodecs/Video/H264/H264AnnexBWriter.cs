@@ -42,7 +42,7 @@ internal ref struct H264AnnexBWriter
 
     /// <summary>Starts a reference NAL unit with the zero byte and start code of H.264 Annex B.1.1.</summary>
     /// <param name="type">The NAL unit type.</param>
-    internal void StartNal(int type)
+    internal void StartNetworkAbstractionLayer(int type)
     {
         var header = _destination.GetSpan(sizeof(uint) + 1);
         BinaryPrimitives.WriteUInt32BigEndian(header, 1);
@@ -80,7 +80,7 @@ internal ref struct H264AnnexBWriter
     }
 
     /// <summary>Writes rbsp_trailing_bits as specified by H.264 §7.3.2.11.</summary>
-    internal void FinishRbsp()
+    internal void FinishRawByteSequencePayload()
     {
         var remaining = ByteBits - _bitCount;
         WriteBits(1U << (remaining - 1), remaining);

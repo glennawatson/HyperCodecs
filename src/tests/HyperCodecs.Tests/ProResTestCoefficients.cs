@@ -23,9 +23,9 @@ internal static class ProResTestCoefficients
     internal static void Read(ReadOnlySpan<byte> bytes, int blockCount, Span<int> coefficients)
     {
         coefficients.Clear();
-        var reader = new MsbBitReader(bytes);
-        ReadDc(ref reader, coefficients[..blockCount]);
-        ReadAc(ref reader, coefficients[blockCount..]);
+        var reader = new MostSignificantBitReader(bytes);
+        ReadAverage(ref reader, coefficients[..blockCount]);
+        ReadDetail(ref reader, coefficients[blockCount..]);
         if (reader.IsOverrun)
         {
             throw new InvalidDataException("The coefficient data ended inside a codeword.");
@@ -35,7 +35,7 @@ internal static class ProResTestCoefficients
     /// <summary>Recovers the DC coefficients using SMPTE RDD 36 Table 9.</summary>
     /// <param name="reader">The component input bits.</param>
     /// <param name="output">The DC coefficient of each block.</param>
-    private static void ReadDc(scoped ref MsbBitReader reader, scoped Span<int> output)
+    private static void ReadAverage(scoped ref MostSignificantBitReader reader, scoped Span<int> output)
     {
         const int FirstOrder = 5;
         const int DefaultOrder = 3;
@@ -63,7 +63,7 @@ internal static class ProResTestCoefficients
     /// <param name="reader">The component input bits.</param>
     /// <param name="output">The consecutive AC coefficients, including implicit zeroes.</param>
     /// <exception cref="InvalidDataException">A codeword overflows the available coefficient slots.</exception>
-    private static void ReadAc(scoped ref MsbBitReader reader, scoped Span<int> output)
+    private static void ReadDetail(scoped ref MostSignificantBitReader reader, scoped Span<int> output)
     {
         const int InitialRun = 4;
         var priorRun = InitialRun;
@@ -89,7 +89,7 @@ internal static class ProResTestCoefficients
     /// <param name="reader">The remaining bits.</param>
     /// <param name="previous">The last run length.</param>
     /// <returns>The next run length.</returns>
-    private static int DecodeRun(scoped ref MsbBitReader reader, int previous)
+    private static int DecodeRun(scoped ref MostSignificantBitReader reader, int previous)
     {
         const int Twice = 2;
         const int Triple = 3;
@@ -111,7 +111,7 @@ internal static class ProResTestCoefficients
     /// <param name="reader">The remaining bits.</param>
     /// <param name="previous">The last magnitude symbol.</param>
     /// <returns>One less than the coefficient magnitude.</returns>
-    private static int DecodeLevel(scoped ref MsbBitReader reader, int previous)
+    private static int DecodeLevel(scoped ref MostSignificantBitReader reader, int previous)
     {
         const int Twice = 2;
         const int Triple = 3;
@@ -131,9 +131,9 @@ internal static class ProResTestCoefficients
     /// <param name="reader">The remaining data.</param>
     /// <param name="riceLevels">The number of prefixes assigned to Rice symbols.</param>
     /// <param name="rice">The Rice order.</param>
-    /// <param name="exp">The exponential order.</param>
+    /// <param name="exponent">The exponential order.</param>
     /// <returns>The unsigned symbol.</returns>
-    private static int Decode(scoped ref MsbBitReader reader, int riceLevels, int rice, int exp)
+    private static int Decode(scoped ref MostSignificantBitReader reader, int riceLevels, int rice, int exponent)
     {
         var prefix = reader.ReadUnary();
         if (prefix < riceLevels)
@@ -141,8 +141,8 @@ internal static class ProResTestCoefficients
             return (prefix << rice) + (int)reader.Read(rice);
         }
 
-        var suffixBits = prefix - riceLevels + exp;
-        return (riceLevels << rice) + (1 << suffixBits) + (int)reader.Read(suffixBits) - (1 << exp);
+        var suffixBits = prefix - riceLevels + exponent;
+        return (riceLevels << rice) + (1 << suffixBits) + (int)reader.Read(suffixBits) - (1 << exponent);
     }
 
     /// <summary>Inverts the signed coefficient map in SMPTE RDD 36 Table 8.</summary>

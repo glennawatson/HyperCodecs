@@ -17,6 +17,7 @@ internal static class PdfPngRowDecoder
     /// <param name="stride">The byte distance to the preceding pixel.</param>
     /// <param name="allowUnknownFilters">Whether unknown tags mark unfiltered bytes.</param>
     /// <param name="cancellationToken">Cancels between portions of a wide row.</param>
+    /// <exception cref="InvalidDataException">The row tag is undefined and unknown tags are not allowed.</exception>
     internal static void Decode(ReadOnlySpan<byte> tagged, Span<byte> target, ReadOnlySpan<byte> above, int stride, bool allowUnknownFilters, CancellationToken cancellationToken)
     {
         var filter = tagged[0];
@@ -24,7 +25,7 @@ internal static class PdfPngRowDecoder
         {
             if (!allowUnknownFilters)
             {
-                PngFilters.Validate(filter);
+                throw new InvalidDataException("Unknown PNG scanline filter.");
             }
 
             filter = 0;

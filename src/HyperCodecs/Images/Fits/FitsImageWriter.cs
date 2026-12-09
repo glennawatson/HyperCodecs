@@ -11,29 +11,29 @@ namespace HyperCodecs.Images.Fits;
 internal static class FitsImageWriter
 {
     /// <summary>Encodes opaque grayscale pixels as an unscaled FITS primary array.</summary>
-    /// <param name="rgba">The packed RGBA8 raster.</param>
+    /// <param name="redGreenBlueAlpha">The packed RGBA8 raster.</param>
     /// <param name="size">The image dimensions.</param>
     /// <param name="destination">The output buffer writer.</param>
     /// <param name="cancellationToken">Cancels writing and pixel validation.</param>
-    internal static void WriteGrayscale(ReadOnlySpan<byte> rgba, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    internal static void WriteGrayscale(ReadOnlySpan<byte> redGreenBlueAlpha, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(rgba.Length, size.RgbaByteCount, nameof(rgba));
-        FitsGrayscalePixels.Validate(rgba, cancellationToken);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(redGreenBlueAlpha.Length, size.RedGreenBlueAlphaByteCount, nameof(redGreenBlueAlpha));
+        FitsGrayscalePixels.Validate(redGreenBlueAlpha, cancellationToken);
 
         ReadOnlySpan<int> axes = [size.Width, size.Height];
         FitsHeaderWriter.Write(destination, axes, FitsSampleType.UnsignedByte, FitsScaling.Identity, false, cancellationToken);
 
-        var dataLength = rgba.Length / ImageSize.PixelBytes;
-        while (!rgba.IsEmpty)
+        var dataLength = redGreenBlueAlpha.Length / ImageSize.PixelBytes;
+        while (!redGreenBlueAlpha.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var count = Math.Min(rgba.Length, FitsSampleStorage.BatchBytes);
+            var count = Math.Min(redGreenBlueAlpha.Length, FitsSampleStorage.BatchBytes);
             var bytes = count / ImageSize.PixelBytes;
-            FitsGrayscalePixels.Pack(rgba[..count], destination.GetSpan(bytes)[..bytes]);
+            FitsGrayscalePixels.Pack(redGreenBlueAlpha[..count], destination.GetSpan(bytes)[..bytes]);
             destination.Advance(bytes);
-            rgba = rgba[count..];
+            redGreenBlueAlpha = redGreenBlueAlpha[count..];
         }
 
         WritePadding(destination, dataLength, cancellationToken);
@@ -74,7 +74,7 @@ internal static class FitsImageWriter
     internal static void ValidateShape(ReadOnlySpan<int> axes, int sampleCount)
     {
         const long ProductLimit = (long)int.MaxValue + 1;
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(axes.Length, FitsFraming.MaxAxes, nameof(axes));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(axes.Length, FitsFraming.MaximumAxes, nameof(axes));
         long product = axes.IsEmpty ? 0 : 1;
         foreach (var axis in axes)
         {

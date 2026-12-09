@@ -12,8 +12,8 @@ public sealed class KtxTexelRowsTests
 {
     /// <summary>Checks nine texels so RGB and BGR exercise both a vector and the tail.</summary>
     /// <param name="identifier">The OpenGL component format.</param>
-    /// <param name="texelHex">One stored texel in hexadecimal.</param>
-    /// <param name="rgbaHex">Its expected four RGBA8 bytes.</param>
+    /// <param name="texelHexadecimal">One stored texel in hexadecimal.</param>
+    /// <param name="redGreenBlueAlphaHexadecimal">Its expected four RGBA8 bytes.</param>
     /// <param name="cancellationToken">Cancels the case.</param>
     /// <returns>A task that checks every texel's four output channels.</returns>
     [Test]
@@ -26,13 +26,13 @@ public sealed class KtxTexelRowsTests
     [Arguments(0x1906U, "27", "00000027")]
     [Arguments(0x1909U, "27", "272727FF")]
     [Arguments(0x190AU, "2745", "27272745")]
-    public async Task OpenGlTexels_ExpandToRgba(uint identifier, string texelHex, string rgbaHex, CancellationToken cancellationToken)
+    public async Task OpenGlTexels_ExpandToRedGreenBlueAlpha(uint identifier, string texelHexadecimal, string redGreenBlueAlphaHexadecimal, CancellationToken cancellationToken)
     {
         const int TexelCount = 9;
         cancellationToken.ThrowIfCancellationRequested();
-        var format = KtxGlFormats.Resolve(KtxGlFormats.UnsignedByte, identifier, identifier);
-        var texel = Convert.FromHexString(texelHex);
-        var rgba = Convert.FromHexString(rgbaHex);
+        var format = KtxOpenGlFormats.Resolve(KtxOpenGlFormats.UnsignedByte, identifier, identifier);
+        var texel = Convert.FromHexString(texelHexadecimal);
+        var redGreenBlueAlpha = Convert.FromHexString(redGreenBlueAlphaHexadecimal);
         var source = new byte[TexelCount * texel.Length];
         var output = new byte[TexelCount * ImageSize.PixelBytes];
         for (var offset = 0; offset < source.Length; offset += texel.Length)
@@ -43,7 +43,7 @@ public sealed class KtxTexelRowsTests
         KtxTexelRows.Convert(source, output, format, bigEndian: false);
         for (var offset = 0; offset < output.Length; offset += ImageSize.PixelBytes)
         {
-            await Assert.That(output.AsSpan(offset, ImageSize.PixelBytes).SequenceEqual(rgba)).IsTrue();
+            await Assert.That(output.AsSpan(offset, ImageSize.PixelBytes).SequenceEqual(redGreenBlueAlpha)).IsTrue();
         }
     }
 
@@ -51,14 +51,14 @@ public sealed class KtxTexelRowsTests
     /// <param name="cancellationToken">Cancels the case.</param>
     /// <returns>A task that checks the expanded pixel order and implicit alpha.</returns>
     [Test]
-    public async Task VulkanRgb565_ExpandsPackedFields(CancellationToken cancellationToken)
+    public async Task VulkanRedGreenBlue565_ExpandsPackedFields(CancellationToken cancellationToken)
     {
-        const uint Rgb565 = 4;
+        const uint RedGreenBlue565 = 4;
         cancellationToken.ThrowIfCancellationRequested();
         byte[] source = [0x00, 0xF8, 0xE0, 0x07, 0x1F, 0x00];
         byte[] expected = [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255];
         var output = new byte[expected.Length];
-        KtxTexelRows.Convert(source, output, KtxVkFormats.Resolve(Rgb565), bigEndian: false);
+        KtxTexelRows.Convert(source, output, KtxVulkanFormats.Resolve(RedGreenBlue565), bigEndian: false);
         await Assert.That(output.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 }

@@ -42,7 +42,7 @@ public sealed class Av1PaletteNeighborsTests
     private static byte[] ReferenceOrder(byte left, byte above, byte diagonal)
     {
         const int CardinalWeight = 2;
-        var scores = new int[Av1Palette.MaxColors];
+        var scores = new int[Av1Palette.MaximumColors];
         scores[left] += CardinalWeight;
         scores[above] += CardinalWeight;
         scores[diagonal]++;

@@ -6,7 +6,7 @@ using System.Buffers;
 
 namespace HyperCodecs.Images.JpegXr;
 
-/// <summary>Writes opaque RGB JPEG XR with only the DC band and no overlap filtering.</summary>
+/// <summary>Writes opaque RGB JPEG XR with only the average band and no overlap filtering.</summary>
 internal static class JpegXrEncoder
 {
     /// <summary>The largest predictor row kept on the stack.</summary>
@@ -26,7 +26,7 @@ internal static class JpegXrEncoder
     {
         ArgumentNullException.ThrowIfNull(destination);
         cancellationToken.ThrowIfCancellationRequested();
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         var window = JpegXrWindow.Default(size);
         var reservedLength = checked(JpegXrEncoderHeader.MaximumHeaderBytes + (window.Columns * window.Rows * MaximumBlockBytes));
         var encoded = destination.GetSpan(reservedLength);
@@ -86,8 +86,8 @@ internal static class JpegXrEncoder
         scoped Span<JpegXrCoefficients> predictors,
         CancellationToken cancellationToken)
     {
-        var luma = JpegXrDcEntropy.CreateModel();
-        var chroma = JpegXrDcEntropy.CreateModel();
+        var luma = JpegXrAverageEntropy.CreateModel();
+        var chroma = JpegXrAverageEntropy.CreateModel();
         for (var row = 0; row < rows; row++)
         {
             var upperLeft = default(JpegXrCoefficients);
@@ -98,17 +98,17 @@ internal static class JpegXrEncoder
                 var predictor = JpegXrCoefficients.Predict(left, top, upperLeft, column, row);
                 var current = JpegXrEncoderSamples.Read(pixels, size, column, row, cancellationToken);
                 var differences = new JpegXrCoefficients(current.Y - predictor.Y, current.U - predictor.U, current.V - predictor.V);
-                JpegXrDcEntropyEncoder.Write(ref output, differences, ref luma, ref chroma);
+                JpegXrAverageEntropyEncoder.Write(ref output, differences, ref luma, ref chroma);
                 predictors[column] = current;
                 upperLeft = top;
                 left = current;
-                if (column % JpegXrDcEntropy.ContextPeriod != 0 && column != predictors.Length - 1)
+                if (column % JpegXrAverageEntropy.ContextPeriod != 0 && column != predictors.Length - 1)
                 {
                     continue;
                 }
 
-                luma = JpegXrDcEntropy.AdaptTable(luma);
-                chroma = JpegXrDcEntropy.AdaptTable(chroma);
+                luma = JpegXrAverageEntropy.AdaptTable(luma);
+                chroma = JpegXrAverageEntropy.AdaptTable(chroma);
             }
         }
     }

@@ -43,16 +43,16 @@ internal static class NetpbmGrayRaster
     private const int BlueShift = Blue * BitsPerByte;
 
     /// <summary>The number of source bytes in a block that produces sixteen grayscale samples.</summary>
-    private const int RgbaBlockBytes = 16 * ImageSize.PixelBytes;
+    private const int RedGreenBlueAlphaBlockBytes = 16 * ImageSize.PixelBytes;
 
     /// <summary>The number of source bytes in a block that produces four grayscale samples.</summary>
-    private const int RgbaQuadBytes = RgbaBlockBytes / ImageSize.PixelBytes;
+    private const int RedGreenBlueAlphaQuadBytes = RedGreenBlueAlphaBlockBytes / ImageSize.PixelBytes;
 
     /// <summary>The offset of the third quad in a sixteen-pixel block.</summary>
-    private const int ThirdQuadOffset = 2 * RgbaQuadBytes;
+    private const int ThirdQuadOffset = 2 * RedGreenBlueAlphaQuadBytes;
 
     /// <summary>The offset of the fourth quad in a sixteen-pixel block.</summary>
-    private const int FourthQuadOffset = 3 * RgbaQuadBytes;
+    private const int FourthQuadOffset = 3 * RedGreenBlueAlphaQuadBytes;
 
     /// <summary>Reverses lane order within each byte so PBM puts the first pixel in its most significant bit.</summary>
     private static readonly Vector128<byte> BitmapOrder =
@@ -66,10 +66,10 @@ internal static class NetpbmGrayRaster
     {
         if (vectorize && Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian)
         {
-            while (source.Length >= RgbaBlockBytes)
+            while (source.Length >= RedGreenBlueAlphaBlockBytes)
             {
                 GrayBlock(source).StoreUnsafe(ref MemoryMarshal.GetReference(destination));
-                source = source[RgbaBlockBytes..];
+                source = source[RedGreenBlueAlphaBlockBytes..];
                 destination = destination[Vector128<byte>.Count..];
             }
         }
@@ -89,12 +89,12 @@ internal static class NetpbmGrayRaster
     {
         if (vectorize && Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian)
         {
-            while (source.Length >= RgbaBlockBytes)
+            while (source.Length >= RedGreenBlueAlphaBlockBytes)
             {
                 var ordered = Vector128.Shuffle(GrayBlock(source), BitmapOrder);
                 var black = Vector128.LessThan(ordered, Vector128.Create(WhiteThreshold));
                 BinaryPrimitives.WriteUInt16LittleEndian(destination, (ushort)black.ExtractMostSignificantBits());
-                source = source[RgbaBlockBytes..];
+                source = source[RedGreenBlueAlphaBlockBytes..];
                 destination = destination[sizeof(ushort)..];
             }
         }
@@ -135,7 +135,7 @@ internal static class NetpbmGrayRaster
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<byte> GrayBlock(ReadOnlySpan<byte> source)
     {
-        var low = Vector128.Narrow(GrayQuad(source), GrayQuad(source[RgbaQuadBytes..]));
+        var low = Vector128.Narrow(GrayQuad(source), GrayQuad(source[RedGreenBlueAlphaQuadBytes..]));
         var high = Vector128.Narrow(GrayQuad(source[ThirdQuadOffset..]), GrayQuad(source[FourthQuadOffset..]));
         return Vector128.Narrow(low, high);
     }
@@ -146,11 +146,11 @@ internal static class NetpbmGrayRaster
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<uint> GrayQuad(ReadOnlySpan<byte> source)
     {
-        var rgba = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source)).AsUInt32();
+        var redGreenBlueAlpha = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source)).AsUInt32();
         var mask = Vector128.Create((uint)byte.MaxValue);
-        var red = (rgba & mask) * Vector128.Create((uint)RedWeight);
-        var green = (Vector128.ShiftRightLogical(rgba, GreenShift) & mask) * Vector128.Create((uint)GreenWeight);
-        var blue = (Vector128.ShiftRightLogical(rgba, BlueShift) & mask) * Vector128.Create((uint)BlueWeight);
+        var red = (redGreenBlueAlpha & mask) * Vector128.Create((uint)RedWeight);
+        var green = (Vector128.ShiftRightLogical(redGreenBlueAlpha, GreenShift) & mask) * Vector128.Create((uint)GreenWeight);
+        var blue = (Vector128.ShiftRightLogical(redGreenBlueAlpha, BlueShift) & mask) * Vector128.Create((uint)BlueWeight);
         return Vector128.ShiftRightLogical(red + green + blue + Vector128.Create((uint)Rounding), WeightBits);
     }
 }

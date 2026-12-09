@@ -7,12 +7,12 @@ using System.Buffers.Binary;
 namespace HyperCodecs.Images.JpegLs;
 
 /// <summary>The preset coding values carried by an LSE type 1 marker.</summary>
-/// <param name="MaxValue">The highest sample value, or zero for the default.</param>
+/// <param name="MaximumValue">The highest sample value, or zero for the default.</param>
 /// <param name="First">The first positive gradient threshold.</param>
 /// <param name="Second">The second positive gradient threshold.</param>
 /// <param name="Third">The third positive gradient threshold.</param>
 /// <param name="Reset">The context count at which statistics are halved.</param>
-internal readonly record struct JpegLsPreset(int MaxValue, int First, int Second, int Third, int Reset)
+internal readonly record struct JpegLsPreset(int MaximumValue, int First, int Second, int Third, int Reset)
 {
     /// <summary>The LSE marker selector for preset coding values.</summary>
     internal const byte CodingParameters = 1;
@@ -57,13 +57,13 @@ internal readonly record struct JpegLsPreset(int MaxValue, int First, int Second
     private const int ByteRange = 256;
 
     /// <summary>The upper bound of MAXVAL in the default factor formula.</summary>
-    private const int MaxFactorSample = 4095;
+    private const int MaximumFactorSample = 4095;
 
     /// <summary>The minimum and smallest maximum reset threshold.</summary>
-    private const int MinReset = 3;
+    private const int MinimumReset = 3;
 
     /// <summary>The smallest upper bound for RESET.</summary>
-    private const int MinMaxReset = 255;
+    private const int MinimumMaximumReset = 255;
 
     /// <summary>Reads an LSE preset payload.</summary>
     /// <param name="payload">The type byte and the five coding parameters.</param>
@@ -86,14 +86,14 @@ internal readonly record struct JpegLsPreset(int MaxValue, int First, int Second
     }
 
     /// <summary>Resolves zero values and validates their order and range.</summary>
-    /// <param name="maxValue">The effective sample maximum.</param>
+    /// <param name="maximumValue">The effective sample maximum.</param>
     /// <param name="near">The maximum reconstruction error.</param>
     /// <returns>The validated preset.</returns>
-    internal JpegLsPreset Resolve(int maxValue, int near)
+    internal JpegLsPreset Resolve(int maximumValue, int near)
     {
-        var defaults = GetDefaults(maxValue, near);
+        var defaults = GetDefaults(maximumValue, near);
         var preset = new JpegLsPreset(
-            maxValue,
+            maximumValue,
             First == 0 ? defaults.First : First,
             Second == 0 ? defaults.Second : Second,
             Third == 0 ? defaults.Third : Third,
@@ -103,25 +103,25 @@ internal readonly record struct JpegLsPreset(int MaxValue, int First, int Second
     }
 
     /// <summary>Computes the default preset for the sample range and error bound.</summary>
-    /// <param name="maxValue">The sample maximum.</param>
+    /// <param name="maximumValue">The sample maximum.</param>
     /// <param name="near">The reconstruction error bound.</param>
     /// <returns>The initial thresholds from T.87 A.3.</returns>
-    private static JpegLsPreset GetDefaults(int maxValue, int near)
+    private static JpegLsPreset GetDefaults(int maximumValue, int near)
     {
-        if (maxValue >= HalfByteRange)
+        if (maximumValue >= HalfByteRange)
         {
-            var factor = (Math.Min(maxValue, MaxFactorSample) + HalfByteRange) / ByteRange;
+            var factor = (Math.Min(maximumValue, MaximumFactorSample) + HalfByteRange) / ByteRange;
             return ClipThresholds(
-                maxValue,
+                maximumValue,
                 near,
                 (factor * (DefaultFirst - FirstBase)) + FirstBase + (FirstNearFactor * near),
                 (factor * (DefaultSecond - SecondBase)) + SecondBase + (SecondNearFactor * near),
                 (factor * (DefaultThird - ThirdBase)) + ThirdBase + (ThirdNearFactor * near));
         }
 
-        var inverseFactor = ByteRange / (maxValue + 1);
+        var inverseFactor = ByteRange / (maximumValue + 1);
         return ClipThresholds(
-            maxValue,
+            maximumValue,
             near,
             Math.Max(FirstBase, (DefaultFirst / inverseFactor) + (FirstNearFactor * near)),
             Math.Max(SecondBase, (DefaultSecond / inverseFactor) + (SecondNearFactor * near)),
@@ -129,27 +129,27 @@ internal readonly record struct JpegLsPreset(int MaxValue, int First, int Second
     }
 
     /// <summary>Applies the standard's ordered lower-bound substitution.</summary>
-    /// <param name="maxValue">The sample maximum.</param>
+    /// <param name="maximumValue">The sample maximum.</param>
     /// <param name="near">The reconstruction error bound.</param>
     /// <param name="first">The initial first threshold.</param>
     /// <param name="second">The initial second threshold.</param>
     /// <param name="third">The initial third threshold.</param>
     /// <returns>The default preset.</returns>
-    private static JpegLsPreset ClipThresholds(int maxValue, int near, int first, int second, int third)
+    private static JpegLsPreset ClipThresholds(int maximumValue, int near, int first, int second, int third)
     {
-        first = ClipThreshold(first, maxValue, near + 1);
-        second = ClipThreshold(second, maxValue, first);
-        third = ClipThreshold(third, maxValue, second);
-        return new(maxValue, first, second, third, DefaultReset);
+        first = ClipThreshold(first, maximumValue, near + 1);
+        second = ClipThreshold(second, maximumValue, first);
+        third = ClipThreshold(third, maximumValue, second);
+        return new(maximumValue, first, second, third, DefaultReset);
     }
 
     /// <summary>Substitutes the lower bound for a threshold outside the range.</summary>
     /// <param name="value">The candidate threshold.</param>
-    /// <param name="maxValue">The upper bound.</param>
+    /// <param name="maximumValue">The upper bound.</param>
     /// <param name="minimum">The lower bound.</param>
     /// <returns>The effective threshold.</returns>
-    private static int ClipThreshold(int value, int maxValue, int minimum) =>
-        value >= minimum && value <= maxValue ? value : minimum;
+    private static int ClipThreshold(int value, int maximumValue, int minimum) =>
+        value >= minimum && value <= maximumValue ? value : minimum;
 
     /// <summary>Consumes one big-endian preset field.</summary>
     /// <param name="source">The preset values.</param>
@@ -166,8 +166,8 @@ internal readonly record struct JpegLsPreset(int MaxValue, int First, int Second
     /// <exception cref="InvalidDataException">The thresholds are unordered or out of range.</exception>
     private void Validate(int near)
     {
-        if (First < near + 1 || Second < First || Third < Second || Third > MaxValue
-            || Reset < MinReset || Reset > Math.Max(MinMaxReset, MaxValue))
+        if (First < near + 1 || Second < First || Third < Second || Third > MaximumValue
+            || Reset < MinimumReset || Reset > Math.Max(MinimumMaximumReset, MaximumValue))
         {
             throw new InvalidDataException("JPEG-LS gradient or reset thresholds are out of range.");
         }

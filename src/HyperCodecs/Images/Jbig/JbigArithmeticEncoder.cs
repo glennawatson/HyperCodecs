@@ -66,25 +66,25 @@ internal ref struct JbigArithmeticEncoder
     internal void Write(int context, int value)
     {
         ref var state = ref _states[context];
-        var mps = state & JbigTables.SymbolBit;
+        var moreProbableSymbol = state & JbigTables.SymbolBit;
         var entry = JbigTables.ProbabilityStates[state & JbigTables.StateMask];
-        var lps = entry >> JbigTables.IntervalShift;
-        _interval -= lps;
-        var isMps = (value == 0) == (mps == 0);
-        if (isMps && _interval >= JbigTables.NormalizedInterval)
+        var lessProbableSymbol = entry >> JbigTables.IntervalShift;
+        _interval -= lessProbableSymbol;
+        var isMoreProbableSymbol = (value == 0) == (moreProbableSymbol == 0);
+        if (isMoreProbableSymbol && _interval >= JbigTables.NormalizedInterval)
         {
             return;
         }
 
-        // The lower sub-interval is the MPS unless the smaller expected width requires an exchange.
-        if (isMps == (_interval < lps))
+        // The lower sub-interval is the more probable symbol unless the smaller expected width requires an exchange.
+        if (isMoreProbableSymbol == (_interval < lessProbableSymbol))
         {
             _code += _interval;
-            _interval = lps;
+            _interval = lessProbableSymbol;
         }
 
-        var transition = isMps ? (byte)(entry >> JbigTables.MpsShift) : (byte)entry;
-        state = (byte)(mps ^ transition);
+        var transition = isMoreProbableSymbol ? (byte)(entry >> JbigTables.MoreProbableSymbolShift) : (byte)entry;
+        state = (byte)(moreProbableSymbol ^ transition);
         Normalize();
     }
 

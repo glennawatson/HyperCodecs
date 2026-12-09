@@ -10,10 +10,10 @@ namespace HyperCodecs.H265;
 /// <param name="Enabled">Whether such units may occur.</param>
 /// <param name="BitDepthLuma">The bits of a stored luma sample.</param>
 /// <param name="BitDepthChroma">The bits of a stored chroma sample.</param>
-/// <param name="MinCbLog2">The base 2 logarithm of the smallest coding block that may be coded this way.</param>
-/// <param name="MaxCbLog2">The base 2 logarithm of the largest coding block that may be coded this way.</param>
+/// <param name="MinimumCodingBlockLog2">The base 2 logarithm of the smallest coding block that may be coded this way.</param>
+/// <param name="MaximumCodingBlockLog2">The base 2 logarithm of the largest coding block that may be coded this way.</param>
 /// <param name="LoopFilterDisabled">Whether the loop filters leave these samples alone.</param>
-internal readonly record struct H265Pcm(bool Enabled, int BitDepthLuma, int BitDepthChroma, int MinCbLog2, int MaxCbLog2, bool LoopFilterDisabled)
+internal readonly record struct H265Pcm(bool Enabled, int BitDepthLuma, int BitDepthChroma, int MinimumCodingBlockLog2, int MaximumCodingBlockLog2, bool LoopFilterDisabled)
 {
     /// <summary>The bits to add to a bit position, and clear after, to reach the next byte boundary.</summary>
     private const long ByteRound = 7;
@@ -24,8 +24,8 @@ internal readonly record struct H265Pcm(bool Enabled, int BitDepthLuma, int BitD
     /// <returns><see langword="true"/> when pcm_flag is present.</returns>
     internal static bool IsAllowed(H265SliceContext context, H265CodingUnit unit)
     {
-        var pcm = context.Sps.Pcm;
-        return pcm.Enabled && unit.PartMode == H265PartMode.Part2Nx2N && unit.Log2Size >= pcm.MinCbLog2 && unit.Log2Size <= pcm.MaxCbLog2;
+        var pcm = context.SequenceParameterSet.Pcm;
+        return pcm.Enabled && unit.PartMode == H265PartMode.Part2Nx2N && unit.Log2Size >= pcm.MinimumCodingBlockLog2 && unit.Log2Size <= pcm.MaximumCodingBlockLog2;
     }
 
     /// <summary>Reads the samples of a pulse code modulation coding unit and restarts the arithmetic decoder after them.</summary>
@@ -34,19 +34,21 @@ internal readonly record struct H265Pcm(bool Enabled, int BitDepthLuma, int BitD
     /// <param name="unit">The coding unit.</param>
     internal static void Read(ref CabacEngine engine, H265SliceContext context, H265CodingUnit unit)
     {
-        var sequenceParameterSet = context.Sps;
+        var sequenceParameterSet = context.SequenceParameterSet;
         var pcm = sequenceParameterSet.Pcm;
         var picture = context.Picture;
         var start = (engine.BitPosition + ByteRound) & ~ByteRound;
-        var reader = new MsbBitReader(engine.Data);
+        var reader = new MostSignificantBitReader(engine.Data);
         reader.Seek(start);
         var size = 1 << unit.Log2Size;
         ReadPlane(ref reader, picture.Luma, picture.Width, new(unit.X, unit.Y, size, size), pcm.BitDepthLuma, sequenceParameterSet.BitDepthLuma);
         if (context.HasChroma)
         {
-            BlockRect block = new(unit.X / sequenceParameterSet.SubWidthC, unit.Y / sequenceParameterSet.SubHeightC, size / sequenceParameterSet.SubWidthC, size / sequenceParameterSet.SubHeightC);
-            ReadPlane(ref reader, picture.Cb, picture.ChromaWidth, block, pcm.BitDepthChroma, sequenceParameterSet.BitDepthChroma);
-            ReadPlane(ref reader, picture.Cr, picture.ChromaWidth, block, pcm.BitDepthChroma, sequenceParameterSet.BitDepthChroma);
+            var subWidth = sequenceParameterSet.SubWidthChroma;
+            var subHeight = sequenceParameterSet.SubHeightChroma;
+            BlockRect block = new(unit.X / subWidth, unit.Y / subHeight, size / subWidth, size / subHeight);
+            ReadPlane(ref reader, picture.ChromaBlue, picture.ChromaWidth, block, pcm.BitDepthChroma, sequenceParameterSet.BitDepthChroma);
+            ReadPlane(ref reader, picture.ChromaRed, picture.ChromaWidth, block, pcm.BitDepthChroma, sequenceParameterSet.BitDepthChroma);
         }
 
         engine.Restart(reader.BitPosition);
@@ -60,7 +62,7 @@ internal readonly record struct H265Pcm(bool Enabled, int BitDepthLuma, int BitD
     /// <param name="block">The area of the plane the unit covers.</param>
     /// <param name="codedDepth">The bits of a stored sample.</param>
     /// <param name="bitDepth">The bit depth of the plane.</param>
-    private static void ReadPlane(ref MsbBitReader reader, ushort[] plane, int stride, BlockRect block, int codedDepth, int bitDepth)
+    private static void ReadPlane(ref MostSignificantBitReader reader, ushort[] plane, int stride, BlockRect block, int codedDepth, int bitDepth)
     {
         var shift = bitDepth - codedDepth;
         for (var row = 0; row < block.Height; row++)
@@ -81,7 +83,7 @@ internal readonly record struct H265Pcm(bool Enabled, int BitDepthLuma, int BitD
         var picture = context.Picture;
         var blocks = (1 << unit.Log2Size) >> H265Picture.GridLog2;
         var start = picture.GridIndex(unit.X, unit.Y);
-        var flag = (byte)(H265Picture.PcmFlag | (context.Sps.Pcm.LoopFilterDisabled ? H265Picture.BypassFlag : 0));
+        var flag = (byte)(H265Picture.PcmFlag | (context.SequenceParameterSet.Pcm.LoopFilterDisabled ? H265Picture.BypassFlag : 0));
         for (var row = 0; row < blocks; row++)
         {
             var offset = start + (row * picture.GridWidth);

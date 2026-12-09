@@ -86,7 +86,7 @@ public sealed class CursorEncoderTests
         const int MaximumWidth = byte.MaxValue + 1;
         const int WidthOffset = 6;
         var frame = new CursorFrame(new(MaximumWidth, 1), MaximumWidth - 1, 0);
-        var pixels = new byte[frame.Size.RgbaByteCount];
+        var pixels = new byte[frame.Size.RedGreenBlueAlphaByteCount];
         var writer = new ArrayBufferWriter<byte>();
         CursorEncoder.Encode(pixels, frame, writer, cancellationToken);
 
@@ -135,7 +135,7 @@ public sealed class CursorEncoderTests
     public Task Encode_GeneratedFrames_RoundTripsNormalizedPixelsAndHotspot(CancellationToken cancellationToken) =>
         Gen.Select(Gen.Int[1, FuzzMaximumWidth], Gen.Int[1, FuzzMaximumHeight], static (width, height) => new ImageSize(width, height))
             .SelectMany(static size => Gen.Select(
-                Gen.Byte.Array[size.RgbaByteCount],
+                Gen.Byte.Array[size.RedGreenBlueAlphaByteCount],
                 Gen.Int[0, size.Width - 1],
                 Gen.Int[0, size.Height - 1],
                 (pixels, x, y) => new SampleCursor(new(size, x, y), pixels)))

@@ -9,13 +9,13 @@ using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.Icc;
 
-/// <summary>Reuses the small set of gray colours in compact samples before expanding them to BGRA.</summary>
+/// <summary>Reuses the small set of gray colours in compact samples before expanding them to blue-green-red-alpha.</summary>
 internal static class IccPackedGrayRows
 {
     /// <summary>The most colours representable in the compact workspace.</summary>
-    internal const int MaxCodes = 16;
+    internal const int MaximumCodes = 16;
 
-    /// <summary>The shift of the opacity byte in one little-endian BGRA word.</summary>
+    /// <summary>The shift of the opacity byte in one little-endian blue-green-red-alpha word.</summary>
     private const int AlphaShift = 24;
 
     /// <summary>Identifies each of a byte's bits in packed wire order.</summary>
@@ -23,7 +23,7 @@ internal static class IccPackedGrayRows
 
     /// <summary>Expands one validated low-bit-depth row, converting each possible used level only once.</summary>
     /// <param name="row">The validated samples, decode ranges and opacity.</param>
-    /// <param name="output">The BGRA byte row.</param>
+    /// <param name="output">The blue-green-red-alpha byte row.</param>
     /// <param name="transform">The device grayscale profile and tone curve.</param>
     /// <param name="adjustment">The selected connection-space adjustment.</param>
     /// <param name="samples">The validated sample cursor.</param>
@@ -33,15 +33,15 @@ internal static class IccPackedGrayRows
         scoped IccPackedRow row,
         Span<byte> output,
         scoped in IccMatrixTransform transform,
-        scoped in IccPcsAdjustment adjustment,
+        scoped in IccProfileConnectionSpaceAdjustment adjustment,
         scoped ref IccPackedSamples samples,
         CancellationToken token)
     {
-        Span<uint> table = stackalloc uint[MaxCodes];
-        for (var i = 0; i < samples.CodeCount; i++)
+        Span<uint> table = stackalloc uint[MaximumCodes];
+        for (var index = 0; index < samples.CodeCount; index++)
         {
-            var color = transform.EvaluateGray(samples.Normalize(i, 0));
-            table[i] = IccSrgb.PackBgra(adjustment.Apply(color), 0);
+            var color = transform.EvaluateGray(samples.Normalize(index, 0));
+            table[index] = IccSrgb.PackBlueGreenRedAlpha(adjustment.Apply(color), 0);
         }
 
         if (row.BitsPerComponent == 1 && row.Opacity.IsEmpty && Vector256.IsHardwareAccelerated && BitConverter.IsLittleEndian)
@@ -51,10 +51,10 @@ internal static class IccPackedGrayRows
         }
 
         var opacity = row.Opacity;
-        for (var i = 0; i < row.PixelCount; i++)
+        for (var pixelIndex = 0; pixelIndex < row.PixelCount; pixelIndex++)
         {
             token.ThrowIfCancellationRequested();
-            var alpha = opacity.IsEmpty ? byte.MaxValue : opacity[i];
+            var alpha = opacity.IsEmpty ? byte.MaxValue : opacity[pixelIndex];
             BinaryPrimitives.WriteUInt32LittleEndian(output, table[samples.ReadCode()] | ((uint)alpha << AlphaShift));
             output = output[sizeof(uint)..];
         }
@@ -62,7 +62,7 @@ internal static class IccPackedGrayRows
 
     /// <summary>Expands eight binary luminances at a time, excluding the end-of-row pad bits.</summary>
     /// <param name="row">The validated opaque one-bit row.</param>
-    /// <param name="output">The BGRA byte row.</param>
+    /// <param name="output">The blue-green-red-alpha byte row.</param>
     /// <param name="zero">The BGR code for a zero bit.</param>
     /// <param name="one">The BGR code for a one bit.</param>
     /// <param name="token">Cancels rendering.</param>
@@ -73,10 +73,10 @@ internal static class IccPackedGrayRows
         var high = Vector256.Create(one | Opaque);
         var count = Vector256<uint>.Count;
         var complete = Math.DivRem(row.PixelCount, count, out var remainder);
-        for (var i = 0; i < complete; i++)
+        for (var index = 0; index < complete; index++)
         {
             token.ThrowIfCancellationRequested();
-            var bits = Vector256.Create((uint)row.Samples[i]) & BitMasks;
+            var bits = Vector256.Create((uint)row.Samples[index]) & BitMasks;
             var mask = Vector256.Equals(bits, BitMasks);
             Vector256.ConditionalSelect(mask, high, low).AsByte().StoreUnsafe(ref MemoryMarshal.GetReference(output));
             output = output[Vector256<byte>.Count..];
@@ -92,13 +92,13 @@ internal static class IccPackedGrayRows
     /// <param name="source">The byte containing the remaining samples.</param>
     /// <param name="output">The final output span.</param>
     /// <param name="count">The number of samples before the unused pad bits.</param>
-    /// <param name="zero">The BGRA code for zero.</param>
-    /// <param name="one">The BGRA code for one.</param>
+    /// <param name="zero">The blue-green-red-alpha code for zero.</param>
+    /// <param name="one">The blue-green-red-alpha code for one.</param>
     private static void WriteBinaryTail(byte source, Span<byte> output, int count, uint zero, uint one)
     {
         const int HighBit = 0x80;
         var bit = HighBit;
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(output, (source & bit) == 0 ? zero : one);
             output = output[sizeof(uint)..];

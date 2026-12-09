@@ -30,5 +30,5 @@ public class HyperCodecsLargeClipBenchmarks
     /// <summary>Decodes every picture.</summary>
     /// <returns>The number of pictures.</returns>
     [Benchmark]
-    public int DecodeAll() => _clip!.Decode();
+    public int DecodeAll() => Required.Value(_clip).Decode();
 }

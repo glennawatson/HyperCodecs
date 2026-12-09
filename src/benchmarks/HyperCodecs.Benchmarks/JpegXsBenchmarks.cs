@@ -26,7 +26,7 @@ public class JpegXsBenchmarks
         var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         _lossless = File.ReadAllBytes(Path.Combine(fixtures, "image-jpeg-xs-rgb-lossless.jxs"));
         _lossy = File.ReadAllBytes(Path.Combine(fixtures, "image-jpeg-xs-rgb-lossy.jxs"));
-        _output = new byte[ImageDecoders.GetSize(_lossless, CancellationToken.None).RgbaByteCount];
+        _output = new byte[ImageDecoders.GetSize(_lossless, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes the lossless image using horizontal and vertical inverse wavelets.</summary>

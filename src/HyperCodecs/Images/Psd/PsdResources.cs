@@ -16,7 +16,7 @@ internal readonly record struct PsdResources(int TransparentIndex, bool HasNamed
     private const ushort TransparencyIndex = 0x0417;
 
     /// <summary>The version info resource includes the merged-image flag.</summary>
-    private const ushort VersionInfo = 0x0421;
+    private const ushort VersionInformation = 0x0421;
 
     /// <summary>Explicit identifiers of the saved alpha selections.</summary>
     private const ushort AlphaIdentifiers = 0x041D;
@@ -32,13 +32,13 @@ internal readonly record struct PsdResources(int TransparentIndex, bool HasNamed
         {
             cancellationToken.ThrowIfCancellationRequested();
             var signature = BinaryPrimitives.ReadUInt32BigEndian(PsdSections.Take(ref source, sizeof(uint)));
-            var id = BinaryPrimitives.ReadUInt16BigEndian(PsdSections.Take(ref source, sizeof(ushort)));
+            var identifier = BinaryPrimitives.ReadUInt16BigEndian(PsdSections.Take(ref source, sizeof(ushort)));
             SkipName(ref source);
             var data = PsdSections.Read(ref source, large: false);
             _ = PsdSections.Take(ref source, (uint)data.Length & 1);
             if (signature == PsdSections.ImageResourceSignature)
             {
-                resources = Apply(resources, id, data, cancellationToken);
+                resources = Apply(resources, identifier, data, cancellationToken);
             }
         }
 
@@ -55,17 +55,24 @@ internal readonly record struct PsdResources(int TransparentIndex, bool HasNamed
 
     /// <summary>Captures the few resource values needed for composite pixels.</summary>
     /// <param name="resources">The metadata collected so far.</param>
-    /// <param name="id">The resource identifier.</param>
+    /// <param name="identifier">The resource identifier.</param>
     /// <param name="data">The resource body.</param>
     /// <param name="cancellationToken">Cancels reading resource values.</param>
     /// <returns>The metadata including the resource.</returns>
-    private static PsdResources Apply(PsdResources resources, ushort id, ReadOnlySpan<byte> data, CancellationToken cancellationToken) => id switch
+    private static PsdResources Apply(PsdResources resources, ushort identifier, ReadOnlySpan<byte> data, CancellationToken cancellationToken)
     {
-        TransparencyIndex when data.Length == sizeof(ushort) => resources with { TransparentIndex = BinaryPrimitives.ReadUInt16BigEndian(data) },
-        VersionInfo when data.Length > sizeof(uint) => resources with { HasMergedImage = data[sizeof(uint)] != 0 },
-        AlphaIdentifiers => resources with { HasNamedChannels = AllChannelsIdentified(data, cancellationToken) },
-        _ => resources,
-    };
+        if (identifier == TransparencyIndex && data.Length == sizeof(ushort))
+        {
+            return resources with { TransparentIndex = BinaryPrimitives.ReadUInt16BigEndian(data) };
+        }
+
+        if (identifier == VersionInformation && data.Length > sizeof(uint))
+        {
+            return resources with { HasMergedImage = data[sizeof(uint)] != 0 };
+        }
+
+        return identifier == AlphaIdentifiers ? resources with { HasNamedChannels = AllChannelsIdentified(data, cancellationToken) } : resources;
+    }
 
     /// <summary>Distinguishes saved selections from an implicit alpha plane.</summary>
     /// <param name="source">The sequence of channel identifiers.</param>

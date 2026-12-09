@@ -65,16 +65,7 @@ internal ref struct RetainedBilevelPayloads
     private void Rent(int minimum)
     {
         var block = ArrayPool<byte>.Shared.Rent(Math.Max(BlockLength, minimum));
-        try
-        {
-            _blocks.Add(block);
-        }
-        catch
-        {
-            ArrayPool<byte>.Shared.Return(block);
-            throw;
-        }
-
+        _blocks.Add(block);
         _written = 0;
     }
 }

@@ -37,7 +37,7 @@ public sealed class XbmImagesTests
     [Test]
     [Arguments("image-x11.xbm", X11Width, X11Height, -1, -1)]
     [Arguments("image-x10.xbm", X10Width, X10Height, X10Width - 1, X10Height - 1)]
-    public async Task Decode_IndependentReference_MatchesRgba(
+    public async Task Decode_IndependentReference_MatchesRedGreenBlueAlpha(
         string name,
         int width,
         int height,
@@ -48,10 +48,10 @@ public sealed class XbmImagesTests
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expectedChecksum = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
-        var expected = new XbmImageInfo(new(width, height), hotspotX, hotspotY);
-        var output = new byte[expected.Size.RgbaByteCount];
+        var expected = new XbmImageInformation(new(width, height), hotspotX, hotspotY);
+        var output = new byte[expected.Size.RedGreenBlueAlphaByteCount];
         await Assert.That(XbmImages.Matches(source, cancellationToken)).IsTrue();
-        await Assert.That(XbmImages.GetInfo(source, cancellationToken)).IsEqualTo(expected);
+        await Assert.That(XbmImages.GetInformation(source, cancellationToken)).IsEqualTo(expected);
         await Assert.That(XbmImages.Decode(source, output, cancellationToken)).IsEqualTo(expected);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expectedChecksum.Trim());
     }
@@ -74,8 +74,8 @@ public sealed class XbmImagesTests
               +2, 0377, /* A C array may include unused elements. */
             };
             """u8.ToArray();
-        var expected = new XbmImageInfo(new(Width, Height), -1, 0);
-        var output = new byte[expected.Size.RgbaByteCount];
+        var expected = new XbmImageInformation(new(Width, Height), -1, 0);
+        var output = new byte[expected.Size.RedGreenBlueAlphaByteCount];
         byte[] expectedPixels =
         [
             0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff,
@@ -98,10 +98,10 @@ public sealed class XbmImagesTests
     [Arguments("#define c_width 1\n#define c_width 1\n#define c_height 1\nstatic char c_bits[] = { 0 };")]
     [Arguments("#define c_width 1\n#define d_height 1\nstatic char c_bits[] = { 0 };")]
     [Arguments("#define c_width 1\n#define c_height 1\nstatic char d_bits[] = { 0 };")]
-    public async Task GetInfo_InvalidDeclarations_ThrowsInvalidData(string source, CancellationToken cancellationToken)
+    public async Task GetInformation_InvalidDeclarations_ThrowsInvalidData(string source, CancellationToken cancellationToken)
     {
         var encoded = Encoding.UTF8.GetBytes(source);
-        await Assert.That(() => XbmImages.GetInfo(encoded, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => XbmImages.GetInformation(encoded, cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects truncated data, non-integer data, invalid tokens and executable expressions.</summary>
@@ -133,8 +133,8 @@ public sealed class XbmImagesTests
     public async Task Decode_OversizedOutput_PreservesTrailingBytes(CancellationToken cancellationToken)
     {
         var output = new byte[ImageSize.PixelBytes + 1];
-        var info = XbmImages.Decode(SinglePixel, output, cancellationToken);
-        await Assert.That(info.Size).IsEqualTo(new(1, 1));
+        var information = XbmImages.Decode(SinglePixel, output, cancellationToken);
+        await Assert.That(information.Size).IsEqualTo(new(1, 1));
         await Assert.That(output[^1]).IsEqualTo((byte)0);
         await Assert.That(output[^sizeof(ushort)]).IsEqualTo(byte.MaxValue);
     }

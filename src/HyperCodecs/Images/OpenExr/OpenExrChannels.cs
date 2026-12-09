@@ -65,13 +65,13 @@ internal readonly record struct OpenExrChannels(
     /// <exception cref="NotSupportedException">No supported channels exist, or a luminance-chroma conversion is required.</exception>
     internal OpenExrChannels GetOutputChannels()
     {
-        var hasRgb = Red.SampleSize != 0 || Green.SampleSize != 0 || Blue.SampleSize != 0;
-        if (!hasRgb && (HasChroma || (Luminance.SampleSize == 0 && Alpha.SampleSize == 0)))
+        var hasRedGreenBlue = Red.SampleSize != 0 || Green.SampleSize != 0 || Blue.SampleSize != 0;
+        if (!hasRedGreenBlue && (HasChroma || (Luminance.SampleSize == 0 && Alpha.SampleSize == 0)))
         {
             throw new NotSupportedException("OpenEXR output requires unlayered R, G, B, A or monochrome Y channels.");
         }
 
-        return hasRgb ? this : this with { Red = Luminance, Green = Luminance, Blue = Luminance };
+        return hasRedGreenBlue ? this : this with { Red = Luminance, Green = Luminance, Blue = Luminance };
     }
 
     /// <summary>Reads the sample size and checks that the channel has a sample at every pixel.</summary>
@@ -110,16 +110,34 @@ internal readonly record struct OpenExrChannels(
     /// <param name="name">The encoded channel name.</param>
     /// <param name="sample">The new plane.</param>
     /// <returns>The updated output channel layout.</returns>
-    private static OpenExrChannels WithSample(in OpenExrChannels channels, ReadOnlySpan<byte> name, OpenExrSample sample) =>
-        name.Length == 1
-            ? name[0] switch
-            {
-                (byte)'R' => channels with { Red = sample },
-                (byte)'G' => channels with { Green = sample },
-                (byte)'B' => channels with { Blue = sample },
-                (byte)'A' => channels with { Alpha = sample },
-                (byte)'Y' => channels with { Luminance = sample },
-                _ => channels,
-            }
-            : channels with { HasChroma = channels.HasChroma || name.SequenceEqual("RY"u8) || name.SequenceEqual("BY"u8) };
+    private static OpenExrChannels WithSample(in OpenExrChannels channels, ReadOnlySpan<byte> name, OpenExrSample sample)
+    {
+        if (name.Length != 1)
+        {
+            return channels with { HasChroma = channels.HasChroma || name.SequenceEqual("RY"u8) || name.SequenceEqual("BY"u8) };
+        }
+
+        var letter = name[0];
+        if (letter == (byte)'R')
+        {
+            return channels with { Red = sample };
+        }
+
+        if (letter == (byte)'G')
+        {
+            return channels with { Green = sample };
+        }
+
+        if (letter == (byte)'B')
+        {
+            return channels with { Blue = sample };
+        }
+
+        if (letter == (byte)'A')
+        {
+            return channels with { Alpha = sample };
+        }
+
+        return letter == (byte)'Y' ? channels with { Luminance = sample } : channels;
+    }
 }

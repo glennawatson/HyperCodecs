@@ -42,7 +42,7 @@ public sealed class Jpeg2000BoxFramingTests
     /// <param name="token">Cancels header discovery.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task GetPlanarInfo_TruncatedBrandOrRequirements_RejectsData(CancellationToken token)
+    public async Task GetPlanarInformation_TruncatedBrandOrRequirements_RejectsData(CancellationToken token)
     {
         var output = new ArrayBufferWriter<byte>();
         output.Write(Jpeg2000Image.Jp2Signature);
@@ -83,21 +83,21 @@ public sealed class Jpeg2000BoxFramingTests
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_RgbaRestrictions_DoNotLimitNativeMetadata(CancellationToken token)
+    public async Task Decode_RedGreenBlueAlphaRestrictions_DoNotLimitNativeMetadata(CancellationToken token)
     {
         const int Components = 5;
-        const byte Cmyk = (byte)Jpeg2000ColorSpace.Cmyk;
+        const byte CyanMagentaYellowBlack = (byte)Jpeg2000ColorSpace.CyanMagentaYellowBlack;
         var raw = JpxMetadataInput.Codestream([Depth, Depth, Depth, Depth, Depth], token);
         var extraComponents = Jp2PaletteInput.Wrap(raw, false, [], [], [0, 1, 0, 0, 0, 0, 0, 1]);
-        var unknownColor = Jp2PaletteInput.WrapColor(raw, [1, 0, 0, 0, 0, 0, Cmyk], [], [], []);
+        var unknownColor = Jp2PaletteInput.WrapColor(raw, [1, 0, 0, 0, 0, 0, CyanMagentaYellowBlack], [], [], []);
         var reservedColorMethod = Jp2PaletteInput.WrapColor(raw, [0xFF, 0, 0, 0], [], [], []);
-        var missingIhdr = Jp2PaletteInput.Wrap(raw, false, [], [], []);
-        missingIhdr[missingIhdr.AsSpan().IndexOf("ihdr"u8)] ^= 1;
+        var missingImageHeader = Jp2PaletteInput.Wrap(raw, false, [], [], []);
+        missingImageHeader[missingImageHeader.AsSpan().IndexOf("ihdr"u8)] ^= 1;
         await Assert.That(GetChannels(extraComponents, token)).IsEqualTo(Components);
         await Assert.That(() => ImageDecoders.Load(extraComponents, token)).Throws<NotSupportedException>();
         await Assert.That(() => ImageDecoders.Load(unknownColor, token)).Throws<NotSupportedException>();
         await Assert.That(() => ImageDecoders.Load(reservedColorMethod, token)).Throws<InvalidDataException>();
-        await Assert.That(() => ImageDecoders.Load(missingIhdr, token)).Throws<InvalidDataException>();
+        await Assert.That(() => ImageDecoders.Load(missingImageHeader, token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Preserves parameters of registered colour spaces the library does not interpret.</summary>
@@ -138,7 +138,7 @@ public sealed class Jpeg2000BoxFramingTests
     private static int GetComponentCount(byte[] file, CancellationToken token)
     {
         Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[1];
-        return Jpeg2000Decoder.GetPlanarInfo(file, planes, token).Components;
+        return Jpeg2000Decoder.GetPlanarInformation(file, planes, token).Components;
     }
 
     /// <summary>Runs the metadata reader and obtains its channel count.</summary>

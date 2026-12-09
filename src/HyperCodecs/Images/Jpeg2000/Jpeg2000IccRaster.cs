@@ -69,7 +69,7 @@ internal static class Jpeg2000IccRaster
                 var red = Math.Min(1, DeviceUnit(inputs.Red, x, inputs.Jpx) * opacity);
                 if (profile.ChannelCount == 1)
                 {
-                    destination[..PackedRgbSamples.PixelBytes].Fill(IccSrgbTransfer.Encode(profile.EvaluateGray(red).Y));
+                    destination[..PackedRedGreenBlueSamples.PixelBytes].Fill(IccSrgbTransfer.Encode(profile.EvaluateGray(red).Y));
                 }
                 else
                 {
@@ -78,7 +78,7 @@ internal static class Jpeg2000IccRaster
                     var linear = (matrix.Red * profile.FirstColumn.Curve.Evaluate(red))
                         + (matrix.Green * profile.GreenColumn.Curve.Evaluate(green))
                         + (matrix.Blue * profile.BlueColumn.Curve.Evaluate(blue));
-                    IccSrgb.WriteLinearRgb(linear, destination);
+                    IccSrgb.WriteLinearRedGreenBlue(linear, destination);
                 }
 
                 destination[Alpha] = (byte)((alpha * byte.MaxValue) + Round);

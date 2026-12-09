@@ -44,7 +44,7 @@ internal static class GifImage
         var size = new ImageSize(
             BinaryPrimitives.ReadUInt16LittleEndian(source[SizeOffset..]),
             BinaryPrimitives.ReadUInt16LittleEndian(source[(SizeOffset + sizeof(ushort))..]));
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         return size;
     }
 
@@ -101,7 +101,7 @@ internal static class GifImage
     /// <exception cref="ArgumentOutOfRangeException">The destination is shorter than the packed logical screen.</exception>
     internal static Span<uint> GetOutput(Span<byte> destination, ImageSize size)
     {
-        var byteCount = size.RgbaByteCount;
+        var byteCount = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
         return MemoryMarshal.Cast<byte, uint>(destination[..byteCount]);
     }
@@ -118,7 +118,7 @@ internal static class GifImage
     {
         var data = new GifImageData(blocks, frame.Flags);
         var transparentIndex = frame.Control.TransparentIndex;
-        Span<uint> colours = stackalloc uint[GifColours.MaxColours];
+        Span<uint> colours = stackalloc uint[GifColours.MaximumColours];
         var palette = GifColours.Read(data.GetTable(screen.GlobalPalette), colours, transparentIndex, data.MinimumWidth);
         var pixels = new GifPixels<uint>(output, palette, screen.Size.Width, frame, composite ? transparentIndex : -1, cancellationToken);
         return GifLzw.Decode(data.Blocks, data.MinimumWidth, pixels);

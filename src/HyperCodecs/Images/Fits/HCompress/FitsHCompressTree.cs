@@ -38,7 +38,7 @@ internal static class FitsHCompressTree
     /// <param name="token">Cancels between parent levels.</param>
     /// <returns>Whether to apply the result, or false when the tree is completely empty.</returns>
     /// <exception cref="InvalidDataException">The mode or the bitplane stream is invalid.</exception>
-    internal static bool Read(ref MsbBitReader reader, ImageSize leaves, Span<byte> target, CancellationToken token)
+    internal static bool Read(ref MostSignificantBitReader reader, ImageSize leaves, Span<byte> target, CancellationToken token)
     {
         var mode = reader.Read(FitsHCompressMasks.Bits);
         var present = true;
@@ -83,7 +83,7 @@ internal static class FitsHCompressTree
     /// <param name="writer">The tile's bitstream.</param>
     /// <param name="leaves">The initial mask dimensions.</param>
     /// <param name="levels">The leaf grid followed by the reusable parent workspace.</param>
-    internal static void Write(scoped ref MsbBitWriter writer, ImageSize leaves, scoped Span<byte> levels)
+    internal static void Write(scoped ref MostSignificantBitWriter writer, ImageSize leaves, scoped Span<byte> levels)
     {
         var raw = levels[..(leaves.Width * leaves.Height)];
         if (raw.Length > 1 && !raw.ContainsAnyExcept((byte)0))
@@ -100,9 +100,9 @@ internal static class FitsHCompressTree
         {
             writer.Write(TreeMode, FitsHCompressMasks.Bits);
             FitsHCompressCodes.Write(ref writer, levels[encoded - 1]);
-            for (var i = encoded - sizeof(short); i >= 0; i--)
+            for (var index = encoded - sizeof(short); index >= 0; index--)
             {
-                var mask = levels[i];
+                var mask = levels[index];
                 if (mask != 0)
                 {
                     FitsHCompressCodes.Write(ref writer, mask);
@@ -125,7 +125,7 @@ internal static class FitsHCompressTree
     /// <param name="target">The single reusable grid buffer.</param>
     /// <param name="token">Cancels between levels.</param>
     /// <returns>Whether there is anything to expand.</returns>
-    private static bool Expand(ref MsbBitReader reader, ImageSize leaves, Span<byte> target, CancellationToken token)
+    private static bool Expand(ref MostSignificantBitReader reader, ImageSize leaves, Span<byte> target, CancellationToken token)
     {
         var root = FitsHCompressCodes.Read(ref reader);
         if (root == 0)
@@ -149,7 +149,7 @@ internal static class FitsHCompressTree
     /// <param name="reader">The remaining Huffman stream.</param>
     /// <param name="size">The size of the child level.</param>
     /// <param name="target">The parent grid at entry and the child grid at exit.</param>
-    private static void ExpandLevel(ref MsbBitReader reader, ImageSize size, Span<byte> target)
+    private static void ExpandLevel(ref MostSignificantBitReader reader, ImageSize size, Span<byte> target)
     {
         const int UpperRowShift = 2;
         const int ByteBits = 8;
@@ -183,7 +183,7 @@ internal static class FitsHCompressTree
     /// <param name="bit">The child's position in that mask.</param>
     /// <returns>The corresponding child mask, or zero.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static byte ReadChild(ref MsbBitReader reader, int parent, byte bit) =>
+    private static byte ReadChild(ref MostSignificantBitReader reader, int parent, byte bit) =>
         (parent & bit) != 0 ? FitsHCompressCodes.Read(ref reader) : (byte)0;
 
     /// <summary>Builds ancestors until the tree is complete or costs as much as the uncompressed bitplane.</summary>
@@ -243,11 +243,11 @@ internal static class FitsHCompressTree
         for (var x = 0; x < upper.Length; x += sizeof(short))
         {
             var next = x + 1;
-            var a = CountMask(upper[x], FitsHCompressMasks.UpperLeft, ref cost);
-            var b = next < upper.Length ? CountMask(upper[next], FitsHCompressMasks.UpperRight, ref cost) : 0;
-            var c = lower.IsEmpty ? 0 : CountMask(lower[x], FitsHCompressMasks.LowerLeft, ref cost);
-            var d = next < lower.Length ? CountMask(lower[next], FitsHCompressMasks.LowerRight, ref cost) : 0;
-            parents[x >> 1] = (byte)(a | b | c | d);
+            var upperLeft = CountMask(upper[x], FitsHCompressMasks.UpperLeft, ref cost);
+            var upperRight = next < upper.Length ? CountMask(upper[next], FitsHCompressMasks.UpperRight, ref cost) : 0;
+            var lowerLeft = lower.IsEmpty ? 0 : CountMask(lower[x], FitsHCompressMasks.LowerLeft, ref cost);
+            var lowerRight = next < lower.Length ? CountMask(lower[next], FitsHCompressMasks.LowerRight, ref cost) : 0;
+            parents[x >> 1] = (byte)(upperLeft | upperRight | lowerLeft | lowerRight);
         }
 
         return cost;

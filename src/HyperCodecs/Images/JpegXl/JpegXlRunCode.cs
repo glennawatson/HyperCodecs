@@ -7,8 +7,8 @@ namespace HyperCodecs.Images.JpegXl;
 /// <summary>The prefix stream's optional LZ77 length coding.</summary>
 /// <param name="Threshold">The first token representing a run rather than a literal.</param>
 /// <param name="Minimum">The shortest run.</param>
-/// <param name="Config">The hybrid coding of the length above the minimum.</param>
-internal readonly record struct JpegXlRunCode(int Threshold, int Minimum, JpegXlHybridInteger Config)
+/// <param name="Configuration">The hybrid coding of the length above the minimum.</param>
+internal readonly record struct JpegXlRunCode(int Threshold, int Minimum, JpegXlHybridInteger Configuration)
 {
     /// <summary>Gets whether the stream has an LZ77 distance context.</summary>
     internal bool Enabled => Minimum != 0;

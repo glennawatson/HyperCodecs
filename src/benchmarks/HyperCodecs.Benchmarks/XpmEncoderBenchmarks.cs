@@ -38,7 +38,7 @@ public class XpmEncoderBenchmarks
     private readonly ArrayBufferWriter<byte> _writer = new();
 
     /// <summary>The reused source raster.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>Gets or sets the number of distinct input colours.</summary>
     [Params(Solid, IconColors, ManyColors)]

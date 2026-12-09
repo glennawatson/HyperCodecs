@@ -3,6 +3,8 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace HyperCodecs.Images.EmfPlus;
 
@@ -19,15 +21,17 @@ internal static class EmfPlusColor
     private const int RedBlueShift = 16;
 
     /// <summary>Converts a file ARGB value to logical little-endian RGBA.</summary>
-    /// <param name="argb">The little-endian file integer.</param>
+    /// <param name="alphaRedGreenBlue">The little-endian file integer.</param>
     /// <returns>The output value before conversion to native byte order.</returns>
-    internal static uint ToRgba(uint argb) =>
-        (argb & 0xFF00FF00U) | ((argb & byte.MaxValue) << RedBlueShift) | ((argb >> RedBlueShift) & byte.MaxValue);
+    internal static uint ToRedGreenBlueAlpha(uint alphaRedGreenBlue) =>
+        (alphaRedGreenBlue & 0xFF00FF00U) | ((alphaRedGreenBlue & byte.MaxValue) << RedBlueShift) | ((alphaRedGreenBlue >> RedBlueShift) & byte.MaxValue);
 
     /// <summary>Converts between logical little-endian RGBA and native byte order.</summary>
-    /// <param name="rgba">The pixel in the source byte order.</param>
+    /// <param name="redGreenBlueAlpha">The pixel in the source byte order.</param>
     /// <returns>The pixel in the other byte order.</returns>
-    internal static uint ToOtherByteOrder(uint rgba) => BitConverter.IsLittleEndian ? rgba : BinaryPrimitives.ReverseEndianness(rgba);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static uint ToOtherByteOrder(uint redGreenBlueAlpha) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(MemoryMarshal.AsBytes(new ReadOnlySpan<uint>(in redGreenBlueAlpha)));
 
     /// <summary>Composites a partially transparent pixel over the current destination pixel.</summary>
     /// <param name="source">The logical RGBA source pixel.</param>

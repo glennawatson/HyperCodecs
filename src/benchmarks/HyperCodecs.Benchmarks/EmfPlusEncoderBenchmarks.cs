@@ -45,7 +45,7 @@ public class EmfPlusEncoderBenchmarks
     public void Setup()
     {
         _size = new(Width, Width / AspectRatio);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         for (var offset = 0; offset < _pixels.Length; offset++)
         {
             _pixels[offset] = unchecked((byte)offset);

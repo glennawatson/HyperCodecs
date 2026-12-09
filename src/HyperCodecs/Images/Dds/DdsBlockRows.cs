@@ -4,13 +4,13 @@
 
 namespace HyperCodecs.Images.Dds;
 
-/// <summary>Decodes the block rows of a compressed mip level.</summary>
+/// <summary>Decodes the block rows of a compressed mipmap level.</summary>
 internal static class DdsBlockRows
 {
     /// <summary>Decodes a block-compressed level and clips its edge blocks to the image.</summary>
     /// <param name="source">The checked compressed level.</param>
     /// <param name="destination">The packed RGBA output.</param>
-    /// <param name="size">The logical mip dimensions.</param>
+    /// <param name="size">The logical mipmap dimensions.</param>
     /// <param name="pitch">The stored block-row pitch in bytes.</param>
     /// <param name="format">The block encoding.</param>
     /// <param name="cancellationToken">Cancels between block rows.</param>

@@ -14,13 +14,13 @@ public static class WebpAnimationEncoder
     private const int Replace = 0x02;
 
     /// <summary>The maximum encoded frame delay.</summary>
-    private const long MaxDelay = (long)WebpAnimationEncoding.MaxUInt24 * TimeSpan.TicksPerMillisecond;
+    private const long MaximumDelay = (long)WebpAnimationEncoding.MaximumUInt24 * TimeSpan.TicksPerMillisecond;
 
     /// <summary>Writes lossless image rectangles and their display controls.</summary>
     /// <param name="frames">The frames in display order, with delays rounded down to milliseconds.</param>
     /// <param name="size">The logical screen dimensions.</param>
     /// <param name="loops">The number of iterations, or zero for indefinite looping.</param>
-    /// <param name="backgroundArgb">The packed 0xAARRGGBB colour used for initialization and disposal.</param>
+    /// <param name="backgroundAlphaRedGreenBlue">The packed 0xAARRGGBB colour used for initialization and disposal.</param>
     /// <param name="destination">A writable, seekable stream at the output origin, left open.</param>
     /// <param name="cancellationToken">Cancels encoding; the output may be incomplete.</param>
     /// <exception cref="InvalidOperationException">The animation cannot fit in a WebP RIFF form.</exception>
@@ -28,7 +28,7 @@ public static class WebpAnimationEncoder
         ReadOnlySpan<WebpAnimationFrame> frames,
         ImageSize size,
         ushort loops,
-        uint backgroundArgb,
+        uint backgroundAlphaRedGreenBlue,
         Stream destination,
         CancellationToken cancellationToken)
     {
@@ -39,18 +39,18 @@ public static class WebpAnimationEncoder
         var start = destination.Position;
         Span<byte> window = stackalloc byte[WindowBytes];
         var header = window[..WebpAnimationEncoding.HeaderBytes];
-        WebpAnimationEncoding.WriteHeader(header, size, 0, false, loops, backgroundArgb);
+        WebpAnimationEncoding.WriteHeader(header, size, 0, false, loops, backgroundAlphaRedGreenBlue);
         destination.Write(header);
         var alpha = WriteFrames(frames, new(destination, window), cancellationToken);
         var end = destination.Position;
         var length = end - start - WebpChunk.HeaderBytes;
-        if (length > WebpAnimationEncoding.MaxRiffSize)
+        if (length > WebpAnimationEncoding.MaximumRiffSize)
         {
             throw new InvalidOperationException("The encoded animation exceeds the WebP RIFF size limit.");
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        WebpAnimationEncoding.WriteHeader(header, size, (uint)length, alpha, loops, backgroundArgb);
+        WebpAnimationEncoding.WriteHeader(header, size, (uint)length, alpha, loops, backgroundAlphaRedGreenBlue);
         destination.Position = start;
         destination.Write(header);
         destination.Position = end;
@@ -65,8 +65,8 @@ public static class WebpAnimationEncoder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frames.Length);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width - 1, WebpAnimationEncoding.MaxUInt24);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height - 1, WebpAnimationEncoding.MaxUInt24);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width - 1, WebpAnimationEncoding.MaximumUInt24);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height - 1, WebpAnimationEncoding.MaximumUInt24);
         ArgumentOutOfRangeException.ThrowIfGreaterThan((long)size.Width * size.Height, uint.MaxValue);
         foreach (ref readonly var frame in frames)
         {
@@ -87,9 +87,9 @@ public static class WebpAnimationEncoder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frame.Size.Height);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Size.Width, Math.Min(WebpEncoder.MaximumDimension, size.Width - frame.X));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Size.Height, Math.Min(WebpEncoder.MaximumDimension, size.Height - frame.Y));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Pixels.Length, frame.Size.RgbaByteCount);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Pixels.Length, frame.Size.RedGreenBlueAlphaByteCount);
         ArgumentOutOfRangeException.ThrowIfNegative(frame.Delay.Ticks);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Delay.Ticks, MaxDelay);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Delay.Ticks, MaximumDelay);
     }
 
     /// <summary>Encodes each frame once and gathers the final alpha-use flag.</summary>

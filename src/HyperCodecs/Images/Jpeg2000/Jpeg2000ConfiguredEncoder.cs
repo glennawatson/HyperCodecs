@@ -31,7 +31,7 @@ internal static class Jpeg2000ConfiguredEncoder
     {
         ArgumentNullException.ThrowIfNull(destination);
         var grid = Validate(size, options);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         token.ThrowIfCancellationRequested();
         Span<byte> table = stackalloc byte[Jpeg2000Header.MaximumDecodedLevels + 1];
         var precincts = WritePrecincts(table, options);
@@ -46,7 +46,7 @@ internal static class Jpeg2000ConfiguredEncoder
             : steps[..Jpeg2000EncodeQuantization.Write(steps, step, levels)];
         if (jp2)
         {
-            Jpeg2000EncodeHeaders.WriteJp2(destination, size);
+            Jpeg2000EncodeHeaders.WriteFile(destination, size, options);
         }
 
         Jpeg2000EncodeHeaders.WriteMain(destination, size, components, options, table[..precincts], quantization);
@@ -131,23 +131,24 @@ internal static class Jpeg2000ConfiguredEncoder
     private static void ValidatePackets(in Jpeg2000EncodingOptions options)
     {
         const Jpeg2000PacketMarkers SupportedMarkers = Jpeg2000PacketMarkers.Start | Jpeg2000PacketMarkers.EndHeader;
-        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)options.Progression, (uint)Jpeg2000Progression.Cprl, nameof(options.Progression));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)options.Progression, (uint)Jpeg2000Progression.ComponentPositionResolutionLayer, nameof(options.Progression));
         ArgumentOutOfRangeException.ThrowIfNotEqual(options.PacketMarkers & SupportedMarkers, options.PacketMarkers, nameof(options.PacketMarkers));
         var style = options.EffectiveBlockStyle;
-        ArgumentOutOfRangeException.ThrowIfNotEqual(style & Jpeg2000BlockStyle.All, style, nameof(options.BlockStyle));
+        var allowed = options.HighThroughput ? Jpeg2000HighThroughputCoding.Style | Jpeg2000BlockStyle.VerticalCausal : Jpeg2000BlockStyle.All;
+        ArgumentOutOfRangeException.ThrowIfNotEqual(style & allowed, style, nameof(options.BlockStyle));
         var block = options.EffectiveBlockSize;
         ValidateBlockSide(block.Width);
         ValidateBlockSide(block.Height);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(block.Width * block.Height, Jpeg2000Header.MaxBlockArea, nameof(options.CodeBlockSize));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(block.Width * block.Height, Jpeg2000Header.MaximumBlockArea, nameof(options.CodeBlockSize));
     }
 
     /// <summary>Checks a single code-block side against T.800 Table A.18.</summary>
     /// <param name="side">The requested dimension in samples.</param>
     private static void ValidateBlockSide(int side)
     {
-        const int Minimum = 1 << Jpeg2000Header.MinBlockExponent;
+        const int Minimum = 1 << Jpeg2000Header.MinimumBlockExponent;
         ArgumentOutOfRangeException.ThrowIfLessThan(side, Minimum, nameof(Jpeg2000EncodingOptions.CodeBlockSize));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(side, Jpeg2000Header.MaxBlockSide, nameof(Jpeg2000EncodingOptions.CodeBlockSize));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(side, Jpeg2000Header.MaximumBlockSide, nameof(Jpeg2000EncodingOptions.CodeBlockSize));
         ArgumentOutOfRangeException.ThrowIfEqual(BitOperations.IsPow2(side), false, nameof(Jpeg2000EncodingOptions.CodeBlockSize));
     }
 
@@ -164,7 +165,7 @@ internal static class Jpeg2000ConfiguredEncoder
         ReadOnlySpan<byte> quantization,
         CancellationToken token)
     {
-        var size = layout.Grid.MaxTileSize;
+        var size = layout.Grid.MaximumTileSize;
         var area = size.Width * size.Height;
         var maximumSide = layout.Plan.Levels == 0 ? 0 : Math.Max(size.Width, size.Height);
         var planeLength = area * layout.Plan.Components;

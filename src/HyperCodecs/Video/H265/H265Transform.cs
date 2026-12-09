@@ -21,10 +21,10 @@ internal static class H265Transform
     private const int ShiftTotal = 20;
 
     /// <summary>The value of every entry of the first row of the DCT matrix.</summary>
-    private const int DcWeight = 64;
+    private const int AverageWeight = 64;
 
     /// <summary>The side of the DST block.</summary>
-    private const int DstSide = 4;
+    private const int DiscreteSineTransformSide = 4;
 
     /// <summary>The number of 32 bit values in a 128 bit vector, which divides every block side.</summary>
     private const int Lanes = 4;
@@ -47,16 +47,55 @@ internal static class H265Transform
         {
             // Only the DC coefficient is set and every entry of the DCT's first basis function is the same, so each stage gives one value for the whole block.
             var shift = ShiftTotal - bitDepth;
-            var first = Math.Clamp(((block[0] * DcWeight) + (1 << (FirstShift - 1))) >> FirstShift, short.MinValue, short.MaxValue);
-            residual[..(side * side)].Fill(((first * DcWeight) + (1 << (shift - 1))) >> shift);
+            var first = Math.Clamp(((block[0] * AverageWeight) + (1 << (FirstShift - 1))) >> FirstShift, short.MinValue, short.MaxValue);
+            residual[..(side * side)].Fill(((first * AverageWeight) + (1 << (shift - 1))) >> shift);
             return;
         }
 
         var table = useSineTransform
-            ? new H265TransformTable(H265TransformMatrix.DstWide(), DstSide, 1)
-            : new H265TransformTable(H265TransformMatrix.DctWide(), H265TransformMatrix.Side, H265TransformMatrix.Side >> log2Size);
-        Columns(block, scratch, side, table, extent);
-        Rows(residual, scratch, side, table, extent.LastColumn, ShiftTotal - bitDepth);
+            ? new H265TransformTable(H265TransformMatrix.DiscreteSineTransformWide(), DiscreteSineTransformSide, 1)
+            : new H265TransformTable(H265TransformMatrix.DiscreteCosineTransformWide(), H265TransformMatrix.Side, H265TransformMatrix.Side >> log2Size);
+        var wide = UseWideVectors(Vector.IsHardwareAccelerated, side, Vector<int>.Count);
+        Columns(block, scratch, side, table, extent, wide);
+        Rows(residual, scratch, side, table, (extent.LastColumn, ShiftTotal - bitDepth), wide);
+    }
+
+    /// <summary>Tells whether a block is transformed with the widest vectors: the processor accelerates vectors and a vector fits in a row of the block.</summary>
+    /// <param name="accelerated">Whether the processor accelerates vectors.</param>
+    /// <param name="side">The block side.</param>
+    /// <param name="lanes">The 32 bit values in the widest vector.</param>
+    /// <returns>Whether the wide routines are used.</returns>
+    internal static bool UseWideVectors(bool accelerated, int side, int lanes) => accelerated && side >= lanes;
+
+    /// <summary>Transforms every row of the intermediate values, rounding and writing the residual back to the block.</summary>
+    /// <param name="block">Receives the residual.</param>
+    /// <param name="scratch">The intermediate values.</param>
+    /// <param name="side">The block side.</param>
+    /// <param name="table">The matrix.</param>
+    /// <param name="scale">The last column that holds values, and the right shift that scales the result.</param>
+    /// <param name="wide">Whether to use the widest vectors.</param>
+    internal static void Rows(Span<int> block, ReadOnlySpan<int> scratch, int side, H265TransformTable table, (int LastColumn, int Shift) scale, bool wide)
+    {
+        if (wide)
+        {
+            RowsWide(block, scratch, side, table, scale.LastColumn, scale.Shift);
+            return;
+        }
+
+        var round = Vector128.Create(1 << (scale.Shift - 1));
+        for (var y = 0; y < side; y++)
+        {
+            for (var output = 0; output < side; output += Lanes)
+            {
+                var sum = Vector128<int>.Zero;
+                for (var innerIndex = 0; innerIndex <= scale.LastColumn; innerIndex++)
+                {
+                    sum += Vector128.Create(scratch[(y * side) + innerIndex]) * Vector128.Create(table.Matrix.Slice((innerIndex * table.Step * table.RowStride) + output, Lanes));
+                }
+
+                Vector128.ShiftRightArithmetic(sum + round, scale.Shift).CopyTo(block.Slice((y * side) + output, Lanes));
+            }
+        }
     }
 
     /// <summary>Transforms every column that may hold coefficients, writing the clipped result to the work area.</summary>
@@ -65,9 +104,10 @@ internal static class H265Transform
     /// <param name="side">The block side.</param>
     /// <param name="table">The matrix.</param>
     /// <param name="extent">The columns and rows that can hold coefficients.</param>
-    private static void Columns(ReadOnlySpan<int> block, Span<int> scratch, int side, H265TransformTable table, H265BlockExtent extent)
+    /// <param name="wide">Whether to use the widest vectors.</param>
+    internal static void Columns(ReadOnlySpan<int> block, Span<int> scratch, int side, H265TransformTable table, H265BlockExtent extent, bool wide)
     {
-        if (Vector.IsHardwareAccelerated && side >= Vector<int>.Count)
+        if (wide)
         {
             ColumnsWide(block, scratch, side, table, extent);
             return;
@@ -83,9 +123,9 @@ internal static class H265Transform
             {
                 var x = group * Lanes;
                 var sum = Vector128<int>.Zero;
-                for (var j = 0; j <= extent.LastRow; j++)
+                for (var innerIndex = 0; innerIndex <= extent.LastRow; innerIndex++)
                 {
-                    sum += Vector128.Create(table.Matrix[(j * table.Step * table.RowStride) + output]) * Vector128.Create(block.Slice((j * side) + x, Lanes));
+                    sum += Vector128.Create(table.Matrix[(innerIndex * table.Step * table.RowStride) + output]) * Vector128.Create(block.Slice((innerIndex * side) + x, Lanes));
                 }
 
                 Vector128.Clamp(Vector128.ShiftRightArithmetic(sum + round, FirstShift), low, high).CopyTo(scratch.Slice((output * side) + x, Lanes));
@@ -112,9 +152,9 @@ internal static class H265Transform
             {
                 var x = group * lanes;
                 var sum = Vector<int>.Zero;
-                for (var j = 0; j <= extent.LastRow; j++)
+                for (var innerIndex = 0; innerIndex <= extent.LastRow; innerIndex++)
                 {
-                    sum += new Vector<int>(table.Matrix[(j * table.Step * table.RowStride) + output]) * new Vector<int>(block.Slice((j * side) + x, lanes));
+                    sum += new Vector<int>(table.Matrix[(innerIndex * table.Step * table.RowStride) + output]) * new Vector<int>(block.Slice((innerIndex * side) + x, lanes));
                 }
 
                 Vector.Min(Vector.Max(Vector.ShiftRightArithmetic(sum + round, FirstShift), low), high).CopyTo(scratch.Slice((output * side) + x, lanes));
@@ -138,43 +178,12 @@ internal static class H265Transform
             for (var output = 0; output < side; output += lanes)
             {
                 var sum = Vector<int>.Zero;
-                for (var j = 0; j <= lastColumn; j++)
+                for (var innerIndex = 0; innerIndex <= lastColumn; innerIndex++)
                 {
-                    sum += new Vector<int>(scratch[(y * side) + j]) * new Vector<int>(table.Matrix.Slice((j * table.Step * table.RowStride) + output, lanes));
+                    sum += new Vector<int>(scratch[(y * side) + innerIndex]) * new Vector<int>(table.Matrix.Slice((innerIndex * table.Step * table.RowStride) + output, lanes));
                 }
 
                 Vector.ShiftRightArithmetic(sum + round, shift).CopyTo(block.Slice((y * side) + output, lanes));
-            }
-        }
-    }
-
-    /// <summary>Transforms every row of the intermediate values, rounding and writing the residual back to the block.</summary>
-    /// <param name="block">Receives the residual.</param>
-    /// <param name="scratch">The intermediate values.</param>
-    /// <param name="side">The block side.</param>
-    /// <param name="table">The matrix.</param>
-    /// <param name="lastColumn">The last column that holds values.</param>
-    /// <param name="shift">The right shift that scales the result.</param>
-    private static void Rows(Span<int> block, ReadOnlySpan<int> scratch, int side, H265TransformTable table, int lastColumn, int shift)
-    {
-        if (Vector.IsHardwareAccelerated && side >= Vector<int>.Count)
-        {
-            RowsWide(block, scratch, side, table, lastColumn, shift);
-            return;
-        }
-
-        var round = Vector128.Create(1 << (shift - 1));
-        for (var y = 0; y < side; y++)
-        {
-            for (var output = 0; output < side; output += Lanes)
-            {
-                var sum = Vector128<int>.Zero;
-                for (var j = 0; j <= lastColumn; j++)
-                {
-                    sum += Vector128.Create(scratch[(y * side) + j]) * Vector128.Create(table.Matrix.Slice((j * table.Step * table.RowStride) + output, Lanes));
-                }
-
-                Vector128.ShiftRightArithmetic(sum + round, shift).CopyTo(block.Slice((y * side) + output, Lanes));
             }
         }
     }

@@ -140,8 +140,8 @@ internal static class PamHeader
                 var name when name.SequenceEqual("BLACKANDWHITE_ALPHA"u8) => NetpbmTuple.BlackAndWhiteAlpha,
                 var name when name.SequenceEqual("GRAYSCALE"u8) => NetpbmTuple.Gray,
                 var name when name.SequenceEqual("GRAYSCALE_ALPHA"u8) => NetpbmTuple.GrayAlpha,
-                var name when name.SequenceEqual("RGB"u8) => NetpbmTuple.Rgb,
-                var name when name.SequenceEqual("RGB_ALPHA"u8) => NetpbmTuple.RgbAlpha,
+                var name when name.SequenceEqual("RGB"u8) => NetpbmTuple.RedGreenBlue,
+                var name when name.SequenceEqual("RGB_ALPHA"u8) => NetpbmTuple.RedGreenBlueAlpha,
                 _ => NetpbmTuple.Unknown,
             };
     }
@@ -173,8 +173,8 @@ internal static class PamHeader
     {
         NetpbmTuple.Gray or NetpbmTuple.BlackAndWhite => NetpbmLayout.GrayDepth,
         NetpbmTuple.GrayAlpha or NetpbmTuple.BlackAndWhiteAlpha => NetpbmLayout.GrayAlphaDepth,
-        NetpbmTuple.Rgb => NetpbmLayout.RgbDepth,
-        NetpbmTuple.RgbAlpha => NetpbmLayout.RgbAlphaDepth,
+        NetpbmTuple.RedGreenBlue => NetpbmLayout.RedGreenBlueDepth,
+        NetpbmTuple.RedGreenBlueAlpha => NetpbmLayout.RedGreenBlueAlphaDepth,
         _ => 1,
     };
 
@@ -185,8 +185,8 @@ internal static class PamHeader
     {
         NetpbmLayout.GrayDepth => NetpbmTuple.Gray,
         NetpbmLayout.GrayAlphaDepth => NetpbmTuple.GrayAlpha,
-        NetpbmLayout.RgbDepth => NetpbmTuple.Rgb,
-        NetpbmLayout.RgbAlphaDepth => NetpbmTuple.RgbAlpha,
+        NetpbmLayout.RedGreenBlueDepth => NetpbmTuple.RedGreenBlue,
+        NetpbmLayout.RedGreenBlueAlphaDepth => NetpbmTuple.RedGreenBlueAlpha,
         _ => NetpbmTuple.Unknown,
     };
 

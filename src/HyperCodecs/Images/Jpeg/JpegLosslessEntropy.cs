@@ -25,7 +25,7 @@ internal readonly ref struct JpegLosslessEntropy(
     /// <summary>Reconstructs the sample units in the current scan.</summary>
     /// <param name="source">The source after the scan header.</param>
     /// <param name="components">The component planes in frame order.</param>
-    /// <param name="selectors">The components in scan order with their DC table selectors.</param>
+    /// <param name="selectors">The components in scan order with their average table selectors.</param>
     /// <param name="interleavedUnits">The minimum coded unit grid for interleaved scans.</param>
     /// <param name="restartInterval">The number of units between restart markers, or zero when disabled.</param>
     /// <param name="cancellationToken">Cancels sample reconstruction.</param>
@@ -92,7 +92,7 @@ internal readonly ref struct JpegLosslessEntropy(
     /// <summary>Reads the samples of one component within a minimum coded unit.</summary>
     /// <param name="bits">The entropy reader.</param>
     /// <param name="component">The destination plane.</param>
-    /// <param name="table">The DC table selector.</param>
+    /// <param name="table">The average table selector.</param>
     /// <param name="position">The minimum coded unit position and layout.</param>
     private void ReadUnit(scoped ref JpegEntropyBits bits, in JpegComponent component, int table, JpegLosslessUnit position)
     {

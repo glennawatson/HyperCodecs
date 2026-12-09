@@ -6,7 +6,7 @@ namespace HyperCodecs.Images.Tiff;
 
 /// <summary>Reads the page fields required by the pixel decoder.</summary>
 /// <param name="source">The TIFF file.</param>
-/// <param name="directory">The selected page's IFD.</param>
+/// <param name="directory">The selected page's image file directory.</param>
 /// <param name="cancellationToken">Cancels field discovery.</param>
 internal readonly ref struct TiffPageFields(ReadOnlySpan<byte> source, TiffDirectory directory, CancellationToken cancellationToken)
 {

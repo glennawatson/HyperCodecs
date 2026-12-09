@@ -9,7 +9,7 @@ using HyperCodecs.Video.H263;
 namespace HyperCodecs.Tests;
 
 /// <summary>Checks the independent pictures, residuals and reference lifetime of the baseline encoder.</summary>
-public sealed class H263EncoderTests
+public sealed partial class H263EncoderTests
 {
     /// <summary>The sub-QCIF width.</summary>
     private const int Width = 128;
@@ -136,13 +136,18 @@ public sealed class H263EncoderTests
     /// <summary>Checks whole-pixel, horizontal, vertical and diagonal prediction against scalar rounding and scoring.</summary>
     /// <param name="halfColumn">One when the prediction uses the next column.</param>
     /// <param name="halfRow">One when the prediction uses the next row.</param>
+    /// <param name="roundsDown">Whether the prediction rounds down.</param>
     /// <returns>The interpolation and score checks.</returns>
     [Test]
-    [Arguments(0, 0)]
-    [Arguments(1, 0)]
-    [Arguments(0, 1)]
-    [Arguments(1, 1)]
-    public async Task MotionRows_MatchScalarPredictionAndScore(int halfColumn, int halfRow)
+    [Arguments(0, 0, false)]
+    [Arguments(1, 0, false)]
+    [Arguments(0, 1, false)]
+    [Arguments(1, 1, false)]
+    [Arguments(0, 0, true)]
+    [Arguments(1, 0, true)]
+    [Arguments(0, 1, true)]
+    [Arguments(1, 1, true)]
+    public async Task MotionRows_MatchScalarPredictionAndScore(int halfColumn, int halfRow, bool roundsDown)
     {
         const int Samples = H263Format.MacroblockSide;
         const int Stride = Samples + 1;
@@ -156,14 +161,14 @@ public sealed class H263EncoderTests
         // Put the last predicted pixel at the end of the available contributing row.
         var offset = 1 - halfColumn;
         var lower = halfRow * Stride;
-        var predicted = H263MotionRows.Predict(reference, offset, halfColumn, lower, roundsDown: false);
+        var predicted = H263MotionRows.Predict(reference, offset, halfColumn, lower, roundsDown);
         var expectedError = 0;
         Span<byte> expected = stackalloc byte[Samples];
         Span<byte> actual = stackalloc byte[Samples];
         predicted.CopyTo(actual);
         for (var index = 0; index < Samples; index++)
         {
-            expected[index] = H263Motion.Interpolate(reference, offset + index, halfColumn, lower, roundsDown: false);
+            expected[index] = H263Motion.Interpolate(reference, offset + index, halfColumn, lower, roundsDown);
             expectedError += Math.Abs(source[index] - expected[index]);
         }
 

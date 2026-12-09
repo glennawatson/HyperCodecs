@@ -24,13 +24,13 @@ public sealed class TiffRasterTests
     private const ushort WordBits = 16;
 
     /// <summary>The byte count of an RGB24 pixel.</summary>
-    private const int RgbBytes = 3;
+    private const int RedGreenBlueBytes = 3;
 
     /// <summary>The untouched suffix of a caller-owned buffer.</summary>
     private const byte Canary = 0xA5;
 
-    /// <summary>A one-pixel TIFF with four interleaved eight-bit CMYK ink samples.</summary>
-    private const string Cmyk =
+    /// <summary>A one-pixel TIFF with four interleaved eight-bit cyan-magenta-yellow-black ink samples.</summary>
+    private const string CyanMagentaYellowBlack =
         "49492A00080000000900"
         + "00010400010000000100000001010400010000000100000002010300040000007A000000"
         + "030103000100000001000000060103000100000005000000110104000100000082000000"
@@ -38,7 +38,7 @@ public sealed class TiffRasterTests
         + "00000000080008000800080000408080";
 
     /// <summary>A separated 16-bit TIFF whose low bytes would change the rounded ink values.</summary>
-    private const string Cmyk16 =
+    private const string CyanMagentaYellowBlack16 =
         "49492A00080000000900"
         + "00010400010000000100000001010400010000000100000002010300040000007A000000"
         + "030103000100000001000000060103000100000005000000110104000100000082000000"
@@ -53,8 +53,8 @@ public sealed class TiffRasterTests
         + "16010400010000000100000017010400010000000100000040010300060000007A000000"
         + "00000000001100AA002200BB003300CC40";
 
-    /// <summary>A one-pixel 16-bit TIFF with straight alpha following RGB.</summary>
-    private const string Rgba16 =
+    /// <summary>A one-pixel 16-bit TIFF with straight alpha following red-green-blue.</summary>
+    private const string RedGreenBlueAlpha16 =
         "49492A00080000000A00"
         + "000104000100000001000000010104000100000001000000020103000400000086000000"
         + "03010300010000000100000006010300010000000200000011010400010000008E000000"
@@ -151,9 +151,9 @@ public sealed class TiffRasterTests
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The pending channel assertion.</returns>
     [Test]
-    public async Task DecodeRgba16_Truncate_KeepsColourAndOpacityHighBytes(CancellationToken cancellationToken)
+    public async Task DecodeRedGreenBlueAlpha16_Truncate_KeepsColourAndOpacityHighBytes(CancellationToken cancellationToken)
     {
-        var raster = TiffImages.OpenRaster(Convert.FromHexString(Rgba16), 0, TiffRasterConversion.Truncate, cancellationToken);
+        var raster = TiffImages.OpenRaster(Convert.FromHexString(RedGreenBlueAlpha16), 0, TiffRasterConversion.Truncate, cancellationToken);
         var output = new byte[raster.ByteCount];
         raster.Decode(output, cancellationToken);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo("03020104");
@@ -178,55 +178,55 @@ public sealed class TiffRasterTests
     /// <param name="cancellationToken">Cancels reference reads and decoding.</param>
     /// <returns>A task representing the asynchronous assertions.</returns>
     [Test]
-    public async Task DecodeRgb24_ClippedPlanarDeflateTiles_MatchesIndependentReference(CancellationToken cancellationToken)
+    public async Task DecodeRedGreenBlue24_ClippedPlanarDeflateTiles_MatchesIndependentReference(CancellationToken cancellationToken)
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         var tiff = await File.ReadAllBytesAsync(Path.Combine(directory, "image-planar-deflate-tiled.tif"), cancellationToken);
         var png = await File.ReadAllBytesAsync(Path.Combine(directory, "image-planar-deflate-reference.png"), cancellationToken);
         var size = ImageDecoders.GetSize(png, cancellationToken);
-        var rgba = new byte[size.RgbaByteCount];
-        _ = ImageDecoders.Decode(png, rgba, cancellationToken);
+        var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
+        _ = ImageDecoders.Decode(png, redGreenBlueAlpha, cancellationToken);
         var raster = TiffImages.OpenRaster(tiff, 0, cancellationToken);
         var format = raster.Format;
         var actualSize = raster.Size;
-        var rgb = new byte[raster.ByteCount];
-        raster.Decode(rgb, cancellationToken);
+        var redGreenBlue = new byte[raster.ByteCount];
+        raster.Decode(redGreenBlue, cancellationToken);
 
-        await Assert.That(format).IsEqualTo(TiffRasterFormat.Rgb24);
+        await Assert.That(format).IsEqualTo(TiffRasterFormat.RedGreenBlue24);
         await Assert.That(actualSize).IsEqualTo(size);
-        await Assert.That(MatchesRgb(rgba, rgb)).IsTrue();
+        await Assert.That(MatchesRedGreenBlue(redGreenBlueAlpha, redGreenBlue)).IsTrue();
     }
 
-    /// <summary>Checks RGB output from palette and CMYK samples without an RGBA conversion buffer.</summary>
+    /// <summary>Checks red-green-blue output from palette and cyan-magenta-yellow-black samples without a red-green-blue-alpha conversion buffer.</summary>
     /// <param name="hex">The complete TIFF as hexadecimal bytes.</param>
-    /// <param name="rgb">The expected packed RGB bytes.</param>
+    /// <param name="redGreenBlue">The expected packed red-green-blue bytes.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>A task representing the asynchronous assertions.</returns>
     [Test]
-    [Arguments(Cmyk, "7F5F3F")]
+    [Arguments(CyanMagentaYellowBlack, "7F5F3F")]
     [Arguments(Palette, "112233AABBCC")]
-    public async Task DecodeRgb24_NonRgbSamples_MatchesReference(string hex, string rgb, CancellationToken cancellationToken)
+    public async Task DecodeRedGreenBlue24_NonRedGreenBlueSamples_MatchesReference(string hex, string redGreenBlue, CancellationToken cancellationToken)
     {
         var raster = TiffImages.OpenRaster(Convert.FromHexString(hex), 0, cancellationToken);
         var format = raster.Format;
         var output = new byte[raster.ByteCount];
         raster.Decode(output, cancellationToken);
 
-        await Assert.That(format).IsEqualTo(TiffRasterFormat.Rgb24);
-        await Assert.That(Convert.ToHexString(output)).IsEqualTo(rgb);
+        await Assert.That(format).IsEqualTo(TiffRasterFormat.RedGreenBlue24);
+        await Assert.That(Convert.ToHexString(output)).IsEqualTo(redGreenBlue);
     }
 
-    /// <summary>Uses the selected rounding rule for CMYK ink products that fall between byte values.</summary>
+    /// <summary>Uses the selected rounding rule for cyan-magenta-yellow-black ink products that fall between byte values.</summary>
     /// <param name="conversion">The selected sample and ink conversion.</param>
-    /// <param name="expected">The expected RGB bytes in hexadecimal.</param>
+    /// <param name="expected">The expected red-green-blue bytes in hexadecimal.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The pending output assertion.</returns>
     [Test]
     [Arguments(TiffRasterConversion.Nearest, "7F3F01")]
     [Arguments(TiffRasterConversion.Truncate, "7E3E00")]
-    public async Task DecodeRgb24_Cmyk_AppliesSelectedRounding(TiffRasterConversion conversion, string expected, CancellationToken cancellationToken)
+    public async Task DecodeRedGreenBlue24_CyanMagentaYellowBlack_AppliesSelectedRounding(TiffRasterConversion conversion, string expected, CancellationToken cancellationToken)
     {
-        var file = Convert.FromHexString(Cmyk);
+        var file = Convert.FromHexString(CyanMagentaYellowBlack);
         Convert.FromHexString("0181FE80").CopyTo(file.AsSpan(file.Length - ImageSize.PixelBytes));
         var raster = TiffImages.OpenRaster(file, 0, conversion, cancellationToken);
         var output = new byte[raster.ByteCount];
@@ -234,13 +234,13 @@ public sealed class TiffRasterTests
         await Assert.That(Convert.ToHexString(output)).IsEqualTo(expected);
     }
 
-    /// <summary>Reduces the precision of each ink before calculating an eight-bit RGB channel.</summary>
+    /// <summary>Reduces the precision of each ink before calculating an eight-bit red-green-blue channel.</summary>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The pending output assertion.</returns>
     [Test]
-    public async Task DecodeRgb24_Cmyk16_TruncatesBeforeMultiplying(CancellationToken cancellationToken)
+    public async Task DecodeRedGreenBlue24_CyanMagentaYellowBlack16_TruncatesBeforeMultiplying(CancellationToken cancellationToken)
     {
-        var raster = TiffImages.OpenRaster(Convert.FromHexString(Cmyk16), 0, TiffRasterConversion.Truncate, cancellationToken);
+        var raster = TiffImages.OpenRaster(Convert.FromHexString(CyanMagentaYellowBlack16), 0, TiffRasterConversion.Truncate, cancellationToken);
         var output = new byte[raster.ByteCount];
         raster.Decode(output, cancellationToken);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo("7E3E00");
@@ -249,12 +249,12 @@ public sealed class TiffRasterTests
     /// <summary>Checks arbitrary ink values and strip widths against the complete per-pixel calculation.</summary>
     /// <param name="cancellationToken">Cancels decoding.</param>
     [Test]
-    public void DecodeRgb24_GeneratedCmykStrips_PreserveChannelOrder(CancellationToken cancellationToken)
+    public void DecodeRedGreenBlue24_GeneratedCyanMagentaYellowBlackStrips_PreserveChannelOrder(CancellationToken cancellationToken)
     {
-        const int MaxWidth = 89;
+        const int MaximumWidth = 89;
         const int Iterations = 128;
-        Gen.SelectMany(Gen.Int[1, MaxWidth], static width => Gen.Byte.Array[width * ImageSize.PixelBytes]).Sample(
-            samples => MatchesGeneratedCmyk(samples, cancellationToken),
+        Gen.SelectMany(Gen.Int[1, MaximumWidth], static width => Gen.Byte.Array[width * ImageSize.PixelBytes]).Sample(
+            samples => MatchesGeneratedCyanMagentaYellowBlack(samples, cancellationToken),
             iter: Iterations,
             threads: 1);
     }
@@ -268,22 +268,22 @@ public sealed class TiffRasterTests
     [Arguments(TiffEncodingCompression.PackBits)]
     [Arguments(TiffEncodingCompression.Lzw)]
     [Arguments(TiffEncodingCompression.Deflate)]
-    public async Task DecodeBgra32_EncodedStrips_PreservesEveryChannel(TiffEncodingCompression compression, CancellationToken cancellationToken)
+    public async Task DecodeBlueGreenRedAlpha32_EncodedStrips_PreservesEveryChannel(TiffEncodingCompression compression, CancellationToken cancellationToken)
     {
         const int Width = 5;
-        var rgba = Convert.FromHexString("123456FFA1B2C30013579B80708090201122333F");
+        var redGreenBlueAlpha = Convert.FromHexString("123456FFA1B2C30013579B80708090201122333F");
         var writer = new ArrayBufferWriter<byte>();
-        TiffImages.Encode(rgba, new(Width, 1), writer, compression, cancellationToken);
+        TiffImages.Encode(redGreenBlueAlpha, new(Width, 1), writer, compression, cancellationToken);
         var raster = TiffImages.OpenRaster(writer.WrittenMemory, 0, cancellationToken);
         var format = raster.Format;
         var output = new byte[raster.ByteCount];
         raster.Decode(output, cancellationToken);
 
-        await Assert.That(format).IsEqualTo(TiffRasterFormat.Bgra32);
+        await Assert.That(format).IsEqualTo(TiffRasterFormat.BlueGreenRedAlpha32);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo("563412FFC3B2A1009B571380908070203322113F");
     }
 
-    /// <summary>Converts associated colour to straight BGRA under both rounding rules.</summary>
+    /// <summary>Converts associated colour to straight blue-green-red-alpha under both rounding rules.</summary>
     /// <param name="conversion">The selected straight-colour conversion.</param>
     /// <param name="expected">The expected visible and transparent colours.</param>
     /// <param name="cancellationToken">Cancels encoding and decoding.</param>
@@ -291,7 +291,7 @@ public sealed class TiffRasterTests
     [Test]
     [Arguments(TiffRasterConversion.Nearest, "BF40808000000000")]
     [Arguments(TiffRasterConversion.Truncate, "BF3F7F8033221100")]
-    public async Task DecodeBgra32_AssociatedAlpha_RestoresStraightColour(TiffRasterConversion conversion, string expected, CancellationToken cancellationToken)
+    public async Task DecodeBlueGreenRedAlpha32_AssociatedAlpha_RestoresStraightColour(TiffRasterConversion conversion, string expected, CancellationToken cancellationToken)
     {
         const int Width = 2;
         var writer = new ArrayBufferWriter<byte>();
@@ -309,9 +309,9 @@ public sealed class TiffRasterTests
     [Test]
     public void DecodeGray8_GeneratedStrips_PreserveEverySample(CancellationToken cancellationToken)
     {
-        const int MaxWidth = 265;
+        const int MaximumWidth = 265;
         const int Iterations = 128;
-        Gen.SelectMany(Gen.Int[1, MaxWidth], static width => Gen.Byte.Array[width]).Sample(
+        Gen.SelectMany(Gen.Int[1, MaximumWidth], static width => Gen.Byte.Array[width]).Sample(
             samples => MatchesGeneratedGray(samples, 0, cancellationToken) && MatchesGeneratedGray(samples, 1, cancellationToken),
             iter: Iterations,
             threads: 1);
@@ -411,7 +411,7 @@ public sealed class TiffRasterTests
         var size = new ImageSize(Width, Height);
         var payload = Convert.FromHexString("28B52FFD24805D000020259943FF0100F9D41101228A7C96");
         var source = GrayStrip(payload, size, TiffSampleLayout.ByteBits, ZstandardCompression, 1, 1);
-        var memory = new byte[size.RgbaByteCount];
+        var memory = new byte[size.RedGreenBlueAlphaByteCount];
         var streamed = new byte[memory.Length];
         await using var stream = new MemoryStream(source, false);
         await Assert.That(TiffImages.Decode(source, 0, memory, cancellationToken)).IsEqualTo(size);
@@ -509,10 +509,10 @@ public sealed class TiffRasterTests
         var raster = TiffImages.OpenRaster(file, 0, cancellationToken);
         var output = new byte[raster.ByteCount];
         raster.Decode(output, cancellationToken);
-        var xor = photo == 0 ? byte.MaxValue : 0;
+        var exclusiveOr = photo == 0 ? byte.MaxValue : 0;
         for (var index = 0; index < samples.Length; index++)
         {
-            if (output[index] != (samples[index] ^ xor))
+            if (output[index] != (samples[index] ^ exclusiveOr))
             {
                 return false;
             }
@@ -521,16 +521,16 @@ public sealed class TiffRasterTests
         return true;
     }
 
-    /// <summary>Checks both precision rules on a generated uncompressed CMYK strip.</summary>
+    /// <summary>Checks both precision rules on a generated uncompressed cyan-magenta-yellow-black strip.</summary>
     /// <param name="samples">Four ink bytes per pixel.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>Whether every converted channel matches.</returns>
-    private static bool MatchesGeneratedCmyk(ReadOnlySpan<byte> samples, CancellationToken cancellationToken)
+    private static bool MatchesGeneratedCyanMagentaYellowBlack(ReadOnlySpan<byte> samples, CancellationToken cancellationToken)
     {
         const int DirectoryOffset = sizeof(ulong);
         const int StripLengthEntry = 8;
         var width = samples.Length / ImageSize.PixelBytes;
-        var template = Convert.FromHexString(Cmyk);
+        var template = Convert.FromHexString(CyanMagentaYellowBlack);
         var headerLength = template.Length - ImageSize.PixelBytes;
         var file = new byte[headerLength + samples.Length];
         template.AsSpan(0, headerLength).CopyTo(file);
@@ -540,59 +540,59 @@ public sealed class TiffRasterTests
         samples.CopyTo(file.AsSpan(headerLength));
 
         var raster = TiffImages.OpenRaster(file, 0, TiffRasterConversion.Truncate, cancellationToken);
-        var rgb = new byte[raster.ByteCount];
-        raster.Decode(rgb, cancellationToken);
-        if (!MatchesInk(samples, rgb, truncate: true))
+        var redGreenBlue = new byte[raster.ByteCount];
+        raster.Decode(redGreenBlue, cancellationToken);
+        if (!MatchesInk(samples, redGreenBlue, truncate: true))
         {
             return false;
         }
 
-        TiffImages.OpenRaster(file, 0, cancellationToken).Decode(rgb, cancellationToken);
-        return MatchesInk(samples, rgb, truncate: false);
+        TiffImages.OpenRaster(file, 0, cancellationToken).Decode(redGreenBlue, cancellationToken);
+        return MatchesInk(samples, redGreenBlue, truncate: false);
     }
 
-    /// <summary>Compares each RGB value with a reference calculation from the encoded ink samples.</summary>
-    /// <param name="cmyk">The original interleaved ink bytes.</param>
-    /// <param name="rgb">The packed RGB raster.</param>
+    /// <summary>Compares each red-green-blue value with a reference calculation from the encoded ink samples.</summary>
+    /// <param name="cyanMagentaYellowBlack">The original interleaved ink bytes.</param>
+    /// <param name="redGreenBlue">The packed red-green-blue raster.</param>
     /// <param name="truncate">Whether the products are truncated without a rounding bias.</param>
     /// <returns>Whether the three channels of every pixel agree.</returns>
-    private static bool MatchesInk(ReadOnlySpan<byte> cmyk, ReadOnlySpan<byte> rgb, bool truncate)
+    private static bool MatchesInk(ReadOnlySpan<byte> cyanMagentaYellowBlack, ReadOnlySpan<byte> redGreenBlue, bool truncate)
     {
         const int ExistingBias = 128;
         var bias = truncate ? 0 : ExistingBias;
-        for (var offset = 0; offset < rgb.Length; offset += RgbBytes)
+        for (var offset = 0; offset < redGreenBlue.Length; offset += RedGreenBlueBytes)
         {
-            var light = byte.MaxValue - (decimal)cmyk[RgbBytes];
-            for (var channel = 0; channel < RgbBytes; channel++)
+            var light = byte.MaxValue - (decimal)cyanMagentaYellowBlack[RedGreenBlueBytes];
+            for (var channel = 0; channel < RedGreenBlueBytes; channel++)
             {
-                var ink = byte.MaxValue - cmyk[channel];
-                if (rgb[offset + channel] != (byte)(((light * ink) + bias) / byte.MaxValue))
+                var ink = byte.MaxValue - cyanMagentaYellowBlack[channel];
+                if (redGreenBlue[offset + channel] != (byte)(((light * ink) + bias) / byte.MaxValue))
                 {
                     return false;
                 }
             }
 
-            cmyk = cmyk[ImageSize.PixelBytes..];
+            cyanMagentaYellowBlack = cyanMagentaYellowBlack[ImageSize.PixelBytes..];
         }
 
         return true;
     }
 
-    /// <summary>Compares every packed RGB triplet with its independent RGBA reference.</summary>
-    /// <param name="reference">The independent reference rendered as RGBA.</param>
-    /// <param name="rgb">The decoded RGB24 pixels.</param>
-    /// <returns>Whether the RGB channels agree.</returns>
-    private static bool MatchesRgb(ReadOnlySpan<byte> reference, ReadOnlySpan<byte> rgb)
+    /// <summary>Compares every packed red-green-blue triplet with its independent red-green-blue-alpha reference.</summary>
+    /// <param name="reference">The independent reference rendered as red-green-blue-alpha.</param>
+    /// <param name="redGreenBlue">The decoded RGB24 pixels.</param>
+    /// <returns>Whether the red-green-blue channels agree.</returns>
+    private static bool MatchesRedGreenBlue(ReadOnlySpan<byte> reference, ReadOnlySpan<byte> redGreenBlue)
     {
-        while (!rgb.IsEmpty)
+        while (!redGreenBlue.IsEmpty)
         {
-            if (!reference[..RgbBytes].SequenceEqual(rgb[..RgbBytes]))
+            if (!reference[..RedGreenBlueBytes].SequenceEqual(redGreenBlue[..RedGreenBlueBytes]))
             {
                 return false;
             }
 
             reference = reference[ImageSize.PixelBytes..];
-            rgb = rgb[RgbBytes..];
+            redGreenBlue = redGreenBlue[RedGreenBlueBytes..];
         }
 
         return true;

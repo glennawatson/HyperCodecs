@@ -25,7 +25,7 @@ internal static class FlacPcmOutput
         var samples = output.Append(size * channels);
         if (channels == Stereo)
         {
-            WriteStereo(planes[0].AsSpan(FlacPredictors.Padding, size), planes[1].AsSpan(FlacPredictors.Padding, size), scale, samples);
+            WriteStereo(planes[0].AsSpan(FlacPredictors.Padding, size), planes[1].AsSpan(FlacPredictors.Padding, size), scale, samples, Vector128.IsHardwareAccelerated);
             return;
         }
 
@@ -44,9 +44,10 @@ internal static class FlacPcmOutput
     /// <param name="right">The right channel.</param>
     /// <param name="scale">The factor for the original PCM depth.</param>
     /// <param name="samples">The interleaved PCM output.</param>
-    private static void WriteStereo(ReadOnlySpan<int> left, ReadOnlySpan<int> right, float scale, Span<float> samples)
+    /// <param name="vectors">Whether to convert whole groups with vectors before the scalar tail; tests pass both values.</param>
+    internal static void WriteStereo(ReadOnlySpan<int> left, ReadOnlySpan<int> right, float scale, Span<float> samples, bool vectors)
     {
-        var index = Vector128.IsHardwareAccelerated ? WriteStereoVectors(left, right, scale, samples) : 0;
+        var index = vectors ? WriteStereoVectors(left, right, scale, samples) : 0;
         for (; index < left.Length; index++)
         {
             var pair = index * Stereo;
@@ -68,11 +69,11 @@ internal static class FlacPcmOutput
         var scaleVector = Vector128.Create(scale);
         for (; index <= left.Length - width; index += width)
         {
-            var l = (Vector128.ConvertToSingle(Vector128.Create(left[index..])) * scaleVector).AsByte();
-            var r = (Vector128.ConvertToSingle(Vector128.Create(right[index..])) * scaleVector).AsByte();
+            var leftBytes = (Vector128.ConvertToSingle(Vector128.Create(left[index..])) * scaleVector).AsByte();
+            var rightBytes = (Vector128.ConvertToSingle(Vector128.Create(right[index..])) * scaleVector).AsByte();
             var pair = index * Stereo;
-            VectorZip.LowerDoubleWords(l, r).AsSingle().CopyTo(samples[pair..]);
-            VectorZip.UpperDoubleWords(l, r).AsSingle().CopyTo(samples[(pair + width)..]);
+            VectorZip.LowerDoubleWords(leftBytes, rightBytes).AsSingle().CopyTo(samples[pair..]);
+            VectorZip.UpperDoubleWords(leftBytes, rightBytes).AsSingle().CopyTo(samples[(pair + width)..]);
         }
 
         return index;

@@ -35,16 +35,16 @@ internal readonly record struct TgaHeader(
     internal const int ByteBits = 8;
 
     /// <summary>The depth of packed RGB555 with one unused bit.</summary>
-    internal const int Rgb555Depth = 15;
+    internal const int RedGreenBlue555Depth = 15;
 
     /// <summary>The depth of a two-byte sample.</summary>
     internal const int WordBits = 16;
 
     /// <summary>The depth of BGR888 in bits.</summary>
-    internal const int BgrDepth = 24;
+    internal const int BlueGreenRedDepth = 24;
 
     /// <summary>The depth of BGRA8888 in bits.</summary>
-    internal const int BgraDepth = 32;
+    internal const int BlueGreenRedAlphaDepth = 32;
 
     /// <summary>The fixed file header length.</summary>
     private const int HeaderLength = 18;
@@ -74,7 +74,7 @@ internal readonly record struct TgaHeader(
     private const int DescriptorOffset = 17;
 
     /// <summary>The image type bit marking a run-length stream.</summary>
-    private const int RleFlag = 0x08;
+    private const int RunLengthFlag = 0x08;
 
     /// <summary>The descriptor bits identifying attribute count.</summary>
     private const int AttributeMask = 0x0F;
@@ -122,12 +122,12 @@ internal readonly record struct TgaHeader(
         }
 
         var type = source[ImageTypeOffset];
-        var kind = type & ~RleFlag;
+        var kind = type & ~RunLengthFlag;
         var depth = source[DepthOffset];
         var descriptor = source[DescriptorOffset];
         var size = new ImageSize(ReadWord(source, WidthOffset), ReadWord(source, HeightOffset));
         var palette = ReadPalette(source);
-        header = new(size, kind, depth, descriptor, (type & RleFlag) != 0, palette);
+        header = new(size, kind, depth, descriptor, (type & RunLengthFlag) != 0, palette);
         return header.IsSupported(source.Length);
     }
 
@@ -139,7 +139,7 @@ internal readonly record struct TgaHeader(
     /// <summary>Checks the colour map and true-colour depths this reader supports.</summary>
     /// <param name="depth">The number of bits per sample.</param>
     /// <returns>Whether the sample layout is supported.</returns>
-    internal static bool IsColorDepth(int depth) => depth is Rgb555Depth or WordBits or BgrDepth or BgraDepth;
+    internal static bool IsColorDepth(int depth) => depth is RedGreenBlue555Depth or WordBits or BlueGreenRedDepth or BlueGreenRedAlphaDepth;
 
     /// <summary>Reads the colour map fields when the file header says a map is present.</summary>
     /// <param name="source">The encoded image.</param>

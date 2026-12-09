@@ -43,13 +43,13 @@ public sealed class Jpeg2000BlockEncodingTests
     [Test]
     public void EncodePlanarCodestream_RandomBlockStyles_AreLossless(CancellationToken token)
     {
-        const int MaxSide = 29;
-        const int MaxLayers = 6;
+        const int MaximumSide = 29;
+        const int MaximumLayers = 6;
         const int Cases = 96;
         Gen.Select(
-                Gen.Int[1, MaxSide],
-                Gen.Int[1, MaxSide],
-                Gen.Int[1, MaxLayers],
+                Gen.Int[1, MaximumSide],
+                Gen.Int[1, MaximumSide],
+                Gen.Int[1, MaximumLayers],
                 Gen.Int[0, (int)Jpeg2000BlockStyle.All],
                 Gen.Int,
                 static (width, height, layers, style, seed) => new Input(new(width, height), layers, (Jpeg2000BlockStyle)style, seed))
@@ -105,8 +105,8 @@ public sealed class Jpeg2000BlockEncodingTests
         var source = output.WrittenSpan;
         var coding = Jpeg2000Header.ReadMainHeader(source, Jpeg2000Header.ReadSize(source), validatedPrecision: true, token).Coding;
         var actual = new int[input.Length];
-        var info = Jpeg2000Decoder.DecodePlanar(source, actual, token);
-        return info.Size == size && coding.BlockStyle == style && actual.AsSpan().SequenceEqual(input);
+        var information = Jpeg2000Decoder.DecodePlanar(source, actual, token);
+        return information.Size == size && coding.BlockStyle == style && actual.AsSpan().SequenceEqual(input);
     }
 
     /// <summary>Groups one generated coding case.</summary>

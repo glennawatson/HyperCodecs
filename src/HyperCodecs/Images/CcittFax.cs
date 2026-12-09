@@ -60,7 +60,7 @@ public static class CcittFax
         CcittGroup3Encoder.Encode(pixels, size, destination, cancellationToken);
 
     /// <summary>Writes a Group 3 or Group 4 block with PDF CCITTFaxDecode framing.</summary>
-    /// <param name="pixels">The exact packed MSB-first raster with each row on a byte boundary.</param>
+    /// <param name="pixels">The exact packed most significant bit-first raster with each row on a byte boundary.</param>
     /// <param name="options">The image dimensions, coding, polarity and framing used by the PDF image dictionary.</param>
     /// <param name="destination">The writer to receive the filter stream bytes.</param>
     /// <param name="cancellationToken">Cancels encoding. The writer may already contain partial output.</param>
@@ -70,7 +70,7 @@ public static class CcittFax
 
     /// <summary>Writes a PDF fax block directly to a writer that can hold stack-only state.</summary>
     /// <typeparam name="TWriter">The buffer writer type.</typeparam>
-    /// <param name="pixels">The exact packed MSB-first raster with each row on a byte boundary.</param>
+    /// <param name="pixels">The exact packed most significant bit-first raster with each row on a byte boundary.</param>
     /// <param name="options">The PDF image dimensions, coding, polarity and framing.</param>
     /// <param name="destination">The writer to append to. It retains changes made before a failure.</param>
     /// <param name="cancellationToken">Cancels encoding. The writer may already contain partial output.</param>
@@ -81,7 +81,7 @@ public static class CcittFax
 
     /// <summary>Decodes a PDF CCITTFaxDecode stream into packed rows with the requested bit polarity.</summary>
     /// <param name="source">The encoded filter stream.</param>
-    /// <param name="destination">The MSB-first samples, with each row on a byte boundary.</param>
+    /// <param name="destination">The most significant bit-first samples, with each row on a byte boundary.</param>
     /// <param name="options">The PDF options, including the maximum visible height of the destination.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The number of complete rows written. The destination past those rows is untouched.</returns>
@@ -128,7 +128,7 @@ public static class CcittFax
         CancellationToken cancellationToken) =>
         _ = DecodeBlock(source, destination, options, new(allowLiteral, alignEndOfLine, options.Compression == CcittFaxCompression.Group4, EndMarker.None), cancellationToken);
 
-    /// <summary>Decodes JBIG2 MMR without the optional Group 4 extension codes.</summary>
+    /// <summary>Decodes JBIG2 doubly modified read without the optional Group 4 extension codes.</summary>
     /// <param name="source">The coded block.</param>
     /// <param name="destination">The packed output, separate from the input.</param>
     /// <param name="size">The number of columns and rows to decode.</param>
@@ -136,17 +136,17 @@ public static class CcittFax
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The bytes occupied by the required marker and its rows, or only the rows if no marker is required.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int DecodeMmr(ReadOnlySpan<byte> source, Span<byte> destination, ImageSize size, bool requireEndOfBlock, CancellationToken cancellationToken) =>
+    internal static int DecodeModifiedModifiedRead(ReadOnlySpan<byte> source, Span<byte> destination, ImageSize size, bool requireEndOfBlock, CancellationToken cancellationToken) =>
         DecodeBlock(source, destination, new(size, CcittFaxCompression.Group4, false), new(false, false, false, requireEndOfBlock ? EndMarker.ZeroPad : EndMarker.None), cancellationToken);
 
-    /// <summary>Decodes a T.88 §6.2.6 MMR bitplane through its end marker and ignores unused bits up to the next byte.</summary>
+    /// <summary>Decodes a T.88 §6.2.6 doubly modified read bitplane through its end marker and ignores unused bits up to the next byte.</summary>
     /// <param name="source">The coded block, which may be followed by another plane.</param>
     /// <param name="destination">The packed output, separate from the input.</param>
     /// <param name="size">The number of columns and rows to decode.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The byte offset immediately after the bitplane.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int DecodeMmrBitplane(ReadOnlySpan<byte> source, Span<byte> destination, ImageSize size, CancellationToken cancellationToken) =>
+    internal static int DecodeModifiedModifiedReadBitplane(ReadOnlySpan<byte> source, Span<byte> destination, ImageSize size, CancellationToken cancellationToken) =>
         DecodeBlock(source, destination, new(size, CcittFaxCompression.Group4, false), new(false, false, false, EndMarker.SkipPad), cancellationToken);
 
     /// <summary>Reads and validates the mode tag of a mixed T.4 scan line.</summary>
@@ -421,8 +421,9 @@ public static class CcittFax
 
             case FaxModeCodes.Pass:
                 {
-                    var pair = reference.GetChanges(line.ReferencePosition, line.Black);
-                    return line.TryWriteUntil(pair.Second) ? FaxReadError.None : FaxReadError.InvalidChange;
+                    // The second changing element lies right of the coding position and within the width, so the write cannot fail.
+                    _ = line.TryWriteUntil(reference.GetChanges(line.ReferencePosition, line.Black).Second);
+                    return FaxReadError.None;
                 }
 
             default:

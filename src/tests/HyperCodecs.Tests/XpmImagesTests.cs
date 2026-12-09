@@ -42,7 +42,7 @@ public sealed class XpmImagesTests
         var input = await File.ReadAllBytesAsync(fixture, cancellationToken);
         var hash = await File.ReadAllTextAsync($"{fixture}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(input, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var actual = ImageDecoders.Decode(input, pixels, cancellationToken);
         await Assert.That(actual).IsEqualTo(new(PaletteSize, PaletteSize));
         await Assert.That(Convert.ToHexString(SHA256.HashData(pixels))).IsEqualTo(hash.Trim());
@@ -57,7 +57,7 @@ public sealed class XpmImagesTests
     {
         var input = await File.ReadAllBytesAsync(Fixture(TextFixture), cancellationToken);
         var size = ImageDecoders.GetSize(input, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var actual = ImageDecoders.Decode(input, pixels, cancellationToken);
         var expected = Convert.FromHexString("0000000087CEFAFF112233FF112233FF000000006B6B6BFF");
         await Assert.That(actual).IsEqualTo(new(TextWidth, TextHeight));
@@ -81,7 +81,7 @@ public sealed class XpmImagesTests
             "\"\\",
             };
             """u8.ToArray();
-        var pixels = new byte[ImageDecoders.GetSize(input, cancellationToken).RgbaByteCount];
+        var pixels = new byte[ImageDecoders.GetSize(input, cancellationToken).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(input, pixels, cancellationToken);
         await Assert.That(pixels.AsSpan().SequenceEqual(Convert.FromHexString("10A0F0FFAA2244FF"))).IsTrue();
     }
@@ -142,7 +142,7 @@ public sealed class XpmImagesTests
         try
         {
             var size = ImageDecoders.GetSize(encoded, cancellationToken);
-            var pixels = new byte[size.RgbaByteCount + 1];
+            var pixels = new byte[size.RedGreenBlueAlphaByteCount + 1];
             pixels[^1] = Sentinel;
             if (ImageDecoders.Decode(encoded, pixels, cancellationToken) != size || pixels[^1] != Sentinel)
             {

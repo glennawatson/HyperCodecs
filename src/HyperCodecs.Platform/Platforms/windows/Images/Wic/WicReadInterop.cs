@@ -10,6 +10,18 @@ namespace HyperCodecs.Platform.Imaging.Windows;
 /// <summary>Calls the input-side WIC COM interfaces defined in the Windows SDK's wincodec.h.</summary>
 internal static unsafe class WicReadInterop
 {
+    /// <summary>What the backend attempts to get a stream over the input.</summary>
+    private const string OpenStreamOperation = "opening the encoded input";
+
+    /// <summary>What the backend attempts to get the first frame.</summary>
+    private const string OpenFrameOperation = "opening the first frame";
+
+    /// <summary>What the backend attempts to read the size of a frame.</summary>
+    private const string SizeOperation = "reading the packed frame dimensions";
+
+    /// <summary>What the backend attempts to copy the pixels.</summary>
+    private const string CopyOperation = "copying straight RGBA pixels";
+
     /// <summary>The IWICImagingFactory::CreateStream slot.</summary>
     private const int CreateStreamSlot = 14;
 
@@ -59,22 +71,14 @@ internal static unsafe class WicReadInterop
     /// <param name="bytes">The encoded image address.</param>
     /// <param name="length">The exact number of accessible input bytes.</param>
     /// <param name="stream">Receives the reference, to be released by the caller.</param>
-    /// <returns>The WIC or COM status.</returns>
-    internal static int OpenStream(byte* bytes, uint length, void** stream)
+    /// <exception cref="IOException">Windows could not make the stream.</exception>
+    internal static void OpenStream(byte* bytes, uint length, void** stream)
     {
         void* factory = null;
         try
         {
-            var status = WicCom.Create(FactoryClass, FactoryInterface, &factory);
-            if (status < 0)
-            {
-                return status;
-            }
-
-            status = ((delegate* unmanaged[Stdcall]<void*, void**, int>)NativeCom.Slot(factory, CreateStreamSlot))(factory, stream);
-            return status < 0
-                ? status
-                : ((delegate* unmanaged[Stdcall]<void*, byte*, uint, int>)NativeCom.Slot(*stream, InitializeFromMemorySlot))(*stream, bytes, length);
+            WicCom.Create(FactoryClass, FactoryInterface, &factory, OpenStreamOperation);
+            InitializeStream(factory, bytes, length, stream);
         }
         finally
         {
@@ -82,33 +86,48 @@ internal static unsafe class WicReadInterop
         }
     }
 
+    /// <summary>Makes an IWICStream from a factory and points it at memory.</summary>
+    /// <param name="factory">The IWICImagingFactory.</param>
+    /// <param name="bytes">The encoded image address.</param>
+    /// <param name="length">The exact number of accessible input bytes.</param>
+    /// <param name="stream">Receives the reference, to be released by the caller.</param>
+    /// <exception cref="IOException">Windows could not make the stream.</exception>
+    internal static void InitializeStream(void* factory, byte* bytes, uint length, void** stream)
+    {
+        WicCom.Check(((delegate* unmanaged[Stdcall]<void*, void**, int>)NativeCom.Slot(factory, CreateStreamSlot))(factory, stream), OpenStreamOperation);
+        WicCom.Check(((delegate* unmanaged[Stdcall]<void*, byte*, uint, int>)NativeCom.Slot(*stream, InitializeFromMemorySlot))(*stream, bytes, length), OpenStreamOperation);
+    }
+
     /// <summary>Activates the exact codec class and acquires its first physical frame.</summary>
-    /// <param name="classId">The built-in decoder class.</param>
+    /// <param name="classIdentifier">The built-in decoder class.</param>
     /// <param name="stream">The encoded image stream.</param>
     /// <param name="decoder">Receives the decoder reference. The caller releases it even if reading failed.</param>
     /// <param name="frame">Receives the first frame reference when available.</param>
-    /// <returns>The WIC or COM status.</returns>
-    internal static int OpenFirstFrame(Guid classId, void* stream, void** decoder, void** frame)
+    /// <exception cref="IOException">Windows could not open the frame.</exception>
+    internal static void OpenFirstFrame(Guid classIdentifier, void* stream, void** decoder, void** frame)
     {
-        var status = WicCom.Create(classId, DecoderInterface, decoder);
-        if (status < 0)
-        {
-            return status;
-        }
+        WicCom.Create(classIdentifier, DecoderInterface, decoder, OpenFrameOperation);
+        InitializeFirstFrame(*decoder, stream, frame);
+    }
 
-        status = ((delegate* unmanaged[Stdcall]<void*, void*, uint, int>)NativeCom.Slot(*decoder, InitializeDecoderSlot))(*decoder, stream, MetadataOnDemand);
-        return status < 0
-            ? status
-            : ((delegate* unmanaged[Stdcall]<void*, uint, void**, int>)NativeCom.Slot(*decoder, GetFrameSlot))(*decoder, 0, frame);
+    /// <summary>Points a decoder at a stream and acquires its first physical frame.</summary>
+    /// <param name="decoder">The IWICBitmapDecoder.</param>
+    /// <param name="stream">The encoded image stream.</param>
+    /// <param name="frame">Receives the first frame reference when available.</param>
+    /// <exception cref="IOException">Windows could not open the frame.</exception>
+    internal static void InitializeFirstFrame(void* decoder, void* stream, void** frame)
+    {
+        WicCom.Check(((delegate* unmanaged[Stdcall]<void*, void*, uint, int>)NativeCom.Slot(decoder, InitializeDecoderSlot))(decoder, stream, MetadataOnDemand), OpenFrameOperation);
+        WicCom.Check(((delegate* unmanaged[Stdcall]<void*, uint, void**, int>)NativeCom.Slot(decoder, GetFrameSlot))(decoder, 0, frame), OpenFrameOperation);
     }
 
     /// <summary>Reads IWICBitmapSource dimensions in pixels.</summary>
     /// <param name="frame">The source or decoded frame.</param>
     /// <param name="width">Receives the number of columns.</param>
     /// <param name="height">Receives the number of rows.</param>
-    /// <returns>The WIC status.</returns>
+    /// <exception cref="IOException">Windows could not read the dimensions.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int GetSize(void* frame, out uint width, out uint height)
+    internal static void GetSize(void* frame, out uint width, out uint height)
     {
         Unsafe.SkipInit(out width);
         Unsafe.SkipInit(out height);
@@ -116,7 +135,7 @@ internal static unsafe class WicReadInterop
         {
             fixed (uint* rows = &height)
             {
-                return ((delegate* unmanaged[Stdcall]<void*, uint*, uint*, int>)NativeCom.Slot(frame, GetSizeSlot))(frame, columns, rows);
+                WicCom.Check(((delegate* unmanaged[Stdcall]<void*, uint*, uint*, int>)NativeCom.Slot(frame, GetSizeSlot))(frame, columns, rows), SizeOperation);
             }
         }
     }
@@ -126,30 +145,22 @@ internal static unsafe class WicReadInterop
     /// <param name="stride">The packed RGBA row width in bytes.</param>
     /// <param name="destination">Exactly the caller's writable frame extent.</param>
     /// <param name="cancellationToken">Cancels between initializing the converter and copying pixels.</param>
-    /// <returns>The WIC or COM status.</returns>
-    internal static int CopyRgba(void* frame, uint stride, Span<byte> destination, CancellationToken cancellationToken)
+    /// <exception cref="IOException">Windows could not convert or copy the pixels.</exception>
+    internal static void CopyRedGreenBlueAlpha(void* frame, uint stride, Span<byte> destination, CancellationToken cancellationToken)
     {
         void* converter = null;
         try
         {
-            var status = WicCom.Create(ConverterClass, ConverterInterface, &converter);
-            if (status < 0)
-            {
-                return status;
-            }
-
-            var format = WicFormats.Rgba;
+            WicCom.Create(ConverterClass, ConverterInterface, &converter, CopyOperation);
+            var format = WicFormats.RedGreenBlueAlpha;
             var initialize = (delegate* unmanaged[Stdcall]<void*, void*, Guid*, uint, void*, double, uint, int>)NativeCom.Slot(converter, InitializeConverterSlot);
-            status = initialize(converter, frame, &format, NoDither, null, 0, CustomPalette);
-            if (status < 0)
-            {
-                return status;
-            }
-
+            var converted = initialize(converter, frame, &format, NoDither, null, 0, CustomPalette);
+            WicCom.Check(converted, CopyOperation);
             cancellationToken.ThrowIfCancellationRequested();
             fixed (byte* pixels = destination)
             {
-                return ((delegate* unmanaged[Stdcall]<void*, void*, uint, uint, byte*, int>)NativeCom.Slot(converter, CopyPixelsSlot))(converter, null, stride, (uint)destination.Length, pixels);
+                var copy = (delegate* unmanaged[Stdcall]<void*, void*, uint, uint, byte*, int>)NativeCom.Slot(converter, CopyPixelsSlot);
+                WicCom.Check(copy(converter, null, stride, (uint)destination.Length, pixels), CopyOperation);
             }
         }
         finally

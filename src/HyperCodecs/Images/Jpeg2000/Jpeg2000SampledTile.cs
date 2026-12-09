@@ -49,7 +49,7 @@ internal static class Jpeg2000SampledTile
         CancellationToken token)
     {
         var output = destination.Output;
-        Span<Jpeg2000SampledTileComponent> storage = stackalloc Jpeg2000SampledTileComponent[Jpeg2000Header.MaxNativeComponents];
+        Span<Jpeg2000SampledTileComponent> storage = stackalloc Jpeg2000SampledTileComponent[Jpeg2000Header.MaximumNativeComponents];
         using var componentStorage = new Jpeg2000LayerBuffer<Jpeg2000SampledTileComponent>(storage);
         var components = componentStorage.Scratch(plan.Components);
         var extent = Prepare(source, settings, plan, output.Planes, components, packets.HasProgressionChanges, contiguous: true);
@@ -122,6 +122,33 @@ internal static class Jpeg2000SampledTile
         return new(offset, levels);
     }
 
+    /// <summary>Applies the inverse wavelet separately to each plane (T.800 Annex F).</summary>
+    /// <param name="planes">The reused coefficient planes.</param>
+    /// <param name="components">The tile-component geometry.</param>
+    /// <param name="reduction">The number of discarded finest resolutions.</param>
+    /// <param name="token">Cancels synthesis.</param>
+    internal static void Synthesize(Span<int> planes, ReadOnlySpan<Jpeg2000SampledTileComponent> components, int reduction, CancellationToken token)
+    {
+        foreach (ref readonly Jpeg2000SampledTileComponent component in components)
+        {
+            if (component.Length == 0)
+            {
+                continue;
+            }
+
+            var samples = planes.Slice(component.Offset, component.Length);
+            var levels = component.Coding.Levels - reduction;
+            if (component.Coding.Irreversible)
+            {
+                Jpeg2000Wavelet97.Reconstruct(MemoryMarshal.Cast<int, float>(samples), component.ReducedBounds, levels, token);
+            }
+            else
+            {
+                Jpeg2000Wavelet.Reconstruct(samples, component.ReducedBounds, levels, token);
+            }
+        }
+    }
+
     /// <summary>Writes level-shifted zeroes without lifting an empty tile's sample planes.</summary>
     /// <param name="components">The independently sampled tile-component bounds.</param>
     /// <param name="plan">The tile layout and channel mapping.</param>
@@ -167,7 +194,7 @@ internal static class Jpeg2000SampledTile
             throw new InvalidDataException("The first three JPEG 2000 components must have the same sampling for the component transform.");
         }
 
-        if (explicitProgression || coding.Progression <= Jpeg2000Progression.Rlcp)
+        if (explicitProgression || coding.Progression <= Jpeg2000Progression.ResolutionLayerComponentPosition)
         {
             return;
         }
@@ -199,33 +226,6 @@ internal static class Jpeg2000SampledTile
             || components[0].Coding.Irreversible != components[ThirdComponent].Coding.Irreversible))
         {
             throw new InvalidDataException("The first three JPEG 2000 components must use the same wavelet family for the component transform.");
-        }
-    }
-
-    /// <summary>Applies the inverse wavelet separately to each plane (T.800 Annex F).</summary>
-    /// <param name="planes">The reused coefficient planes.</param>
-    /// <param name="components">The tile-component geometry.</param>
-    /// <param name="reduction">The number of discarded finest resolutions.</param>
-    /// <param name="token">Cancels synthesis.</param>
-    private static void Synthesize(Span<int> planes, ReadOnlySpan<Jpeg2000SampledTileComponent> components, int reduction, CancellationToken token)
-    {
-        foreach (ref readonly Jpeg2000SampledTileComponent component in components)
-        {
-            if (component.Length == 0)
-            {
-                continue;
-            }
-
-            var samples = planes.Slice(component.Offset, component.Length);
-            var levels = component.Coding.Levels - reduction;
-            if (component.Coding.Irreversible)
-            {
-                Jpeg2000Wavelet97.Reconstruct(MemoryMarshal.Cast<int, float>(samples), component.ReducedBounds, levels, token);
-            }
-            else
-            {
-                Jpeg2000Wavelet.Reconstruct(samples, component.ReducedBounds, levels, token);
-            }
         }
     }
 

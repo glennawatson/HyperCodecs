@@ -76,7 +76,7 @@ internal static class Jpeg2000EncodeResolutions
     private static int WritePacket(ReadOnlySpan<short> plane, int stride, ReadOnlySpan<Jpeg2000TileBand> bands, Span<byte> destination, CancellationToken token)
     {
         Span<Jpeg2000EncodePacketBlock> blocks = stackalloc Jpeg2000EncodePacketBlock[Jpeg2000Subbands.DetailBands];
-        var offset = Jpeg2000EncodePacket.MaxHeaderBytes;
+        var offset = Jpeg2000EncodePacket.MaximumHeaderBytes;
         for (var band = 0; band < bands.Length; band++)
         {
             token.ThrowIfCancellationRequested();

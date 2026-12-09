@@ -71,8 +71,8 @@ public static class Yuv4Mpeg2Encoder
     private static void ValidateFrame(Yuv4Mpeg2Frame frame, in Yuv4Mpeg2Layout layout)
     {
         ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Y.Length, layout.LumaLength, nameof(frame));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Cb.Length, layout.ChromaLength, nameof(frame));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Cr.Length, layout.ChromaLength, nameof(frame));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.ChromaBlue.Length, layout.ChromaLength, nameof(frame));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.ChromaRed.Length, layout.ChromaLength, nameof(frame));
         ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Alpha.Length, layout.AlphaLength, nameof(frame));
     }
 
@@ -124,8 +124,8 @@ public static class Yuv4Mpeg2Encoder
         cancellationToken.ThrowIfCancellationRequested();
         destination.Write("FRAME\n"u8);
         WritePlane(frame.Y, destination, cancellationToken);
-        WritePlane(frame.Cb, destination, cancellationToken);
-        WritePlane(frame.Cr, destination, cancellationToken);
+        WritePlane(frame.ChromaBlue, destination, cancellationToken);
+        WritePlane(frame.ChromaRed, destination, cancellationToken);
         WritePlane(frame.Alpha, destination, cancellationToken);
     }
 

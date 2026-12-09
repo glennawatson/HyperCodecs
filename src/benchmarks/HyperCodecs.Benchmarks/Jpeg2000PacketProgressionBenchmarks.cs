@@ -44,7 +44,12 @@ public class Jpeg2000PacketProgressionBenchmarks
     private Jpeg2000EncodingOptions _options;
 
     /// <summary>Gets or sets the order of emitted packets.</summary>
-    [Params(Jpeg2000Progression.Lrcp, Jpeg2000Progression.Rlcp, Jpeg2000Progression.Rpcl, Jpeg2000Progression.Pcrl, Jpeg2000Progression.Cprl)]
+    [Params(
+        Jpeg2000Progression.LayerResolutionComponentPosition,
+        Jpeg2000Progression.ResolutionLayerComponentPosition,
+        Jpeg2000Progression.ResolutionPositionComponentLayer,
+        Jpeg2000Progression.PositionComponentResolutionLayer,
+        Jpeg2000Progression.ComponentPositionResolutionLayer)]
     public Jpeg2000Progression Progression { get; set; }
 
     /// <summary>Gets or sets whether the source has no nonzero coefficients.</summary>

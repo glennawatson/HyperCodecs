@@ -15,8 +15,14 @@ internal readonly record struct H263PictureMotion(H263MotionMode Mode, bool Roun
     /// <summary>Gets whether the picture uses Annex J in-loop deblocking.</summary>
     internal bool UsesDeblockingFilter { get; init; }
 
+    /// <summary>
+    /// Gets whether the picture follows the Sorenson Spark vector rules: baseline-range vectors that may address samples outside the reference,
+    /// and inter macroblocks that may carry four vectors without overlapped prediction.
+    /// </summary>
+    internal bool UsesSorensonVectors { get; init; }
+
     /// <summary>Gets whether inter macroblocks can transmit four motion vectors.</summary>
-    internal bool AllowsFourVectors => UsesAdvancedPrediction || UsesDeblockingFilter;
+    internal bool AllowsFourVectors => UsesAdvancedPrediction || UsesDeblockingFilter || UsesSorensonVectors;
 
     /// <summary>Gets whether the encoder needs an extended picture header.</summary>
     internal bool UsesExtendedHeader => Mode >= H263MotionMode.ExtendedBounded;

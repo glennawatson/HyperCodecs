@@ -262,14 +262,13 @@ internal ref struct XpmText
 
             literal[..escape].CopyTo(_unescaped.AsSpan(length));
             length += escape;
-            _unescaped[length] = literal[escape + 1] switch
+            var index = "\\\"t?"u8.IndexOf(literal[escape + 1]);
+            if (index < 0)
             {
-                (byte)'\\' => (byte)'\\',
-                (byte)'"' => (byte)'"',
-                (byte)'t' => (byte)'\t',
-                (byte)'?' => (byte)'?',
-                _ => throw new InvalidDataException("Unsupported escape in an XPM string."),
-            };
+                throw new InvalidDataException("Unsupported escape in an XPM string.");
+            }
+
+            _unescaped[length] = "\\\"\t?"u8[index];
             length++;
             literal = literal[(escape + "\\a"u8.Length)..];
         }

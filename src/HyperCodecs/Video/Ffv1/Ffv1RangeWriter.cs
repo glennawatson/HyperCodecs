@@ -132,12 +132,8 @@ internal ref struct Ffv1RangeWriter
             _lower = aligned;
         }
 
+        // The lower bound is aligned to a byte above, so one shift leaves nothing behind.
         ShiftLower();
-        if (_lower != 0)
-        {
-            ShiftLower();
-        }
-
         ResolvePending(0);
         FlushBuffer();
     }

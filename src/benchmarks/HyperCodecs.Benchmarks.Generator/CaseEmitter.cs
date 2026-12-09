@@ -191,7 +191,7 @@ internal static class CaseEmitter
             ReturnKind.Task => $"() => new global::System.Threading.Tasks.ValueTask({call})",
             ReturnKind.ValueTask => $"() => {call}",
             ReturnKind.TaskOfResult or ReturnKind.ValueTaskOfResult => $"async () => Lifecycle.Use(await {call})",
-            ReturnKind.RefLike => $"() => {{ var result = {call}; return default; }}",
+            ReturnKind.ReferenceLike => $"() => {{ var result = {call}; return default; }}",
             _ => $"() => {{ Lifecycle.Use({call}); return default; }}",
         };
     }

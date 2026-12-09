@@ -10,7 +10,7 @@ using HyperCodecs.Matroska;
 namespace HyperCodecs.Tests;
 
 /// <summary>Checks Matroska video headers, packet round trips and validation before output.</summary>
-public sealed class MatroskaVideoEncoderTests
+public sealed partial class MatroskaVideoEncoderTests
 {
     /// <summary>The width of the synthetic video track.</summary>
     private const int Width = 160;
@@ -108,11 +108,11 @@ public sealed class MatroskaVideoEncoderTests
     public async Task Encode_GeneratedPacketLengthsAndTimes_Roundtrips(CancellationToken cancellationToken)
     {
         const int SampleCount = 96;
-        const int MaxPacketLength = 20_000;
-        const int MaxTimestampTicks = (int)(NextClusterTime * TimeSpan.TicksPerMillisecond);
+        const int MaximumPacketLength = 20_000;
+        const int MaximumTimestampTicks = (int)(NextClusterTime * TimeSpan.TicksPerMillisecond);
         const string Seed = "0N0XIzNsQ0O2";
-        var payloads = Gen.Int[1, MaxPacketLength].SelectMany(static length => Gen.Byte.Array[length]);
-        var packets = Gen.Select(payloads, Gen.Int[0, MaxTimestampTicks], static (bytes, time) => new MatroskaVideoFrame(bytes, new(time), false));
+        var payloads = Gen.Int[1, MaximumPacketLength].SelectMany(static length => Gen.Byte.Array[length]);
+        var packets = Gen.Select(payloads, Gen.Int[0, MaximumTimestampTicks], static (bytes, time) => new MatroskaVideoFrame(bytes, new(time), false));
         await packets.SampleAsync(frame => AssertGeneratedPacketAsync(frame, cancellationToken), seed: Seed, iter: SampleCount, threads: 1);
     }
 
@@ -223,12 +223,12 @@ public sealed class MatroskaVideoEncoderTests
     private static int CountClusters(ReadOnlySpan<byte> data)
     {
         var position = 0;
-        if (!Ebml.Next(data, ref position, data.Length, out var header) || header.Id != MatroskaIds.Header)
+        if (!Ebml.Next(data, ref position, data.Length, out var header) || header.Identifier != MatroskaIdentifiers.Header)
         {
             throw new InvalidDataException("The EBML header is not the first element.");
         }
 
-        if (!Ebml.Next(data, ref position, data.Length, out var segment) || segment.Id != MatroskaIds.Segment || position != data.Length)
+        if (!Ebml.Next(data, ref position, data.Length, out var segment) || segment.Identifier != MatroskaIdentifiers.Segment || position != data.Length)
         {
             throw new InvalidDataException("The document does not have one complete Segment.");
         }
@@ -237,7 +237,7 @@ public sealed class MatroskaVideoEncoderTests
         position = segment.Start;
         while (Ebml.Next(data, ref position, segment.End, out var element))
         {
-            if (element.Id == MatroskaIds.Cluster)
+            if (element.Identifier == MatroskaIdentifiers.Cluster)
             {
                 count++;
             }

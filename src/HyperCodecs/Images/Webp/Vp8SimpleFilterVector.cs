@@ -19,24 +19,24 @@ internal static class Vp8SimpleFilterVector
         var start = edge.Start;
         var step = edge.Across;
         var before = start - step;
-        var p1 = Vector128.LoadUnsafe(ref pixels[before - step]);
-        var p0 = Vector128.LoadUnsafe(ref pixels[before]);
-        var q0 = Vector128.LoadUnsafe(ref pixels[start]);
-        var q1 = Vector128.LoadUnsafe(ref pixels[start + step]);
+        var secondBefore = Vector128.LoadUnsafe(ref pixels[before - step]);
+        var closestBefore = Vector128.LoadUnsafe(ref pixels[before]);
+        var closestAfter = Vector128.LoadUnsafe(ref pixels[start]);
+        var secondAfter = Vector128.LoadUnsafe(ref pixels[start + step]);
 
         FilterHalf(
-            Vector128.WidenLower(p1).AsInt16(),
-            Vector128.WidenLower(p0).AsInt16(),
-            Vector128.WidenLower(q0).AsInt16(),
-            Vector128.WidenLower(q1).AsInt16(),
+            Vector128.WidenLower(secondBefore).AsInt16(),
+            Vector128.WidenLower(closestBefore).AsInt16(),
+            Vector128.WidenLower(closestAfter).AsInt16(),
+            Vector128.WidenLower(secondAfter).AsInt16(),
             limit,
             out var beforeLow,
             out var afterLow);
         FilterHalf(
-            Vector128.WidenUpper(p1).AsInt16(),
-            Vector128.WidenUpper(p0).AsInt16(),
-            Vector128.WidenUpper(q0).AsInt16(),
-            Vector128.WidenUpper(q1).AsInt16(),
+            Vector128.WidenUpper(secondBefore).AsInt16(),
+            Vector128.WidenUpper(closestBefore).AsInt16(),
+            Vector128.WidenUpper(closestAfter).AsInt16(),
+            Vector128.WidenUpper(secondAfter).AsInt16(),
             limit,
             out var beforeHigh,
             out var afterHigh);

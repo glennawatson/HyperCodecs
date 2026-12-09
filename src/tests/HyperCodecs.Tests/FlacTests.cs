@@ -73,7 +73,7 @@ public sealed class FlacTests
     {
         using var container = Open(name);
         var track = container.Tracks[0];
-        using var decoder = AudioDecoders.Create(track)!;
+        using var decoder = Required.Value(AudioDecoders.Create(track));
         var pcm = DecodeAll(container, decoder);
 
         var actual = Convert.ToHexStringLower(SHA256.HashData(ToIntegerBytes(pcm.Samples, track.BitsPerSample)));
@@ -89,7 +89,7 @@ public sealed class FlacTests
     {
         using var container = Open(name);
         var track = container.Tracks[0];
-        using var decoder = AudioDecoders.Create(track)!;
+        using var decoder = Required.Value(AudioDecoders.Create(track));
         var pcm = DecodeAll(container, decoder);
 
         var seconds = (double)pcm.Count / track.Channels / track.SampleRate;
@@ -103,11 +103,11 @@ public sealed class FlacTests
     {
         const string name = "sine-16-stereo-44100.flac";
         using var whole = Open(name);
-        using var wholeDecoder = AudioDecoders.Create(whole.Tracks[0])!;
+        using var wholeDecoder = Required.Value(AudioDecoders.Create(whole.Tracks[0]));
         var all = DecodeAll(whole, wholeDecoder);
 
         using var container = Open(name);
-        using var decoder = AudioDecoders.Create(container.Tracks[0])!;
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
         await Assert.That(container.Seek(TimeSpan.FromSeconds(SeekSeconds))).IsTrue();
         var packet = new MediaPacket();
         await Assert.That(container.ReadPacket(packet)).IsTrue();
@@ -126,8 +126,8 @@ public sealed class FlacTests
     {
         var bytes = await File.ReadAllBytesAsync(PathOf("sine-16-stereo-44100.flac"));
         bytes[^DamagedFromEnd] ^= 0xFF;
-        using var container = MediaContainers.Open(new MemoryStream(bytes))!;
-        using var decoder = AudioDecoders.Create(container.Tracks[0])!;
+        using var container = Required.Value(MediaContainers.Open(new MemoryStream(bytes)));
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
         var packets = 0;
         var packet = new MediaPacket();
         var output = new PcmBuffer();
@@ -161,13 +161,13 @@ public sealed class FlacTests
     /// <summary>Checks the eight bytes at a time check against a bit by bit one on random data of every length up to a few groups.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Crc16_MatchesTheBitByBitCheck()
+    public async Task CyclicRedundancyCheck16_MatchesTheBitByBitCheck()
     {
         var data = RandomData.Bytes(Seed, DataLength);
         for (var length = 0; length <= data.Length; length++)
         {
             var expected = BitByBit(data.AsSpan(0, length));
-            await Assert.That(Crc16.Compute(data.AsSpan(0, length))).IsEqualTo(expected);
+            await Assert.That(CyclicRedundancyCheck16.Compute(data.AsSpan(0, length))).IsEqualTo(expected);
         }
     }
 
@@ -226,16 +226,16 @@ public sealed class FlacTests
     /// <returns>The check.</returns>
     private static ushort BitByBit(ReadOnlySpan<byte> data)
     {
-        var crc = 0;
+        var cyclicRedundancyCheck = 0;
         foreach (var value in data)
         {
-            crc ^= value << ByteBits;
+            cyclicRedundancyCheck ^= value << ByteBits;
             for (var bit = 0; bit < ByteBits; bit++)
             {
-                crc = (crc & TopBit) != 0 ? ((crc << 1) ^ Polynomial) & Mask16 : (crc << 1) & Mask16;
+                cyclicRedundancyCheck = (cyclicRedundancyCheck & TopBit) != 0 ? ((cyclicRedundancyCheck << 1) ^ Polynomial) & Mask16 : (cyclicRedundancyCheck << 1) & Mask16;
             }
         }
 
-        return (ushort)crc;
+        return (ushort)cyclicRedundancyCheck;
     }
 }

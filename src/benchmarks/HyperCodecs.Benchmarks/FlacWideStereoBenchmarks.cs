@@ -65,7 +65,7 @@ public class FlacWideStereoBenchmarks
     public int DecodePacket()
     {
         _output.Clear();
-        _decoder!.Decode(_packet, _output);
+        Required.Value(_decoder).Decode(_packet, _output);
         return _output.Count;
     }
 }

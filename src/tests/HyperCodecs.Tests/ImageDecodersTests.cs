@@ -55,7 +55,7 @@ public sealed class ImageDecodersTests
         var source = await File.ReadAllBytesAsync(path, token);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", token);
         var size = ImageDecoders.GetSize(source, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = ImageDecoders.Decode(source, output, token);
         await Assert.That(decoded).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expected.Trim());
@@ -73,7 +73,7 @@ public sealed class ImageDecodersTests
         var expected = await File.ReadAllTextAsync($"{path}.sha256", token);
         await Assert.That(TiffImages.GetPageCount(source, token)).IsEqualTo(PageCount);
         var size = TiffImages.GetSize(source, 1, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = TiffImages.Decode(source, 1, output, token);
         await Assert.That(decoded).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expected.Trim());
@@ -91,12 +91,12 @@ public sealed class ImageDecodersTests
         var source = await File.ReadAllBytesAsync(Fixture(name), token);
         var png = await File.ReadAllBytesAsync(Fixture(GradientFile), token);
         var size = ImageDecoders.GetSize(source, token);
-        var actual = new byte[size.RgbaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
         var expected = new byte[actual.Length];
         var decoded = ImageDecoders.Decode(source, actual, token);
         var referenceSize = ImageDecoders.Decode(png, expected, token);
         await Assert.That(decoded).IsEqualTo(referenceSize);
-        await Assert.That(MaxDifference(actual, expected)).IsLessThanOrEqualTo(JpegTolerance);
+        await Assert.That(MaximumDifference(actual, expected)).IsLessThanOrEqualTo(JpegTolerance);
     }
 
     /// <summary>Rejects a JPEG that ends without the end-of-image marker.</summary>
@@ -107,7 +107,7 @@ public sealed class ImageDecodersTests
         var token = CancellationToken.None;
         var source = await File.ReadAllBytesAsync(Fixture("image-baseline.jpg"), token);
         var size = ImageDecoders.GetSize(source, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source.AsMemory(0, source.Length - sizeof(ushort)), output, token)).Throws<InvalidDataException>();
     }
 
@@ -120,7 +120,7 @@ public sealed class ImageDecodersTests
         var source = await File.ReadAllBytesAsync(Fixture(GradientFile), token);
         var size = ImageDecoders.GetSize(source, token);
         source[^1] ^= 1;
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, output, token)).Throws<InvalidDataException>();
     }
 
@@ -133,7 +133,7 @@ public sealed class ImageDecodersTests
         var source = await File.ReadAllBytesAsync(Fixture(GradientFile), token);
         var size = ImageDecoders.GetSize(source, token);
         var shortened = TruncateIdat(source, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(shortened, output, token)).Throws<InvalidDataException>();
     }
 
@@ -147,7 +147,7 @@ public sealed class ImageDecodersTests
     {
         var source = compressed ? CompressSvg() : ViewBoxSvg.ToArray();
         var size = new ImageSize(ViewportWidth, ViewportHeight);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(source, size, output, CancellationToken.None);
         byte[] purple = [0xA0, 0x20, 0xC0, byte.MaxValue];
         await Assert.That(output[..PixelBytes]).IsEquivalentTo(new byte[PixelBytes]);
@@ -159,7 +159,7 @@ public sealed class ImageDecodersTests
     /// <param name="actual">The decoded pixels.</param>
     /// <param name="expected">The reference pixels.</param>
     /// <returns>The largest absolute difference.</returns>
-    private static int MaxDifference(ReadOnlySpan<byte> actual, ReadOnlySpan<byte> expected)
+    private static int MaximumDifference(ReadOnlySpan<byte> actual, ReadOnlySpan<byte> expected)
     {
         var maximum = 0;
         for (var index = 0; index < actual.Length; index++)
@@ -198,12 +198,12 @@ public sealed class ImageDecodersTests
 
         var result = new byte[source.Length - 1];
         var length = chunk.Length - 1;
-        var crcOffset = chunk.Offset + length;
-        source[..crcOffset].CopyTo(result);
-        source[(crcOffset + 1)..].CopyTo(result.AsSpan(crcOffset));
+        var cyclicRedundancyCheckOffset = chunk.Offset + length;
+        source[..cyclicRedundancyCheckOffset].CopyTo(result);
+        source[(cyclicRedundancyCheckOffset + 1)..].CopyTo(result.AsSpan(cyclicRedundancyCheckOffset));
         BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(chunk.Offset - PngChunk.DataOffset), length);
-        var crc = Crc32.Compute(result.AsSpan(chunk.Offset - sizeof(uint), length + sizeof(uint)), cancellationToken);
-        BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(crcOffset), crc);
+        var cyclicRedundancyCheck = CyclicRedundancyCheck32.Compute(result.AsSpan(chunk.Offset - sizeof(uint), length + sizeof(uint)), cancellationToken);
+        BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(cyclicRedundancyCheckOffset), cyclicRedundancyCheck);
         return result;
     }
 

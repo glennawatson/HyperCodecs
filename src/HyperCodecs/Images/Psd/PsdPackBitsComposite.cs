@@ -24,7 +24,7 @@ internal static class PsdPackBitsComposite
     {
         var layout = new Layout(width * ImageSize.PixelBytes, channels, large);
         var rowLength = width * (layout.Wide ? sizeof(ushort) : 1);
-        var maximumLength = PsdPackBitsPackets.MaxEncodedLength(rowLength);
+        var maximumLength = PsdPackBitsPackets.MaximumEncodedLength(rowLength);
         var buffer = ArrayPool<byte>.Shared.Rent(rowLength + maximumLength);
         try
         {
@@ -82,7 +82,7 @@ internal static class PsdPackBitsComposite
     /// <param name="source">The packed RGBA8 scanline.</param>
     /// <param name="row">The uncompressed byte or word plane.</param>
     /// <param name="channel">The source channel to extract.</param>
-    /// <param name="wide">Whether RGB and alpha use sixteen-bit samples.</param>
+    /// <param name="wide">Whether red-green-blue and alpha use sixteen-bit samples.</param>
     private static void CopyRow(ReadOnlySpan<byte> source, Span<byte> row, int channel, bool wide)
     {
         if (wide)

@@ -38,7 +38,7 @@ public sealed class SunRasterImageTests
         var checksum = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(source.AsSpan(0, HeaderLength), cancellationToken);
         var expected = new ImageSize(FixtureWidth, FixtureHeight);
-        var pixels = new byte[expected.RgbaByteCount];
+        var pixels = new byte[expected.RedGreenBlueAlphaByteCount];
         var actual = ImageDecoders.Decode(source, pixels, cancellationToken);
 
         await Assert.That(size).IsEqualTo(expected);
@@ -73,7 +73,7 @@ public sealed class SunRasterImageTests
     {
         var source = Convert.FromHexString($"{ByteEncodedHeader}{length}000000020000000000000000{payload}");
         var size = ImageDecoders.GetSize(source, CancellationToken.None);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(() => ImageDecoders.Decode(source, pixels, CancellationToken.None)).Throws<InvalidDataException>();
     }
@@ -96,15 +96,15 @@ public sealed class SunRasterImageTests
 
     /// <summary>Decodes both orders of a 32-bit RGB layout without treating the spare byte as alpha.</summary>
     /// <param name="type">The uncompressed raster type.</param>
-    /// <param name="rgba">The expected RGBA8 pixel.</param>
+    /// <param name="redGreenBlueAlpha">The expected RGBA8 pixel.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments("00000001", "302010FF")]
     [Arguments("00000003", "102030FF")]
-    public async Task Decode_PaddedTrueColor_IgnoresLeadingByte(string type, string rgba)
+    public async Task Decode_PaddedTrueColor_IgnoresLeadingByte(string type, string redGreenBlueAlpha)
     {
         var source = Convert.FromHexString($"59A66A9500000001000000010000002000000004{type}0000000000000000AA102030");
-        var expected = Convert.FromHexString(rgba);
+        var expected = Convert.FromHexString(redGreenBlueAlpha);
         var pixels = new byte[expected.Length];
 
         _ = ImageDecoders.Decode(source, pixels, CancellationToken.None);

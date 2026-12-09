@@ -14,43 +14,43 @@ internal static class H265SliceDecoder
     private const int TwoBack = 2;
 
     /// <summary>Decodes a slice segment into the picture of the context.</summary>
-    /// <param name="rbsp">The payload of the slice segment NAL unit, without its header and emulation prevention bytes.</param>
+    /// <param name="rawByteSequencePayload">The payload of the slice segment NAL unit, without its header and emulation prevention bytes.</param>
     /// <param name="context">The slice context, with its header and reference lists set.</param>
     /// <exception cref="InvalidDataException">The slice data is damaged or cut short.</exception>
-    internal static void Decode(ReadOnlySpan<byte> rbsp, H265SliceContext context)
+    internal static void Decode(ReadOnlySpan<byte> rawByteSequencePayload, H265SliceContext context)
     {
         var header = context.Header;
         var segment = header.Segment;
         var layout = context.Layout;
-        var initType = H265CabacContexts.InitTypeOf(header.SliceType, header.Refs.CabacInit);
+        var initializationType = H265CabacContexts.InitializationTypeOf(header.SliceType, header.References.CabacInitialization);
         BeginSegment(context);
-        var engine = new CabacEngine(rbsp, (long)segment.DataOffset * ByteBits, context.Contexts);
-        var tileScanAddress = layout.RsToTs[segment.Address];
+        var engine = new CabacEngine(rawByteSequencePayload, (long)segment.DataOffset * ByteBits, context.Contexts);
+        var tileScanAddress = layout.RasterScanToTileScan[segment.Address];
         var atSegmentStart = true;
         while (true)
         {
-            var rasterAddress = layout.TsToRs[tileScanAddress];
-            context.Picture.SliceOfCtb[rasterAddress] = context.SliceAddrRs;
-            context.Picture.HeaderOfCtb[rasterAddress] = header;
-            context.Picture.RefsIndexOfCtb[rasterAddress] = context.SliceIndex;
-            PrepareContexts(context, tileScanAddress, rasterAddress, atSegmentStart, initType);
+            var rasterAddress = layout.TileScanToRasterScan[tileScanAddress];
+            context.Picture.SliceOfCodingTreeBlock[rasterAddress] = context.SliceAddressRasterScan;
+            context.Picture.HeaderOfCodingTreeBlock[rasterAddress] = header;
+            context.Picture.ReferencesIndexOfCodingTreeBlock[rasterAddress] = context.SliceIndex;
+            PrepareContexts(context, tileScanAddress, rasterAddress, atSegmentStart, initializationType);
             atSegmentStart = false;
-            DecodeCtu(ref engine, context, rasterAddress);
+            DecodeCodingTreeUnit(ref engine, context, rasterAddress);
             if (engine.IsOverrun)
             {
                 throw new InvalidDataException("An H.265 slice is cut short.");
             }
 
-            H265LoopFilter.CtbDecoded(context, rasterAddress);
+            H265LoopFilter.CodingTreeBlockDecoded(context, rasterAddress);
             StoreWavefront(context, tileScanAddress, rasterAddress);
             var end = engine.DecodeTerminate() == 1;
             tileScanAddress++;
-            if (end || tileScanAddress >= layout.CtbCount)
+            if (end || tileScanAddress >= layout.CodingTreeBlockCount)
             {
                 break;
             }
 
-            if (!StartsSubset(context, tileScanAddress, layout.TsToRs[tileScanAddress]))
+            if (!StartsSubset(context, tileScanAddress, layout.TileScanToRasterScan[tileScanAddress]))
             {
                 continue;
             }
@@ -66,13 +66,13 @@ internal static class H265SliceDecoder
     /// <param name="context">The slice context.</param>
     private static void StoreDependent(H265SliceContext context)
     {
-        if (!context.Pps.Flags.DependentSlices)
+        if (!context.PictureParameterSet.Flags.DependentSlices)
         {
             return;
         }
 
         context.Contexts.CopyTo(context.DependentContexts, 0);
-        context.StatCoeff.CopyTo(context.DependentStatCoeff, 0);
+        context.StatisticCoefficient.CopyTo(context.DependentStatisticCoefficient, 0);
     }
 
     /// <summary>Sets up the state a new slice segment starts from.</summary>
@@ -85,35 +85,35 @@ internal static class H265SliceDecoder
             return;
         }
 
-        context.SliceAddrRs = segment.Address;
-        context.CuQpOffsetCb = 0;
-        context.CuQpOffsetCr = 0;
-        context.QpYPred = context.Header.Quant.SliceQp;
-        context.QpY = context.Header.Quant.SliceQp;
-        context.CuQpDeltaVal = 0;
-        context.LastQpY = context.Header.Quant.SliceQp;
+        context.SliceAddressRasterScan = segment.Address;
+        context.CodingUnitQuantiserOffsetChromaBlue = 0;
+        context.CodingUnitQuantiserOffsetChromaRed = 0;
+        context.PredictedQuantiserLuma = context.Header.Quantization.SliceQuantiser;
+        context.QuantiserLuma = context.Header.Quantization.SliceQuantiser;
+        context.CodingUnitQuantiserDeltaValue = 0;
+        context.LastQuantiserLuma = context.Header.Quantization.SliceQuantiser;
     }
 
     /// <summary>Reads one coding tree unit: its sample adaptive offset parameters, then its coding quadtree.</summary>
     /// <param name="engine">The arithmetic decoder.</param>
     /// <param name="context">The slice context.</param>
     /// <param name="rasterAddress">The raster scan address of the unit.</param>
-    private static void DecodeCtu(ref CabacEngine engine, H265SliceContext context, int rasterAddress)
+    private static void DecodeCodingTreeUnit(ref CabacEngine engine, H265SliceContext context, int rasterAddress)
     {
         var layout = context.Layout;
         var header = context.Header;
-        if (header.SaoLuma || header.SaoChroma)
+        if (header.SampleAdaptiveOffsetLuma || header.SampleAdaptiveOffsetChroma)
         {
-            H265SaoReader.Read(ref engine, context, rasterAddress);
+            H265SampleAdaptiveOffsetReader.Read(ref engine, context, rasterAddress);
         }
         else
         {
-            H265SaoReader.Clear(context, rasterAddress);
+            H265SampleAdaptiveOffsetReader.Clear(context, rasterAddress);
         }
 
-        var x = (rasterAddress % layout.WidthInCtbs) << layout.CtbLog2;
-        var y = (rasterAddress / layout.WidthInCtbs) << layout.CtbLog2;
-        H265CodingTree.Decode(ref engine, context, x, y, layout.CtbLog2, 0);
+        var x = (rasterAddress % layout.WidthInCodingTreeBlocks) << layout.CodingTreeBlockLog2;
+        var y = (rasterAddress / layout.WidthInCodingTreeBlocks) << layout.CodingTreeBlockLog2;
+        H265CodingTree.Decode(ref engine, context, x, y, layout.CodingTreeBlockLog2, 0);
     }
 
     /// <summary>Sets the context variables for a coding tree unit when it starts a segment, a tile or a wavefront row (9.3.2.1).</summary>
@@ -121,61 +121,61 @@ internal static class H265SliceDecoder
     /// <param name="tileScanAddress">The tile scan address of the unit.</param>
     /// <param name="rasterAddress">The raster scan address of the unit.</param>
     /// <param name="atSegmentStart">Whether the unit is the first of its slice segment.</param>
-    /// <param name="initType">The initialisation type of the slice.</param>
-    private static void PrepareContexts(H265SliceContext context, int tileScanAddress, int rasterAddress, bool atSegmentStart, int initType)
+    /// <param name="initializationType">The initialisation type of the slice.</param>
+    private static void PrepareContexts(H265SliceContext context, int tileScanAddress, int rasterAddress, bool atSegmentStart, int initializationType)
     {
         var layout = context.Layout;
-        var firstInTile = tileScanAddress == 0 || layout.TileIdByTs[tileScanAddress] != layout.TileIdByTs[tileScanAddress - 1];
-        var rowStart = context.Pps.Flags.EntropyCodingSync && StartsRow(layout, rasterAddress);
-        var sliceQuantizer = context.Header.Quant.SliceQp;
+        var firstInTile = tileScanAddress == 0 || layout.TileIdentifierByTileScan[tileScanAddress] != layout.TileIdentifierByTileScan[tileScanAddress - 1];
+        var rowStart = context.PictureParameterSet.Flags.EntropyCodingSync && StartsRow(layout, rasterAddress);
+        var sliceQuantizer = context.Header.Quantization.SliceQuantiser;
         if (firstInTile)
         {
-            Initialize(context, initType);
-            context.LastQpY = sliceQuantizer;
+            Initialize(context, initializationType);
+            context.LastQuantiserLuma = sliceQuantizer;
         }
         else if (rowStart)
         {
-            SynchronizeRow(context, rasterAddress, initType);
-            context.LastQpY = sliceQuantizer;
+            SynchronizeRow(context, rasterAddress, initializationType);
+            context.LastQuantiserLuma = sliceQuantizer;
         }
         else if (atSegmentStart && context.Header.Segment.Dependent)
         {
             context.DependentContexts.CopyTo(context.Contexts, 0);
-            context.DependentStatCoeff.CopyTo(context.StatCoeff, 0);
+            context.DependentStatisticCoefficient.CopyTo(context.StatisticCoefficient, 0);
         }
         else if (atSegmentStart)
         {
-            Initialize(context, initType);
+            Initialize(context, initializationType);
         }
     }
 
     /// <summary>Initialises the context variables and Rice states from the slice settings.</summary>
     /// <param name="context">The slice context.</param>
-    /// <param name="initType">The initialisation type.</param>
-    private static void Initialize(H265SliceContext context, int initType)
+    /// <param name="initializationType">The initialisation type.</param>
+    private static void Initialize(H265SliceContext context, int initializationType)
     {
-        H265CabacContexts.Initialize(context.Contexts, initType, context.Header.Quant.SliceQp);
-        Array.Clear(context.StatCoeff);
+        H265CabacContexts.Initialize(context.Contexts, initializationType, context.Header.Quantization.SliceQuantiser);
+        Array.Clear(context.StatisticCoefficient);
     }
 
     /// <summary>Takes the context variables saved after the second unit of the row above, when the unit above and to the right is available, otherwise initialises them.</summary>
     /// <param name="context">The slice context.</param>
     /// <param name="rasterAddress">The raster scan address of the unit.</param>
-    /// <param name="initType">The initialisation type.</param>
-    private static void SynchronizeRow(H265SliceContext context, int rasterAddress, int initType)
+    /// <param name="initializationType">The initialisation type.</param>
+    private static void SynchronizeRow(H265SliceContext context, int rasterAddress, int initializationType)
     {
         var layout = context.Layout;
-        var ctbSize = 1 << layout.CtbLog2;
-        var x = (rasterAddress % layout.WidthInCtbs) << layout.CtbLog2;
-        var y = (rasterAddress / layout.WidthInCtbs) << layout.CtbLog2;
-        if (H265Availability.IsAvailable(context, x, y, x + ctbSize, y - ctbSize))
+        var codingTreeBlockSize = 1 << layout.CodingTreeBlockLog2;
+        var x = (rasterAddress % layout.WidthInCodingTreeBlocks) << layout.CodingTreeBlockLog2;
+        var y = (rasterAddress / layout.WidthInCodingTreeBlocks) << layout.CodingTreeBlockLog2;
+        if (H265Availability.IsAvailable(context, x, y, x + codingTreeBlockSize, y - codingTreeBlockSize))
         {
-            context.WppContexts.CopyTo(context.Contexts, 0);
-            context.WppStatCoeff.CopyTo(context.StatCoeff, 0);
+            context.WavefrontParallelProcessingContexts.CopyTo(context.Contexts, 0);
+            context.WavefrontParallelProcessingStatisticCoefficient.CopyTo(context.StatisticCoefficient, 0);
         }
         else
         {
-            Initialize(context, initType);
+            Initialize(context, initializationType);
         }
     }
 
@@ -185,20 +185,21 @@ internal static class H265SliceDecoder
     /// <param name="rasterAddress">The raster scan address of the unit just read.</param>
     private static void StoreWavefront(H265SliceContext context, int tileScanAddress, int rasterAddress)
     {
-        if (!context.Pps.Flags.EntropyCodingSync)
+        if (!context.PictureParameterSet.Flags.EntropyCodingSync)
         {
             return;
         }
 
         var layout = context.Layout;
-        var second = (rasterAddress % layout.WidthInCtbs) == 1 || (rasterAddress > 1 && layout.TileIdByTs[tileScanAddress] != layout.TileIdByRs[rasterAddress - TwoBack]);
+        var second = (rasterAddress % layout.WidthInCodingTreeBlocks) == 1
+            || (rasterAddress > 1 && layout.TileIdentifierByTileScan[tileScanAddress] != layout.TileIdentifierByRasterScan[rasterAddress - TwoBack]);
         if (!second)
         {
             return;
         }
 
-        context.Contexts.CopyTo(context.WppContexts, 0);
-        context.StatCoeff.CopyTo(context.WppStatCoeff, 0);
+        context.Contexts.CopyTo(context.WavefrontParallelProcessingContexts, 0);
+        context.StatisticCoefficient.CopyTo(context.WavefrontParallelProcessingStatisticCoefficient, 0);
     }
 
     /// <summary>Tells whether a unit is the first of a row of units in its tile.</summary>
@@ -206,7 +207,7 @@ internal static class H265SliceDecoder
     /// <param name="rasterAddress">The raster scan address of the unit.</param>
     /// <returns><see langword="true"/> when the unit starts a row.</returns>
     private static bool StartsRow(H265PictureLayout layout, int rasterAddress) =>
-        (rasterAddress % layout.WidthInCtbs) == 0 || layout.TileIdByRs[rasterAddress] != layout.TileIdByRs[rasterAddress - 1];
+        (rasterAddress % layout.WidthInCodingTreeBlocks) == 0 || layout.TileIdentifierByRasterScan[rasterAddress] != layout.TileIdentifierByRasterScan[rasterAddress - 1];
 
     /// <summary>Tells whether the unit about to be read starts a new subset of slice data, which a bit and byte alignment precede.</summary>
     /// <param name="context">The slice context.</param>
@@ -216,8 +217,8 @@ internal static class H265SliceDecoder
     private static bool StartsSubset(H265SliceContext context, int tileScanAddress, int rasterAddress)
     {
         var layout = context.Layout;
-        var newTile = context.Pps.Tiles.Enabled && layout.TileIdByTs[tileScanAddress] != layout.TileIdByTs[tileScanAddress - 1];
-        var newRow = context.Pps.Flags.EntropyCodingSync && StartsRow(layout, rasterAddress);
+        var newTile = context.PictureParameterSet.Tiles.Enabled && layout.TileIdentifierByTileScan[tileScanAddress] != layout.TileIdentifierByTileScan[tileScanAddress - 1];
+        var newRow = context.PictureParameterSet.Flags.EntropyCodingSync && StartsRow(layout, rasterAddress);
         return newTile || newRow;
     }
 }

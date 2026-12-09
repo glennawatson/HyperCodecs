@@ -17,7 +17,7 @@ internal sealed class MatroskaTrackFields
     internal int Type { get; set; }
 
     /// <summary>Gets or sets the encoded codec identifier's location in the track data.</summary>
-    internal EbmlElement CodecId { get; set; }
+    internal EbmlElement CodecIdentifier { get; set; }
 
     /// <summary>Gets or sets the bytes the track's decoder is set up with.</summary>
     internal ReadOnlyMemory<byte> Private { get; set; }
@@ -65,51 +65,51 @@ internal sealed class MatroskaTrackFields
     private void Apply(ReadOnlySpan<byte> data, EbmlElement element)
     {
         var content = data[element.Start..element.End];
-        switch (element.Id)
+        switch (element.Identifier)
         {
-            case MatroskaIds.TrackNumber:
+            case MatroskaIdentifiers.TrackNumber:
             {
                 Number = (int)Ebml.ReadUnsigned(content);
                 break;
             }
 
-            case MatroskaIds.TrackType:
+            case MatroskaIdentifiers.TrackType:
             {
                 Type = (int)Ebml.ReadUnsigned(content);
                 break;
             }
 
-            case MatroskaIds.CodecId:
+            case MatroskaIdentifiers.CodecIdentifier:
             {
-                CodecId = element;
+                CodecIdentifier = element;
                 break;
             }
 
-            case MatroskaIds.CodecPrivate:
+            case MatroskaIdentifiers.CodecPrivate:
             {
                 Private = content.ToArray();
                 break;
             }
 
-            case MatroskaIds.DefaultDuration:
+            case MatroskaIdentifiers.DefaultDuration:
             {
                 DefaultDuration = (long)Ebml.ReadUnsigned(content);
                 break;
             }
 
-            case MatroskaIds.CodecDelay:
+            case MatroskaIdentifiers.CodecDelay:
             {
                 CodecDelay = (long)Ebml.ReadUnsigned(content);
                 break;
             }
 
-            case MatroskaIds.Video:
+            case MatroskaIdentifiers.Video:
             {
                 ReadVideo(data, element);
                 break;
             }
 
-            case MatroskaIds.Audio:
+            case MatroskaIdentifiers.Audio:
             {
                 ReadAudio(data, element);
                 break;
@@ -126,8 +126,8 @@ internal sealed class MatroskaTrackFields
         while (Ebml.Next(data, ref position, video.End, out var element))
         {
             var content = data[element.Start..element.End];
-            Width = element.Id == MatroskaIds.PixelWidth ? (int)Ebml.ReadUnsigned(content) : Width;
-            Height = element.Id == MatroskaIds.PixelHeight ? (int)Ebml.ReadUnsigned(content) : Height;
+            Width = element.Identifier == MatroskaIdentifiers.PixelWidth ? (int)Ebml.ReadUnsigned(content) : Width;
+            Height = element.Identifier == MatroskaIdentifiers.PixelHeight ? (int)Ebml.ReadUnsigned(content) : Height;
         }
     }
 
@@ -140,9 +140,9 @@ internal sealed class MatroskaTrackFields
         while (Ebml.Next(data, ref position, audio.End, out var element))
         {
             var content = data[element.Start..element.End];
-            Rate = element.Id == MatroskaIds.SamplingFrequency ? Ebml.ReadFloat(content) : Rate;
-            Channels = element.Id == MatroskaIds.Channels ? (int)Ebml.ReadUnsigned(content) : Channels;
-            BitDepth = element.Id == MatroskaIds.BitDepth ? (int)Ebml.ReadUnsigned(content) : BitDepth;
+            Rate = element.Identifier == MatroskaIdentifiers.SamplingFrequency ? Ebml.ReadFloat(content) : Rate;
+            Channels = element.Identifier == MatroskaIdentifiers.Channels ? (int)Ebml.ReadUnsigned(content) : Channels;
+            BitDepth = element.Identifier == MatroskaIdentifiers.BitDepth ? (int)Ebml.ReadUnsigned(content) : BitDepth;
         }
     }
 }

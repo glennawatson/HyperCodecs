@@ -4,11 +4,11 @@
 
 namespace HyperCodecs.Images.Jpeg;
 
-/// <summary>Describes the progressive coefficient pages in interleaved MCU order.</summary>
-/// <param name="Columns">The number of interleaved MCUs in one row.</param>
-/// <param name="Rows">The number of interleaved MCU rows.</param>
-/// <param name="UnitSamples">The number of coefficients per interleaved MCU.</param>
-/// <param name="RowsPerPage">The maximum number of complete MCU rows in one page.</param>
+/// <summary>Describes the progressive coefficient pages in interleaved minimum coded unit order.</summary>
+/// <param name="Columns">The number of interleaved minimum coded units in one row.</param>
+/// <param name="Rows">The number of interleaved minimum coded unit rows.</param>
+/// <param name="UnitSamples">The number of coefficients per interleaved minimum coded unit.</param>
+/// <param name="RowsPerPage">The maximum number of complete minimum coded unit rows in one page.</param>
 internal readonly record struct JpegProgressiveLayout(int Columns, int Rows, int UnitSamples, int RowsPerPage)
 {
     /// <summary>The usual maximum page size, counted in 16-bit coefficients.</summary>
@@ -20,13 +20,13 @@ internal readonly record struct JpegProgressiveLayout(int Columns, int Rows, int
     /// <summary>Gets the number of pages needed to cover the frame.</summary>
     internal int PageCount => DivideUp(Rows, RowsPerPage);
 
-    /// <summary>Builds the MCU geometry of the interleaved scan (T.81 A.2.3).</summary>
+    /// <summary>Builds the minimum coded unit geometry of the interleaved scan (T.81 A.2.3).</summary>
     /// <param name="size">The original image dimensions.</param>
     /// <param name="sampling">The frame's component sampling factors.</param>
     /// <returns>The buffer layout.</returns>
     internal static JpegProgressiveLayout Create(ImageSize size, JpegEncoderSampling sampling)
     {
-        const int Side = JpegDctOrder.Side;
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
         var columns = DivideUp(size.Width, sampling.Horizontal * Side);
         var rows = DivideUp(size.Height, sampling.Vertical * Side);
         var unitSamples = 0;
@@ -42,11 +42,11 @@ internal readonly record struct JpegProgressiveLayout(int Columns, int Rows, int
     /// <param name="size">The image dimensions before padding.</param>
     /// <param name="sampling">The sampling factors of the frame.</param>
     /// <param name="component">The component's frame index.</param>
-    /// <param name="offset">Its coefficient offset within the interleaved MCU.</param>
+    /// <param name="offset">Its coefficient offset within the interleaved minimum coded unit.</param>
     /// <returns>The component scan geometry.</returns>
     internal static JpegProgressiveComponent Component(ImageSize size, JpegEncoderSampling sampling, int component, int offset)
     {
-        const int Side = JpegDctOrder.Side;
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
         var pair = sampling.TablePair(component);
         var horizontal = pair == 0 ? sampling.Horizontal : 1;
         var vertical = pair == 0 ? sampling.Vertical : 1;

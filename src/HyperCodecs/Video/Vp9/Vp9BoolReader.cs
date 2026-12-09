@@ -24,7 +24,7 @@ internal ref struct Vp9BoolReader
     private const int PaddingReadBits = 32;
 
     /// <summary>Bits used to extend the current interval.</summary>
-    private MsbBitReader _bits;
+    private MostSignificantBitReader _bits;
 
     /// <summary>The undecoded value relative to the current interval.</summary>
     private uint _value;

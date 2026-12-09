@@ -53,7 +53,7 @@ public sealed class JbigImagesTests
     /// <summary>Gets a terminal NEWLEN specifying a height of 193 rows.</summary>
     private static ReadOnlySpan<byte> FinalLength => [0xff, 0x05, 0x00, 0x00, 0x00, 0xc1, 0xff, 0x02];
 
-    /// <summary>Verifies dimensions and every RGBA channel against the source raster.</summary>
+    /// <summary>Verifies dimensions and every red-green-blue-alpha channel against the source raster.</summary>
     /// <param name="name">The independently encoded JBIG1 image.</param>
     /// <param name="cancellationToken">Cancels file reads and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -66,7 +66,7 @@ public sealed class JbigImagesTests
         var encoded = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = JbigImages.GetSize(encoded, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = JbigImages.Decode(encoded, output, cancellationToken);
         await Assert.That(size).IsEqualTo(new(FixtureWidth, FixtureHeight));
         await Assert.That(decoded).IsEqualTo(size);
@@ -87,7 +87,7 @@ public sealed class JbigImagesTests
         encoded[OptionsOffset] |= VariableLength;
 
         var size = JbigImages.GetSize(encoded, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = JbigImages.Decode(encoded, output, cancellationToken);
         await Assert.That(decoded).IsEqualTo(new(FixtureWidth, FixtureHeight));
         await Assert.That(Convert.ToHexStringLower(SHA256.HashData(output))).IsEqualTo(expected.Trim());
@@ -101,7 +101,7 @@ public sealed class JbigImagesTests
     {
         var encoded = await File.ReadAllBytesAsync(Fixture(ThreeLineFixture), cancellationToken);
         var size = JbigImages.GetSize(encoded, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => JbigImages.Decode(encoded.AsSpan(0, encoded.Length - 1), output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -113,7 +113,7 @@ public sealed class JbigImagesTests
     {
         var original = await File.ReadAllBytesAsync(Fixture(ThreeLineFixture), cancellationToken);
         var size = JbigImages.GetSize(original, cancellationToken);
-        var length = size.RgbaByteCount;
+        var length = size.RedGreenBlueAlphaByteCount;
         var guarded = new byte[length + GuardLength];
         var input = new byte[original.Length];
         var random = new SeededRandom(FuzzSeed);

@@ -9,5 +9,5 @@ namespace HyperCodecs.Video.MpegVideo;
 /// <param name="Scale">The active quantizer scale.</param>
 /// <param name="Pattern">A bit for each coded transform block, starting with the high bit.</param>
 /// <param name="Intra">Whether the transform supplies samples instead of residuals.</param>
-/// <param name="FieldDct">Whether the transform blocks are arranged by field.</param>
-internal readonly record struct MpegVideoMacroblockPlan(int Address, int Scale, int Pattern, bool Intra, bool FieldDct);
+/// <param name="FieldDiscreteCosineTransform">Whether the transform blocks are arranged by field.</param>
+internal readonly record struct MpegVideoMacroblockPlan(int Address, int Scale, int Pattern, bool Intra, bool FieldDiscreteCosineTransform);

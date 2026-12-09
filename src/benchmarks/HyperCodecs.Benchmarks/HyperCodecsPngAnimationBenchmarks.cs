@@ -39,8 +39,8 @@ public class HyperCodecsPngAnimationBenchmarks
         const int Seed = 35_353;
         var cancellationToken = CancellationToken.None;
         var size = new ImageSize(Dimension, Dimension);
-        _canvas = new byte[size.RgbaByteCount];
-        var pixels = new byte[size.RgbaByteCount];
+        _canvas = new byte[size.RedGreenBlueAlphaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(Seed);
         random.NextBytes(pixels);
         var still = new ArrayBufferWriter<byte>();

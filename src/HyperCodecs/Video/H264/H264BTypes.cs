@@ -19,13 +19,13 @@ internal static class H264BTypes
     internal const int IntraOffset = 23;
 
     /// <summary>The prediction mode of a partition that uses list 0 only.</summary>
-    internal const int ModeL0 = 1;
+    internal const int ModeList0 = 1;
 
     /// <summary>The prediction mode of a partition that uses list 1 only.</summary>
-    internal const int ModeL1 = 2;
+    internal const int ModeList1 = 2;
 
     /// <summary>The prediction mode of a partition that uses both lists.</summary>
-    internal const int ModeBi = 3;
+    internal const int ModeBidirectional = 3;
 
     /// <summary>The shape code of a single 16x16 partition.</summary>
     internal const int Shape16x16 = 0;
@@ -73,7 +73,7 @@ internal static class H264BTypes
     /// <summary>Gets the prediction mode of a partition of a mb_type from 1 to 21.</summary>
     /// <param name="type">The mb_type.</param>
     /// <param name="partition">The partition, 0 or 1.</param>
-    /// <returns>The mode: <see cref="ModeL0"/>, <see cref="ModeL1"/> or <see cref="ModeBi"/>.</returns>
+    /// <returns>The mode: <see cref="ModeList0"/>, <see cref="ModeList1"/> or <see cref="ModeBidirectional"/>.</returns>
     internal static int ModeOf(int type, int partition) =>
         type < FirstTwoPartition ? type : PairModes[(((type - FirstTwoPartition) >> 1) * ModesPerPair) + partition];
 
@@ -84,7 +84,7 @@ internal static class H264BTypes
 
     /// <summary>Gets the prediction mode of a sub_mb_type.</summary>
     /// <param name="subType">The sub_mb_type, 0 to 12.</param>
-    /// <returns>0 for direct, otherwise <see cref="ModeL0"/>, <see cref="ModeL1"/> or <see cref="ModeBi"/>.</returns>
+    /// <returns>0 for direct, otherwise <see cref="ModeList0"/>, <see cref="ModeList1"/> or <see cref="ModeBidirectional"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int SubModeOf(int subType) => SubModes[subType];
 

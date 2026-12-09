@@ -53,7 +53,7 @@ public sealed class Jpeg2000ConfiguredEncoderTests
         Jpeg2000Encoder.EncodeCodestream(pixels, size, options, encoded, token);
         var layout = Jpeg2000Header.ReadSize(encoded.WrittenSpan);
         var header = Jpeg2000Header.ReadMainHeader(encoded.WrittenSpan, layout, token);
-        await Assert.That(layout.Grid.MaxTileSize).IsEqualTo(options.TileSize);
+        await Assert.That(layout.Grid.MaximumTileSize).IsEqualTo(options.TileSize);
         await Assert.That(header.Coding.Layers).IsEqualTo((ushort)Layers);
         await Assert.That(header.Coding.Precincts.Get(0)).IsEqualTo(sizes[0]);
         await Assert.That(header.Coding.Precincts.Get(1)).IsEqualTo(sizes[1]);
@@ -84,9 +84,9 @@ public sealed class Jpeg2000ConfiguredEncoderTests
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(Jpeg2000Progression.Rlcp)]
-    [Arguments(Jpeg2000Progression.Pcrl)]
-    public Task EncodeJp2_MarkedProgression_PreservesRgba(Jpeg2000Progression progression, CancellationToken token)
+    [Arguments(Jpeg2000Progression.ResolutionLayerComponentPosition)]
+    [Arguments(Jpeg2000Progression.PositionComponentResolutionLayer)]
+    public Task EncodeJp2_MarkedProgression_PreservesRedGreenBlueAlpha(Jpeg2000Progression progression, CancellationToken token)
     {
         const int Width = 39;
         const int Height = 31;
@@ -140,7 +140,7 @@ public sealed class Jpeg2000ConfiguredEncoderTests
         const int TileHeight = 9;
         const int Precinct = 8;
         const int Step = 8;
-        const int MaxSampleError = 24;
+        const int MaximumSampleError = 24;
         const int QuantizationStyleMask = 0x1F;
         const int ExpoundedStyle = 2;
         var size = new ImageSize(Width, Height);
@@ -154,7 +154,7 @@ public sealed class Jpeg2000ConfiguredEncoderTests
         await Assert.That(header.Coding.Irreversible).IsTrue();
         await Assert.That(encoded.WrittenSpan[header.QuantizationOffset] & QuantizationStyleMask).IsEqualTo(ExpoundedStyle);
         await Assert.That(maximumError).IsGreaterThan(0);
-        await Assert.That(maximumError).IsLessThanOrEqualTo(MaxSampleError);
+        await Assert.That(maximumError).IsLessThanOrEqualTo(MaximumSampleError);
     }
 
     /// <summary>Checks bounded generated layouts, clipped tiles and random component values.</summary>
@@ -163,13 +163,13 @@ public sealed class Jpeg2000ConfiguredEncoderTests
     [Test]
     public Task EncodeJp2_GeneratedTileAndPrecinctLayouts_PreserveAllSamples(CancellationToken token)
     {
-        const int MaxSide = 21;
-        const int MaxLevels = 3;
+        const int MaximumSide = 21;
+        const int MaximumLevels = 3;
         const int Samples = 96;
         const string Seed = "0N0XIzNsQ0O2";
-        var shapes = Gen.Select(Gen.Int[1, MaxSide], Gen.Int[1, MaxSide], Gen.Int[0, MaxLevels], static (width, height, levels) => new Shape(new(width, height), levels));
+        var shapes = Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], Gen.Int[0, MaximumLevels], static (width, height, levels) => new Shape(new(width, height), levels));
         var cases = shapes.SelectMany(static shape => Gen.Select(
-            Gen.Byte.Array[shape.Size.RgbaByteCount],
+            Gen.Byte.Array[shape.Size.RedGreenBlueAlphaByteCount],
             Gen.Int[1, shape.Size.Width],
             Gen.Int[1, shape.Size.Height],
             Gen.Byte,
@@ -305,7 +305,7 @@ public sealed class Jpeg2000ConfiguredEncoderTests
         const int Alpha = ImageSize.PixelBytes - 1;
         const int Ramp = 3;
         const int Bias = 11;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var row = 0; row < size.Height; row++)
         {
             for (var column = 0; column < size.Width; column++)

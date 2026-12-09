@@ -13,7 +13,7 @@ public sealed class IccBlackPointTests
     /// <summary>The rounding tolerance of the lookup and endpoint paths.</summary>
     private const double Tolerance = 0.000006;
 
-    /// <summary>Uses the reverse perceptual tag to choose the CMYK recipe, then uses the requested forward rendering intent.</summary>
+    /// <summary>Uses the reverse perceptual tag to choose the cyan-magenta-yellow-black recipe, then uses the requested forward rendering intent.</summary>
     /// <param name="modern">Whether the reverse tag uses modern stages.</param>
     /// <param name="token">Cancels parsing or conversion.</param>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -30,11 +30,11 @@ public sealed class IccBlackPointTests
         var profile = IccProfile.Read(bytes, token);
         var input = IccLookupTransform.Read(profile, token);
         var black = input.ToXyz([modern ? ModernCyan * ModernCyan : LegacyCyan, 0, 0, modern ? ModernBlack : LegacyBlack], token);
-        var mapping = IccPcsAdjustment.BlackPointCompensation(profile, IccLookupIntent.RelativeColorimetric, 0, token);
+        var mapping = IccProfileConnectionSpaceAdjustment.BlackPointCompensation(profile, IccLookupIntent.RelativeColorimetric, 0, token);
         await Assert.That(Math.Abs(mapping.Apply(black).Y) < Tolerance).IsTrue();
     }
 
-    /// <summary>Falls back to device vertices for an ICC profile with no reverse CMYK transformation.</summary>
+    /// <summary>Falls back to device vertices for an ICC profile with no reverse cyan-magenta-yellow-black transformation.</summary>
     /// <param name="token">Cancels parsing or conversion.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -56,14 +56,14 @@ public sealed class IccBlackPointTests
     {
         const ushort Black = 0x2000;
         ushort[] curve = [ushort.MaxValue, Black];
-        IccRgbDisplayProfile description = new(
+        IccRedGreenBlueDisplayProfile description = new(
             "Inverse test",
             string.Empty,
             DateTimeOffset.UnixEpoch,
-            new(IccLookupPcs.WhiteX, 1, IccLookupPcs.WhiteZ),
-            new(new(IccLookupPcs.WhiteX, 0, 0), curve),
+            new(IccLookupProfileConnectionSpace.WhiteX, 1, IccLookupProfileConnectionSpace.WhiteZ),
+            new(new(IccLookupProfileConnectionSpace.WhiteX, 0, 0), curve),
             new(new(0, 1, 0), curve),
-            new(new(0, 0, IccLookupPcs.WhiteZ), curve));
+            new(new(0, 0, IccLookupProfileConnectionSpace.WhiteZ), curve));
         var writer = new ArrayBufferWriter<byte>();
         IccProfileEncoder.Encode(description, writer, token);
         var profile = IccProfile.Read(writer.WrittenSpan, token);
@@ -77,7 +77,7 @@ public sealed class IccBlackPointTests
     [Test]
     public async Task BlackPointCompensation_AbsoluteColorimetry_DoesNotEstimate(CancellationToken token)
     {
-        var adjustment = IccPcsAdjustment.BlackPointCompensation(default, IccLookupIntent.AbsoluteColorimetric, 0, token);
+        var adjustment = IccProfileConnectionSpaceAdjustment.BlackPointCompensation(default, IccLookupIntent.AbsoluteColorimetric, 0, token);
         await Assert.That(adjustment.IsIdentity).IsTrue();
     }
 

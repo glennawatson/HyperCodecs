@@ -12,24 +12,24 @@ internal static class SpanIntegerExtrema
     /// <summary>Updates the bounds using the SIMD reductions available on this framework.</summary>
     /// <typeparam name="T">A primitive integer sample type.</typeparam>
     /// <param name="source">The nonempty batch.</param>
-    /// <param name="min">The current minimum.</param>
-    /// <param name="max">The current maximum.</param>
-    internal static void Include<T>(ReadOnlySpan<T> source, ref T min, ref T max)
+    /// <param name="minimum">The current minimum.</param>
+    /// <param name="maximum">The current maximum.</param>
+    internal static void Include<T>(ReadOnlySpan<T> source, ref T minimum, ref T maximum)
         where T : unmanaged, IBinaryInteger<T>
     {
 #if NET11_0_OR_GREATER
-        min = T.Min(min, MemoryExtensions.Min(source));
-        max = T.Max(max, MemoryExtensions.Max(source));
+        minimum = T.Min(minimum, MemoryExtensions.Min(source));
+        maximum = T.Max(maximum, MemoryExtensions.Max(source));
 #else
         if (Vector.IsHardwareAccelerated && source.Length >= Vector<T>.Count)
         {
-            source = IncludeVectors(source, ref min, ref max);
+            source = IncludeVectors(source, ref minimum, ref maximum);
         }
 
         foreach (var sample in source)
         {
-            min = T.Min(min, sample);
-            max = T.Max(max, sample);
+            minimum = T.Min(minimum, sample);
+            maximum = T.Max(maximum, sample);
         }
 #endif
     }
@@ -38,14 +38,14 @@ internal static class SpanIntegerExtrema
     /// <summary>Reduces full vectors and leaves the remaining scalar samples to the caller.</summary>
     /// <typeparam name="T">The primitive integer sample type.</typeparam>
     /// <param name="source">The batch of samples.</param>
-    /// <param name="min">The current minimum.</param>
-    /// <param name="max">The current maximum.</param>
+    /// <param name="minimum">The current minimum.</param>
+    /// <param name="maximum">The current maximum.</param>
     /// <returns>The samples following the last full vector.</returns>
-    private static ReadOnlySpan<T> IncludeVectors<T>(ReadOnlySpan<T> source, scoped ref T min, scoped ref T max)
+    private static ReadOnlySpan<T> IncludeVectors<T>(ReadOnlySpan<T> source, scoped ref T minimum, scoped ref T maximum)
         where T : unmanaged, IBinaryInteger<T>
     {
-        var lower = new Vector<T>(min);
-        var upper = new Vector<T>(max);
+        var lower = new Vector<T>(minimum);
+        var upper = new Vector<T>(maximum);
         var lanes = Vector<T>.Count;
         while (source.Length >= lanes)
         {
@@ -57,8 +57,8 @@ internal static class SpanIntegerExtrema
 
         for (var i = 0; i < lanes; i++)
         {
-            min = T.Min(min, lower[i]);
-            max = T.Max(max, upper[i]);
+            minimum = T.Min(minimum, lower[i]);
+            maximum = T.Max(maximum, upper[i]);
         }
 
         return source;

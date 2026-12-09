@@ -38,9 +38,9 @@ internal static class FitsHCompressMaskVectors
         var index = 0;
         for (; index <= upper.Length - count; index += count)
         {
-            var a = GroupBits(Vector256.LoadUnsafe(ref top, (nuint)index), test);
-            var b = lower.IsEmpty ? 0U : GroupBits(Vector256.LoadUnsafe(ref bottom, (nuint)index), test);
-            var packed = ((a & LowPair) << UpperShift) | (b & LowPair) | ((a & HighPair) << SecondByteShift) | ((b & HighPair) << LowerSecondShift);
+            var topBits = GroupBits(Vector256.LoadUnsafe(ref top, (nuint)index), test);
+            var bottomBits = lower.IsEmpty ? 0U : GroupBits(Vector256.LoadUnsafe(ref bottom, (nuint)index), test);
+            var packed = ((topBits & LowPair) << UpperShift) | (bottomBits & LowPair) | ((topBits & HighPair) << SecondByteShift) | ((bottomBits & HighPair) << LowerSecondShift);
             BinaryPrimitives.WriteUInt16LittleEndian(masks[(index >> 1)..], (ushort)packed);
         }
 

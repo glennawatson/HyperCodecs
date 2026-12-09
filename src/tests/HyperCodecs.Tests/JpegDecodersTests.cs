@@ -12,8 +12,8 @@ namespace HyperCodecs.Tests;
 /// <summary>Checks the JPEG coding processes against independent reference pixels and bounded mutations.</summary>
 public class JpegDecodersTests
 {
-    /// <summary>The maximum output difference allowed for inverse DCT rounding.</summary>
-    private const int DctTolerance = 1;
+    /// <summary>The maximum output difference allowed for inverse discrete cosine transform rounding.</summary>
+    private const int DiscreteCosineTransformTolerance = 1;
 
     /// <summary>The fixed seed used to choose entropy mutations.</summary>
     private const int MutationSeed = 0x1781;
@@ -28,10 +28,10 @@ public class JpegDecodersTests
     private const int HeightFromComponents = 5;
 
     /// <summary>The size of a basic DNL segment including its marker and length field.</summary>
-    private const int DnlBytes = 6;
+    private const int DefineNumberOfLinesBytes = 6;
 
     /// <summary>The DNL segment length including its length field, as defined by T.81.</summary>
-    private const int DnlLength = 4;
+    private const int DefineNumberOfLinesLength = 4;
 
     /// <summary>Compares exact lossless RGBA8 and full-depth samples with libjpeg-turbo output.</summary>
     /// <param name="name">The independently encoded JPEG.</param>
@@ -40,17 +40,17 @@ public class JpegDecodersTests
     [Test]
     [Arguments("image-lossless-16.jpg")]
     [Arguments("image-lossless-point-transform.jpg")]
-    public async Task Decode_LosslessRgb_MatchesReference(string name, CancellationToken cancellationToken)
+    public async Task Decode_LosslessRedGreenBlue_MatchesReference(string name, CancellationToken cancellationToken)
     {
         var source = await File.ReadAllBytesAsync(Fixture(name), cancellationToken);
         var expected = await File.ReadAllTextAsync(Fixture($"{name}.sha256"), cancellationToken);
         var rawExpected = await File.ReadAllTextAsync(Fixture($"{name}.raw.sha256"), cancellationToken);
         var header = JpegHeader.Read(source, sizeOnly: true, cancellationToken);
-        var rgba = new byte[header.Size.RgbaByteCount];
+        var redGreenBlueAlpha = new byte[header.Size.RedGreenBlueAlphaByteCount];
         var raw = new ushort[header.Size.Width * header.Size.Height * header.Components];
-        await Assert.That(ImageDecoders.Decode(source, rgba, cancellationToken)).IsEqualTo(header.Size);
+        await Assert.That(ImageDecoders.Decode(source, redGreenBlueAlpha, cancellationToken)).IsEqualTo(header.Size);
         await Assert.That(JpegLossless.DecodeRaw(source, raw, cancellationToken)).IsEqualTo(header.Size);
-        await Assert.That(Convert.ToHexString(SHA256.HashData(rgba))).IsEqualTo(expected.Trim());
+        await Assert.That(Convert.ToHexString(SHA256.HashData(redGreenBlueAlpha))).IsEqualTo(expected.Trim());
         await Assert.That(HashRaw(raw)).IsEqualTo(rawExpected.Trim());
     }
 
@@ -79,12 +79,12 @@ public class JpegDecodersTests
         var png = await File.ReadAllBytesAsync(Fixture("image-extended-12-reference.png"), cancellationToken);
         var expectedHash = await File.ReadAllTextAsync(Fixture("image-extended-12.jpg.sha256"), cancellationToken);
         var size = ImageDecoders.GetSize(png, cancellationToken);
-        var expected = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         var actual = new byte[expected.Length];
         await Assert.That(ImageDecoders.Decode(png, expected, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(expected))).IsEqualTo(expectedHash.Trim());
         await Assert.That(ImageDecoders.Decode(jpeg, actual, cancellationToken)).IsEqualTo(size);
-        await Assert.That(MaxDifference(actual, expected)).IsLessThanOrEqualTo(DctTolerance);
+        await Assert.That(MaximumDifference(actual, expected)).IsLessThanOrEqualTo(DiscreteCosineTransformTolerance);
     }
 
     /// <summary>Uses a DNL segment to supply or replace the image height at the first scan's end.</summary>
@@ -99,7 +99,7 @@ public class JpegDecodersTests
         var baseline = await File.ReadAllBytesAsync(Fixture("image-baseline.jpg"), cancellationToken);
         var header = JpegHeader.Read(baseline, sizeOnly: true, cancellationToken);
         var source = WithNumberOfLines(baseline, header, (ushort)frameHeight);
-        var expected = new byte[header.Size.RgbaByteCount];
+        var expected = new byte[header.Size.RedGreenBlueAlphaByteCount];
         var actual = new byte[expected.Length];
         await Assert.That(ImageDecoders.GetSize(source, cancellationToken)).IsEqualTo(header.Size);
         _ = ImageDecoders.Decode(baseline, expected, cancellationToken);
@@ -119,7 +119,7 @@ public class JpegDecodersTests
     {
         var source = await File.ReadAllBytesAsync(Fixture(name), cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var target = new byte[size.RgbaByteCount];
+        var target = new byte[size.RedGreenBlueAlphaByteCount];
         var mutated = source.ToArray();
         var start = FirstEntropyOffset(source);
         var random = new SeededRandom(MutationSeed);
@@ -150,16 +150,16 @@ public class JpegDecodersTests
     /// <returns>The encoded JPEG with the original height moved to DNL.</returns>
     private static byte[] WithNumberOfLines(ReadOnlySpan<byte> source, in JpegHeader header, ushort frameHeight)
     {
-        var result = new byte[source.Length + DnlBytes];
+        var result = new byte[source.Length + DefineNumberOfLinesBytes];
         var end = source.Length - sizeof(ushort);
         source[..end].CopyTo(result);
         BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(header.ComponentsOffset - HeightFromComponents), frameHeight);
-        var marker = result.AsSpan(end, DnlBytes);
+        var marker = result.AsSpan(end, DefineNumberOfLinesBytes);
         marker[0] = byte.MaxValue;
         marker[1] = (byte)JpegMarker.DefineNumberOfLines;
-        BinaryPrimitives.WriteUInt16BigEndian(marker[sizeof(ushort)..], DnlLength);
-        BinaryPrimitives.WriteUInt16BigEndian(marker[(DnlBytes - sizeof(ushort))..], (ushort)header.Size.Height);
-        source[end..].CopyTo(result.AsSpan(end + DnlBytes));
+        BinaryPrimitives.WriteUInt16BigEndian(marker[sizeof(ushort)..], DefineNumberOfLinesLength);
+        BinaryPrimitives.WriteUInt16BigEndian(marker[(DefineNumberOfLinesBytes - sizeof(ushort))..], (ushort)header.Size.Height);
+        source[end..].CopyTo(result.AsSpan(end + DefineNumberOfLinesBytes));
         return result;
     }
 
@@ -215,7 +215,7 @@ public class JpegDecodersTests
     /// <param name="actual">The decoder output.</param>
     /// <param name="expected">The independent reference.</param>
     /// <returns>The maximum individual byte error.</returns>
-    private static int MaxDifference(ReadOnlySpan<byte> actual, ReadOnlySpan<byte> expected)
+    private static int MaximumDifference(ReadOnlySpan<byte> actual, ReadOnlySpan<byte> expected)
     {
         var maximum = 0;
         for (var index = 0; index < actual.Length; index++)

@@ -5,7 +5,7 @@
 namespace HyperCodecs.Images;
 
 /// <summary>Selects an image within a KTX texture. All indices are zero-based.</summary>
-/// <param name="Level">The mip level, starting with the largest image.</param>
+/// <param name="Level">The mipmap level, starting with the largest image.</param>
 /// <param name="Layer">The texture array layer.</param>
 /// <param name="Face">The cube face in +X, -X, +Y, -Y, +Z, -Z order.</param>
 /// <param name="Slice">The depth slice.</param>

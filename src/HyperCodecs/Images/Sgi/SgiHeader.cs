@@ -17,7 +17,7 @@ internal readonly record struct SgiHeader(ImageSize Size, int Channels, int Samp
     internal const int Length = 512;
 
     /// <summary>The number of planes in an RGB image.</summary>
-    internal const int RgbChannels = 3;
+    internal const int RedGreenBlueChannels = 3;
 
     /// <summary>The SGI image signature.</summary>
     private const ushort Magic = 474;
@@ -64,7 +64,7 @@ internal readonly record struct SgiHeader(ImageSize Size, int Channels, int Samp
     /// <summary>Writes the header for verbatim RGBA8 with a normal colormap.</summary>
     /// <param name="destination">The exact header span.</param>
     /// <param name="size">The dimensions, validated to fit the header fields.</param>
-    internal static void WriteRgba8(Span<byte> destination, ImageSize size)
+    internal static void WriteRedGreenBlueAlpha8(Span<byte> destination, ImageSize size)
     {
         // SGI Image File Format 1.00, The Header: zero selects verbatim storage and a normal colormap.
         destination.Clear();
@@ -113,7 +113,7 @@ internal readonly record struct SgiHeader(ImageSize Size, int Channels, int Samp
     /// <exception cref="NotSupportedException">The channel planes lack a supported colour layout.</exception>
     private static void ValidateDimensions(ImageSize size, int dimension, int channels)
     {
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         var valid = dimension switch
         {
             1 => channels == 1 && size.Height == 1,
@@ -127,7 +127,7 @@ internal readonly record struct SgiHeader(ImageSize Size, int Channels, int Samp
             throw new InvalidDataException("The SGI dimension count does not match its size and channel count.");
         }
 
-        if (channels is not (1 or RgbChannels or ImageSize.PixelBytes))
+        if (channels is not (1 or RedGreenBlueChannels or ImageSize.PixelBytes))
         {
             throw new NotSupportedException("SGI images must contain grayscale, RGB or RGBA channels.");
         }

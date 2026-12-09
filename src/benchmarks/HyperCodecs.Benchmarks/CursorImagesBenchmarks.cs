@@ -26,7 +26,7 @@ public class CursorImagesBenchmarks
         var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         _dib = File.ReadAllBytes(Path.Combine(fixtures, "image-frames.cur"));
         _png = File.ReadAllBytes(Path.Combine(fixtures, "image-png.cur"));
-        _pixels = new byte[ImageDecoders.GetSize(_png, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_png, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes the indexed DIB frame and its one-bit opacity mask.</summary>
@@ -37,7 +37,7 @@ public class CursorImagesBenchmarks
     /// <summary>Decodes the DIB frame with an eight-bit alpha channel.</summary>
     /// <returns>The decoded frame and its hotspot.</returns>
     [Benchmark]
-    public CursorFrame DecodeBgra() => CursorImages.Decode(_dib, 1, _pixels, CancellationToken.None);
+    public CursorFrame DecodeBlueGreenRedAlpha() => CursorImages.Decode(_dib, 1, _pixels, CancellationToken.None);
 
     /// <summary>Decodes the PNG-compressed frame.</summary>
     /// <returns>The decoded frame and its hotspot.</returns>

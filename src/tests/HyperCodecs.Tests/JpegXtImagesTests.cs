@@ -63,23 +63,23 @@ public sealed class JpegXtImagesTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task DecodeHdr_ProfileD_ReconstructsHighDynamicRange(CancellationToken cancellationToken)
+    public async Task DecodeHighDynamicRange_ProfileD_ReconstructsHighDynamicRange(CancellationToken cancellationToken)
     {
-        const float HdrValue = 4;
-        var source = JpegXtTestImages.Hdr(JpegXtTestImages.Side, cancellationToken);
+        const float HighDynamicRangeValue = 4;
+        var source = JpegXtTestImages.HighDynamicRange(JpegXtTestImages.Side, cancellationToken);
         var pixels = new Half[JpegXtTestImages.SampleCount];
-        var size = JpegXtImages.DecodeHdr(source, pixels, cancellationToken);
+        var size = JpegXtImages.DecodeHighDynamicRange(source, pixels, cancellationToken);
         await Assert.That(size).IsEqualTo(ExpectedSize);
-        await Assert.That(HasPixel(pixels, (Half)HdrValue, (Half)HdrValue, (Half)HdrValue, (Half)1)).IsTrue();
+        await Assert.That(HasPixel(pixels, (Half)HighDynamicRangeValue, (Half)HighDynamicRangeValue, (Half)HighDynamicRangeValue, (Half)1)).IsTrue();
     }
 
-    /// <summary>Requires an explicit HDR or base-layer request rather than silently dropping HDR data.</summary>
+    /// <summary>Requires an explicit high dynamic range or base-layer request rather than silently dropping high dynamic range data.</summary>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_HdrExtension_DoesNotDropIt(CancellationToken cancellationToken)
+    public async Task Decode_HighDynamicRangeExtension_DoesNotDropIt(CancellationToken cancellationToken)
     {
-        var source = JpegXtTestImages.Hdr(JpegXtTestImages.Side, cancellationToken);
+        var source = JpegXtTestImages.HighDynamicRange(JpegXtTestImages.Side, cancellationToken);
         var pixels = new byte[JpegXtTestImages.SampleCount];
         await Assert.That(() => JpegXtImages.Decode(source, pixels, cancellationToken)).Throws<NotSupportedException>();
     }
@@ -88,7 +88,7 @@ public sealed class JpegXtImagesTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task IsExtended_UnrelatedApp11_ReturnsFalse(CancellationToken cancellationToken)
+    public async Task IsExtended_UnrelatedApplication11_ReturnsFalse(CancellationToken cancellationToken)
     {
         var source = JpegXtTestImages.GrayJpeg(JpegXtTestImages.Side, dark: false, cancellationToken);
         var jumbf = JpegXtTestImages.Packet("jumb"u8, "metadata"u8);
@@ -142,7 +142,7 @@ public sealed class JpegXtImagesTests
     [Test]
     public async Task IsExtended_AlreadyCanceled_Throws(CancellationToken cancellationToken)
     {
-        var source = JpegXtTestImages.Hdr(JpegXtTestImages.Side, cancellationToken);
+        var source = JpegXtTestImages.HighDynamicRange(JpegXtTestImages.Side, cancellationToken);
         using var cancel = new CancellationTokenSource();
         await cancel.CancelAsync();
         await Assert.That(() => JpegXtImages.IsExtended(source, cancel.Token)).Throws<OperationCanceledException>();
@@ -179,6 +179,57 @@ public sealed class JpegXtImagesTests
         }
 
         await Assert.That(rejected > 0).IsTrue();
+    }
+
+    /// <summary>Reports that data without a JPEG signature has no extensions.</summary>
+    /// <param name="cancellationToken">Cancels parsing.</param>
+    /// <returns>A task representing the test.</returns>
+    [Test]
+    public async Task IsExtended_NotJpeg_ReturnsFalse(CancellationToken cancellationToken) =>
+        await Assert.That(JpegXtImages.IsExtended("NOTJPEG"u8.ToArray(), cancellationToken)).IsFalse();
+
+    /// <summary>Rejects base decoding of data without a JPEG signature.</summary>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    /// <returns>A task representing the test.</returns>
+    [Test]
+    public async Task DecodeBase_NotJpeg_ThrowsInvalidData(CancellationToken cancellationToken)
+    {
+        var output = new byte[JpegXtTestImages.SampleCount];
+        await Assert.That(() => JpegXtImages.DecodeBase("NOTJPEG"u8.ToArray(), output, cancellationToken)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Decodes an ordinary JPEG without extensions.</summary>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    /// <returns>A task representing the test.</returns>
+    [Test]
+    public async Task Decode_PlainJpeg_ReturnsTheImage(CancellationToken cancellationToken)
+    {
+        var source = JpegXtTestImages.GrayJpeg(JpegXtTestImages.Side, dark: false, cancellationToken);
+        var output = new byte[JpegXtTestImages.SampleCount];
+        var size = JpegXtImages.Decode(source, output, cancellationToken);
+        await Assert.That(size.Width).IsEqualTo(JpegXtTestImages.Side);
+    }
+
+    /// <summary>Rejects high dynamic range decoding of an ordinary JPEG.</summary>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    /// <returns>A task representing the test.</returns>
+    [Test]
+    public async Task DecodeHighDynamicRange_PlainJpeg_ThrowsNotSupported(CancellationToken cancellationToken)
+    {
+        var source = JpegXtTestImages.GrayJpeg(JpegXtTestImages.Side, dark: false, cancellationToken);
+        var output = new Half[JpegXtTestImages.SampleCount];
+        await Assert.That(() => JpegXtImages.DecodeHighDynamicRange(source, output, cancellationToken)).Throws<NotSupportedException>();
+    }
+
+    /// <summary>Rejects high dynamic range decoding of a file that does not declare Profile D.</summary>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    /// <returns>A task representing the test.</returns>
+    [Test]
+    public async Task DecodeHighDynamicRange_AlphaWithoutProfileD_ThrowsNotSupported(CancellationToken cancellationToken)
+    {
+        var source = JpegXtTestImages.Alpha(JpegXtTestImages.Side, cancellationToken);
+        var output = new Half[JpegXtTestImages.SampleCount];
+        await Assert.That(() => JpegXtImages.DecodeHighDynamicRange(source, output, cancellationToken)).Throws<NotSupportedException>();
     }
 
     /// <summary>Checks every pixel against the fixture's constant component values.</summary>

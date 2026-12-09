@@ -48,7 +48,7 @@ internal sealed class Vp8VideoFilterState
 
     /// <summary>Reads the loop filter settings and any changes to the retained deltas.</summary>
     /// <param name="bits">The current position in the boolean-coded partition.</param>
-    internal void Read(scoped ref Vp8Bool bits)
+    internal void Read(scoped ref Vp8Boolean bits)
     {
         Simple = bits.Flag();
         Level = bits.Literal(LevelBits);
@@ -77,7 +77,7 @@ internal sealed class Vp8VideoFilterState
     /// <summary>Replaces loop-filter deltas whose update flags are set.</summary>
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="deltas">The retained loop-filter adjustments.</param>
-    private static void ReadDeltas(scoped ref Vp8Bool bits, scoped Span<int> deltas)
+    private static void ReadDeltas(scoped ref Vp8Boolean bits, scoped Span<int> deltas)
     {
         for (var index = 0; index < deltas.Length; index++)
         {

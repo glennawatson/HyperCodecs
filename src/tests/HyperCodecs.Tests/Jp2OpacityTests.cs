@@ -16,7 +16,7 @@ public sealed class Jp2OpacityTests
     private const string Gray = "image-jpeg2000.j2k";
 
     /// <summary>The released straight-alpha JP2 fixture.</summary>
-    private const string Rgba = "image-jpeg2000-alpha.jp2";
+    private const string RedGreenBlueAlpha = "image-jpeg2000-alpha.jp2";
 
     /// <summary>The packed alpha byte offset.</summary>
     private const int AlphaOffset = 3;
@@ -53,7 +53,7 @@ public sealed class Jp2OpacityTests
     [Test]
     public async Task Decode_ExchangedColourAssociationsSwapRedAndBlue(CancellationToken token)
     {
-        var source = await FixtureAsync(Rgba, token);
+        var source = await FixtureAsync(RedGreenBlueAlpha, token);
         var ordinary = ImageDecoders.Load(source, token);
         const ushort Red = 1;
         const ushort Blue = 3;
@@ -151,7 +151,7 @@ public sealed class Jp2OpacityTests
     [Arguments(true)]
     public async Task Decode_UnsupportedOrMalformedOpacityIsNotGuessed(bool invalidComponent, CancellationToken token)
     {
-        var source = await FixtureAsync(Rgba, token);
+        var source = await FixtureAsync(RedGreenBlueAlpha, token);
         var opacity = Jp2OpacityInput.FindOpacity(source);
         if (invalidComponent)
         {
@@ -171,7 +171,7 @@ public sealed class Jp2OpacityTests
     [Test]
     public async Task Decode_WithoutJp2MetadataRejectsUnlabelledComponents(CancellationToken token)
     {
-        var source = await FixtureAsync(Rgba, token);
+        var source = await FixtureAsync(RedGreenBlueAlpha, token);
         var codestream = Jp2Boxes.GetCodestream(source, token).ToArray();
         await Assert.That(() => ImageDecoders.Load(codestream, token)).Throws<NotSupportedException>();
     }
@@ -183,7 +183,7 @@ public sealed class Jp2OpacityTests
     public async Task Decode_MutatedChannelDefinitionsStayWithinOutput(CancellationToken token)
     {
         const int Trials = 160;
-        var source = await FixtureAsync(Rgba, token);
+        var source = await FixtureAsync(RedGreenBlueAlpha, token);
         var first = Jp2OpacityInput.FindFirstDefinition(source);
         var count = BinaryPrimitives.ReadUInt16BigEndian(source.AsSpan(first - sizeof(ushort)));
         Jpeg2000HeaderMutations.Check(source, Gen.Int[first - sizeof(ushort), first + (count * Jp2OpacityInput.DefinitionBytes) - 1], Trials, token);

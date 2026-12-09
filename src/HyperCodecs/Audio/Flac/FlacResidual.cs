@@ -35,7 +35,7 @@ internal static class FlacResidual
     /// <param name="order">The samples at the start of the block that are warm-up and have no residual.</param>
     /// <param name="residual">Receives <c>blockSize - order</c> values.</param>
     /// <returns><see langword="false"/> when the residual is badly coded or runs past the end of the data.</returns>
-    internal static bool Read<T>(ref MsbBitReader reader, int blockSize, int order, Span<T> residual)
+    internal static bool Read<T>(ref MostSignificantBitReader reader, int blockSize, int order, Span<T> residual)
         where T : unmanaged, IBinaryInteger<T>
     {
         var method = reader.Read(MethodBits);
@@ -81,7 +81,7 @@ internal static class FlacResidual
     /// <param name="parameter">The number of low bits.</param>
     /// <param name="target">Receives the values.</param>
     /// <returns>Whether every folded symbol fits the range in RFC 9639 §9.2.7.3.</returns>
-    private static bool ReadRice<T>(ref MsbBitReader reader, int parameter, Span<T> target)
+    private static bool ReadRice<T>(ref MostSignificantBitReader reader, int parameter, Span<T> target)
         where T : unmanaged, IBinaryInteger<T>
     {
         for (var index = 0; index < target.Length; index++)
@@ -102,7 +102,7 @@ internal static class FlacResidual
     /// <typeparam name="T">The signed integer type of the receiving sample plane.</typeparam>
     /// <param name="reader">The bits.</param>
     /// <param name="target">Receives the values.</param>
-    private static void ReadEscaped<T>(ref MsbBitReader reader, Span<T> target)
+    private static void ReadEscaped<T>(ref MostSignificantBitReader reader, Span<T> target)
         where T : unmanaged, IBinaryInteger<T>
     {
         var width = (int)reader.Read(EscapedWidthBits);

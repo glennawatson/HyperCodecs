@@ -61,7 +61,7 @@ public sealed class PcxEncoderTests
         const int Height = 2;
         const byte Value = 0x6A;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(Value);
         var writer = new ArrayBufferWriter<byte>();
         ReadOnlySpan<byte> expected =
@@ -90,7 +90,7 @@ public sealed class PcxEncoderTests
         cancellationToken.ThrowIfCancellationRequested();
         var stride = width + (width & 1);
         var pixels = RandomData.Bytes(width, width * ImageSize.PixelBytes);
-        var expected = new byte[stride * PcxHeader.RgbPlanes];
+        var expected = new byte[stride * PcxHeader.RedGreenBluePlanes];
         expected.AsSpan().Fill(Padding);
         var actual = expected.AsSpan().ToArray();
         PcxEncoderPlanes.Write(pixels, expected, stride, vectorize: false);
@@ -108,7 +108,7 @@ public sealed class PcxEncoderTests
         const byte First = 0xC0;
         const byte Second = 0xFF;
         var size = new ImageSize(Width, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
         {
             var pixel = pixels.AsSpan(offset, ImageSize.PixelBytes);
@@ -131,7 +131,7 @@ public sealed class PcxEncoderTests
     public async Task Encode_HeaderFieldsOverflow_LeavesWriterEmpty(int width, int height, CancellationToken cancellationToken)
     {
         var size = new ImageSize(width, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var writer = new ArrayBufferWriter<byte>();
         await Assert.That(() => PcxEncoder.Encode(pixels, size, writer, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
@@ -154,10 +154,10 @@ public sealed class PcxEncoderTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_GeneratedPixels_RoundTripsRgb(CancellationToken cancellationToken)
+    public async Task Encode_GeneratedPixels_RoundTripsRedGreenBlue(CancellationToken cancellationToken)
     {
         var sizes = Gen.Select(Gen.Int[1, MaximumFuzzWidth], Gen.Int[1, MaximumFuzzHeight], static (width, height) => new ImageSize(width, height));
-        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Raster(size, pixels)));
+        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Raster(size, pixels)));
         await rasters.SampleAsync(sample => AssertRoundTripAsync(sample, cancellationToken), seed: FuzzSeed, iter: FuzzCases, threads: 1);
     }
 

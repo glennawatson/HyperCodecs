@@ -21,6 +21,14 @@ internal readonly record struct H263PictureToEncode(
     int Quantizer,
     H263PictureCoding Coding)
 {
+    /// <summary>Gets the reference picture, which a predicted picture always has.</summary>
+    /// <exception cref="InvalidOperationException">The picture is intra coded and has no reference.</exception>
+    internal VideoFrame RequiredReference => Reference ?? throw new InvalidOperationException("The picture has no reference picture.");
+
+    /// <summary>Gets the reconstruction, which a predicted or deblocked picture always has.</summary>
+    /// <exception cref="InvalidOperationException">The picture is not reconstructed.</exception>
+    internal VideoFrame RequiredReconstruction => Reconstruction ?? throw new InvalidOperationException("The picture has no reconstruction.");
+
     /// <summary>Gets the Annex I coefficient prediction mode when enabled.</summary>
     internal H263IntraPrediction IntraPrediction { get; init; }
 

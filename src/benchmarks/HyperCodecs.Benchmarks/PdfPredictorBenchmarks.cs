@@ -17,7 +17,7 @@ public class PdfPredictorBenchmarks
     private const int Rows = 32;
 
     /// <summary>The number of RGB components per pixel.</summary>
-    private const int Rgb = 3;
+    private const int RedGreenBlue = 3;
 
     /// <summary>The number of grayscale bits per component.</summary>
     private const int GrayDepth = 4;
@@ -29,10 +29,10 @@ public class PdfPredictorBenchmarks
     private static readonly PdfPredictorOptions _gray = new(PdfImagePredictor.TiffHorizontal, Columns, 1, GrayDepth);
 
     /// <summary>The 16-bit TIFF predictor parameters.</summary>
-    private static readonly PdfPredictorOptions _words = new(PdfImagePredictor.TiffHorizontal, Columns, Rgb, PdfPredictorLayout.WordBits);
+    private static readonly PdfPredictorOptions _words = new(PdfImagePredictor.TiffHorizontal, Columns, RedGreenBlue, PdfPredictorLayout.WordBits);
 
     /// <summary>The adaptive PNG predictor parameters.</summary>
-    private static readonly PdfPredictorOptions _png = new(PdfImagePredictor.PngOptimum, Columns, Rgb, PdfPredictorLayout.ByteBits);
+    private static readonly PdfPredictorOptions _png = new(PdfImagePredictor.PngOptimum, Columns, RedGreenBlue, PdfPredictorLayout.ByteBits);
 
     /// <summary>The packed grayscale layout with an unused low nibble in each row.</summary>
     private static readonly PdfPredictorOptions _oddGray = new(PdfImagePredictor.TiffHorizontal, Columns - 1, 1, GrayDepth);
@@ -41,13 +41,13 @@ public class PdfPredictorBenchmarks
     private readonly byte[] _graySamples = new byte[GrayStride * Rows];
 
     /// <summary>The original 16-bit RGB samples.</summary>
-    private readonly byte[] _wordSamples = new byte[Columns * Rows * Rgb * sizeof(ushort)];
+    private readonly byte[] _wordSamples = new byte[Columns * Rows * RedGreenBlue * sizeof(ushort)];
 
     /// <summary>The original 8-bit RGB samples.</summary>
-    private readonly byte[] _pngSamples = new byte[Columns * Rows * Rgb];
+    private readonly byte[] _pngSamples = new byte[Columns * Rows * RedGreenBlue];
 
     /// <summary>The shared caller-owned output or decode buffer.</summary>
-    private readonly byte[] _work = new byte[Columns * Rows * Rgb * sizeof(ushort)];
+    private readonly byte[] _work = new byte[Columns * Rows * RedGreenBlue * sizeof(ushort)];
 
     /// <summary>The encoded packed grayscale rows.</summary>
     private byte[] _encodedGray = [];
@@ -72,8 +72,8 @@ public class PdfPredictorBenchmarks
     public void Setup()
     {
         Fill(_graySamples, GrayStride);
-        Fill(_wordSamples, Columns * Rgb * sizeof(ushort));
-        Fill(_pngSamples, Columns * Rgb);
+        Fill(_wordSamples, Columns * RedGreenBlue * sizeof(ushort));
+        Fill(_pngSamples, Columns * RedGreenBlue);
         _encodedGray = Prepare(_graySamples, _gray);
         _encodedWords = Prepare(_wordSamples, _words);
         _encodedPng = Prepare(_pngSamples, _png);

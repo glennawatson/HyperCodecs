@@ -33,7 +33,7 @@ public static class EmfImages
     {
         cancellationToken.ThrowIfCancellationRequested();
         var header = EmfHeader.Read(source);
-        var length = header.Size.RgbaByteCount;
+        var length = header.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
         if (source.Overlaps(destination[..length]))
         {

@@ -75,12 +75,13 @@ internal static class H264DeblockHorizontal
     /// <summary>The columns of a chroma edge.</summary>
     private const int ChromaColumns = 8;
 
-    /// <summary>Tells whether an edge can be filtered here: vectors are available and its segments are either all strong or all normal.</summary>
+    /// <summary>Tells whether an edge can be filtered here, given whether vectors are available.</summary>
     /// <param name="strengths">The boundary strengths of the four segments.</param>
+    /// <param name="vectorsAvailable">Whether the hardware accelerates vectors.</param>
     /// <returns><see langword="true"/> when <see cref="Filter"/> can be used.</returns>
-    internal static bool Handles(ReadOnlySpan<int> strengths)
+    internal static bool CanHandle(ReadOnlySpan<int> strengths, bool vectorsAvailable)
     {
-        if (!Vector128.IsHardwareAccelerated)
+        if (!vectorsAvailable)
         {
             return false;
         }
@@ -98,7 +99,7 @@ internal static class H264DeblockHorizontal
     /// <param name="plane">The plane.</param>
     /// <param name="start">The index of q0 in the first column of the edge.</param>
     /// <param name="stride">The samples in a row of the plane.</param>
-    /// <param name="strengths">The boundary strengths of the four segments, which <see cref="Handles"/> accepted.</param>
+    /// <param name="strengths">The boundary strengths of the four segments, which <see cref="CanHandle"/> accepted.</param>
     /// <param name="limits">The thresholds.</param>
     /// <param name="chroma">Whether the plane is chroma: the edge is eight columns and only p0 and q0 change.</param>
     /// <exception cref="InvalidDataException">The edge reaches outside the plane.</exception>
@@ -153,8 +154,8 @@ internal static class H264DeblockHorizontal
         var strengthB = strengths[first + 1];
         var activeA = ActiveOf(strengthA);
         var activeB = ActiveOf(strengthB);
-        var zeroA = TcOf(strengthA, indexA);
-        var zeroB = TcOf(strengthB, indexA);
+        var zeroA = ClippingThresholdOf(strengthA, indexA);
+        var zeroB = ClippingThresholdOf(strengthB, indexA);
         return new(
             Vector128.Create(activeA, activeA, activeA, activeA, activeB, activeB, activeB, activeB),
             Vector128.Create(zeroA, zeroA, zeroA, zeroA, zeroB, zeroB, zeroB, zeroB));
@@ -170,10 +171,10 @@ internal static class H264DeblockHorizontal
         var activeB = ActiveOf(strengths[1]);
         var activeC = ActiveOf(strengths[2]);
         var activeD = ActiveOf(strengths[3]);
-        var zeroA = TcOf(strengths[0], indexA);
-        var zeroB = TcOf(strengths[1], indexA);
-        var zeroC = TcOf(strengths[2], indexA);
-        var zeroD = TcOf(strengths[3], indexA);
+        var zeroA = ClippingThresholdOf(strengths[0], indexA);
+        var zeroB = ClippingThresholdOf(strengths[1], indexA);
+        var zeroC = ClippingThresholdOf(strengths[2], indexA);
+        var zeroD = ClippingThresholdOf(strengths[3], indexA);
         return new(
             Vector128.Create(activeA, activeA, activeB, activeB, activeC, activeC, activeD, activeD),
             Vector128.Create(zeroA, zeroA, zeroB, zeroB, zeroC, zeroC, zeroD, zeroD));
@@ -190,8 +191,8 @@ internal static class H264DeblockHorizontal
     /// <param name="indexA">The index into the tc0 table.</param>
     /// <returns>The tc0.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static short TcOf(int strength, int indexA) =>
-        strength > 0 ? H264DeblockTables.TcZero[((strength - 1) * H264DeblockTables.IndexCount) + indexA] : (short)0;
+    private static short ClippingThresholdOf(int strength, int indexA) =>
+        strength > 0 ? H264DeblockTables.ClippingThresholdZero[((strength - 1) * H264DeblockTables.IndexCount) + indexA] : (short)0;
 
     /// <summary>Filters eight columns with a boundary strength below 4 (clause 8.7.2.3).</summary>
     /// <param name="origin">The first sample of the plane.</param>
@@ -211,8 +212,8 @@ internal static class H264DeblockHorizontal
             & Vector128.LessThan(Vector128.Abs(p1 - p0), limits.Beta)
             & Vector128.LessThan(Vector128.Abs(q1 - q0), limits.Beta)
             & active;
-        var tc0 = limitZero;
-        var tc = tc0 - Vector128<short>.AllBitsSet;
+        var clippingThreshold0 = limitZero;
+        var clippingThreshold = clippingThreshold0 - Vector128<short>.AllBitsSet;
         var p2 = Vector128<short>.Zero;
         var q2 = Vector128<short>.Zero;
         var smoothP = Vector128<short>.Zero;
@@ -223,11 +224,11 @@ internal static class H264DeblockHorizontal
             q2 = Load(ref origin, edgeSampleIndex + (RowsToQ2 * stride));
             smoothP = Vector128.LessThan(Vector128.Abs(p2 - p0), limits.Beta) & mask;
             smoothQ = Vector128.LessThan(Vector128.Abs(q2 - q0), limits.Beta) & mask;
-            tc = tc0 - smoothP - smoothQ;
+            clippingThreshold = clippingThreshold0 - smoothP - smoothQ;
         }
 
         var step = Vector128.ShiftRightArithmetic(Vector128.ShiftLeft(q0 - p0, DifferenceShift) + (p1 - q1) + Vector128.Create(DeltaRound), DeltaShift);
-        var delta = Vector128.Min(Vector128.Max(step, Vector128<short>.Zero - tc), tc);
+        var delta = Vector128.Min(Vector128.Max(step, Vector128<short>.Zero - clippingThreshold), clippingThreshold);
         Store(ref origin, edgeSampleIndex - stride, Vector128.ConditionalSelect(mask, Clip(p0 + delta), p0));
         Store(ref origin, edgeSampleIndex, Vector128.ConditionalSelect(mask, Clip(q0 - delta), q0));
         if (chroma)
@@ -236,9 +237,9 @@ internal static class H264DeblockHorizontal
         }
 
         var average = Vector128.ShiftRightArithmetic(p0 + q0 + Vector128<short>.One, 1);
-        var low = Vector128<short>.Zero - tc0;
-        var nextP = p1 + Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(p2 + average - Vector128.ShiftLeft(p1, 1), 1), low), tc0);
-        var nextQ = q1 + Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(q2 + average - Vector128.ShiftLeft(q1, 1), 1), low), tc0);
+        var low = Vector128<short>.Zero - clippingThreshold0;
+        var nextP = p1 + Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(p2 + average - Vector128.ShiftLeft(p1, 1), 1), low), clippingThreshold0);
+        var nextQ = q1 + Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(q2 + average - Vector128.ShiftLeft(q1, 1), 1), low), clippingThreshold0);
         Store(ref origin, edgeSampleIndex - (RowsToP1 * stride), Vector128.ConditionalSelect(smoothP, nextP, p1));
         Store(ref origin, edgeSampleIndex + stride, Vector128.ConditionalSelect(smoothQ, nextQ, q1));
     }

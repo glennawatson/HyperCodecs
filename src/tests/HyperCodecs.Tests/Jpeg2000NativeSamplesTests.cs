@@ -37,15 +37,15 @@ public sealed class Jpeg2000NativeSamplesTests
         const int Sentinel = -87;
         var encoded = await File.ReadAllBytesAsync(Fixture(file), token);
         var precisions = new Jpeg2000SamplePrecision[Jpeg2000Decoder.MaximumComponents];
-        var info = Jpeg2000Decoder.GetComponentInfo(encoded, precisions, token);
-        var reference = new byte[info.Size.RgbaByteCount];
-        var output = new int[info.SampleCount + 1];
+        var information = Jpeg2000Decoder.GetComponentInformation(encoded, precisions, token);
+        var reference = new byte[information.Size.RedGreenBlueAlphaByteCount];
+        var output = new int[information.SampleCount + 1];
         output[^1] = Sentinel;
         _ = ImageDecoders.Decode(encoded, reference, token);
-        await Assert.That(info.Components).IsEqualTo(components);
+        await Assert.That(information.Components).IsEqualTo(components);
         await Assert.That(precisions[0]).IsEqualTo(new(Jpeg2000SamplePrecision.ByteBits, false));
-        await Assert.That(Jpeg2000Decoder.DecodeComponents(encoded, output, token)).IsEqualTo(info);
-        await Assert.That(MatchesPacked(output.AsSpan(0, info.SampleCount), reference, components)).IsTrue();
+        await Assert.That(Jpeg2000Decoder.DecodeComponents(encoded, output, token)).IsEqualTo(information);
+        await Assert.That(MatchesPacked(output.AsSpan(0, information.SampleCount), reference, components)).IsTrue();
         await Assert.That(output[^1]).IsEqualTo(Sentinel);
     }
 
@@ -61,7 +61,7 @@ public sealed class Jpeg2000NativeSamplesTests
     {
         var encoded = await File.ReadAllBytesAsync(Fixture("image-jpeg2000.j2k"), token);
         var size = ImageDecoders.GetSize(encoded, token);
-        var reference = new byte[size.RgbaByteCount];
+        var reference = new byte[size.RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(encoded, reference, token);
         encoded[PrecisionOffset] = descriptor;
         var output = new int[size.Width * size.Height];
@@ -81,12 +81,12 @@ public sealed class Jpeg2000NativeSamplesTests
         const int UnsupportedPrecision = Jpeg2000SamplePrecision.MaximumNativeBits;
         var encoded = await File.ReadAllBytesAsync(Fixture("image-jpeg2000.j2k"), token);
         Span<Jpeg2000SamplePrecision> precisions = stackalloc Jpeg2000SamplePrecision[1];
-        var info = Jpeg2000Decoder.GetComponentInfo(encoded, precisions, token);
-        var aliased = new int[info.SampleCount + encoded.Length];
+        var information = Jpeg2000Decoder.GetComponentInformation(encoded, precisions, token);
+        var aliased = new int[information.SampleCount + encoded.Length];
         var output = MemoryMarshal.AsBytes(aliased.AsSpan());
         encoded.AsSpan().CopyTo(output);
         await Assert.That(() => Jpeg2000Decoder.DecodeComponents(MemoryMarshal.AsBytes(aliased.AsSpan())[..encoded.Length], aliased, token)).Throws<ArgumentException>();
-        await Assert.That(() => Jpeg2000Decoder.GetComponentInfo(encoded, [], token)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => Jpeg2000Decoder.GetComponentInformation(encoded, [], token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Jpeg2000Decoder.DecodeComponents(encoded, [], token)).Throws<ArgumentOutOfRangeException>();
         encoded[PrecisionOffset] = UnsupportedPrecision;
         await Assert.That(() => Jpeg2000Decoder.DecodeComponents(encoded, aliased, token)).Throws<NotSupportedException>();
@@ -137,7 +137,7 @@ public sealed class Jpeg2000NativeSamplesTests
         const int ColorTransformOffset = sizeof(uint) + sizeof(uint);
         const int Channels = Jpeg2000Header.ColorComponents;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(Width).NextBytes(pixels);
         var writer = new ArrayBufferWriter<byte>();
         var options = Jpeg2000EncodingOptions.Default with { QuantizationStep = lossy ? 1F : 0F };
@@ -146,10 +146,10 @@ public sealed class Jpeg2000NativeSamplesTests
         var sizeHeader = Jpeg2000Header.ReadSize(encoded);
         encoded[Jpeg2000PrecinctInput.FindCoding(encoded, sizeHeader.Position) + ColorTransformOffset] = 1;
         var native = new int[Width * Height * Channels];
-        var rgba = new byte[pixels.Length];
+        var redGreenBlueAlpha = new byte[pixels.Length];
         _ = Jpeg2000Decoder.DecodeComponents(encoded, native, token);
-        _ = ImageDecoders.Decode(encoded, rgba, token);
-        await Assert.That(MatchesPacked(native, rgba, Channels)).IsTrue();
+        _ = ImageDecoders.Decode(encoded, redGreenBlueAlpha, token);
+        await Assert.That(MatchesPacked(native, redGreenBlueAlpha, Channels)).IsTrue();
     }
 
     /// <summary>Checks the fast path for zero coefficients and validates bounds on the public layout record.</summary>
@@ -161,15 +161,15 @@ public sealed class Jpeg2000NativeSamplesTests
         const int Width = 12;
         const int Height = 5;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(Midpoint);
         var writer = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodeJp2(pixels, size, writer, token);
         var native = new int[pixels.Length];
-        var info = Jpeg2000Decoder.DecodeComponents(writer.WrittenSpan, native, token);
-        await Assert.That(info.SampleCount).IsEqualTo(pixels.Length);
+        var information = Jpeg2000Decoder.DecodeComponents(writer.WrittenSpan, native, token);
+        await Assert.That(information.SampleCount).IsEqualTo(pixels.Length);
         await Assert.That(native.AsSpan().ContainsAnyExcept(Midpoint)).IsFalse();
-        var tooLarge = new Jpeg2000ComponentInfo(new(int.MaxValue, int.MaxValue), 1);
+        var tooLarge = new Jpeg2000ComponentInformation(new(int.MaxValue, int.MaxValue), 1);
         await Assert.That(() => tooLarge.SampleCount).Throws<InvalidDataException>();
     }
 
@@ -196,7 +196,7 @@ public sealed class Jpeg2000NativeSamplesTests
         const int Tile = 16;
         const int Channels = ImageSize.PixelBytes;
         var (size, lossy, seed) = sample;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(seed).NextBytes(pixels);
         pixels[Channels - 1] = 0;
         var writer = new ArrayBufferWriter<byte>();

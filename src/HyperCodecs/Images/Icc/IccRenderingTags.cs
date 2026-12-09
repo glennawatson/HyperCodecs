@@ -7,10 +7,10 @@ namespace HyperCodecs.Images.Icc;
 /// <summary>Selects the tag used by each ICC.1 rendering intent.</summary>
 internal static class IccRenderingTags
 {
-    /// <summary>The perceptual PCS-to-device tag.</summary>
+    /// <summary>The perceptual profile connection space-to-device tag.</summary>
     internal const uint PerceptualOutput = 0x42324130;
 
-    /// <summary>The perceptual device-to-PCS tag.</summary>
+    /// <summary>The perceptual device-to-profile connection space tag.</summary>
     internal const uint PerceptualInput = 0x41324230;
 
     /// <summary>Finds a lookup tag, falling back to the first tag for the selected direction.</summary>

@@ -32,7 +32,7 @@ public sealed class DjvuEncoderTests
     {
         ReadOnlySpan<byte> values = [0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0];
         var size = new ImageSize(values.Length, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         byte[] packed = [0xFF, 0xFF, 0xFF];
         FillPixels(values, pixels, cancellationToken);
 
@@ -52,7 +52,7 @@ public sealed class DjvuEncoderTests
     public async Task Encode_WhiteRows_WritesExactChunks(int height, string expected, CancellationToken cancellationToken)
     {
         var size = new ImageSize(1, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(byte.MaxValue);
         var writer = new ArrayBufferWriter<byte>();
 
@@ -72,7 +72,7 @@ public sealed class DjvuEncoderTests
     public async Task Encode_NonBilevelPixels_LeavesDestinationEmpty(string invalidPixel, int width, CancellationToken cancellationToken)
     {
         var size = new ImageSize(width, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(byte.MaxValue);
         Convert.FromHexString(invalidPixel).CopyTo(pixels.AsSpan());
         var writer = new ArrayBufferWriter<byte>();
@@ -111,7 +111,7 @@ public sealed class DjvuEncoderTests
     private static async Task AssertRoundTripAsync(PageSample sample, CancellationToken cancellationToken)
     {
         var (size, values) = sample;
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         FillPixels(values, pixels, cancellationToken);
         var writer = new ArrayBufferWriter<byte>();
         DjvuEncoder.Encode(pixels, size, writer, cancellationToken);

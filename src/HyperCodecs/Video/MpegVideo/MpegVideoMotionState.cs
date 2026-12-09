@@ -30,13 +30,33 @@ internal ref struct MpegVideoMotionState
     /// <summary>Gets the short differential of a dual-prime opposite-parity vector.</summary>
     internal MpegVideoVector Differential { readonly get; private set; }
 
+    /// <summary>Reads the H.262 Table B.11 short differential.</summary>
+    /// <param name="bits">The slice at the start of the differential.</param>
+    /// <returns>Zero, positive one or negative one.</returns>
+    /// <exception cref="InvalidDataException">The slice ends during the differential.</exception>
+    internal static int ReadDifferential(scoped ref MostSignificantBitReader bits)
+    {
+        if (!bits.ReadBit())
+        {
+            return 0;
+        }
+
+        var negative = bits.ReadBit();
+        if (bits.IsOverrun)
+        {
+            throw new InvalidDataException("Truncated MPEG-2 dual-prime differential.");
+        }
+
+        return negative ? -1 : 1;
+    }
+
     /// <summary>Updates active motion predictors for a coded frame-based macroblock.</summary>
     /// <param name="bits">The macroblock at its optional motion vectors.</param>
     /// <param name="mode">Its macroblock type.</param>
     /// <param name="plan">The picture type, structure and vector ranges.</param>
     /// <param name="lattice">The coordinate lattice of the coded vectors.</param>
     /// <exception cref="InvalidDataException">The picture does not permit dual-prime motion.</exception>
-    internal void Read(scoped ref MsbBitReader bits, MpegVideoMacroblockMode mode, in MpegVideoSlicePlan plan, MpegVideoMotionMode lattice)
+    internal void Read(scoped ref MostSignificantBitReader bits, MpegVideoMacroblockMode mode, in MpegVideoSlicePlan plan, MpegVideoMotionMode lattice)
     {
         Mode = lattice;
         Directions = mode & (MpegVideoMacroblockMode.Forward | MpegVideoMacroblockMode.Backward);
@@ -93,7 +113,7 @@ internal ref struct MpegVideoMotionState
     /// <param name="bits">The coded concealment motion vector followed by its marker.</param>
     /// <param name="plan">The picture structure and forward motion range.</param>
     /// <exception cref="InvalidDataException">The concealment motion vector has no valid marker.</exception>
-    internal void ReadConcealment(scoped ref MsbBitReader bits, in MpegVideoSlicePlan plan)
+    internal void ReadConcealment(scoped ref MostSignificantBitReader bits, in MpegVideoSlicePlan plan)
     {
         var field = plan.Picture.IsField;
         var mode = field ? MpegVideoMotionMode.Field : MpegVideoMotionMode.Frame;
@@ -105,26 +125,6 @@ internal ref struct MpegVideoMotionState
         }
     }
 
-    /// <summary>Reads the H.262 Table B.11 short differential.</summary>
-    /// <param name="bits">The slice at the start of the differential.</param>
-    /// <returns>Zero, positive one or negative one.</returns>
-    /// <exception cref="InvalidDataException">The slice ends during the differential.</exception>
-    private static int ReadDifferential(scoped ref MsbBitReader bits)
-    {
-        if (!bits.ReadBit())
-        {
-            return 0;
-        }
-
-        var negative = bits.ReadBit();
-        if (bits.IsOverrun)
-        {
-            throw new InvalidDataException("Truncated MPEG-2 dual-prime differential.");
-        }
-
-        return negative ? -1 : 1;
-    }
-
     /// <summary>Decodes the vectors and reference parity bits for one prediction direction.</summary>
     /// <param name="bits">The bitstream at the direction's first motion field.</param>
     /// <param name="code">The motion range of each component.</param>
@@ -133,7 +133,7 @@ internal ref struct MpegVideoMotionState
     /// <param name="fieldPicture">Whether the enclosing coded picture is a single field.</param>
     /// <returns>The current motion predictors, still stored in frame units.</returns>
     private static MpegVideoMotionDirection ReadDirection(
-        scoped ref MsbBitReader bits,
+        scoped ref MostSignificantBitReader bits,
         MpegVideoVectorCode code,
         MpegVideoMotionDirection prior,
         MpegVideoMotionMode lattice,
@@ -163,7 +163,7 @@ internal ref struct MpegVideoMotionState
     /// <param name="prior">The last vector on this lattice.</param>
     /// <param name="lineShift">An exponent of one for field-sized rows.</param>
     /// <returns>The updated predictor, before applying MPEG-1 full-pel scaling.</returns>
-    private static MpegVideoVector ReadVector(scoped ref MsbBitReader bits, MpegVideoVectorCode code, MpegVideoVector prior, int lineShift) =>
+    private static MpegVideoVector ReadVector(scoped ref MostSignificantBitReader bits, MpegVideoVectorCode code, MpegVideoVector prior, int lineShift) =>
         new(ReadComponent(ref bits, code.Horizontal, prior.X), ReadComponent(ref bits, code.Vertical, prior.Y >> lineShift) << lineShift);
 
     /// <summary>Reads a differential motion component and wraps the sum into its signed range.</summary>
@@ -172,14 +172,14 @@ internal ref struct MpegVideoMotionState
     /// <param name="prior">The last coded value in this direction.</param>
     /// <returns>The current motion component.</returns>
     /// <exception cref="InvalidDataException">The motion range is reserved or the code is incomplete.</exception>
-    private static int ReadComponent(scoped ref MsbBitReader bits, int rangeCode, int prior)
+    private static int ReadComponent(scoped ref MostSignificantBitReader bits, int rangeCode, int prior)
     {
         if (rangeCode is < 1 or > MaximumRangeCode)
         {
             throw new InvalidDataException("Reserved MPEG motion vector range.");
         }
 
-        var code = MpegVideoVlc.Read(ref bits, MpegVideoPredictionVlcs.MotionCode) - MotionMagnitude;
+        var code = MpegVideoVariableLengthCode.Read(ref bits, MpegVideoPredictionVlcs.MotionCode) - MotionMagnitude;
         if (code == 0)
         {
             return prior;
@@ -202,14 +202,14 @@ internal ref struct MpegVideoMotionState
     /// <summary>Reads the shared same-field vector and the two interleaved dual-prime differential codes.</summary>
     /// <param name="bits">The predictor's motion syntax.</param>
     /// <param name="code">The available range of the two components.</param>
-    private void ReadDualPrime(scoped ref MsbBitReader bits, MpegVideoVectorCode code)
+    private void ReadDualPrime(scoped ref MostSignificantBitReader bits, MpegVideoVectorCode code)
     {
         var x = ReadComponent(ref bits, code.Horizontal, Forward.Top.X);
-        var dx = ReadDifferential(ref bits);
+        var deltaX = ReadDifferential(ref bits);
         var y = ReadComponent(ref bits, code.Vertical, Forward.Top.Y >> 1);
-        var dy = ReadDifferential(ref bits);
+        var deltaY = ReadDifferential(ref bits);
         var vector = new MpegVideoVector(x, y << 1);
         Forward = new(vector, vector, 0, 1);
-        Differential = new(dx, dy);
+        Differential = new(deltaX, deltaY);
     }
 }

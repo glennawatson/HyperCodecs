@@ -50,7 +50,7 @@ internal static class FitsQuantizedVectors
     /// <param name="target">The uncompressed destination.</param>
     /// <param name="noise">The optional dither run.</param>
     /// <param name="grid">The quantization parameters.</param>
-    private static void RestoreAvx<T>(ReadOnlySpan<int> source, Span<T> target, ReadOnlySpan<float> noise, in FitsQuantizedVectorsGrid grid)
+    internal static void RestoreAvx<T>(ReadOnlySpan<int> source, Span<T> target, ReadOnlySpan<float> noise, in FitsQuantizedVectorsGrid grid)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
         ref var input = ref MemoryMarshal.GetReference(source);
@@ -90,20 +90,13 @@ internal static class FitsQuantizedVectors
         }
     }
 
-    /// <summary>Extends each 32-bit sign mask into a full double lane.</summary>
-    /// <param name="mask">The 32-bit mask words.</param>
-    /// <returns>The extended four-lane mask.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector256<double> ExtendMask(Vector128<int> mask) =>
-        Vector256.Create(Vector128.WidenLower(mask), Vector128.WidenUpper(mask)).AsDouble();
-
     /// <summary>Widens pairs of signed words on platforms without AVX.</summary>
     /// <typeparam name="T">The original floating-point type.</typeparam>
     /// <param name="source">A whole number of four-word vectors.</param>
     /// <param name="target">The uncompressed destination.</param>
     /// <param name="noise">The optional dither run.</param>
     /// <param name="grid">The quantization parameters.</param>
-    private static void RestorePortable<T>(ReadOnlySpan<int> source, Span<T> target, ReadOnlySpan<float> noise, in FitsQuantizedVectorsGrid grid)
+    internal static void RestorePortable<T>(ReadOnlySpan<int> source, Span<T> target, ReadOnlySpan<float> noise, in FitsQuantizedVectorsGrid grid)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
         ref var input = ref MemoryMarshal.GetReference(source);
@@ -127,6 +120,13 @@ internal static class FitsQuantizedVectors
             }
         }
     }
+
+    /// <summary>Extends each 32-bit sign mask into a full double lane.</summary>
+    /// <param name="mask">The 32-bit mask words.</param>
+    /// <returns>The extended four-lane mask.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector256<double> ExtendMask(Vector128<int> mask) =>
+        Vector256.Create(Vector128.WidenLower(mask), Vector128.WidenUpper(mask)).AsDouble();
 
     /// <summary>Reconstructs two portable double lanes and applies the reserved sample codes.</summary>
     /// <param name="words">The widened signed integers.</param>

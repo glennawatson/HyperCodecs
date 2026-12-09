@@ -5,6 +5,6 @@
 namespace HyperCodecs.H264;
 
 /// <summary>The parameter sets a slice uses.</summary>
-/// <param name="Sps">The sequence parameter set.</param>
-/// <param name="Pps">The picture parameter set.</param>
-internal readonly record struct H264SliceSets(H264Sps Sps, H264Pps Pps);
+/// <param name="SequenceParameterSet">The sequence parameter set.</param>
+/// <param name="PictureParameterSet">The picture parameter set.</param>
+internal readonly record struct H264SliceSets(H264SequenceParameterSet SequenceParameterSet, H264PictureParameterSet PictureParameterSet);

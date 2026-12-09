@@ -39,10 +39,10 @@ public class Ffv1RiceBenchmarks
     private byte[] _y = [];
 
     /// <summary>The blue-difference samples.</summary>
-    private byte[] _cb = [];
+    private byte[] _chromaBlue = [];
 
     /// <summary>The red-difference samples.</summary>
-    private byte[] _cr = [];
+    private byte[] _chromaRed = [];
 
     /// <summary>Gets or sets whether to measure textured colour rather than sparse grayscale.</summary>
     [Params(false, true)]
@@ -52,10 +52,10 @@ public class Ffv1RiceBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _format = new(Width, Height, Chroma ? Ffv1PixelFormat.YCbCr444 : Ffv1PixelFormat.Gray8) { Coding = Ffv1Coding.GolombRice };
+        _format = new(Width, Height, Chroma ? Ffv1PixelFormat.LumaChroma444 : Ffv1PixelFormat.Gray8) { Coding = Ffv1Coding.GolombRice };
         _y = MakePlane(Chroma, 0);
-        _cb = Chroma ? MakePlane(true, 1) : [];
-        _cr = Chroma ? MakePlane(true, -1) : [];
+        _chromaBlue = Chroma ? MakePlane(true, 1) : [];
+        _chromaRed = Chroma ? MakePlane(true, -1) : [];
         var configuration = new ArrayBufferWriter<byte>();
         Ffv1Encoder.WriteConfiguration(_format, configuration, CancellationToken.None);
         _ = EncodeFrame();
@@ -76,7 +76,7 @@ public class Ffv1RiceBenchmarks
         _output.ResetWrittenCount();
         if (Chroma)
         {
-            Ffv1Encoder.Encode(_format, _y, _cb, _cr, _output, CancellationToken.None);
+            Ffv1Encoder.Encode(_format, _y, _chromaBlue, _chromaRed, _output, CancellationToken.None);
         }
         else
         {
@@ -91,7 +91,7 @@ public class Ffv1RiceBenchmarks
     [Benchmark]
     public int DecodeFrame()
     {
-        _decoder!.Decode(_packet, _frames);
+        Required.Value(_decoder).Decode(_packet, _frames);
         var frame = _frames[0];
         _frames.Clear();
         _decoder.Recycle(frame);

@@ -23,13 +23,13 @@ internal sealed class H265ResidualState
     internal int ComponentIndex { get; set; }
 
     /// <summary>Gets or sets the scan: 0 diagonal, 1 horizontal, 2 vertical.</summary>
-    internal int ScanIdx { get; set; }
+    internal int ScanIndex { get; set; }
 
     /// <summary>Gets or sets the index of the last sub-block, in scan order, that holds coefficients.</summary>
     internal int LastSubBlock { get; set; }
 
     /// <summary>Gets or sets the position in the last sub-block of the last coefficient, in scan order.</summary>
-    internal int LastScanPos { get; set; }
+    internal int LastScanPosition { get; set; }
 
     /// <summary>Gets or sets a value indicating whether the block skips the transform or bypasses quantisation, which changes several contexts.</summary>
     internal bool SkipLike { get; set; }
@@ -41,22 +41,19 @@ internal sealed class H265ResidualState
     internal bool NoSignHiding { get; set; }
 
     /// <summary>Gets or sets the Rice parameter state kind for persistent adaptation.</summary>
-    internal int StatType { get; set; }
+    internal int StatisticType { get; set; }
 
     /// <summary>Gets or sets the context state of the greater-than-1 flags that carries between sub-blocks.</summary>
-    internal int Greater1Ctx { get; set; }
+    internal int Greater1Context { get; set; }
 
     /// <summary>Gets or sets a value indicating whether a sub-block with coefficients was read already.</summary>
     internal bool AnyCoded { get; set; }
 
     /// <summary>Gets or sets the last column holding a non-zero coefficient.</summary>
-    internal int MaxX { get; set; }
+    internal int MaximumX { get; set; }
 
     /// <summary>Gets or sets the last row holding a non-zero coefficient.</summary>
-    internal int MaxY { get; set; }
-
-    /// <summary>Gets or sets a value indicating whether the block uses the horizontal or vertical coefficient scan the contexts depend on.</summary>
-    internal bool IsLuma => ComponentIndex == 0;
+    internal int MaximumY { get; set; }
 
     /// <summary>Gets the number of sub-blocks along one side of the block.</summary>
     internal int SubBlocksPerSide => 1 << (Log2Size - SubBlockLog2);
@@ -65,9 +62,9 @@ internal sealed class H265ResidualState
     internal void Reset()
     {
         CodedSubBlocks.AsSpan().Clear();
-        Greater1Ctx = 1;
+        Greater1Context = 1;
         AnyCoded = false;
-        MaxX = 0;
-        MaxY = 0;
+        MaximumX = 0;
+        MaximumY = 0;
     }
 }

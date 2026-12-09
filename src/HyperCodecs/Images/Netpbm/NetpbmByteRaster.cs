@@ -27,9 +27,14 @@ internal static class NetpbmByteRaster
     /// <returns>Whether the layout could use the byte expansion path.</returns>
     internal static bool TryDecode(ReadOnlySpan<byte> source, Span<byte> destination, NetpbmLayout layout, CancellationToken cancellationToken)
     {
-        if (layout is not ({ Tuple: NetpbmTuple.Gray, Depth: NetpbmLayout.GrayDepth }
-            or { Tuple: NetpbmTuple.Rgb, Depth: NetpbmLayout.RgbDepth }
-            or { Tuple: NetpbmTuple.RgbAlpha, Depth: NetpbmLayout.RgbAlphaDepth }))
+        var depth = layout.Tuple switch
+        {
+            NetpbmTuple.Gray => NetpbmLayout.GrayDepth,
+            NetpbmTuple.RedGreenBlue => NetpbmLayout.RedGreenBlueDepth,
+            NetpbmTuple.RedGreenBlueAlpha => NetpbmLayout.RedGreenBlueAlphaDepth,
+            _ => 0,
+        };
+        if (depth == 0 || layout.Depth != depth)
         {
             return false;
         }
@@ -58,8 +63,8 @@ internal static class NetpbmByteRaster
             while (source.Length >= Vector128<byte>.Count)
             {
                 var gray = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
-                var rgba = Vector128.Shuffle(gray, GrayIndices) | Opaque;
-                rgba.StoreUnsafe(ref MemoryMarshal.GetReference(destination));
+                var redGreenBlueAlpha = Vector128.Shuffle(gray, GrayIndices) | Opaque;
+                redGreenBlueAlpha.StoreUnsafe(ref MemoryMarshal.GetReference(destination));
                 source = source[(Vector128<byte>.Count / ImageSize.PixelBytes)..];
                 destination = destination[Vector128<byte>.Count..];
             }
@@ -88,9 +93,9 @@ internal static class NetpbmByteRaster
                 break;
             }
 
-            case NetpbmTuple.Rgb:
+            case NetpbmTuple.RedGreenBlue:
             {
-                PngPixelFormat.ExpandRgb(source, destination, Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian);
+                PngPixelFormat.ExpandRedGreenBlue(source, destination, Vector128.IsHardwareAccelerated);
                 break;
             }
 

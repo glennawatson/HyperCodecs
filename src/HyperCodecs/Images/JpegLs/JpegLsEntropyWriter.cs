@@ -93,11 +93,6 @@ internal ref struct JpegLsEntropyWriter(IBufferWriter<byte> destination, Span<by
     /// <summary>Advances the writer by the pending output length.</summary>
     private void Flush()
     {
-        if (_length == 0)
-        {
-            return;
-        }
-
         destination.Write(_scratch[.._length]);
         _length = 0;
     }

@@ -31,7 +31,7 @@ public class DcxBenchmarks
     public void Setup()
     {
         _source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-dcx-pages.dcx"));
-        _pixels = new byte[DcxImages.GetSize(_source, TrueColourPage, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[DcxImages.GetSize(_source, TrueColourPage, CancellationToken.None).RedGreenBlueAlphaByteCount];
         var entries = DcxPageTable.Read(_source, CancellationToken.None);
         var pageRange = DcxPageTable.GetPage(entries, _source.Length, TrueColourPage);
         _page = _source.AsMemory()[pageRange];

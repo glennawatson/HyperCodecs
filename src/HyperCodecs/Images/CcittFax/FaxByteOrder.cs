@@ -59,7 +59,7 @@ internal static class FaxByteOrder
     /// <summary>Copies bytes while reversing the bits of each byte in place or to a separate buffer.</summary>
     /// <param name="source">The source bytes.</param>
     /// <param name="destination">The destination of equal length.</param>
-    /// <param name="polarity">XOR mask applied after reversing the bits.</param>
+    /// <param name="polarity">Exclusive or mask applied after reversing the bits.</param>
     internal static void Reverse(ReadOnlySpan<byte> source, Span<byte> destination, byte polarity)
     {
         var processed = 0;
@@ -72,16 +72,16 @@ internal static class FaxByteOrder
             processed = ReverseVectors(source, destination, polarity);
         }
 
-        for (var i = processed; i < source.Length; i++)
+        for (var index = processed; index < source.Length; index++)
         {
-            destination[i] = (byte)(Reverse(source[i]) ^ polarity);
+            destination[index] = (byte)(Reverse(source[index]) ^ polarity);
         }
     }
 
     /// <summary>Reverses 32 bytes at a time with lane-local nibble shuffles.</summary>
     /// <param name="source">The span containing the source vectors.</param>
     /// <param name="destination">The span receiving the reversed vectors.</param>
-    /// <param name="polarity">XOR mask applied after reversing the bits.</param>
+    /// <param name="polarity">Exclusive or mask applied after reversing the bits.</param>
     /// <returns>The number of bytes processed.</returns>
     private static int ReverseWide(ReadOnlySpan<byte> source, Span<byte> destination, byte polarity)
     {
@@ -90,12 +90,12 @@ internal static class FaxByteOrder
         var nibble = Vector256.Create(NibbleMask);
         var lowLookup = Vector256.Create(LowLookup, LowLookup);
         var highLookup = Vector256.Create(HighLookup, HighLookup);
-        var xor = Vector256.Create(polarity);
-        for (var i = 0; i < values.Length; i++)
+        var exclusiveOr = Vector256.Create(polarity);
+        for (var index = 0; index < values.Length; index++)
         {
-            var value = values[i];
+            var value = values[index];
             var high = Vector256.ShiftRightLogical(value.AsUInt16(), NibbleShift).AsByte() & nibble;
-            output[i] = (Avx2.Shuffle(highLookup, value & nibble) | Avx2.Shuffle(lowLookup, high)) ^ xor;
+            output[index] = (Avx2.Shuffle(highLookup, value & nibble) | Avx2.Shuffle(lowLookup, high)) ^ exclusiveOr;
         }
 
         return values.Length * Vector256<byte>.Count;
@@ -104,19 +104,19 @@ internal static class FaxByteOrder
     /// <summary>Reverses the complete vectors, leaving a partial final vector for the scalar loop.</summary>
     /// <param name="source">The span containing the source vectors.</param>
     /// <param name="destination">The span receiving the reversed vectors.</param>
-    /// <param name="polarity">XOR mask applied after reversing the bits.</param>
+    /// <param name="polarity">Exclusive or mask applied after reversing the bits.</param>
     /// <returns>The number of bytes processed.</returns>
     private static int ReverseVectors(ReadOnlySpan<byte> source, Span<byte> destination, byte polarity)
     {
         var values = MemoryMarshal.Cast<byte, Vector128<byte>>(source);
         var output = MemoryMarshal.Cast<byte, Vector128<byte>>(destination);
         var nibble = Vector128.Create(NibbleMask);
-        var xor = Vector128.Create(polarity);
-        for (var i = 0; i < values.Length; i++)
+        var exclusiveOr = Vector128.Create(polarity);
+        for (var index = 0; index < values.Length; index++)
         {
-            var value = values[i];
+            var value = values[index];
             var high = Vector128.ShiftRightLogical(value.AsUInt16(), NibbleShift).AsByte() & nibble;
-            output[i] = (Vector128.Shuffle(HighLookup, value & nibble) | Vector128.Shuffle(LowLookup, high)) ^ xor;
+            output[index] = (Vector128.Shuffle(HighLookup, value & nibble) | Vector128.Shuffle(LowLookup, high)) ^ exclusiveOr;
         }
 
         return values.Length * Vector128<byte>.Count;

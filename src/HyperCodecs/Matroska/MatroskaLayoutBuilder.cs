@@ -15,7 +15,7 @@ internal sealed class MatroskaLayoutBuilder
     private const int ClusterHead = 64;
 
     /// <summary>The most bytes of a small top level element, such as the tracks, that are read.</summary>
-    private const int MaxSmallElement = 16 << 20;
+    private const int MaximumSmallElement = 16 << 20;
 
     /// <summary>The nanoseconds in a second.</summary>
     private const double NanosecondsPerSecond = 1e9;
@@ -55,22 +55,22 @@ internal sealed class MatroskaLayoutBuilder
     /// <param name="element">The element.</param>
     internal void Add(FileWindow window, in MatroskaHeader element)
     {
-        switch (element.Id)
+        switch (element.Identifier)
         {
-            case MatroskaIds.Info:
+            case MatroskaIdentifiers.Information:
             {
-                ReadInfo(window, element);
+                ReadInformation(window, element);
                 break;
             }
 
-            case MatroskaIds.Tracks:
+            case MatroskaIdentifiers.Tracks:
             {
                 var bytes = ReadSmall(window, element);
-                _tracks = MatroskaTracks.Read(bytes, new(MatroskaIds.Tracks, 0, bytes.Length));
+                _tracks = MatroskaTracks.Read(bytes, new(MatroskaIdentifiers.Tracks, 0, bytes.Length));
                 break;
             }
 
-            case MatroskaIds.Cluster when element.End != Ebml.UnknownSize:
+            case MatroskaIdentifiers.Cluster when element.End != Ebml.UnknownSize:
             {
                 AddCluster(window, element);
                 break;
@@ -103,30 +103,31 @@ internal sealed class MatroskaLayoutBuilder
     /// <param name="window">The file.</param>
     /// <param name="element">The element.</param>
     /// <returns>The content.</returns>
-    /// <exception cref="InvalidDataException">The element is too big or its size is not known.</exception>
+    /// <exception cref="InvalidDataException">The element is too big, its size is not known, or the file ends inside it.</exception>
     private static byte[] ReadSmall(FileWindow window, in MatroskaHeader element)
     {
-        if (element.End == Ebml.UnknownSize || element.End - element.PayloadStart > MaxSmallElement)
+        if (element.End == Ebml.UnknownSize || element.End - element.PayloadStart > MaximumSmallElement)
         {
             throw new InvalidDataException("A Matroska element is too big or has no size.");
         }
 
         var length = (int)(element.End - element.PayloadStart);
-        return window.Get(element.PayloadStart, length)[..length].ToArray();
+        var content = window.Get(element.PayloadStart, length);
+        return content.Length < length ? throw new InvalidDataException("A Matroska element is cut off by the end of the file.") : content.ToArray();
     }
 
     /// <summary>Reads the segment information.</summary>
     /// <param name="window">The file.</param>
     /// <param name="element">The segment information element.</param>
-    private void ReadInfo(FileWindow window, in MatroskaHeader element)
+    private void ReadInformation(FileWindow window, in MatroskaHeader element)
     {
         var bytes = ReadSmall(window, element);
         var position = 0;
         while (Ebml.Next(bytes, ref position, bytes.Length, out var child))
         {
             var content = bytes.AsSpan(child.Start, child.End - child.Start);
-            _scaleNanoseconds = child.Id == MatroskaIds.TimestampScale ? Ebml.ReadUnsigned(content) : _scaleNanoseconds;
-            _durationTicks = child.Id == MatroskaIds.Duration ? Ebml.ReadFloat(content) : _durationTicks;
+            _scaleNanoseconds = child.Identifier == MatroskaIdentifiers.TimestampScale ? Ebml.ReadUnsigned(content) : _scaleNanoseconds;
+            _durationTicks = child.Identifier == MatroskaIdentifiers.Duration ? Ebml.ReadFloat(content) : _durationTicks;
         }
     }
 
@@ -140,7 +141,7 @@ internal sealed class MatroskaLayoutBuilder
         var position = 0;
         while (Ebml.Next(bytes, ref position, limit, out var child))
         {
-            if (child.Id != MatroskaIds.ClusterTimestamp)
+            if (child.Identifier != MatroskaIdentifiers.ClusterTimestamp)
             {
                 continue;
             }

@@ -19,7 +19,7 @@ public sealed class SgiEncoderTests
     /// <param name="cancellationToken">Cancels writing.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_TwoRows_WritesExactVerbatimRgba(CancellationToken cancellationToken)
+    public async Task Encode_TwoRows_WritesExactVerbatimRedGreenBlueAlpha(CancellationToken cancellationToken)
     {
         const int Width = 5;
         const int Height = 2;
@@ -44,14 +44,14 @@ public sealed class SgiEncoderTests
     /// <param name="cancellationToken">Cancels sampling and codec operations.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_GeneratedRgba_RoundTripsExactly(CancellationToken cancellationToken)
+    public async Task Encode_GeneratedRedGreenBlueAlpha_RoundTripsExactly(CancellationToken cancellationToken)
     {
         const int SampleCount = 128;
         const int MaximumWidth = 129;
         const int MaximumHeight = 17;
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
-        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Raster(size, pixels)));
+        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Raster(size, pixels)));
         await rasters.SampleAsync(raster => AssertRoundTripAsync(raster, cancellationToken), seed: Seed, iter: SampleCount, threads: 1);
     }
 
@@ -66,7 +66,7 @@ public sealed class SgiEncoderTests
     {
         const int Oversized = ushort.MaxValue + 1;
         var size = oversizedWidth ? new ImageSize(Oversized, 1) : new ImageSize(1, Oversized);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var output = new ArrayBufferWriter<byte>();
         await Assert.That(() => SgiEncoder.Encode(pixels, size, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);

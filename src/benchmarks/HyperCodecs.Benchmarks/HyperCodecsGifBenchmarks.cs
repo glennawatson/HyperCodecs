@@ -26,7 +26,7 @@ public class HyperCodecsGifBenchmarks
     public void Setup()
     {
         _source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", FixtureName));
-        _destination = new byte[GifImage.GetSize(_source, CancellationToken.None).RgbaByteCount];
+        _destination = new byte[GifImage.GetSize(_source, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes the first GIF frame.</summary>

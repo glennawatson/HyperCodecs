@@ -27,7 +27,7 @@ internal static class Av1DecoderFixtures
     private const int DimensionBits = 4;
 
     /// <summary>The byte-aligned AV1 OBU header size for the small raw headers below.</summary>
-    private const int ObuPrefix = 2;
+    private const int OpenBitstreamUnitPrefix = 2;
 
     /// <summary>The OBU tag for a frame header combined with its tile group.</summary>
     private const byte FrameTag = 0x32;
@@ -67,7 +67,7 @@ internal static class Av1DecoderFixtures
         const int SequenceStorage = 16;
         Span<byte> sequence = stackalloc byte[SequenceStorage];
         var length = WriteSequence(sequence);
-        var configuration = new byte[ConfigurationLength + ObuPrefix + length];
+        var configuration = new byte[ConfigurationLength + OpenBitstreamUnitPrefix + length];
         ReadOnlySpan<byte> prefix = [0x81, 0x00, 0x1C, 0x00, 0x0A];
         prefix.CopyTo(configuration);
         configuration[prefix.Length] = (byte)length;
@@ -225,16 +225,16 @@ internal static class Av1DecoderFixtures
     /// <returns>The packet bytes.</returns>
     private static byte[] PacketBytes(ReadOnlySpan<byte> header, ReadOnlySpan<byte> tile, bool separate)
     {
-        var packet = new byte[ObuPrefix + header.Length + tile.Length + (separate ? ObuPrefix : 0)];
+        var packet = new byte[OpenBitstreamUnitPrefix + header.Length + tile.Length + (separate ? OpenBitstreamUnitPrefix : 0)];
         packet[0] = separate ? FrameHeaderTag : FrameTag;
         packet[1] = (byte)(header.Length + (separate ? 0 : tile.Length));
-        header.CopyTo(packet.AsSpan(ObuPrefix));
-        var offset = ObuPrefix + header.Length;
+        header.CopyTo(packet.AsSpan(OpenBitstreamUnitPrefix));
+        var offset = OpenBitstreamUnitPrefix + header.Length;
         if (separate)
         {
             packet[offset] = TileTag;
             packet[offset + 1] = (byte)tile.Length;
-            offset += ObuPrefix;
+            offset += OpenBitstreamUnitPrefix;
         }
 
         tile.CopyTo(packet.AsSpan(offset));

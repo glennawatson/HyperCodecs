@@ -11,10 +11,10 @@ namespace HyperCodecs.Compression.Deflate;
 internal static class DeflateHuffman
 {
     /// <summary>The longest Huffman code in a Deflate block.</summary>
-    internal const int MaxBits = 15;
+    internal const int MaximumBits = 15;
 
     /// <summary>The number of canonical groups including the reserved group zero.</summary>
-    internal const int RangeCount = MaxBits + 1;
+    internal const int RangeCount = MaximumBits + 1;
 
     /// <summary>The position of the symbol over the packed code length.</summary>
     private const int SymbolShift = 4;
@@ -80,7 +80,7 @@ internal static class DeflateHuffman
     /// <param name="book">The active Huffman table.</param>
     /// <returns>The decoded alphabet symbol.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int Read(scoped ref LsbBitReader reader, scoped DeflateCodeBook book)
+    internal static int Read(scoped ref LeastSignificantBitReader reader, scoped DeflateCodeBook book)
     {
         var entry = book.Lookup[(int)reader.Peek(book.Bits)];
         if (entry != 0)
@@ -154,23 +154,22 @@ internal static class DeflateHuffman
     /// <param name="book">The active codebook.</param>
     /// <returns>The decoded symbol.</returns>
     /// <exception cref="InvalidDataException">The bit prefix has no symbol.</exception>
-    private static int ReadLong(scoped ref LsbBitReader reader, scoped DeflateCodeBook book)
+    private static int ReadLong(scoped ref LeastSignificantBitReader reader, scoped DeflateCodeBook book)
     {
-        if (!book.Ranges.IsEmpty)
+        // Only dynamic literal and distance books reach here: they carry ranges, and the complete fixed and
+        // code-length books resolve every prefix in the direct lookup.
+        var canonical = Reverse(reader.Peek(MaximumBits), MaximumBits);
+        for (var width = book.Bits + 1; width <= MaximumBits; width++)
         {
-            var canonical = Reverse(reader.Peek(MaxBits), MaxBits);
-            for (var width = book.Bits + 1; width <= MaxBits; width++)
+            var range = book.Ranges[width];
+            var index = (canonical >> (MaximumBits - width)) - range.FirstCode;
+            if ((uint)index >= range.Count)
             {
-                var range = book.Ranges[width];
-                var index = (canonical >> (MaxBits - width)) - range.FirstCode;
-                if ((uint)index >= range.Count)
-                {
-                    continue;
-                }
-
-                reader.Skip(width);
-                return book.Symbols[range.FirstSymbol + index];
+                continue;
             }
+
+            reader.Skip(width);
+            return book.Symbols[range.FirstSymbol + index];
         }
 
         throw new InvalidDataException("Invalid Deflate Huffman code.");

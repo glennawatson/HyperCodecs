@@ -11,8 +11,8 @@ internal static class H265Component
     internal const int Luma = 0;
 
     /// <summary>The blue difference chroma component.</summary>
-    internal const int Cb = 1;
+    internal const int ChromaBlue = 1;
 
     /// <summary>The red difference chroma component.</summary>
-    internal const int Cr = 2;
+    internal const int ChromaRed = 2;
 }

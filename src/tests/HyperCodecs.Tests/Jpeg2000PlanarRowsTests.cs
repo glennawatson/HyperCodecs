@@ -12,6 +12,15 @@ namespace HyperCodecs.Tests;
 /// <summary>Checks lazy JPEG 2000 code-block decoding from real compressed packets into native rows.</summary>
 public sealed class Jpeg2000PlanarRowsTests
 {
+    /// <summary>Rejects a row workspace that cannot fit in one managed array and keeps one that can.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task CheckedSize_WorkspaceBeyondAnArray_Throws()
+    {
+        await Assert.That(Jpeg2000PlanarRows.CheckedSize(1)).IsEqualTo(1);
+        await Assert.That(static () => Jpeg2000PlanarRows.CheckedSize((long)Array.MaxLength + 1)).Throws<InvalidDataException>();
+    }
+
     /// <summary>Crosses many code-block and precinct rows in a single tile using each packet progression.</summary>
     /// <param name="order">The Part 1 progression order.</param>
     /// <param name="token">Cancels encoding and decoding.</param>
@@ -79,7 +88,7 @@ public sealed class Jpeg2000PlanarRowsTests
         const uint Opacity = 1U << Jpeg2000Header.ColorComponents;
         var size = new ImageSize(Side, Side + 1);
         var options = new Jpeg2000EncodingOptions(Levels, new(Side / Levels, Side / Levels), default, Levels, quantization) { ColorTransform = true };
-        var source = Encode(size, options, Jpeg2000Header.MaxComponents, token);
+        var source = Encode(size, options, Jpeg2000Header.MaximumComponents, token);
 
         await Assert.That(MatchesSelected(source, 0, 1U | Opacity, token)).IsTrue();
         await Assert.That(MatchesSelected(source, 1, Opacity, token)).IsTrue();
@@ -112,13 +121,13 @@ public sealed class Jpeg2000PlanarRowsTests
         const int Side = 47;
         const int Half = 2;
         const int Quarter = 4;
-        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(Side, Side), 1, Half, Jpeg2000Progression.Lrcp, true, true);
+        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(Side, Side), 1, Half, Jpeg2000Progression.LayerResolutionComponentPosition, true, true);
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> sampling = [new(1, 1), new(Half, 1), new(1, Quarter)];
         var style = new Jpeg2000SubsampledInputComponentStyle(1, Half, 0x33, 0F);
         Jpeg2000ProgressionVolumesVolume[] volumes =
         [
-            new(0, 1, 0, sampling.Length, 1, Jpeg2000Progression.Rlcp),
-            new(0, Half + 1, 0, sampling.Length, shape.Layers, Jpeg2000Progression.Pcrl),
+            new(0, 1, 0, sampling.Length, 1, Jpeg2000Progression.ResolutionLayerComponentPosition),
+            new(0, Half + 1, 0, sampling.Length, shape.Layers, Jpeg2000Progression.PositionComponentResolutionLayer),
         ];
         var source = Jpeg2000SubsampledInput.Build(shape, sampling, style, new(volumes, true), token);
 
@@ -147,14 +156,14 @@ public sealed class Jpeg2000PlanarRowsTests
     [Test]
     public void DecodePlanarRows_GeneratedGridSizes_MatchesFullPlanes(CancellationToken token)
     {
-        const int MaxSide = 29;
-        const int MaxTile = 15;
+        const int MaximumSide = 29;
+        const int MaximumTile = 15;
         const int Iterations = 64;
         var shapes = Gen.Select(
-            Gen.Int[1, MaxSide],
-            Gen.Int[1, MaxSide],
-            Gen.Int[1, MaxTile],
-            static (width, height, tile) => new Jpeg2000SubsampledInputOptions(new(width, height), new(tile, tile), 1, 1, Jpeg2000Progression.Lrcp, false, true));
+            Gen.Int[1, MaximumSide],
+            Gen.Int[1, MaximumSide],
+            Gen.Int[1, MaximumTile],
+            static (width, height, tile) => new Jpeg2000SubsampledInputOptions(new(width, height), new(tile, tile), 1, 1, Jpeg2000Progression.LayerResolutionComponentPosition, false, true));
         shapes.Sample(shape => Matches(Jpeg2000SubsampledInput.Build(shape, [new(1, 1)], token), 1, token), iter: Iterations, threads: 1);
     }
 
@@ -163,12 +172,12 @@ public sealed class Jpeg2000PlanarRowsTests
     [Test]
     public void DecodePlanarRows_GeneratedComponentMasks_MatchesSelectedPlanes(CancellationToken token)
     {
-        const int MaxSide = 19;
+        const int MaximumSide = 19;
         const int Iterations = 48;
-        const int All = (1 << Jpeg2000Header.MaxComponents) - 1;
-        Gen.Select(Gen.Int[1, MaxSide], Gen.Int[1, MaxSide], Gen.Int[1, All], static (width, height, mask) => new Selection(new(width, height), (uint)mask))
+        const int All = (1 << Jpeg2000Header.MaximumComponents) - 1;
+        Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], Gen.Int[1, All], static (width, height, mask) => new Selection(new(width, height), (uint)mask))
             .Sample(
-                input => MatchesSelected(Encode(input.Size, Jpeg2000EncodingOptions.Default, Jpeg2000Header.MaxComponents, token), 0, input.Mask, token),
+                input => MatchesSelected(Encode(input.Size, Jpeg2000EncodingOptions.Default, Jpeg2000Header.MaximumComponents, token), 0, input.Mask, token),
                 iter: Iterations,
                 threads: 1);
     }
@@ -180,8 +189,8 @@ public sealed class Jpeg2000PlanarRowsTests
     public async Task DecodePlanarRows_HighestComponentBit_DeliversComponent31(CancellationToken token)
     {
         const int Side = 3;
-        var source = Encode(new(Side, Side), Jpeg2000EncodingOptions.Default, Jpeg2000Header.MaxNativeComponents, token);
-        await Assert.That(MatchesSelected(source, 0, 1U << (Jpeg2000Header.MaxNativeComponents - 1), token)).IsTrue();
+        var source = Encode(new(Side, Side), Jpeg2000EncodingOptions.Default, Jpeg2000Header.MaximumNativeComponents, token);
+        await Assert.That(MatchesSelected(source, 0, 1U << (Jpeg2000Header.MaximumNativeComponents - 1), token)).IsTrue();
     }
 
     /// <summary>Emits a constant row when the selected component has no retained codewords.</summary>
@@ -269,6 +278,31 @@ public sealed class Jpeg2000PlanarRowsTests
         await Assert.That(pool.Returned).IsEqualTo(Width);
     }
 
+    /// <summary>Delivers every row of a small image through the options overload and returns its size.</summary>
+    /// <param name="token">Cancels row decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DecodePlanarRows_OptionsOverload_DeliversEveryRowAndReturnsTheSize(CancellationToken token)
+    {
+        const int Width = 3;
+        const int Height = 2;
+        var size = new ImageSize(Width, Height);
+        Span<Jpeg2000ComponentPlane> planes = [new(size, 0, 0, 0, 1, 1, new(Jpeg2000SamplePrecision.ByteBits, false))];
+        var writer = new ArrayBufferWriter<byte>();
+        Jpeg2000Encoder.EncodePlanarCodestream(new int[Width * Height], size, planes, Jpeg2000EncodingOptions.Default, writer, token);
+        var delivered = 0;
+
+        var actual = Jpeg2000Decoder.DecodePlanarRows(
+            writer.WrittenSpan,
+            new Jpeg2000PlanarRowOptions(0, Jpeg2000PdfReadMode.Strict, 1),
+            static (Jpeg2000PlanarRow row, ref int count, CancellationToken _) => count += row.Samples.Length,
+            ref delivered,
+            token);
+
+        await Assert.That(actual).IsEqualTo(size);
+        await Assert.That(delivered).IsEqualTo(size.Width * size.Height);
+    }
+
     /// <summary>Rejects extra packet bytes before publishing the tile's first row.</summary>
     /// <param name="token">Cancels the generated packet validation.</param>
     [Test]
@@ -351,8 +385,8 @@ public sealed class Jpeg2000PlanarRowsTests
     /// <returns>Whether every delivered sample agrees.</returns>
     private static bool Matches(ReadOnlySpan<byte> source, int reduction, CancellationToken token)
     {
-        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(source, planes, reduction, token);
+        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        var layout = Jpeg2000Decoder.GetPlanarInformation(source, planes, reduction, token);
         var expected = new int[layout.SampleCount];
         _ = Jpeg2000Decoder.DecodePlanar(source, expected, reduction, token);
         return Matches(source, reduction, expected, token);
@@ -366,8 +400,8 @@ public sealed class Jpeg2000PlanarRowsTests
     /// <returns>Whether each sample was delivered exactly once in the expected order.</returns>
     private static bool Matches(ReadOnlySpan<byte> source, int reduction, ReadOnlySpan<int> expected, CancellationToken token)
     {
-        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(source, planes, reduction, token);
+        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        var layout = Jpeg2000Decoder.GetPlanarInformation(source, planes, reduction, token);
         var actual = new int[layout.SampleCount];
         actual.AsSpan().Fill(int.MinValue);
         var stitch = new Stitch(actual, planes[..layout.Components]);
@@ -383,8 +417,8 @@ public sealed class Jpeg2000PlanarRowsTests
     /// <returns>Whether the exact requested samples were delivered once and in order.</returns>
     private static bool MatchesSelected(ReadOnlySpan<byte> source, int reduction, uint mask, CancellationToken token)
     {
-        Span<Jpeg2000ComponentPlane> storage = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
-        var layout = Jpeg2000Decoder.GetPlanarInfo(source, storage, reduction, token);
+        Span<Jpeg2000ComponentPlane> storage = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        var layout = Jpeg2000Decoder.GetPlanarInformation(source, storage, reduction, token);
         var expected = new int[layout.SampleCount];
         _ = Jpeg2000Decoder.DecodePlanar(source, expected, reduction, token);
         var planes = storage[..layout.Components];

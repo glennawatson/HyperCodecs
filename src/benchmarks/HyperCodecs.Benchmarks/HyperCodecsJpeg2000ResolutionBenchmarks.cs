@@ -22,10 +22,10 @@ public class HyperCodecsJpeg2000ResolutionBenchmarks
     private static readonly ImageSize Size = new(Width, Height);
 
     /// <summary>The deterministic image data.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The reusable compressed output.</summary>
-    private readonly ArrayBufferWriter<byte> _output = new(Size.RgbaByteCount);
+    private readonly ArrayBufferWriter<byte> _output = new(Size.RedGreenBlueAlphaByteCount);
 
     /// <summary>Gets or sets the number of dyadic decompositions.</summary>
     [Params(1, 3, 6)]

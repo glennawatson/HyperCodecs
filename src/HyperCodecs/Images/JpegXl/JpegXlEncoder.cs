@@ -23,7 +23,7 @@ internal static class JpegXlEncoder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, JpegXlEncodeHeaders.MaximumSide);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, JpegXlEncodeHeaders.MaximumSide);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
 
         var capacity = ((pixels.Length * JpegXlEncodeModular.MaximumResidualBits) / JpegXlEncodeModular.ByteBits) + JpegXlEncodeModular.GroupOverhead;

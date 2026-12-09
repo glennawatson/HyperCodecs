@@ -56,9 +56,9 @@ internal static class WmfDrawing
                 return true;
             }
 
-            case WmfRecordType.StretchDib:
+            case WmfRecordType.StretchDeviceIndependentBitmap:
             {
-                WmfStretchDib.Draw(ref canvas, in context, data, cancellationToken);
+                WmfStretchDeviceIndependentBitmap.Draw(ref canvas, in context, data, cancellationToken);
                 return true;
             }
 

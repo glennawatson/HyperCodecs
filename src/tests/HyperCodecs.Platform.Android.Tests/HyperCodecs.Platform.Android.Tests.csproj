@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on the device named by ANDROID_SERIAL; otherwise compile-only (see Directory.Build.targets). -->
+  <PropertyGroup>
+    <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
+    <TargetFrameworks Condition="'$(HyperCodecsAndroidHost)' == 'true'">$(HyperCodecsAndroidTargets)</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>com.glennawatson.hypercodecs.platform.android.tests</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AndroidUseInstrumentation>true</AndroidUseInstrumentation>
+    <!-- Fast deployment breaks when both target frameworks install the same app. -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+  </PropertyGroup>
+
+  <!-- With the testing platform switched off TUnit stops adding its implicit usings. -->
+  <ItemGroup>
+    <Using Include="TUnit.Core" />
+    <Using Include="TUnit.Assertions" />
+    <Using Include="TUnit.Assertions.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Not private: Android packaging drops private package assemblies. -->
+    <PackageReference Include="CsCheck" />
+    <!-- Directory.Build.props adds TUnit to a test project, and the demotion in Directory.Build.targets removes it again. -->
+    <PackageReference Include="TUnit" Condition="'$(IsTestProject)' != 'true'" />
+    <!-- Coverage's native library lacks 16 KB page support, and crash dumps do not work on a device. -->
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" ExcludeAssets="all" Condition="'$(IsTestProject)' != 'true'" />
+    <PackageReference Update="Microsoft.Testing.Extensions.CodeCoverage" ExcludeAssets="all" />
+    <PackageReference Update="Microsoft.Testing.Extensions.CrashDump" ExcludeAssets="all" />
+    <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
+    <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\HyperCodecs.Tests\VaTestStreams.cs" Link="VaTestStreams.cs" />
+    <!-- Copied to AppContext.BaseDirectory/Fixtures by AndroidTestInstrumentation. -->
+    <AndroidAsset Include="..\HyperCodecs.Tests\Fixtures\h264-intra-baseline.mp4;..\HyperCodecs.Tests\Fixtures\h265-intra.mp4" Link="Assets\Fixtures\%(Filename)%(Extension)" />
+    <!-- Needs the testing platform's generated registration, which exists only for a device run. -->
+    <Compile Remove="AndroidTestInstrumentation.cs;AndroidTestStatusReporter.cs" Condition="'$(IsTestProject)' != 'true'" />
+  </ItemGroup>
+</Project>

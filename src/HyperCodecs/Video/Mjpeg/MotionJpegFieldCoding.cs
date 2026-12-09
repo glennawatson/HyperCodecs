@@ -8,11 +8,11 @@ using HyperCodecs.Images.Jpeg;
 namespace HyperCodecs.Mjpeg;
 
 /// <summary>Describes the field layout of a QuickTime Motion JPEG sample.</summary>
-/// <param name="UsesApp1">Whether samples carry Motion JPEG A field headers.</param>
+/// <param name="UsesApplication1">Whether samples carry Motion JPEG A field headers.</param>
 /// <param name="IsMarkerless">Whether samples carry Motion JPEG B field headers.</param>
 /// <param name="FieldCount">The declared count, or zero when the packet states the count.</param>
 /// <param name="BottomFirst">Whether the field holding odd output rows is stored first.</param>
-internal readonly record struct MotionJpegFieldCoding(bool UsesApp1, bool IsMarkerless, int FieldCount, bool BottomFirst)
+internal readonly record struct MotionJpegFieldCoding(bool UsesApplication1, bool IsMarkerless, int FieldCount, bool BottomFirst)
 {
     /// <summary>The byte count of the optional QuickTime field handling atom.</summary>
     internal const int FieldAtomBytes = 2;

@@ -48,6 +48,33 @@ internal ref struct Jpeg2000ProgressionVolumes
     /// <returns>The complete size of one progression record in bytes.</returns>
     internal static int RecordBytes(int components) => components <= byte.MaxValue + 1 ? VolumeBytes : ExtendedVolumeBytes;
 
+    /// <summary>Decodes POC fields bounded by Table A.32.</summary>
+    /// <param name="data">The current POC record followed by later records in the same segment.</param>
+    /// <param name="limits">The dimensions of the tile's packet grid.</param>
+    /// <returns>The progression volume intersected with the available packet grid.</returns>
+    /// <exception cref="InvalidDataException">The record contains invalid bounds or an unknown progression.</exception>
+    internal static Jpeg2000ProgressionVolumesVolume ReadVolume(ReadOnlySpan<byte> data, Jpeg2000ProgressionVolumesLimits limits)
+    {
+        const int ImplicitComponentEnd = byte.MaxValue + 1;
+        var resolution = data[0];
+        var wide = data.Length == ExtendedVolumeBytes;
+        var width = wide ? sizeof(ushort) : 1;
+        var component = ReadComponent(data[1..], wide);
+        var layers = BinaryPrimitives.ReadUInt16BigEndian(data[(1 + width)..]);
+        var resolutionEndIndex = 1 + width + sizeof(ushort);
+        var resolutionEnd = data[resolutionEndIndex];
+        var componentEnd = ReadComponent(data[(resolutionEndIndex + 1)..], wide);
+        componentEnd = componentEnd == 0 ? ImplicitComponentEnd : componentEnd;
+        var order = data[^1];
+        if (resolutionEnd <= resolution || resolutionEnd > Jpeg2000Header.MaximumDecodedLevels + 1 || componentEnd <= component
+            || componentEnd > Jpeg2000Header.MaximumCodestreamComponents || layers == 0 || order > (byte)Jpeg2000Progression.ComponentPositionResolutionLayer)
+        {
+            throw new InvalidDataException("Invalid JPEG 2000 progression volume.");
+        }
+
+        return new(resolution, Math.Min(resolutionEnd, limits.Resolutions), component, Math.Min(componentEnd, limits.Components), Math.Min(layers, limits.Layers), (Jpeg2000Progression)order);
+    }
+
     /// <summary>Reads the next explicit volume and intersects it with the tile's available packets.</summary>
     /// <param name="limits">The dimensions of the tile's packet grid.</param>
     /// <param name="volume">The next progression volume.</param>
@@ -69,33 +96,6 @@ internal ref struct Jpeg2000ProgressionVolumes
         volume = ReadVolume(_volumes[..length], limits);
         _volumes = _volumes[length..];
         return true;
-    }
-
-    /// <summary>Decodes POC fields bounded by Table A.32.</summary>
-    /// <param name="data">The current POC record followed by later records in the same segment.</param>
-    /// <param name="limits">The dimensions of the tile's packet grid.</param>
-    /// <returns>The progression volume intersected with the available packet grid.</returns>
-    /// <exception cref="InvalidDataException">The record contains invalid bounds or an unknown progression.</exception>
-    private static Jpeg2000ProgressionVolumesVolume ReadVolume(ReadOnlySpan<byte> data, Jpeg2000ProgressionVolumesLimits limits)
-    {
-        const int ImplicitComponentEnd = byte.MaxValue + 1;
-        var resolution = data[0];
-        var wide = data.Length == ExtendedVolumeBytes;
-        var width = wide ? sizeof(ushort) : 1;
-        var component = ReadComponent(data[1..], wide);
-        var layers = BinaryPrimitives.ReadUInt16BigEndian(data[(1 + width)..]);
-        var resolutionEndIndex = 1 + width + sizeof(ushort);
-        var resolutionEnd = data[resolutionEndIndex];
-        var componentEnd = ReadComponent(data[(resolutionEndIndex + 1)..], wide);
-        componentEnd = componentEnd == 0 ? ImplicitComponentEnd : componentEnd;
-        var order = data[^1];
-        if (resolutionEnd <= resolution || resolutionEnd > Jpeg2000Header.MaximumDecodedLevels + 1 || componentEnd <= component
-            || componentEnd > Jpeg2000Header.MaximumCodestreamComponents || layers == 0 || order > (byte)Jpeg2000Progression.Cprl)
-        {
-            throw new InvalidDataException("Invalid JPEG 2000 progression volume.");
-        }
-
-        return new(resolution, Math.Min(resolutionEnd, limits.Resolutions), component, Math.Min(componentEnd, limits.Components), Math.Min(layers, limits.Layers), (Jpeg2000Progression)order);
     }
 
     /// <summary>Reads one component bound with the index width selected by SIZ.</summary>

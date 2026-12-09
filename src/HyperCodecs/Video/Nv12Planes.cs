@@ -76,11 +76,11 @@ public static class Nv12Planes
 
     /// <summary>Splits pairs of Cb and Cr samples into a run of each.</summary>
     /// <param name="pairs">The samples, Cb then Cr, over and over.</param>
-    /// <param name="cb">Receives the Cb samples.</param>
-    /// <param name="cr">Receives the Cr samples.</param>
-    public static void Deinterleave(ReadOnlySpan<byte> pairs, Span<byte> cb, Span<byte> cr)
+    /// <param name="chromaBlue">Receives the Cb samples.</param>
+    /// <param name="chromaRed">Receives the Cr samples.</param>
+    public static void Deinterleave(ReadOnlySpan<byte> pairs, Span<byte> chromaBlue, Span<byte> chromaRed)
     {
-        var count = Math.Min(cb.Length, cr.Length);
+        var count = Math.Min(chromaBlue.Length, chromaRed.Length);
         var done = 0;
         if (Vector128.IsHardwareAccelerated)
         {
@@ -88,15 +88,15 @@ public static class Nv12Planes
             for (; done + PairsPerVector <= count; done += PairsPerVector)
             {
                 var gathered = Vector128.Shuffle(Vector128.Create(pairs[(done * PairSize)..]), gather).AsUInt64();
-                MemoryMarshal.Write(cb[done..], gathered.GetElement(0));
-                MemoryMarshal.Write(cr[done..], gathered.GetElement(1));
+                MemoryMarshal.Write(chromaBlue[done..], gathered.GetElement(0));
+                MemoryMarshal.Write(chromaRed[done..], gathered.GetElement(1));
             }
         }
 
         for (; done < count; done++)
         {
-            cb[done] = pairs[done * PairSize];
-            cr[done] = pairs[(done * PairSize) + 1];
+            chromaBlue[done] = pairs[done * PairSize];
+            chromaRed[done] = pairs[(done * PairSize) + 1];
         }
     }
 }

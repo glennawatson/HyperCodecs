@@ -11,13 +11,13 @@ namespace HyperCodecs.Images.Emf;
 internal static class EmfContainerWriter
 {
     /// <summary>The recording resolution in pixels per inch.</summary>
-    internal const int ReferenceDpi = 100;
+    internal const int ReferenceDotsPerInch = 100;
 
     /// <summary>The original EMR_HEADER and palette-free EMR_EOF lengths together.</summary>
     internal const int EnvelopeByteCount = HeaderByteCount + EndByteCount;
 
     /// <summary>The longest side whose physical frame fits a signed DWORD at the recording resolution.</summary>
-    internal const int MaximumFrameDimension = (int)(((long)int.MaxValue * ReferenceDpi) / HundredthsOfMillimetrePerInch);
+    internal const int MaximumFrameDimension = (int)(((long)int.MaxValue * ReferenceDotsPerInch) / HundredthsOfMillimetrePerInch);
 
     /// <summary>The size of the original EMR_HEADER record.</summary>
     private const int HeaderByteCount = 88;
@@ -37,7 +37,7 @@ internal static class EmfContainerWriter
     /// <summary>The pixel count on each side of the reference device.</summary>
     private const int ReferencePixels = 1_000;
 
-    /// <summary>The physical side length of the reference device at 100 DPI.</summary>
+    /// <summary>The physical side length of the reference device at 100 dots per inch.</summary>
     private const int ReferenceMillimetres = 254;
 
     /// <summary>The number of 0.01 mm frame units in an inch.</summary>
@@ -90,5 +90,5 @@ internal static class EmfContainerWriter
     /// <param name="pixelCount">The positive image extent in pixels.</param>
     /// <returns>The reference-device frame coordinate.</returns>
     private static uint FrameEdge(int pixelCount) =>
-        (uint)((((long)pixelCount * HundredthsOfMillimetrePerInch) + ReferenceDpi - 1) / ReferenceDpi);
+        (uint)((((long)pixelCount * HundredthsOfMillimetrePerInch) + ReferenceDotsPerInch - 1) / ReferenceDotsPerInch);
 }

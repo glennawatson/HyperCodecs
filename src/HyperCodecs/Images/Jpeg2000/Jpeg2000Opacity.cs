@@ -32,7 +32,7 @@ internal static class Jpeg2000Opacity
         where T : unmanaged
     {
         var offset = 0;
-        if (BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated)
+        if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
         {
             var fullOpacity = Vector128.Create((uint)byte.MaxValue);
             for (; offset <= opacity.Length - Vector128<uint>.Count; offset += Vector128<uint>.Count)
@@ -104,9 +104,9 @@ internal static class Jpeg2000Opacity
     /// <returns>The three straight colour bytes.</returns>
     private static uint Unpremultiply(uint pixel, int alpha)
     {
-        var red = (uint)PackedRgbaSamples.Unpremultiply((byte)pixel, alpha);
-        var green = (uint)PackedRgbaSamples.Unpremultiply((byte)(pixel >> GreenShift), alpha);
-        var blue = (uint)PackedRgbaSamples.Unpremultiply((byte)(pixel >> BlueShift), alpha);
+        var red = (uint)PackedRedGreenBlueAlphaSamples.Unpremultiply((byte)pixel, alpha);
+        var green = (uint)PackedRedGreenBlueAlphaSamples.Unpremultiply((byte)(pixel >> GreenShift), alpha);
+        var blue = (uint)PackedRedGreenBlueAlphaSamples.Unpremultiply((byte)(pixel >> BlueShift), alpha);
         return red | (green << GreenShift) | (blue << BlueShift);
     }
 }

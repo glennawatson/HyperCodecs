@@ -50,10 +50,10 @@ public sealed class Jpeg2000ProgressionVolumeTests
     public async Task DecodePlanar_TileProgressions_OverrideTheMainProgression(CancellationToken token)
     {
         var shape = FixtureShape();
-        var source = Jpeg2000SubsampledInput.Build(shape, Mixed, null, new(Volumes(Jpeg2000Progression.Cprl), true), token);
+        var source = Jpeg2000SubsampledInput.Build(shape, Mixed, null, new(Volumes(Jpeg2000Progression.ComponentPositionResolutionLayer), true), token);
         var reference = Jpeg2000SubsampledInput.Build(shape, Mixed, token);
-        ReadOnlySpan<byte> mainPoc = [0xFF, 0x5F, 0, 0x09, 0, 0, 0, 0x01, 0x01, 0x03, 0];
-        var withMain = InsertMainMarker(source, mainPoc, token);
+        ReadOnlySpan<byte> mainProgressionOrderChange = [0xFF, 0x5F, 0, 0x09, 0, 0, 0, 0x01, 0x01, 0x03, 0];
+        var withMain = InsertMainMarker(source, mainProgressionOrderChange, token);
         await Assert.That(Matches(withMain, reference, 0, token)).IsTrue();
     }
 
@@ -69,7 +69,7 @@ public sealed class Jpeg2000ProgressionVolumeTests
         const int MaximumResolutionEnd = Jpeg2000Header.MaximumDecodedLevels + 1;
         var shape = FixtureShape();
         var reference = Jpeg2000SubsampledInput.Build(shape, Mixed, token);
-        ReadOnlySpan<byte> progression = [0xFF, 0x5F, 0, 0x09, 0, 0, byte.MaxValue, byte.MaxValue, MaximumResolutionEnd, componentEnd, (byte)Jpeg2000Progression.Lrcp];
+        ReadOnlySpan<byte> progression = [0xFF, 0x5F, 0, 0x09, 0, 0, byte.MaxValue, byte.MaxValue, MaximumResolutionEnd, componentEnd, (byte)Jpeg2000Progression.LayerResolutionComponentPosition];
         var source = InsertMainMarker(reference, progression, token);
         await Assert.That(Matches(source, reference, 0, token)).IsTrue();
     }
@@ -93,7 +93,13 @@ public sealed class Jpeg2000ProgressionVolumeTests
         var writer = new ArrayBufferWriter<byte>();
         var options = Jpeg2000EncodingOptions.Default with { QualityLayers = LayerCount };
         Jpeg2000Encoder.EncodePlanarCodestream(expected, size, [new(size, 0, 0, 0, 1, 1, new(Jpeg2000SamplePrecision.ByteBits, false))], options, writer, token);
-        var source = InsertMainMarker(writer.WrittenSpan, [0xFF, 0x5F, 0, 0x10, 0, 0, 0, 1, 1, 1, (byte)Jpeg2000Progression.Cprl, 0, 0, 0, LayerCount, 1, 1, (byte)Jpeg2000Progression.Rlcp], token);
+        var source = InsertMainMarker(
+            writer.WrittenSpan,
+            [
+                0xFF, 0x5F, 0, 0x10, 0, 0, 0, 1, 1, 1, (byte)Jpeg2000Progression.ComponentPositionResolutionLayer, 0, 0, 0, LayerCount, 1, 1,
+                (byte)Jpeg2000Progression.ResolutionLayerComponentPosition,
+            ],
+            token);
         var actual = new int[expected.Length];
         _ = Jpeg2000Decoder.DecodePlanar(source, actual, token);
         await Assert.That(actual.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -110,8 +116,8 @@ public sealed class Jpeg2000ProgressionVolumeTests
     public async Task DecodePlanar_PackedHeadersAndPoc_PreservesSamples(int packing, CancellationToken token)
     {
         var image = Jpeg2000PackedHeaderInput.Build((Jpeg2000PackedHeaderInput.Placement)packing, true, token);
-        ReadOnlySpan<byte> mainPoc = [0xFF, 0x5F, 0, 0x10, 0, 0, 0, 0x03, 0x01, 0x01, 0x04, 0, 0, 0, 0x05, 0x01, 0x01, 0x02];
-        var source = InsertMainMarker(image.Data, mainPoc, token);
+        ReadOnlySpan<byte> mainProgressionOrderChange = [0xFF, 0x5F, 0, 0x10, 0, 0, 0, 0x03, 0x01, 0x01, 0x04, 0, 0, 0, 0x05, 0x01, 0x01, 0x02];
+        var source = InsertMainMarker(image.Data, mainProgressionOrderChange, token);
         var samples = new int[image.Expected.Length];
         _ = Jpeg2000Decoder.DecodePlanar(source, samples, token);
         await Assert.That(samples.AsSpan().SequenceEqual(image.Expected)).IsTrue();
@@ -124,7 +130,7 @@ public sealed class Jpeg2000ProgressionVolumeTests
     public async Task DecodePlanar_InvalidProgressionVolumes_RejectsBeforeRendering(CancellationToken token)
     {
         var shape = FixtureShape();
-        var source = Jpeg2000SubsampledInput.Build(shape, Mixed, null, new(Volumes(Jpeg2000Progression.Pcrl), false), token);
+        var source = Jpeg2000SubsampledInput.Build(shape, Mixed, null, new(Volumes(Jpeg2000Progression.PositionComponentResolutionLayer), false), token);
         var header = Jpeg2000Header.ReadMainHeader(source, Jpeg2000Header.ReadSize(source), validatedPrecision: true, token);
         var marker = header.Progression - sizeof(ushort);
         var duplicate = InsertMainMarker(source, source.AsSpan(marker, header.FirstTile - marker), token);
@@ -139,7 +145,7 @@ public sealed class Jpeg2000ProgressionVolumeTests
 
         var orderOffset = header.Progression + sizeof(ushort) + Jpeg2000ProgressionVolumes.VolumeBytes - 1;
         const int Mutations = 100;
-        Gen.Byte[(byte)Jpeg2000Progression.Cprl + 1, byte.MaxValue].Sample(
+        Gen.Byte[(byte)Jpeg2000Progression.ComponentPositionResolutionLayer + 1, byte.MaxValue].Sample(
             order =>
             {
                 var badOrder = source.AsSpan().ToArray();
@@ -157,7 +163,7 @@ public sealed class Jpeg2000ProgressionVolumeTests
     public async Task DecodePlanar_ProgressionOmitsLayers_RejectsImage(CancellationToken token)
     {
         var shape = FixtureShape();
-        var volume = new Jpeg2000ProgressionVolumesVolume(0, shape.Levels + 1, 0, Mixed.Length, 1, Jpeg2000Progression.Lrcp);
+        var volume = new Jpeg2000ProgressionVolumesVolume(0, shape.Levels + 1, 0, Mixed.Length, 1, Jpeg2000Progression.LayerResolutionComponentPosition);
         var source = Jpeg2000SubsampledInput.Build(shape, Mixed, null, new([volume], false), token);
 
         await Assert.That(Rejects(source, NewWorkspace(shape.Size), token)).IsTrue();
@@ -172,7 +178,7 @@ public sealed class Jpeg2000ProgressionVolumeTests
         const byte Third = 3;
         var shape = FixtureShape();
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> sampling = [new(1, 1), new(Third, 1)];
-        var volume = new Jpeg2000ProgressionVolumesVolume(0, shape.Levels + 1, 0, sampling.Length, shape.Layers, Jpeg2000Progression.Pcrl);
+        var volume = new Jpeg2000ProgressionVolumesVolume(0, shape.Levels + 1, 0, sampling.Length, shape.Layers, Jpeg2000Progression.PositionComponentResolutionLayer);
         var source = Jpeg2000SubsampledInput.Build(shape, sampling, null, new([volume], false), token);
 
         await Assert.That(Rejects(source, NewWorkspace(shape.Size), token)).IsTrue();
@@ -191,7 +197,7 @@ public sealed class Jpeg2000ProgressionVolumeTests
         const int ResolutionEnd = 4;
         const byte CommentMarker = 0x64;
         var shape = FixtureShape();
-        var source = Jpeg2000SubsampledInput.Build(shape, Mixed, null, new(Volumes(Jpeg2000Progression.Cprl), true), token);
+        var source = Jpeg2000SubsampledInput.Build(shape, Mixed, null, new(Volumes(Jpeg2000Progression.ComponentPositionResolutionLayer), true), token);
         var layout = Jpeg2000Header.ReadSize(source);
         var cursor = Jpeg2000Header.ReadMainHeader(source, layout, validatedPrecision: true, token).FirstTile;
         var tile = Jpeg2000Header.ReadTilePart(source, ref cursor, layout.Grid.Count, token);
@@ -210,6 +216,62 @@ public sealed class Jpeg2000ProgressionVolumeTests
         await Assert.That(Rejects(source, samples, token)).IsTrue();
     }
 
+    /// <summary>Checks that a continuation tile-part without its own POC does not stop the later declarations from being found.</summary>
+    /// <param name="token">Cancels generation and decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DecodePlanar_ContinuationWithoutDeclaration_IsSkipped(CancellationToken token)
+    {
+        const byte CommentMarker = 0x64;
+        var shape = FixtureShape();
+        var source = Jpeg2000SubsampledInput.Build(shape, Mixed, null, new(Volumes(Jpeg2000Progression.ComponentPositionResolutionLayer), true), token);
+        var layout = Jpeg2000Header.ReadSize(source);
+        var cursor = Jpeg2000Header.ReadMainHeader(source, layout, validatedPrecision: true, token).FirstTile;
+        var declarations = new List<int>();
+        while (cursor < source.Length - sizeof(ushort))
+        {
+            var tile = Jpeg2000Header.ReadTilePart(source, ref cursor, layout.Grid.Count, token);
+            if (tile.Overrides.Progression != 0)
+            {
+                declarations.Add(tile.Overrides.Progression - 1);
+            }
+        }
+
+        var handled = 0;
+        for (var index = 1; index < declarations.Count; index++)
+        {
+            var damaged = source.ToArray();
+            damaged[declarations[index]] = CommentMarker;
+            var samples = NewWorkspace(shape.Size);
+            _ = Rejects(damaged, samples, token);
+            handled++;
+        }
+
+        await Assert.That(handled).IsGreaterThan(0);
+    }
+
+    /// <summary>Reads progression volumes whose component indices occupy two bytes.</summary>
+    /// <param name="token">Cancels generation and decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DecodeComponents_WideComponentIndices_ReadsTwoByteVolumes(CancellationToken token)
+    {
+        const int Components = 257;
+        const byte AllResolutions = 0x21;
+        var raw = Jpeg2000DecorrelationInput.EncodeSigned(new int[Components], new(1, 1), new(1, 1), Components, token);
+        byte[] marker = [0xFF, 0x5F, 0, 0x0B, 0, 0, 0, 0, 0x01, AllResolutions, 0x01, 0x01, 0];
+        var first = raw.AsSpan().IndexOf<byte>([0xFF, 0x90]);
+        var output = new ArrayBufferWriter<byte>();
+        output.Write(raw.AsSpan(0, first));
+        output.Write(marker);
+        output.Write(raw.AsSpan(first));
+        var decoded = new int[Components];
+
+        var information = Jpeg2000Decoder.DecodeComponents(output.WrittenSpan, decoded, token);
+
+        await Assert.That(information.Components).IsEqualTo(Components);
+    }
+
     /// <summary>Builds a patterned image with odd origins and edge tiles for precinct-order tests.</summary>
     /// <returns>The shared fixture geometry.</returns>
     private static Jpeg2000SubsampledInputOptions FixtureShape()
@@ -218,7 +280,7 @@ public sealed class Jpeg2000ProgressionVolumeTests
         const int Height = 63;
         const int Tile = 41;
         const ushort Layers = 3;
-        return new(new(Width, Height), new(Tile, Tile), 1, Layers, Jpeg2000Progression.Lrcp, true, true);
+        return new(new(Width, Height), new(Tile, Tile), 1, Layers, Jpeg2000Progression.LayerResolutionComponentPosition, true, true);
     }
 
     /// <summary>Builds volumes that revisit some group layers while leaving all other packets covered.</summary>
@@ -230,10 +292,10 @@ public sealed class Jpeg2000ProgressionVolumeTests
         const int Three = 3;
         return
         [
-            new(0, 1, 1, Three, 1, Jpeg2000Progression.Cprl),
+            new(0, 1, 1, Three, 1, Jpeg2000Progression.ComponentPositionResolutionLayer),
             new(1, Three, 0, Two, Two, order),
-            new(0, Three, 0, Three, Three, Jpeg2000Progression.Pcrl),
-            new(0, Three, 0, Three, Two, Jpeg2000Progression.Cprl),
+            new(0, Three, 0, Three, Three, Jpeg2000Progression.PositionComponentResolutionLayer),
+            new(0, Three, 0, Three, Two, Jpeg2000Progression.ComponentPositionResolutionLayer),
         ];
     }
 

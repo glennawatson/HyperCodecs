@@ -26,7 +26,7 @@ internal sealed class Mp3GranuleChannel
     internal int GlobalGain { get; set; }
 
     /// <summary>Gets or sets the code that says how many bits each scale factor takes.</summary>
-    internal int ScalefacCompress { get; set; }
+    internal int ScalefactorCompression { get; set; }
 
     /// <summary>Gets or sets a value indicating whether the granule uses a block type other than the normal long window.</summary>
     internal bool WindowSwitching { get; set; }
@@ -53,13 +53,13 @@ internal sealed class Mp3GranuleChannel
     internal bool Preflag { get; set; }
 
     /// <summary>Gets or sets the scale factor step: 0 for half steps, 1 for whole steps.</summary>
-    internal int ScalefacScale { get; set; }
+    internal int ScalefactorScaleShift { get; set; }
 
     /// <summary>Gets or sets the table of the small value quadruples: 0 or 1.</summary>
     internal int Count1Table { get; set; }
 
     /// <summary>Gets or sets the four bits that say which groups of scale factors repeat those of the first granule; bit 0 is the first group.</summary>
-    internal int Scfsi { get; set; }
+    internal int ScalefactorSharing { get; set; }
 
     /// <summary>Gets a value indicating whether the granule uses three short windows.</summary>
     internal bool IsShort => WindowSwitching && BlockType == ShortBlockType;

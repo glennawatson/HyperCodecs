@@ -16,10 +16,10 @@ public readonly ref struct IccOutputLookup
     private readonly IccLegacyLookupPipeline _legacy;
 
     /// <summary>The validated multi-stage lookup when present.</summary>
-    private readonly IccLutStages _modern;
+    private readonly IccLookupTableStages _modern;
 
     /// <summary>The conversion of absolute XYZ to the destination medium's relative XYZ.</summary>
-    private readonly IccPcsAdjustment _adjustment;
+    private readonly IccProfileConnectionSpaceAdjustment _adjustment;
 
     /// <summary>Whether the connection-space encoding is Lab.</summary>
     private readonly bool _lab;
@@ -30,7 +30,7 @@ public readonly ref struct IccOutputLookup
     /// <param name="channels">The number of device output channels.</param>
     /// <param name="lab">Whether the connection space is Lab.</param>
     /// <param name="adjustment">The connection-space scaling.</param>
-    private IccOutputLookup(IccLegacyLookupPipeline legacy, IccLutStages modern, int channels, bool lab, scoped in IccPcsAdjustment adjustment)
+    private IccOutputLookup(IccLegacyLookupPipeline legacy, IccLookupTableStages modern, int channels, bool lab, scoped in IccProfileConnectionSpaceAdjustment adjustment)
     {
         _legacy = legacy;
         _modern = modern;
@@ -55,7 +55,7 @@ public readonly ref struct IccOutputLookup
     /// <param name="intent">The rendering intent. Absolute XYZ input is scaled to the destination's media white.</param>
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <returns>The output lookup, borrowing the profile's bytes.</returns>
-    /// <exception cref="NotSupportedException">No compatible PCS lookup is present.</exception>
+    /// <exception cref="NotSupportedException">No compatible profile connection space lookup is present.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The rendering intent is invalid.</exception>
     public static IccOutputLookup Read(IccProfile profile, IccLookupIntent intent, CancellationToken cancellationToken)
     {
@@ -63,7 +63,7 @@ public readonly ref struct IccOutputLookup
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)intent, (uint)IccLookupIntent.AbsoluteColorimetric);
         var header = profile.Header;
         var channels = IccDeviceSpace.Count(header.ColorSpace);
-        if (channels == 0 || header.ProfileConnectionSpace is not (IccLookupPcs.Xyz or IccLookupPcs.Lab))
+        if (channels == 0 || header.ProfileConnectionSpace is not (IccLookupProfileConnectionSpace.Xyz or IccLookupProfileConnectionSpace.Lab))
         {
             throw new NotSupportedException("The ICC lookup requires a recognized device space and a Lab or XYZ connection space.");
         }
@@ -75,13 +75,13 @@ public readonly ref struct IccOutputLookup
             throw new NotSupportedException("The ICC profile does not provide a supported PCS-to-device lookup.");
         }
 
-        var lab = header.ProfileConnectionSpace == IccLookupPcs.Lab;
+        var lab = header.ProfileConnectionSpace == IccLookupProfileConnectionSpace.Lab;
         var adjustment = intent == IccLookupIntent.AbsoluteColorimetric
-            ? IccPcsAdjustment.ReadAbsolute(profile, inverse: true, cancellationToken)
+            ? IccProfileConnectionSpaceAdjustment.ReadAbsolute(profile, inverse: true, cancellationToken)
             : default;
         return modern
-            ? new(default, IccLutStageReader.Read(tag, channels, reverse: true, cancellationToken), channels, lab, adjustment)
-            : new(IccLegacyLookup.Read(tag, IccLookupClut.PcsChannels, channels, !lab), default, channels, lab, adjustment);
+            ? new(default, IccLookupTableStageReader.Read(tag, channels, reverse: true, cancellationToken), channels, lab, adjustment)
+            : new(IccLegacyLookup.Read(tag, IccLookupColorLookupTable.ProfileConnectionSpaceChannels, channels, !lab), default, channels, lab, adjustment);
     }
 
     /// <summary>Converts one D50 XYZ colour into device channel order.</summary>

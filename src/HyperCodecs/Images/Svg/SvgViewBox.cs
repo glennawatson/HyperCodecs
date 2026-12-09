@@ -44,8 +44,8 @@ internal readonly record struct SvgViewBox(float X, float Y, float Width, float 
     /// <returns>The affine map from this view box to the viewport.</returns>
     internal Matrix3x2 Map(SvgViewBox viewport, string? aspectRatio)
     {
-        var sx = viewport.Width / Width;
-        var sy = viewport.Height / Height;
+        var scaleX = viewport.Width / Width;
+        var scaleY = viewport.Height / Height;
         var options = aspectRatio.AsSpan().Trim();
         var align = ReadWord(ref options);
         if (align.SequenceEqual("defer"))
@@ -55,10 +55,10 @@ internal readonly record struct SvgViewBox(float X, float Y, float Width, float 
 
         if (align.SequenceEqual("none"))
         {
-            return Matrix(viewport, sx, sy, 0, 0);
+            return Matrix(viewport, scaleX, scaleY, 0, 0);
         }
 
-        var scale = options.SequenceEqual("slice") ? MathF.Max(sx, sy) : MathF.Min(sx, sy);
+        var scale = options.SequenceEqual("slice") ? MathF.Max(scaleX, scaleY) : MathF.Min(scaleX, scaleY);
         return Matrix(viewport, scale, scale, Alignment(align, "xMin", "xMax"), Alignment(align, "YMin", "YMax"));
     }
 

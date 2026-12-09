@@ -59,7 +59,7 @@ internal static class DngTags
     internal const ushort TileByteCounts = 325;
 
     /// <summary>Offsets of child image directories.</summary>
-    internal const ushort SubIfds = 330;
+    internal const ushort SubImageFileDirectories = 330;
 
     /// <summary>The numeric representation of the samples.</summary>
     internal const ushort SampleFormat = 339;
@@ -68,10 +68,10 @@ internal static class DngTags
     internal const ushort JpegTables = 347;
 
     /// <summary>The repeating rows and columns of the color filter pattern.</summary>
-    internal const ushort CfaRepeatPatternDim = 33_421;
+    internal const ushort ColorFilterArrayRepeatPatternDimension = 33_421;
 
     /// <summary>The color plane indices in the repeating filter pattern.</summary>
-    internal const ushort CfaPattern = 33_422;
+    internal const ushort ColorFilterArrayPattern = 33_422;
 
     /// <summary>The writing specification version.</summary>
     internal const ushort Version = 50_706;
@@ -83,7 +83,7 @@ internal static class DngTags
     internal const ushort UniqueCameraModel = 50_708;
 
     /// <summary>The TIFF-EP color code for each color plane.</summary>
-    internal const ushort CfaPlaneColor = 50_710;
+    internal const ushort ColorFilterArrayPlaneColor = 50_710;
 
     /// <summary>The raw rows and columns without masked borders.</summary>
     internal const ushort ActiveArea = 50_829;

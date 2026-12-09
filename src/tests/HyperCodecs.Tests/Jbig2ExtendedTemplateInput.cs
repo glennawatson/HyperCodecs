@@ -45,7 +45,7 @@ internal static class Jbig2ExtendedTemplateInput
     {
         var stride = (size.Width + ByteBits - 1) / ByteBits;
         var pixels = MakeRaster(size, stride, prediction, token);
-        var scratch = new byte[(size.RgbaByteCount * sizeof(ushort)) + sizeof(uint)];
+        var scratch = new byte[(size.RedGreenBlueAlphaByteCount * sizeof(ushort)) + sizeof(uint)];
         var writer = new Jpeg2000MqWriter(scratch);
         WriteSamples(ref writer, pixels, new(size, stride, prediction), token);
         return new(WriteFile(writer.Finish(), size, prediction, streaming), pixels);

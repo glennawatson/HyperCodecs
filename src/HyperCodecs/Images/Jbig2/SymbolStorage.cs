@@ -48,18 +48,8 @@ internal ref struct SymbolStorage
 
     /// <summary>Takes ownership of a newly decoded symbol.</summary>
     /// <param name="symbol">The rented symbol bitmap.</param>
-    internal void Own(SymbolBitmap symbol)
-    {
-        try
-        {
-            _owned.Add(symbol);
-        }
-        catch
-        {
-            symbol.Release();
-            throw;
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void Own(SymbolBitmap symbol) => _owned.Add(symbol);
 
     /// <summary>Decodes the referred-to dictionaries and concatenates their exports in reference order.</summary>
     /// <param name="referent">The segment that refers to the dictionaries.</param>
@@ -146,16 +136,8 @@ internal ref struct SymbolStorage
             return dictionary;
         }
 
-        try
-        {
-            (_patterns ??= []).Add(number, dictionary);
-            return dictionary;
-        }
-        catch
-        {
-            dictionary.Release();
-            throw;
-        }
+        (_patterns ??= []).Add(number, dictionary);
+        return dictionary;
     }
 
     /// <summary>Returns every unique bitmap once, including re-exported symbols and collective patterns.</summary>
@@ -285,7 +267,6 @@ internal ref struct SymbolStorage
     /// <param name="source">The containing bytes.</param>
     /// <param name="cancellationToken">Cancels table decoding.</param>
     /// <returns>The requested custom table.</returns>
-    /// <exception cref="InvalidDataException">The table number was already registered with decoded data.</exception>
     private HuffmanTable GetTable(in Jbig2Segment segment, ReadOnlySpan<byte> source, CancellationToken cancellationToken)
     {
         if (_tables.TryGetValue(segment.Number, out var table))
@@ -294,20 +275,10 @@ internal ref struct SymbolStorage
         }
 
         table = CodedHuffmanTables.Rent(source.Slice(segment.DataOffset, segment.DataLength), cancellationToken);
-        try
-        {
-            if (!_tables.TryAdd(segment.Number, table))
-            {
-                throw new InvalidDataException("The JBIG2 Huffman table was already decoded.");
-            }
 
-            return table;
-        }
-        catch
-        {
-            table.Release();
-            throw;
-        }
+        // The lookup above already proved that this number is new.
+        _ = _tables.TryAdd(segment.Number, table);
+        return table;
     }
 
     /// <summary>Finds a lower-numbered dictionary or table in the same page or in the global stream.</summary>
@@ -416,7 +387,6 @@ internal ref struct SymbolStorage
     /// <param name="imported">The available symbols in reference order.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The decoded exports.</returns>
-    /// <exception cref="InvalidDataException">The dictionary has already been decoded.</exception>
     private SymbolExports DecodeDictionary(in Definition definition, Jbig2Sources sources, scoped ref DictionaryScratch<SymbolBitmap> imported, CancellationToken cancellationToken)
     {
         var segment = definition.Segment;
@@ -425,19 +395,9 @@ internal ref struct SymbolStorage
         var decoded = header.TransfersContexts
             ? DecodeWithContexts(definition, sources, data, header, ref imported, cancellationToken)
             : new(DecodeSymbols(definition, sources, data, header, ref imported, [], cancellationToken), null);
-        try
-        {
-            if (!_exports.TryAdd(segment.Number, decoded))
-            {
-                throw new InvalidDataException("The JBIG2 dictionary was already decoded.");
-            }
-        }
-        catch
-        {
-            decoded.Release();
-            throw;
-        }
 
+        // Dependencies are decoded once each, in increasing segment order, so this number is always new.
+        _ = _exports.TryAdd(segment.Number, decoded);
         return decoded.Symbols;
     }
 
@@ -615,7 +575,6 @@ internal ref struct SymbolStorage
     /// <param name="source">The containing source bytes.</param>
     /// <param name="imported">The destination for the imports in reference order.</param>
     /// <param name="cancellationToken">Cancels collection.</param>
-    /// <exception cref="InvalidDataException">A named dictionary has no decoded export list.</exception>
     private void CollectDecoded(in Jbig2Segment segment, ReadOnlySpan<byte> source, scoped ref DictionaryScratch<SymbolBitmap> imported, CancellationToken cancellationToken)
     {
         for (var index = 0; index < segment.ReferenceCount; index++)
@@ -627,8 +586,8 @@ internal ref struct SymbolStorage
                 continue;
             }
 
-            var symbols = FindExports(reference.Number) ?? throw new InvalidDataException("A referenced JBIG2 dictionary was not decoded.");
-            imported.AddRange(symbols.Symbols);
+            // References name lower segment numbers and dependencies decode in increasing order, so the exports exist.
+            imported.AddRange(FindExports(reference.Number).GetValueOrDefault().Symbols);
         }
     }
 

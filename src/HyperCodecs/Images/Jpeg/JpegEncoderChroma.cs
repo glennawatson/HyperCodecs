@@ -12,7 +12,7 @@ namespace HyperCodecs.Images.Jpeg;
 internal static class JpegEncoderChroma
 {
     /// <summary>The width of a subsampled tile within a chroma block.</summary>
-    private const int TileWidth = JpegDctOrder.Side / JpegEncoderSampling.HalfChroma;
+    private const int TileWidth = JpegDiscreteCosineTransformOrder.Side / JpegEncoderSampling.HalfChroma;
 
     /// <summary>The bias for rounding the mean to the nearest sample.</summary>
     private const float Round = 0.5F;
@@ -23,13 +23,13 @@ internal static class JpegEncoderChroma
     /// <param name="vertical">The number of original rows covered by each sample.</param>
     internal static void ReduceTile(ReadOnlySpan<float> source, Span<float> target, int vertical)
     {
-        var sourceStride = vertical * JpegDctOrder.Side;
+        var sourceStride = vertical * JpegDiscreteCosineTransformOrder.Side;
         var scale = Round / vertical;
         var outputOffset = 0;
         for (var row = 0; row < source.Length; row += sourceStride)
         {
-            var upper = source.Slice(row, JpegDctOrder.Side);
-            var lower = source.Slice(row + sourceStride - JpegDctOrder.Side, JpegDctOrder.Side);
+            var upper = source.Slice(row, JpegDiscreteCosineTransformOrder.Side);
+            var lower = source.Slice(row + sourceStride - JpegDiscreteCosineTransformOrder.Side, JpegDiscreteCosineTransformOrder.Side);
             var output = target[outputOffset..];
             if (Vector128.IsHardwareAccelerated)
             {
@@ -40,7 +40,7 @@ internal static class JpegEncoderChroma
                 ReduceRowScalar(upper, lower, output, scale, vertical);
             }
 
-            outputOffset += JpegDctOrder.Side;
+            outputOffset += JpegDiscreteCosineTransformOrder.Side;
         }
     }
 

@@ -66,7 +66,7 @@ public sealed class RadianceImagesTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task DecodePlanarPacketsExpandsLinearRgb(CancellationToken cancellationToken)
+    public async Task DecodePlanarPacketsExpandsLinearRedGreenBlue(CancellationToken cancellationToken)
     {
         var source = Fixture(SingleScanlineResolution, PlanarPayload);
         var pixels = new float[SampleCount];

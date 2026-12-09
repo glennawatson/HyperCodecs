@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Images.Svg;
@@ -18,10 +19,10 @@ internal static class SvgFill
     /// <param name="samples">The sample locations in local user space.</param>
     /// <param name="evenOdd">Whether to discard even winding counts.</param>
     /// <returns>The lane mask covered by the fill.</returns>
-    internal static uint Coverage(List<SvgContour> contours, SvgSamples samples, bool evenOdd)
+    internal static uint Coverage(List<SvgContour>? contours, SvgSamples samples, bool evenOdd)
     {
         var winding = Vector128<int>.Zero;
-        foreach (var contour in contours)
+        foreach (var contour in CollectionsMarshal.AsSpan(contours))
         {
             var points = contour.Points;
             if (points.Count < MinimumContourPoints)

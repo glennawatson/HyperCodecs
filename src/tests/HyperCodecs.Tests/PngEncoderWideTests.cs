@@ -21,8 +21,8 @@ public sealed class PngEncoderWideTests
     [Test]
     [Arguments(Png16BitLayout.Gray, 16_401)]
     [Arguments(Png16BitLayout.GrayAlpha, 8_203)]
-    [Arguments(Png16BitLayout.Rgb, 5_503)]
-    [Arguments(Png16BitLayout.Rgba, 4_127)]
+    [Arguments(Png16BitLayout.RedGreenBlue, 5_503)]
+    [Arguments(Png16BitLayout.RedGreenBlueAlpha, 4_127)]
     public async Task Encode16_WidePaddedRows_PreservesEveryWord(Png16BitLayout layout, int width, CancellationToken cancellationToken)
     {
         const int Height = 17;
@@ -41,12 +41,12 @@ public sealed class PngEncoderWideTests
     public async Task Encode16_GeneratedRasters_MatchesWireSamples(bool interlaced, CancellationToken cancellationToken)
     {
         const int Iterations = 96;
-        const int MaxSide = 41;
-        const int MaxPad = 15;
-        var sizes = Gen.Select(Gen.Int[1, MaxSide], Gen.Int[1, MaxSide], static (width, height) => new ImageSize(width, height));
-        var layouts = Gen.Int[(int)Png16BitLayout.Gray, (int)Png16BitLayout.Rgba].Select(static value => (Png16BitLayout)value);
+        const int MaximumSide = 41;
+        const int MaximumPad = 15;
+        var sizes = Gen.Select(Gen.Int[1, MaximumSide], Gen.Int[1, MaximumSide], static (width, height) => new ImageSize(width, height));
+        var layouts = Gen.Int[(int)Png16BitLayout.Gray, (int)Png16BitLayout.RedGreenBlueAlpha].Select(static value => (Png16BitLayout)value);
         var tested = 0;
-        Gen.Select(sizes, layouts, Gen.Int[0, MaxPad], Gen.Int, Create).Sample(
+        Gen.Select(sizes, layouts, Gen.Int[0, MaximumPad], Gen.Int, Create).Sample(
             sample =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -66,8 +66,8 @@ public sealed class PngEncoderWideTests
     /// <param name="cancellationToken">Cancels validation.</param>
     /// <returns>A task that completes when the error is checked.</returns>
     [Test]
-    [Arguments(3, Png16BitLayout.Rgba, 1)]
-    [Arguments(4, Png16BitLayout.Rgba, 2)]
+    [Arguments(3, Png16BitLayout.RedGreenBlueAlpha, 1)]
+    [Arguments(4, Png16BitLayout.RedGreenBlueAlpha, 2)]
     [Arguments(4, (Png16BitLayout)int.MaxValue, 1)]
     [Arguments(int.MaxValue, Png16BitLayout.Gray, 1)]
     public async Task Encode16_InvalidLayoutOrStride_DoesNotWrite(int stride, Png16BitLayout layout, int height, CancellationToken cancellationToken)
@@ -86,12 +86,12 @@ public sealed class PngEncoderWideTests
     /// <returns>The raster to encode.</returns>
     private static WideSample Create(ImageSize size, Png16BitLayout layout, int pad, int seed)
     {
-        const int RgbChannels = 3;
+        const int RedGreenBlueChannels = 3;
         var channels = layout switch
         {
             Png16BitLayout.Gray => 1,
             Png16BitLayout.GrayAlpha => sizeof(ushort),
-            Png16BitLayout.Rgb => RgbChannels,
+            Png16BitLayout.RedGreenBlue => RedGreenBlueChannels,
             _ => ImageSize.PixelBytes,
         };
         var stride = (size.Width * channels) + pad;

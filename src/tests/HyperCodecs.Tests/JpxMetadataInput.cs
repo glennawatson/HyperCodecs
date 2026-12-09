@@ -29,8 +29,8 @@ internal static class JpxMetadataInput
     internal static byte[] Codestream(ReadOnlySpan<Jpeg2000SamplePrecision> precisions, CancellationToken token)
     {
         var size = new ImageSize(1, 1);
-        Span<Jpeg2000ComponentPlane> planeStorage = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaxNativeComponents];
-        Span<int> sampleStorage = stackalloc int[Jpeg2000Header.MaxNativeComponents];
+        Span<Jpeg2000ComponentPlane> planeStorage = stackalloc Jpeg2000ComponentPlane[Jpeg2000Header.MaximumNativeComponents];
+        Span<int> sampleStorage = stackalloc int[Jpeg2000Header.MaximumNativeComponents];
         var planes = planeStorage[..precisions.Length];
         var samples = sampleStorage[..precisions.Length];
         for (var index = 0; index < planes.Length; index++)

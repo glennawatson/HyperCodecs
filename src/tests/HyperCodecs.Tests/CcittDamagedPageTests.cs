@@ -92,8 +92,41 @@ public sealed class CcittDamagedPageTests
         var output = new byte[1];
         await Assert.That(() => CcittFax.DecodePdf(source, output, options, token)).Throws<InvalidDataException>();
         await Assert.That(() => CcittFax.DecodePdf(source, output, options with { DamagedRowsBeforeError = -1 }, token)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => CcittFax.DecodePdf(badGroup4, output, options with { K = -1 }, token)).Throws<InvalidDataException>();
+        await Assert.That(() => CcittFax.DecodePdf(badGroup4, output, options with { EncodingScheme = -1 }, token)).Throws<InvalidDataException>();
         await Assert.That(() => CcittFax.DecodePdf(recoverable, output, options with { EndOfLine = false }, token)).Throws<InvalidDataException>();
+    }
+
+    /// <summary>Checks that a damaged row is replaced by the previous row when the stream has no end-of-block marker.</summary>
+    /// <param name="token">Cancels fax decoding.</param>
+    /// <returns>The row count and raster assertions.</returns>
+    [Test]
+    public async Task DecodePdf_DamagedRowWithoutBlockEnd_RepeatsThePreviousRow(CancellationToken token)
+    {
+        const int Width = 8;
+        const int Height = 3;
+        const int Damage = 2;
+        var options = new CcittPdfFaxOptions(new(Width, Height), 0, true, false, false, false) { DamagedRowsBeforeError = Damage };
+        var source = CcittDamagedPageInput.Encode([Scan.Black, Scan.Damaged, Scan.White], options, token);
+        var output = new byte[Height];
+        var rows = CcittFax.DecodePdf(source, output, options, token);
+        await Assert.That(rows).IsEqualTo(Height);
+        await Assert.That(Convert.ToHexString(output)).IsEqualTo("0000FF");
+    }
+
+    /// <summary>Checks that compatible reading replaces a damaged row when another end-of-line code follows it.</summary>
+    /// <param name="token">Cancels fax decoding.</param>
+    /// <returns>The row count and raster assertions.</returns>
+    [Test]
+    public async Task DecodePdf_CompatibleDamagedRowBeforeEndOfLine_RepeatsThePreviousRow(CancellationToken token)
+    {
+        const int Width = 8;
+        const int Height = 3;
+        var options = new CcittPdfFaxOptions(new(Width, Height), 0, true, false, false, false);
+        var source = CcittDamagedPageInput.Encode([Scan.Black, Scan.Damaged, Scan.White], options, token);
+        var output = new byte[Height];
+        var rows = CcittFax.DecodePdf(source, output, options, CcittPdfFaxReadMode.Compatible, token);
+        await Assert.That(rows).IsEqualTo(Height);
+        await Assert.That(Convert.ToHexString(output)).IsEqualTo("0000FF");
     }
 
     /// <summary>Exercises generated sequences of damaged and intact lines in both polarities.</summary>

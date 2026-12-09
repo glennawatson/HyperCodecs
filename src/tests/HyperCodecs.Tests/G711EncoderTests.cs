@@ -118,7 +118,7 @@ public sealed class G711EncoderTests
         await Assert.That(output.WrittenSpan[^1]).IsEqualTo((byte)0);
 
         await using var stream = new MemoryStream(output.WrittenSpan.ToArray());
-        using var reader = MediaContainers.Open(stream)!;
+        using var reader = Required.Value(MediaContainers.Open(stream));
         await Assert.That(reader.Tracks[0].Codec).IsEqualTo(codec);
         var packet = new MediaPacket();
         await Assert.That(reader.ReadPacket(packet)).IsTrue();

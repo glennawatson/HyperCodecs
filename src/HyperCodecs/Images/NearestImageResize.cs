@@ -14,9 +14,9 @@ internal static class NearestImageResize
     /// <param name="size">The output dimensions.</param>
     /// <param name="cancellationToken">Cancels row processing.</param>
     /// <returns>The new raster.</returns>
-    internal static RgbaImage Resize(RgbaImage source, ImageSize size, CancellationToken cancellationToken)
+    internal static RedGreenBlueAlphaImage Resize(RedGreenBlueAlphaImage source, ImageSize size, CancellationToken cancellationToken)
     {
-        var output = GC.AllocateUninitializedArray<byte>(size.RgbaByteCount);
+        var output = GC.AllocateUninitializedArray<byte>(size.RedGreenBlueAlphaByteCount);
         var input = MemoryMarshal.Cast<byte, uint>(source.Pixels.Span);
         var destination = MemoryMarshal.Cast<byte, uint>(output.AsSpan());
         var previous = -1;
@@ -25,17 +25,17 @@ internal static class NearestImageResize
         for (var y = 0; y < size.Height; y++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var sy = vertical.SourceIndex(y);
+            var sourceRow = vertical.SourceIndex(y);
             var index = y * size.Width;
             var row = destination.Slice(index, size.Width);
-            if (sy == previous)
+            if (sourceRow == previous)
             {
                 destination.Slice(index - size.Width, size.Width).CopyTo(row);
                 continue;
             }
 
-            CopyRow(input.Slice(sy * source.Size.Width, source.Size.Width), row, horizontal);
-            previous = sy;
+            CopyRow(input.Slice(sourceRow * source.Size.Width, source.Size.Width), row, horizontal);
+            previous = sourceRow;
         }
 
         return new(size, output);

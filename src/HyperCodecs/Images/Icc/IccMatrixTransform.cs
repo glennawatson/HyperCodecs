@@ -7,14 +7,14 @@ using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Icc;
 
-/// <summary>Converts packed RGB or grayscale samples to ICC D50 XYZ.</summary>
+/// <summary>Converts packed red-green-blue or grayscale samples to ICC D50 XYZ.</summary>
 [DebuggerDisplay("{ChannelCount} input channels")]
 public readonly ref struct IccMatrixTransform
 {
-    /// <summary>The count of samples in one packed RGB pixel.</summary>
-    private const int RgbChannels = 3;
+    /// <summary>The count of samples in one packed red-green-blue pixel.</summary>
+    private const int RedGreenBlueChannels = 3;
 
-    /// <summary>The blue sample's offset in a packed RGB pixel.</summary>
+    /// <summary>The blue sample's offset in a packed red-green-blue pixel.</summary>
     private const int BlueOffset = 2;
 
     /// <summary>The CIELAB lightness threshold between its linear and cubic portions.</summary>
@@ -35,25 +35,25 @@ public readonly ref struct IccMatrixTransform
     /// <summary>The device model and colorimetric interpretation.</summary>
     private readonly IccTransformModel _model;
 
-    /// <summary>The red curve and colorant, or the grayscale curve and PCS white point.</summary>
+    /// <summary>The red curve and colorant, or the grayscale curve and profile connection space white point.</summary>
     private readonly IccMatrixColumn _first;
 
-    /// <summary>The green curve and colorant in an RGB model.</summary>
+    /// <summary>The green curve and colorant in a red-green-blue model.</summary>
     private readonly IccMatrixColumn _green;
 
-    /// <summary>The blue curve and colorant in an RGB model.</summary>
+    /// <summary>The blue curve and colorant in a red-green-blue model.</summary>
     private readonly IccMatrixColumn _blue;
 
     /// <summary>The post-conversion XYZ mapping for the chosen rendering intent.</summary>
-    private readonly IccPcsAdjustment _adjustment;
+    private readonly IccProfileConnectionSpaceAdjustment _adjustment;
 
     /// <summary>Initializes a new instance of the <see cref="IccMatrixTransform"/> struct from validated ICC elements.</summary>
     /// <param name="model">The colorimetric model.</param>
     /// <param name="first">The red or grayscale tone response and colorant.</param>
-    /// <param name="green">The green tone response and colorant for RGB.</param>
-    /// <param name="blue">The blue tone response and colorant for RGB.</param>
+    /// <param name="green">The green tone response and colorant for red-green-blue.</param>
+    /// <param name="blue">The blue tone response and colorant for red-green-blue.</param>
     /// <param name="adjustment">The optional XYZ mapping applied after conversion.</param>
-    internal IccMatrixTransform(IccTransformModel model, IccMatrixColumn first, IccMatrixColumn green, IccMatrixColumn blue, scoped in IccPcsAdjustment adjustment)
+    internal IccMatrixTransform(IccTransformModel model, IccMatrixColumn first, IccMatrixColumn green, IccMatrixColumn blue, scoped in IccProfileConnectionSpaceAdjustment adjustment)
     {
         _model = model;
         _first = first;
@@ -65,21 +65,21 @@ public readonly ref struct IccMatrixTransform
     /// <summary>Gets the number of input samples per pixel, or zero for an uninitialized transform.</summary>
     public int ChannelCount => _model switch
     {
-        IccTransformModel.Rgb => RgbChannels,
+        IccTransformModel.RedGreenBlue => RedGreenBlueChannels,
         IccTransformModel.Uninitialized => 0,
         _ => 1,
     };
 
-    /// <summary>Gets the first curve and colorant for a validated monochrome or RGB transform.</summary>
+    /// <summary>Gets the first curve and colorant for a validated monochrome or red-green-blue transform.</summary>
     internal IccMatrixColumn FirstColumn => _first;
 
-    /// <summary>Gets the green curve and colorant for a validated RGB transform.</summary>
+    /// <summary>Gets the green curve and colorant for a validated red-green-blue transform.</summary>
     internal IccMatrixColumn GreenColumn => _green;
 
-    /// <summary>Gets the blue curve and colorant for a validated RGB transform.</summary>
+    /// <summary>Gets the blue curve and colorant for a validated red-green-blue transform.</summary>
     internal IccMatrixColumn BlueColumn => _blue;
 
-    /// <summary>Reads an RGB matrix or grayscale tone curve without selecting a rendering intent or using LUT tags.</summary>
+    /// <summary>Reads a red-green-blue matrix or grayscale tone curve without selecting a rendering intent or using lookup table tags.</summary>
     /// <param name="profile">The profile supplying the matrix and curves.</param>
     /// <param name="cancellationToken">Cancels tag parsing.</param>
     /// <returns>The transform, borrowing any sampled curves from the profile.</returns>
@@ -107,16 +107,16 @@ public readonly ref struct IccMatrixTransform
     /// <param name="cancellationToken">Cancels tag parsing.</param>
     /// <returns>The transform, borrowing any sampled curves from the profile.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The intent is not defined.</exception>
-    public static IccMatrixTransform Read(IccProfile profile, IccLookupIntent intent, scoped in IccPcsAdjustment compensation, CancellationToken cancellationToken)
+    public static IccMatrixTransform Read(IccProfile profile, IccLookupIntent intent, scoped in IccProfileConnectionSpaceAdjustment compensation, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)intent, (uint)IccLookupIntent.AbsoluteColorimetric);
-        var adjustment = IccPcsAdjustment.Resolve(profile, intent, compensation, cancellationToken);
+        var adjustment = IccProfileConnectionSpaceAdjustment.Resolve(profile, intent, compensation, cancellationToken);
         return IccMatrixTags.Read(profile, adjustment, cancellationToken);
     }
 
     /// <summary>Writes one ICC D50 XYZ value per packed device pixel.</summary>
-    /// <param name="source">Packed 8-bit samples in grayscale or RGB order, with no alpha or padding.</param>
+    /// <param name="source">Packed 8-bit samples in grayscale or red-green-blue order, with no alpha or padding.</param>
     /// <param name="destination">At least one entry per source pixel; it must not overlap the source.</param>
     /// <param name="cancellationToken">Cancels conversion. An output prefix may already be written.</param>
     /// <exception cref="InvalidOperationException">The transform is not initialized.</exception>
@@ -133,15 +133,15 @@ public readonly ref struct IccMatrixTransform
 
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, source.Length / channels, nameof(destination));
 
-        if (channels == RgbChannels)
+        if (channels == RedGreenBlueChannels)
         {
-            if (source.Length >= RgbChannels * IccMatrixRows.MinimumPixels)
+            if (source.Length >= RedGreenBlueChannels * IccMatrixRows.MinimumPixels)
             {
-                IccMatrixRows.TransformRgb(this, source, destination, _adjustment, cancellationToken);
+                IccMatrixRows.TransformRedGreenBlue(this, source, destination, _adjustment, cancellationToken);
             }
             else
             {
-                TransformRgb(source, destination, cancellationToken);
+                TransformRedGreenBlue(source, destination, cancellationToken);
             }
         }
         else
@@ -156,11 +156,11 @@ public readonly ref struct IccMatrixTransform
     /// <param name="cancellationToken">Cancels conversion. A destination prefix may already be written.</param>
     /// <exception cref="InvalidOperationException">The transform is not initialized.</exception>
     /// <exception cref="ArgumentException">The packed row or output does not match the device layout.</exception>
-    public void TransformToBgra(scoped IccPackedRow row, Span<byte> destination, CancellationToken cancellationToken)
+    public void TransformToBlueGreenRedAlpha(scoped IccPackedRow row, Span<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         _ = RequireChannels();
-        IccBgraRows.FromMatrix(row, destination, this, _adjustment, cancellationToken);
+        IccBlueGreenRedAlphaRows.FromMatrix(row, destination, this, _adjustment, cancellationToken);
     }
 
     /// <summary>Converts a normalized monochrome sample to relative D50 XYZ before intent adjustment.</summary>
@@ -185,21 +185,21 @@ public readonly ref struct IccMatrixTransform
         return lightness <= LabLinearLightness ? lightness / LabLinearDenominator : root * root * root;
     }
 
-    /// <summary>Converts packed RGB by multiplying the decoded linear samples by the profile matrix.</summary>
-    /// <param name="source">The packed RGB samples.</param>
-    /// <param name="destination">One XYZ entry per RGB pixel.</param>
+    /// <summary>Converts packed red-green-blue by multiplying the decoded linear samples by the profile matrix.</summary>
+    /// <param name="source">The packed red-green-blue samples.</param>
+    /// <param name="destination">One XYZ entry per red-green-blue pixel.</param>
     /// <param name="cancellationToken">Cancels conversion.</param>
-    private void TransformRgb(ReadOnlySpan<byte> source, Span<IccXyz> destination, CancellationToken cancellationToken)
+    private void TransformRedGreenBlue(ReadOnlySpan<byte> source, Span<IccXyz> destination, CancellationToken cancellationToken)
     {
-        IccRgbMatrix matrix = new(_first.Colorant, _green.Colorant, _blue.Colorant);
+        IccRedGreenBlueMatrix matrix = new(_first.Colorant, _green.Colorant, _blue.Colorant);
         var pixel = 0;
-        for (var offset = 0; offset < source.Length; offset += RgbChannels)
+        for (var offset = 0; offset < source.Length; offset += RedGreenBlueChannels)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var r = _first.Curve.Evaluate(source[offset] / (double)byte.MaxValue);
-            var g = _green.Curve.Evaluate(source[offset + 1] / (double)byte.MaxValue);
-            var b = _blue.Curve.Evaluate(source[offset + BlueOffset] / (double)byte.MaxValue);
-            destination[pixel] = _adjustment.Apply(matrix.Multiply(r, g, b));
+            var red = _first.Curve.Evaluate(source[offset] / (double)byte.MaxValue);
+            var green = _green.Curve.Evaluate(source[offset + 1] / (double)byte.MaxValue);
+            var blue = _blue.Curve.Evaluate(source[offset + BlueOffset] / (double)byte.MaxValue);
+            destination[pixel] = _adjustment.Apply(matrix.Multiply(red, green, blue));
             pixel++;
         }
     }
@@ -210,10 +210,10 @@ public readonly ref struct IccMatrixTransform
     /// <param name="cancellationToken">Cancels conversion.</param>
     private void TransformGray(ReadOnlySpan<byte> source, Span<IccXyz> destination, CancellationToken cancellationToken)
     {
-        for (var i = 0; i < source.Length; i++)
+        for (var index = 0; index < source.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            destination[i] = _adjustment.Apply(EvaluateGray(source[i] / (double)byte.MaxValue));
+            destination[index] = _adjustment.Apply(EvaluateGray(source[index] / (double)byte.MaxValue));
         }
     }
 

@@ -10,8 +10,8 @@ namespace HyperCodecs.Images.Dng;
 /// <summary>Validates and writes uncompressed camera samples as a Digital Negative.</summary>
 internal static class DngRawWriter
 {
-    /// <summary>The number of samples in a LinearRaw RGB pixel.</summary>
-    internal const ushort RgbChannels = 3;
+    /// <summary>The number of samples in a LinearRaw red-green-blue pixel.</summary>
+    internal const ushort RedGreenBlueChannels = 3;
 
     /// <summary>The largest sensor value precision that fits a ushort.</summary>
     internal const int WordBits = DngRaw.ByteBits * sizeof(ushort);
@@ -31,8 +31,8 @@ internal static class DngRawWriter
     /// <summary>Writes a checked raw image without staging the image or seeking the output writer.</summary>
     /// <param name="samples">The exact row-major unsigned raw codes.</param>
     /// <param name="options">The sensor layout and color calibration.</param>
-    /// <param name="channels">One sample for each Bayer pixel or three for LinearRaw RGB.</param>
-    /// <param name="pattern">The four packed Bayer plane indices, or zero for linear RGB.</param>
+    /// <param name="channels">One sample for each Bayer pixel or three for LinearRaw red-green-blue.</param>
+    /// <param name="pattern">The four packed Bayer plane indices, or zero for linear red-green-blue.</param>
     /// <param name="destination">The output writer.</param>
     /// <param name="cancellationToken">Cancels input validation, metadata and raw sample output.</param>
     internal static void Encode(
@@ -158,15 +158,15 @@ internal static class DngRawWriter
         ArgumentOutOfRangeException.ThrowIfEqual(Determinant(coefficients), 0.0, nameof(DngRawEncodingOptions.ColorMatrix1));
     }
 
-    /// <summary>Checks whether the color calibration can be inverted from camera RGB to XYZ.</summary>
+    /// <summary>Checks whether the color calibration can be inverted from camera red-green-blue to XYZ.</summary>
     /// <param name="matrix">The three matrix rows in consecutive order.</param>
     /// <returns>The determinant of the calibration matrix.</returns>
     private static double Determinant(ReadOnlySpan<double> matrix)
     {
-        var first = matrix[..RgbChannels];
-        var second = matrix.Slice(RgbChannels, RgbChannels);
-        var third = matrix[(RgbChannels + RgbChannels)..];
-        const int Last = RgbChannels - 1;
+        var first = matrix[..RedGreenBlueChannels];
+        var second = matrix.Slice(RedGreenBlueChannels, RedGreenBlueChannels);
+        var third = matrix[(RedGreenBlueChannels + RedGreenBlueChannels)..];
+        const int Last = RedGreenBlueChannels - 1;
         return (first[0] * ((second[1] * third[Last]) - (second[Last] * third[1])))
             - (first[1] * ((second[0] * third[Last]) - (second[Last] * third[0])))
             + (first[Last] * ((second[0] * third[1]) - (second[1] * third[0])));

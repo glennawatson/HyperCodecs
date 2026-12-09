@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using HyperCodecs.Compat;
@@ -27,14 +28,30 @@ internal static class PictPixelPlanes
     /// <param name="blue">The corresponding blue samples.</param>
     /// <param name="alpha">The corresponding alpha samples, or an empty span for opaque pixels.</param>
     /// <param name="destination">The packed output, four bytes per sample.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Copy(
         ReadOnlySpan<byte> red,
         ReadOnlySpan<byte> green,
         ReadOnlySpan<byte> blue,
         ReadOnlySpan<byte> alpha,
-        Span<byte> destination)
+        Span<byte> destination) => Copy(red, green, blue, alpha, destination, Vector128.IsHardwareAccelerated);
+
+    /// <summary>Writes unscaled component planes, optionally using vector interleaving, and always finishing with a scalar tail.</summary>
+    /// <param name="red">The red samples to copy.</param>
+    /// <param name="green">The corresponding green samples.</param>
+    /// <param name="blue">The corresponding blue samples.</param>
+    /// <param name="alpha">The corresponding alpha samples, or an empty span for opaque pixels.</param>
+    /// <param name="destination">The packed output, four bytes per sample.</param>
+    /// <param name="vectorized">Whether to interleave sixteen samples at a time.</param>
+    internal static void Copy(
+        ReadOnlySpan<byte> red,
+        ReadOnlySpan<byte> green,
+        ReadOnlySpan<byte> blue,
+        ReadOnlySpan<byte> alpha,
+        Span<byte> destination,
+        bool vectorized)
     {
-        var index = Vector128.IsHardwareAccelerated ? CopyVectors(red, green, blue, alpha, destination) : 0;
+        var index = vectorized ? CopyVectors(red, green, blue, alpha, destination) : 0;
         for (; index < red.Length; index++)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(
@@ -60,13 +77,13 @@ internal static class PictPixelPlanes
         var index = 0;
         for (; index <= red.Length - Vector128<byte>.Count; index += Vector128<byte>.Count)
         {
-            var r = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(red), (nuint)index);
-            var g = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(green), (nuint)index);
-            var b = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(blue), (nuint)index);
-            var a = alpha.IsEmpty
+            var redVector = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(red), (nuint)index);
+            var greenVector = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(green), (nuint)index);
+            var blueVector = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(blue), (nuint)index);
+            var alphaVector = alpha.IsEmpty
                 ? Vector128.Create(byte.MaxValue)
                 : Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(alpha), (nuint)index);
-            StoreVector(r, g, b, a, destination[(index * ImageSize.PixelBytes)..]);
+            StoreVector(redVector, greenVector, blueVector, alphaVector, destination[(index * ImageSize.PixelBytes)..]);
         }
 
         return index;

@@ -11,7 +11,7 @@ namespace HyperCodecs.ProRes;
 internal static class ProResSliceWriter
 {
     /// <summary>Maximum coded slice size for all supported ten-bit inputs, before writing any lengths.</summary>
-    internal const int MaximumSliceBytes = SliceHeaderBytes + (MaximumColorBlocks * JpegDctOrder.Coefficients * MaximumBytesPerCoefficient);
+    internal const int MaximumSliceBytes = SliceHeaderBytes + (MaximumColorBlocks * JpegDiscreteCosineTransformOrder.Coefficients * MaximumBytesPerCoefficient);
 
     /// <summary>The slice header size without alpha.</summary>
     private const int SliceHeaderBytes = 6;
@@ -20,7 +20,7 @@ internal static class ProResSliceWriter
     private const int LumaSizeOffset = 2;
 
     /// <summary>The second two-byte component length follows the luma length.</summary>
-    private const int CbSizeOffset = LumaSizeOffset + sizeof(ushort);
+    private const int ChromaBlueSizeOffset = LumaSizeOffset + sizeof(ushort);
 
     /// <summary>The number of horizontal luma blocks in a macroblock.</summary>
     private const int LumaColumns = 2;
@@ -57,20 +57,20 @@ internal static class ProResSliceWriter
 
         // Invert §7.3 and §7.5.1: ten-bit source samples double the reconstructed amplitude,
         // and the constant default quantization weight of four cancels the remaining factor.
-        Span<float> factors = stackalloc float[JpegDctOrder.Coefficients];
+        Span<float> factors = stackalloc float[JpegDiscreteCosineTransformOrder.Coefficients];
         factors.Fill(1F / scale);
-        Span<int> scanned = stackalloc int[MaximumLumaBlocks * JpegDctOrder.Coefficients];
+        Span<int> scanned = stackalloc int[MaximumLumaBlocks * JpegDiscreteCosineTransformOrder.Coefficients];
         var start = SliceHeaderBytes;
         var lumaLength = WriteComponent(image.Luma, slice, LumaColumns, factors, scanned, destination[start..]);
         start += lumaLength;
-        var blueLength = WriteComponent(image.Cb, slice, 1, factors, scanned, destination[start..]);
+        var blueLength = WriteComponent(image.ChromaBlue, slice, 1, factors, scanned, destination[start..]);
         start += blueLength;
-        var redLength = WriteComponent(image.Cr, slice, 1, factors, scanned, destination[start..]);
+        var redLength = WriteComponent(image.ChromaRed, slice, 1, factors, scanned, destination[start..]);
 
         destination[0] = SliceHeaderBytes << ProResFrameHeaders.HeaderSizeShift;
         destination[1] = (byte)quantizationIndex;
         BinaryPrimitives.WriteUInt16BigEndian(destination[LumaSizeOffset..], (ushort)lumaLength);
-        BinaryPrimitives.WriteUInt16BigEndian(destination[CbSizeOffset..], (ushort)blueLength);
+        BinaryPrimitives.WriteUInt16BigEndian(destination[ChromaBlueSizeOffset..], (ushort)blueLength);
         return start + redLength;
     }
 
@@ -91,7 +91,7 @@ internal static class ProResSliceWriter
         Span<byte> destination)
     {
         var blocks = slice.Macroblocks * blockColumns * BlockRows;
-        scanned = scanned[..(blocks * JpegDctOrder.Coefficients)];
+        scanned = scanned[..(blocks * JpegDiscreteCosineTransformOrder.Coefficients)];
         ProResBlockTransform.TransformSlice(plane, slice, blockColumns, factors, scanned);
         return ProResCoefficientWriter.Write(scanned, blocks, destination);
     }

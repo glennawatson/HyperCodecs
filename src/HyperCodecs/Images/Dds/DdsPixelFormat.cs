@@ -14,34 +14,34 @@ internal static class DdsPixelFormat
     /// <summary>Indicates that the layout includes an alpha channel.</summary>
     internal const uint AlphaPixels = 0x1;
 
-    /// <summary>Indicates that the layout is specified by FourCC.</summary>
-    internal const uint FourCc = 0x4;
+    /// <summary>Indicates that the layout is specified by four-character code.</summary>
+    internal const uint FourCharacterCode = 0x4;
 
     /// <summary>Indicates a mask-based RGB layout.</summary>
-    internal const uint Rgb = 0x40;
+    internal const uint RedGreenBlue = 0x40;
 
     /// <summary>The complete DDS_PIXELFORMAT length.</summary>
     internal const int ByteCount = 32;
 
-    /// <summary>The DWORD index of the format flags.</summary>
+    /// <summary>The double word index of the format flags.</summary>
     internal const int FlagsField = 1;
 
-    /// <summary>The DWORD index of the FourCC value.</summary>
-    internal const int FourCcField = 2;
+    /// <summary>The double word index of the four-character code value.</summary>
+    internal const int FourCharacterCodeField = 2;
 
-    /// <summary>The DWORD index of the source bit count.</summary>
+    /// <summary>The double word index of the source bit count.</summary>
     internal const int BitsField = 3;
 
-    /// <summary>The DWORD index of the red or luminance mask.</summary>
+    /// <summary>The double word index of the red or luminance mask.</summary>
     internal const int RedField = 4;
 
-    /// <summary>The DWORD index of the green mask.</summary>
+    /// <summary>The double word index of the green mask.</summary>
     internal const int GreenField = 5;
 
-    /// <summary>The DWORD index of the blue mask.</summary>
+    /// <summary>The double word index of the blue mask.</summary>
     internal const int BlueField = 6;
 
-    /// <summary>The DWORD index of the alpha mask.</summary>
+    /// <summary>The double word index of the alpha mask.</summary>
     internal const int AlphaField = 7;
 
     /// <summary>Indicates an alpha-only layout.</summary>
@@ -60,9 +60,9 @@ internal static class DdsPixelFormat
     {
         var bits = Get(format, BitsField);
         const int wordBits = sizeof(ushort) * DdsBlockColor.ByteBits;
-        const int rgbBits = DdsMasks.Rgb24Bytes * DdsBlockColor.ByteBits;
-        const int dwordBits = sizeof(uint) * DdsBlockColor.ByteBits;
-        if (bits is not (DdsBlockColor.ByteBits or wordBits or rgbBits or dwordBits))
+        const int redGreenBlueBits = DdsMasks.RedGreenBlue24Bytes * DdsBlockColor.ByteBits;
+        const int doubleWordBits = sizeof(uint) * DdsBlockColor.ByteBits;
+        if (bits is not (DdsBlockColor.ByteBits or wordBits or redGreenBlueBits or doubleWordBits))
         {
             throw new NotSupportedException("The DDS packed pixel size is unsupported.");
         }
@@ -78,9 +78,9 @@ internal static class DdsPixelFormat
         return (flags & Luminance) != 0 ? LuminanceMasks(bytes, red, alpha) : ColorMasks(format, flags, bytes, red, alpha);
     }
 
-    /// <summary>Reads a DWORD at a checked fixed index in the format header.</summary>
+    /// <summary>Reads a double word at a checked fixed index in the format header.</summary>
     /// <param name="format">The format header.</param>
-    /// <param name="field">The index of the DWORD.</param>
+    /// <param name="field">The index of the double word.</param>
     /// <returns>The unsigned field value.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static uint Get(ReadOnlySpan<byte> format, int field) => BinaryPrimitives.ReadUInt32LittleEndian(format[(field * sizeof(uint))..]);
@@ -120,7 +120,7 @@ internal static class DdsPixelFormat
     /// <exception cref="InvalidDataException">A colour mask is absent or overlaps another channel.</exception>
     private static DdsMasks ColorMasks(ReadOnlySpan<byte> format, uint flags, int bytes, uint red, uint alpha)
     {
-        if ((flags & Rgb) == 0)
+        if ((flags & RedGreenBlue) == 0)
         {
             throw new NotSupportedException("The legacy DDS pixel format is unsupported.");
         }
@@ -137,7 +137,7 @@ internal static class DdsPixelFormat
 
     /// <summary>Checks a mask for contiguous bits within the packed pixel.</summary>
     /// <param name="format">The DDS_PIXELFORMAT bytes.</param>
-    /// <param name="field">The DWORD containing the mask.</param>
+    /// <param name="field">The double word containing the mask.</param>
     /// <param name="bits">The packed pixel bit count.</param>
     /// <returns>The channel mask, which may be absent.</returns>
     /// <exception cref="InvalidDataException">The mask extends past the pixel or includes gaps.</exception>

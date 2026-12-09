@@ -25,8 +25,8 @@ public sealed class EmfEncoderTests
         const int RasterOffset = 208;
         const int RasterBytes = 40;
         const byte ExistingByte = 0xA3;
-        const string Rgba = "0102030010203040ABBCCD80F0E0D0FF00FF817FFEDCBA0188776642123456AB7161518F40302010";
-        const string Bgrx = "0302010030201000CDBCAB00D0E0F00081FF0000BADCFE0066778800563412005161710020304000";
+        const string RedGreenBlueAlpha = "0102030010203040ABBCCD80F0E0D0FF00FF817FFEDCBA0188776642123456AB7161518F40302010";
+        const string BlueGreenRedUnused = "0302010030201000CDBCAB00D0E0F00081FF0000BADCFE0066778800563412005161710020304000";
         ReadOnlySpan<uint> expectedPrefix =
         [
             0x01, 0x58, 0, 0, 0x04, 0x01, 0, 0, 0x7F, 0x33, 0x464D4520, 0x10000, 0x10C, 0x03, 1, 0, 0, 0,
@@ -38,7 +38,7 @@ public sealed class EmfEncoderTests
         var output = new ArrayBufferWriter<byte>();
         output.GetSpan(1)[0] = ExistingByte;
         output.Advance(1);
-        EmfEncoder.Encode(Convert.FromHexString(Rgba), new(Width, Height), output, cancellationToken);
+        EmfEncoder.Encode(Convert.FromHexString(RedGreenBlueAlpha), new(Width, Height), output, cancellationToken);
         var encoded = output.WrittenMemory[1..];
 
         var prefixMatches = MatchesWords(encoded.Span[..RasterOffset], expectedPrefix);
@@ -46,7 +46,7 @@ public sealed class EmfEncoderTests
         await Assert.That(output.WrittenSpan[0]).IsEqualTo(ExistingByte);
         await Assert.That(encoded.Length).IsEqualTo(FileBytes);
         await Assert.That(prefixMatches).IsTrue();
-        await Assert.That(Convert.ToHexString(encoded.Span.Slice(RasterOffset, RasterBytes))).IsEqualTo(Bgrx);
+        await Assert.That(Convert.ToHexString(encoded.Span.Slice(RasterOffset, RasterBytes))).IsEqualTo(BlueGreenRedUnused);
         await Assert.That(endMatches).IsTrue();
     }
 
@@ -54,14 +54,14 @@ public sealed class EmfEncoderTests
     /// <param name="cancellationToken">Cancels sampling, encoding, or playback.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_GeneratedRgba_ReplaysOpaqueRgb(CancellationToken cancellationToken)
+    public async Task Encode_GeneratedRedGreenBlueAlpha_ReplaysOpaqueRedGreenBlue(CancellationToken cancellationToken)
     {
         const int Samples = 128;
         const int MaximumWidth = 133;
         const int MaximumHeight = 45;
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
-        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Raster(size, pixels)));
+        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Raster(size, pixels)));
         await rasters.SampleAsync(raster => AssertRoundtripAsync(raster, cancellationToken), seed: Seed, iter: Samples, threads: 1);
     }
 

@@ -25,7 +25,7 @@ internal readonly record struct Jpeg2000ComponentTables : IDisposable
     internal Jpeg2000ComponentTables(int components)
     {
         _components = components;
-        if (components > Jpeg2000Header.MaxNativeComponents)
+        if (components > Jpeg2000Header.MaximumNativeComponents)
         {
             _storage = ArrayPool<int>.Shared.Rent((TablesPerScope + TablesPerScope) * components);
         }

@@ -135,9 +135,9 @@ internal static class Jpeg2000Forward53
         for (; done <= high.Length - lanes; done += lanes)
         {
             var start = done * Step;
-            var a = Vector128.LoadUnsafe(in source[start]).AsByte();
-            var b = Vector128.LoadUnsafe(in source[start + lanes]).AsByte();
-            VectorUnzip.Separate(a, b, sizeof(short), out var even, out var odd);
+            var first = Vector128.LoadUnsafe(in source[start]).AsByte();
+            var second = Vector128.LoadUnsafe(in source[start + lanes]).AsByte();
+            VectorUnzip.Separate(first, second, sizeof(short), out var even, out var odd);
             even.AsInt16().StoreUnsafe(ref low[done]);
             odd.AsInt16().StoreUnsafe(ref high[done]);
         }
@@ -171,17 +171,17 @@ internal static class Jpeg2000Forward53
     /// <param name="high">The odd samples, then the high band.</param>
     private static void LiftScalar(Span<short> low, Span<short> high)
     {
-        for (var i = 0; i < high.Length; i++)
+        for (var index = 0; index < high.Length; index++)
         {
-            var right = low[Math.Min(i + 1, low.Length - 1)];
-            high[i] -= (short)((low[i] + right) >> 1);
+            var right = low[Math.Min(index + 1, low.Length - 1)];
+            high[index] -= (short)((low[index] + right) >> 1);
         }
 
-        for (var i = 0; i < low.Length; i++)
+        for (var sampleIndex = 0; sampleIndex < low.Length; sampleIndex++)
         {
-            var before = high[Math.Max(0, i - 1)];
-            var after = high[Math.Min(i, high.Length - 1)];
-            low[i] += (short)((before + after + Step) >> Step);
+            var before = high[Math.Max(0, sampleIndex - 1)];
+            var after = high[Math.Min(sampleIndex, high.Length - 1)];
+            low[sampleIndex] += (short)((before + after + Step) >> Step);
         }
     }
 }

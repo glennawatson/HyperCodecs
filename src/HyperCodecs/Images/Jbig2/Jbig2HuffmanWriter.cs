@@ -15,7 +15,7 @@ internal ref struct Jbig2HuffmanWriter(Span<byte> scratch)
     internal const int ScratchLength = 256;
 
     /// <summary>The bit writer over the fixed-size staging buffer.</summary>
-    private MsbBitWriter _bits = new(scratch);
+    private MostSignificantBitWriter _bits = new(scratch);
 
     /// <summary>The full bytes already copied out of the staging buffer.</summary>
     private FaxPayloadStorage _payload = new(ScratchLength);

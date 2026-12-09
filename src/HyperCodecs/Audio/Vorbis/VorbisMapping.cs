@@ -54,7 +54,7 @@ internal sealed class VorbisMapping
     /// <param name="residues">The number of residues.</param>
     /// <returns>The mapping.</returns>
     /// <exception cref="InvalidDataException">The mapping is damaged.</exception>
-    internal static VorbisMapping Read(ref LsbBitReader reader, int channels, int floors, int residues)
+    internal static VorbisMapping Read(ref LeastSignificantBitReader reader, int channels, int floors, int residues)
     {
         var submaps = reader.ReadBit() ? (int)reader.Read(SubmapBits) + 1 : 1;
         var steps = reader.ReadBit() ? (int)reader.Read(StepBits) + 1 : 0;
@@ -84,9 +84,9 @@ internal sealed class VorbisMapping
     /// <param name="magnitudes">Receives the magnitude channel of each step.</param>
     /// <param name="angles">Receives the angle channel of each step.</param>
     /// <exception cref="InvalidDataException">A pair cannot be coupled.</exception>
-    private static void ReadCoupling(ref LsbBitReader reader, int channels, int[] magnitudes, int[] angles)
+    private static void ReadCoupling(ref LeastSignificantBitReader reader, int channels, int[] magnitudes, int[] angles)
     {
-        var bits = VorbisCodebook.Ilog(channels - 1);
+        var bits = VorbisCodebook.IntegerLogarithm(channels - 1);
         for (var step = 0; step < magnitudes.Length; step++)
         {
             magnitudes[step] = (int)reader.Read(bits);
@@ -105,7 +105,7 @@ internal sealed class VorbisMapping
     /// <param name="submapFloors">Receives the floor of each submap.</param>
     /// <param name="submapResidues">Receives the residue of each submap.</param>
     /// <exception cref="InvalidDataException">A submap names a floor or residue that does not exist.</exception>
-    private static void ReadSubmaps(ref LsbBitReader reader, int floors, int residues, int[] submapFloors, int[] submapResidues)
+    private static void ReadSubmaps(ref LeastSignificantBitReader reader, int floors, int residues, int[] submapFloors, int[] submapResidues)
     {
         for (var submap = 0; submap < submapFloors.Length; submap++)
         {

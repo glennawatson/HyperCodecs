@@ -15,7 +15,7 @@ internal static class MpegVideoBlockPixels
     internal static void Add(ReadOnlySpan<int> values, Span<byte> destination, in MpegVideoBlockBounds bounds, int rowStep)
     {
         var offset = (bounds.Top * bounds.Width) + bounds.Left;
-        VideoDctBlock.AddResidual(values, destination[offset..], bounds.Width * rowStep);
+        VideoDiscreteCosineTransformBlock.AddResidual(values, destination[offset..], bounds.Width * rowStep);
     }
 
     /// <summary>Reconstructs a complete block in its macroblock-padded destination plane.</summary>
@@ -26,6 +26,6 @@ internal static class MpegVideoBlockPixels
     internal static void Write(Span<int> values, Span<byte> destination, in MpegVideoBlockBounds bounds, int rowStep)
     {
         var offset = (bounds.Top * bounds.Width) + bounds.Left;
-        VideoDctBlock.WriteIntra(values, destination[offset..], bounds.Width * rowStep);
+        VideoDiscreteCosineTransformBlock.WriteIntra(values, destination[offset..], bounds.Width * rowStep);
     }
 }

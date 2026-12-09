@@ -155,7 +155,7 @@ public sealed class EpsImagesTests
         var token = CancellationToken.None;
         var source = EpsiFixture.ToArray();
         var size = EpsImages.GetSize(source, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(EpsImages.Decode(source, output, token)).IsEqualTo(new(Width, Height));
         await Assert.That(Convert.ToHexString(output)).IsEqualTo(Expected);
@@ -164,14 +164,14 @@ public sealed class EpsImagesTests
     /// <summary>Checks mixed-case eight-bit samples on vector and scalar hosts.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_Gray8Epsi_MatchesEveryRgbaChannel()
+    public async Task Decode_Gray8Epsi_MatchesEveryRedGreenBlueAlphaChannel()
     {
         const string Expected = "FFFFFFFF000000FFFEFEFEFF7F7F7FFFDCDCDCFFB5B5B5FF818181FFCACACAFF646464FF"
             + "EFEFEFFF000000FFE3E3E3FFD2D2D2FF858585FF7F7F7FFF808080FF555555FF";
         var token = CancellationToken.None;
         var source = Gray8Fixture.ToArray();
         var size = EpsImages.GetSize(source, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         _ = EpsImages.Decode(source, output, token);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo(Expected);
     }
@@ -185,7 +185,7 @@ public sealed class EpsImagesTests
         var token = CancellationToken.None;
         var source = VectorFixture.ToArray();
         var size = new ImageSize(Side, Side);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         uint[] expected = [Red, Red, 0, 0, Red, Red, 0, 0, 0, 0, Blue, Blue, 0, 0, Blue, Blue];
 
         await Assert.That(EpsImages.Decode(source, output, token)).IsEqualTo(size);
@@ -210,7 +210,7 @@ public sealed class EpsImagesTests
             """u8.ToArray();
         var token = CancellationToken.None;
         var size = EpsImages.GetSize(source, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var middleRow = Centre * size.Width * ImageSize.PixelBytes;
         _ = EpsImages.Decode(source, output, token);
 
@@ -229,7 +229,7 @@ public sealed class EpsImagesTests
         var expected = await File.ReadAllTextAsync($"{path}.sha256", token);
         var source = WrapPreview(tiff, TiffOffset);
         var size = EpsImages.GetSize(source, token);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(EpsImages.Decode(source, output, token)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expected.Trim());
@@ -244,7 +244,7 @@ public sealed class EpsImagesTests
         const int InteriorPixel = (Side + 1) * ImageSize.PixelBytes;
         var source = WrapPreview(MetafileFixture, MetafileOffset);
         var size = new ImageSize(Side, Side);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(EpsImages.Decode(source, output, CancellationToken.None)).IsEqualTo(size);
         await Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(InteriorPixel))).IsEqualTo(White);
@@ -258,7 +258,7 @@ public sealed class EpsImagesTests
     {
         var source = VectorFixture.ToArray();
         var size = EpsImages.GetSize(source, cancellationToken);
-        var output = new byte[size.RgbaByteCount - 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount - 1];
         output[0] = Guard;
 
         await Assert.That(() => EpsImages.Decode(source, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
@@ -284,7 +284,7 @@ public sealed class EpsImagesTests
     {
         var source = EpsiFixture.ToArray();
         var size = EpsImages.GetSize(source, CancellationToken.None);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
 
         await Assert.That(() => EpsImages.Render(source, size, output, CancellationToken.None)).Throws<NotSupportedException>();
     }
@@ -303,7 +303,7 @@ public sealed class EpsImagesTests
             %%EOF
             """u8.ToArray();
         var size = new ImageSize(1, 1);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => EpsImages.Render(source, size, output, token)).Throws<NotSupportedException>();
     }
 
@@ -324,7 +324,7 @@ public sealed class EpsImagesTests
             %%EOF
             """u8;
         var size = new ImageSize(Side, Side);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         EpsImages.Render(source, size, output, cancellationToken);
 
         var topRight = BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan((Side - 1) * ImageSize.PixelBytes));
@@ -353,7 +353,7 @@ public sealed class EpsImagesTests
         var random = new SeededRandom(FuzzSeed);
         var ascii = EpsiFixture.ToArray();
         var binary = WrapPreview(MetafileFixture, MetafileOffset);
-        var target = new byte[new ImageSize(OutputSide, OutputSide).RgbaByteCount + 1];
+        var target = new byte[new ImageSize(OutputSide, OutputSide).RedGreenBlueAlphaByteCount + 1];
         var intact = true;
         for (var index = 0; index < FuzzCases; index++)
         {
@@ -393,10 +393,10 @@ public sealed class EpsImagesTests
     private static byte[] Mutate(ReadOnlySpan<byte> source, SeededRandom random)
     {
         const int ByteValues = byte.MaxValue + 1;
-        const int MaxChanges = 5;
-        var length = random.Next(0, MaxChanges) == 0 ? random.Next(source.Length) : source.Length;
+        const int MaximumChanges = 5;
+        var length = random.Next(0, MaximumChanges) == 0 ? random.Next(source.Length) : source.Length;
         var result = source[..length].ToArray();
-        var changes = random.Next(1, MaxChanges);
+        var changes = random.Next(1, MaximumChanges);
         for (var index = 0; index < changes && result.Length != 0; index++)
         {
             result[random.Next(result.Length)] = (byte)random.Next(ByteValues);

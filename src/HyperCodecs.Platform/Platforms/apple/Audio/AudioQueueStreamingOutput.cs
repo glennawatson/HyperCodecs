@@ -86,13 +86,14 @@ internal sealed unsafe class AudioQueueStreamingOutput : IStreamingAudioOutput
         lock (_gate)
         {
             Release();
-            _state = new();
-            _handle = GCHandle.Alloc(_state);
+            var state = new QueueState();
+            _state = state;
+            _handle = GCHandle.Alloc(state);
             _bufferSamples = Math.Max(1, (int)(sampleRate * BufferSeconds)) * channels;
             _bufferLength = (double)_bufferSamples / channels / sampleRate;
             var format = StreamDescription.Float(sampleRate, channels);
             nint queue = 0;
-            if (NativeMethods.NewOutputQueue(&format, &OnBufferDone, GCHandle.ToIntPtr(_handle), 0, 0, 0, &queue) != 0 || !AllocateBuffers(queue))
+            if (NativeMethods.NewOutputQueue(&format, &OnBufferDone, GCHandle.ToIntPtr(_handle), 0, 0, 0, &queue) != 0 || !AllocateBuffers(queue, state))
             {
                 Release();
                 return false;
@@ -115,6 +116,13 @@ internal sealed unsafe class AudioQueueStreamingOutput : IStreamingAudioOutput
 
             for (var offset = 0; offset < samples.Length; offset += _bufferSamples)
             {
+                // The ring usually has a free buffer, so the wait below may never run; check here too so a
+                // cancelled write stops even when no wait is needed.
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return false;
+                }
+
                 nint buffer = 0;
                 while (!state.Free.TryDequeue(out buffer))
                 {
@@ -183,10 +191,11 @@ internal sealed unsafe class AudioQueueStreamingOutput : IStreamingAudioOutput
 
     /// <summary>Allocates the ring of buffers. Callers hold the gate.</summary>
     /// <param name="queue">The queue.</param>
+    /// <param name="state">The state the buffers are kept in.</param>
     /// <returns><see langword="true"/> when every buffer was allocated.</returns>
-    private bool AllocateBuffers(nint queue)
+    private bool AllocateBuffers(nint queue, QueueState state)
     {
-        for (var i = 0; i < BufferCount; i++)
+        for (var bufferIndex = 0; bufferIndex < BufferCount; bufferIndex++)
         {
             nint buffer = 0;
             if (NativeMethods.AllocateBuffer(queue, (uint)(_bufferSamples * sizeof(float)), &buffer) != 0)
@@ -194,7 +203,7 @@ internal sealed unsafe class AudioQueueStreamingOutput : IStreamingAudioOutput
                 return false;
             }
 
-            _state!.Free.Enqueue(buffer);
+            state.Free.Enqueue(buffer);
         }
 
         return true;

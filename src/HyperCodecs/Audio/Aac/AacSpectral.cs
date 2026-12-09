@@ -19,14 +19,14 @@ internal static class AacSpectral
     private const int EscapeLimit = 12;
 
     /// <summary>The largest quantised value.</summary>
-    private const int MaxValue = 8191;
+    private const int MaximumValue = 8191;
 
     /// <summary>Reads the spectrum of every band that has a codebook, into the order the stream codes it.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="channel">The channel to fill.</param>
     /// <param name="offsets">The band edges of the window size.</param>
     /// <exception cref="InvalidDataException">The data is not valid.</exception>
-    internal static void Read(ref MsbBitReader reader, AacChannel channel, short[] offsets)
+    internal static void Read(ref MostSignificantBitReader reader, AacChannel channel, short[] offsets)
     {
         Array.Clear(channel.Quantised);
         var windowSize = channel.IsShort ? AacChannel.ShortSize : AacChannel.LongSize;
@@ -34,7 +34,7 @@ internal static class AacSpectral
         for (var group = 0; group < channel.GroupCount; group++)
         {
             var length = channel.GroupLength[group];
-            for (var band = 0; band < channel.MaxSfb; band++)
+            for (var band = 0; band < channel.MaximumScaleFactorBand; band++)
             {
                 var book = channel.Codebooks[(group * AacChannel.BandStride) + band];
                 if (book is AacCodebooks.Zero or >= AacCodebooks.Noise)
@@ -65,7 +65,7 @@ internal static class AacSpectral
     /// <param name="reader">The bits.</param>
     /// <param name="values">Receives the values.</param>
     /// <param name="book">The codebook.</param>
-    private static void ReadBand(ref MsbBitReader reader, Span<int> values, int book)
+    private static void ReadBand(ref MostSignificantBitReader reader, Span<int> values, int book)
     {
         var table = AacCodebooks.Spectral(book);
         var symbols = AacCodebooks.Values(book);
@@ -91,7 +91,7 @@ internal static class AacSpectral
     /// <param name="reader">The bits.</param>
     /// <param name="group">The magnitudes, which become signed values.</param>
     /// <param name="escapes">Whether a value of 16 continues in an escape code.</param>
-    private static void ReadSigns(ref MsbBitReader reader, Span<int> group, bool escapes)
+    private static void ReadSigns(ref MostSignificantBitReader reader, Span<int> group, bool escapes)
     {
         var negative = 0UL;
         for (var digit = 0; digit < group.Length; digit++)
@@ -112,7 +112,7 @@ internal static class AacSpectral
     /// <summary>Reads an escape code.</summary>
     /// <param name="reader">The bits.</param>
     /// <returns>The magnitude.</returns>
-    private static int ReadEscape(ref MsbBitReader reader)
+    private static int ReadEscape(ref MostSignificantBitReader reader)
     {
         var bits = EscapeBaseBits;
         while (reader.ReadBit() && bits < EscapeLimit)
@@ -120,7 +120,7 @@ internal static class AacSpectral
             bits++;
         }
 
-        return Math.Min((1 << bits) + (int)reader.Read(bits), MaxValue);
+        return Math.Min((1 << bits) + (int)reader.Read(bits), MaximumValue);
     }
 
     /// <summary>Adds the pulses to the quantised spectrum.</summary>

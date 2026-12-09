@@ -31,9 +31,9 @@ internal static class PngRasterRows
                 break;
             }
 
-            case PngRowMode.Rgb24:
+            case PngRowMode.RedGreenBlue24:
             {
-                WriteRgb(source, row, output.Header, palette, scanline);
+                WriteRedGreenBlue(source, row, output.Header, palette, scanline);
                 break;
             }
 
@@ -83,9 +83,9 @@ internal static class PngRasterRows
     /// <param name="header">The image sample layout.</param>
     /// <param name="palette">The packed RGBA entries for indexed colour.</param>
     /// <param name="scanline">The output positions of the pass samples.</param>
-    private static void WriteRgb(ReadOnlySpan<byte> source, Span<byte> row, PngHeader header, ReadOnlySpan<uint> palette, PngPassScanline scanline)
+    private static void WriteRedGreenBlue(ReadOnlySpan<byte> source, Span<byte> row, PngHeader header, ReadOnlySpan<uint> palette, PngPassScanline scanline)
     {
-        const int Channels = PackedRgbSamples.PixelBytes;
+        const int Channels = PackedRedGreenBlueSamples.PixelBytes;
         if (header.Color != PngHeader.Indexed)
         {
             WriteWide(source, row, Channels, scanline);
@@ -98,7 +98,7 @@ internal static class PngRasterRows
         {
             foreach (var index in source)
             {
-                WritePaletteRgb(row, target, PngPixelFormat.PalettePixel(palette, index));
+                WritePaletteRedGreenBlue(row, target, PngPixelFormat.PalettePixel(palette, index));
                 target += step;
             }
 
@@ -108,7 +108,7 @@ internal static class PngRasterRows
         for (var x = 0; x < scanline.Width; x++)
         {
             var index = PngPixelFormat.Sample(source, header.Depth, x);
-            WritePaletteRgb(row, target, PngPixelFormat.PalettePixel(palette, index));
+            WritePaletteRedGreenBlue(row, target, PngPixelFormat.PalettePixel(palette, index));
             target += step;
         }
     }
@@ -116,14 +116,14 @@ internal static class PngRasterRows
     /// <summary>Writes the three colour bytes without touching the following pixel or stride padding.</summary>
     /// <param name="row">The caller's output row.</param>
     /// <param name="offset">The start of the destination pixel.</param>
-    /// <param name="rgba">The packed palette entry.</param>
+    /// <param name="redGreenBlueAlpha">The packed palette entry.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void WritePaletteRgb(Span<byte> row, int offset, uint rgba)
+    private static void WritePaletteRedGreenBlue(Span<byte> row, int offset, uint redGreenBlueAlpha)
     {
-        const int Blue = PackedRgbSamples.PixelBytes - 1;
-        row[offset] = (byte)rgba;
-        row[offset + 1] = (byte)(rgba >> PngHeader.ByteBits);
-        row[offset + Blue] = (byte)(rgba >> PngHeader.WideDepth);
+        const int Blue = PackedRedGreenBlueSamples.PixelBytes - 1;
+        row[offset] = (byte)redGreenBlueAlpha;
+        row[offset + 1] = (byte)(redGreenBlueAlpha >> PngHeader.ByteBits);
+        row[offset + Blue] = (byte)(redGreenBlueAlpha >> PngHeader.WideDepth);
     }
 
     /// <summary>Discards the low byte of each 16-bit PNG channel (13.12).</summary>

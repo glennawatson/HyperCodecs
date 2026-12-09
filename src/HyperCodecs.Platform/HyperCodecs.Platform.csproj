@@ -63,6 +63,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="HyperCodecs.Platform.Linux" />
     <InternalsVisibleTo Include="HyperCodecs.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Platform.Apple.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Platform.Android.Tests" />
     <InternalsVisibleTo Include="HyperCodecs.Benchmarks" />
   </ItemGroup>
 </Project>

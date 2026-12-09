@@ -6,7 +6,7 @@ namespace HyperCodecs.Images.Svg;
 
 /// <summary>Retains the selector attributes of one open XML element.</summary>
 /// <param name="Name">The case-sensitive SVG type name.</param>
-/// <param name="Id">The element ID or null.</param>
+/// <param name="Identifier">The element identifier or null.</param>
 /// <param name="Classes">The space-separated class attribute or null.</param>
 /// <param name="IsDocumentRoot">Whether the element is the original document root.</param>
-internal readonly record struct SvgCssElement(string Name, string? Id, string? Classes, bool IsDocumentRoot);
+internal readonly record struct SvgCssElement(string Name, string? Identifier, string? Classes, bool IsDocumentRoot);

@@ -65,7 +65,7 @@ internal static class JpegXlImage
     {
         var bits = new JpegXlBits(source);
         var metadata = JpegXlHeader.Read(ref bits);
-        var length = metadata.Size.RgbaByteCount;
+        var length = metadata.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
 
         var group = JpegXlFrame.Read(ref bits, metadata);

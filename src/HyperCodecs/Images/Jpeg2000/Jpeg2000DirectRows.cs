@@ -31,7 +31,7 @@ internal static class Jpeg2000DirectRows
     internal static bool TryWrite(Jpeg2000SampleRows rows, int y, ReadOnlySpan<int> channels, Span<byte> destination, CancellationToken token)
     {
         var width = rows.Size.Width;
-        if (width < Vector128<byte>.Count || channels.Length is not (PackedRgbSamples.PixelBytes or ImageSize.PixelBytes))
+        if (width < Vector128<byte>.Count || channels.Length is not (PackedRedGreenBlueSamples.PixelBytes or ImageSize.PixelBytes))
         {
             return false;
         }
@@ -202,12 +202,12 @@ internal static class Jpeg2000DirectRows
             var thirdBytes = ReadBlock(ref Unsafe.Add(ref thirdStart, x), thirdRange);
             if (fourChannels)
             {
-                PlanarRgba8.WriteBlock(block, firstBytes, secondBytes, thirdBytes, ReadBlock(ref Unsafe.Add(ref fourthStart, x), fourthRange));
+                PlanarRedGreenBlueAlpha8.WriteBlock(block, firstBytes, secondBytes, thirdBytes, ReadBlock(ref Unsafe.Add(ref fourthStart, x), fourthRange));
             }
             else
             {
-                PlanarRgba8.WriteBlock(temporary, firstBytes, secondBytes, thirdBytes, Vector128<byte>.Zero);
-                PackedRgbSamples.Copy(temporary, block[..(Vector128<byte>.Count * PackedRgbSamples.PixelBytes)], false, true);
+                PlanarRedGreenBlueAlpha8.WriteBlock(temporary, firstBytes, secondBytes, thirdBytes, Vector128<byte>.Zero);
+                PackedRedGreenBlueSamples.Copy(temporary, block[..(Vector128<byte>.Count * PackedRedGreenBlueSamples.PixelBytes)], false, true);
             }
         }
 
@@ -216,7 +216,7 @@ internal static class Jpeg2000DirectRows
         WriteTail(third, x, destination[Third..], stride);
         if (fourChannels)
         {
-            WriteTail(fourth, x, destination[PackedRgbSamples.PixelBytes..], stride);
+            WriteTail(fourth, x, destination[PackedRedGreenBlueSamples.PixelBytes..], stride);
         }
     }
 

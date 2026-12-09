@@ -11,7 +11,7 @@ namespace HyperCodecs.Video.Av1;
 internal static class Av1VideoConfiguration
 {
     /// <summary>The maximum dimension of a supported single superblock.</summary>
-    private const int MaxDimension = 128;
+    private const int MaximumDimension = 128;
 
     /// <summary>Reads the optional out-of-band sequence for a supported track.</summary>
     /// <param name="track">The requested video track.</param>
@@ -60,7 +60,7 @@ internal static class Av1VideoConfiguration
     /// <param name="size">The track dimensions.</param>
     /// <returns>Whether the dimensions fit.</returns>
     private static bool SupportedSize(ImageSize size) =>
-        size.Width is > 0 and <= MaxDimension && size.Height is > 0 and <= MaxDimension
+        size.Width is > 0 and <= MaximumDimension && size.Height is > 0 and <= MaximumDimension
         && Av1StillBlock.GetSquareBlockSize(Av1StillBlock.Pad(size)) != 0;
 
     /// <summary>Reads the fixed record fields followed by optional configuration OBUs.</summary>
@@ -77,9 +77,9 @@ internal static class Av1VideoConfiguration
         while (!data.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var payload = Av1Obu.ReadVideo(data, out var type, out var count);
+            var payload = Av1OpenBitstreamUnit.ReadVideo(data, out var type, out var count);
             data = data[count..];
-            if (type is not (Av1Obu.Metadata or Av1Obu.Padding))
+            if (type is not (Av1OpenBitstreamUnit.Metadata or Av1OpenBitstreamUnit.Padding))
             {
                 sequence = ReadSequence(payload, type, sequence.HasValue, size, cancellationToken);
             }
@@ -125,7 +125,7 @@ internal static class Av1VideoConfiguration
     /// <exception cref="InvalidDataException">The record contains a duplicate or unexpected OBU.</exception>
     private static Av1VideoSequence ReadSequence(ReadOnlySpan<byte> payload, int type, bool alreadyRead, ImageSize size, CancellationToken cancellationToken)
     {
-        if (type != Av1Obu.SequenceHeader || alreadyRead)
+        if (type != Av1OpenBitstreamUnit.SequenceHeader || alreadyRead)
         {
             throw new InvalidDataException("Unexpected OBU in AV1 codec configuration record.");
         }

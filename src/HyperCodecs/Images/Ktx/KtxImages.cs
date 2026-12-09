@@ -11,7 +11,7 @@ namespace HyperCodecs.Images;
 /// <summary>Reads KTX 1 and KTX 2 textures and writes RGBA8 and BC7 textures.</summary>
 public static class KtxImages
 {
-    /// <summary>Gets the dimensions of the first image in the largest stored mip level.</summary>
+    /// <summary>Gets the dimensions of the first image in the largest stored mipmap level.</summary>
     /// <param name="source">The complete KTX file.</param>
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <returns>The image dimensions.</returns>
@@ -21,13 +21,13 @@ public static class KtxImages
 
     /// <summary>Gets the dimensions of a stored texture image.</summary>
     /// <param name="source">The complete KTX file.</param>
-    /// <param name="image">The mip level, layer, cube face, and depth slice.</param>
+    /// <param name="image">The mipmap level, layer, cube face, and depth slice.</param>
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <returns>The selected image dimensions.</returns>
     public static ImageSize GetSize(ReadOnlySpan<byte> source, KtxSubimage image, CancellationToken cancellationToken)
     {
         var size = Read(source, image, cancellationToken).Size;
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         return size;
     }
 
@@ -36,10 +36,10 @@ public static class KtxImages
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <returns>The texture information.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static KtxTextureInfo GetInfo(ReadOnlySpan<byte> source, CancellationToken cancellationToken) =>
+    public static KtxTextureInformation GetInformation(ReadOnlySpan<byte> source, CancellationToken cancellationToken) =>
         Read(source, default, cancellationToken).Texture;
 
-    /// <summary>Decodes the first image in the largest stored mip level to straight RGBA8.</summary>
+    /// <summary>Decodes the first image in the largest stored mipmap level to straight RGBA8.</summary>
     /// <param name="source">The complete KTX file.</param>
     /// <param name="destination">The output pixels, which must not overlap the source.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
@@ -48,16 +48,16 @@ public static class KtxImages
     public static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken) =>
         Decode(source, destination, default, cancellationToken);
 
-    /// <summary>Decodes one stored mip, layer, face, and slice to top-left straight RGBA8.</summary>
+    /// <summary>Decodes one stored mipmap, layer, face, and slice to top-left straight RGBA8.</summary>
     /// <param name="source">The complete KTX file.</param>
     /// <param name="destination">The output pixels, which must not overlap the source.</param>
-    /// <param name="image">The mip level, layer, cube face, and depth slice.</param>
+    /// <param name="image">The mipmap level, layer, cube face, and depth slice.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The decoded dimensions.</returns>
     public static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> destination, KtxSubimage image, CancellationToken cancellationToken)
     {
         var layout = Read(source, image, cancellationToken);
-        var required = layout.Size.RgbaByteCount;
+        var required = layout.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, required, nameof(destination));
         KtxLevelDecode.Decode(source, destination[..required], layout, cancellationToken);
         return layout.Size;
@@ -74,7 +74,7 @@ public static class KtxImages
         ImageSize size,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken) =>
-        EncodeVersion1(pixels, size, KtxTextureEncoding.Rgba8, destination, cancellationToken);
+        EncodeVersion1(pixels, size, KtxTextureEncoding.RedGreenBlueAlpha8, destination, cancellationToken);
 
     /// <summary>Writes a KTX 1 texture in the selected sRGB format.</summary>
     /// <param name="pixels">The top-left, tightly packed RGBA8 image.</param>
@@ -105,7 +105,7 @@ public static class KtxImages
         ImageSize size,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken) =>
-        EncodeVersion2(pixels, size, KtxTextureEncoding.Rgba8, destination, cancellationToken);
+        EncodeVersion2(pixels, size, KtxTextureEncoding.RedGreenBlueAlpha8, destination, cancellationToken);
 
     /// <summary>Writes a KTX 2 texture in the selected sRGB format.</summary>
     /// <param name="pixels">The top-left, tightly packed RGBA8 image.</param>
@@ -179,7 +179,7 @@ public static class KtxImages
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Width, nameof(size));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height, nameof(size));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, int.MaxValue / ImageSize.PixelBytes / size.Height, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         token.ThrowIfCancellationRequested();
     }
 }

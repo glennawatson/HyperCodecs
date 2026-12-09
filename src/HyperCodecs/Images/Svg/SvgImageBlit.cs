@@ -14,7 +14,7 @@ internal static class SvgImageBlit
     private const int BlueChannel = 2;
 
     /// <summary>Selects alpha from a native word containing one RGBA pixel.</summary>
-    private static readonly Vector128<uint> AlphaMask = Vector128.Create(BitConverter.IsLittleEndian ? 0xFF000000U : 0x000000FFU);
+    private static readonly Vector128<uint> AlphaMask = Vector128.Create(0xFF000000U);
 
     /// <summary>Composites a full aligned raster, selecting common alpha cases together.</summary>
     /// <param name="source">The straight-alpha raster to overlay.</param>

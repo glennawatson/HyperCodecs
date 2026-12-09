@@ -43,8 +43,8 @@ internal static class MpegVideoCoefficients
     /// <summary>The first count of bits read for an MPEG-1 escape.</summary>
     private const int Mpeg1EscapeBits = VideoFrame.ByteSampleBits;
 
-    /// <summary>Gets the alternate scan of H.262 Figure 7-3.</summary>
-    private static ReadOnlySpan<byte> Alternate =>
+    /// <summary>Gets the alternate scan of H.262 Figure 7-3, which MPEG-4 Visual calls the alternate vertical scan.</summary>
+    internal static ReadOnlySpan<byte> Alternate =>
     [
         0x00, 0x08, 0x10, 0x18, 0x01, 0x09, 0x02, 0x0A,
         0x11, 0x19, 0x20, 0x28, 0x30, 0x38, 0x39, 0x31,
@@ -63,7 +63,7 @@ internal static class MpegVideoCoefficients
     /// <param name="isLumaBlock">Whether to use the luma code table.</param>
     /// <param name="plan">The active block parameters.</param>
     /// <exception cref="InvalidDataException">A coefficient run exceeds the block or a differential is truncated.</exception>
-    internal static void ReadIntra(scoped ref MsbBitReader bits, scoped Span<int> values, scoped ref int constantCoefficientPredictor, bool isLumaBlock, scoped MpegVideoBlockPlan plan)
+    internal static void ReadIntra(scoped ref MostSignificantBitReader bits, scoped Span<int> values, scoped ref int constantCoefficientPredictor, bool isLumaBlock, scoped MpegVideoBlockPlan plan)
     {
         values.Clear();
         constantCoefficientPredictor += ReadConstantCoefficientDifference(ref bits, isLumaBlock);
@@ -85,7 +85,7 @@ internal static class MpegVideoCoefficients
     /// <param name="bits">The slice bitstream at the first coefficient.</param>
     /// <param name="values">Receives the sixty-four coefficients before IDCT.</param>
     /// <param name="plan">The quantizer and scan order for the block.</param>
-    internal static void ReadInter(scoped ref MsbBitReader bits, scoped Span<int> values, scoped MpegVideoBlockPlan plan)
+    internal static void ReadInter(scoped ref MostSignificantBitReader bits, scoped Span<int> values, scoped MpegVideoBlockPlan plan)
     {
         values.Clear();
         ReadRuns(ref bits, values, plan, false);
@@ -97,17 +97,17 @@ internal static class MpegVideoCoefficients
     /// <param name="plan">The quantization and scan configuration.</param>
     /// <param name="intra">Whether the first coefficient was an intra DC.</param>
     /// <exception cref="InvalidDataException">A run extends past the block extent.</exception>
-    private static void ReadRuns(scoped ref MsbBitReader bits, scoped Span<int> values, scoped MpegVideoBlockPlan plan, bool intra)
+    private static void ReadRuns(scoped ref MostSignificantBitReader bits, scoped Span<int> values, scoped MpegVideoBlockPlan plan, bool intra)
     {
         var parity = values[0];
-        var scan = plan.Picture.AlternateScan ? Alternate : JpegDctOrder.Zigzag;
-        var codebook = intra && plan.Picture.TableOne ? MpegVideoVlcTables.CoefficientsOne : MpegVideoVlcTables.CoefficientsZero;
+        var scan = plan.Picture.AlternateScan ? Alternate : JpegDiscreteCosineTransformOrder.Zigzag;
+        var codebook = intra && plan.Picture.TableOne ? MpegVideoVariableLengthCodeTables.CoefficientsOne : MpegVideoVariableLengthCodeTables.CoefficientsZero;
         var previous = intra ? 0 : -1;
-        for (var code = ReadFirstRun(ref bits, codebook, intra); code != End; code = MpegVideoVlc.Read(ref bits, codebook))
+        for (var code = ReadFirstRun(ref bits, codebook, intra); code != End; code = MpegVideoVariableLengthCode.Read(ref bits, codebook))
         {
             var level = ReadLevel(ref bits, code, plan.UsesMpeg2, out var run);
             previous += run + 1;
-            if (previous >= JpegDctOrder.Coefficients)
+            if (previous >= JpegDiscreteCosineTransformOrder.Coefficients)
             {
                 throw new InvalidDataException("An MPEG AC run extends past the end of its block.");
             }
@@ -129,7 +129,7 @@ internal static class MpegVideoCoefficients
     /// <param name="codebook">The active table for the remaining runs.</param>
     /// <param name="intra">Whether the block already has a DC coefficient.</param>
     /// <returns>The run/level symbol, before reading its sign.</returns>
-    private static int ReadFirstRun(scoped ref MsbBitReader bits, ReadOnlySpan<uint> codebook, bool intra)
+    private static int ReadFirstRun(scoped ref MostSignificantBitReader bits, ReadOnlySpan<uint> codebook, bool intra)
     {
         if (!intra && bits.Peek(1) != 0)
         {
@@ -137,7 +137,7 @@ internal static class MpegVideoCoefficients
             return 1;
         }
 
-        return MpegVideoVlc.Read(ref bits, codebook);
+        return MpegVideoVariableLengthCode.Read(ref bits, codebook);
     }
 
     /// <summary>Reads the signed difference from the previous block's DC prediction.</summary>
@@ -145,9 +145,11 @@ internal static class MpegVideoCoefficients
     /// <param name="isLumaBlock">Whether this is a luma block.</param>
     /// <returns>The DC difference.</returns>
     /// <exception cref="InvalidDataException">The DC differential bits are incomplete.</exception>
-    private static int ReadConstantCoefficientDifference(scoped ref MsbBitReader bits, bool isLumaBlock)
+    private static int ReadConstantCoefficientDifference(scoped ref MostSignificantBitReader bits, bool isLumaBlock)
     {
-        var differenceBitCount = MpegVideoVlc.Read(ref bits, isLumaBlock ? MpegVideoVlcTables.LuminanceDifferenceSizes : MpegVideoVlcTables.ChrominanceDifferenceSizes);
+        var differenceBitCount = MpegVideoVariableLengthCode.Read(
+            ref bits,
+            isLumaBlock ? MpegVideoVariableLengthCodeTables.LuminanceDifferenceSizes : MpegVideoVariableLengthCodeTables.ChrominanceDifferenceSizes);
         if (differenceBitCount == 0)
         {
             return 0;
@@ -171,7 +173,7 @@ internal static class MpegVideoCoefficients
     /// <param name="run">Receives the zero run preceding the level.</param>
     /// <returns>The signed coefficient level.</returns>
     /// <exception cref="InvalidDataException">The payload is truncated or uses a prohibited escape level.</exception>
-    private static int ReadLevel(scoped ref MsbBitReader bits, int code, bool mpeg2, out int run)
+    private static int ReadLevel(scoped ref MostSignificantBitReader bits, int code, bool mpeg2, out int run)
     {
         var level = code & LevelMask;
         if (code != Escape)
@@ -193,7 +195,7 @@ internal static class MpegVideoCoefficients
     /// <summary>Reads the one- or two-byte escaped level used by MPEG-1.</summary>
     /// <param name="bits">The coefficient payload cursor.</param>
     /// <returns>The signed level.</returns>
-    private static int ReadMpeg1Escape(scoped ref MsbBitReader bits)
+    private static int ReadMpeg1Escape(scoped ref MostSignificantBitReader bits)
     {
         const int ExtensionMarker = 1 << (Mpeg1EscapeBits - 1);
         const int ExtensionRange = 1 << Mpeg1EscapeBits;

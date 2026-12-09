@@ -58,7 +58,7 @@ public class HyperCodecsPlatformAudioBenchmarks
             return false;
         }
 
-        _output!.Flush();
+        Required.Value(_output).Flush();
         return _output.Write(_chunk, CancellationToken.None);
     }
 }

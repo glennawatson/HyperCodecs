@@ -50,8 +50,8 @@ internal static class PsdLayers
             return PsdLayerTransparency.Unspecified;
         }
 
-        var layerInfo = PsdSections.Read(ref source, large);
-        var transparency = ReadCount(layerInfo);
+        var layerInformation = PsdSections.Read(ref source, large);
+        var transparency = ReadCount(layerInformation);
         if (source.IsEmpty || transparency == PsdLayerTransparency.Merged)
         {
             return transparency;
@@ -124,10 +124,15 @@ internal static class PsdLayers
     /// <param name="key">The tag identifier.</param>
     /// <param name="data">The tag body.</param>
     /// <returns>The transparency classification.</returns>
-    private static PsdLayerTransparency ApplyTag(PsdLayerTransparency transparency, uint key, ReadOnlySpan<byte> data) => key switch
+    private static PsdLayerTransparency ApplyTag(PsdLayerTransparency transparency, uint key, ReadOnlySpan<byte> data)
     {
-        MergedTransparency or MergedTransparency16 or MergedTransparency32 => PsdLayerTransparency.Merged,
-        Layers or Layers16 or Layers32 when !data.IsEmpty => ReadCount(data),
-        _ => transparency,
-    };
+        ReadOnlySpan<uint> merged = [MergedTransparency, MergedTransparency16, MergedTransparency32];
+        if (merged.Contains(key))
+        {
+            return PsdLayerTransparency.Merged;
+        }
+
+        ReadOnlySpan<uint> layers = [Layers, Layers16, Layers32];
+        return layers.Contains(key) && !data.IsEmpty ? ReadCount(data) : transparency;
+    }
 }

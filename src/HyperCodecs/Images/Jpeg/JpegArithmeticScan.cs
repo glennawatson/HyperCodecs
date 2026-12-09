@@ -37,13 +37,13 @@ internal readonly ref struct JpegArithmeticScan(
     /// <returns>The number of entropy bytes consumed before the next marker.</returns>
     internal int Read(
         ReadOnlySpan<byte> source,
-        scoped ReadOnlySpan<JpegDctSelector> selectors,
+        scoped ReadOnlySpan<JpegDiscreteCosineTransformSelector> selectors,
         ImageSize interleavedUnits,
         int restartInterval,
         CancellationToken cancellationToken)
     {
-        Span<byte> differenceProbabilities = stackalloc byte[JpegArithmeticCondition.Destinations * JpegArithmeticCoefficients.DcBins];
-        Span<byte> coefficientProbabilities = stackalloc byte[JpegArithmeticCondition.Destinations * JpegArithmeticCoefficients.AcBins];
+        Span<byte> differenceProbabilities = stackalloc byte[JpegArithmeticCondition.Destinations * JpegArithmeticCoefficients.AverageBins];
+        Span<byte> coefficientProbabilities = stackalloc byte[JpegArithmeticCondition.Destinations * JpegArithmeticCoefficients.DetailBins];
         Span<int> predictors = stackalloc int[ComponentLimit];
         Span<int> contexts = stackalloc int[ComponentLimit];
         var state = new JpegArithmeticScanState(differenceProbabilities, coefficientProbabilities, predictors, contexts, _conditioning);
@@ -78,14 +78,14 @@ internal readonly ref struct JpegArithmeticScan(
 
     /// <summary>Decodes each component block in one minimum coded unit.</summary>
     /// <param name="reader">The arithmetic entropy stream.</param>
-    /// <param name="state">The active tables and per-component DC state.</param>
+    /// <param name="state">The active tables and per-component average state.</param>
     /// <param name="selectors">The component and table selectors in scan order.</param>
     /// <param name="unit">The coded unit position and layout.</param>
     private void ReadUnit(
         scoped ref JpegArithmeticReader reader,
         scoped JpegArithmeticScanState state,
-        scoped ReadOnlySpan<JpegDctSelector> selectors,
-        JpegDctUnit unit)
+        scoped ReadOnlySpan<JpegDiscreteCosineTransformSelector> selectors,
+        JpegDiscreteCosineTransformUnit unit)
     {
         foreach (var selector in selectors)
         {
@@ -98,7 +98,7 @@ internal readonly ref struct JpegArithmeticScan(
                 var offset = first + (row * component.Stride);
                 for (var column = 0; column < width; column++)
                 {
-                    var block = _coefficients.Slice((offset + column) * JpegDctOrder.Coefficients, JpegDctOrder.Coefficients);
+                    var block = _coefficients.Slice((offset + column) * JpegDiscreteCosineTransformOrder.Coefficients, JpegDiscreteCosineTransformOrder.Coefficients);
                     JpegArithmeticScanState.ReadBlock(state, ref reader, selector, block);
                 }
             }

@@ -46,10 +46,14 @@ internal static class FitsPlioFormat
     /// <summary>The tag distinguishing the extended header from an original line list.</summary>
     private const short ExtendedVersion = -100;
 
+    /// <summary>Gets the BITPIX values that can store a PLIO mask.</summary>
+    private static ReadOnlySpan<int> SupportedTypes => [(int)FitsSampleType.UnsignedByte, (int)FitsSampleType.Int16, (int)FitsSampleType.Int32, (int)FitsSampleType.Int64];
+
     /// <summary>Checks whether BITPIX can store a PLIO mask.</summary>
     /// <param name="type">The FITS sample type.</param>
     /// <returns>Whether the type is an integer representation.</returns>
-    internal static bool Supports(FitsSampleType type) => type is FitsSampleType.UnsignedByte or FitsSampleType.Int16 or FitsSampleType.Int32 or FitsSampleType.Int64;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool Supports(FitsSampleType type) => SupportedTypes.Contains((int)type);
 
     /// <summary>Bounds the level by the mask format and the sample's integer range.</summary>
     /// <param name="width">The sample width in bytes.</param>

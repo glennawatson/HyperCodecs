@@ -19,7 +19,7 @@ internal static class AvifGridContainer
     /// <summary>The two four-byte fields in the item extent.</summary>
     private const byte ExtentWidths = 0x44;
 
-    /// <summary>The width of an iloc entry with one extent and a 16-bit item ID.</summary>
+    /// <summary>The width of an iloc entry with one extent and a 16-bit item identifier.</summary>
     private const int LocationBytes = (sizeof(ushort) * 3) + (sizeof(uint) * 2);
 
     /// <summary>Wraps the tile payloads and their raster-order references in one AVIF file.</summary>
@@ -35,7 +35,7 @@ internal static class AvifGridContainer
         var descriptorLength = layout.Write(descriptor);
         var writer = new AvifBoxWriter(output);
         AvifStillContainer.WriteFileType(ref writer);
-        var meta = writer.Begin("meta"u8);
+        var metadata = writer.Begin("meta"u8);
         writer.UInt32(0);
         AvifStillContainer.WriteHandler(ref writer);
         AvifStillContainer.WritePrimary(ref writer);
@@ -43,7 +43,7 @@ internal static class AvifGridContainer
         WriteInformation(ref writer, lengths.Length, cancellationToken);
         WriteReferences(ref writer, lengths.Length, cancellationToken);
         WriteProperties(ref writer, layout, cancellationToken);
-        writer.End(meta);
+        writer.End(metadata);
 
         var media = writer.Begin("mdat"u8);
         PatchExtentPositions(ref writer, offset, descriptorLength, lengths);
@@ -81,11 +81,11 @@ internal static class AvifGridContainer
 
     /// <summary>Records an item with one file-relative, locally stored extent.</summary>
     /// <param name="writer">The AVIF box writer.</param>
-    /// <param name="id">The item identifier.</param>
+    /// <param name="identifier">The item identifier.</param>
     /// <param name="length">The compressed item or descriptor byte count.</param>
-    private static void WriteLocation(ref AvifBoxWriter writer, ushort id, int length)
+    private static void WriteLocation(ref AvifBoxWriter writer, ushort identifier, int length)
     {
-        writer.UInt16(id);
+        writer.UInt16(identifier);
         writer.UInt16(0);
         writer.UInt16(1);
         writer.UInt32(0);
@@ -98,7 +98,7 @@ internal static class AvifGridContainer
     /// <param name="cancellationToken">Cancels between tiles.</param>
     private static void WriteInformation(ref AvifBoxWriter writer, int count, CancellationToken cancellationToken)
     {
-        var info = writer.Begin("iinf"u8);
+        var information = writer.Begin("iinf"u8);
         writer.UInt32(0);
         writer.UInt16((ushort)(count + 1));
         AvifStillContainer.WriteItem(ref writer, AvifStillContainer.Item, "grid"u8, hidden: false);
@@ -108,7 +108,7 @@ internal static class AvifGridContainer
             AvifStillContainer.WriteItem(ref writer, (ushort)(FirstTile + tile), "av01"u8, hidden: true);
         }
 
-        writer.End(info);
+        writer.End(information);
     }
 
     /// <summary>Associates the coded tiles with the grid in HEIF derivation order.</summary>

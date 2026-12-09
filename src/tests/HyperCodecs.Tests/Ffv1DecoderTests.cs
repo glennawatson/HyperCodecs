@@ -13,7 +13,7 @@ using HyperCodecs.Video.Ffv1;
 namespace HyperCodecs.Tests;
 
 /// <summary>Verifies FFV1 playback, native planes and damage handling.</summary>
-public sealed class Ffv1DecoderTests
+public sealed partial class Ffv1DecoderTests
 {
     /// <summary>The plane count in a YCbCr frame.</summary>
     private const int ColorPlanes = 3;
@@ -127,7 +127,7 @@ public sealed class Ffv1DecoderTests
     [Arguments(2, "000800", 139, 20)]
     public async Task ReadRiceCode_RfcExamples_DecodesExactBits(int order, string encoded, int expected, int consumed)
     {
-        var bits = new MsbBitReader(Convert.FromHexString(encoded));
+        var bits = new MostSignificantBitReader(Convert.FromHexString(encoded));
         var result = Ffv1RiceDecoder.ReadFolded(ref bits, order);
         var actualCount = bits.BitPosition;
         await Assert.That(result).IsEqualTo(expected);
@@ -143,10 +143,10 @@ public sealed class Ffv1DecoderTests
     {
         const int Width = 449;
         const int Height = 60;
-        const byte Mid = 128;
+        const byte Middle = 128;
         var samples = new byte[Width * Height];
-        samples.AsSpan(1, Width - 1).Fill(Mid);
-        samples.AsSpan(Width + 1).Fill(Mid);
+        samples.AsSpan(1, Width - 1).Fill(Middle);
+        samples.AsSpan(Width + 1).Fill(Middle);
         var fixture = Encode(new(Width, Height, Ffv1PixelFormat.Gray8) { Coding = Ffv1Coding.GolombRice }, samples, cancellationToken);
         using var decoder = Ffv1Decoder.Create(Track(fixture, Width, Height)) ?? throw new InvalidDataException(TrackOpenError);
         await CheckDecodedAsync(decoder, MakePacket(fixture), fixture, chroma: false);
@@ -196,7 +196,7 @@ public sealed class Ffv1DecoderTests
     /// <summary>Converts every full-resolution chroma sample at its own pixel, including a vector tail.</summary>
     /// <returns>The pending assertion.</returns>
     [Test]
-    public async Task ToBgra_FullChromaUsesEachPixel()
+    public async Task ToBlueGreenRedAlpha_FullChromaUsesEachPixel()
     {
         const int Width = 11;
         const int Height = 3;
@@ -209,11 +209,11 @@ public sealed class Ffv1DecoderTests
         var expected = new int[Width * Height];
         for (var index = 0; index < expected.Length; index++)
         {
-            expected[index] = YuvConverter.Pixel(frame.Y[index], frame.U[index], frame.V[index], matrix);
+            expected[index] = LumaChromaConverter.Pixel(frame.Y[index], frame.U[index], frame.V[index], matrix);
         }
 
         var bytes = new byte[expected.Length * sizeof(int)];
-        YuvConverter.ToBgra(frame, matrix, bytes);
+        LumaChromaConverter.ToBlueGreenRedAlpha(frame, matrix, bytes);
         var actual = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(bytes);
         await Assert.That(actual.SequenceEqual(expected)).IsTrue();
     }
@@ -296,7 +296,7 @@ public sealed class Ffv1DecoderTests
     /// <returns>The bytes and original sample planes.</returns>
     private static Fixture Create(int width, int height, bool chroma, Ffv1Coding coding, CancellationToken cancellationToken)
     {
-        var format = new Ffv1Format(width, height, chroma ? Ffv1PixelFormat.YCbCr444 : Ffv1PixelFormat.Gray8) { Coding = coding };
+        var format = new Ffv1Format(width, height, chroma ? Ffv1PixelFormat.LumaChroma444 : Ffv1PixelFormat.Gray8) { Coding = coding };
         var area = width * height;
         var samples = new byte[area * (chroma ? ColorPlanes : 1)];
         var random = new SeededRandom(area);
@@ -314,7 +314,7 @@ public sealed class Ffv1DecoderTests
         var configuration = new ArrayBufferWriter<byte>();
         var packet = new ArrayBufferWriter<byte>();
         Ffv1Encoder.WriteConfiguration(format, configuration, cancellationToken);
-        if (format.PixelFormat == Ffv1PixelFormat.YCbCr444)
+        if (format.PixelFormat == Ffv1PixelFormat.LumaChroma444)
         {
             var area = format.Width * format.Height;
             Ffv1Encoder.Encode(format, samples.AsSpan(0, area), samples.AsSpan(area, area), samples.AsSpan(^area), packet, cancellationToken);

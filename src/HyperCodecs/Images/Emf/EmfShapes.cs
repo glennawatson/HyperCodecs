@@ -239,8 +239,8 @@ internal static class EmfShapes
         const double Step = QuarterTurn / ArcSamples;
         for (var index = 0; index < points.Length; index++)
         {
-            var (sin, cos) = Math.SinCos(startAngle + (index * Step));
-            points[index] = map.Map(new(center.X + (radius.X * cos), center.Y + (radius.Y * sin)), origin);
+            var (sine, cosine) = Math.SinCos(startAngle + (index * Step));
+            points[index] = map.Map(new(center.X + (radius.X * cosine), center.Y + (radius.Y * sine)), origin);
         }
     }
 

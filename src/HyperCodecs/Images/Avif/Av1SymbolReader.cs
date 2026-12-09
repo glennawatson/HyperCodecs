@@ -34,7 +34,7 @@ internal ref struct Av1SymbolReader
     private readonly bool _adapt;
 
     /// <summary>The bits physically available in the tile.</summary>
-    private MsbBitReader _bits;
+    private MostSignificantBitReader _bits;
 
     /// <summary>The normalized arithmetic coding interval.</summary>
     private int _range;
@@ -44,7 +44,7 @@ internal ref struct Av1SymbolReader
 
     /// <summary>Initializes a new instance of the <see cref="Av1SymbolReader"/> struct.</summary>
     /// <param name="tile">The tile payload bytes.</param>
-    /// <param name="adapt">True if the tile's CDFs are updated as symbols are decoded.</param>
+    /// <param name="adapt">True if the tile's cumulative distributions are updated as symbols are decoded.</param>
     /// <exception cref="InvalidDataException">The tile is empty.</exception>
     internal Av1SymbolReader(ReadOnlySpan<byte> tile, bool adapt)
     {
@@ -60,26 +60,26 @@ internal ref struct Av1SymbolReader
     }
 
     /// <summary>Reads a symbol under the given cumulative distribution.</summary>
-    /// <param name="cdf">The cumulative probabilities in ascending order, ending in 32768.</param>
+    /// <param name="cumulativeDistribution">The cumulative probabilities in ascending order, ending in 32768.</param>
     /// <returns>The index of the decoded symbol.</returns>
-    internal int Read(scoped ReadOnlySpan<ushort> cdf)
+    internal int Read(scoped ReadOnlySpan<ushort> cumulativeDistribution)
     {
-        var highest = cdf.Length - 1;
-        var previous = Boundary(cdf[0], highest);
+        var highest = cumulativeDistribution.Length - 1;
+        var previous = Boundary(cumulativeDistribution[0], highest);
         if (_value >= previous)
         {
             Normalize(_range - previous, _value - previous);
             return 0;
         }
 
-        if (Avx2.IsSupported && cdf.Length == Vector256<int>.Count)
+        if (Avx2.IsSupported && cumulativeDistribution.Length == Vector256<int>.Count)
         {
-            return ReadEight(cdf, highest);
+            return ReadEight(cumulativeDistribution, highest);
         }
 
         for (var symbol = 1; symbol < highest; symbol++)
         {
-            var boundary = Boundary(cdf[symbol], highest - symbol);
+            var boundary = Boundary(cumulativeDistribution[symbol], highest - symbol);
             if (_value >= boundary)
             {
                 Normalize(previous - boundary, _value - boundary);
@@ -94,15 +94,15 @@ internal ref struct Av1SymbolReader
     }
 
     /// <summary>Reads a multi-symbol value and updates its cumulative distribution if enabled.</summary>
-    /// <param name="cdf">The cumulative probabilities in ascending order.</param>
+    /// <param name="cumulativeDistribution">The cumulative probabilities in ascending order.</param>
     /// <param name="count">The saturated adaptation count for this context.</param>
     /// <returns>The decoded symbol.</returns>
-    internal int ReadAdaptive(scoped Span<ushort> cdf, scoped ref byte count)
+    internal int ReadAdaptive(scoped Span<ushort> cumulativeDistribution, scoped ref byte count)
     {
-        var symbol = Read(cdf);
+        var symbol = Read(cumulativeDistribution);
         if (_adapt)
         {
-            Av1CdfAdaptation.Update(cdf, ref count, symbol);
+            Av1CumulativeDistributionAdaptation.Update(cumulativeDistribution, ref count, symbol);
         }
 
         return symbol;
@@ -141,14 +141,14 @@ internal ref struct Av1SymbolReader
     }
 
     /// <summary>Reads a binary symbol and updates the specified context when adaptation is enabled.</summary>
-    /// <param name="cdf">The context's cumulative probability and observation count.</param>
+    /// <param name="cumulativeDistribution">The context's cumulative probability and observation count.</param>
     /// <returns>Zero or one.</returns>
-    internal int ReadAdaptiveBit(scoped ref Av1BinaryCdf cdf)
+    internal int ReadAdaptiveBit(scoped ref Av1BinaryCumulativeDistribution cumulativeDistribution)
     {
-        var bit = ReadBit(cdf.Probability);
+        var bit = ReadBit(cumulativeDistribution.Probability);
         if (_adapt)
         {
-            cdf.Update(bit);
+            cumulativeDistribution.Update(bit);
         }
 
         return bit;
@@ -215,20 +215,20 @@ internal ref struct Av1SymbolReader
         (((_range >> ByteBits) * ((Scale - probability) >> ProbabilityShift)) >> 1) + (MinimumProbability * after);
 
     /// <summary>Locates an eight-symbol interval by testing all cumulative boundaries at once.</summary>
-    /// <param name="cdf">The eight cumulative probabilities.</param>
+    /// <param name="cumulativeDistribution">The eight cumulative probabilities.</param>
     /// <param name="highest">The last symbol index.</param>
     /// <returns>The decoded nonzero symbol.</returns>
-    private int ReadEight(scoped ReadOnlySpan<ushort> cdf, int highest)
+    private int ReadEight(scoped ReadOnlySpan<ushort> cumulativeDistribution, int highest)
     {
-        var probabilities = Vector256.WidenLower(Vector128.Create(cdf).ToVector256Unsafe()).AsInt32();
+        var probabilities = Vector256.WidenLower(Vector128.Create(cumulativeDistribution).ToVector256Unsafe()).AsInt32();
         var inverse = (Vector256.Create(Scale) - probabilities) >> ProbabilityShift;
         var scaled = (inverse * Vector256.Create(_range >> ByteBits)) >> 1;
         var remaining = Vector256.Create(highest) - Vector256<int>.Indices;
         var boundaries = scaled + (remaining * Vector256.Create(MinimumProbability));
         var matches = Vector256.GreaterThanOrEqual(Vector256.Create(_value), boundaries).ExtractMostSignificantBits();
         var symbol = BitOperations.TrailingZeroCount(matches);
-        var boundary = Boundary(cdf[symbol], highest - symbol);
-        var previous = Boundary(cdf[symbol - 1], highest - symbol + 1);
+        var boundary = Boundary(cumulativeDistribution[symbol], highest - symbol);
+        var previous = Boundary(cumulativeDistribution[symbol - 1], highest - symbol + 1);
         Normalize(previous - boundary, _value - boundary);
         return symbol;
     }

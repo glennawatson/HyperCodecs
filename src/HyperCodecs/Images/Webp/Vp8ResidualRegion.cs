@@ -10,7 +10,7 @@ namespace HyperCodecs.Images.Webp;
 /// <param name="coding">The coefficient plane and quantizers.</param>
 /// <param name="top">The top coefficient contexts.</param>
 /// <param name="left">The left coefficient contexts.</param>
-/// <param name="constantCoefficients">The decoded Walsh DC coefficients, empty when absent.</param>
+/// <param name="constantCoefficients">The decoded Walsh average coefficients, empty when absent.</param>
 /// <param name="modes">The individual luma subblock modes, empty when using macroblock prediction.</param>
 internal readonly ref struct Vp8ResidualRegion(
     Span<byte> pixels,
@@ -36,8 +36,8 @@ internal readonly ref struct Vp8ResidualRegion(
     /// <summary>Gets the left coefficient contexts.</summary>
     internal Span<byte> Left { get; } = left;
 
-    /// <summary>Gets the shared luma DC coefficients, if present.</summary>
-    internal ReadOnlySpan<short> Dc { get; } = constantCoefficients;
+    /// <summary>Gets the shared luma average coefficients, if present.</summary>
+    internal ReadOnlySpan<short> AverageCoefficients { get; } = constantCoefficients;
 
     /// <summary>Gets the individual luma subblock modes, if present.</summary>
     internal ReadOnlySpan<Vp8BlockMode> Modes { get; } = modes;

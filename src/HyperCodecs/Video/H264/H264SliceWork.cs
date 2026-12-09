@@ -32,31 +32,31 @@ internal sealed class H264SliceWork
     internal WorkTokens? Tokens { get; }
 
     /// <summary>Gets the decoder of CABAC intra slices, which the thread keeps from slice to slice.</summary>
-    internal H264CabacIntraSliceDecoder CabacIntra => field ??= new();
+    internal H264ContextAdaptiveBinaryArithmeticCodingIntraSliceDecoder ContextAdaptiveBinaryArithmeticCodingIntra => field ??= new();
 
     /// <summary>Gets the decoder of CABAC P slices.</summary>
-    internal H264CabacPSliceDecoder CabacP => field ??= new(this);
+    internal H264ContextAdaptiveBinaryArithmeticCodingPSliceDecoder ContextAdaptiveBinaryArithmeticCodingP => field ??= new(this);
 
     /// <summary>Gets the decoder of CABAC B slices.</summary>
-    internal H264CabacBSliceDecoder CabacB => field ??= new(this);
+    internal H264ContextAdaptiveBinaryArithmeticCodingBSliceDecoder ContextAdaptiveBinaryArithmeticCodingB => field ??= new(this);
 
     /// <summary>Gets the decoder of CAVLC intra slices.</summary>
-    internal H264IntraSliceDecoder CavlcIntra => field ??= new();
+    internal H264IntraSliceDecoder ContextAdaptiveVariableLengthCodingIntra => field ??= new();
 
     /// <summary>Gets the decoder of CAVLC P slices.</summary>
-    internal H264PSliceDecoder CavlcP => field ??= new(this);
+    internal H264PSliceDecoder ContextAdaptiveVariableLengthCodingP => field ??= new(this);
 
     /// <summary>Gets the decoder of CAVLC B slices.</summary>
-    internal H264BSliceDecoder CavlcB => field ??= new(this);
+    internal H264BSliceDecoder ContextAdaptiveVariableLengthCodingB => field ??= new(this);
 
     /// <summary>Gets the macroblock being decoded.</summary>
-    internal H264CurrentMb Mb { get; } = new();
+    internal H264CurrentMacroblock Macroblock { get; } = new();
 
     /// <summary>Gets the macroblock the intra decoder inside a CAVLC inter slice decoder works on, which is not the inter decoder's.</summary>
-    internal H264CurrentMb IntraMb { get; } = new();
+    internal H264CurrentMacroblock IntraMacroblock { get; } = new();
 
     /// <summary>Gets the CABAC context states.</summary>
-    internal byte[] Contexts { get; } = new byte[H264CabacContexts.Count];
+    internal byte[] Contexts { get; } = new byte[H264ContextAdaptiveBinaryArithmeticCodingContexts.Count];
 
     /// <summary>Gets the luma samples predicted from list 1 of a bi-predicted block.</summary>
     internal byte[] Luma1 { get; } = new byte[LumaSide * LumaSide];

@@ -24,12 +24,12 @@ public sealed class Av1PaletteMapTests
         const byte NextCount = 16;
         const ushort FirstBoundary = 0x3C00;
         const ushort SecondBoundary = 0x6200;
-        Span<ushort> cdf = [0x4000, 0x6000, 0x8000];
+        Span<ushort> cumulativeDistributionFunction = [0x4000, 0x6000, 0x8000];
         var count = InitialCount;
-        Av1CdfAdaptation.Update(cdf, ref count, 1);
+        Av1CumulativeDistributionAdaptation.Update(cumulativeDistributionFunction, ref count, 1);
 
-        var first = cdf[0];
-        var second = cdf[1];
+        var first = cumulativeDistributionFunction[0];
+        var second = cumulativeDistributionFunction[1];
         await Assert.That(first).IsEqualTo(FirstBoundary);
         await Assert.That(second).IsEqualTo(SecondBoundary);
         await Assert.That(count).IsEqualTo(NextCount);
@@ -106,17 +106,17 @@ public sealed class Av1PaletteMapTests
 
     /// <summary>Emits rank zero in the test's ternary alphabet and adjusts its context.</summary>
     /// <param name="writer">The test tile writer.</param>
-    /// <param name="cdf">The current ternary probabilities.</param>
+    /// <param name="cumulativeDistributionFunction">The current ternary probabilities.</param>
     /// <param name="count">The number of previous rank-zero emissions.</param>
-    private static void EmitZero(ref Av1SymbolWriter writer, scoped Span<ushort> cdf, scoped ref int count)
+    private static void EmitZero(ref Av1SymbolWriter writer, scoped Span<ushort> cumulativeDistributionFunction, scoped ref int count)
     {
         const int InitialRate = 4;
         const int FirstThreshold = 16;
         const int LastThreshold = 32;
-        writer.Write(cdf, 0);
+        writer.Write(cumulativeDistributionFunction, 0);
         var rate = InitialRate + (count >= FirstThreshold ? 1 : 0) + (count >= LastThreshold ? 1 : 0);
-        cdf[0] += (ushort)((Av1SymbolReader.Scale - cdf[0]) >> rate);
-        cdf[1] += (ushort)((Av1SymbolReader.Scale - cdf[1]) >> rate);
+        cumulativeDistributionFunction[0] += (ushort)((Av1SymbolReader.Scale - cumulativeDistributionFunction[0]) >> rate);
+        cumulativeDistributionFunction[1] += (ushort)((Av1SymbolReader.Scale - cumulativeDistributionFunction[1]) >> rate);
         count++;
     }
 }

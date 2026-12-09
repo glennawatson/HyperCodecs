@@ -76,6 +76,32 @@ internal sealed class FrameWorkers<TJob, TWork> : IDisposable
         _tokens.Dispose();
     }
 
+    /// <summary>Takes the oldest waiting job and runs it while holding a token.</summary>
+    /// <param name="jobs">The jobs waiting.</param>
+    /// <param name="tokens">The tokens that let threads run.</param>
+    /// <param name="run">The work to do for the job.</param>
+    /// <param name="work">The thread's working memory.</param>
+    /// <returns><see langword="false"/> when no job was waiting.</returns>
+    internal static bool RunNext(ConcurrentQueue<TJob> jobs, WorkTokens tokens, Action<TJob, TWork> run, TWork work)
+    {
+        if (!jobs.TryDequeue(out var job))
+        {
+            return false;
+        }
+
+        tokens.Acquire();
+        try
+        {
+            run(job, work);
+        }
+        finally
+        {
+            tokens.Release();
+        }
+
+        return true;
+    }
+
     /// <summary>Hands a job to the threads. It starts when a thread is free and every earlier job has started.</summary>
     /// <param name="job">The job.</param>
     internal void Submit(TJob job)
@@ -97,20 +123,7 @@ internal sealed class FrameWorkers<TJob, TWork> : IDisposable
                 return;
             }
 
-            if (!_jobs.TryDequeue(out var job))
-            {
-                continue;
-            }
-
-            _tokens.Acquire();
-            try
-            {
-                _run(job, work);
-            }
-            finally
-            {
-                _tokens.Release();
-            }
+            _ = RunNext(_jobs, _tokens, _run, work);
         }
     }
 }

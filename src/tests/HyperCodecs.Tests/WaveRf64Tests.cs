@@ -90,7 +90,7 @@ public sealed class WaveRf64Tests
         var tail = new byte[file.Length + Extra];
         file.AsSpan().CopyTo(tail);
         await using var stream = new MemoryStream(tail);
-        using var wave = WaveContainer.TryOpen(stream)!;
+        using var wave = Required.Value(WaveContainer.TryOpen(stream));
         var packet = new MediaPacket();
         await Assert.That(wave.ReadPacket(packet)).IsTrue();
         await Assert.That(packet.Data.SequenceEqual(file.AsSpan(file.Length - sizeof(short)))).IsTrue();

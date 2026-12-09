@@ -7,13 +7,13 @@ namespace HyperCodecs.Images.Jpeg;
 /// <summary>Marker codes from T.81 Table B.1.</summary>
 internal enum JpegMarker
 {
-    /// <summary>Baseline Huffman DCT.</summary>
+    /// <summary>Baseline Huffman discrete cosine transform.</summary>
     StartOfFrame0 = 0xC0,
 
-    /// <summary>Extended sequential Huffman DCT.</summary>
+    /// <summary>Extended sequential Huffman discrete cosine transform.</summary>
     StartOfFrame1 = 0xC1,
 
-    /// <summary>Progressive Huffman DCT.</summary>
+    /// <summary>Progressive Huffman discrete cosine transform.</summary>
     StartOfFrame2 = 0xC2,
 
     /// <summary>Non-differential Huffman lossless.</summary>
@@ -22,10 +22,10 @@ internal enum JpegMarker
     /// <summary>Defines Huffman entropy tables.</summary>
     DefineHuffmanTable = 0xC4,
 
-    /// <summary>Extended sequential arithmetic DCT.</summary>
+    /// <summary>Extended sequential arithmetic discrete cosine transform.</summary>
     StartOfFrame9 = 0xC9,
 
-    /// <summary>Progressive arithmetic DCT.</summary>
+    /// <summary>Progressive arithmetic discrete cosine transform.</summary>
     StartOfFrame10 = 0xCA,
 
     /// <summary>Defines arithmetic coding conditioning tables.</summary>
@@ -49,7 +49,7 @@ internal enum JpegMarker
     /// <summary>Starts an entropy-coded scan.</summary>
     StartOfScan = 0xDA,
 
-    /// <summary>Defines the inverse DCT quantisation tables.</summary>
+    /// <summary>Defines the inverse discrete cosine transform quantisation tables.</summary>
     DefineQuantisationTable = 0xDB,
 
     /// <summary>Declares the number of image lines at the end of the first scan.</summary>

@@ -36,7 +36,7 @@ internal sealed class H263ElementaryContainer : MediaContainer
             new MediaTrack(0, MediaTrackKind.Video, MediaCodec.H263, 0, 0, 0, first.Format.Width, first.Format.Height, default) { SampleAspectRatio = first.Options.Source.SampleAspectRatio },
         ];
         var last = pictures[^1];
-        Duration = TimeSpan.FromSeconds((last.Clock + last.Duration) / H263ExtendedOptions.ClockRate);
+        Duration = ContainerDuration.FromSeconds((last.Clock + last.Duration) / H263ExtendedOptions.ClockRate);
     }
 
     /// <inheritdoc/>
@@ -180,7 +180,7 @@ internal sealed class H263ElementaryContainer : MediaContainer
     /// <returns>The picture header.</returns>
     private static H263PictureHeader ReadHeader(FileWindow window, long offset, in H263ExtendedOptions previous)
     {
-        var bits = new MsbBitReader(window.Get(offset, H263ExtendedHeader.MaximumHeaderBytes));
+        var bits = new MostSignificantBitReader(window.Get(offset, H263ExtendedHeader.MaximumHeaderBytes));
         return H263PictureHeader.ReadFixed(ref bits, previous);
     }
 

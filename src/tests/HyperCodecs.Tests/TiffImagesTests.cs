@@ -42,7 +42,7 @@ public sealed class TiffImagesTests
         const int Length = 1024;
         var source = await File.ReadAllBytesAsync(Fixture(PlanarDeflate), cancellationToken);
         var size = TiffImages.GetSize(source, 0, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         source[Offset] ^= BitMask;
 
         await Assert.That(() => TiffImages.Decode(source.AsMemory(0, Length), 0, output, cancellationToken)).Throws<InvalidDataException>();
@@ -54,7 +54,7 @@ public sealed class TiffImagesTests
     [Test]
     public async Task DecodeTiledCieLabMatchesIndependentConversion(CancellationToken cancellationToken)
     {
-        // For the reference, libtiff exposes raw octets from an RGB-tagged copy of the TIFF.
+        // For the reference, libtiff exposes raw octets from a red-green-blue-tagged copy of the TIFF.
         // Convert a* and b* to signed values before ImageMagick's D65 transform. Its TIFF
         // reader subtracts 255 rather than 256 from negative chroma octets.
         var comparison = await ReadComparison(CieLab, "image-cielab-reference.png", cancellationToken);
@@ -62,7 +62,7 @@ public sealed class TiffImagesTests
         await Assert.That(comparison.MaximumDifference).IsLessThanOrEqualTo(LabTolerance);
     }
 
-    /// <summary>Rejects a next-IFD pointer that returns to its own directory.</summary>
+    /// <summary>Rejects a next-image file directory pointer that returns to its own directory.</summary>
     /// <param name="cancellationToken">Cancels reference reads and page discovery.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -91,7 +91,7 @@ public sealed class TiffImagesTests
             + "170104000100000001000000"
             + "00000000A0");
         var size = TiffImages.GetSize(source, 0, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = TiffImages.Decode(source, 0, output, cancellationToken);
         await Assert.That(decoded).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo("FFFFFFFFFFFFFF00FFFFFFFF");
@@ -108,7 +108,7 @@ public sealed class TiffImagesTests
         var source = await File.ReadAllBytesAsync(Fixture("image-lzw-le.tif"), cancellationToken);
         var encoded = FirstSegment(source, cancellationToken);
         var size = TiffImages.GetSize(source, 0, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(Seed);
         var damaged = 0;
         for (var trial = 0; trial < Trials; trial++)
@@ -146,8 +146,8 @@ public sealed class TiffImagesTests
         var png = await File.ReadAllBytesAsync(Fixture(pngName), cancellationToken);
         var actualSize = TiffImages.GetSize(tiff, 0, cancellationToken);
         var expectedSize = ImageDecoders.GetSize(png, cancellationToken);
-        var actual = new byte[actualSize.RgbaByteCount];
-        var expected = new byte[expectedSize.RgbaByteCount];
+        var actual = new byte[actualSize.RedGreenBlueAlphaByteCount];
+        var expected = new byte[expectedSize.RedGreenBlueAlphaByteCount];
         _ = TiffImages.Decode(tiff, 0, actual, cancellationToken);
         _ = ImageDecoders.Decode(png, expected, cancellationToken);
         var maximum = 0;
@@ -159,7 +159,7 @@ public sealed class TiffImagesTests
         return new(actualSize, expectedSize, maximum);
     }
 
-    /// <summary>Replaces the first next-IFD offset with the offset of the first directory.</summary>
+    /// <summary>Replaces the first next-image file directory offset with the offset of the first directory.</summary>
     /// <param name="source">The encoded classic TIFF to mutate.</param>
     /// <param name="cancellationToken">Cancels access to the first directory.</param>
     private static void PointFirstDirectoryAtItself(Span<byte> source, CancellationToken cancellationToken)
@@ -193,7 +193,7 @@ public sealed class TiffImagesTests
     /// <returns>The path to the fixture.</returns>
     private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 
-    /// <summary>The decoded image sizes and largest RGBA sample difference.</summary>
+    /// <summary>The decoded image sizes and largest red-green-blue-alpha sample difference.</summary>
     /// <param name="ActualSize">The decoded TIFF dimensions.</param>
     /// <param name="ExpectedSize">The reference dimensions.</param>
     /// <param name="MaximumDifference">The largest absolute channel difference.</param>

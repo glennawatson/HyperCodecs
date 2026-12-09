@@ -15,11 +15,11 @@ public sealed class PsdImageTests
     /// <summary>The version using PSB length fields.</summary>
     private const int PsbVersion = 2;
 
-    /// <summary>The number of RGB planes.</summary>
-    private const int PlaneRgb = 3;
+    /// <summary>The number of red-green-blue planes.</summary>
+    private const int PlaneRedGreenBlue = 3;
 
-    /// <summary>The number of RGBA planes.</summary>
-    private const int PlaneRgba = 4;
+    /// <summary>The number of red-green-blue-alpha planes.</summary>
+    private const int PlaneRedGreenBlueAlpha = 4;
 
     /// <summary>The byte sample depth.</summary>
     private const int SampleDepth = 8;
@@ -36,7 +36,7 @@ public sealed class PsdImageTests
     /// <summary>The one-byte grayscale scanline used by the truncated ZIP test.</summary>
     private static readonly byte[] OneGraySample = [0x03];
 
-    /// <summary>Compares the independently encoded composites against reference RGBA checksums.</summary>
+    /// <summary>Compares the independently encoded composites against reference red-green-blue-alpha checksums.</summary>
     /// <param name="name">The ImageMagick fixture name.</param>
     /// <param name="cancellationToken">Cancels fixture I/O and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -49,7 +49,7 @@ public sealed class PsdImageTests
         var input = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(input, cancellationToken);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(input, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(output))).IsEqualTo(expected.Trim());
     }
@@ -61,24 +61,24 @@ public sealed class PsdImageTests
     [Test]
     [Arguments(1)]
     [Arguments(PsbVersion)]
-    public async Task Decode_RawRgb_InterleavesChannels(int version, CancellationToken cancellationToken)
+    public async Task Decode_RawRedGreenBlue_InterleavesChannels(int version, CancellationToken cancellationToken)
     {
         const int width = 33;
         const int height = 2;
         const int area = width * height;
         var size = new ImageSize(width, height);
-        var planar = new byte[area * PlaneRgb];
-        var expected = new byte[size.RgbaByteCount];
-        for (var i = 0; i < area; i++)
+        var planar = new byte[area * PlaneRedGreenBlue];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
+        for (var index = 0; index < area; index++)
         {
-            var blue = (byte)(byte.MaxValue - i);
-            planar[i] = (byte)i;
-            planar[area + i] = 0x33;
-            planar[area + area + i] = blue;
-            WriteRgba(expected.AsSpan(i * ImageSize.PixelBytes), (byte)i, 0x33, blue, byte.MaxValue);
+            var blue = (byte)(byte.MaxValue - index);
+            planar[index] = (byte)index;
+            planar[area + index] = 0x33;
+            planar[area + area + index] = blue;
+            WriteRedGreenBlueAlpha(expected.AsSpan(index * ImageSize.PixelBytes), (byte)index, 0x33, blue, byte.MaxValue);
         }
 
-        var input = PsdFixtureBytes.Make(new((ushort)version, width, height, PlaneRgb, SampleDepth, PsdColor.Rgb), PsdCompression.Raw, planar, cancellationToken);
+        var input = PsdFixtureBytes.Make(new((ushort)version, width, height, PlaneRedGreenBlue, SampleDepth, PsdColor.RedGreenBlue), PsdCompression.Raw, planar, cancellationToken);
         var destination = new byte[expected.Length];
         await Assert.That(ImageDecoders.GetSize(input, cancellationToken)).IsEqualTo(size);
         await Assert.That(ImageDecoders.Decode(input, destination, cancellationToken)).IsEqualTo(size);
@@ -149,9 +149,10 @@ public sealed class PsdImageTests
     public async Task Decode_MergedAlpha_RemovesWhiteMatte(CancellationToken cancellationToken)
     {
         byte[] layers = [0, 0, 0, 0, 0, 0, 0, 0, 0x38, 0x42, 0x49, 0x4D, 0x4D, 0x74, 0x72, 0x6E, 0, 0, 0, 0];
-        byte[] rgba = [0xFF, 0x7F, 0xBF, 0x80];
+        byte[] redGreenBlueAlpha = [0xFF, 0x7F, 0xBF, 0x80];
         byte[] expected = [0xFF, 0, 0x80, 0x80];
-        var input = PsdFixtureBytes.Make(new(1, 1, 1, PlaneRgba, SampleDepth, PsdColor.Rgb), PsdCompression.Raw, rgba, new(default, default, layers), cancellationToken);
+        var header = new PsdFixtureLayout(1, 1, 1, PlaneRedGreenBlueAlpha, SampleDepth, PsdColor.RedGreenBlue);
+        var input = PsdFixtureBytes.Make(header, PsdCompression.Raw, redGreenBlueAlpha, new(default, default, layers), cancellationToken);
         await AssertDecode(input, expected, cancellationToken);
     }
 
@@ -166,14 +167,14 @@ public sealed class PsdImageTests
         await AssertDecode(input, expected, cancellationToken);
     }
 
-    /// <summary>Checks that the inverted black plane attenuates all three CMY reflectances.</summary>
+    /// <summary>Checks that the inverted black plane attenuates all three cyan-magenta-yellow reflectances.</summary>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_Cmyk_UsesInvertedInkValues(CancellationToken cancellationToken)
+    public async Task Decode_CyanMagentaYellowBlack_UsesInvertedInkValues(CancellationToken cancellationToken)
     {
         byte[] expected = [0x80, 0, 0x40, 0xFF];
-        var input = PsdFixtureBytes.Make(new(1, 1, 1, PlaneRgba, SampleDepth, PsdColor.Cmyk), PsdCompression.Raw, [0xFF, 0, 0x80, 0x80], cancellationToken);
+        var input = PsdFixtureBytes.Make(new(1, 1, 1, PlaneRedGreenBlueAlpha, SampleDepth, PsdColor.CyanMagentaYellowBlack), PsdCompression.Raw, [0xFF, 0, 0x80, 0x80], cancellationToken);
         await AssertDecode(input, expected, cancellationToken);
     }
 
@@ -184,7 +185,7 @@ public sealed class PsdImageTests
     public async Task Decode_LabNeutral_ConvertsWhitePoint(CancellationToken cancellationToken)
     {
         byte[] expected = [0xFF, 0xFF, 0xFF, 0xFF];
-        var input = PsdFixtureBytes.Make(new(1, 1, 1, PlaneRgb, SampleDepth, PsdColor.Lab), PsdCompression.Raw, [0xFF, 0x80, 0x80], cancellationToken);
+        var input = PsdFixtureBytes.Make(new(1, 1, 1, PlaneRedGreenBlue, SampleDepth, PsdColor.Lab), PsdCompression.Raw, [0xFF, 0x80, 0x80], cancellationToken);
         await AssertDecode(input, expected, cancellationToken);
     }
 
@@ -218,7 +219,7 @@ public sealed class PsdImageTests
         await Assert.That(() => ImageDecoders.Decode(input, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
-    /// <summary>Checks raster bytes against explicit expected RGBA values.</summary>
+    /// <summary>Checks raster bytes against explicit expected red-green-blue-alpha values.</summary>
     /// <param name="input">The Photoshop fixture bytes.</param>
     /// <param name="expected">The expected packed bytes in order.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
@@ -237,7 +238,7 @@ public sealed class PsdImageTests
     /// <param name="green">The green sample.</param>
     /// <param name="blue">The blue sample.</param>
     /// <param name="alpha">The alpha sample.</param>
-    private static void WriteRgba(Span<byte> pixel, byte red, byte green, byte blue, byte alpha)
+    private static void WriteRedGreenBlueAlpha(Span<byte> pixel, byte red, byte green, byte blue, byte alpha)
     {
         const int blueShift = 16;
         const int alphaShift = 24;

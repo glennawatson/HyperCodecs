@@ -10,10 +10,10 @@ namespace HyperCodecs.Images.Gif;
 internal static class GifLzw
 {
     /// <summary>The minimum allowed initial code width, even for a two-colour image.</summary>
-    private const int MinInitialWidth = 2;
+    private const int MinimumInitialWidth = 2;
 
     /// <summary>The maximum allowed initial code width.</summary>
-    private const int MaxInitialWidth = 8;
+    private const int MaximumInitialWidth = 8;
 
     /// <summary>Reads the initial code width preceding the image data sub-blocks.</summary>
     /// <param name="blocks">The GIF framing cursor.</param>
@@ -22,7 +22,7 @@ internal static class GifLzw
     internal static int ReadMinimumWidth(ref GifBlocks blocks)
     {
         var width = blocks.ReadByte();
-        return width is >= MinInitialWidth and <= MaxInitialWidth
+        return width is >= MinimumInitialWidth and <= MaximumInitialWidth
             ? width
             : throw new InvalidDataException("Invalid GIF initial LZW code width.");
     }

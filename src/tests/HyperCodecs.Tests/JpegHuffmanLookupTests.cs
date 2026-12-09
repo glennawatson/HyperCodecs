@@ -138,8 +138,8 @@ public sealed class JpegHuffmanLookupTests
     public void Decode_GeneratedCanonicalSymbols_PreserveAllLengths(CancellationToken cancellationToken)
     {
         const int Cases = 200;
-        const int MaxSymbols = 180;
-        Gen.Int[0, JpegHuffman.CodeLengths - 1].Array[1, MaxSymbols]
+        const int MaximumSymbols = 180;
+        Gen.Int[0, JpegHuffman.CodeLengths - 1].Array[1, MaximumSymbols]
             .Sample(sequence => CheckSequence(sequence, cancellationToken), iter: Cases, threads: 1);
     }
 

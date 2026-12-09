@@ -8,10 +8,10 @@ namespace HyperCodecs.Images.JpegXs;
 internal static class JpegXsWavelet
 {
     /// <summary>The highest band count for one component.</summary>
-    internal const int MaxBands = 1 + JpegXsHeader.MaxHorizontal + (JpegXsHeader.MaxVertical << 1);
+    internal const int MaximumBands = 1 + JpegXsHeader.MaximumHorizontal + (JpegXsHeader.MaximumVertical << 1);
 
     /// <summary>The maximum number of distinct wavelet stages.</summary>
-    internal const int MaxStages = JpegXsHeader.MaxHorizontal;
+    internal const int MaximumStages = JpegXsHeader.MaximumHorizontal;
 
     /// <summary>The number of high-frequency bands in a combined horizontal and vertical split.</summary>
     private const int SplitBands = 3;

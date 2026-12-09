@@ -45,7 +45,7 @@ public class DjvuEncoderBenchmarks
     public void Setup()
     {
         _size = new(Width, Width / AspectRatio);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         for (var row = 0; row < _size.Height; row++)
         {
             FillRow(_pixels.AsSpan(row * Width * ImageSize.PixelBytes, Width * ImageSize.PixelBytes), row);

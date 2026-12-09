@@ -59,7 +59,7 @@ internal sealed class Vp8Segmentation
 
     /// <summary>Reads the optional map probabilities and the segment feature adjustments.</summary>
     /// <param name="bits">The current position in the boolean-coded partition.</param>
-    internal void Read(scoped ref Vp8Bool bits)
+    internal void Read(scoped ref Vp8Boolean bits)
     {
         _enabled = bits.Flag();
         _updateMap = _enabled && bits.Flag();
@@ -88,7 +88,7 @@ internal sealed class Vp8Segmentation
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="macroblock">The macroblock index in raster order.</param>
     /// <returns>The active segment number.</returns>
-    internal int ReadIndex(scoped ref Vp8Bool bits, int macroblock)
+    internal int ReadIndex(scoped ref Vp8Boolean bits, int macroblock)
     {
         if (_updateMap)
         {
@@ -117,7 +117,7 @@ internal sealed class Vp8Segmentation
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <param name="features">The destination for signed segment feature values.</param>
     /// <param name="magnitudeBits">The number of bits storing each feature's magnitude.</param>
-    private static void ReadFeatures(scoped ref Vp8Bool bits, scoped Span<int> features, int magnitudeBits)
+    private static void ReadFeatures(scoped ref Vp8Boolean bits, scoped Span<int> features, int magnitudeBits)
     {
         for (var index = 0; index < features.Length; index++)
         {

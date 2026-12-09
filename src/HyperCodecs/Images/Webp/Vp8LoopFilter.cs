@@ -51,15 +51,15 @@ internal static class Vp8LoopFilter
     internal static void ApplyMacroblock(scoped Vp8Planes planes, int x, int y, Vp8LoopFilterLimits limits, bool simple, bool inside)
     {
         var luma = new Vp8Block(x, y, Vp8Decode.MacroblockEdge, planes.LumaStride);
-        ApplyPlane(planes.Y, luma, limits, simple, inside);
+        ApplyPlane(planes.Luma, luma, limits, simple, inside);
         if (simple)
         {
             return;
         }
 
         var chroma = new Vp8Block(x >> 1, y >> 1, Vp8Decode.MacroblockEdge >> 1, planes.ChromaStride);
-        ApplyPlane(planes.U, chroma, limits, simple: false, inside);
-        ApplyPlane(planes.V, chroma, limits, simple: false, inside);
+        ApplyPlane(planes.ChromaBlue, chroma, limits, simple: false, inside);
+        ApplyPlane(planes.ChromaRed, chroma, limits, simple: false, inside);
     }
 
     /// <summary>Filters the left and internal vertical edges before the top and internal horizontal edges.</summary>

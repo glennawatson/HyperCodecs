@@ -98,9 +98,6 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
     /// <summary>The IAudioRenderClient, or null.</summary>
     private void* _render;
 
-    /// <summary>The device buffer in frames.</summary>
-    private uint _frames;
-
     /// <summary>The samples each second of each channel.</summary>
     private int _rate = 1;
 
@@ -108,23 +105,7 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
     private int _channels = 1;
 
     /// <summary>Gets a value indicating whether there is a default output device.</summary>
-    public bool IsAvailable
-    {
-        get
-        {
-            var initialized = NativeMethods.CoInitializeEx(0, MultiThreaded);
-            try
-            {
-                var device = OpenDefaultDevice();
-                Release(device);
-                return device is not null;
-            }
-            finally
-            {
-                Uninitialize(initialized);
-            }
-        }
-    }
+    public bool IsAvailable => IsAvailableOn(DeviceEnumeratorClass);
 
     /// <inheritdoc/>
     public TimeSpan Latency
@@ -138,7 +119,7 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
                     return TimeSpan.Zero;
                 }
 
-                var initialized = NativeMethods.CoInitializeEx(0, MultiThreaded);
+                var initialized = NativeMethods.ComInitializeExtended(0, MultiThreaded);
                 try
                 {
                     return TimeSpan.FromSeconds((double)Padding(_client) / _rate);
@@ -151,19 +132,29 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
         }
     }
 
+    /// <summary>Gets or sets the device buffer in frames.</summary>
+    internal uint BufferFrames { get; set; }
+
     /// <inheritdoc/>
     public bool Start(int sampleRate, int channels)
     {
         lock (_gate)
         {
             CloseLocked();
-            var initialized = NativeMethods.CoInitializeEx(0, MultiThreaded);
+            var initialized = NativeMethods.ComInitializeExtended(0, MultiThreaded);
             try
             {
                 _rate = sampleRate;
                 _channels = channels;
-                _client = OpenClient(sampleRate, channels, out _frames);
-                return _client is not null && OpenRender() && Call(_client, StartSlot);
+                _client = OpenClient(sampleRate, channels, out var frames);
+                BufferFrames = frames;
+                OpenRender();
+                Check(Invoke(_client, StartSlot), "start the stream");
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
             }
             finally
             {
@@ -209,7 +200,7 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
                 return;
             }
 
-            var initialized = NativeMethods.CoInitializeEx(0, MultiThreaded);
+            var initialized = NativeMethods.ComInitializeExtended(0, MultiThreaded);
             try
             {
                 _ = Call(_client, StopSlot);
@@ -236,6 +227,27 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Dispose() => Close();
 
+    /// <summary>Checks whether a device enumerator, given by its class, finds a default output device.</summary>
+    /// <param name="enumeratorClass">The class id of the device enumerator.</param>
+    /// <returns><see langword="true"/> when there is a default output device.</returns>
+    internal static bool IsAvailableOn(Guid enumeratorClass)
+    {
+        var initialized = NativeMethods.ComInitializeExtended(0, MultiThreaded);
+        try
+        {
+            Release(OpenDefaultDevice(enumeratorClass));
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        finally
+        {
+            Uninitialize(initialized);
+        }
+    }
+
     /// <summary>Gets a function from a COM object's table.</summary>
     /// <param name="instance">The object.</param>
     /// <param name="slot">The slot.</param>
@@ -259,28 +271,44 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
     {
         if (result >= 0)
         {
-            NativeMethods.CoUninitialize();
+            NativeMethods.ComUninitialize();
         }
     }
 
+    /// <summary>Throws when a COM call failed.</summary>
+    /// <param name="result">The HRESULT of the call.</param>
+    /// <param name="operation">What the output attempted.</param>
+    /// <exception cref="IOException">The result is a failure.</exception>
+    private static void Check(int result, string operation)
+    {
+        if (result < 0)
+        {
+            throw new IOException($"WASAPI could not {operation} (0x{result:X8}).") { HResult = result };
+        }
+    }
+
+    /// <summary>Makes a COM object of a class in any server.</summary>
+    /// <param name="classIdentifier">The class id.</param>
+    /// <param name="interfaceIdentifier">The interface id.</param>
+    /// <param name="instance">Receives the object.</param>
+    /// <returns>The HRESULT.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int CreateInstance(Guid classIdentifier, Guid interfaceIdentifier, void** instance) =>
+        NativeMethods.ComCreateInstance(&classIdentifier, null, AllContexts, &interfaceIdentifier, instance);
+
     /// <summary>Opens the default output device. Callers have initialised COM.</summary>
-    /// <returns>The IMMDevice, or null when there is none.</returns>
-    private static void* OpenDefaultDevice()
+    /// <param name="enumeratorClass">The class id of the device enumerator.</param>
+    /// <returns>The IMMDevice.</returns>
+    /// <exception cref="IOException">There is no default output device.</exception>
+    private static void* OpenDefaultDevice(Guid enumeratorClass)
     {
         void* enumerator = null;
-        var classId = DeviceEnumeratorClass;
-        var interfaceId = DeviceEnumeratorInterface;
-        _ = &interfaceId;
-        if (NativeMethods.CoCreateInstance(&classId, null, AllContexts, &interfaceId, &enumerator) < 0)
-        {
-            return null;
-        }
-
+        Check(CreateInstance(enumeratorClass, DeviceEnumeratorInterface, &enumerator), "find the device enumerator");
         try
         {
             void* device = null;
-            var result = ((delegate* unmanaged[Stdcall]<void*, int, int, void**, int>)Slot(enumerator, GetDefaultEndpointSlot))(enumerator, Render, Console, &device);
-            return result < 0 ? null : device;
+            Check(((delegate* unmanaged[Stdcall]<void*, int, int, void**, int>)Slot(enumerator, GetDefaultEndpointSlot))(enumerator, Render, Console, &device), "find the default output device");
+            return device;
         }
         finally
         {
@@ -292,37 +320,32 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
     /// <param name="rate">The sample rate.</param>
     /// <param name="channels">The channels.</param>
     /// <param name="frames">Receives the buffer size in frames.</param>
-    /// <returns>The IAudioClient, or null.</returns>
+    /// <returns>The IAudioClient.</returns>
+    /// <exception cref="IOException">The device cannot play the stream.</exception>
     private static void* OpenClient(int rate, int channels, out uint frames)
     {
         frames = 0;
-        var device = OpenDefaultDevice();
-        if (device is null)
-        {
-            return null;
-        }
-
+        var device = OpenDefaultDevice(DeviceEnumeratorClass);
         void* client = null;
         try
         {
-            var interfaceId = AudioClientInterface;
-            if (((delegate* unmanaged[Stdcall]<void*, Guid*, uint, void*, void**, int>)Slot(device, ActivateSlot))(device, &interfaceId, AllContexts, null, &client) < 0)
+            var interfaceIdentifier = AudioClientInterface;
+            Check(((delegate* unmanaged[Stdcall]<void*, Guid*, uint, void*, void**, int>)Slot(device, ActivateSlot))(device, &interfaceIdentifier, AllContexts, null, &client), "open the device");
+            try
             {
-                return null;
+                var format = WaveFormat.Float(rate, channels);
+                var initialize = (delegate* unmanaged[Stdcall]<void*, int, uint, long, long, WaveFormat*, Guid*, int>)Slot(client, InitializeSlot);
+                uint size = 0;
+                Check(initialize(client, SharedMode, ConvertFlags, BufferDuration, 0, &format, null), "set up the stream");
+                Check(((delegate* unmanaged[Stdcall]<void*, uint*, int>)Slot(client, GetBufferSizeSlot))(client, &size), "read the buffer size");
+                frames = size;
+                return client;
             }
-
-            var format = WaveFormat.Float(rate, channels);
-            var initialize = (delegate* unmanaged[Stdcall]<void*, int, uint, long, long, WaveFormat*, Guid*, int>)Slot(client, InitializeSlot);
-            uint size = 0;
-            if (initialize(client, SharedMode, ConvertFlags, BufferDuration, 0, &format, null) < 0
-                || ((delegate* unmanaged[Stdcall]<void*, uint*, int>)Slot(client, GetBufferSizeSlot))(client, &size) < 0)
+            catch (IOException)
             {
                 Release(client);
-                return null;
+                throw;
             }
-
-            frames = size;
-            return client;
         }
         finally
         {
@@ -332,32 +355,35 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
 
     /// <summary>Gets the frames queued and not yet played.</summary>
     /// <param name="client">The IAudioClient.</param>
-    /// <returns>The frames, or zero on error.</returns>
+    /// <returns>The frames, or zero on error, because the call leaves the count alone when it fails.</returns>
     private static uint Padding(void* client)
     {
         uint padding = 0;
-        return ((delegate* unmanaged[Stdcall]<void*, uint*, int>)Slot(client, GetCurrentPaddingSlot))(client, &padding) < 0 ? 0 : padding;
+        _ = ((delegate* unmanaged[Stdcall]<void*, uint*, int>)Slot(client, GetCurrentPaddingSlot))(client, &padding);
+        return padding;
     }
 
     /// <summary>Calls a method taking only the object, such as Start, Stop or Reset.</summary>
     /// <param name="client">The IAudioClient.</param>
     /// <param name="slot">The slot.</param>
     /// <returns><see langword="true"/> when the call succeeded.</returns>
-    private static bool Call(void* client, int slot) => ((delegate* unmanaged[Stdcall]<void*, int>)Slot(client, slot))(client) >= 0;
+    private static bool Call(void* client, int slot) => Invoke(client, slot) >= 0;
+
+    /// <summary>Calls a method taking only the object, such as Start, Stop or Reset.</summary>
+    /// <param name="client">The IAudioClient.</param>
+    /// <param name="slot">The slot.</param>
+    /// <returns>The HRESULT of the call.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int Invoke(void* client, int slot) => ((delegate* unmanaged[Stdcall]<void*, int>)Slot(client, slot))(client);
 
     /// <summary>Gets the render client of the open audio client. Callers hold the gate.</summary>
-    /// <returns><see langword="true"/> when it was found.</returns>
-    private bool OpenRender()
+    /// <exception cref="IOException">The render client was not found.</exception>
+    private void OpenRender()
     {
         void* render = null;
-        var interfaceId = RenderClientInterface;
-        if (((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)Slot(_client, GetServiceSlot))(_client, &interfaceId, &render) < 0)
-        {
-            return false;
-        }
-
+        var interfaceIdentifier = RenderClientInterface;
+        Check(((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)Slot(_client, GetServiceSlot))(_client, &interfaceIdentifier, &render), "find the render client");
         _render = render;
-        return true;
     }
 
     /// <summary>Writes as many samples as the device has room for.</summary>
@@ -367,30 +393,31 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
     {
         lock (_gate)
         {
-            if (_client is null || _render is null)
+            // The render client is found after the audio client, so a missing one means the stream never started.
+            if (_render is null)
             {
                 return -1;
             }
 
-            var initialized = NativeMethods.CoInitializeEx(0, MultiThreaded);
+            var initialized = NativeMethods.ComInitializeExtended(0, MultiThreaded);
             try
             {
-                var frames = (int)Math.Min(_frames - Padding(_client), (uint)(samples.Length / _channels));
+                var frames = (int)Math.Min(BufferFrames - Padding(_client), (uint)(samples.Length / _channels));
                 if (frames <= 0)
                 {
                     return 0;
                 }
 
                 byte* buffer = null;
-                if (((delegate* unmanaged[Stdcall]<void*, uint, byte**, int>)Slot(_render, GetBufferSlot))(_render, (uint)frames, &buffer) < 0)
-                {
-                    return -1;
-                }
-
+                Check(((delegate* unmanaged[Stdcall]<void*, uint, byte**, int>)Slot(_render, GetBufferSlot))(_render, (uint)frames, &buffer), "get room for samples");
                 var count = frames * _channels;
                 samples[..count].CopyTo(new(buffer, count));
                 _ = ((delegate* unmanaged[Stdcall]<void*, uint, uint, int>)Slot(_render, ReleaseBufferSlot))(_render, (uint)frames, 0);
                 return count;
+            }
+            catch (IOException)
+            {
+                return -1;
             }
             finally
             {
@@ -407,7 +434,7 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
             return;
         }
 
-        var initialized = NativeMethods.CoInitializeEx(0, MultiThreaded);
+        var initialized = NativeMethods.ComInitializeExtended(0, MultiThreaded);
         try
         {
             _ = Call(_client, StopSlot);

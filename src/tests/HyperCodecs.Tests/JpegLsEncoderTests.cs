@@ -21,6 +21,36 @@ public sealed class JpegLsEncoderTests
     /// <summary>The tallest generated image.</summary>
     private const int MaximumHeight = 13;
 
+    /// <summary>The widest row of the run-heavy images.</summary>
+    private const int MaximumRunWidth = 90;
+
+    /// <summary>The tallest run-heavy image.</summary>
+    private const int MaximumRunHeight = 6;
+
+    /// <summary>The largest sample value in the run-heavy images.</summary>
+    private const byte MaximumRunSample = 2;
+
+    /// <summary>The green sample of the constant colour.</summary>
+    private const byte GreenSample = 2;
+
+    /// <summary>The blue sample of the constant colour.</summary>
+    private const byte BlueSample = 3;
+
+    /// <summary>The offset of the blue sample in a packed pixel.</summary>
+    private const int BlueIndex = 2;
+
+    /// <summary>The number of rows in the interrupted images.</summary>
+    private const int InterruptedRows = 2;
+
+    /// <summary>The divisor that places the different sample in the second row.</summary>
+    private const int InterruptionDivisor = 2;
+
+    /// <summary>The width and height of the noise image, which codes to more bytes than the encoder's working buffer holds.</summary>
+    private const int NoiseSide = 96;
+
+    /// <summary>The seed of the noise image.</summary>
+    private const int NoiseSeed = 0x4C534E;
+
     /// <summary>The number of generated images in the repeatable property.</summary>
     private const int GeneratedImages = 128;
 
@@ -35,7 +65,7 @@ public sealed class JpegLsEncoderTests
     {
         const string Expected = "FFD8FFF7000B080001000C01011100FFDA0008010100000000FF00FFD9";
         var size = new ImageSize(StuffedRowWidth, 1);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         MakeOpaque(pixels, gray: true);
         var writer = new ArrayBufferWriter<byte>();
 
@@ -48,13 +78,13 @@ public sealed class JpegLsEncoderTests
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_OneRgbSample_UsesTheSharedRunContext(CancellationToken cancellationToken)
+    public async Task Encode_OneRedGreenBlueSample_UsesTheSharedRunContext(CancellationToken cancellationToken)
     {
         const string Expected = "FFD8FFF70011080001000103011100021100031100FFDA000C030100020003000002006460FFD9";
-        byte[] rgba = [0x01, 0x02, 0x03, 0xFF];
+        byte[] redGreenBlueAlpha = [0x01, 0x02, 0x03, 0xFF];
         var writer = new ArrayBufferWriter<byte>();
 
-        JpegLsEncoder.Encode(rgba, new(1, 1), writer, JpegLsInterleave.Sample, cancellationToken);
+        JpegLsEncoder.Encode(redGreenBlueAlpha, new(1, 1), writer, JpegLsInterleave.Sample, cancellationToken);
 
         await Assert.That(Convert.ToHexString(writer.WrittenSpan)).IsEqualTo(Expected);
     }
@@ -67,7 +97,7 @@ public sealed class JpegLsEncoderTests
     [Arguments((int)JpegLsInterleave.None)]
     [Arguments((int)JpegLsInterleave.Line)]
     [Arguments((int)JpegLsInterleave.Sample)]
-    public async Task Encode_ScanLayout_PreservesRgb(int interleave, CancellationToken cancellationToken)
+    public async Task Encode_ScanLayout_PreservesRedGreenBlue(int interleave, CancellationToken cancellationToken)
     {
         const int Width = 3;
         const int Height = 2;
@@ -97,10 +127,62 @@ public sealed class JpegLsEncoderTests
         var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
         var cases = sizes.SelectMany(static size => Gen.Select(
             Gen.Int[0, (int)JpegLsInterleave.Sample],
-            Gen.Byte.Array[size.RgbaByteCount],
+            Gen.Byte.Array[size.RedGreenBlueAlphaByteCount],
             Gen.Bool,
             (interleave, pixels, gray) => new Raster(size, (JpegLsInterleave)interleave, pixels, gray)));
         await cases.SampleAsync(raster => CheckRoundTripAsync(raster, cancellationToken), seed: Seed, iter: GeneratedImages, threads: 1);
+    }
+
+    /// <summary>Checks images made of long runs with small differences, which exercise run coding at the end of a row and in a run interruption.</summary>
+    /// <param name="cancellationToken">Cancels generation and codec operations.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Encode_GeneratedRunHeavyPixels_RoundTripsExactly(CancellationToken cancellationToken)
+    {
+        var sizes = Gen.Select(Gen.Int[1, MaximumRunWidth], Gen.Int[1, MaximumRunHeight], static (width, height) => new ImageSize(width, height));
+        var cases = sizes.SelectMany(static size => Gen.Select(
+            Gen.Int[0, (int)JpegLsInterleave.Sample],
+            Gen.Byte[0, MaximumRunSample].Array[size.RedGreenBlueAlphaByteCount],
+            Gen.Bool,
+            (interleave, pixels, gray) => new Raster(size, (JpegLsInterleave)interleave, pixels, gray)));
+        await cases.SampleAsync(raster => CheckRoundTripAsync(raster, cancellationToken), seed: Seed, iter: GeneratedImages, threads: 1);
+    }
+
+    /// <summary>Checks rows of one value that are interrupted by a single different sample, at every width and layout.</summary>
+    /// <param name="cancellationToken">Cancels encoding and decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Encode_ConstantRowsWithOneDifference_RoundTripsAtEveryWidth(CancellationToken cancellationToken)
+    {
+        for (var width = 1; width <= MaximumRunWidth; width++)
+        {
+            var size = new ImageSize(width, InterruptedRows);
+            for (var interleave = 0; interleave <= (int)JpegLsInterleave.Sample; interleave++)
+            {
+                var pixels = new byte[size.RedGreenBlueAlphaByteCount];
+                for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+                {
+                    pixels[offset] = 1;
+                    pixels[offset + 1] = GreenSample;
+                    pixels[offset + BlueIndex] = BlueSample;
+                }
+
+                pixels[(width + (width / InterruptionDivisor)) * ImageSize.PixelBytes] = 0;
+                await CheckRoundTripAsync(new(size, (JpegLsInterleave)interleave, pixels, false), cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>Checks that an image whose coded scan is longer than the encoder's working buffer round-trips.</summary>
+    /// <param name="cancellationToken">Cancels encoding and decoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Encode_NoiseLongerThanTheWorkingBuffer_RoundTripsExactly(CancellationToken cancellationToken)
+    {
+        var size = new ImageSize(NoiseSide, NoiseSide);
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
+        new SeededRandom(NoiseSeed).NextBytes(pixels);
+        await CheckRoundTripAsync(new(size, JpegLsInterleave.None, pixels, true), cancellationToken);
     }
 
     /// <summary>Compares an encoded image's explicit size, decoded size and decoded samples against its input.</summary>
@@ -113,7 +195,7 @@ public sealed class JpegLsEncoderTests
         var writer = new ArrayBufferWriter<byte>();
         JpegLsEncoder.Encode(raster.Pixels, raster.Size, writer, raster.Interleave, cancellationToken);
 
-        var pixels = new byte[raster.Size.RgbaByteCount];
+        var pixels = new byte[raster.Size.RedGreenBlueAlphaByteCount];
         var size = JpegLsImage.Decode(writer.WrittenSpan, pixels, cancellationToken);
         await Assert.That(JpegLsImage.GetSize(writer.WrittenSpan, cancellationToken)).IsEqualTo(raster.Size);
         await Assert.That(size).IsEqualTo(raster.Size);

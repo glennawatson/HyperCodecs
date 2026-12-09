@@ -15,6 +15,9 @@ internal sealed class H263Decoder : VideoDecoder
     /// <summary>Whether the container declares a maximum picture size.</summary>
     private readonly bool _limitsTrackSize;
 
+    /// <summary>Whether packets hold Sorenson Spark pictures rather than H.263 pictures.</summary>
+    private readonly bool _isSorenson;
+
     /// <summary>The available private reconstruction surfaces, separate from the active reference.</summary>
     private readonly H263SurfaceCache _reconstructions = new();
 
@@ -38,7 +41,8 @@ internal sealed class H263Decoder : VideoDecoder
     private H263Decoder(MediaTrack track)
         : base(track.Width, track.Height)
     {
-        _limitsTrackSize = !track.Configuration.IsEmpty;
+        _isSorenson = track.Codec == MediaCodec.SorensonSpark;
+        _limitsTrackSize = !_isSorenson && !track.Configuration.IsEmpty;
     }
 
     /// <inheritdoc/>
@@ -51,7 +55,8 @@ internal sealed class H263Decoder : VideoDecoder
     public override void Recycle(VideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        if (H263Format.IsValidSize(frame.Width, frame.Height) && frame.BitsPerSample == VideoFrame.ByteSampleBits
+        var validSize = _isSorenson ? H263SorensonHeader.IsValidSize(frame.Width, frame.Height) : H263Format.IsValidSize(frame.Width, frame.Height);
+        if (validSize && frame.BitsPerSample == VideoFrame.ByteSampleBits
             && frame.HorizontalChromaShift == 1 && frame.VerticalChromaShift == 1)
         {
             RecycleFrame(frame);
@@ -85,8 +90,8 @@ internal sealed class H263Decoder : VideoDecoder
         ArgumentNullException.ThrowIfNull(packet);
         ArgumentNullException.ThrowIfNull(output);
         cancellationToken.ThrowIfCancellationRequested();
-        var bits = new MsbBitReader(packet.Data);
-        var header = H263PictureHeader.Read(ref bits, _extendedOptions, cancellationToken);
+        var bits = new MostSignificantBitReader(packet.Data);
+        var header = _isSorenson ? H263SorensonHeader.Read(ref bits, cancellationToken) : H263PictureHeader.Read(ref bits, _extendedOptions, cancellationToken);
         ValidateGeometry(header);
         var format = header.Format;
         var reference = GetReference(header, cancellationToken);
@@ -104,6 +109,13 @@ internal sealed class H263Decoder : VideoDecoder
 
             cancellationToken.ThrowIfCancellationRequested();
             frame.SampleAspectRatio = header.Options.Source.SampleAspectRatio;
+            if (header.IsDisposable)
+            {
+                PublishDisposable(frame, reconstruction, output);
+                published = true;
+                return;
+            }
+
             Publish(frame, reconstruction, output);
             _referenceFormat = format;
             _extendedOptions = header.ExtendedOptions;
@@ -140,8 +152,10 @@ internal sealed class H263Decoder : VideoDecoder
         var configuration = track.Configuration.Span;
 
         // A profile allows optional tools but does not require each picture to use them. The picture header checks actual tool use.
-        return H263Format.IsValidSize(track.Width, track.Height)
-            && (configuration.IsEmpty || (configuration.Length > ProfileOffset && configuration[ProfileOffset] <= H263Format.HighestAnnexXProfile));
+        return track.Codec == MediaCodec.SorensonSpark
+            ? H263SorensonHeader.IsValidSize(track.Width, track.Height)
+            : H263Format.IsValidSize(track.Width, track.Height)
+                && (configuration.IsEmpty || (configuration.Length > ProfileOffset && configuration[ProfileOffset] <= H263Format.HighestAnnexXProfile));
     }
 
     /// <summary>Checks that the picture fits the track's declared limits.</summary>
@@ -212,6 +226,19 @@ internal sealed class H263Decoder : VideoDecoder
         }
 
         _reference = next;
+    }
+
+    /// <summary>Publishes a disposable picture without making it the reference, as the SWF specification defines for Sorenson Spark.</summary>
+    /// <param name="frame">The visible picture to return.</param>
+    /// <param name="reconstruction">The entire decoded picture before cropping, which is returned to the cache when it is separate.</param>
+    /// <param name="output">The caller's presentation queue.</param>
+    private void PublishDisposable(VideoFrame frame, VideoFrame reconstruction, List<VideoFrame> output)
+    {
+        output.Add(frame);
+        if (reconstruction != frame)
+        {
+            _reconstructions.Return(reconstruction);
+        }
     }
 
     /// <summary>Gets an owned surface for the next reference.</summary>

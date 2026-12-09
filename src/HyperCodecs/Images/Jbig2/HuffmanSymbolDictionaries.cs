@@ -45,7 +45,7 @@ internal static class HuffmanSymbolDictionaries
         var tables = SelectTables(header.Flags, customTables);
         if (header.Refinement.HasValue)
         {
-            var reader = new MsbBitReader(source);
+            var reader = new MostSignificantBitReader(source);
             HuffmanSymbolAggregates.Decode(ref reader, header, tables, ref symbols, ref storage, contexts, cancellationToken);
             return ReadExports(ref reader, symbols.Values, header.Exports, cancellationToken);
         }
@@ -69,7 +69,7 @@ internal static class HuffmanSymbolDictionaries
         scoped ref SymbolStorage storage,
         CancellationToken cancellationToken)
     {
-        scoped var reader = new MsbBitReader(source);
+        scoped var reader = new MostSignificantBitReader(source);
         const int InitialWidths = 32;
         Span<int> scratch = stackalloc int[InitialWidths];
         scoped var widths = new DictionaryScratch<int>(scratch);
@@ -107,11 +107,11 @@ internal static class HuffmanSymbolDictionaries
     private static HuffmanDictionaryTables SelectTables(ushort flags, ReadOnlySpan<HuffmanTable> customTables)
     {
         var select = new HuffmanTableSelection(customTables);
-        var height = select.Select((flags >> HeightShift) & SelectorMask, StandardHuffmanTables.D, StandardHuffmanTables.E, null, false);
-        var width = select.Select((flags >> WidthShift) & SelectorMask, StandardHuffmanTables.B, StandardHuffmanTables.C, null, true);
+        var height = select.Select((flags >> HeightShift) & SelectorMask, StandardHuffmanTables.TableB4, StandardHuffmanTables.TableB5, null, false);
+        var width = select.Select((flags >> WidthShift) & SelectorMask, StandardHuffmanTables.TableB2, StandardHuffmanTables.TableB3, null, true);
         var bitmapSelector = (flags & CustomBitmapSize) != 0 ? HuffmanTableSelection.Custom : 0;
-        var size = select.Select(bitmapSelector, StandardHuffmanTables.A, null, null, false);
-        var instances = (flags & CustomInstances) == 0 ? StandardHuffmanTables.A : select.Select(HuffmanTableSelection.Custom, StandardHuffmanTables.A, null, null, false);
+        var size = select.Select(bitmapSelector, StandardHuffmanTables.TableB1, null, null, false);
+        var instances = (flags & CustomInstances) == 0 ? StandardHuffmanTables.TableB1 : select.Select(HuffmanTableSelection.Custom, StandardHuffmanTables.TableB1, null, null, false);
         select.VerifyComplete();
         return new(height, width, size, instances);
     }
@@ -125,7 +125,7 @@ internal static class HuffmanSymbolDictionaries
     /// <returns>The total width of the collective bitmap.</returns>
     /// <exception cref="InvalidDataException">The class has no symbols, uses a nonpositive width or exceeds the declared count.</exception>
     private static int ReadWidths(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         in HuffmanTable table,
         scoped ref DictionaryScratch<int> widths,
         int remaining,
@@ -155,20 +155,20 @@ internal static class HuffmanSymbolDictionaries
         return total;
     }
 
-    /// <summary>Reads an aligned uncompressed or MMR collective bitmap.</summary>
+    /// <summary>Reads an aligned uncompressed or doubly modified read collective bitmap.</summary>
     /// <param name="reader">The Huffman stream advanced past the bitmap.</param>
     /// <param name="size">The collective bitmap dimensions.</param>
     /// <param name="sizeTable">The encoded bitmap length table.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     /// <returns>The rented collective bitmap.</returns>
     private static SymbolBitmap ReadCollective(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         ImageSize size,
         in HuffmanTable sizeTable,
         CancellationToken cancellationToken)
     {
         var length = sizeTable.ReadRequired(ref reader);
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         var packedLength = BilevelBitmap.GetStride(size.Width) * size.Height;
         var data = reader.ReadByteBlock(length == 0 ? packedLength : length);
         var collective = SymbolBitmap.Rent(size);
@@ -180,7 +180,7 @@ internal static class HuffmanSymbolDictionaries
             }
             else
             {
-                _ = CcittFax.DecodeMmr(data, collective.Pixels, size, requireEndOfBlock: false, cancellationToken);
+                _ = CcittFax.DecodeModifiedModifiedRead(data, collective.Pixels, size, requireEndOfBlock: false, cancellationToken);
             }
 
             return collective;
@@ -248,7 +248,7 @@ internal static class HuffmanSymbolDictionaries
     /// <returns>The symbols selected for export.</returns>
     /// <exception cref="InvalidDataException">The export runs are out of bounds or incomplete.</exception>
     private static SymbolExports ReadExports(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         scoped ReadOnlySpan<SymbolBitmap> symbols,
         int count,
         CancellationToken cancellationToken)
@@ -273,7 +273,7 @@ internal static class HuffmanSymbolDictionaries
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <exception cref="InvalidDataException">The runs exceed their bounds or export the wrong number of symbols.</exception>
     private static void ReadExportRuns(
-        scoped ref MsbBitReader reader,
+        scoped ref MostSignificantBitReader reader,
         scoped ReadOnlySpan<SymbolBitmap> symbols,
         scoped Span<SymbolBitmap> exports,
         CancellationToken cancellationToken)
@@ -283,7 +283,7 @@ internal static class HuffmanSymbolDictionaries
         while (!symbols.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var length = StandardHuffmanTables.A.ReadRequired(ref reader);
+            var length = StandardHuffmanTables.TableB1.ReadRequired(ref reader);
             if ((uint)length > (uint)symbols.Length || (export && length > remaining.Length))
             {
                 throw new InvalidDataException("A JBIG2 Huffman export run exceeds its bounds.");

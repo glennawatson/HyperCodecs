@@ -34,7 +34,7 @@ internal static class Jbig2BilevelPacking
     /// <summary>The number of pixels represented by one packed byte.</summary>
     private const int PixelsPerByte = 8;
 
-    /// <summary>The number of RGBA pixels processed per vector.</summary>
+    /// <summary>The number of red-green-blue-alpha pixels processed per vector.</summary>
     private const int PixelsPerVector = 4;
 
     /// <summary>The number of input bytes converted to one packed byte.</summary>
@@ -62,7 +62,7 @@ internal static class Jbig2BilevelPacking
     private static ReadOnlySpan<byte> ReverseNibbles =>
         [0x0, 0x8, 0x4, 0xC, 0x2, 0xA, 0x6, 0xE, 0x1, 0x9, 0x5, 0xD, 0x3, 0xB, 0x7, 0xF];
 
-    /// <summary>Packs RGB pixels below mid-grey after alpha composition onto white as black bits.</summary>
+    /// <summary>Packs red-green-blue pixels below mid-grey after alpha composition onto white as black bits.</summary>
     /// <param name="source">Exactly the image's top-down straight RGBA8 pixels.</param>
     /// <param name="size">The validated dimensions.</param>
     /// <param name="destination">One byte-aligned black-one row for each source row.</param>
@@ -70,15 +70,15 @@ internal static class Jbig2BilevelPacking
     /// <param name="cancellationToken">Cancels conversion.</param>
     internal static void Pack(ReadOnlySpan<byte> source, ImageSize size, Span<byte> destination, bool vectorize, CancellationToken cancellationToken)
     {
-        var rgbaStride = size.Width * ImageSize.PixelBytes;
+        var redGreenBlueAlphaStride = size.Width * ImageSize.PixelBytes;
         var bilevelStride = BilevelBitmap.GetStride(size.Width);
         var useVectors = vectorize && Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian;
         for (var row = 0; row < size.Height; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var rgba = source.Slice(row * rgbaStride, rgbaStride);
+            var redGreenBlueAlpha = source.Slice(row * redGreenBlueAlphaStride, redGreenBlueAlphaStride);
             var packed = destination.Slice(row * bilevelStride, bilevelStride);
-            PackRow(rgba, packed, useVectors, cancellationToken);
+            PackRow(redGreenBlueAlpha, packed, useVectors, cancellationToken);
         }
     }
 
@@ -154,7 +154,7 @@ internal static class Jbig2BilevelPacking
         {
             var light = (pixels[offset] * RedWeight) + (pixels[offset + 1] * GreenWeight) + (pixels[offset + BlueIndex] * BlueWeight);
 
-            // Compare the composited shade without separately rounding its RGB or dividing by alpha's scale.
+            // Compare the composited shade without separately rounding its red-green-blue or dividing by alpha's scale.
             var darkness = (WhiteLevel - light) * pixels[offset + AlphaIndex];
             packed |= (darkness > DarknessThreshold ? 1 : 0) << shift;
             shift--;

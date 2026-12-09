@@ -25,7 +25,7 @@ internal readonly record struct TiffStreamSource(Stream Stream, long Start, ulon
 
         var start = stream.Position;
         var length = stream.Length;
-        if (start < 0 || start > length)
+        if (start > length)
         {
             throw new InvalidDataException("The TIFF header is outside the stream.");
         }

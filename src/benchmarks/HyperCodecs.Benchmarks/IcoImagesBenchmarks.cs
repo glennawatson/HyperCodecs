@@ -21,7 +21,7 @@ public class IcoImagesBenchmarks
     public void Setup()
     {
         _source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-mixed.ico"));
-        _destination = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RgbaByteCount];
+        _destination = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes a monochrome DIB with a legacy opacity mask.</summary>

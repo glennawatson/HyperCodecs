@@ -40,7 +40,7 @@ public class Jpeg2000ComponentCodingBenchmarks
         const ushort Layers = 2;
         const float LossyStep = 1F;
         var size = new ImageSize(Side, Side);
-        var options = new Jpeg2000SubsampledInputOptions(size, size, 1, Layers, Jpeg2000Progression.Cprl, false, true);
+        var options = new Jpeg2000SubsampledInputOptions(size, size, 1, Layers, Jpeg2000Progression.ComponentPositionResolutionLayer, false, true);
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> sampling = [new(1, 1), new(1, 1), new(1, 1)];
         _reversible = Jpeg2000SubsampledInput.Build(options, sampling, new(1, Levels, SmallPrecinct, 0), CancellationToken.None);
         _mixed = Jpeg2000SubsampledInput.Build(options, sampling, new(1, Levels, SmallPrecinct, LossyStep), CancellationToken.None);
@@ -49,7 +49,7 @@ public class Jpeg2000ComponentCodingBenchmarks
     /// <summary>Decodes lossless planes with different resolution counts.</summary>
     /// <returns>The native image and plane layout.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo DecodeIndependentPlanes() => Jpeg2000Decoder.DecodePlanar(_reversible, _planes, CancellationToken.None);
+    public Jpeg2000PlanarInformation DecodeIndependentPlanes() => Jpeg2000Decoder.DecodePlanar(_reversible, _planes, CancellationToken.None);
 
     /// <summary>Decodes and packs reversible and irreversible samples into one RGBA image.</summary>
     /// <returns>The image dimensions.</returns>

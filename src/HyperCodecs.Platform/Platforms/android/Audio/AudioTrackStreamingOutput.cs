@@ -83,9 +83,27 @@ internal sealed class AudioTrackStreamingOutput : IStreamingAudioOutput
             Release();
             var bytes = (int)(sampleRate * channels * sizeof(float) * TargetSeconds);
             var size = Math.Max(bytes, Track.GetMinBufferSize(sampleRate, mask, Encoding.PcmFloat));
-            using var attributes = new AudioAttributes.Builder().SetUsage(AudioUsageKind.Media)!.SetContentType(AudioContentType.Music)!.Build()!;
-            using var format = new AudioFormat.Builder().SetEncoding(Encoding.PcmFloat)!.SetSampleRate(sampleRate)!.SetChannelMask(mask)!.Build()!;
-            using var builder = new Track.Builder().SetAudioAttributes(attributes)!.SetAudioFormat(format)!.SetBufferSizeInBytes(size)!.SetTransferMode(AudioTrackMode.Stream)!;
+
+            // The Java builders return themselves from each setter, so the setters are called on the builder and their results dropped.
+            using var attributesBuilder = new AudioAttributes.Builder();
+            _ = attributesBuilder.SetUsage(AudioUsageKind.Media);
+            _ = attributesBuilder.SetContentType(AudioContentType.Music);
+            using var attributes = attributesBuilder.Build();
+            using var formatBuilder = new AudioFormat.Builder();
+            _ = formatBuilder.SetEncoding(Encoding.PcmFloat);
+            _ = formatBuilder.SetSampleRate(sampleRate);
+            _ = formatBuilder.SetChannelMask(mask);
+            using var format = formatBuilder.Build();
+            if (attributes is null || format is null)
+            {
+                return false;
+            }
+
+            using var builder = new Track.Builder();
+            _ = builder.SetAudioAttributes(attributes);
+            _ = builder.SetAudioFormat(format);
+            _ = builder.SetBufferSizeInBytes(size);
+            _ = builder.SetTransferMode(AudioTrackMode.Stream);
             var track = builder.Build();
             if (track.State != AudioTrackState.Initialized)
             {

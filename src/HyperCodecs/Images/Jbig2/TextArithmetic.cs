@@ -37,7 +37,7 @@ internal static class TextArithmetic
     /// <exception cref="InvalidDataException">The identifier does not select an available symbol.</exception>
     internal static SymbolBitmap ReadSymbol(scoped ref ArithmeticDecoder decoder, scoped TextStates states)
     {
-        var index = ArithmeticSymbolIds.Read(ref decoder, states.Ids);
+        var index = ArithmeticSymbolIdentifiers.Read(ref decoder, states.Identifiers);
         if ((uint)index >= (uint)states.Symbols.Length)
         {
             throw new InvalidDataException("The JBIG2 text instance refers to an unavailable symbol.");
@@ -62,17 +62,10 @@ internal static class TextArithmetic
         scoped Span<byte> contexts,
         CancellationToken cancellationToken)
     {
+        // Only cancellation can interrupt the refinement, and a rental that is not returned to the pool is simply replaced later.
         var bitmap = SymbolBitmap.Rent(geometry.Size);
-        try
-        {
-            RefinementBitmaps.Decode(ref decoder, geometry, settings, bitmap.Pixels, original.Pixels, contexts, cancellationToken);
-            return bitmap;
-        }
-        catch
-        {
-            bitmap.Release();
-            throw;
-        }
+        RefinementBitmaps.Decode(ref decoder, geometry, settings, bitmap.Pixels, original.Pixels, contexts, cancellationToken);
+        return bitmap;
     }
 
     /// <summary>Checks that a signed page or symbol coordinate fits the format's range.</summary>
@@ -99,8 +92,8 @@ internal static class TextArithmetic
     internal static int DrawInstance(SymbolBitmap symbol, in TextSettings settings, TextPoint point, Span<byte> output, CancellationToken cancellationToken)
     {
         // When the reference corner is at the far end of S, its offset cancels the pre-placement adjustment.
-        var x = settings.Transposed ? (long)point.T - (settings.Right ? symbol.Size.Width - 1 : 0) : point.S;
-        var y = settings.Transposed ? point.S : (long)point.T - (settings.Bottom ? symbol.Size.Height - 1 : 0);
+        var x = settings.Transposed ? (long)point.Across - (settings.Right ? symbol.Size.Width - 1 : 0) : point.Along;
+        var y = settings.Transposed ? point.Along : (long)point.Across - (settings.Bottom ? symbol.Size.Height - 1 : 0);
         SymbolComposition.Draw(symbol, new(x, y, settings.Operation), settings.Size, output, cancellationToken);
         return (settings.Transposed ? symbol.Size.Height : symbol.Size.Width) - 1;
     }
@@ -123,24 +116,24 @@ internal static class TextArithmetic
         CancellationToken cancellationToken)
     {
         var stripDelta = ArithmeticIntegers.ReadRequired(ref decoder, states.Integers, IntegerContext.Strip);
-        var stripT = ValidateCoordinate(cursor.StripT + ((long)stripDelta * settings.StripSize));
+        var stripAcross = ValidateCoordinate(cursor.StripAcross + ((long)stripDelta * settings.StripSize));
         var firstDelta = ArithmeticIntegers.ReadRequired(ref decoder, states.Integers, IntegerContext.First);
-        var firstS = ValidateCoordinate((long)cursor.FirstS + firstDelta);
-        var s = firstS;
+        var firstAlong = ValidateCoordinate((long)cursor.FirstAlong + firstDelta);
+        var along = firstAlong;
         var count = cursor.Count;
         while (count < settings.Instances)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var t = ValidateCoordinate((long)stripT + ReadWithinStrip(ref decoder, settings.StripSize, states.Integers));
-            var advance = ReadInstance(ref decoder, settings, states, new(s, t), output, cancellationToken);
+            var across = ValidateCoordinate((long)stripAcross + ReadWithinStrip(ref decoder, settings.StripSize, states.Integers));
+            var advance = ReadInstance(ref decoder, settings, states, new(along, across), output, cancellationToken);
             count++;
             var delta = ArithmeticIntegers.Read(ref decoder, states.Integers, IntegerContext.Next);
             if (delta is not { } offset)
             {
-                return new(stripT, firstS, count);
+                return new(stripAcross, firstAlong, count);
             }
 
-            s = ValidateCoordinate((long)s + advance + offset + settings.DeltaS);
+            along = ValidateCoordinate((long)along + advance + offset + settings.DeltaAlong);
         }
 
         throw new InvalidDataException("The JBIG2 text strip exceeds the declared symbol instance count.");
@@ -225,16 +218,16 @@ internal static class TextArithmetic
     /// <returns>The refinement geometry.</returns>
     private static RefinementGeometry ReadRefinementGeometry(scoped ref ArithmeticDecoder decoder, ImageSize original, scoped Span<byte> integers)
     {
-        var dw = ArithmeticIntegers.ReadRequired(ref decoder, integers, IntegerContext.RefinedWidth);
-        var dh = ArithmeticIntegers.ReadRequired(ref decoder, integers, IntegerContext.RefinedHeight);
-        var dx = ArithmeticIntegers.ReadRequired(ref decoder, integers, IntegerContext.RefinedX);
-        var dy = ArithmeticIntegers.ReadRequired(ref decoder, integers, IntegerContext.RefinedY);
-        return RefinementGeometry.FromDeltas(original, dw, dh, dx, dy);
+        var deltaWidth = ArithmeticIntegers.ReadRequired(ref decoder, integers, IntegerContext.RefinedWidth);
+        var deltaHeight = ArithmeticIntegers.ReadRequired(ref decoder, integers, IntegerContext.RefinedHeight);
+        var deltaX = ArithmeticIntegers.ReadRequired(ref decoder, integers, IntegerContext.RefinedX);
+        var deltaY = ArithmeticIntegers.ReadRequired(ref decoder, integers, IntegerContext.RefinedY);
+        return RefinementGeometry.FromDeltas(original, deltaWidth, deltaHeight, deltaX, deltaY);
     }
 
     /// <summary>The text position after a strip has been drawn.</summary>
-    /// <param name="StripT">The secondary coordinate of the strip.</param>
-    /// <param name="FirstS">The primary coordinate of the first symbol of the strip.</param>
+    /// <param name="StripAcross">The secondary coordinate of the strip.</param>
+    /// <param name="FirstAlong">The primary coordinate of the first symbol of the strip.</param>
     /// <param name="Count">The total number of instances drawn so far.</param>
-    private readonly record struct StripCursor(int StripT, int FirstS, int Count);
+    private readonly record struct StripCursor(int StripAcross, int FirstAlong, int Count);
 }

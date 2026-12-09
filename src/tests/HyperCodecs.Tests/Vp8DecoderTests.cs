@@ -23,6 +23,83 @@ public sealed class Vp8DecoderTests
     /// <summary>The sample count of the randomized interpolation reference plane.</summary>
     private const int MotionPlaneLength = MotionPlaneEdge * MotionPlaneEdge;
 
+    /// <summary>Checks that every picture of a libvpx clip matches FFmpeg's output sample for sample.</summary>
+    /// <param name="name">The name of the clip and of its list of frame hashes, without the extension.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments("vp8-slices")]
+    [Arguments("vp8-simple-filter")]
+    [Arguments("vp8-bilinear-full-pel")]
+    [Arguments("vp8-cyclic-refresh")]
+    [Arguments("vp8-altref")]
+    [Arguments("vp8-sharp-static")]
+    [Arguments("vp8-eight-partitions")]
+    [Arguments("vp8-low-sharpness")]
+    [Arguments("vp8-altref-zoom")]
+    public Task Decode_LibvpxClip_MatchesTheReferenceSampleForSample(string name) => VideoFixtures.AssertPicturesMatchAsync(name, ".webm");
+
+    /// <summary>Checks which tracks get a decoder and the reorder depth that goes with it.</summary>
+    /// <param name="kind">The track kind.</param>
+    /// <param name="codec">The track codec.</param>
+    /// <param name="width">The width.</param>
+    /// <param name="height">The height.</param>
+    /// <param name="supported">Whether the track is a usable VP8 picture track.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(MediaTrackKind.Video, MediaCodec.Vp8, Width, Height, true)]
+    [Arguments(MediaTrackKind.Audio, MediaCodec.Vp8, Width, Height, false)]
+    [Arguments(MediaTrackKind.Video, MediaCodec.Vp9, Width, Height, false)]
+    [Arguments(MediaTrackKind.Video, MediaCodec.Vp8, 0, Height, false)]
+    [Arguments(MediaTrackKind.Video, MediaCodec.Vp8, Width, 0, false)]
+    [Arguments(MediaTrackKind.Video, MediaCodec.Vp8, Vp8VideoTag.MaximumDimension + 1, Height, false)]
+    [Arguments(MediaTrackKind.Video, MediaCodec.Vp8, Width, Vp8VideoTag.MaximumDimension + 1, false)]
+    public async Task Create_TrackMetadata_DecidesSupport(MediaTrackKind kind, MediaCodec codec, int width, int height, bool supported)
+    {
+        MediaTrack track = new(0, kind, codec, 0, 0, 0, width, height, default);
+        using var decoder = Vp8Decoder.Create(track);
+        await Assert.That(decoder is not null).IsEqualTo(supported);
+        await Assert.That(Vp8Decoder.ReorderDepth(track)).IsEqualTo(supported ? 0 : -1);
+        await Assert.That(static () => Vp8Decoder.Create(TestArguments.Null<MediaTrack>())).Throws<ArgumentNullException>();
+    }
+
+    /// <summary>Checks that flushing adds nothing, that a null list is refused and that disposing twice leaves a decoder that refuses packets.</summary>
+    /// <param name="cancellationToken">Cancels key frame encoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Flush_ThenDisposeTwice_LeavesADecoderThatRefusesPackets(CancellationToken cancellationToken)
+    {
+        var decoder = Vp8Decoder.Create(Vp8DecoderFixtures.Track(Width, Height));
+        ArgumentNullException.ThrowIfNull(decoder);
+        var frames = new List<VideoFrame>();
+        decoder.Flush(frames);
+        await Assert.That(frames.Count).IsEqualTo(0);
+        await Assert.That(() => decoder.Flush(TestArguments.Null<List<VideoFrame>>())).Throws<ArgumentNullException>();
+        decoder.Dispose();
+        decoder.Dispose();
+        await Assert.That(() => decoder.Decode(Vp8DecoderFixtures.Key(Width, Height, cancellationToken), frames, cancellationToken)).Throws<ObjectDisposedException>();
+    }
+
+    /// <summary>Checks that a keyframe that declares the reserved color space is refused and leaves the decoder ready for the next keyframe.</summary>
+    /// <param name="cancellationToken">Cancels key frame encoding.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Decode_ReservedColorSpace_ThrowsInvalidData(CancellationToken cancellationToken)
+    {
+        const int ControlPartitionStart = 10;
+        const byte FirstBoolean = 0x80;
+        var good = Vp8DecoderFixtures.Key(Width, Height, cancellationToken);
+        var damaged = good.Data.ToArray();
+        damaged[ControlPartitionStart] |= FirstBoolean;
+        var packet = new MediaPacket();
+        damaged.CopyTo(packet.Begin(0, damaged.Length, 0, 0, true));
+        using var decoder = Vp8Decoder.Create(Vp8DecoderFixtures.Track(Width, Height));
+        ArgumentNullException.ThrowIfNull(decoder);
+        var frames = new List<VideoFrame>();
+        await Assert.That(() => decoder.Decode(packet, frames, cancellationToken)).Throws<InvalidDataException>();
+        decoder.Decode(good, frames, cancellationToken);
+        await Assert.That(frames.Count).IsEqualTo(1);
+    }
+
     /// <summary>Predicts shown and hidden frames from a previously decoded keyframe.</summary>
     /// <param name="cancellationToken">Cancels encoding and decoding.</param>
     /// <returns>A task that completes after verification.</returns>

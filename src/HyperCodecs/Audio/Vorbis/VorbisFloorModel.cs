@@ -5,6 +5,6 @@
 namespace HyperCodecs.Vorbis;
 
 /// <summary>A configured Vorbis floor, represented by either line spectral pairs or predicted points.</summary>
-/// <param name="Lsp">The Floor 0 configuration, if present.</param>
+/// <param name="LineSpectralPair">The Floor 0 configuration, if present.</param>
 /// <param name="Points">The Floor 1 configuration, if present.</param>
-internal readonly record struct VorbisFloorModel(VorbisLspFloor? Lsp, VorbisFloor? Points);
+internal readonly record struct VorbisFloorModel(VorbisLineSpectralPairFloor? LineSpectralPair, VorbisFloor? Points);

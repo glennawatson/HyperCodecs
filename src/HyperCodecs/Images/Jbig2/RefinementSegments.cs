@@ -100,19 +100,12 @@ internal static class RefinementSegments
         RefinementSettings settings,
         CancellationToken cancellationToken)
     {
+        // Only cancellation can interrupt the refinement, and a rental that is not returned to the pool is simply replaced later.
         var decoder = new ArithmeticDecoder(data);
         var bitmap = RegionBitmap.Rent(region);
-        try
-        {
-            Span<byte> contexts = stackalloc byte[RefinementBitmaps.ContextCount];
-            contexts.Clear();
-            RefinementBitmaps.Decode(ref decoder, new(region.Size, region.Size, 0, 0), settings, bitmap.Pixels, reference, contexts, cancellationToken);
-            return bitmap;
-        }
-        catch
-        {
-            bitmap.Release();
-            throw;
-        }
+        Span<byte> contexts = stackalloc byte[RefinementBitmaps.ContextCount];
+        contexts.Clear();
+        RefinementBitmaps.Decode(ref decoder, new(region.Size, region.Size, 0, 0), settings, bitmap.Pixels, reference, contexts, cancellationToken);
+        return bitmap;
     }
 }

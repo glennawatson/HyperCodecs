@@ -40,14 +40,14 @@ public sealed class Vp8EncoderTests
     public async Task EncodeKeyFrame_OnePixel_WritesUnscaledShownKeyFrame(CancellationToken cancellationToken)
     {
         const byte Luma = 100;
-        const byte Cb = 150;
-        const byte Cr = 200;
+        const byte ChromaBlue = 150;
+        const byte ChromaRed = 200;
         const byte UnpartitionedTag = 0x10;
         var destination = new ArrayBufferWriter<byte>();
-        Vp8Encoder.EncodeKeyFrame(new([Luma], [Cb], [Cr], 1, 1), destination, cancellationToken);
+        Vp8Encoder.EncodeKeyFrame(new([Luma], [ChromaBlue], [ChromaRed], 1, 1), destination, cancellationToken);
         var encoded = destination.WrittenMemory;
         var size = new ImageSize(1, 1);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         Vp8Decode.Decode(encoded.Span, size, output, cancellationToken);
 
         await Assert.That(encoded.Span[0] & ((1 << PartitionShift) - 1)).IsEqualTo((int)UnpartitionedTag);
@@ -111,14 +111,14 @@ public sealed class Vp8EncoderTests
         random.NextBytes(frame.Y);
         random.NextBytes(frame.U);
         random.NextBytes(frame.V);
-        var planes = new YuvPlanes(frame.Y, frame.U, frame.V, sample.Width, sample.Height);
+        var planes = new LumaChromaPlanes(frame.Y, frame.U, frame.V, sample.Width, sample.Height);
         destination.ResetWrittenCount();
         Vp8Encoder.EncodeKeyFrame(planes, destination, cancellationToken);
 
         var size = new ImageSize(sample.Width, sample.Height);
-        var expected = new byte[size.RgbaByteCount];
-        var actual = new byte[size.RgbaByteCount];
-        YuvConverter.ToBgra(planes, ColorMatrix.Bt601Limited, expected);
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
+        LumaChromaConverter.ToBlueGreenRedAlpha(planes, ColorMatrix.Bt601Limited, expected);
         Vp8Decode.Decode(destination.WrittenSpan, size, actual, cancellationToken);
         return WithinQuantization(expected, actual);
     }

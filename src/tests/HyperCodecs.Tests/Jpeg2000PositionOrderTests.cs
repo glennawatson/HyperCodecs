@@ -22,17 +22,17 @@ public sealed class Jpeg2000PositionOrderTests
     [Test]
     public void PositionOrders_MatchDirectReferenceGridTraversal(CancellationToken token)
     {
-        const uint MaxOrigin = 19;
-        const uint MaxSide = 12;
-        const int MaxExponent = 3;
+        const uint MaximumOrigin = 19;
+        const uint MaximumSide = 12;
+        const int MaximumExponent = 3;
         const int Exponents = Resolutions + Resolutions;
         const int ColorComponents = 3;
         const int Trials = 300;
         const string Seed = "0N0XIzNsQ0O2";
-        var origin = Gen.UInt[0, MaxOrigin];
-        var side = Gen.UInt[1, MaxSide];
+        var origin = Gen.UInt[0, MaximumOrigin];
+        var side = Gen.UInt[1, MaximumSide];
         var tiles = Gen.Select(origin, origin, side, side, static (x, y, width, height) => new Jpeg2000Bounds(x, y, x + width, y + height));
-        var shapes = Gen.Int[0, MaxExponent].Array[Exponents];
+        var shapes = Gen.Int[0, MaximumExponent].Array[Exponents];
         Gen.Select(tiles, shapes, Gen.Bool, static (tile, exponents, color) => new Geometry(tile, GetSides(exponents), color ? ColorComponents : 1))
             .Sample(sample => CompareOrders(sample, token), seed: Seed, iter: Trials, threads: 1);
     }
@@ -59,12 +59,12 @@ public sealed class Jpeg2000PositionOrderTests
     private static bool CompareOrders(Geometry sample, CancellationToken token)
     {
         var packets = ReferencePackets(sample, token);
-        var rpcl = packets.OrderBy(static packet => packet.Resolution).ThenBy(static packet => packet.Position).ThenBy(static packet => packet.Component);
-        var pcrl = packets.OrderBy(static packet => packet.Position).ThenBy(static packet => packet.Component).ThenBy(static packet => packet.Resolution);
-        var cprl = packets.OrderBy(static packet => packet.Component).ThenBy(static packet => packet.Position).ThenBy(static packet => packet.Resolution);
-        return CheckOrder(sample, Jpeg2000Progression.Rpcl, rpcl, token)
-            && CheckOrder(sample, Jpeg2000Progression.Pcrl, pcrl, token)
-            && CheckOrder(sample, Jpeg2000Progression.Cprl, cprl, token);
+        var resolutionPositionComponentLayer = packets.OrderBy(static packet => packet.Resolution).ThenBy(static packet => packet.Position).ThenBy(static packet => packet.Component);
+        var positionComponentResolutionLayer = packets.OrderBy(static packet => packet.Position).ThenBy(static packet => packet.Component).ThenBy(static packet => packet.Resolution);
+        var componentPositionResolutionLayer = packets.OrderBy(static packet => packet.Component).ThenBy(static packet => packet.Position).ThenBy(static packet => packet.Resolution);
+        return CheckOrder(sample, Jpeg2000Progression.ResolutionPositionComponentLayer, resolutionPositionComponentLayer, token)
+            && CheckOrder(sample, Jpeg2000Progression.PositionComponentResolutionLayer, positionComponentResolutionLayer, token)
+            && CheckOrder(sample, Jpeg2000Progression.ComponentPositionResolutionLayer, componentPositionResolutionLayer, token);
     }
 
     /// <summary>Compares each pending cursor with the corresponding expected packet.</summary>

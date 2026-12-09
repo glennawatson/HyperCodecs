@@ -13,7 +13,7 @@ namespace HyperCodecs.Images.Avif;
 internal readonly record struct AvifGridLayout(ImageSize Size, int Columns, int Rows)
 {
     /// <summary>The fixed tile dimension used by the monochrome grid writer.</summary>
-    internal const int TileSide = Av1Palette.MaxBlock;
+    internal const int TileSide = Av1Palette.MaximumBlock;
 
     /// <summary>The largest encoded grid item payload with 32-bit dimensions.</summary>
     internal const int MaximumPayload = 12;
@@ -66,25 +66,18 @@ internal readonly record struct AvifGridLayout(ImageSize Size, int Columns, int 
         return new(new((int)width, (int)height), columns, rows);
     }
 
-    /// <summary>Writes a grid descriptor using the narrowest legal dimension fields.</summary>
+    /// <summary>Writes a grid descriptor with 16-bit dimensions, which every layout from <see cref="Create"/> fits.</summary>
     /// <param name="destination">Storage for the largest descriptor.</param>
     /// <returns>The descriptor length.</returns>
     internal int Write(Span<byte> destination)
     {
         destination[0] = 0;
-        destination[1] = (byte)(Size.Width > ushort.MaxValue || Size.Height > ushort.MaxValue ? WideDimensions : 0);
+        destination[1] = 0;
         destination[sizeof(ushort)] = (byte)(Rows - 1);
         destination[sizeof(ushort) + 1] = (byte)(Columns - 1);
-        if (destination[1] == 0)
-        {
-            BinaryPrimitives.WriteUInt16BigEndian(destination[DimensionsOffset..], (ushort)Size.Width);
-            BinaryPrimitives.WriteUInt16BigEndian(destination[(DimensionsOffset + sizeof(ushort))..], (ushort)Size.Height);
-            return DimensionsOffset + sizeof(uint);
-        }
-
-        BinaryPrimitives.WriteUInt32BigEndian(destination[DimensionsOffset..], (uint)Size.Width);
-        BinaryPrimitives.WriteUInt32BigEndian(destination[(DimensionsOffset + sizeof(uint))..], (uint)Size.Height);
-        return MaximumPayload;
+        BinaryPrimitives.WriteUInt16BigEndian(destination[DimensionsOffset..], (ushort)Size.Width);
+        BinaryPrimitives.WriteUInt16BigEndian(destination[(DimensionsOffset + sizeof(ushort))..], (ushort)Size.Height);
+        return DimensionsOffset + sizeof(uint);
     }
 
     /// <summary>Checks that equally sized tiles cover the declared dimensions without an unused row or column.</summary>

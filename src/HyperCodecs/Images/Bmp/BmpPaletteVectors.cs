@@ -20,7 +20,7 @@ internal readonly record struct BmpPaletteVectors(Vector128<byte> Red, Vector128
     internal static BmpPaletteVectors Create(ReadOnlySpan<uint> palette)
     {
         const int Lanes = 1 << BmpHeader.NibbleDepth;
-        if (!BmpBgrRows.IsShuffleAccelerated || palette.Length > Lanes || palette.IsEmpty)
+        if (!BmpBlueGreenRedRows.IsShuffleAccelerated || palette.Length > Lanes || palette.IsEmpty)
         {
             return default;
         }

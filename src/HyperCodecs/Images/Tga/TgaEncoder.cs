@@ -70,7 +70,7 @@ internal static class TgaEncoder
     /// <param name="cancellationToken">Cancels writing the file.</param>
     /// <exception cref="ArgumentOutOfRangeException">A dimension exceeds the TGA 16-bit limit.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void EncodeRle(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+    internal static void EncodeRunLength(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
         EncodeCore(pixels, size, destination, runLength: true, cancellationToken);
 
     /// <summary>Writes a type 2 or type 10 raster with its straight-alpha extension.</summary>
@@ -84,7 +84,7 @@ internal static class TgaEncoder
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, (int)ushort.MaxValue);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, (int)ushort.MaxValue);
-        var raster = pixels[..size.RgbaByteCount];
+        var raster = pixels[..size.RedGreenBlueAlphaByteCount];
         WriteHeader(size, destination, runLength ? RunLengthTrueColor : TgaHeader.TrueColor);
         var rasterBytes = WriteRows(raster, size.Width * ImageSize.PixelBytes, destination, runLength, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -103,7 +103,7 @@ internal static class TgaEncoder
         header[ImageTypeOffset] = (byte)imageType;
         BinaryPrimitives.WriteUInt16LittleEndian(header[WidthOffset..], (ushort)size.Width);
         BinaryPrimitives.WriteUInt16LittleEndian(header[HeightOffset..], (ushort)size.Height);
-        header[PixelDepthOffset] = TgaHeader.BgraDepth;
+        header[PixelDepthOffset] = TgaHeader.BlueGreenRedAlphaDepth;
         header[DescriptorOffset] = TopLeftOrigin | TgaHeader.ByteBits;
         destination.Advance(HeaderLength);
     }
@@ -123,7 +123,7 @@ internal static class TgaEncoder
             cancellationToken.ThrowIfCancellationRequested();
             var row = pixels[..rowBytes];
             written += (uint)(runLength
-                ? TgaRleWriter.WriteRow(row, destination, cancellationToken)
+                ? TgaRunLengthWriter.WriteRow(row, destination, cancellationToken)
                 : WriteRawRow(row, destination));
             pixels = pixels[rowBytes..];
         }
@@ -137,7 +137,7 @@ internal static class TgaEncoder
     /// <returns>The number of bytes written.</returns>
     private static int WriteRawRow(ReadOnlySpan<byte> row, IBufferWriter<byte> destination)
     {
-        TgaBgr.SwapRedBlue(row, destination.GetSpan(row.Length)[..row.Length]);
+        TgaBlueGreenRed.SwapRedBlue(row, destination.GetSpan(row.Length)[..row.Length]);
         destination.Advance(row.Length);
         return row.Length;
     }

@@ -24,7 +24,7 @@ internal static class PngPixelFormat
     private const int WideMaximum = ushort.MaxValue;
 
     /// <summary>The width of an RGB triple.</summary>
-    private const int RgbBytes = 3;
+    private const int RedGreenBlueBytes = 3;
 
     /// <summary>The offset of a blue channel.</summary>
     private const int Blue = 2;
@@ -39,14 +39,14 @@ internal static class PngPixelFormat
     private static readonly Vector128<byte> OpaqueMask = Vector128.Create((byte)0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF);
 
     /// <summary>Packs the palette once for the whole image.</summary>
-    /// <param name="rgb">The palette triples in the file.</param>
+    /// <param name="redGreenBlue">The palette triples in the file.</param>
     /// <param name="alpha">The optional palette entry alphas.</param>
     /// <param name="palette">Space for each packed palette entry.</param>
-    internal static void BuildPalette(ReadOnlySpan<byte> rgb, ReadOnlySpan<byte> alpha, Span<uint> palette)
+    internal static void BuildPalette(ReadOnlySpan<byte> redGreenBlue, ReadOnlySpan<byte> alpha, Span<uint> palette)
     {
         for (var index = 0; index < palette.Length; index++)
         {
-            var entry = rgb[(index * RgbBytes)..];
+            var entry = redGreenBlue[(index * RedGreenBlueBytes)..];
             var opacity = index < alpha.Length ? alpha[index] : byte.MaxValue;
             palette[index] = Pack(entry[0], entry[1], entry[Blue], opacity);
         }
@@ -64,15 +64,15 @@ internal static class PngPixelFormat
     {
         if (step == ImageSize.PixelBytes && format.Depth == PngHeader.ByteBits)
         {
-            if (format.Color == PngHeader.Rgba)
+            if (format.Color == PngHeader.RedGreenBlueAlpha)
             {
                 source.CopyTo(target);
                 return;
             }
 
-            if (format.Color == PngHeader.Rgb && key == -1)
+            if (format.Color == PngHeader.RedGreenBlue && key == -1)
             {
-                ExpandRgb(source, target, Vector128.IsHardwareAccelerated);
+                ExpandRedGreenBlue(source, target, Vector128.IsHardwareAccelerated);
                 return;
             }
 
@@ -94,16 +94,16 @@ internal static class PngPixelFormat
     /// <param name="source">The input RGB bytes.</param>
     /// <param name="target">The output RGBA bytes.</param>
     /// <param name="vectorize">Whether to use the vector loop.</param>
-    internal static void ExpandRgb(ReadOnlySpan<byte> source, Span<byte> target, bool vectorize)
+    internal static void ExpandRedGreenBlue(ReadOnlySpan<byte> source, Span<byte> target, bool vectorize)
     {
         if (vectorize)
         {
             while (source.Length >= Vector128<byte>.Count)
             {
-                var rgb = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
-                var rgba = Rgb24Vectors.ExpandFirst(rgb) | OpaqueMask;
-                rgba.StoreUnsafe(ref MemoryMarshal.GetReference(target));
-                source = source[Rgb24Vectors.GroupBytes..];
+                var redGreenBlue = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source));
+                var redGreenBlueAlpha = RedGreenBlue24Vectors.ExpandFirst(redGreenBlue) | OpaqueMask;
+                redGreenBlueAlpha.StoreUnsafe(ref MemoryMarshal.GetReference(target));
+                source = source[RedGreenBlue24Vectors.GroupBytes..];
                 target = target[Vector128<byte>.Count..];
             }
         }
@@ -111,7 +111,7 @@ internal static class PngPixelFormat
         while (!source.IsEmpty)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(target, Pack(source[0], source[1], source[Blue], byte.MaxValue));
-            source = source[RgbBytes..];
+            source = source[RedGreenBlueBytes..];
             target = target[ImageSize.PixelBytes..];
         }
     }
@@ -127,8 +127,8 @@ internal static class PngPixelFormat
             while (source.Length >= sizeof(uint))
             {
                 var gray = Vector128.CreateScalar(MemoryMarshal.Read<uint>(source)).AsByte();
-                var rgba = Vector128.Shuffle(gray, GrayIndices) | OpaqueMask;
-                rgba.StoreUnsafe(ref MemoryMarshal.GetReference(target));
+                var redGreenBlueAlpha = Vector128.Shuffle(gray, GrayIndices) | OpaqueMask;
+                redGreenBlueAlpha.StoreUnsafe(ref MemoryMarshal.GetReference(target));
                 source = source[sizeof(uint)..];
                 target = target[Vector128<byte>.Count..];
             }
@@ -243,8 +243,8 @@ internal static class PngPixelFormat
         var depth = format.Depth;
         var green = Sample(source, depth, index + 1);
         var blue = Sample(source, depth, index + Blue);
-        var alpha = format.Color == PngHeader.Rgba
-            ? Scale(Sample(source, depth, index + RgbBytes), depth)
+        var alpha = format.Color == PngHeader.RedGreenBlueAlpha
+            ? Scale(Sample(source, depth, index + RedGreenBlueBytes), depth)
             : (byte)(PackKey(red, green, blue) == key ? 0 : byte.MaxValue);
         return Pack(Scale(red, depth), Scale(green, depth), Scale(blue, depth), alpha);
     }

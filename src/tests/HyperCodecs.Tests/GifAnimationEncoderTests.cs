@@ -68,7 +68,7 @@ public sealed class GifAnimationEncoderTests
     [Test]
     public Task Encode_PatchesWithMatte_CompositesInOrder(CancellationToken token)
     {
-        const uint BackgroundRgb = 0x101820;
+        const uint BackgroundRedGreenBlue = 0x101820;
         const int Width = 3;
         const int Height = 2;
         var canvas = new ImageSize(Width, Height);
@@ -79,7 +79,7 @@ public sealed class GifAnimationEncoderTests
             new(Pack([Blue]), new(1, 1), 0, 1, default, GifDisposal.RestoreBackground),
             new(Pack([Green]), new(1, 1), Height, 1, default, GifDisposal.Keep),
         ];
-        return VerifyAsync(frames, canvas, BackgroundRgb, Matte, token);
+        return VerifyAsync(frames, canvas, BackgroundRedGreenBlue, Matte, token);
     }
 
     /// <summary>Checks generated local palettes and disposals against a separate canvas implementation.</summary>
@@ -102,15 +102,15 @@ public sealed class GifAnimationEncoderTests
     {
         const int Colours = 256;
         var size = new ImageSize(Colours, 1);
-        var first = new byte[size.RgbaByteCount];
-        var second = new byte[size.RgbaByteCount];
+        var first = new byte[size.RedGreenBlueAlphaByteCount];
+        var second = new byte[size.RedGreenBlueAlphaByteCount];
         const int AlphaAt = ImageSize.PixelBytes - 1;
-        for (var i = 0; i < Colours; i++)
+        for (var index = 0; index < Colours; index++)
         {
-            var offset = i * ImageSize.PixelBytes;
-            first[offset] = (byte)i;
+            var offset = index * ImageSize.PixelBytes;
+            first[offset] = (byte)index;
             first[offset + AlphaAt] = byte.MaxValue;
-            second[offset] = (byte)i;
+            second[offset] = (byte)index;
             second[offset + 1] = 1;
             second[offset + AlphaAt] = byte.MaxValue;
         }
@@ -224,7 +224,7 @@ public sealed class GifAnimationEncoderTests
         const int HeightAt = 3;
         const int DisposalAt = 4;
         const int PixelsAt = 5;
-        const int CentisecondMs = 10;
+        const int CentisecondMilliseconds = 10;
         ReadOnlySpan<uint> palette = [0, Red, Green, Blue];
         var left = bytes[0] % Side;
         var top = bytes[1] % Side;
@@ -232,27 +232,27 @@ public sealed class GifAnimationEncoderTests
         var height = 1 + (bytes[HeightAt] % (Side - top));
         var disposal = (GifDisposal)(bytes[DisposalAt] % palette.Length);
         var colours = new uint[width * height];
-        for (var i = 0; i < colours.Length; i++)
+        for (var index = 0; index < colours.Length; index++)
         {
-            colours[i] = palette[bytes[PixelsAt + i] % palette.Length];
+            colours[index] = palette[bytes[PixelsAt + index] % palette.Length];
         }
 
-        return new(Pack(colours), new(width, height), left, top, TimeSpan.FromMilliseconds(bytes[^1] * CentisecondMs), disposal);
+        return new(Pack(colours), new(width, height), left, top, TimeSpan.FromMilliseconds(bytes[^1] * CentisecondMilliseconds), disposal);
     }
 
     /// <summary>Checks the decoded images against a reference composition and tests delay metadata.</summary>
     /// <param name="frames">The test frames.</param>
     /// <param name="size">The logical screen size.</param>
-    /// <param name="rgb">The encoded background, if any.</param>
+    /// <param name="redGreenBlue">The encoded background, if any.</param>
     /// <param name="backdrop">The expected RGBA background.</param>
     /// <param name="token">Cancels encoding and decoding.</param>
     /// <returns>The pending assertions.</returns>
-    private static async Task VerifyAsync(GifAnimationFrame[] frames, ImageSize size, uint? rgb, uint backdrop, CancellationToken token)
+    private static async Task VerifyAsync(GifAnimationFrame[] frames, ImageSize size, uint? redGreenBlue, uint backdrop, CancellationToken token)
     {
         var output = new ArrayBufferWriter<byte>();
-        GifAnimationEncoder.Encode(frames, size, null, rgb, output, token);
+        GifAnimationEncoder.Encode(frames, size, null, redGreenBlue, output, token);
         await Assert.That(ImageFrames.GetCount(output.WrittenSpan, token)).IsEqualTo(frames.Length);
-        var foreground = new byte[size.RgbaByteCount];
+        var foreground = new byte[size.RedGreenBlueAlphaByteCount];
         var prior = new uint[size.Width * size.Height];
         prior.AsSpan().Fill(backdrop);
         for (var index = 0; index < frames.Length; index++)
@@ -318,9 +318,9 @@ public sealed class GifAnimationEncoderTests
     private static byte[] Pack(ReadOnlySpan<uint> colours)
     {
         var output = new byte[colours.Length * ImageSize.PixelBytes];
-        for (var i = 0; i < colours.Length; i++)
+        for (var index = 0; index < colours.Length; index++)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(i * ImageSize.PixelBytes), colours[i]);
+            BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(index * ImageSize.PixelBytes), colours[index]);
         }
 
         return output;

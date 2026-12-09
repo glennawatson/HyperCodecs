@@ -45,7 +45,7 @@ public class NetpbmEncoderBenchmarks
     public void Setup()
     {
         _size = new(Width, Width / AspectRatio);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         _ = _writer.GetSpan(_pixels.Length + HeaderAllowance);
     }
 

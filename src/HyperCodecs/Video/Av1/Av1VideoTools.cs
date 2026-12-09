@@ -30,7 +30,7 @@ internal enum Av1VideoTools
     SuperResolution = 1 << 5,
 
     /// <summary>Constrained directional enhancement filter.</summary>
-    Cdef = 1 << 6,
+    ConstrainedDirectionalEnhancementFilter = 1 << 6,
 
     /// <summary>Loop restoration.</summary>
     Restoration = 1 << 7,

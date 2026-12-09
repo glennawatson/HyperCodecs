@@ -48,7 +48,7 @@ internal static class RadianceScanline
     private const uint RepeatMarker = 0x00010101;
 
     /// <summary>The mask that isolates a legacy word's RGB bytes.</summary>
-    private const uint RgbMask = 0x00FFFFFF;
+    private const uint RedGreenBlueMask = 0x00FFFFFF;
 
     /// <summary>The number of bits preceding the exponent in a legacy word.</summary>
     private const int ExponentShift = ByteBits * MantissaBytes;
@@ -132,7 +132,7 @@ internal static class RadianceScanline
             cancellationToken.ThrowIfCancellationRequested();
             var word = BinaryPrimitives.ReadUInt32LittleEndian(Take(ref source, PixelBytes));
             var exponent = (byte)(word >> ExponentShift);
-            if ((word & RgbMask) == RepeatMarker)
+            if ((word & RedGreenBlueMask) == RepeatMarker)
             {
                 var repeat = GetRepeatCount(index, length, repeatShift, exponent);
                 Fill(destination, new(offset + (stride * index), stride, repeat), value, cancellationToken);

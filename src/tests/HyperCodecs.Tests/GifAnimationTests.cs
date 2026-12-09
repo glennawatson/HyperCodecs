@@ -89,12 +89,12 @@ public sealed class GifAnimationTests
     public async Task DecodeFrame_DisposalAndTransparency_CompositesLogicalScreen(int frameIndex, string pixels, CancellationToken cancellationToken)
     {
         var size = new ImageSize(Side, Side);
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output.AsSpan().Fill(Guard);
         var decoded = ImageFrames.Decode(Animation.ToArray(), frameIndex, output, cancellationToken);
 
         await Assert.That(decoded).IsEqualTo(size);
-        await Assert.That(MatchesPixels(output.AsSpan(0, size.RgbaByteCount), pixels)).IsTrue();
+        await Assert.That(MatchesPixels(output.AsSpan(0, size.RedGreenBlueAlphaByteCount), pixels)).IsTrue();
         await Assert.That(output[^1]).IsEqualTo(Guard);
     }
 
@@ -114,7 +114,7 @@ public sealed class GifAnimationTests
             await Assert.That(ImageFrames.GetDelay(Animation, index, cancellationToken)).IsEqualTo(delay);
         }
 
-        var output = new byte[new ImageSize(Side, Side).RgbaByteCount];
+        var output = new byte[new ImageSize(Side, Side).RedGreenBlueAlphaByteCount];
         await Assert.That(() => GifAnimation.DecodeFrame(Animation, count, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
     }
 
@@ -145,7 +145,7 @@ public sealed class GifAnimationTests
         Span<byte> source = Animation.ToArray();
         source[mutation.Offset] ^= mutation.Mask;
         source = source[..mutation.Length];
-        var output = new byte[size.RgbaByteCount + 1];
+        var output = new byte[size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = Guard;
         try
         {

@@ -47,10 +47,7 @@ internal sealed record OpusHead(int Channels, int PreSkip, int OutputGain, int M
     private const int MajorMask = 0xF0;
 
     /// <summary>The most channels mapping family 0 allows.</summary>
-    private const int MaxPlainChannels = 2;
-
-    /// <summary>The most channels a stream may have.</summary>
-    private const int MaxChannels = 255;
+    private const int MaximumPlainChannels = 2;
 
     /// <summary>The value in a mapping table that means silence.</summary>
     private const byte Silent = 255;
@@ -85,7 +82,7 @@ internal sealed record OpusHead(int Channels, int PreSkip, int OutputGain, int M
     private static bool TryFamilyZero(ReadOnlySpan<byte> packet, int channels, out OpusHead? head)
     {
         head = null;
-        if (channels > MaxPlainChannels)
+        if (channels > MaximumPlainChannels)
         {
             return false;
         }
@@ -104,7 +101,7 @@ internal sealed record OpusHead(int Channels, int PreSkip, int OutputGain, int M
     private static bool TryMapped(ReadOnlySpan<byte> packet, int channels, int family, out OpusHead? head)
     {
         head = null;
-        if (channels > MaxChannels || packet.Length < TableAt + channels)
+        if (packet.Length < TableAt + channels)
         {
             return false;
         }

@@ -45,7 +45,7 @@ internal static class AvifPrimaryItem
         }
 
         var root = new Mp4Box(0, 0, source.Length);
-        var metadata = AvifBoxes.Find(source, root, AvifBoxes.Meta, cancellationToken);
+        var metadata = AvifBoxes.Find(source, root, AvifBoxes.Metadata, cancellationToken);
         return metadata.Type == 0
             ? throw new NotSupportedException("The AVIF file has no item-based image metadata; tracks and minimized image boxes are not supported.")
             : AvifBoxes.UnversionedContent(source, metadata);
@@ -57,7 +57,7 @@ internal static class AvifPrimaryItem
     /// <param name="cancellationToken">Cancels box traversal.</param>
     /// <returns>The primary item identifier.</returns>
     /// <exception cref="InvalidDataException">The identifier or box contents are invalid.</exception>
-    internal static uint ReadId(ReadOnlySpan<byte> source, Mp4Box metadata, CancellationToken cancellationToken)
+    internal static uint ReadIdentifier(ReadOnlySpan<byte> source, Mp4Box metadata, CancellationToken cancellationToken)
     {
         var box = AvifBoxes.Require(source, metadata, AvifBoxes.PrimaryItem, cancellationToken);
         var reader = new AvifFields(source[box.Start..box.End]);
@@ -67,20 +67,20 @@ internal static class AvifPrimaryItem
             throw new InvalidDataException("Invalid AVIF primary item box version.");
         }
 
-        var itemId = version == 0 ? reader.UInt16() : reader.UInt32();
-        return itemId != 0 && reader.Length == 0 ? itemId : throw new InvalidDataException("Invalid AVIF primary item identifier.");
+        var itemIdentifier = version == 0 ? reader.UInt16() : reader.UInt32();
+        return itemIdentifier != 0 && reader.Length == 0 ? itemIdentifier : throw new InvalidDataException("Invalid AVIF primary item identifier.");
     }
 
     /// <summary>Rejects derived images and protected primary bitstreams that cannot be extracted directly.</summary>
     /// <param name="source">The file bytes.</param>
     /// <param name="metadata">The file-level metadata content.</param>
-    /// <param name="itemId">The coded item identifier to check.</param>
+    /// <param name="itemIdentifier">The coded item identifier to check.</param>
     /// <param name="cancellationToken">Cancels entry traversal.</param>
     /// <exception cref="InvalidDataException">The information table does not describe the primary item.</exception>
     /// <exception cref="NotSupportedException">The primary item is protected or has a different type.</exception>
-    internal static void RequireAv1(ReadOnlySpan<byte> source, Mp4Box metadata, uint itemId, CancellationToken cancellationToken)
+    internal static void RequireAv1(ReadOnlySpan<byte> source, Mp4Box metadata, uint itemIdentifier, CancellationToken cancellationToken)
     {
-        if (ReadType(source, metadata, itemId, cancellationToken) != Av1)
+        if (ReadType(source, metadata, itemIdentifier, cancellationToken) != Av1)
         {
             throw new NotSupportedException("The AVIF primary item is not an unprotected AV1 coded image.");
         }
@@ -89,17 +89,17 @@ internal static class AvifPrimaryItem
     /// <summary>Gets the item type from its information entry and rejects protected images.</summary>
     /// <param name="source">The file bytes.</param>
     /// <param name="metadata">The file-level metadata content.</param>
-    /// <param name="itemId">The requested item identifier.</param>
+    /// <param name="itemIdentifier">The requested item identifier.</param>
     /// <param name="cancellationToken">Cancels traversal.</param>
     /// <returns>The item's four-character type code.</returns>
     /// <exception cref="InvalidDataException">The item is missing from the table.</exception>
-    internal static uint ReadType(ReadOnlySpan<byte> source, Mp4Box metadata, uint itemId, CancellationToken cancellationToken)
+    internal static uint ReadType(ReadOnlySpan<byte> source, Mp4Box metadata, uint itemIdentifier, CancellationToken cancellationToken)
     {
         var box = ReadTable(source, metadata, out var position, out var count, cancellationToken);
         for (var index = 0U; index < count; index++)
         {
             var entry = ReadEntry(source, ref position, box.End, cancellationToken);
-            if (entry.Id != itemId)
+            if (entry.Identifier != itemIdentifier)
             {
                 continue;
             }
@@ -114,7 +114,7 @@ internal static class AvifPrimaryItem
     /// <summary>Validates the coded items referenced by a grid in one information table scan.</summary>
     /// <param name="source">The file bytes.</param>
     /// <param name="metadata">The file-level metadata content.</param>
-    /// <param name="cells">The references sorted by item ID.</param>
+    /// <param name="cells">The references sorted by item identifier.</param>
     /// <param name="cancellationToken">Cancels traversal.</param>
     /// <exception cref="NotSupportedException">A grid tile is not an unprotected coded AV1 item.</exception>
     internal static void ReadGridTypes(ReadOnlySpan<byte> source, Mp4Box metadata, Span<AvifGridCell> cells, CancellationToken cancellationToken)
@@ -123,7 +123,7 @@ internal static class AvifPrimaryItem
         for (var index = 0U; index < count; index++)
         {
             var entry = ReadEntry(source, ref position, box.End, cancellationToken);
-            var match = AvifGridCell.Find(cells, entry.Id);
+            var match = AvifGridCell.Find(cells, entry.Identifier);
             if (match < 0)
             {
                 continue;
@@ -181,7 +181,7 @@ internal static class AvifPrimaryItem
     /// <param name="end">The table's end offset.</param>
     /// <param name="cancellationToken">Cancels traversal.</param>
     /// <returns>The typed item or a default value for an unrelated entry.</returns>
-    private static ItemInfo ReadEntry(ReadOnlySpan<byte> source, ref int position, int end, CancellationToken cancellationToken)
+    private static ItemEntry ReadEntry(ReadOnlySpan<byte> source, ref int position, int end, CancellationToken cancellationToken)
     {
         var box = AvifBoxes.Next(source, ref position, end, cancellationToken);
         if (box.Type != ItemInformationEntry)
@@ -197,15 +197,15 @@ internal static class AvifPrimaryItem
             return default;
         }
 
-        var entryId = version == TypedEntryVersion ? reader.UInt16() : reader.UInt32();
+        var entryIdentifier = version == TypedEntryVersion ? reader.UInt16() : reader.UInt32();
         var protection = reader.UInt16();
-        return new(entryId, reader.UInt32(), protection);
+        return new(entryIdentifier, reader.UInt32(), protection);
     }
 
     /// <summary>Rejects item protection, which this decoder does not unwrap.</summary>
     /// <param name="entry">The item's information entry.</param>
     /// <exception cref="NotSupportedException">The item uses protection.</exception>
-    private static void RequireUnprotected(ItemInfo entry)
+    private static void RequireUnprotected(ItemEntry entry)
     {
         if (entry.Protection != 0)
         {
@@ -214,8 +214,8 @@ internal static class AvifPrimaryItem
     }
 
     /// <summary>The item class and protection information in a typed entry.</summary>
-    /// <param name="Id">The item identifier.</param>
+    /// <param name="Identifier">The item identifier.</param>
     /// <param name="ItemType">The four-character item type.</param>
     /// <param name="Protection">The item protection index.</param>
-    private readonly record struct ItemInfo(uint Id, uint ItemType, ushort Protection);
+    private readonly record struct ItemEntry(uint Identifier, uint ItemType, ushort Protection);
 }

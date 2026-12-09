@@ -44,10 +44,10 @@ public class ProResEncoderBenchmarks
     private ushort[] _luma = [];
 
     /// <summary>The active Cb input for the requested pattern.</summary>
-    private ushort[] _cb = [];
+    private ushort[] _chromaBlue = [];
 
     /// <summary>The active Cr input for the requested pattern.</summary>
-    private ushort[] _cr = [];
+    private ushort[] _chromaRed = [];
 
     /// <summary>Gets or sets the width and height in samples.</summary>
     [Params(SmallEdge, MediumEdge, LargeEdge)]
@@ -64,20 +64,20 @@ public class ProResEncoderBenchmarks
         var chromaWidth = (Edge + 1) >> 1;
         _options = new(Edge, Edge, QuantizationIndex);
         _luma = new ushort[Edge * Edge];
-        _cb = new ushort[chromaWidth * Edge];
-        _cr = new ushort[_cb.Length];
+        _chromaBlue = new ushort[chromaWidth * Edge];
+        _chromaRed = new ushort[_chromaBlue.Length];
         if (Textured)
         {
             var random = new SeededRandom(SampleSeed);
             Populate(_luma, random);
-            Populate(_cb, random);
-            Populate(_cr, random);
+            Populate(_chromaBlue, random);
+            Populate(_chromaRed, random);
         }
         else
         {
             _luma.AsSpan().Fill(Black);
-            _cb.AsSpan().Fill(Neutral);
-            _cr.AsSpan().Fill(Neutral);
+            _chromaBlue.AsSpan().Fill(Neutral);
+            _chromaRed.AsSpan().Fill(Neutral);
         }
 
         _ = Encode();
@@ -89,7 +89,7 @@ public class ProResEncoderBenchmarks
     public int Encode()
     {
         _output.ResetWrittenCount();
-        ProResEncoder.Encode(_luma, _cb, _cr, _options, _output, CancellationToken.None);
+        ProResEncoder.Encode(_luma, _chromaBlue, _chromaRed, _options, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 

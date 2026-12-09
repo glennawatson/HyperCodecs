@@ -46,7 +46,7 @@ public readonly ref struct Jpeg2000FileMetadata
     /// <summary>Gets the dimensions of the codestream's reference grid before any layer registration.</summary>
     public ImageSize Size { get; }
 
-    /// <summary>Gets the number of native components in SIZ.</summary>
+    /// <summary>Gets the number of reconstructed native components, before palette and channel mapping.</summary>
     public int Components { get; }
 
     /// <summary>Gets whether the wrapper uses JPX layer metadata.</summary>
@@ -108,7 +108,15 @@ public readonly ref struct Jpeg2000FileMetadata
             return false;
         }
 
-        Jpeg2000ComponentRegistrationMarker.Read(payload, destination, cancellationToken);
+        if (layout.HasDecorrelation)
+        {
+            CopyDecorrelationRegistrations(payload, layout.Components, destination, cancellationToken);
+        }
+        else
+        {
+            Jpeg2000ComponentRegistrationMarker.Read(payload, destination, cancellationToken);
+        }
+
         return true;
     }
 
@@ -116,7 +124,7 @@ public readonly ref struct Jpeg2000FileMetadata
     /// <param name="cancellationToken">Cancels box enumeration.</param>
     /// <returns>The supported declaration methods in file order.</returns>
     public Jpeg2000ColorSpecifications GetColorSpecifications(CancellationToken cancellationToken) =>
-        new(_presentation.ColorBoxes, IsJpx, cancellationToken);
+        new(_presentation.ColorBoxes, IsJpx, IsJph, cancellationToken);
 
     /// <summary>Finds the source component and optional palette column for one logical channel.</summary>
     /// <param name="channel">The zero-based logical channel.</param>
@@ -128,13 +136,29 @@ public readonly ref struct Jpeg2000FileMetadata
         return _palette.MappingCount == 0 ? new(channel, -1) : _palette.GetChannel(channel, Components);
     }
 
-    /// <summary>Gets the precision and signedness after any palette lookup.</summary>
+    /// <summary>Gets the precision after nonlinear reconstruction and any palette lookup.</summary>
     /// <param name="channel">The zero-based logical channel.</param>
     /// <returns>The precision of the direct component or its palette column.</returns>
     public Jpeg2000SamplePrecision GetChannelPrecision(int channel)
     {
-        var source = GetChannelMapping(channel);
-        return source.IsDirect ? Jpeg2000Header.GetComponentPrecision(Codestream, source.Component) : GetPalettePrecision(source.Column);
+        var mapping = GetChannelMapping(channel);
+        if (!mapping.IsDirect)
+        {
+            return GetPalettePrecision(mapping.Column);
+        }
+
+        var layout = Jpeg2000Header.ReadSize(Codestream);
+        var depths = layout.HasDecorrelation ? Jpeg2000DecorrelationImage.ReadDepths(Codestream, layout, CancellationToken.None) : default;
+        if (!layout.HasNonlinearity)
+        {
+            return layout.HasDecorrelation ? depths.GetPrecision(mapping.Component) : Jpeg2000Header.GetComponentPrecision(Codestream, mapping.Component);
+        }
+
+        Span<Jpeg2000SamplePrecision> initial = stackalloc Jpeg2000SamplePrecision[Jpeg2000Header.MaximumNativeComponents];
+        using var buffer = new Jpeg2000LayerBuffer<Jpeg2000SamplePrecision>(initial);
+        var precisions = buffer.Scratch(Components);
+        Jpeg2000NonlinearPlanes.ReadPrecisions(Codestream, layout, precisions, depths, Jpeg2000SamplePrecision.MaximumDeclaredBits, CancellationToken.None);
+        return precisions[mapping.Component];
     }
 
     /// <summary>Gets one explicit association from CDEF, preserving its wire order.</summary>
@@ -177,5 +201,26 @@ public readonly ref struct Jpeg2000FileMetadata
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, ChromaKeyValues, nameof(destination));
         Jpeg2000ChromaKey.Read(_presentation.ChromaKey, in this, destination[..ChromaKeyValues], cancellationToken);
+    }
+
+    /// <summary>Copies a registration shared by all inputs to the reconstructed lattice.</summary>
+    /// <param name="payload">The registration marker in coded component order.</param>
+    /// <param name="codedCount">The number of coded components.</param>
+    /// <param name="destination">The reconstructed component offsets.</param>
+    /// <param name="token">Cancels parsing the registration.</param>
+    /// <exception cref="NotSupportedException">The coded components have different registration offsets.</exception>
+    private static void CopyDecorrelationRegistrations(ReadOnlySpan<byte> payload, int codedCount, Span<Jpeg2000ComponentRegistration> destination, CancellationToken token)
+    {
+        Span<Jpeg2000ComponentRegistration> initial = stackalloc Jpeg2000ComponentRegistration[Jpeg2000Header.MaximumNativeComponents];
+        using var buffer = new Jpeg2000LayerBuffer<Jpeg2000ComponentRegistration>(initial);
+        var coded = buffer.Scratch(codedCount);
+        Jpeg2000ComponentRegistrationMarker.Read(payload, coded, token);
+        var shared = coded[0];
+        if (coded.ContainsAnyExcept(shared))
+        {
+            throw new NotSupportedException("JPEG 2000 array decorrelation needs a common component registration offset.");
+        }
+
+        destination.Fill(shared);
     }
 }

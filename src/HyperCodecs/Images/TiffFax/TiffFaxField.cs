@@ -20,5 +20,5 @@ internal enum TiffFaxField
     Rational = 5,
 
     /// <summary>A thirty-two-bit offset to a TIFF image file directory.</summary>
-    Ifd = 13,
+    ImageFileDirectory = 13,
 }

@@ -38,7 +38,7 @@ public class Jpeg2000PlanarTileBenchmarks
         Jpeg2000Encoder.EncodePlanarCodestream(pixels, pageSize, [new(pageSize, 0, 0, 0, 1, 1, new(Jpeg2000SamplePrecision.ByteBits, false))], options, writer, CancellationToken.None);
         _page = writer.WrittenSpan.ToArray();
 
-        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(TileSide, TileSide), Half, Half, Jpeg2000Progression.Pcrl, true, true);
+        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(TileSide, TileSide), Half, Half, Jpeg2000Progression.PositionComponentResolutionLayer, true, true);
         _sampled = Jpeg2000SubsampledInput.Build(shape, [new(1, 1), new(Half, 1), new(1, Half)], CancellationToken.None);
     }
 

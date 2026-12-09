@@ -85,8 +85,8 @@ internal readonly record struct Mp3StreamTag(int Frames, int EncoderDelay, int E
     internal static bool TryParse(ReadOnlySpan<byte> frame, in Mp3FrameHeader header, out Mp3StreamTag tag)
     {
         tag = default;
-        var xing = Mp3FrameHeader.Length + header.SideInfoLength;
-        if (TryParseXing(frame, xing, out tag) || (header.HasCrc && TryParseXing(frame, xing + Mp3FrameHeader.CrcLength, out tag)))
+        var xing = Mp3FrameHeader.Length + header.SideInformationLength;
+        if (TryParseXing(frame, xing, out tag) || (header.HasCyclicRedundancyCheck && TryParseXing(frame, xing + Mp3FrameHeader.CyclicRedundancyCheckLength, out tag)))
         {
             return true;
         }

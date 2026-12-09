@@ -34,7 +34,7 @@ public sealed class JpegXlImageTests
         var reference = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
         await Assert.That(size).IsEqualTo(new(Width, Height));
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = ImageDecoders.Decode(source, pixels, cancellationToken);
         await Assert.That(decoded).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(pixels))).IsEqualTo(reference.Trim());
@@ -54,7 +54,7 @@ public sealed class JpegXlImageTests
         var reference = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var source = Wrap(codestream, split);
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var actualSize = ImageDecoders.GetSize(source, cancellationToken);
         var decodedSize = ImageDecoders.Decode(source, pixels, cancellationToken);
         await Assert.That(actualSize).IsEqualTo(size);
@@ -66,11 +66,11 @@ public sealed class JpegXlImageTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Decode_VarDct_ReportsUnsupported(CancellationToken cancellationToken)
+    public async Task Decode_VariableDiscreteCosineTransform_ReportsUnsupported(CancellationToken cancellationToken)
     {
         var source = await File.ReadAllBytesAsync(Fixture("vardct.jxl"), cancellationToken);
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var actualSize = ImageDecoders.GetSize(source, cancellationToken);
         await Assert.That(actualSize).IsEqualTo(size);
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<NotSupportedException>();
@@ -93,7 +93,7 @@ public sealed class JpegXlImageTests
     {
         var source = await File.ReadAllBytesAsync(Fixture(AlphaFile), cancellationToken);
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var truncated = source.AsMemory(0, source.Length / sizeof(ushort));
         await Assert.That(() => ImageDecoders.Decode(truncated, pixels, cancellationToken)).Throws<InvalidDataException>();
         await Assert.That(pixels.AsSpan().ContainsAnyExcept((byte)0)).IsFalse();
@@ -107,7 +107,7 @@ public sealed class JpegXlImageTests
     {
         var source = await File.ReadAllBytesAsync(Fixture(AlphaFile), cancellationToken);
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount - 1];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount - 1];
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<ArgumentOutOfRangeException>();
     }
 
@@ -122,7 +122,7 @@ public sealed class JpegXlImageTests
         const int ByteBits = 8;
         var source = await File.ReadAllBytesAsync(Fixture(AlphaFile), cancellationToken);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(Seed);
         for (var trial = 0; trial < Trials; trial++)
         {

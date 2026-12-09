@@ -35,11 +35,11 @@ internal static class MpegVideoIntraFrameWriter
         const int QuantizerBits = 5;
         const int AddressAndModeBits = 2;
         const uint AdjacentIntraMacroblock = 0b11;
-        Span<float> factors = stackalloc float[JpegDctOrder.Coefficients];
+        Span<float> factors = stackalloc float[JpegDiscreteCosineTransformOrder.Coefficients];
         Span<int> predictors = stackalloc int[ComponentCount];
-        Span<int> coefficients = stackalloc int[JpegDctOrder.Coefficients];
+        Span<int> coefficients = stackalloc int[JpegDiscreteCosineTransformOrder.Coefficients];
         MpegVideoIntraEncodeBlock.SetFactors(factors, plan.Quantizer);
-        var bits = new MsbBitWriter(destination);
+        var bits = new MostSignificantBitWriter(destination);
         MpegVideoEncodeHeaders.WritePicture(ref bits, plan.Layout, plan.TemporalReference);
         _ = bits.Complete();
         var sequence = plan.Layout.Sequence;
@@ -61,16 +61,14 @@ internal static class MpegVideoIntraFrameWriter
                     MpegVideoIntraCoefficients.Write(ref bits, coefficients, ref predictors[component], component == 0, sequence.Mpeg2, maps);
                 }
 
-                if (bits.WrittenCount > budget)
+                // Up to a word of bits is still pending, so the check keeps room for it and the padded end of the row cannot pass the budget.
+                if (bits.WrittenCount + sizeof(uint) > budget)
                 {
                     return 0;
                 }
             }
 
-            if (bits.Complete() > budget)
-            {
-                return 0;
-            }
+            _ = bits.Complete();
         }
 
         return bits.WrittenCount;

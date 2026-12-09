@@ -43,8 +43,8 @@ internal static class Jpeg2000LabRows
         var parameters = layout.Parameters;
         var ranges = new Jpeg2000LabRanges(
             Jpeg2000LabRange.Create(source.Lightness, parameters?.Lightness, LightnessRange, 0),
-            Jpeg2000LabRange.Create(source.A, parameters?.A, RedGreenRange, RedGreenOffset),
-            Jpeg2000LabRange.Create(source.B, parameters?.B, YellowBlueRange, YellowBlueOffset));
+            Jpeg2000LabRange.Create(source.GreenRed, parameters?.A, RedGreenRange, RedGreenOffset),
+            Jpeg2000LabRange.Create(source.BlueYellow, parameters?.B, YellowBlueRange, YellowBlueOffset));
         var projection = Jpeg2000LabIlluminants.Get(layout);
         var width = destination.Length / stride;
         var vectorEnd = Jpeg2000LabVectors.Write(source, ranges, projection, destination, stride, premultiplied, token);
@@ -68,16 +68,16 @@ internal static class Jpeg2000LabRows
         var opacity = premultiplied ? source.Alpha.Magnitude(x) : 1;
         if (opacity == 0)
         {
-            destination[..PackedRgbSamples.PixelBytes].Clear();
+            destination[..PackedRedGreenBlueSamples.PixelBytes].Clear();
             return;
         }
 
         var inverse = premultiplied ? source.Alpha.Maximum / (double)opacity : 1;
-        var relative = IccLookupPcs.FromLabRelative(
+        var relative = IccLookupProfileConnectionSpace.FromLabRelative(
             ranges.Lightness.Decode(source.Lightness.Read(x), inverse),
-            ranges.A.Decode(source.A.Read(x), inverse),
-            ranges.B.Decode(source.B.Read(x), inverse));
+            ranges.A.Decode(source.GreenRed.Read(x), inverse),
+            ranges.B.Decode(source.BlueYellow.Read(x), inverse));
         var linear = (projection.X * relative.X) + (projection.Y * relative.Y) + (projection.Z * relative.Z);
-        IccSrgb.WriteLinearRgb(linear, destination);
+        IccSrgb.WriteLinearRedGreenBlue(linear, destination);
     }
 }

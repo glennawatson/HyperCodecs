@@ -14,7 +14,7 @@ namespace HyperCodecs.Images.Jpeg2000;
 internal static class Jpeg2000LabVectors
 {
     /// <summary>The blue lane in the packed linear RGB matrix.</summary>
-    private const int Blue = PackedRgbSamples.PixelBytes - 1;
+    private const int Blue = PackedRedGreenBlueSamples.PixelBytes - 1;
 
     /// <summary>The index of the final pixel in a four-pixel group.</summary>
     private const int LastPixel = 3;
@@ -58,11 +58,11 @@ internal static class Jpeg2000LabVectors
                 inverse = alphaMaximum / Vector256.Max(alpha, Vector256<double>.One);
             }
 
-            var l = ranges.Lightness.Decode(Load(source.Lightness.Samples, x), inverse);
-            var a = ranges.A.Decode(Load(source.A.Samples, x), inverse);
-            var b = ranges.B.Decode(Load(source.B.Samples, x), inverse);
-            IccLookupPcs.FromLabRelative(l, a, b, out var xx, out var yy, out var zz);
-            Store(projection, xx & coverage, yy & coverage, zz & coverage, destination[(x * stride)..], stride);
+            var lightness = ranges.Lightness.Decode(Load(source.Lightness.Samples, x), inverse);
+            var greenRed = ranges.A.Decode(Load(source.GreenRed.Samples, x), inverse);
+            var blueYellow = ranges.B.Decode(Load(source.BlueYellow.Samples, x), inverse);
+            IccLookupProfileConnectionSpace.FromLabRelative(lightness, greenRed, blueYellow, out var tristimulusX, out var tristimulusY, out var tristimulusZ);
+            Store(projection, tristimulusX & coverage, tristimulusY & coverage, tristimulusZ & coverage, destination[(x * stride)..], stride);
         }
 
         return x;
@@ -74,7 +74,7 @@ internal static class Jpeg2000LabVectors
     /// <param name="associated">Whether alpha must also support direct access.</param>
     /// <returns>Whether every required channel is contiguous and unpaletted.</returns>
     private static bool CanReadDirect(scoped in Jpeg2000LabRowChannels source, int width, bool associated) =>
-        Direct(source.Lightness, width) && Direct(source.A, width) && Direct(source.B, width) && (!associated || Direct(source.Alpha, width));
+        Direct(source.Lightness, width) && Direct(source.GreenRed, width) && Direct(source.BlueYellow, width) && (!associated || Direct(source.Alpha, width));
 
     /// <summary>Checks a single sample route for direct vector loads.</summary>
     /// <param name="channel">The sample route.</param>

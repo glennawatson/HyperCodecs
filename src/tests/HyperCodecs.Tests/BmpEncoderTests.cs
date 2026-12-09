@@ -42,14 +42,14 @@ public sealed class BmpEncoderTests
     [Test]
     public async Task Encode_TwoRowsWithMixedAlpha_WritesExactBmp(CancellationToken cancellationToken)
     {
-        var rgba = Convert.FromHexString("11223300AABBCC01010203808899AAFF");
-        var bgra = Convert.FromHexString("33221100CCBBAA0103020180AA9988FF");
-        var expected = new byte[ExpectedPixelOffset + bgra.Length];
+        var redGreenBlueAlpha = Convert.FromHexString("11223300AABBCC01010203808899AAFF");
+        var blueGreenRedAlpha = Convert.FromHexString("33221100CCBBAA0103020180AA9988FF");
+        var expected = new byte[ExpectedPixelOffset + blueGreenRedAlpha.Length];
         Convert.FromHexString(ExpectedHeader).CopyTo(expected.AsSpan());
-        bgra.CopyTo(expected.AsSpan(ExpectedPixelOffset));
+        blueGreenRedAlpha.CopyTo(expected.AsSpan(ExpectedPixelOffset));
         var writer = new ArrayBufferWriter<byte>();
 
-        BmpEncoder.Encode(rgba, new(ExactSide, ExactSide), writer, cancellationToken);
+        BmpEncoder.Encode(redGreenBlueAlpha, new(ExactSide, ExactSide), writer, cancellationToken);
 
         await Assert.That(writer.WrittenSpan.SequenceEqual(expected)).IsTrue();
     }
@@ -61,14 +61,14 @@ public sealed class BmpEncoderTests
     public async Task Encode_WideRow_BoundsRequestsAndPreservesPixels(CancellationToken cancellationToken)
     {
         var size = new ImageSize(WideImage, 1);
-        var rgba = new byte[size.RgbaByteCount];
-        new SeededRandom(0).NextBytes(rgba);
+        var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
+        new SeededRandom(0).NextBytes(redGreenBlueAlpha);
         var writer = new RequestTrackingWriter();
 
-        BmpEncoder.Encode(rgba, size, writer, cancellationToken);
+        BmpEncoder.Encode(redGreenBlueAlpha, size, writer, cancellationToken);
 
         await Assert.That(writer.LargestRequest).IsLessThanOrEqualTo(BlockLimit);
-        await Assert.That(DecodesExactly(writer.WrittenMemory, size, rgba, cancellationToken)).IsTrue();
+        await Assert.That(DecodesExactly(writer.WrittenMemory, size, redGreenBlueAlpha, cancellationToken)).IsTrue();
     }
 
     /// <summary>Verifies that cancellation before encoding leaves the writer unchanged.</summary>
@@ -77,10 +77,10 @@ public sealed class BmpEncoderTests
     public async Task Encode_Cancelled_WritesNothing()
     {
         var writer = new ArrayBufferWriter<byte>();
-        var rgba = new byte[ImageSize.PixelBytes];
+        var redGreenBlueAlpha = new byte[ImageSize.PixelBytes];
         var cancellationToken = new CancellationToken(canceled: true);
 
-        await Assert.That(() => BmpEncoder.Encode(rgba, new(1, 1), writer, cancellationToken)).Throws<OperationCanceledException>();
+        await Assert.That(() => BmpEncoder.Encode(redGreenBlueAlpha, new(1, 1), writer, cancellationToken)).Throws<OperationCanceledException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }
 
@@ -92,8 +92,8 @@ public sealed class BmpEncoderTests
         var shapes = Gen.Select(Gen.Int[1, GeneratedSide], Gen.Int[1, GeneratedSide], static (width, height) => new ImageSize(width, height));
         var cases = Gen.SelectMany(
             shapes,
-            static size => Gen.Byte.Array[size.RgbaByteCount],
-            static (size, rgba) => new SampleImage(size, rgba));
+            static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount],
+            static (size, redGreenBlueAlpha) => new SampleImage(size, redGreenBlueAlpha));
         cases.Sample(
             image => RoundTrips(image, cancellationToken),
             iter: GeneratedImages,
@@ -114,16 +114,16 @@ public sealed class BmpEncoderTests
     /// <summary>Checks that the entire encoded payload fits the image and decodes losslessly.</summary>
     /// <param name="encoded">The complete BMP file.</param>
     /// <param name="size">The original dimensions.</param>
-    /// <param name="rgba">The original packed RGBA pixels.</param>
+    /// <param name="redGreenBlueAlpha">The original packed RGBA pixels.</param>
     /// <param name="cancellationToken">Cancels probing and decoding.</param>
     /// <returns>Whether the file preserves size and samples.</returns>
-    private static bool DecodesExactly(ReadOnlyMemory<byte> encoded, ImageSize size, ReadOnlySpan<byte> rgba, CancellationToken cancellationToken)
+    private static bool DecodesExactly(ReadOnlyMemory<byte> encoded, ImageSize size, ReadOnlySpan<byte> redGreenBlueAlpha, CancellationToken cancellationToken)
     {
-        var actual = new byte[size.RgbaByteCount];
+        var actual = new byte[size.RedGreenBlueAlphaByteCount];
         return encoded.Length == ExpectedPixelOffset + actual.Length
             && BmpImages.GetSize(encoded.Span, cancellationToken) == size
             && BmpImages.Decode(encoded, actual, cancellationToken) == size
-            && actual.AsSpan().SequenceEqual(rgba);
+            && actual.AsSpan().SequenceEqual(redGreenBlueAlpha);
     }
 
     /// <summary>Records the largest span requested by the encoder.</summary>

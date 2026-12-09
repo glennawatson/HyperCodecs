@@ -14,7 +14,7 @@ internal static class JpegLsImage
     private const byte Oversize = 4;
 
     /// <summary>The largest field length encoded by an LSE sizing or DRI marker.</summary>
-    private const int MaxIntegerLength = 4;
+    private const int MaximumIntegerLength = 4;
 
     /// <summary>The bits in a byte when composing variable-width fields.</summary>
     private const int ByteBits = 8;
@@ -53,7 +53,7 @@ internal static class JpegLsImage
         var markers = new JpegLsMarkers(source);
         var headers = ReadHeaders(ref markers, cancellationToken);
         var size = headers.Frame.Size;
-        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, size.RgbaByteCount, nameof(destination));
+        ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, size.RedGreenBlueAlphaByteCount, nameof(destination));
 
         var seen = DecodeScans(ref markers, destination, headers, cancellationToken);
         if (seen != (1 << headers.Frame.Count) - 1)
@@ -325,7 +325,7 @@ internal static class JpegLsImage
     /// <exception cref="InvalidDataException">The field has an invalid length.</exception>
     private static uint ReadVariableInteger(ReadOnlySpan<byte> payload)
     {
-        if (payload.Length is < sizeof(ushort) or > MaxIntegerLength)
+        if (payload.Length is < sizeof(ushort) or > MaximumIntegerLength)
         {
             throw new InvalidDataException("A JPEG-LS preset integer has an invalid length.");
         }

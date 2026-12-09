@@ -51,13 +51,13 @@ public sealed class FlacWideStereoTests
     [Test]
     public Task Decode_GeneratedWideSide_ReconstructsStereo()
     {
-        const int MinBlock = 16;
-        const int MaxBlock = 193;
+        const int MinimumBlock = 16;
+        const int MaximumBlock = 193;
         const int Cases = 128;
         return Gen.Select(
             Gen.Int[LeftSide, MidSide],
             Gen.Int[0, (int)FlacWideStereoInput.Coding.Wasted],
-            Gen.Int[MinBlock, MaxBlock],
+            Gen.Int[MinimumBlock, MaximumBlock],
             Gen.Int,
             static (assignment, coding, size, seed) => FlacWideStereoInput.Create(assignment, (FlacWideStereoInput.Coding)coding, size, seed))
             .SampleAsync(CheckAsync, seed: Seed, iter: Cases, threads: 1);
@@ -80,11 +80,11 @@ public sealed class FlacWideStereoTests
         var side = new long[BlockSize];
         for (var index = 0; index < side.Length; index++)
         {
-            var l = expected[index * Stereo];
-            var r = expected[(index * Stereo) + 1];
-            side[index] = (long)l - r;
-            left[index] = assignment == MidSide ? (int)(((long)l + r) >> 1) : l;
-            right[index] = r;
+            var leftSample = expected[index * Stereo];
+            var rightSample = expected[(index * Stereo) + 1];
+            side[index] = (long)leftSample - rightSample;
+            left[index] = assignment == MidSide ? (int)(((long)leftSample + rightSample) >> 1) : leftSample;
+            right[index] = rightSample;
         }
 
         FlacWideStereo.Restore(side, left, right, assignment);
@@ -115,13 +115,13 @@ public sealed class FlacWideStereoTests
         const int ParameterBits = 5;
         const int Parameter = 30;
         Span<byte> encoded = stackalloc byte[BufferBytes];
-        var writer = new MsbBitWriter(encoded);
+        var writer = new MostSignificantBitWriter(encoded);
         writer.Write(Rice5Method, RiceHeaderBits);
         writer.Write(Parameter, ParameterBits);
         writer.Write(1, quotient + 1);
         writer.Write(remainder, Parameter);
         var length = writer.Complete();
-        var reader = new MsbBitReader(encoded[..length]);
+        var reader = new MostSignificantBitReader(encoded[..length]);
         Span<long> samples = stackalloc long[1];
         var decoded = FlacResidual.Read(ref reader, 1, 0, samples);
         var value = samples[0];

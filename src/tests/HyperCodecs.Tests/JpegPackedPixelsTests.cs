@@ -13,7 +13,7 @@ namespace HyperCodecs.Tests;
 public sealed class JpegPackedPixelsTests
 {
     /// <summary>The number of bytes in a packed RGB pixel.</summary>
-    private const int RgbBytes = 3;
+    private const int RedGreenBlueBytes = 3;
 
     /// <summary>The quality used for comparison of encoded bytes.</summary>
     private const int Quality = 93;
@@ -66,8 +66,8 @@ public sealed class JpegPackedPixelsTests
         var destination = new ArrayBufferWriter<byte>();
         var size = new ImageSize(1, 1);
         const JpegChromaSubsampling Sampling = JpegChromaSubsampling.Yuv420;
-        await Assert.That(() => JpegEncoder.EncodeRgb24([1, 0], size, Quality, Sampling, destination, cancellationToken)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => JpegEncoder.EncodeBgra32([1, 0, 1], size, Quality, Sampling, destination, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => JpegEncoder.EncodeRedGreenBlue24([1, 0], size, Quality, Sampling, destination, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => JpegEncoder.EncodeBlueGreenRedAlpha32([1, 0, 1], size, Quality, Sampling, destination, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(destination.WrittenCount).IsEqualTo(0);
     }
 
@@ -77,16 +77,16 @@ public sealed class JpegPackedPixelsTests
     /// <returns>Whether all sampling profiles emit the same JPEG bytes as the reference path.</returns>
     private static bool MatchesReference(Raster raster, CancellationToken cancellationToken)
     {
-        var pixels = new byte[raster.Size.RgbaByteCount];
-        var rgb24 = new byte[raster.Size.Width * raster.Size.Height * RgbBytes];
+        var pixels = new byte[raster.Size.RedGreenBlueAlphaByteCount];
+        var redGreenBlue24 = new byte[raster.Size.Width * raster.Size.Height * RedGreenBlueBytes];
         var flattened = new byte[pixels.Length];
         new SeededRandom(raster.Seed).NextBytes(pixels);
-        MakeReference(pixels, rgb24, flattened, raster.Opaque);
+        MakeReference(pixels, redGreenBlue24, flattened, raster.Opaque);
         var expected = new ArrayBufferWriter<byte>();
         var actual = new ArrayBufferWriter<byte>();
         foreach (var sampling in Enum.GetValues<JpegChromaSubsampling>())
         {
-            if (!MatchesRgb24(raster.Size, rgb24, expected, actual, sampling, cancellationToken))
+            if (!MatchesRedGreenBlue24(raster.Size, redGreenBlue24, expected, actual, sampling, cancellationToken))
             {
                 return false;
             }
@@ -94,7 +94,7 @@ public sealed class JpegPackedPixelsTests
             expected.ResetWrittenCount();
             actual.ResetWrittenCount();
             JpegEncoder.Encode(flattened, raster.Size, Quality, sampling, expected, cancellationToken);
-            JpegEncoder.EncodeBgra32(pixels, raster.Size, Quality, sampling, actual, cancellationToken);
+            JpegEncoder.EncodeBlueGreenRedAlpha32(pixels, raster.Size, Quality, sampling, actual, cancellationToken);
             if (!actual.WrittenSpan.SequenceEqual(expected.WrittenSpan))
             {
                 return false;
@@ -106,55 +106,55 @@ public sealed class JpegPackedPixelsTests
 
     /// <summary>Compares RGB24 with the same RGB samples expanded to four bytes per pixel.</summary>
     /// <param name="size">The image dimensions.</param>
-    /// <param name="rgb24">The packed RGB samples.</param>
+    /// <param name="redGreenBlue24">The packed RGB samples.</param>
     /// <param name="expected">Reusable writer for the expanded image.</param>
     /// <param name="actual">Reusable writer for the packed image.</param>
     /// <param name="sampling">The requested chroma resolution.</param>
     /// <param name="cancellationToken">Cancels encoding.</param>
     /// <returns>Whether the encoded bytes match.</returns>
-    private static bool MatchesRgb24(
+    private static bool MatchesRedGreenBlue24(
         ImageSize size,
-        ReadOnlySpan<byte> rgb24,
+        ReadOnlySpan<byte> redGreenBlue24,
         ArrayBufferWriter<byte> expected,
         ArrayBufferWriter<byte> actual,
         JpegChromaSubsampling sampling,
         CancellationToken cancellationToken)
     {
-        var expanded = new byte[size.RgbaByteCount];
-        for (var source = 0; source < rgb24.Length; source += RgbBytes)
+        var expanded = new byte[size.RedGreenBlueAlphaByteCount];
+        for (var source = 0; source < redGreenBlue24.Length; source += RedGreenBlueBytes)
         {
-            rgb24.Slice(source, RgbBytes).CopyTo(expanded.AsSpan(source / RgbBytes * ImageSize.PixelBytes));
+            redGreenBlue24.Slice(source, RedGreenBlueBytes).CopyTo(expanded.AsSpan(source / RedGreenBlueBytes * ImageSize.PixelBytes));
         }
 
         expected.ResetWrittenCount();
         actual.ResetWrittenCount();
         JpegEncoder.Encode(expanded, size, Quality, sampling, expected, cancellationToken);
-        JpegEncoder.EncodeRgb24(rgb24, size, Quality, sampling, actual, cancellationToken);
+        JpegEncoder.EncodeRedGreenBlue24(redGreenBlue24, size, Quality, sampling, actual, cancellationToken);
         return actual.WrittenSpan.SequenceEqual(expected.WrittenSpan);
     }
 
     /// <summary>Creates independent opaque RGB and white-matted RGB views of a BGRA input.</summary>
-    /// <param name="bgra">The straight, blue-first source pixels.</param>
-    /// <param name="rgb24">The three-byte reference pixels.</param>
+    /// <param name="blueGreenRedAlpha">The straight, blue-first source pixels.</param>
+    /// <param name="redGreenBlue24">The three-byte reference pixels.</param>
     /// <param name="flattened">The four-byte reference pixels after compositing.</param>
     /// <param name="opaque">Whether to force full opacity on the source pixels.</param>
-    private static void MakeReference(Span<byte> bgra, Span<byte> rgb24, Span<byte> flattened, bool opaque)
+    private static void MakeReference(Span<byte> blueGreenRedAlpha, Span<byte> redGreenBlue24, Span<byte> flattened, bool opaque)
     {
-        const int RedIndex = RgbBytes - 1;
-        for (var i = 0; i < bgra.Length; i += ImageSize.PixelBytes)
+        const int RedIndex = RedGreenBlueBytes - 1;
+        for (var index = 0; index < blueGreenRedAlpha.Length; index += ImageSize.PixelBytes)
         {
             if (opaque)
             {
-                bgra[i + RgbBytes] = byte.MaxValue;
+                blueGreenRedAlpha[index + RedGreenBlueBytes] = byte.MaxValue;
             }
 
-            var alpha = bgra[i + RgbBytes];
-            var offset = i / ImageSize.PixelBytes * RgbBytes;
-            for (var channel = 0; channel < RgbBytes; channel++)
+            var alpha = blueGreenRedAlpha[index + RedGreenBlueBytes];
+            var offset = index / ImageSize.PixelBytes * RedGreenBlueBytes;
+            for (var channel = 0; channel < RedGreenBlueBytes; channel++)
             {
-                var sample = bgra[i + RedIndex - channel];
-                rgb24[offset + channel] = sample;
-                flattened[i + channel] = JpegBgraMatteTests.Reference(sample, alpha);
+                var sample = blueGreenRedAlpha[index + RedIndex - channel];
+                redGreenBlue24[offset + channel] = sample;
+                flattened[index + channel] = JpegBlueGreenRedAlphaMatteTests.Reference(sample, alpha);
             }
         }
     }

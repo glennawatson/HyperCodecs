@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.JpegXr;
 
-/// <summary>One DC transform coefficient or quantizer for each image component.</summary>
+/// <summary>One average transform coefficient or quantizer for each image component.</summary>
 /// <param name="Y">The luma value.</param>
 /// <param name="U">The first chroma value; zero for grayscale coefficients.</param>
 /// <param name="V">The second chroma value; zero for grayscale coefficients.</param>
@@ -16,7 +16,7 @@ internal readonly record struct JpegXrCoefficients(int Y, int U, int V)
     /// <summary>The required gradient ratio to prefer one predictor over the average.</summary>
     private const int DirectionThreshold = 4;
 
-    /// <summary>Selects the quantized DC predictor from the available neighboring macroblocks.</summary>
+    /// <summary>Selects the quantized average predictor from the available neighboring macroblocks.</summary>
     /// <param name="left">The preceding macroblock in the same row.</param>
     /// <param name="top">The macroblock directly above the current one.</param>
     /// <param name="corner">The macroblock above and to the left of the current one.</param>

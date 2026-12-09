@@ -48,7 +48,7 @@ public class HyperCodecsExifWriterBenchmarks
     public int WriteJpegApp1()
     {
         _output.ResetWrittenCount();
-        ExifMetadataWriter.WriteJpegApp1(in _metadata, _output, CancellationToken.None);
+        ExifMetadataWriter.WriteJpegApplication1(in _metadata, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 }

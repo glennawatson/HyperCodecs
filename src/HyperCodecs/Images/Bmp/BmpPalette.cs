@@ -10,7 +10,7 @@ namespace HyperCodecs.Images.Bmp;
 internal static class BmpPalette
 {
     /// <summary>The maximum number of entries in an indexed bitmap.</summary>
-    internal const int MaxEntries = 1 << BmpHeader.IndexDepth;
+    internal const int MaximumEntries = 1 << BmpHeader.IndexDepth;
 
     /// <summary>The byte offset of the red sample in RGBTRIPLE and RGBQUAD.</summary>
     internal const int RedByte = 2;
@@ -23,9 +23,9 @@ internal static class BmpPalette
     internal static void Read(ReadOnlySpan<byte> source, Span<uint> destination, int stride, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        for (var i = 0; i < destination.Length; i++)
+        for (var index = 0; index < destination.Length; index++)
         {
-            destination[i] = ReadBgr(source[(i * stride)..]);
+            destination[index] = ReadBlueGreenRed(source[(index * stride)..]);
         }
     }
 
@@ -33,7 +33,7 @@ internal static class BmpPalette
     /// <param name="source">The bytes starting at the blue component.</param>
     /// <returns>The little-endian RGBA pixel.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static uint ReadBgr(ReadOnlySpan<byte> source) => Pack(source[RedByte], source[1], source[0], byte.MaxValue);
+    internal static uint ReadBlueGreenRed(ReadOnlySpan<byte> source) => Pack(source[RedByte], source[1], source[0], byte.MaxValue);
 
     /// <summary>Combines straight-alpha samples in little-endian RGBA order.</summary>
     /// <param name="red">The red sample.</param>
@@ -42,7 +42,7 @@ internal static class BmpPalette
     /// <param name="alpha">The opacity sample.</param>
     /// <returns>The packed RGBA pixel.</returns>
     internal static uint Pack(uint red, uint green, uint blue, uint alpha) =>
-        red | (green << BmpHeader.IndexDepth) | (blue << BmpHeader.WordDepth) | (alpha << BmpHeader.BgrDepth);
+        red | (green << BmpHeader.IndexDepth) | (blue << BmpHeader.WordDepth) | (alpha << BmpHeader.BlueGreenRedDepth);
 
     /// <summary>Returns a colour after validating its index against the colour table.</summary>
     /// <param name="palette">The unpacked RGBA palette.</param>

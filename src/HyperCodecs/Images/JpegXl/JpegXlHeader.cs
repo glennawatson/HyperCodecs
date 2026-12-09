@@ -36,7 +36,7 @@ internal static class JpegXlHeader
         var height = ReadDimension(ref bits, small);
         var ratio = (int)bits.Read(AspectBits) * sizeof(ushort);
         var width = ratio == 0 ? ReadDimension(ref bits, small) : (long)height * AspectRatios[ratio] / AspectRatios[ratio + 1];
-        if (width is 0 or > int.MaxValue)
+        if (width > int.MaxValue)
         {
             throw new InvalidDataException("Invalid JPEG XL image width.");
         }

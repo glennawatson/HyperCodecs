@@ -37,7 +37,7 @@ internal static class Av1PaletteInput
         {
             colors[0] = Math.Min(first, (byte)(byte.MaxValue - 1));
             colors[1] = (byte)(colors[0] + 1);
-            return Av1Palette.MinColors;
+            return Av1Palette.MinimumColors;
         }
 
         var otherPixel = pixels[other + 1];
@@ -49,7 +49,7 @@ internal static class Av1PaletteInput
 
         colors[0] = Math.Min(first, second);
         colors[1] = Math.Max(first, second);
-        return Av1Palette.MinColors;
+        return Av1Palette.MinimumColors;
     }
 
     /// <summary>Writes the visible indices and extends each edge to the padded mode grid.</summary>
@@ -63,7 +63,7 @@ internal static class Av1PaletteInput
     {
         var stride = size.Width * ImageSize.PixelBytes;
         var lowPixel = PackLuma(colors[0]);
-        var binary = colors.Length == Av1Palette.MinColors;
+        var binary = colors.Length == Av1Palette.MinimumColors;
         Span<byte> lookup = binary ? [] : stackalloc byte[LumaValues];
         if (!binary)
         {
@@ -219,8 +219,7 @@ internal static class Av1PaletteInput
     /// <exception cref="NotSupportedException">The samples are not all equal or the pixel is not opaque.</exception>
     private static byte ReadLuma(uint pixel)
     {
-        const int LeadingByteShift = 24;
-        var luma = (byte)(BitConverter.IsLittleEndian ? pixel : pixel >> LeadingByteShift);
+        var luma = (byte)pixel;
         if (pixel != PackLuma(luma))
         {
             throw new NotSupportedException("AVIF encoding supports only opaque grayscale pixels.");

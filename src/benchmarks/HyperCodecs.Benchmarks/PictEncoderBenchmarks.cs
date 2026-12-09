@@ -22,10 +22,10 @@ public class PictEncoderBenchmarks
     private static readonly ImageSize Size = new(Side, Side);
 
     /// <summary>The RGBA samples reused by all iterations.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The reusable encoded output.</summary>
-    private readonly ArrayBufferWriter<byte> _output = new(Size.RgbaByteCount + MetadataBytes);
+    private readonly ArrayBufferWriter<byte> _output = new(Size.RedGreenBlueAlphaByteCount + MetadataBytes);
 
     /// <summary>Gets or sets whether the input exercises repeated rather than literal PackBits blocks.</summary>
     [Params(false, true)]

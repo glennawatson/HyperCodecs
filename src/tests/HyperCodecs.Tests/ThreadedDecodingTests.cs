@@ -87,7 +87,7 @@ public sealed class ThreadedDecodingTests
         var decoded = 0;
         while (container.ReadPacket(packet))
         {
-            decoder.MaxThreads = threads;
+            decoder.MaximumThreads = threads;
             threads = (threads % MostThreads) + 1;
             decoder.Decode(packet, frames);
             decoded += frames.Count;
@@ -108,6 +108,6 @@ public sealed class ThreadedDecodingTests
         using var container = MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, FixtureFolder, "h264-intra-baseline.mp4")) ?? throw new InvalidDataException("The file did not open.");
         using var decoder = VideoDecoders.Create(container.Tracks[container.FindTrack(MediaTrackKind.Video)]) ?? throw new NotSupportedException("No decoder.");
 
-        await Assert.That(() => decoder.MaxThreads = 0).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => decoder.MaximumThreads = 0).Throws<ArgumentOutOfRangeException>();
     }
 }

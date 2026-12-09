@@ -16,12 +16,12 @@ internal sealed class H264OutputQueue
 
     /// <summary>Takes a decoded frame and gives out the frames that can leave.</summary>
     /// <param name="frame">The frame and its picture order count.</param>
-    /// <param name="isIdr">Whether the frame starts a new coded video sequence, so every frame before it leaves first.</param>
+    /// <param name="isInstantaneousDecodingRefresh">Whether the frame starts a new coded video sequence, so every frame before it leaves first.</param>
     /// <param name="limit">The most frames that may wait after this call.</param>
     /// <param name="output">Receives the frames that leave, in output order.</param>
-    internal void Add(H264PendingFrame frame, bool isIdr, int limit, List<VideoFrame> output)
+    internal void Add(H264PendingFrame frame, bool isInstantaneousDecodingRefresh, int limit, List<VideoFrame> output)
     {
-        if (isIdr)
+        if (isInstantaneousDecodingRefresh)
         {
             Flush(output);
         }
@@ -54,7 +54,7 @@ internal sealed class H264OutputQueue
         var first = 0;
         for (var index = 1; index < _pending.Count; index++)
         {
-            if (_pending[index].Poc < _pending[first].Poc)
+            if (_pending[index].PictureOrderCount < _pending[first].PictureOrderCount)
             {
                 first = index;
             }

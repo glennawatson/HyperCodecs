@@ -82,23 +82,20 @@ internal static unsafe class ImageIoWrite
         }
 
         using var colorSpace = ImageIoPixels.CreateSrgb();
-        if (colorSpace.Handle == 0)
-        {
-            return default;
-        }
-
-        return new(NativeMethods.CGImageCreate(
-            (nuint)size.Width,
-            (nuint)size.Height,
-            ImageIoPixels.ComponentBits,
-            ImageIoPixels.BitsPerPixel,
-            (nuint)size.Width * ImageIoPixels.BytesPerPixel,
-            colorSpace.Handle,
-            ImageIoPixels.ByteOrderBig | ImageIoPixels.SkipLast,
-            provider.Handle,
-            0,
-            0,
-            0));
+        return colorSpace.Handle == 0
+            ? default
+            : new(NativeMethods.CoreGraphicsImageCreate(
+                (nuint)size.Width,
+                (nuint)size.Height,
+                ImageIoPixels.ComponentBits,
+                ImageIoPixels.BitsPerPixel,
+                (nuint)size.Width * ImageIoPixels.BytesPerPixel,
+                colorSpace.Handle,
+                ImageIoPixels.ByteOrderBig | ImageIoPixels.SkipLast,
+                provider.Handle,
+                0,
+                0,
+                0));
     }
 
     /// <summary>Writes the native image to a Core Foundation data object and commits the completed file.</summary>
@@ -110,21 +107,21 @@ internal static unsafe class ImageIoWrite
     private static bool TryWriteImage(nint image, ReadOnlySpan<byte> type, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var data = new ImageIoObject(NativeMethods.CFDataCreateMutable(0, 0));
+        using var data = new ImageIoObject(NativeMethods.CoreFoundationDataCreateMutable(0, 0));
         using var identifier = CreateIdentifier(type);
         if (data.Handle == 0 || identifier.Handle == 0)
         {
             return false;
         }
 
-        using var encoder = new ImageIoObject(NativeMethods.CGImageDestinationCreateWithData(data.Handle, identifier.Handle, 1, 0));
+        using var encoder = new ImageIoObject(NativeMethods.CoreGraphicsImageDestinationCreateWithData(data.Handle, identifier.Handle, 1, 0));
         if (encoder.Handle == 0)
         {
             return false;
         }
 
-        NativeMethods.CGImageDestinationAddImage(encoder.Handle, image, 0);
-        return NativeMethods.CGImageDestinationFinalize(encoder.Handle) != 0 && TryCommitFile(data.Handle, destination, cancellationToken);
+        NativeMethods.CoreGraphicsImageDestinationAddImage(encoder.Handle, image, 0);
+        return NativeMethods.CoreGraphicsImageDestinationFinalize(encoder.Handle) != 0 && TryCommitFile(data.Handle, destination, cancellationToken);
     }
 
     /// <summary>Creates the Core Foundation string used to select the encoder.</summary>
@@ -134,7 +131,7 @@ internal static unsafe class ImageIoWrite
     {
         fixed (byte* characters = type)
         {
-            return new(NativeMethods.CFStringCreateWithCString(0, characters, Utf8Encoding));
+            return new(NativeMethods.CoreFoundationStringCreateWithCString(0, characters, Utf8Encoding));
         }
     }
 
@@ -145,15 +142,16 @@ internal static unsafe class ImageIoWrite
     /// <returns>Whether the file length fits in one span.</returns>
     private static bool TryCommitFile(nint data, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
-        var count = NativeMethods.CFDataGetLength(data);
-        var bytes = NativeMethods.CFDataGetBytePtr(data);
+        var count = NativeMethods.CoreFoundationDataGetLength(data);
+        var bytes = NativeMethods.CoreFoundationDataGetBytePointer(data);
         if (count <= 0 || count > int.MaxValue || bytes is null)
         {
             return false;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        destination.Write(new ReadOnlySpan<byte>(bytes, (int)count));
+        ReadOnlySpan<byte> encoded = new(bytes, (int)count);
+        destination.Write(encoded);
         return true;
     }
 

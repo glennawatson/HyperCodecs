@@ -30,7 +30,7 @@ internal static class Jpeg2000IccLookupRaster
         Span<byte> destination,
         CancellationToken token)
     {
-        Span<float> deviceSamples = stackalloc float[BatchWidth * IccLookupClut.MaxChannels];
+        Span<float> deviceSamples = stackalloc float[BatchWidth * IccLookupColorLookupTable.MaximumChannels];
         var width = samples.Size.Width;
         for (var row = 0; row < samples.Size.Height; row++)
         {
@@ -106,7 +106,7 @@ internal static class Jpeg2000IccLookupRaster
                     }
                 }
 
-                IccSrgb.WriteRgb(lookup.ToXyz(pixel, token), destination);
+                IccSrgb.WriteRedGreenBlue(lookup.ToXyz(pixel, token), destination);
                 destination[AlphaIndex] = (byte)((alpha * byte.MaxValue) + Half);
             }
 

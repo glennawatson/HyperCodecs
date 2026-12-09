@@ -94,7 +94,7 @@ public sealed class AviEncoderTests
     {
         var size = new ImageSize(1, 1);
         var frames = new ReadOnlyMemory<byte>[MultiBlockIndexCount];
-        Array.Fill(frames, new byte[size.RgbaByteCount]);
+        Array.Fill(frames, new byte[size.RedGreenBlueAlphaByteCount]);
         var writer = new ArrayBufferWriter<byte>();
         AviEncoder.Encode(frames, size, new(1, 1), writer, cancellationToken);
         await Assert.That(writer.WrittenSpan.Slice(LastIndexEntryOffset, IndexEntryLength).SequenceEqual<byte>([
@@ -109,7 +109,7 @@ public sealed class AviEncoderTests
     public async Task Encode_LaterFrameHasWrongLength_LeavesWriterUntouched(CancellationToken cancellationToken)
     {
         var size = new ImageSize(1, 1);
-        ReadOnlyMemory<byte>[] frames = [new byte[size.RgbaByteCount], ReadOnlyMemory<byte>.Empty];
+        ReadOnlyMemory<byte>[] frames = [new byte[size.RedGreenBlueAlphaByteCount], ReadOnlyMemory<byte>.Empty];
         var writer = new ArrayBufferWriter<byte>();
         await Assert.That(() => AviEncoder.Encode(frames, size, new(1, 1), writer, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
@@ -124,7 +124,7 @@ public sealed class AviEncoderTests
         using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         await cancelled.CancelAsync();
         var size = new ImageSize(1, 1);
-        ReadOnlyMemory<byte>[] frames = [new byte[size.RgbaByteCount]];
+        ReadOnlyMemory<byte>[] frames = [new byte[size.RedGreenBlueAlphaByteCount]];
         var writer = new ArrayBufferWriter<byte>();
         await Assert.That(() => AviEncoder.Encode(frames, size, new(1, 1), writer, cancelled.Token)).Throws<OperationCanceledException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
@@ -162,7 +162,7 @@ public sealed class AviEncoderTests
     /// <summary>Verifies that the scalar tail agrees with vector conversion and zeros every unused byte.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task CopyBgrx_MixedVectorAndTail_MatchesScalarOutput()
+    public async Task CopyBlueGreenRedUnused_MixedVectorAndTail_MatchesScalarOutput()
     {
         byte[] source = [
             0x01, 0xA1, 0xB1, 0xC1, 0x02, 0xA2, 0xB2, 0xC2,
@@ -176,8 +176,8 @@ public sealed class AviEncoderTests
         ];
         var scalar = new byte[source.Length];
         var optimized = new byte[source.Length];
-        AviRaster.CopyBgrx(source, scalar, vectorize: false);
-        AviRaster.CopyBgrx(source, optimized, Vector128.IsHardwareAccelerated);
+        AviRaster.CopyBlueGreenRedUnused(source, scalar, vectorize: false);
+        AviRaster.CopyBlueGreenRedUnused(source, optimized, Vector128.IsHardwareAccelerated);
         await Assert.That(scalar.AsSpan().SequenceEqual(expected)).IsTrue();
         await Assert.That(optimized.AsSpan().SequenceEqual(expected)).IsTrue();
     }

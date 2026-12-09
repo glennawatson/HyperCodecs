@@ -26,13 +26,13 @@ internal readonly record struct Vp8VideoQuantizers(int Index, int LumaConstantDe
     private const int MaximumIndex = (1 << IndexBits) - 1;
 
     /// <summary>The upper bound on the chroma DC multiplier.</summary>
-    private const int MaximumChromaDc = 132;
+    private const int MaximumChromaAverage = 132;
 
     /// <summary>The lower bound on the luma Walsh AC multiplier.</summary>
-    private const int MinimumWalshAc = 8;
+    private const int MinimumWalshDetail = 8;
 
     /// <summary>The percentage scale of the luma Walsh AC multiplier.</summary>
-    private const int WalshAcScale = 155;
+    private const int WalshDetailScale = 155;
 
     /// <summary>The denominator used for scaling by an integer percentage.</summary>
     private const int Percent = 100;
@@ -40,7 +40,7 @@ internal readonly record struct Vp8VideoQuantizers(int Index, int LumaConstantDe
     /// <summary>Reads the base quantizer and five signed deltas in wire order.</summary>
     /// <param name="bits">The current position in the boolean-coded partition.</param>
     /// <returns>The decoded values for the current frame or prediction unit.</returns>
-    internal static Vp8VideoQuantizers Read(scoped ref Vp8Bool bits) =>
+    internal static Vp8VideoQuantizers Read(scoped ref Vp8Boolean bits) =>
         new(
             bits.Literal(IndexBits),
             bits.OptionalSigned(DeltaBits),
@@ -54,14 +54,14 @@ internal readonly record struct Vp8VideoQuantizers(int Index, int LumaConstantDe
     /// <returns>The adjusted values used in reconstruction.</returns>
     internal Vp8Quantization Resolve(int index)
     {
-        var constantCoefficientQuantizers = Vp8Tables.DcQuantizers;
-        var remainingCoefficientQuantizers = Vp8Tables.AcQuantizers;
+        var constantCoefficientQuantizers = Vp8Tables.AverageQuantizers;
+        var remainingCoefficientQuantizers = Vp8Tables.DetailQuantizers;
         return new(
             constantCoefficientQuantizers[Clamp(index + LumaConstantDelta)],
             remainingCoefficientQuantizers[Clamp(index)],
             constantCoefficientQuantizers[Clamp(index + WalshConstantDelta)] << 1,
-            Math.Max(MinimumWalshAc, (remainingCoefficientQuantizers[Clamp(index + WalshRemainingDelta)] * WalshAcScale) / Percent),
-            Math.Min(MaximumChromaDc, (int)constantCoefficientQuantizers[Clamp(index + ChromaConstantDelta)]),
+            Math.Max(MinimumWalshDetail, (remainingCoefficientQuantizers[Clamp(index + WalshRemainingDelta)] * WalshDetailScale) / Percent),
+            Math.Min(MaximumChromaAverage, (int)constantCoefficientQuantizers[Clamp(index + ChromaConstantDelta)]),
             remainingCoefficientQuantizers[Clamp(index + ChromaRemainingDelta)]);
     }
 

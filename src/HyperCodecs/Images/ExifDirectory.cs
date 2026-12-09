@@ -14,7 +14,7 @@ public enum ExifDirectory
     Exif = 1,
 
     /// <summary>The geographic metadata directory.</summary>
-    Gps = 2,
+    GlobalPositioningSystem = 2,
 
     /// <summary>The interoperability metadata directory.</summary>
     Interoperability = 3,

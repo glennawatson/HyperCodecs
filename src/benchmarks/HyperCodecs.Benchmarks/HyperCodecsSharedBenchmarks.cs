@@ -42,13 +42,13 @@ public class HyperCodecsSharedBenchmarks
     private const int ScaledHeight = 360;
 
     /// <summary>The bytes in a pixel of the converted picture.</summary>
-    private const int BgraBytes = 4;
+    private const int BlueGreenRedAlphaBytes = 4;
 
     /// <summary>The bytes the checksums read.</summary>
     private const int ChecksumBytes = 65_536;
 
     /// <summary>The coefficients in a block of the inverse MDCT.</summary>
-    private const int MdctSize = 1_024;
+    private const int TransformSize = 1_024;
 
     /// <summary>The factor between a plane and its subsampled chroma, and between coefficients and samples.</summary>
     private const int ChromaScale = 2;
@@ -78,7 +78,7 @@ public class HyperCodecsSharedBenchmarks
     private VideoFrame? _frame;
 
     /// <summary>The converted picture.</summary>
-    private byte[]? _bgra;
+    private byte[]? _blueGreenRedAlpha;
 
     /// <summary>The scaled picture.</summary>
     private byte[]? _scaled;
@@ -90,16 +90,16 @@ public class HyperCodecsSharedBenchmarks
     private byte[]? _pairs;
 
     /// <summary>The blue chroma plane of the NV12 picture.</summary>
-    private byte[]? _cb;
+    private byte[]? _chromaBlue;
 
     /// <summary>The red chroma plane of the NV12 picture.</summary>
-    private byte[]? _cr;
+    private byte[]? _chromaRed;
 
     /// <summary>The bytes the checksums read.</summary>
     private byte[]? _bytes;
 
     /// <summary>The inverse MDCT.</summary>
-    private InverseMdct? _mdct;
+    private InverseModifiedDiscreteCosineTransform? _inverseTransform;
 
     /// <summary>The coefficients of the inverse MDCT.</summary>
     private float[]? _spectrum;
@@ -121,18 +121,18 @@ public class HyperCodecsSharedBenchmarks
         RandomNumberGenerator.Fill(_frame.Y);
         RandomNumberGenerator.Fill(_frame.U);
         RandomNumberGenerator.Fill(_frame.V);
-        _bgra = new byte[Width * Height * BgraBytes];
+        _blueGreenRedAlpha = new byte[Width * Height * BlueGreenRedAlphaBytes];
         _scaler = new(ScaledWidth, ScaledHeight);
         _scaled = new byte[_scaler.ByteCount];
         _pairs = new byte[Width * (Height / ChromaScale)];
         RandomNumberGenerator.Fill(_pairs);
-        _cb = new byte[_pairs.Length / ChromaScale];
-        _cr = new byte[_pairs.Length / ChromaScale];
+        _chromaBlue = new byte[_pairs.Length / ChromaScale];
+        _chromaRed = new byte[_pairs.Length / ChromaScale];
         _bytes = new byte[ChecksumBytes];
         RandomNumberGenerator.Fill(_bytes);
-        _mdct = new(MdctSize);
-        _spectrum = Floats(MdctSize);
-        _samples = new float[MdctSize * ChromaScale];
+        _inverseTransform = new(TransformSize);
+        _spectrum = Floats(TransformSize);
+        _samples = new float[TransformSize * ChromaScale];
     }
 
     /// <summary>Resamples 44.1 kHz stereo sound to 48 kHz.</summary>
@@ -140,9 +140,9 @@ public class HyperCodecsSharedBenchmarks
     [Benchmark]
     public int Resample()
     {
-        _resampler!.Reset();
-        _resampled!.Clear();
-        _resampler.Process(_stereo!, _resampled);
+        Required.Value(_resampler).Reset();
+        Required.Value(_resampled).Clear();
+        _resampler.Process(Required.Value(_stereo), _resampled);
         return _resampled.Count;
     }
 
@@ -151,17 +151,17 @@ public class HyperCodecsSharedBenchmarks
     [Benchmark]
     public float MixSurround()
     {
-        ChannelMixer.Mix(_surround!, SurroundChannels, _left!, _right!);
-        return _left![0];
+        ChannelMixer.Mix(Required.Value(_surround), SurroundChannels, Required.Value(_left), Required.Value(_right));
+        return Required.Value(_left)[0];
     }
 
     /// <summary>Converts a 720p picture to BGRA.</summary>
     /// <returns>The first byte.</returns>
     [Benchmark]
-    public byte ConvertToBgra()
+    public byte ConvertToBlueGreenRedAlpha()
     {
-        YuvConverter.ToBgra(_frame!, ColorMatrix.Bt709Limited, _bgra!);
-        return _bgra![0];
+        LumaChromaConverter.ToBlueGreenRedAlpha(Required.Value(_frame), ColorMatrix.Bt709Limited, Required.Value(_blueGreenRedAlpha));
+        return Required.Value(_blueGreenRedAlpha)[0];
     }
 
     /// <summary>Scales a 720p picture to 360p and converts it to BGRA.</summary>
@@ -169,8 +169,8 @@ public class HyperCodecsSharedBenchmarks
     [Benchmark]
     public byte ScalePicture()
     {
-        _scaler!.Scale(_frame!, _scaled!);
-        return _scaled![0];
+        Required.Value(_scaler).Scale(Required.Value(_frame), Required.Value(_scaled));
+        return Required.Value(_scaled)[0];
     }
 
     /// <summary>Splits the interleaved chroma of a 720p NV12 picture into two planes.</summary>
@@ -178,27 +178,27 @@ public class HyperCodecsSharedBenchmarks
     [Benchmark]
     public byte DeinterleaveChroma()
     {
-        Nv12Planes.Deinterleave(_pairs!, _cb!, _cr!);
-        return _cb![0];
+        Nv12Planes.Deinterleave(Required.Value(_pairs), Required.Value(_chromaBlue), Required.Value(_chromaRed));
+        return Required.Value(_chromaBlue)[0];
     }
 
     /// <summary>Runs CRC-8 over 64 KiB.</summary>
     /// <returns>The checksum.</returns>
     [Benchmark]
-    public byte Crc8Block() => Crc8.Compute(_bytes!);
+    public byte CyclicRedundancyCheck8Block() => CyclicRedundancyCheck8.Compute(Required.Value(_bytes));
 
     /// <summary>Runs CRC-16 over 64 KiB.</summary>
     /// <returns>The checksum.</returns>
     [Benchmark]
-    public ushort Crc16Block() => Crc16.Compute(_bytes!);
+    public ushort CyclicRedundancyCheck16Block() => CyclicRedundancyCheck16.Compute(Required.Value(_bytes));
 
     /// <summary>Runs one inverse MDCT of 1024 coefficients.</summary>
     /// <returns>The first sample.</returns>
     [Benchmark]
     public float InverseTransform()
     {
-        _mdct!.Inverse(_spectrum!, _samples!);
-        return _samples![0];
+        Required.Value(_inverseTransform).Inverse(Required.Value(_spectrum), Required.Value(_samples));
+        return Required.Value(_samples)[0];
     }
 
     /// <summary>Makes random samples between -1 and 1.</summary>

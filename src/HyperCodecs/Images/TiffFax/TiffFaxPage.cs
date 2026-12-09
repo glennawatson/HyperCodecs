@@ -32,7 +32,7 @@ internal static class TiffFaxPage
     private const uint ModifiedRead = 1 << 2;
 
     /// <summary>The CodingMethods bit for T.6 compression.</summary>
-    private const uint Mmr = 1 << 3;
+    private const uint ModifiedModifiedRead = 1 << 3;
 
     /// <summary>The CodingMethods bit for unspecified compression.</summary>
     private const uint UnspecifiedCoding = 1;
@@ -149,7 +149,7 @@ internal static class TiffFaxPage
         var compression = page.ReadScalar(TiffFaxTag.Compression, TiffFaxField.Short);
         if (compression == Group4Compression && page.ReadScalar(TiffFaxTag.T6Options, TiffFaxField.Long) == 0)
         {
-            return Mmr;
+            return ModifiedModifiedRead;
         }
 
         if (compression == Group3Compression && page.ReadScalar(TiffFaxTag.T4Options, TiffFaxField.Long) is uint options

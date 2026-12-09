@@ -7,7 +7,7 @@ using System.Diagnostics;
 namespace HyperCodecs.H265;
 
 /// <summary>The sequence and picture parameter sets a picture uses.</summary>
-/// <param name="Sps">The sequence parameter set.</param>
-/// <param name="Pps">The picture parameter set.</param>
-[DebuggerDisplay("H265ParameterPair: sequence {Sps.Id}, picture {Pps.Id}")]
-internal readonly record struct H265ParameterPair(H265Sps Sps, H265Pps Pps);
+/// <param name="SequenceParameterSet">The sequence parameter set.</param>
+/// <param name="PictureParameterSet">The picture parameter set.</param>
+[DebuggerDisplay("H265ParameterPair: sequence {SequenceParameterSet.Identifier}, picture {PictureParameterSet.Identifier}")]
+internal readonly record struct H265ParameterPair(H265SequenceParameterSet SequenceParameterSet, H265PictureParameterSet PictureParameterSet);

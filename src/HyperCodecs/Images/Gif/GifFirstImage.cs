@@ -59,16 +59,16 @@ public readonly ref struct GifFirstImage
     public bool IsOpaque => !_source.IsEmpty && _frame.Covers(Size) && _frame.Control.TransparentIndex < 0;
 
     /// <summary>Gets the buffer length for packed RGB24 output, when <see cref="IsOpaque"/> is true.</summary>
-    public int Rgb24ByteCount => Size.Width * Size.Height * GifColours.EntryBytes;
+    public int RedGreenBlue24ByteCount => Size.Width * Size.Height * GifColours.EntryBytes;
 
     /// <summary>Decodes the first image into straight-alpha BGRA8, with transparent pixels outside its rectangle.</summary>
-    /// <param name="destination">A packed buffer of at least <see cref="ImageSize.RgbaByteCount"/> bytes for <see cref="Size"/>.</param>
+    /// <param name="destination">A packed buffer of at least <see cref="ImageSize.RedGreenBlueAlphaByteCount"/> bytes for <see cref="Size"/>.</param>
     /// <param name="cancellationToken">Cancels decoding of the first image.</param>
     /// <exception cref="ArgumentOutOfRangeException">The destination is too short.</exception>
     /// <exception cref="ArgumentException">The destination overlaps the encoded GIF.</exception>
     /// <exception cref="InvalidOperationException">No GIF was opened.</exception>
     /// <exception cref="InvalidDataException">The first image's compressed data is invalid or incomplete.</exception>
-    public void DecodeBgra32(Span<byte> destination, CancellationToken cancellationToken)
+    public void DecodeBlueGreenRedAlpha32(Span<byte> destination, CancellationToken cancellationToken)
     {
         var output = MemoryMarshal.Cast<byte, uint>(ValidateDestination(destination, ImageSize.PixelBytes, cancellationToken));
         if (!_frame.Covers(Size))
@@ -76,22 +76,22 @@ public readonly ref struct GifFirstImage
             ClearOutsideImage(output, cancellationToken);
         }
 
-        Span<uint> colours = stackalloc uint[GifColours.MaxColours];
-        var palette = GifColours.ReadBgra(_table, colours, _frame.Control.TransparentIndex, _data.MinimumWidth, _mode == GifFirstImageReadMode.PdfCompatible);
+        Span<uint> colours = stackalloc uint[GifColours.MaximumColours];
+        var palette = GifColours.ReadBlueGreenRedAlpha(_table, colours, _frame.Control.TransparentIndex, _data.MinimumWidth, _mode == GifFirstImageReadMode.PdfCompatible);
         DecodePixels(output, palette, cancellationToken);
     }
 
     /// <summary>Decodes an opaque first image directly to packed RGB24.</summary>
-    /// <param name="destination">A packed buffer of at least <see cref="Rgb24ByteCount"/> bytes.</param>
+    /// <param name="destination">A packed buffer of at least <see cref="RedGreenBlue24ByteCount"/> bytes.</param>
     /// <param name="cancellationToken">Cancels decoding of the first image.</param>
     /// <exception cref="NotSupportedException">The image declares transparency or does not cover the logical screen.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The destination is too short.</exception>
     /// <exception cref="ArgumentException">The destination overlaps the encoded GIF.</exception>
     /// <exception cref="InvalidOperationException">No GIF was opened.</exception>
     /// <exception cref="InvalidDataException">The first image's compressed data is invalid or incomplete.</exception>
-    public void DecodeRgb24(Span<byte> destination, CancellationToken cancellationToken)
+    public void DecodeRedGreenBlue24(Span<byte> destination, CancellationToken cancellationToken)
     {
-        var output = MemoryMarshal.Cast<byte, GifRgb24>(ValidateDestination(destination, GifColours.EntryBytes, cancellationToken));
+        var output = MemoryMarshal.Cast<byte, GifRedGreenBlue24>(ValidateDestination(destination, GifColours.EntryBytes, cancellationToken));
         if (!IsOpaque)
         {
             throw new NotSupportedException("RGB24 requires an opaque GIF image covering its logical screen.");
@@ -99,11 +99,11 @@ public readonly ref struct GifFirstImage
 
         if (!_table.IsEmpty)
         {
-            DecodeTableRgb(output, cancellationToken);
+            DecodeTableRedGreenBlue(output, cancellationToken);
             return;
         }
 
-        DecodeDefaultRgb(output, cancellationToken);
+        DecodeDefaultRedGreenBlue(output, cancellationToken);
     }
 
     /// <summary>Checks caller storage without writing to it.</summary>
@@ -161,16 +161,16 @@ public readonly ref struct GifFirstImage
     /// <summary>Decodes RGB24 using the declared colour table.</summary>
     /// <param name="output">The packed RGB24 logical screen.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
-    private void DecodeTableRgb(scoped Span<GifRgb24> output, CancellationToken cancellationToken)
+    private void DecodeTableRedGreenBlue(scoped Span<GifRedGreenBlue24> output, CancellationToken cancellationToken)
     {
-        var table = MemoryMarshal.Cast<byte, GifRgb24>(_table);
-        if (_mode == GifFirstImageReadMode.Strict || table.Length == GifColours.MaxColours)
+        var table = MemoryMarshal.Cast<byte, GifRedGreenBlue24>(_table);
+        if (_mode == GifFirstImageReadMode.Strict || table.Length == GifColours.MaximumColours)
         {
             DecodePixels(output, table, cancellationToken);
             return;
         }
 
-        Span<GifRgb24> palette = stackalloc GifRgb24[GifColours.MaxColours];
+        Span<GifRedGreenBlue24> palette = stackalloc GifRedGreenBlue24[GifColours.MaximumColours];
         table.CopyTo(palette);
         palette[table.Length..].Fill(table[^1]);
         DecodePixels(output, palette, cancellationToken);
@@ -179,11 +179,11 @@ public readonly ref struct GifFirstImage
     /// <summary>Decodes an image that has no local or global colour table.</summary>
     /// <param name="output">The packed RGB24 logical screen.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
-    private void DecodeDefaultRgb(scoped Span<GifRgb24> output, CancellationToken cancellationToken)
+    private void DecodeDefaultRedGreenBlue(scoped Span<GifRedGreenBlue24> output, CancellationToken cancellationToken)
     {
-        Span<GifRgb24> colours = stackalloc GifRgb24[GifColours.MaxColours];
+        Span<GifRedGreenBlue24> colours = stackalloc GifRedGreenBlue24[GifColours.MaximumColours];
         colours = colours[..(1 << _data.MinimumWidth)];
-        GifColours.FillDefaultRgb(colours);
+        GifColours.FillDefaultRedGreenBlue(colours);
         DecodePixels(output, colours, cancellationToken);
     }
 

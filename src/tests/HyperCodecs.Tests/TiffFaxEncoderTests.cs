@@ -19,13 +19,13 @@ public sealed class TiffFaxEncoderTests
     private const int HighWidth = 3_456;
 
     /// <summary>The ITU metric equivalent horizontal density represented in samples per inch.</summary>
-    private const uint HorizontalDpi = 204;
+    private const uint HorizontalDotsPerInch = 204;
 
     /// <summary>The fine vertical density represented in scanlines per inch.</summary>
-    private const uint FineDpi = 196;
+    private const uint FineDotsPerInch = 196;
 
     /// <summary>The square high density represented in samples per inch.</summary>
-    private const uint HighDpi = 400;
+    private const uint HighDotsPerInch = 400;
 
     /// <summary>The widest generated fax page has no padding bits between rows.</summary>
     private const int RowBytes = StandardWidth / FaxBits.BitsPerByte;
@@ -80,7 +80,7 @@ public sealed class TiffFaxEncoderTests
             + "CC00000001000000C400000001000000"
             + strip;
         var output = new ArrayBufferWriter<byte>();
-        var page = new TiffFaxPageSource(new byte[RowBytes], new(StandardWidth, 1), HorizontalDpi, FineDpi);
+        var page = new TiffFaxPageSource(new byte[RowBytes], new(StandardWidth, 1), HorizontalDotsPerInch, FineDotsPerInch);
         TiffFaxImages.Encode([page], profile, output, cancellationToken);
         await Assert.That(Convert.ToHexString(output.WrittenSpan)).IsEqualTo(expected);
     }
@@ -97,8 +97,8 @@ public sealed class TiffFaxEncoderTests
         const int firstStripEnd = 227;
         const uint secondDirectory = 228;
         const int pageCount = 2;
-        var first = new TiffFaxPageSource(new byte[RowBytes * firstHeight], new(StandardWidth, firstHeight), HorizontalDpi, FineDpi);
-        var second = new TiffFaxPageSource(new byte[(HighWidth / FaxBits.BitsPerByte) * secondHeight], new(HighWidth, secondHeight), HighDpi, HighDpi);
+        var first = new TiffFaxPageSource(new byte[RowBytes * firstHeight], new(StandardWidth, firstHeight), HorizontalDotsPerInch, FineDotsPerInch);
+        var second = new TiffFaxPageSource(new byte[(HighWidth / FaxBits.BitsPerByte) * secondHeight], new(HighWidth, secondHeight), HighDotsPerInch, HighDotsPerInch);
         var output = new ArrayBufferWriter<byte>();
         output.GetSpan(1)[0] = byte.MaxValue;
         output.Advance(1);
@@ -132,8 +132,8 @@ public sealed class TiffFaxEncoderTests
             pixels.AsSpan(row * RowBytes, RowBytes).Fill((row & 1) == 0 ? evenRowPattern : oddRowPattern);
         }
 
-        var first = new TiffFaxPageSource(pixels, new(StandardWidth, densePageHeight), HorizontalDpi, FineDpi);
-        var second = new TiffFaxPageSource(new byte[RowBytes], new(StandardWidth, 1), HorizontalDpi, FineDpi);
+        var first = new TiffFaxPageSource(pixels, new(StandardWidth, densePageHeight), HorizontalDotsPerInch, FineDotsPerInch);
+        var second = new TiffFaxPageSource(new byte[RowBytes], new(StandardWidth, 1), HorizontalDotsPerInch, FineDotsPerInch);
         var output = new ArrayBufferWriter<byte>();
 
         TiffFaxImages.Encode([first, second], profile, output, cancellationToken);
@@ -149,8 +149,8 @@ public sealed class TiffFaxEncoderTests
     [Test]
     public async Task Encode_InvalidLaterPage_LeavesWriterUnchanged(CancellationToken cancellationToken)
     {
-        var page = new TiffFaxPageSource(new byte[RowBytes], new(StandardWidth, 1), HorizontalDpi, FineDpi);
-        var invalid = page with { HorizontalDpi = 1 };
+        var page = new TiffFaxPageSource(new byte[RowBytes], new(StandardWidth, 1), HorizontalDotsPerInch, FineDotsPerInch);
+        var invalid = page with { HorizontalDotsPerInch = 1 };
         var output = new ArrayBufferWriter<byte>();
         await Assert.That(() => TiffFaxImages.Encode([page, invalid], TiffFaxProfile.Minimal, output, cancellationToken))
             .Throws<ArgumentOutOfRangeException>();
@@ -162,7 +162,7 @@ public sealed class TiffFaxEncoderTests
     [Test]
     public async Task Encode_CancelledAtEntry_LeavesWriterUnchanged()
     {
-        var page = new TiffFaxPageSource(new byte[RowBytes], new(StandardWidth, 1), HorizontalDpi, FineDpi);
+        var page = new TiffFaxPageSource(new byte[RowBytes], new(StandardWidth, 1), HorizontalDotsPerInch, FineDotsPerInch);
         var output = new ArrayBufferWriter<byte>();
         var cancelled = new CancellationToken(canceled: true);
         await Assert.That(() => TiffFaxImages.Encode([page], TiffFaxProfile.Minimal, output, cancelled)).Throws<OperationCanceledException>();
@@ -179,7 +179,7 @@ public sealed class TiffFaxEncoderTests
     public Task Encode_GeneratedPackedRows_RoundTripsEveryPixel(TiffFaxProfile profile, CancellationToken cancellationToken) =>
         Gen.Int[1, MaximumGeneratedRows]
             .SelectMany(static height => Gen.Byte.Array[RowBytes * height].Select(pixels =>
-                new TiffFaxPageSource(pixels, new(StandardWidth, height), HorizontalDpi, FineDpi)))
+                new TiffFaxPageSource(pixels, new(StandardWidth, height), HorizontalDotsPerInch, FineDotsPerInch)))
             .SampleAsync(page => AssertRoundTripAsync(page, profile, cancellationToken), seed: Seed, iter: GeneratedCases, threads: 1);
 
     /// <summary>Checks one generated packed fax page with the public API.</summary>
@@ -202,25 +202,25 @@ public sealed class TiffFaxEncoderTests
     /// <returns>True if the expected packed bitmap and decoded opaque pixels match.</returns>
     private static bool RoundTrips(in TiffFaxPageSource page, ReadOnlyMemory<byte> document, int index, CancellationToken cancellationToken)
     {
-        var rgba = new byte[page.Size.RgbaByteCount];
-        return TiffFaxImages.Decode(document, index, rgba, cancellationToken) == page.Size
-            && MatchesPacked(page.Pixels.Span, rgba);
+        var redGreenBlueAlpha = new byte[page.Size.RedGreenBlueAlphaByteCount];
+        return TiffFaxImages.Decode(document, index, redGreenBlueAlpha, cancellationToken) == page.Size
+            && MatchesPacked(page.Pixels.Span, redGreenBlueAlpha);
     }
 
     /// <summary>Checks the colour and opacity of every unpacked pixel.</summary>
     /// <param name="packed">The original byte-aligned rows.</param>
-    /// <param name="rgba">The decoded RGBA pixels.</param>
+    /// <param name="redGreenBlueAlpha">The decoded red-green-blue-alpha pixels.</param>
     /// <returns>True if each original bit maps to the correct opaque pixel.</returns>
-    private static bool MatchesPacked(ReadOnlySpan<byte> packed, ReadOnlySpan<byte> rgba)
+    private static bool MatchesPacked(ReadOnlySpan<byte> packed, ReadOnlySpan<byte> redGreenBlueAlpha)
     {
         const int Blue = 2;
         const int Alpha = 3;
         const int HighBit = 0x80;
-        for (var pixel = 0; pixel < rgba.Length / ImageSize.PixelBytes; pixel++)
+        for (var pixel = 0; pixel < redGreenBlueAlpha.Length / ImageSize.PixelBytes; pixel++)
         {
             var packedByte = packed[pixel / FaxBits.BitsPerByte];
             var luminance = (packedByte & (HighBit >> (pixel & FaxBits.ByteMask))) == 0 ? byte.MaxValue : (byte)0;
-            var sample = rgba[(pixel * ImageSize.PixelBytes)..];
+            var sample = redGreenBlueAlpha[(pixel * ImageSize.PixelBytes)..];
             if (sample[0] != luminance || sample[1] != luminance || sample[Blue] != luminance || sample[Alpha] != byte.MaxValue)
             {
                 return false;

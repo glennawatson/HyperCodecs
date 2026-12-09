@@ -30,7 +30,7 @@ internal sealed unsafe class VideoTransform : IDisposable
     private const uint MediaFoundationVersion = 0x0002_0070;
 
     /// <summary>The flags that list only software transforms in this process that work on the calling thread, best first: <c>SYNCMFT | LOCALMFT | SORTANDFILTER</c>.</summary>
-    private const uint SyncLocalSorted = 0x1 | 0x10 | 0x40;
+    private const uint SynchronisationLocalSorted = 0x1 | 0x10 | 0x40;
 
     /// <summary>The multithreaded COM apartment.</summary>
     private const uint MultiThreaded = 0;
@@ -109,7 +109,7 @@ internal sealed unsafe class VideoTransform : IDisposable
             return;
         }
 
-        _ = NativeMethods.MFShutdown();
+        _ = NativeMethods.MediaFoundationShutdown();
         _started = false;
     }
 
@@ -119,10 +119,21 @@ internal sealed unsafe class VideoTransform : IDisposable
     /// <param name="height">The height of the pictures in pixels.</param>
     /// <param name="failure">Receives why no transform was made, when none was.</param>
     /// <returns>The transform, or <see langword="null"/> when this computer has no decoder for the coding.</returns>
-    internal static VideoTransform? Open(Guid subtype, int width, int height, out DecoderFailure failure)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static VideoTransform? Open(Guid subtype, int width, int height, out DecoderFailure failure) =>
+        Open(subtype, width, height, MediaFoundationVersion, out failure);
+
+    /// <summary>Starts the given version of Media Foundation, finds a software decoder for a coding, gives it the coded picture size and asks for NV12 pictures.</summary>
+    /// <param name="subtype">The coding, <c>MFVideoFormat_H264</c> or <c>MFVideoFormat_HEVC</c>.</param>
+    /// <param name="width">The width of the pictures in pixels.</param>
+    /// <param name="height">The height of the pictures in pixels.</param>
+    /// <param name="version">The version of Media Foundation to start.</param>
+    /// <param name="failure">Receives why no transform was made, when none was.</param>
+    /// <returns>The transform, or <see langword="null"/> when Media Foundation does not start or this computer has no decoder for the coding.</returns>
+    internal static VideoTransform? Open(Guid subtype, int width, int height, uint version, out DecoderFailure failure)
     {
-        _ = NativeMethods.CoInitializeEx(0, MultiThreaded);
-        var started = NativeMethods.MFStartup(MediaFoundationVersion, 0);
+        _ = NativeMethods.ComInitializeExtended(0, MultiThreaded);
+        var started = NativeMethods.MediaFoundationStartup(version, 0);
         if (started < 0)
         {
             failure = new("Media Foundation did not start", started);
@@ -132,11 +143,23 @@ internal sealed unsafe class VideoTransform : IDisposable
         var transform = Activate(subtype, out failure);
         if (transform is null)
         {
-            _ = NativeMethods.MFShutdown();
+            _ = NativeMethods.MediaFoundationShutdown();
             return null;
         }
 
-        var result = new VideoTransform(transform);
+        return Wrap(transform, subtype, width, height, out failure);
+    }
+
+    /// <summary>Gives a decoder the coded picture size and asks for NV12 pictures.</summary>
+    /// <param name="transform">The IMFTransform, whose reference the new object takes over.</param>
+    /// <param name="subtype">The coding.</param>
+    /// <param name="width">The width of the pictures in pixels.</param>
+    /// <param name="height">The height of the pictures in pixels.</param>
+    /// <param name="failure">Receives why the decoder was refused, when it was.</param>
+    /// <returns>The transform, or <see langword="null"/> when the decoder does not take the coding or give NV12.</returns>
+    internal static VideoTransform? Wrap(ComHandle transform, Guid subtype, int width, int height, out DecoderFailure failure)
+    {
+        VideoTransform result = new(transform);
         if (result.Initialise(subtype, width, height, out failure))
         {
             return result;
@@ -144,6 +167,24 @@ internal sealed unsafe class VideoTransform : IDisposable
 
         result.Dispose();
         return null;
+    }
+
+    /// <summary>Makes the transform of the first activation object that can, and lets go of every activation object.</summary>
+    /// <param name="activates">The activation objects.</param>
+    /// <param name="count">The number of activation objects.</param>
+    /// <param name="made">Receives the HRESULT of the last try to make a transform.</param>
+    /// <returns>The transform, or null.</returns>
+    internal static ComHandle? ActivateFirst(void** activates, uint count, out int made)
+    {
+        ComHandle? transform = null;
+        made = 0;
+        for (uint index = 0; index < count; index++)
+        {
+            transform ??= ActivateTransform(activates[index], out made);
+            Com.Release(activates[index]);
+        }
+
+        return transform;
     }
 
     /// <summary>Sends a control message to the transform.</summary>
@@ -183,7 +224,7 @@ internal sealed unsafe class VideoTransform : IDisposable
                 return false;
             }
 
-            var isNv12 = Com.TryGetGuid(type, MediaFoundationIds.SubtypeKey, out var subtype) && subtype == MediaFoundationIds.Nv12Subtype;
+            var isNv12 = Com.TryGetGuid(type, MediaFoundationIdentifiers.SubtypeKey, out var subtype) && subtype == MediaFoundationIdentifiers.Nv12Subtype;
             var set = isNv12 && ((delegate* unmanaged[Stdcall]<void*, uint, void*, uint, int>)Com.Slot(_transform.Pointer, SetOutputTypeSlot))(_transform.Pointer, 0, type, 0) >= 0;
             Com.Release(type);
             if (set)
@@ -195,31 +236,37 @@ internal sealed unsafe class VideoTransform : IDisposable
         }
     }
 
+    /// <summary>Lists the software decoders for a coding. A failed listing leaves the list empty.</summary>
+    /// <param name="input">The coding to decode.</param>
+    /// <param name="activates">Receives the activation objects, or null.</param>
+    /// <param name="count">Receives the number of activation objects.</param>
+    /// <returns>An HRESULT.</returns>
+    private static int List(RegisterTypeInfo* input, out void** activates, out uint count)
+    {
+        void** listed = null;
+        uint listedCount = 0;
+        var result = NativeMethods.MediaFoundationTransformEnumerateExtended(MediaFoundationIdentifiers.VideoDecoderCategory, SynchronisationLocalSorted, input, null, &listed, &listedCount);
+        activates = listed;
+        count = listedCount;
+        return result;
+    }
+
     /// <summary>Makes the best decoder for a coding.</summary>
     /// <param name="subtype">The coding.</param>
     /// <param name="failure">Receives why no transform was made, when none was.</param>
     /// <returns>The transform, or null.</returns>
     private static ComHandle? Activate(Guid subtype, out DecoderFailure failure)
     {
-        var input = new RegisterTypeInfo(MediaFoundationIds.VideoType, subtype);
-        void** activates;
-        uint count;
-        var listed = NativeMethods.MFTEnumEx(MediaFoundationIds.VideoDecoderCategory, SyncLocalSorted, &input, null, &activates, &count);
-        if (listed < 0 || activates is null || count == 0)
+        var input = new RegisterTypeInfo(MediaFoundationIdentifiers.VideoType, subtype);
+        var listed = List(&input, out var activates, out var count);
+        if (activates is null || count == 0)
         {
             failure = new("Windows lists no software decoder for the coding", listed);
             return null;
         }
 
-        ComHandle? transform = null;
-        var made = 0;
-        for (uint i = 0; i < count; i++)
-        {
-            transform ??= ActivateTransform(activates[i], out made);
-            Com.Release(activates[i]);
-        }
-
-        NativeMethods.CoTaskMemFree(activates);
+        var transform = ActivateFirst(activates, count, out var made);
+        NativeMethods.ComTaskMemoryFree(activates);
         failure = new("A listed decoder could not be started", made);
         return transform;
     }
@@ -230,10 +277,21 @@ internal sealed unsafe class VideoTransform : IDisposable
     /// <returns>The transform, or null.</returns>
     private static ComHandle? ActivateTransform(void* activate, out int result)
     {
-        var iid = MediaFoundationIds.TransformInterface;
+        var interfaceIdentifier = MediaFoundationIdentifiers.TransformInterface;
         void* made;
-        result = ((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)Com.Slot(activate, ActivateObjectSlot))(activate, &iid, &made);
+        result = ((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)Com.Slot(activate, ActivateObjectSlot))(activate, &interfaceIdentifier, &made);
         return result >= 0 ? new ComHandle(made) : null;
+    }
+
+    /// <summary>Throws when a Media Foundation call failed.</summary>
+    /// <param name="result">The HRESULT of the call.</param>
+    /// <exception cref="InvalidDataException">The result is a failure.</exception>
+    private static void Check(int result)
+    {
+        if (result < 0)
+        {
+            throw new InvalidDataException($"Media Foundation refused a call (0x{result:X8}).") { HResult = result };
+        }
     }
 
     /// <summary>Sets up the decoder.</summary>
@@ -244,10 +302,13 @@ internal sealed unsafe class VideoTransform : IDisposable
     /// <returns><see langword="true"/> when the decoder takes the coding and gives NV12.</returns>
     private bool Initialise(Guid subtype, int width, int height, out DecoderFailure failure)
     {
-        var input = SetInput(subtype, width, height);
-        if (input < 0)
+        try
         {
-            failure = new("The decoder did not accept the picture type", input);
+            SetInput(subtype, width, height);
+        }
+        catch (InvalidDataException exception)
+        {
+            failure = new("The decoder did not accept the picture type", exception.HResult);
             return false;
         }
 
@@ -267,25 +328,17 @@ internal sealed unsafe class VideoTransform : IDisposable
     /// <param name="subtype">The coding.</param>
     /// <param name="width">The width of the pictures.</param>
     /// <param name="height">The height of the pictures.</param>
-    /// <returns>An HRESULT: 0 when the decoder accepted the type.</returns>
-    private int SetInput(Guid subtype, int width, int height)
+    /// <exception cref="InvalidDataException">The decoder did not accept the type.</exception>
+    private void SetInput(Guid subtype, int width, int height)
     {
         void* type;
-        var created = NativeMethods.MFCreateMediaType(&type);
-        if (created < 0)
-        {
-            return created;
-        }
-
-        var result = Com.SetGuid(type, MediaFoundationIds.MajorTypeKey, MediaFoundationIds.VideoType);
-        result = result < 0 ? result : Com.SetGuid(type, MediaFoundationIds.SubtypeKey, subtype);
-        result = result < 0 ? result : Com.SetUInt64(type, MediaFoundationIds.FrameSizeKey, ((ulong)(uint)width << WidthShift) | (uint)height);
-        result = result < 0 ? result : Com.SetUInt32(type, MediaFoundationIds.InterlaceModeKey, Progressive);
-        result = result < 0
-            ? result
-            : ((delegate* unmanaged[Stdcall]<void*, uint, void*, uint, int>)Com.Slot(_transform.Pointer, SetInputTypeSlot))(_transform.Pointer, 0, type, 0);
-        Com.Release(type);
-        return result;
+        Check(NativeMethods.MediaFoundationCreateMediaType(&type));
+        using ComHandle typeHandle = new(type);
+        Check(Com.SetGuid(type, MediaFoundationIdentifiers.MajorTypeKey, MediaFoundationIdentifiers.VideoType));
+        Check(Com.SetGuid(type, MediaFoundationIdentifiers.SubtypeKey, subtype));
+        Check(Com.SetUInt64(type, MediaFoundationIdentifiers.FrameSizeKey, ((ulong)(uint)width << WidthShift) | (uint)height));
+        Check(Com.SetUInt32(type, MediaFoundationIdentifiers.InterlaceModeKey, Progressive));
+        Check(((delegate* unmanaged[Stdcall]<void*, uint, void*, uint, int>)Com.Slot(_transform.Pointer, SetInputTypeSlot))(_transform.Pointer, 0, type, 0));
     }
 
     /// <summary>Reads the size, row distance and memory size of the pictures the decoder gives.</summary>
@@ -298,10 +351,10 @@ internal sealed unsafe class VideoTransform : IDisposable
             return false;
         }
 
-        var hasSize = Com.TryGetUInt64(type, MediaFoundationIds.FrameSizeKey, out var packed);
+        var hasSize = Com.TryGetUInt64(type, MediaFoundationIdentifiers.FrameSizeKey, out var packed);
         OutputWidth = (int)(packed >> WidthShift);
         OutputHeight = (int)(packed & uint.MaxValue);
-        OutputStride = Com.TryGetUInt32(type, MediaFoundationIds.DefaultStrideKey, out var stride) && (int)stride > 0 ? (int)stride : OutputWidth;
+        OutputStride = Com.TryGetUInt32(type, MediaFoundationIdentifiers.DefaultStrideKey, out var stride) && (int)stride > 0 ? (int)stride : OutputWidth;
         Com.Release(type);
         OutputStreamInfo info;
         var read = ((delegate* unmanaged[Stdcall]<void*, uint, OutputStreamInfo*, int>)Com.Slot(_transform.Pointer, GetOutputStreamInfoSlot))(_transform.Pointer, 0, &info) >= 0;

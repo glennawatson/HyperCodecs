@@ -100,7 +100,7 @@ public static class BmpImages
     /// <summary>Appends a lossless, opaque BMP file using the supplied palette and RLE8 compression.</summary>
     /// <param name="indices">One zero-based palette index per pixel, in top-down row order.</param>
     /// <param name="size">The image dimensions in pixels.</param>
-    /// <param name="paletteRgb">One to 256 consecutive RGB8 triplets, in palette index order.</param>
+    /// <param name="paletteRedGreenBlue">One to 256 consecutive RGB8 triplets, in palette index order.</param>
     /// <param name="destination">The writer that receives the BMP file.</param>
     /// <param name="cancellationToken">Cancels validation or writing. A cancelled write may leave partial output.</param>
     /// <exception cref="ArgumentNullException">The destination is null.</exception>
@@ -108,8 +108,8 @@ public static class BmpImages
     /// <exception cref="ArgumentException">A pixel references a missing palette entry.</exception>
     /// <exception cref="InvalidDataException">The image dimensions do not fit in a packed RGBA buffer.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void EncodeRle8(ReadOnlySpan<byte> indices, ImageSize size, ReadOnlySpan<byte> paletteRgb, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        BmpRle8Encoder.Encode(indices, size, paletteRgb, destination, cancellationToken);
+    public static void EncodeRunLength8(ReadOnlySpan<byte> indices, ImageSize size, ReadOnlySpan<byte> paletteRedGreenBlue, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        BmpRunLength8Encoder.Encode(indices, size, paletteRedGreenBlue, destination, cancellationToken);
 
     /// <summary>Validates the indexed bitmap header and borrows its palette and payload.</summary>
     /// <param name="source">The DIB bytes including colour table and pixels.</param>
@@ -158,7 +158,7 @@ public static class BmpImages
     private static ImageSize DecodePixels(ReadOnlyMemory<byte> source, int pixelOffset, Span<byte> destination, CancellationToken cancellationToken)
     {
         var header = BmpHeader.Read(source.Span, cancellationToken);
-        var byteCount = header.Size.RgbaByteCount;
+        var byteCount = header.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
 
         var layout = BmpLayout.Read(source.Span, header, pixelOffset, cancellationToken);
@@ -169,10 +169,10 @@ public static class BmpImages
             return DecodeEmbedded(payload, output, header, cancellationToken);
         }
 
-        Span<uint> palette = stackalloc uint[BmpPalette.MaxEntries];
+        Span<uint> palette = stackalloc uint[BmpPalette.MaximumEntries];
         palette = palette[..layout.PaletteCount];
         BmpPalette.Read(source.Span[layout.PaletteOffset..], palette, header.PaletteStride, cancellationToken);
-        if (header.Compression is BmpCompression.Rle4 or BmpCompression.Rle8)
+        if (header.Compression is BmpCompression.RunLength4 or BmpCompression.RunLength8)
         {
             BmpRunLengths.Decode(payload.Span, output, header, palette, cancellationToken);
         }

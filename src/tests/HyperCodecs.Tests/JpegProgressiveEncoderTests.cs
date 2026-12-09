@@ -71,7 +71,7 @@ public sealed class JpegProgressiveEncoderTests
     /// <returns>A task representing the validation.</returns>
     [Test]
     [Arguments(true, -1)]
-    [Arguments(true, JpegDctSpectral.ApproximationLimit + 1)]
+    [Arguments(true, JpegDiscreteCosineTransformSpectral.ApproximationLimit + 1)]
     [Arguments(false, 1)]
     public async Task Encode_InvalidRefinementOption_LeavesWriterUntouched(bool progressive, int bits, CancellationToken cancellationToken)
     {
@@ -81,14 +81,14 @@ public sealed class JpegProgressiveEncoderTests
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
 
-    /// <summary>Checks different restart counts in interleaved DC and non-interleaved luma scans.</summary>
+    /// <summary>Checks different restart counts in interleaved average and non-interleaved luma scans.</summary>
     /// <param name="bits">The number of refinement passes to add to the initial scans.</param>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the header checks.</returns>
     [Test]
     [Arguments(0)]
     [Arguments(2)]
-    public async Task Encode420_SpectralScans_UseTheirOwnMcuGrid(int bits, CancellationToken cancellationToken)
+    public async Task Encode420_SpectralScans_UseTheirOwnMinimumCodedUnitGrid(int bits, CancellationToken cancellationToken)
     {
         const int Width = 33;
         const int Height = 19;
@@ -130,7 +130,7 @@ public sealed class JpegProgressiveEncoderTests
         pixels.AsSpan(LastBlockRow * Width).Fill(LastSample);
         var output = new ArrayBufferWriter<byte>();
         JpegEncoder.EncodeGray(pixels, size, new JpegEncodingOptions(Quality, 0) { Progressive = true, OptimizeHuffman = true }, output, cancellationToken);
-        var restored = new byte[size.RgbaByteCount];
+        var restored = new byte[size.RedGreenBlueAlphaByteCount];
         var result = ImageDecoders.Decode(output.WrittenMemory, restored, cancellationToken);
         await Assert.That(result).IsEqualTo(size);
         await Assert.That(restored[0]).IsEqualTo(Sample);
@@ -141,10 +141,10 @@ public sealed class JpegProgressiveEncoderTests
     /// <param name="cancellationToken">Cancels the scan.</param>
     /// <returns>A task representing the symbol checks.</returns>
     [Test]
-    public async Task Scan_LastCoefficientIsNonzero_DoesNotEmitEob(CancellationToken cancellationToken)
+    public async Task Scan_LastCoefficientIsNonzero_DoesNotEmitEndOfBlock(CancellationToken cancellationToken)
     {
-        const int Block = JpegDctOrder.Coefficients;
-        const int LumaAcStart = JpegEncoderTables.TablePairs * JpegEncoderTables.Alphabet;
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
+        const int LumaDetailStart = JpegEncoderTables.TablePairs * JpegEncoderTables.Alphabet;
         const int ZeroRunLength = 0xF0;
         const uint ZeroRunSymbols = 3;
         const int NineZerosAndOneBit = 0x91;
@@ -155,11 +155,11 @@ public sealed class JpegProgressiveEncoderTests
         Span<uint> frequencies = stackalloc uint[JpegEncoderTables.HuffmanEntries];
         frequencies.Clear();
         var sink = new JpegHuffmanFrequencySink(frequencies);
-        JpegProgressiveAc.Scan(ref sink, source, new(1, 1, 1, 1, 0, 0), new(JpegEncoderBand.HighAc, 0, 1), cancellationToken);
-        var eob = frequencies[LumaAcStart];
-        var zeroRuns = frequencies[LumaAcStart + ZeroRunLength];
-        var finalValue = frequencies[LumaAcStart + NineZerosAndOneBit];
-        await Assert.That(eob).IsEqualTo(0U);
+        JpegProgressiveDetail.Scan(ref sink, source, new(1, 1, 1, 1, 0, 0), new(JpegEncoderBand.HighDetail, 0, 1), cancellationToken);
+        var endOfBlock = frequencies[LumaDetailStart];
+        var zeroRuns = frequencies[LumaDetailStart + ZeroRunLength];
+        var finalValue = frequencies[LumaDetailStart + NineZerosAndOneBit];
+        await Assert.That(endOfBlock).IsEqualTo(0U);
         await Assert.That(zeroRuns).IsEqualTo(ZeroRunSymbols);
         await Assert.That(finalValue).IsEqualTo(1U);
     }
@@ -194,7 +194,7 @@ public sealed class JpegProgressiveEncoderTests
         Gen.Select(
                 Gen.Int[1, MaximumEdge],
                 Gen.Int[1, MaximumEdge],
-                Gen.Int[1, JpegDctSpectral.ApproximationLimit],
+                Gen.Int[1, JpegDiscreteCosineTransformSpectral.ApproximationLimit],
                 Gen.Int[0, MaximumInterval],
                 static (width, height, bits, interval) => new ProgressiveCase(new(width, height), (bits & 1) == 0, interval) { RefinementBits = bits })
             .Sample(input => MatchesBaseline("bgra", input, cancellationToken), seed: Seed, iter: Cases, threads: 1);
@@ -214,7 +214,7 @@ public sealed class JpegProgressiveEncoderTests
         var progressive = new ArrayBufferWriter<byte>();
         Encode(profile, source, size, options, baseline, cancellationToken);
         Encode(profile, source, size, options with { Progressive = true, SuccessiveApproximationBits = input.RefinementBits }, progressive, cancellationToken);
-        var expected = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         var actual = new byte[expected.Length];
         _ = ImageDecoders.Decode(baseline.WrittenMemory, expected, cancellationToken);
         return !GetSegment(progressive.WrittenSpan, JpegMarker.StartOfFrame2).IsEmpty

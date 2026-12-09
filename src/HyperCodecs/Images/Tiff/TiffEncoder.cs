@@ -41,7 +41,7 @@ internal static class TiffEncoder
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         if (compression == TiffEncodingCompression.Default)
         {
             compression = TiffEncodingCompression.Uncompressed;
@@ -73,7 +73,7 @@ internal static class TiffEncoder
         EncodeCompressed(pixels, destination, strips, cancellationToken);
     }
 
-    /// <summary>Checks whether the RGBA writer can write the selected strip compression.</summary>
+    /// <summary>Checks whether the red-green-blue-alpha writer can write the selected strip compression.</summary>
     /// <param name="compression">The normalized writer compression.</param>
     /// <returns>Whether the compression has a writer.</returns>
     private static bool IsSupportedCompression(TiffEncodingCompression compression) =>
@@ -231,7 +231,7 @@ internal static class TiffEncoder
     {
         var metadata = destination.GetSpan(strips.MetadataBytes)[..strips.MetadataBytes];
 
-        // TIFF 6.0 section 2: little-endian signature, version 42, then the first IFD offset.
+        // TIFF 6.0 section 2: little-endian signature, version 42, then the first image file directory offset.
         "II*\0"u8.CopyTo(metadata);
         BinaryPrimitives.WriteUInt32LittleEndian(metadata[sizeof(uint)..], TiffDirectoryReader.ClassicHeaderSize);
         BinaryPrimitives.WriteUInt16LittleEndian(metadata[TiffDirectoryReader.ClassicHeaderSize..], (ushort)strips.EntryCount);
@@ -247,7 +247,7 @@ internal static class TiffEncoder
         destination.Advance(strips.MetadataBytes);
     }
 
-    /// <summary>Writes sorted IFD entries and the zero next-directory pointer.</summary>
+    /// <summary>Writes sorted image file directory entries and the zero next-directory pointer.</summary>
     /// <param name="entries">The span starting at the first directory entry.</param>
     /// <param name="strips">The strip geometry.</param>
     /// <param name="lengths">The compressed lengths, or empty for the uncompressed geometry.</param>
@@ -261,7 +261,7 @@ internal static class TiffEncoder
         entries = WriteEntry(entries, TiffTag.Height, TiffFieldType.Long, 1, (uint)strips.Size.Height);
         entries = WriteEntry(entries, TiffTag.BitsPerSample, TiffFieldType.Short, ImageSize.PixelBytes, (uint)strips.BitsOffset);
         entries = WriteEntry(entries, TiffTag.Compression, TiffFieldType.Short, 1, (uint)strips.Compression);
-        entries = WriteEntry(entries, TiffTag.Photometric, TiffFieldType.Short, 1, (uint)TiffPhotometric.Rgb);
+        entries = WriteEntry(entries, TiffTag.Photometric, TiffFieldType.Short, 1, (uint)TiffPhotometric.RedGreenBlue);
         entries = WriteEntry(entries, TiffTag.StripOffsets, TiffFieldType.Long, stripCount, strips.Count == 1 ? strips.PixelOffset : (uint)strips.MetadataBytes);
         entries = WriteEntry(entries, TiffTag.SamplesPerPixel, TiffFieldType.Short, 1, ImageSize.PixelBytes);
         entries = WriteEntry(entries, TiffTag.RowsPerStrip, TiffFieldType.Long, 1, (uint)strips.RowsPerStrip);
@@ -270,7 +270,7 @@ internal static class TiffEncoder
         entries = WriteEntry(entries, TiffTag.YResolution, TiffFieldType.Rational, 1, (uint)strips.YResolutionOffset);
         entries = WriteEntry(entries, TiffTag.PlanarConfiguration, TiffFieldType.Short, 1, 1);
 
-        // TIFF 6.0 sections 8 and 18: unitless resolution, and a fourth sample that does not premultiply RGB.
+        // TIFF 6.0 sections 8 and 18: unitless resolution, and a fourth sample that does not premultiply red-green-blue.
         entries = WriteEntry(entries, TiffTag.ResolutionUnit, TiffFieldType.Short, 1, 1);
         if (strips.HasPredictor)
         {
@@ -335,7 +335,7 @@ internal static class TiffEncoder
         /// <summary>Gets the number of sorted entries in the image directory.</summary>
         internal int EntryCount => HasPredictor ? BaseEntryCount + 1 : BaseEntryCount;
 
-        /// <summary>Gets the first out-of-line field, after the terminal next-IFD offset.</summary>
+        /// <summary>Gets the first out-of-line field, after the terminal next-image file directory offset.</summary>
         internal int BitsOffset => FirstEntry + (EntryCount * EntryBytes) + sizeof(uint);
 
         /// <summary>Gets the offset of the horizontal resolution value.</summary>

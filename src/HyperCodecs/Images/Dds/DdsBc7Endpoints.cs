@@ -22,39 +22,39 @@ internal static class DdsBc7Endpoints
     /// <param name="endpoints">Space for the expanded RGBA8 endpoints.</param>
     internal static void Read(ref UInt128 bits, in DdsBc7Mode mode, Span<uint> endpoints)
     {
-        Span<uint> parity = stackalloc uint[MaximumEndpoints];
+        Span<uint> sharedLowBits = stackalloc uint[MaximumEndpoints];
         var count = endpoints.Length;
-        var hasP = mode.EndpointsPerPBit != 0;
+        var hasSharedLowBit = mode.EndpointsPerSharedLowBit != 0;
         var alphaStart = ((AlphaChannel * mode.ColorBits) + mode.AlphaBits) * count;
-        ReadPBits(bits >> alphaStart, mode.EndpointsPerPBit, parity[..count]);
+        ReadSharedLowBits(bits >> alphaStart, mode.EndpointsPerSharedLowBit, sharedLowBits[..count]);
 
-        ReadChannel(ref bits, endpoints, parity, mode.ColorBits, hasP, 0);
-        ReadChannel(ref bits, endpoints, parity, mode.ColorBits, hasP, ChannelBits);
-        ReadChannel(ref bits, endpoints, parity, mode.ColorBits, hasP, ChannelBits + ChannelBits);
+        ReadChannel(ref bits, endpoints, sharedLowBits, mode.ColorBits, hasSharedLowBit, 0);
+        ReadChannel(ref bits, endpoints, sharedLowBits, mode.ColorBits, hasSharedLowBit, ChannelBits);
+        ReadChannel(ref bits, endpoints, sharedLowBits, mode.ColorBits, hasSharedLowBit, ChannelBits + ChannelBits);
         if (mode.AlphaBits != 0)
         {
-            ReadChannel(ref bits, endpoints, parity, mode.AlphaBits, hasP, AlphaChannel * ChannelBits);
+            ReadChannel(ref bits, endpoints, sharedLowBits, mode.AlphaBits, hasSharedLowBit, AlphaChannel * ChannelBits);
         }
 
-        bits >>= hasP ? count / mode.EndpointsPerPBit : 0;
+        bits >>= hasSharedLowBit ? count / mode.EndpointsPerSharedLowBit : 0;
     }
 
     /// <summary>Expands P-bits to one slot per endpoint so all colour channels use the same mapping.</summary>
     /// <param name="bits">The block cursor at the first P-bit.</param>
     /// <param name="sharing">The number of endpoints sharing one bit, or zero when absent.</param>
-    /// <param name="parity">One slot per endpoint.</param>
-    private static void ReadPBits(UInt128 bits, int sharing, Span<uint> parity)
+    /// <param name="sharedLowBits">One slot per endpoint.</param>
+    private static void ReadSharedLowBits(UInt128 bits, int sharing, Span<uint> sharedLowBits)
     {
         if (sharing == 0)
         {
-            parity.Clear();
+            sharedLowBits.Clear();
             return;
         }
 
         var packed = (uint)bits;
-        for (var i = 0; i < parity.Length; i += sharing)
+        for (var index = 0; index < sharedLowBits.Length; index += sharing)
         {
-            parity.Slice(i, sharing).Fill(packed & 1);
+            sharedLowBits.Slice(index, sharing).Fill(packed & 1);
             packed >>= 1;
         }
     }
@@ -62,19 +62,19 @@ internal static class DdsBc7Endpoints
     /// <summary>Reads one channel and fills the low bits by replicating its most significant bits.</summary>
     /// <param name="bits">The block cursor at the start of the channel.</param>
     /// <param name="endpoints">The packed output endpoints.</param>
-    /// <param name="parity">The expanded P-bits.</param>
+    /// <param name="sharedLowBits">The expanded P-bits.</param>
     /// <param name="width">The component precision in the bitstream.</param>
-    /// <param name="hasP">Whether to append a P-bit.</param>
+    /// <param name="hasSharedLowBit">Whether to append a P-bit.</param>
     /// <param name="shift">The position of this channel in the output endpoint.</param>
-    private static void ReadChannel(ref UInt128 bits, Span<uint> endpoints, ReadOnlySpan<uint> parity, int width, bool hasP, int shift)
+    private static void ReadChannel(ref UInt128 bits, Span<uint> endpoints, ReadOnlySpan<uint> sharedLowBits, int width, bool hasSharedLowBit, int shift)
     {
-        var extra = hasP ? 1 : 0;
+        var extra = hasSharedLowBit ? 1 : 0;
         var actualWidth = width + extra;
-        for (var i = 0; i < endpoints.Length; i++)
+        for (var index = 0; index < endpoints.Length; index++)
         {
-            var value = ((uint)DdsBc7Bits.Take(ref bits, width) << extra) | parity[i];
+            var value = ((uint)DdsBc7Bits.Take(ref bits, width) << extra) | sharedLowBits[index];
             var expanded = (value << (ChannelBits - actualWidth)) | (value >> ((actualWidth + actualWidth) - ChannelBits));
-            endpoints[i] |= expanded << shift;
+            endpoints[index] |= expanded << shift;
         }
     }
 }

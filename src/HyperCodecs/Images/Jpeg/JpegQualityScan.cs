@@ -4,7 +4,7 @@
 
 namespace HyperCodecs.Images.Jpeg;
 
-/// <summary>Finds the primary DCT table in effect at the first JPEG scan.</summary>
+/// <summary>Finds the primary discrete cosine transform table in effect at the first JPEG scan.</summary>
 internal static class JpegQualityScan
 {
     /// <summary>The scan payload bytes other than the two-byte component selectors (T.81 B.2.3).</summary>
@@ -60,7 +60,7 @@ internal static class JpegQualityScan
     /// <param name="offset">The position of the payload within the JPEG.</param>
     /// <param name="tables">The location of the latest definition for each table.</param>
     /// <param name="primary">The first component selector, or -1 before SOF.</param>
-    /// <param name="allowWide">Whether the DCT frame allows wide table entries.</param>
+    /// <param name="allowWide">Whether the discrete cosine transform frame allows wide table entries.</param>
     /// <returns>Whether marker syntax needed for estimation is valid.</returns>
     private static bool ReadHeaderMarker(JpegMarker marker, ReadOnlySpan<byte> segment, int offset, Span<Range> tables, ref int primary, ref bool allowWide) =>
         marker == JpegMarker.DefineQuantisationTable
@@ -110,6 +110,6 @@ internal static class JpegQualityScan
         }
 
         var entries = jpeg[tables[primary]];
-        return allowWide || entries.Length == JpegDctOrder.Coefficients ? entries : [];
+        return allowWide || entries.Length == JpegDiscreteCosineTransformOrder.Coefficients ? entries : [];
     }
 }

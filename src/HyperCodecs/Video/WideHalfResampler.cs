@@ -31,7 +31,7 @@ internal static class WideHalfResampler
         {
             var top = source.Slice(sourceOffset, sourceWidth);
             var bottom = source.Slice(sourceOffset + sourceWidth, sourceWidth);
-            AverageRow(top, bottom, target.Slice(targetOffset, targetWidth), shift + AreaShift);
+            AverageRow(top, bottom, target.Slice(targetOffset, targetWidth), shift + AreaShift, Vector128.IsHardwareAccelerated);
             sourceOffset += sourceWidth * Factor;
         }
     }
@@ -41,9 +41,10 @@ internal static class WideHalfResampler
     /// <param name="bottom">The lower source row.</param>
     /// <param name="target">The normalized output row.</param>
     /// <param name="shift">The shift for division and normalization together.</param>
-    private static void AverageRow(ReadOnlySpan<ushort> top, ReadOnlySpan<ushort> bottom, Span<byte> target, int shift)
+    /// <param name="vectorize">Whether to average full vectors of samples.</param>
+    internal static void AverageRow(ReadOnlySpan<ushort> top, ReadOnlySpan<ushort> bottom, Span<byte> target, int shift, bool vectorize)
     {
-        var column = Vector128.IsHardwareAccelerated ? AverageVectors(top, bottom, target, shift) : 0;
+        var column = vectorize ? AverageVectors(top, bottom, target, shift) : 0;
         for (; column < target.Length; column++)
         {
             var source = column * Factor;

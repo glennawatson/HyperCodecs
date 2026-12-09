@@ -42,25 +42,25 @@ public class Jpeg2000SubsampledBenchmarks
         const int TileSide = 128;
         const byte Half = 2;
         ReadOnlySpan<Jpeg2000SubsampledInputSampling> spacing = [new(1, 1), new(Half, Half), new(Half, Half)];
-        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(TileSide, TileSide), Levels, 1, Jpeg2000Progression.Lrcp, true, true);
+        var shape = new Jpeg2000SubsampledInputOptions(new(Width, Height), new(TileSide, TileSide), Levels, 1, Jpeg2000Progression.LayerResolutionComponentPosition, true, true);
         _linear = Jpeg2000SubsampledInput.Build(shape, spacing, CancellationToken.None);
-        _positioned = Jpeg2000SubsampledInput.Build(shape with { Layers = Layered, Order = Jpeg2000Progression.Pcrl }, spacing, CancellationToken.None);
+        _positioned = Jpeg2000SubsampledInput.Build(shape with { Layers = Layered, Order = Jpeg2000Progression.PositionComponentResolutionLayer }, spacing, CancellationToken.None);
         _planes = new Jpeg2000ComponentPlane[Jpeg2000Decoder.MaximumComponents];
-        _samples = new int[Jpeg2000Decoder.GetPlanarInfo(_linear, _planes, Reduction, CancellationToken.None).SampleCount];
+        _samples = new int[Jpeg2000Decoder.GetPlanarInformation(_linear, _planes, Reduction, CancellationToken.None).SampleCount];
     }
 
     /// <summary>Reads SIZ and computes the distinct output plane layouts.</summary>
     /// <returns>The reference-grid dimensions and sample count.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo ReadLayout() => Jpeg2000Decoder.GetPlanarInfo(_linear, _planes, Reduction, CancellationToken.None);
+    public Jpeg2000PlanarInformation ReadLayout() => Jpeg2000Decoder.GetPlanarInformation(_linear, _planes, Reduction, CancellationToken.None);
 
     /// <summary>Decodes single-layer packets in resolution and component order.</summary>
     /// <returns>The reconstructed component layout.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo DecodeLinear() => Jpeg2000Decoder.DecodePlanar(_linear, _samples, Reduction, CancellationToken.None);
+    public Jpeg2000PlanarInformation DecodeLinear() => Jpeg2000Decoder.DecodePlanar(_linear, _samples, Reduction, CancellationToken.None);
 
     /// <summary>Decodes three quality layers in position-first order.</summary>
     /// <returns>The reconstructed component layout.</returns>
     [Benchmark]
-    public Jpeg2000PlanarInfo DecodePositioned() => Jpeg2000Decoder.DecodePlanar(_positioned, _samples, Reduction, CancellationToken.None);
+    public Jpeg2000PlanarInformation DecodePositioned() => Jpeg2000Decoder.DecodePlanar(_positioned, _samples, Reduction, CancellationToken.None);
 }

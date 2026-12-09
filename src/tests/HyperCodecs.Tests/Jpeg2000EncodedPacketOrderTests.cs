@@ -38,13 +38,13 @@ public sealed class Jpeg2000EncodedPacketOrderTests
     /// <param name="token">Cancels encoding, marker inspection and decoding.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    [Arguments(Jpeg2000Progression.Lrcp, false)]
-    [Arguments(Jpeg2000Progression.Rlcp, false)]
-    [Arguments(Jpeg2000Progression.Rpcl, false)]
-    [Arguments(Jpeg2000Progression.Rpcl, true)]
-    [Arguments(Jpeg2000Progression.Pcrl, false)]
-    [Arguments(Jpeg2000Progression.Cprl, false)]
-    [Arguments(Jpeg2000Progression.Cprl, true)]
+    [Arguments(Jpeg2000Progression.LayerResolutionComponentPosition, false)]
+    [Arguments(Jpeg2000Progression.ResolutionLayerComponentPosition, false)]
+    [Arguments(Jpeg2000Progression.ResolutionPositionComponentLayer, false)]
+    [Arguments(Jpeg2000Progression.ResolutionPositionComponentLayer, true)]
+    [Arguments(Jpeg2000Progression.PositionComponentResolutionLayer, false)]
+    [Arguments(Jpeg2000Progression.ComponentPositionResolutionLayer, false)]
+    [Arguments(Jpeg2000Progression.ComponentPositionResolutionLayer, true)]
     public async Task EncodePlanarCodestream_PrecinctProgression_ReconstructsNativeSamples(
         Jpeg2000Progression progression,
         bool zeroDetailPlane,
@@ -144,8 +144,8 @@ public sealed class Jpeg2000EncodedPacketOrderTests
     [Arguments(true)]
     public async Task EncodePackedJp2_MaximumRectangularBlock_IsLossless(bool vertical, CancellationToken token)
     {
-        const int LongSide = Jpeg2000Header.MaxBlockSide;
-        const int ShortSide = 1 << Jpeg2000Header.MinBlockExponent;
+        const int LongSide = Jpeg2000Header.MaximumBlockSide;
+        const int ShortSide = 1 << Jpeg2000Header.MinimumBlockExponent;
         const int Seed = 861;
         var size = vertical ? new ImageSize(ShortSide, LongSide) : new ImageSize(LongSide, ShortSide);
         var layout = new Jpeg2000PackedLayout(size, 1, Jpeg2000SamplePrecision.ByteBits);
@@ -157,11 +157,11 @@ public sealed class Jpeg2000EncodedPacketOrderTests
         }
 
         var writer = new ArrayBufferWriter<byte>();
-        var options = new Jpeg2000EncodingOptions(0, size, default, 1, 0) { CodeBlockSize = size, Progression = Jpeg2000Progression.Rpcl };
+        var options = new Jpeg2000EncodingOptions(0, size, default, 1, 0) { CodeBlockSize = size, Progression = Jpeg2000Progression.ResolutionPositionComponentLayer };
         Jpeg2000Encoder.EncodePackedJp2(samples, layout, options, default, writer, token);
         var pixels = new int[samples.Length];
-        var info = Jpeg2000Decoder.DecodePlanar(writer.WrittenSpan, pixels, token);
-        await Assert.That(info.Size).IsEqualTo(size);
+        var information = Jpeg2000Decoder.DecodePlanar(writer.WrittenSpan, pixels, token);
+        await Assert.That(information.Size).IsEqualTo(size);
         await Assert.That(pixels.AsSpan().SequenceEqual(Array.ConvertAll(samples, static value => (int)value))).IsTrue();
     }
 
@@ -196,7 +196,7 @@ public sealed class Jpeg2000EncodedPacketOrderTests
 
         const int Spacing = 3;
         var plane = new Jpeg2000ComponentPlane(new(1, 1), 0, 0, 0, Spacing, 1, new(Jpeg2000SamplePrecision.ByteBits, false));
-        var positionOrder = defaults with { Progression = Jpeg2000Progression.Cprl };
+        var positionOrder = defaults with { Progression = Jpeg2000Progression.ComponentPositionResolutionLayer };
         await Assert.That(() => Jpeg2000Encoder.EncodePlanarCodestream([1], new(Spacing, 1), [plane], positionOrder, writer, token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }
@@ -207,7 +207,7 @@ public sealed class Jpeg2000EncodedPacketOrderTests
     [Test]
     public async Task EncodeBlock_OversizedPaddedBlock_RejectsBeforeWriting(CancellationToken token)
     {
-        const int Side = Jpeg2000Header.MaxBlockSide;
+        const int Side = Jpeg2000Header.MaximumBlockSide;
         const byte Unchanged = 0x75;
         var band = new Jpeg2000TileBand(0, 0, Side, Side, Jpeg2000Tile.BandKind.Low, new(1, 0), default);
         byte[] output = [Unchanged];

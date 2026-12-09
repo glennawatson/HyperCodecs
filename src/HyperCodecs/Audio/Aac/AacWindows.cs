@@ -92,13 +92,13 @@ internal static class AacWindows
     }
 
     /// <summary>Computes the zeroth order modified Bessel function of the first kind.</summary>
-    /// <param name="x">The argument.</param>
+    /// <param name="argument">The argument.</param>
     /// <returns>The value.</returns>
-    private static double Bessel(double x)
+    private static double Bessel(double argument)
     {
         var term = 1.0;
         var sum = 1.0;
-        var quarter = x * x * Quarter;
+        var quarter = argument * argument * Quarter;
         for (var step = 1; term > SeriesLimit * sum; step++)
         {
             term *= quarter / ((double)step * step);

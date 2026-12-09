@@ -30,7 +30,7 @@ public class PictBenchmarks
     private static readonly ImageSize BitmapSize = new(BitmapWidth, BitmapHeight);
 
     /// <summary>The caller-owned RGBA output, shared across runs.</summary>
-    private readonly byte[] _rgba = new byte[VectorSize.RgbaByteCount];
+    private readonly byte[] _redGreenBlueAlpha = new byte[VectorSize.RedGreenBlueAlphaByteCount];
 
     /// <summary>PICT 1 with a red rectangle and blue oval.</summary>
     private readonly byte[] _vector = Convert.FromHexString(
@@ -64,8 +64,8 @@ public class PictBenchmarks
     [Benchmark]
     public byte RenderShapes()
     {
-        _ = PictImage.Decode(_vector, _rgba, CancellationToken.None);
-        return _rgba[((Height / sizeof(ushort)) * Width * ImageSize.PixelBytes) + 1];
+        _ = PictImage.Decode(_vector, _redGreenBlueAlpha, CancellationToken.None);
+        return _redGreenBlueAlpha[((Height / sizeof(ushort)) * Width * ImageSize.PixelBytes) + 1];
     }
 
     /// <summary>Expands component PackBits runs into a caller-owned buffer.</summary>
@@ -73,7 +73,7 @@ public class PictBenchmarks
     [Benchmark]
     public byte DecodePlanarPackBits()
     {
-        _ = PictImage.Decode(_bitmap, _rgba.AsSpan(0, BitmapSize.RgbaByteCount), CancellationToken.None);
-        return _rgba[0];
+        _ = PictImage.Decode(_bitmap, _redGreenBlueAlpha.AsSpan(0, BitmapSize.RedGreenBlueAlphaByteCount), CancellationToken.None);
+        return _redGreenBlueAlpha[0];
     }
 }

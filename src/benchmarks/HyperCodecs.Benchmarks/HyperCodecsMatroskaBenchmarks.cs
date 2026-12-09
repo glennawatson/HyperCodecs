@@ -50,11 +50,11 @@ public class HyperCodecsMatroskaBenchmarks
     [Benchmark]
     public long ReadAll()
     {
-        _ = _container!.Seek(TimeSpan.Zero);
+        _ = Required.Value(_container).Seek(TimeSpan.Zero);
         var bytes = 0L;
-        while (_container.ReadPacket(_packet!))
+        while (_container.ReadPacket(Required.Value(_packet)))
         {
-            bytes += _packet!.Length;
+            bytes += Required.Value(_packet).Length;
         }
 
         return bytes;
@@ -63,5 +63,5 @@ public class HyperCodecsMatroskaBenchmarks
     /// <summary>Seeks into the file.</summary>
     /// <returns>Whether the file moved.</returns>
     [Benchmark]
-    public bool SeekInside() => _container!.Seek(TimeSpan.FromSeconds(SeekTarget));
+    public bool SeekInside() => Required.Value(_container).Seek(TimeSpan.FromSeconds(SeekTarget));
 }

@@ -6,18 +6,18 @@ namespace HyperCodecs.Images.Svg;
 
 /// <summary>The conditions applied to one element of a selector.</summary>
 /// <param name="Name">The SVG type name, or null for any type.</param>
-/// <param name="Id">The required ID, if any.</param>
+/// <param name="Identifier">The required identifier, if any.</param>
 /// <param name="Classes">All required classes.</param>
 /// <param name="Root">Whether this compound requires the document root.</param>
 /// <param name="DirectParent">Whether the preceding compound must match the immediate parent.</param>
-internal readonly record struct SvgCssSelectorPart(string? Name, string? Id, string[] Classes, bool Root, bool DirectParent)
+internal readonly record struct SvgCssSelectorPart(string? Name, string? Identifier, string[] Classes, bool Root, bool DirectParent)
 {
     /// <summary>Tests the case-sensitive SVG selector conditions against a source element.</summary>
     /// <param name="element">The XML element's retained selector attributes.</param>
     /// <returns>True when all conditions match.</returns>
     internal bool Matches(in SvgCssElement element)
     {
-        if ((Name is not null && Name != element.Name) || (Id is not null && (Id.Length == 0 || Id != element.Id)) || (Root && !element.IsDocumentRoot))
+        if ((Name is not null && Name != element.Name) || (Identifier is not null && (Identifier.Length == 0 || Identifier != element.Identifier)) || (Root && !element.IsDocumentRoot))
         {
             return false;
         }

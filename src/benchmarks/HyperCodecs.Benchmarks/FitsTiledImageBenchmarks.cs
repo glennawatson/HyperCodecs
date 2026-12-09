@@ -24,7 +24,7 @@ public class FitsTiledImageBenchmarks
     private readonly short[] _decoded = new short[Width * Height];
 
     /// <summary>The decoded preview bytes.</summary>
-    private readonly byte[] _rgba = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * ImageSize.PixelBytes];
 
     /// <summary>The reusable destination writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();
@@ -42,9 +42,9 @@ public class FitsTiledImageBenchmarks
     {
         const int DitherMask = 0xF;
         const int Step = 17;
-        for (var i = 0; i < _samples.Length; i++)
+        for (var index = 0; index < _samples.Length; index++)
         {
-            _samples[i] = (short)((i / Width) + ((i % Width) * Step) + (i & DitherMask));
+            _samples[index] = (short)((index / Width) + ((index % Width) * Step) + (index & DitherMask));
         }
 
         EncodeTiles();
@@ -62,10 +62,10 @@ public class FitsTiledImageBenchmarks
     /// <summary>Reads the selected tile format into native samples.</summary>
     /// <returns>The logical image metadata.</returns>
     [Benchmark]
-    public FitsImageInfo ReadNativeTiles() => FitsImages.ReadRaw(_file, _decoded, CancellationToken.None);
+    public FitsImageInformation ReadNativeTiles() => FitsImages.ReadRaw(_file, _decoded, CancellationToken.None);
 
     /// <summary>Reads the selected gzip layout and computes a calibrated preview.</summary>
     /// <returns>The logical dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodeTilePreview() => FitsImages.Decode(_file, _rgba, CancellationToken.None);
+    public ImageSize DecodeTilePreview() => FitsImages.Decode(_file, _redGreenBlueAlpha, CancellationToken.None);
 }

@@ -14,7 +14,7 @@ internal static class DngSampleWidening
     /// <param name="source">The encoded row, including any padding beyond the visible pixels.</param>
     /// <param name="output">The destination for the visible samples.</param>
     /// <param name="bits">The precision of each encoded sample.</param>
-    /// <param name="littleEndian">Whether whole-word samples are little-endian.</param>
+    /// <param name="littleEndian">Whether whole-word samples are little-endian, which is the only order this path can read directly.</param>
     /// <returns>Whether this path handled the sample precision and byte order.</returns>
     internal static bool TryWrite(ReadOnlySpan<byte> source, Span<uint> output, int bits, bool littleEndian)
     {
@@ -28,13 +28,13 @@ internal static class DngSampleWidening
                 return true;
             }
 
-            case WordBits when littleEndian == BitConverter.IsLittleEndian:
+            case WordBits when littleEndian:
             {
                 WriteWords(MemoryMarshal.Cast<byte, ushort>(source), output);
                 return true;
             }
 
-            case DoubleWordBits when littleEndian == BitConverter.IsLittleEndian:
+            case DoubleWordBits when littleEndian:
             {
                 MemoryMarshal.Cast<byte, uint>(source)[..output.Length].CopyTo(output);
                 return true;

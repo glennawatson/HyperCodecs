@@ -12,7 +12,7 @@ internal static class JpegProgressiveEncoder
     /// <summary>The stack budget for a small frame's 16-bit coefficients.</summary>
     private const int StackCoefficients = 8_192;
 
-    /// <summary>Stores quantised blocks once, then emits the initial DC and the AC band scans.</summary>
+    /// <summary>Stores quantised blocks once, then emits the initial average and the detail band scans.</summary>
     /// <param name="raster">The packed input and frame sampling.</param>
     /// <param name="steps">The quantisation tables written to DQT.</param>
     /// <param name="factors">The reciprocal quantisation steps for the forward transform.</param>
@@ -149,10 +149,10 @@ internal static class JpegProgressiveEncoder
         JpegEncoderMarkers.WriteEnd(destination);
     }
 
-    /// <summary>Counts DC, AC and end-of-band run symbols for all scans.</summary>
+    /// <summary>Counts average, detail and end-of-band run symbols for all scans.</summary>
     /// <param name="source">The interleaved coefficient buffer.</param>
     /// <param name="components">The frame's component layouts.</param>
-    /// <param name="pairs">The number of DC and AC table pairs in use.</param>
+    /// <param name="pairs">The number of average and detail table pairs in use.</param>
     /// <param name="options">The restart interval and progression of the frame.</param>
     /// <param name="definitions">Receives the marker's Huffman table definitions.</param>
     /// <param name="codes">Receives the canonical encodings.</param>
@@ -171,16 +171,19 @@ internal static class JpegProgressiveEncoder
         frequencies.Clear();
         var sink = new JpegHuffmanFrequencySink(frequencies);
         var bits = options.SuccessiveApproximationBits;
-        JpegProgressiveDc.Scan(ref sink, source, components, JpegSuccessiveApproximation.AtPass(bits, 0), options.RestartInterval, cancellationToken);
+        JpegProgressiveAverage.Scan(ref sink, source, components, JpegSuccessiveApproximation.AtPass(bits, 0), options.RestartInterval, cancellationToken);
         for (var pass = 0; pass <= bits; pass++)
         {
             var approximation = JpegSuccessiveApproximation.AtPass(bits, pass);
-            var low = new JpegProgressiveAcSettings(JpegEncoderBand.LowAc with { Approximation = approximation }, options.RestartInterval, JpegProgressiveAc.LongestRun);
-            var high = low with { Band = JpegEncoderBand.HighAc with { Approximation = approximation } };
+            var low = new JpegProgressiveDetailSettings(
+                JpegEncoderBand.LowDetail with { Approximation = approximation },
+                options.RestartInterval,
+                JpegProgressiveDetail.LongestRun);
+            var high = low with { Band = JpegEncoderBand.HighDetail with { Approximation = approximation } };
             foreach (var component in components)
             {
-                JpegProgressiveAc.Scan(ref sink, source, component, low, cancellationToken);
-                JpegProgressiveAc.Scan(ref sink, source, component, high, cancellationToken);
+                JpegProgressiveDetail.Scan(ref sink, source, component, low, cancellationToken);
+                JpegProgressiveDetail.Scan(ref sink, source, component, high, cancellationToken);
             }
         }
 
@@ -213,7 +216,7 @@ internal static class JpegProgressiveEncoder
         }
     }
 
-    /// <summary>Emits the DC, low-AC and high-AC scans at one approximation position.</summary>
+    /// <summary>Emits the average, low-AC and high-AC scans at one approximation position.</summary>
     /// <param name="source">The interleaved coefficient buffer.</param>
     /// <param name="components">The frame's component layouts.</param>
     /// <param name="options">The table and restart settings.</param>
@@ -230,30 +233,32 @@ internal static class JpegProgressiveEncoder
     {
         var constantCoefficientBand = default(JpegEncoderBand) with { Approximation = approximation };
         var sink = output.Begin(constantCoefficientBand, 0, components.Length);
-        JpegProgressiveDc.Scan(ref sink, source, components, approximation, options.RestartInterval, cancellationToken);
+        JpegProgressiveAverage.Scan(ref sink, source, components, approximation, options.RestartInterval, cancellationToken);
         sink.Finish();
-        var maxRun = options.OptimizeHuffman ? JpegProgressiveAc.LongestRun : 1;
-        WriteAcBand(source, components, new(JpegEncoderBand.LowAc with { Approximation = approximation }, options.RestartInterval, maxRun), output, cancellationToken);
-        WriteAcBand(source, components, new(JpegEncoderBand.HighAc with { Approximation = approximation }, options.RestartInterval, maxRun), output, cancellationToken);
+        var maximumRun = options.OptimizeHuffman ? JpegProgressiveDetail.LongestRun : 1;
+        var lowBand = JpegEncoderBand.LowDetail with { Approximation = approximation };
+        var highBand = JpegEncoderBand.HighDetail with { Approximation = approximation };
+        WriteDetailBand(source, components, new(lowBand, options.RestartInterval, maximumRun), output, cancellationToken);
+        WriteDetailBand(source, components, new(highBand, options.RestartInterval, maximumRun), output, cancellationToken);
     }
 
     /// <summary>Emits the non-interleaved scans for one spectral band.</summary>
     /// <param name="source">The interleaved coefficient buffer.</param>
     /// <param name="components">The frame's component layouts.</param>
-    /// <param name="settings">The AC band and coding limits.</param>
+    /// <param name="settings">The detail band and coding limits.</param>
     /// <param name="output">The writer for these scans.</param>
     /// <param name="cancellationToken">Cancels scan traversal.</param>
-    private static void WriteAcBand(
+    private static void WriteDetailBand(
         JpegProgressiveBuffer source,
         ReadOnlySpan<JpegProgressiveComponent> components,
-        JpegProgressiveAcSettings settings,
+        JpegProgressiveDetailSettings settings,
         JpegProgressiveOutput output,
         CancellationToken cancellationToken)
     {
         for (var index = 0; index < components.Length; index++)
         {
             var sink = output.Begin(settings.Band, index, 1);
-            JpegProgressiveAc.Scan(ref sink, source, components[index], settings, cancellationToken);
+            JpegProgressiveDetail.Scan(ref sink, source, components[index], settings, cancellationToken);
             sink.Finish();
         }
     }

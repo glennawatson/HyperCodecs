@@ -59,7 +59,7 @@ internal readonly ref struct PngAnimationSource(
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, int.MaxValue / ImageSize.PixelBytes / size.Height, nameof(size));
         if (SeparateDefault)
         {
-            ArgumentOutOfRangeException.ThrowIfNotEqual(DefaultImage.Length, size.RgbaByteCount, nameof(defaultImage));
+            ArgumentOutOfRangeException.ThrowIfNotEqual(DefaultImage.Length, size.RedGreenBlueAlphaByteCount, nameof(defaultImage));
         }
 
         if (!SeparateDefault && _fullFrames.IsEmpty)
@@ -93,8 +93,8 @@ internal readonly ref struct PngAnimationSource(
             ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)frame.Disposal, (uint)PngFrameDisposal.Previous, FramesParameter);
         }
 
-        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Pixels.Length, frame.Size.RgbaByteCount, FramesParameter);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(frame.Pixels.Length, frame.Size.RedGreenBlueAlphaByteCount, FramesParameter);
         ArgumentOutOfRangeException.ThrowIfNegative(frame.Delay.Ticks, FramesParameter);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Delay.Ticks, PngFrameDelay.MaxTicks, FramesParameter);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Delay.Ticks, PngFrameDelay.MaximumTicks, FramesParameter);
     }
 }

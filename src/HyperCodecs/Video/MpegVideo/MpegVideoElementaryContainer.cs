@@ -29,7 +29,7 @@ internal sealed class MpegVideoElementaryContainer : MediaContainer
         _stream = stream;
         _packets = index.Packets;
         Tracks = [index.Track];
-        Duration = TimeSpan.FromSeconds(index.Duration);
+        Duration = ContainerDuration.FromSeconds(index.Duration);
         _seekPoints = FindSeekPoints(index.Packets);
     }
 
@@ -45,11 +45,7 @@ internal sealed class MpegVideoElementaryContainer : MediaContainer
     /// <inheritdoc/>
     public override bool Seek(TimeSpan position)
     {
-        if (_seekPoints.Length == 0)
-        {
-            return false;
-        }
-
+        // The index only exists for a stream whose first picture is a random-access picture after a sequence header, so there is always a seek point.
         var first = 0;
         var end = _seekPoints.Length;
         var target = position.TotalSeconds;
@@ -156,11 +152,6 @@ internal sealed class MpegVideoElementaryContainer : MediaContainer
             {
                 count++;
             }
-        }
-
-        if (count == 0)
-        {
-            return [];
         }
 
         var indices = new int[count];

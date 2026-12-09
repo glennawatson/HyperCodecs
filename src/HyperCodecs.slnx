@@ -9,6 +9,8 @@
     <Project Path="HyperCodecs.Platform.Linux/HyperCodecs.Platform.Linux.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/HyperCodecs.Platform.Android.Tests/HyperCodecs.Platform.Android.Tests.csproj" />
+    <Project Path="tests/HyperCodecs.Platform.Apple.Tests/HyperCodecs.Platform.Apple.Tests.csproj" />
     <Project Path="tests/HyperCodecs.Tests/HyperCodecs.Tests.csproj" />
   </Folder>
 </Solution>

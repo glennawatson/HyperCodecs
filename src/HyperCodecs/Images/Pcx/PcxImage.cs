@@ -48,7 +48,7 @@ internal static class PcxImage
     internal static ImageSize Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         var header = PcxHeader.Read(source, cancellationToken);
-        var byteCount = header.Size.RgbaByteCount;
+        var byteCount = header.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, byteCount, nameof(destination));
 
         Span<uint> palette = stackalloc uint[PcxPalette.MaximumEntries];
@@ -68,7 +68,7 @@ internal static class PcxImage
     {
         var rowBytes = header.RowBytes;
         var outputStride = header.Size.Width * ImageSize.PixelBytes;
-        var buffer = header.IsRle ? ArrayPool<byte>.Shared.Rent(rowBytes) : null;
+        var buffer = header.IsRunLength ? ArrayPool<byte>.Shared.Rent(rowBytes) : null;
         try
         {
             var scratch = buffer is not null ? buffer.AsSpan(0, rowBytes) : Span<byte>.Empty;
@@ -91,7 +91,7 @@ internal static class PcxImage
 
     /// <summary>Reads one row, borrowing uncompressed bytes directly when possible.</summary>
     /// <param name="source">The unread payload, advanced as bytes are consumed.</param>
-    /// <param name="scratch">The RLE output buffer, or an empty span for raw data.</param>
+    /// <param name="scratch">The run-length output buffer, or an empty span for raw data.</param>
     /// <param name="rowBytes">The padded bytes across all planes.</param>
     /// <returns>The complete uncompressed scanline.</returns>
     /// <exception cref="InvalidDataException">The encoded scanline is truncated or malformed.</exception>
@@ -114,7 +114,7 @@ internal static class PcxImage
     }
 
     /// <summary>Expands a run-length encoded row across all its colour planes.</summary>
-    /// <param name="source">The unread RLE data.</param>
+    /// <param name="source">The unread run-length data.</param>
     /// <param name="destination">The full decompressed scanline including padding.</param>
     /// <returns>The bytes after the row.</returns>
     /// <exception cref="InvalidDataException">The run data is truncated or does not fit the scanline.</exception>

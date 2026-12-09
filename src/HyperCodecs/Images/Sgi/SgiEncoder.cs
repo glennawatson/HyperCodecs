@@ -26,9 +26,9 @@ internal static class SgiEncoder
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, (int)ushort.MaxValue);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, (int)ushort.MaxValue);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
 
-        SgiHeader.WriteRgba8(destination.GetSpan(SgiHeader.Length)[..SgiHeader.Length], size);
+        SgiHeader.WriteRedGreenBlueAlpha8(destination.GetSpan(SgiHeader.Length)[..SgiHeader.Length], size);
         destination.Advance(SgiHeader.Length);
         for (var channel = 0; channel < ImageSize.PixelBytes; channel++)
         {

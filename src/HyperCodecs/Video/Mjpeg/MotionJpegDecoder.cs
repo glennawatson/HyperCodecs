@@ -90,7 +90,7 @@ internal sealed class MotionJpegDecoder : VideoDecoder
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(packet);
         ArgumentNullException.ThrowIfNull(output);
-        if (_fields.UsesApp1 || _fields.IsMarkerless)
+        if (_fields.UsesApplication1 || _fields.IsMarkerless)
         {
             DecodeFieldPacket(packet.Data, packet.Time, output, token);
         }
@@ -103,11 +103,7 @@ internal sealed class MotionJpegDecoder : VideoDecoder
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (!disposing)
-        {
-            return;
-        }
-
+        // Only Dispose() calls this, and no finalizer does, so the managed state is always released here.
         _disposed = true;
         Array.Clear(_spares);
     }
@@ -118,10 +114,10 @@ internal sealed class MotionJpegDecoder : VideoDecoder
     /// <param name="header">The validated JPEG field header.</param>
     /// <param name="firstRow">The first output row, zero or one.</param>
     /// <param name="token">Cancels reconstruction.</param>
-    private static void WriteField(in JpegDctInput input, VideoFrame frame, in JpegHeader header, int firstRow, CancellationToken token)
+    private static void WriteField(in JpegDiscreteCosineTransformInput input, VideoFrame frame, in JpegHeader header, int firstRow, CancellationToken token)
     {
         const int RowStep = MotionJpegFieldCoding.MaximumFields;
-        JpegDct.DecodeVideo(input, new(frame, firstRow, RowStep), header, token);
+        JpegDiscreteCosineTransform.DecodeVideo(input, new(frame, firstRow, RowStep), header, token);
         if (header.Components != 1)
         {
             return;
@@ -147,8 +143,8 @@ internal sealed class MotionJpegDecoder : VideoDecoder
     /// <exception cref="NotSupportedException">The stream is not eight-bit grayscale or YCbCr DCT JPEG.</exception>
     private static void ValidateFormat(in JpegHeader header)
     {
-        var color = header.AdobeTransform < 0 && header.HasJfif && header.Components == ColorComponents ? JpegColor.YCbCr : header.Color;
-        if (header.Precision != VideoFrame.ByteSampleBits || header.Process == JpegMarker.StartOfFrame3 || color is not (JpegColor.Gray or JpegColor.YCbCr))
+        var color = header.AdobeTransform < 0 && header.HasJfif && header.Components == ColorComponents ? JpegColor.LumaChroma : header.Color;
+        if (header.Precision != VideoFrame.ByteSampleBits || header.Process == JpegMarker.StartOfFrame3 || color is not (JpegColor.Gray or JpegColor.LumaChroma))
         {
             throw new NotSupportedException("Motion JPEG requires eight-bit grayscale or YCbCr DCT samples.");
         }
@@ -211,7 +207,7 @@ internal sealed class MotionJpegDecoder : VideoDecoder
         var frame = Rent(time, shifts);
         try
         {
-            JpegDct.DecodeVideo(input, new(frame, 0, 1), header, token);
+            JpegDiscreteCosineTransform.DecodeVideo(input, new(frame, 0, 1), header, token);
             if (header.Components == 1)
             {
                 frame.U.AsSpan().Fill(NeutralChroma);
@@ -308,14 +304,14 @@ internal sealed class MotionJpegDecoder : VideoDecoder
     /// <param name="token">Cancels the field header scan.</param>
     /// <returns>The checked field bounds.</returns>
     private MotionJpegFieldBounds ReadBounds(ReadOnlySpan<byte> source, CancellationToken token) =>
-        _fields.IsMarkerless ? MotionJpegMarkerless.ReadBounds(source) : MotionJpegApp1.Read(source, token);
+        _fields.IsMarkerless ? MotionJpegMarkerless.ReadBounds(source) : MotionJpegApplication1.Read(source, token);
 
     /// <summary>Reads the field's geometry and prepares its JPEG input.</summary>
     /// <param name="source">The bounded field data.</param>
     /// <param name="header">Receives the validated frame geometry.</param>
     /// <param name="token">Cancels the marker or offset parse.</param>
     /// <returns>The input for the shared JPEG decoder.</returns>
-    private JpegDctInput ReadInput(ReadOnlySpan<byte> source, out JpegHeader header, CancellationToken token)
+    private JpegDiscreteCosineTransformInput ReadInput(ReadOnlySpan<byte> source, out JpegHeader header, CancellationToken token)
     {
         var scan = default(JpegMarkerlessScan);
         if (_fields.IsMarkerless)

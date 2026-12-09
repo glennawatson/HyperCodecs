@@ -53,14 +53,14 @@ public sealed class SunRasterEncoderTests
     /// <param name="cancellationToken">Cancels sampling or codec work.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Encode_GeneratedRgba_PreservesRgbAndDropsAlpha(CancellationToken cancellationToken)
+    public async Task Encode_GeneratedRedGreenBlueAlpha_PreservesRedGreenBlueAndDropsAlpha(CancellationToken cancellationToken)
     {
-        const int MaxWidth = 129;
-        const int MaxHeight = 17;
+        const int MaximumWidth = 129;
+        const int MaximumHeight = 17;
         const int Trials = 128;
         const string Seed = "0N0XIzNsQ0O2";
-        var sizes = Gen.Select(Gen.Int[1, MaxWidth], Gen.Int[1, MaxHeight], static (width, height) => new ImageSize(width, height));
-        var images = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Raster(size, pixels)));
+        var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
+        var images = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Raster(size, pixels)));
         await images.SampleAsync(image => AssertRoundTripAsync(image, cancellationToken), seed: Seed, iter: Trials, threads: 1);
     }
 
@@ -106,8 +106,8 @@ public sealed class SunRasterEncoderTests
         var colorBytes = image.Size.Width * SunRasterHeader.ColorPlanes;
         var scalar = new byte[colorBytes];
         var vector = new byte[colorBytes];
-        SunRasterEncoder.PackBgr(row, scalar, vectorize: false);
-        SunRasterEncoder.PackBgr(row, vector, vectorize: Vector128.IsHardwareAccelerated);
+        SunRasterEncoder.PackBlueGreenRed(row, scalar, vectorize: false);
+        SunRasterEncoder.PackBlueGreenRed(row, vector, vectorize: Vector128.IsHardwareAccelerated);
         return scalar.AsSpan().SequenceEqual(vector);
     }
 

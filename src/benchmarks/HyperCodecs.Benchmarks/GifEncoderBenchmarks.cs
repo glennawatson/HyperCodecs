@@ -49,7 +49,7 @@ public class GifEncoderBenchmarks
     {
         _size = new(Edge, Edge);
         _indices = new byte[Edge * Edge];
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         _palette = new byte[Colours * GifColours.EntryBytes];
         for (var index = 1; index < Colours; index++)
         {
@@ -82,7 +82,7 @@ public class GifEncoderBenchmarks
     /// <summary>Finds the exact palette and encodes the equivalent input RGBA raster.</summary>
     /// <returns>The encoded byte count.</returns>
     [Benchmark]
-    public int EncodeRgba()
+    public int EncodeRedGreenBlueAlpha()
     {
         _output.ResetWrittenCount();
         GifEncoder.Encode(_pixels, _size, _output, CancellationToken.None);

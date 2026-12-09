@@ -43,7 +43,7 @@ public sealed class XbmImagesFuzzTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             var size = new ImageSize(width, random.Next(1, HeightLimit));
-            var expected = new byte[size.RgbaByteCount];
+            var expected = new byte[size.RedGreenBlueAlphaByteCount];
             var source = CreateBitmap(size, unitBits, random, expected);
             var actual = new byte[expected.Length];
             var result = XbmImages.Decode(source, actual, cancellationToken);

@@ -75,12 +75,12 @@ internal static class Jpeg2000ForwardComponents
         {
             for (; index <= first.Length - Vector<T>.Count; index += Vector<T>.Count)
             {
-                var r = new Vector<T>(first[index..]);
-                var g = new Vector<T>(second[index..]);
-                var b = new Vector<T>(third[index..]);
-                var blueDifference = b - g;
-                var redDifference = r - g;
-                (g + ((blueDifference + redDifference) >> AverageShift)).CopyTo(first[index..]);
+                var red = new Vector<T>(first[index..]);
+                var green = new Vector<T>(second[index..]);
+                var blue = new Vector<T>(third[index..]);
+                var blueDifference = blue - green;
+                var redDifference = red - green;
+                (green + ((blueDifference + redDifference) >> AverageShift)).CopyTo(first[index..]);
                 blueDifference.CopyTo(second[index..]);
                 redDifference.CopyTo(third[index..]);
             }
@@ -88,12 +88,12 @@ internal static class Jpeg2000ForwardComponents
 
         for (; index < first.Length; index++)
         {
-            var r = first[index];
-            var g = second[index];
-            var b = third[index];
-            var blueDifference = b - g;
-            var redDifference = r - g;
-            first[index] = g + ((blueDifference + redDifference) >> AverageShift);
+            var red = first[index];
+            var green = second[index];
+            var blue = third[index];
+            var blueDifference = blue - green;
+            var redDifference = red - green;
+            first[index] = green + ((blueDifference + redDifference) >> AverageShift);
             second[index] = blueDifference;
             third[index] = redDifference;
         }
@@ -115,31 +115,31 @@ internal static class Jpeg2000ForwardComponents
         const float RedChromaBlue = -0.08131F;
         const float Half = 0.5F;
         var y = MemoryMarshal.Cast<int, float>(first);
-        var cb = MemoryMarshal.Cast<int, float>(second);
-        var cr = MemoryMarshal.Cast<int, float>(third);
+        var chromaBlue = MemoryMarshal.Cast<int, float>(second);
+        var chromaRed = MemoryMarshal.Cast<int, float>(third);
         var index = 0;
         if (Vector.IsHardwareAccelerated)
         {
             var normalized = new Vector<float>(scale);
             for (; index <= first.Length - Vector<int>.Count; index += Vector<int>.Count)
             {
-                var r = Vector.ConvertToSingle(new Vector<int>(first[index..])) * normalized;
-                var g = Vector.ConvertToSingle(new Vector<int>(second[index..])) * normalized;
-                var b = Vector.ConvertToSingle(new Vector<int>(third[index..])) * normalized;
-                ((r * LumaRed) + (g * LumaGreen) + (b * LumaBlue)).CopyTo(y[index..]);
-                ((r * BlueChromaRed) + (g * BlueChromaGreen) + (b * Half)).CopyTo(cb[index..]);
-                ((r * Half) + (g * RedChromaGreen) + (b * RedChromaBlue)).CopyTo(cr[index..]);
+                var red = Vector.ConvertToSingle(new Vector<int>(first[index..])) * normalized;
+                var green = Vector.ConvertToSingle(new Vector<int>(second[index..])) * normalized;
+                var blue = Vector.ConvertToSingle(new Vector<int>(third[index..])) * normalized;
+                ((red * LumaRed) + (green * LumaGreen) + (blue * LumaBlue)).CopyTo(y[index..]);
+                ((red * BlueChromaRed) + (green * BlueChromaGreen) + (blue * Half)).CopyTo(chromaBlue[index..]);
+                ((red * Half) + (green * RedChromaGreen) + (blue * RedChromaBlue)).CopyTo(chromaRed[index..]);
             }
         }
 
         for (; index < first.Length; index++)
         {
-            var r = first[index] * scale;
-            var g = second[index] * scale;
-            var b = third[index] * scale;
-            y[index] = (r * LumaRed) + (g * LumaGreen) + (b * LumaBlue);
-            cb[index] = (r * BlueChromaRed) + (g * BlueChromaGreen) + (b * Half);
-            cr[index] = (r * Half) + (g * RedChromaGreen) + (b * RedChromaBlue);
+            var red = first[index] * scale;
+            var green = second[index] * scale;
+            var blue = third[index] * scale;
+            y[index] = (red * LumaRed) + (green * LumaGreen) + (blue * LumaBlue);
+            chromaBlue[index] = (red * BlueChromaRed) + (green * BlueChromaGreen) + (blue * Half);
+            chromaRed[index] = (red * Half) + (green * RedChromaGreen) + (blue * RedChromaBlue);
         }
     }
 
@@ -159,16 +159,16 @@ internal static class Jpeg2000ForwardComponents
         const double RedChromaBlue = -0.08131;
         const double Half = 0.5;
         var y = MemoryMarshal.Cast<long, double>(first);
-        var cb = MemoryMarshal.Cast<long, double>(second);
-        var cr = MemoryMarshal.Cast<long, double>(third);
+        var chromaBlue = MemoryMarshal.Cast<long, double>(second);
+        var chromaRed = MemoryMarshal.Cast<long, double>(third);
         for (var index = 0; index < first.Length; index++)
         {
-            var r = first[index] * scale;
-            var g = second[index] * scale;
-            var b = third[index] * scale;
-            y[index] = (LumaRed * r) + (LumaGreen * g) + (LumaBlue * b);
-            cb[index] = (BlueChromaRed * r) + (BlueChromaGreen * g) + (Half * b);
-            cr[index] = (Half * r) + (RedChromaGreen * g) + (RedChromaBlue * b);
+            var red = first[index] * scale;
+            var green = second[index] * scale;
+            var blue = third[index] * scale;
+            y[index] = (LumaRed * red) + (LumaGreen * green) + (LumaBlue * blue);
+            chromaBlue[index] = (BlueChromaRed * red) + (BlueChromaGreen * green) + (Half * blue);
+            chromaRed[index] = (Half * red) + (RedChromaGreen * green) + (RedChromaBlue * blue);
         }
     }
 }

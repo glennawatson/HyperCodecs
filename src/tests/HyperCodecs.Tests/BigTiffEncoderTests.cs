@@ -55,7 +55,7 @@ public sealed class BigTiffEncoderTests
         const byte Sample = 0xA5;
         const string Tables = "580100000000000068210000000000000C200000000000000C20000000000000";
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan().Fill(Sample);
         var encoded = new ArrayBufferWriter<byte>(TotalBytes);
         encoded.GetSpan(TotalBytes).Fill(byte.MaxValue);
@@ -66,7 +66,7 @@ public sealed class BigTiffEncoderTests
         await AssertDecodedAsync(encoded.WrittenMemory, new(size, pixels), cancellationToken);
     }
 
-    /// <summary>Checks that Zstandard strips use aligned offsets and preserve every RGBA byte.</summary>
+    /// <summary>Checks that Zstandard strips use aligned offsets and preserve every red-green-blue-alpha byte.</summary>
     /// <param name="height">The raster height, spanning one or several strips.</param>
     /// <param name="stripCount">The expected number of strips.</param>
     /// <param name="cancellationToken">Cancels encoding and decoding.</param>
@@ -79,7 +79,7 @@ public sealed class BigTiffEncoderTests
         const int Width = 513;
         const int Seed = 39;
         var size = new ImageSize(Width, height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(pixels);
         var encoded = new ArrayBufferWriter<byte>();
         BigTiffEncoder.EncodeZstandard(pixels, size, encoded, cancellationToken);
@@ -131,7 +131,7 @@ public sealed class BigTiffEncoderTests
         const int Width = 2_049;
         const int Height = 2;
         var size = new ImageSize(Width, Height);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels[^1] = byte.MaxValue;
         var expected = new ArrayBufferWriter<byte>();
         BigTiffEncoder.Encode(pixels, size, expected, cancellationToken);
@@ -179,7 +179,7 @@ public sealed class BigTiffEncoderTests
         const int SampleCount = 128;
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
-        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RgbaByteCount].Select(pixels => new Raster(size, pixels)));
+        var rasters = sizes.SelectMany(static size => Gen.Byte.Array[size.RedGreenBlueAlphaByteCount].Select(pixels => new Raster(size, pixels)));
         await rasters.SampleAsync(raster => RoundtripAsync(raster, cancellationToken), seed: Seed, iter: SampleCount, threads: 1);
     }
 

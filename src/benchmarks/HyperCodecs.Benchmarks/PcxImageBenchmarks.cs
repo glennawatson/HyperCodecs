@@ -11,7 +11,7 @@ namespace HyperCodecs.Benchmarks;
 public class PcxImageBenchmarks
 {
     /// <summary>The encoded truecolour input and its reusable output.</summary>
-    private Raster _rgb = new([], []);
+    private Raster _redGreenBlue = new([], []);
 
     /// <summary>The encoded indexed input and its reusable output.</summary>
     private Raster _indexed = new([], []);
@@ -20,14 +20,14 @@ public class PcxImageBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _rgb = Load("image-pcx-rgb.pcx");
+        _redGreenBlue = Load("image-pcx-rgb.pcx");
         _indexed = Load("image-pcx-indexed.pcx");
     }
 
     /// <summary>Expands RLE and interleaves red, green and blue planes.</summary>
     /// <returns>The decoded image dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodePcxRgb() => ImageDecoders.Decode(_rgb.Source, _rgb.Output, CancellationToken.None);
+    public ImageSize DecodePcxRedGreenBlue() => ImageDecoders.Decode(_redGreenBlue.Source, _redGreenBlue.Output, CancellationToken.None);
 
     /// <summary>Expands RLE indices and looks up colours in the trailing VGA palette.</summary>
     /// <returns>The decoded image dimensions.</returns>
@@ -41,7 +41,7 @@ public class PcxImageBenchmarks
     {
         var source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
         var size = ImageDecoders.GetSize(source, CancellationToken.None);
-        return new(source, new byte[size.RgbaByteCount]);
+        return new(source, new byte[size.RedGreenBlueAlphaByteCount]);
     }
 
     /// <summary>The encoded raster and its reusable destination.</summary>

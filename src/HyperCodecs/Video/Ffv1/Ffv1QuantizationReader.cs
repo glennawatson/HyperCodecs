@@ -14,7 +14,7 @@ internal static class Ffv1QuantizationReader
     private const int Half = Ffv1RangeStates.StateCount >> 1;
 
     /// <summary>The highest permitted context count.</summary>
-    private const int MaxContexts = 32_768;
+    private const int MaximumContexts = 32_768;
 
     /// <summary>The bit position of the largest encoded run count.</summary>
     private const int RunExponent = 6;
@@ -35,7 +35,7 @@ internal static class Ffv1QuantizationReader
             var entries = values.AsSpan(table * Ffv1RangeStates.StateCount, Ffv1RangeStates.StateCount);
             var runs = ReadTable(ref reader, entries, scale);
             scale *= (runs << 1) - 1;
-            if (scale > (MaxContexts << 1) - 1)
+            if (scale > (MaximumContexts << 1) - 1)
             {
                 throw new InvalidDataException("The FFV1 quantization set has too many contexts.");
             }

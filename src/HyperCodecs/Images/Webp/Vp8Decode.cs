@@ -29,10 +29,10 @@ internal static class Vp8Decode
     {
         cancellationToken.ThrowIfCancellationRequested();
         var partitionLength = Vp8KeyHeader.PartitionLength(payload);
-        var control = new Vp8Bool(payload.Slice(Vp8KeyHeader.PrefixBytes, partitionLength));
+        var control = new Vp8Boolean(payload.Slice(Vp8KeyHeader.PrefixBytes, partitionLength));
         Span<byte> probabilities = stackalloc byte[Vp8KeyHeader.CoefficientProbabilities];
         var header = Vp8KeyHeader.Read(ref control, probabilities);
-        var residual = new Vp8Bool(payload[(Vp8KeyHeader.PrefixBytes + partitionLength)..]);
+        var residual = new Vp8Boolean(payload[(Vp8KeyHeader.PrefixBytes + partitionLength)..]);
         var width = Pad(size.Width);
         var height = Pad(size.Height);
         var lumaSamples = width * height;
@@ -57,8 +57,8 @@ internal static class Vp8Decode
     /// <param name="probabilities">The coefficient probabilities.</param>
     /// <param name="cancellationToken">Cancels reconstruction and filtering.</param>
     private static void Reconstruct(
-        scoped ref Vp8Bool control,
-        scoped ref Vp8Bool residual,
+        scoped ref Vp8Boolean control,
+        scoped ref Vp8Boolean residual,
         scoped Vp8Planes planes,
         in Vp8KeyHeader header,
         scoped ReadOnlySpan<byte> probabilities,
@@ -93,8 +93,8 @@ internal static class Vp8Decode
     /// <param name="probabilities">The coefficient probabilities.</param>
     /// <param name="cancellationToken">Cancels macroblock decoding.</param>
     private static void DecodeRows(
-        scoped ref Vp8Bool control,
-        scoped ref Vp8Bool residual,
+        scoped ref Vp8Boolean control,
+        scoped ref Vp8Boolean residual,
         scoped Vp8Planes planes,
         scoped Span<Vp8LoopFilterBlock> filterBlocks,
         in Vp8KeyHeader header,
@@ -130,8 +130,8 @@ internal static class Vp8Decode
     /// <param name="probabilities">The coefficient probabilities.</param>
     /// <param name="row">The top predictors and filter outputs for the current macroblock row.</param>
     private static void DecodeRow(
-        scoped ref Vp8Bool control,
-        scoped ref Vp8Bool residual,
+        scoped ref Vp8Boolean control,
+        scoped ref Vp8Boolean residual,
         scoped Vp8Planes planes,
         in Vp8KeyHeader header,
         scoped ReadOnlySpan<byte> probabilities,
@@ -174,13 +174,13 @@ internal static class Vp8Decode
             var lumaStart = y * planes.LumaStride;
             var chromaStart = (y >> 1) * planes.ChromaStride;
             var row = pixels.Slice(y * size.Width, size.Width);
-            YuvConverter.ConvertRow(
-                planes.Y.Slice(lumaStart, size.Width),
-                planes.U.Slice(chromaStart, chromaWidth),
-                planes.V.Slice(chromaStart, chromaWidth),
+            LumaChromaConverter.ConvertRow(
+                planes.Luma.Slice(lumaStart, size.Width),
+                planes.ChromaBlue.Slice(chromaStart, chromaWidth),
+                planes.ChromaRed.Slice(chromaStart, chromaWidth),
                 ColorMatrix.Bt601Limited,
                 row);
-            WebpArgb.ToRgba(MemoryMarshal.Cast<int, uint>(row));
+            WebpAlphaRedGreenBlue.ToRedGreenBlueAlpha(MemoryMarshal.Cast<int, uint>(row));
         }
     }
 

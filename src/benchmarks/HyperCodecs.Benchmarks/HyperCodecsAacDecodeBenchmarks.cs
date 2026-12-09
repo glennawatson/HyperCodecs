@@ -47,12 +47,12 @@ public class HyperCodecsAacDecodeBenchmarks
     /// <summary>Decodes the music clip.</summary>
     /// <returns>The samples decoded.</returns>
     [Benchmark]
-    public int DecodeMusic() => _music!.Decode();
+    public int DecodeMusic() => Required.Value(_music).Decode();
 
     /// <summary>Decodes the noise clip.</summary>
     /// <returns>The samples decoded.</returns>
     [Benchmark]
-    public int DecodeNoise() => _noise!.Decode();
+    public int DecodeNoise() => Required.Value(_noise).Decode();
 
     /// <summary>Opens the file with pictures, sound and text.</summary>
     /// <returns>The number of tracks.</returns>

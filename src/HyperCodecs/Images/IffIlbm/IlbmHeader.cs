@@ -65,7 +65,7 @@ internal readonly record struct IlbmHeader(ImageSize Size, int ColorPlanes, Ilbm
         }
 
         var size = new ImageSize(BinaryPrimitives.ReadUInt16BigEndian(chunk), BinaryPrimitives.ReadUInt16BigEndian(chunk[sizeof(ushort)..]));
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         return new(
             size,
             chunk[ColorPlaneOffset],

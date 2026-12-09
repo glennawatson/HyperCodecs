@@ -232,9 +232,9 @@ internal static class Jpeg2000EncodeTilePackets
         where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
     {
         var start = storage.Segments.Count;
-        var planes = layout.Coding == default
-            ? WriteSingleSegment(plane, layout.Stride, block, ref storage, token)
-            : WriteCodewords(plane, layout, block, ref storage, token);
+        var planes = (layout.Coding.Style & Jpeg2000HighThroughputCoding.Style) != 0
+            ? WriteHighThroughput(plane, layout.Stride, block, ref storage, token)
+            : WritePartOne(plane, layout, block, ref storage, token);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(planes, block.Quantization.BitPlanes);
         _ = storage.Blocks.Append(new(start, planes, Jpeg2000Packet.InitialLengthBits));
     }
@@ -301,6 +301,53 @@ internal static class Jpeg2000EncodeTilePackets
         {
             storage.Codewords.Advance(result.Length + 1);
             _ = storage.Segments.Append(new(start + 1, result.Length));
+        }
+
+        return result.Planes;
+    }
+
+    /// <summary>Writes the T.800 Annex D codewords as one segment or as the segments the block style requires.</summary>
+    /// <typeparam name="T">The signed coefficient type.</typeparam>
+    /// <param name="plane">The quantized coefficient plane.</param>
+    /// <param name="layout">The source stride and code-block flags.</param>
+    /// <param name="block">The clipped code-block geometry and coding parameters.</param>
+    /// <param name="storage">The staged codewords and their offsets.</param>
+    /// <param name="token">Cancels between bit planes.</param>
+    /// <returns>The number of significant magnitude planes.</returns>
+    private static int WritePartOne<T>(
+        scoped ReadOnlySpan<T> plane,
+        in Partition layout,
+        in Jpeg2000TileBand block,
+        scoped ref Jpeg2000EncodeTilePacketsStorage storage,
+        CancellationToken token)
+        where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T> =>
+        layout.Coding == default
+            ? WriteSingleSegment(plane, layout.Stride, block, ref storage, token)
+            : WriteCodewords(plane, layout, block, ref storage, token);
+
+    /// <summary>Writes one high throughput cleanup segment, which every quality layer after the first leaves empty.</summary>
+    /// <typeparam name="T">The signed coefficient type.</typeparam>
+    /// <param name="plane">The quantized coefficient plane.</param>
+    /// <param name="stride">The row distance in that plane.</param>
+    /// <param name="block">The clipped code-block geometry and coding parameters.</param>
+    /// <param name="storage">The staged codewords and their offsets.</param>
+    /// <param name="token">Cancels between quad rows.</param>
+    /// <returns>One when the block has a cleanup pass, otherwise zero.</returns>
+    private static int WriteHighThroughput<T>(
+        scoped ReadOnlySpan<T> plane,
+        int stride,
+        in Jpeg2000TileBand block,
+        scoped ref Jpeg2000EncodeTilePacketsStorage storage,
+        CancellationToken token)
+        where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
+    {
+        var start = storage.Codewords.Count;
+        var available = (block.Width * block.Height * BytesPerSample) + TerminationBytes;
+        var result = Jpeg2000HighThroughputEncodeBlock.Write(plane, stride, block, storage.Codewords.Tail(available), token);
+        if (result.Length != 0)
+        {
+            storage.Codewords.Advance(result.Length);
+            _ = storage.Segments.Append(new(start, result.Length));
         }
 
         return result.Planes;

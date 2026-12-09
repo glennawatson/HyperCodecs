@@ -33,10 +33,10 @@ internal sealed class VorbisCodebook
     private const int CodeBits = 32;
 
     /// <summary>The synchronisation pattern that starts every codebook.</summary>
-    private const uint SyncPattern = 0x564342;
+    private const uint SynchronisationPattern = 0x564342;
 
     /// <summary>The bits of the synchronisation pattern.</summary>
-    private const int SyncBits = 24;
+    private const int SynchronisationBits = 24;
 
     /// <summary>The bits of the number of dimensions.</summary>
     private const int DimensionBits = 16;
@@ -71,8 +71,8 @@ internal sealed class VorbisCodebook
     /// <summary>The most entries a codebook can have.</summary>
     private const int MostEntries = 1 << EntryBits;
 
-    /// <summary>The entry number that marks a pattern no codeword starts with.</summary>
-    private const uint InvalidEntry = 0x7FF_FFFF;
+    /// <summary>The entry number that marks a pattern no codeword starts with; shifted into a table entry it must stay below the tree flag.</summary>
+    private const uint InvalidEntry = 0x3FF_FFFF;
 
     /// <summary>The children of a tree node.</summary>
     private const int Children = 2;
@@ -112,15 +112,15 @@ internal sealed class VorbisCodebook
     /// <summary>Works out how many bits count a number: the position of its highest set bit.</summary>
     /// <param name="value">The number.</param>
     /// <returns>The bit count, 0 for 0.</returns>
-    internal static int Ilog(int value) => value <= 0 ? 0 : CodeBits - BitOperations.LeadingZeroCount((uint)value);
+    internal static int IntegerLogarithm(int value) => value <= 0 ? 0 : CodeBits - BitOperations.LeadingZeroCount((uint)value);
 
     /// <summary>Reads a codebook from the setup header.</summary>
     /// <param name="reader">The bits.</param>
     /// <returns>The codebook.</returns>
     /// <exception cref="InvalidDataException">The codebook is damaged.</exception>
-    internal static VorbisCodebook Read(ref LsbBitReader reader)
+    internal static VorbisCodebook Read(ref LeastSignificantBitReader reader)
     {
-        if (reader.Read(SyncBits) != SyncPattern)
+        if (reader.Read(SynchronisationBits) != SynchronisationPattern)
         {
             throw new InvalidDataException("A Vorbis codebook does not start with its marker.");
         }
@@ -136,7 +136,7 @@ internal sealed class VorbisCodebook
     /// <param name="reader">The bits.</param>
     /// <returns>The entry, or -1 when the bits are not a code of this book.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal int Decode(ref LsbBitReader reader)
+    internal int Decode(ref LeastSignificantBitReader reader)
     {
         var entry = _table[reader.Peek(TableBits)];
         if ((entry & TreeFlag) == 0)
@@ -161,7 +161,7 @@ internal sealed class VorbisCodebook
     /// <param name="entries">The number of entries.</param>
     /// <returns>The lengths; 0 for an entry that is not used.</returns>
     /// <exception cref="InvalidDataException">The lengths do not fit the number of entries.</exception>
-    private static byte[] ReadLengths(ref LsbBitReader reader, int entries)
+    private static byte[] ReadLengths(ref LeastSignificantBitReader reader, int entries)
     {
         var lengths = new byte[entries];
         if (!reader.ReadBit())
@@ -180,7 +180,7 @@ internal sealed class VorbisCodebook
         var length = (int)reader.Read(LengthBits) + 1;
         while (current < entries)
         {
-            var count = (int)reader.Read(Ilog(entries - current));
+            var count = (int)reader.Read(IntegerLogarithm(entries - current));
             if (current + count > entries || length > CodeBits)
             {
                 throw new InvalidDataException("A Vorbis codebook has too many entries of one length.");
@@ -243,15 +243,11 @@ internal sealed class VorbisCodebook
     /// <returns>The number of multiplicands.</returns>
     private static int Lookup1Values(int entries, int dimensions)
     {
+        // The floating point root can fall just below a whole root (125, 3) but never above one for the entry counts a book can have.
         var values = (int)Math.Floor(Math.Pow(entries, 1.0 / dimensions));
         while (Power(values + 1, dimensions) <= entries)
         {
             values++;
-        }
-
-        while (values > 1 && Power(values, dimensions) > entries)
-        {
-            values--;
         }
 
         return values;
@@ -276,7 +272,7 @@ internal sealed class VorbisCodebook
     /// <param name="reader">The bits.</param>
     /// <param name="start">The node to start from.</param>
     /// <returns>The entry, or -1 when the bits lead nowhere.</returns>
-    private int WalkTree(ref LsbBitReader reader, int start)
+    private int WalkTree(ref LeastSignificantBitReader reader, int start)
     {
         var node = start;
         while (true)
@@ -381,7 +377,7 @@ internal sealed class VorbisCodebook
     /// <summary>Reads the vector lookup, if the book has one.</summary>
     /// <param name="reader">The bits.</param>
     /// <exception cref="InvalidDataException">The lookup is damaged.</exception>
-    private void ReadVectors(ref LsbBitReader reader)
+    private void ReadVectors(ref LeastSignificantBitReader reader)
     {
         var type = (int)reader.Read(LookupTypeBits);
         if (type == 0)
@@ -389,7 +385,7 @@ internal sealed class VorbisCodebook
             return;
         }
 
-        if (type > ListLookup || Entries > MostEntries)
+        if (type > ListLookup || Entries > MostEntries || Dimensions == 0)
         {
             throw new InvalidDataException("A Vorbis codebook has an unknown lookup type.");
         }

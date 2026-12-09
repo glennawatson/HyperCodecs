@@ -151,12 +151,12 @@ internal ref struct GifPixels<TPixel>
 
         // A dictionary string contains only indices from previously decoded literals.
         var target = _row[..reversed.Length];
-        for (var i = 0; i < target.Length; i++)
+        for (var pixelIndex = 0; pixelIndex < target.Length; pixelIndex++)
         {
-            var index = reversed[^(i + 1)];
+            var index = reversed[^(pixelIndex + 1)];
             if (index != _compositeTransparentIndex)
             {
-                target[i] = _palette[index];
+                target[pixelIndex] = _palette[index];
             }
         }
 

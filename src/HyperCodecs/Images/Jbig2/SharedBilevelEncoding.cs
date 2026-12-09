@@ -105,7 +105,7 @@ internal static class SharedBilevelEncoding
         return new(maximum, shared);
     }
 
-    /// <summary>Writes embedded MMR pages when a shared text region cannot represent the input.</summary>
+    /// <summary>Writes embedded doubly modified read pages when a shared text region cannot represent the input.</summary>
     /// <param name="pages">The validated inputs.</param>
     /// <param name="cancellationToken">Cancels encoding.</param>
     private static void WriteIndependent(ReadOnlySpan<Jbig2BilevelPage> pages, CancellationToken cancellationToken)
@@ -301,7 +301,7 @@ internal static class SharedBilevelEncoding
             scoped Span<GlyphReplacement> aliases = aliasCount <= HuffmanSymbolCodes.StackSymbols
                 ? stackalloc GlyphReplacement[aliasCount]
                 : (aliasRental = ArrayPool<GlyphReplacement>.Shared.Rent(aliasCount)).AsSpan(0, aliasCount);
-            scoped Span<int> ids = count <= HuffmanSymbolCodes.StackSymbols ? stackalloc int[count] : (rental = ArrayPool<int>.Shared.Rent(count)).AsSpan(0, count);
+            scoped Span<int> identifiers = count <= HuffmanSymbolCodes.StackSymbols ? stackalloc int[count] : (rental = ArrayPool<int>.Shared.Rent(count)).AsSpan(0, count);
             if (!aliases.IsEmpty)
             {
                 LossyGlyphs.Merge(atlas.Symbols, atlas.Bitmaps, instances, output.MaximumDifferentPixels, aliases, ref retained, cancellationToken);
@@ -310,9 +310,12 @@ internal static class SharedBilevelEncoding
             var merged = retained.Count > 0;
             scoped var exported = merged ? retained.Values : atlas.Symbols;
             scoped ReadOnlySpan<GlyphReplacement> changes = merged ? aliases : [];
-            WriteDictionary(atlas.Bitmaps, exported, changes, ids, ref writer, cancellationToken);
-            var layout = new BilevelSymbolLayout(ends, instances, atlas.Symbols, ids, changes, exported, atlas.Bitmaps) { RefineSubstitutions = output.Refinement == SharedBilevelRefinement.Text };
-            return WriteLayout(pages, output, layout, ids, ref writer, cancellationToken);
+            WriteDictionary(atlas.Bitmaps, exported, changes, identifiers, ref writer, cancellationToken);
+            var layout = new BilevelSymbolLayout(ends, instances, atlas.Symbols, identifiers, changes, exported, atlas.Bitmaps)
+            {
+                RefineSubstitutions = output.Refinement == SharedBilevelRefinement.Text,
+            };
+            return WriteLayout(pages, output, layout, identifiers, ref writer, cancellationToken);
         }
         finally
         {
@@ -333,7 +336,7 @@ internal static class SharedBilevelEncoding
     /// <param name="pages">The original page metadata and output sinks.</param>
     /// <param name="output">The globals writer and requested strategy.</param>
     /// <param name="layout">The placements and current dictionary mapping.</param>
-    /// <param name="ids">The writable map used when exporting exact refinements.</param>
+    /// <param name="identifiers">The writable map used when exporting exact refinements.</param>
     /// <param name="writer">The finished base dictionary bytes.</param>
     /// <param name="token">Cancels candidate encoding or output.</param>
     /// <returns>The kind of encoding written.</returns>
@@ -341,13 +344,13 @@ internal static class SharedBilevelEncoding
         ReadOnlySpan<Jbig2BilevelPage> pages,
         SharedOutput output,
         scoped BilevelSymbolLayout layout,
-        scoped Span<int> ids,
+        scoped Span<int> identifiers,
         scoped ref Jbig2HuffmanWriter writer,
         CancellationToken token)
     {
         if (output.Refinement == SharedBilevelRefinement.Dictionary && layout.DictionaryCount < layout.Symbols.Length)
         {
-            return WriteRefinedDictionaryPages(pages, output.Globals, layout, ids, writer.WrittenSpan, token);
+            return WriteRefinedDictionaryPages(pages, output.Globals, layout, identifiers, writer.WrittenSpan, token);
         }
 
         return output.SelectSmallest
@@ -359,7 +362,7 @@ internal static class SharedBilevelEncoding
     /// <param name="pages">The original page metadata and output sinks.</param>
     /// <param name="globals">The separate globals stream.</param>
     /// <param name="layout">The glyphs and their current representative identifiers.</param>
-    /// <param name="ids">The writable mapping from discovery order to transmitted IDs.</param>
+    /// <param name="identifiers">The writable mapping from discovery order to transmitted IDs.</param>
     /// <param name="dictionary">The base dictionary payload.</param>
     /// <param name="token">Cancels refinement coding or output.</param>
     /// <returns>Whether the selected encoding uses shared dictionaries.</returns>
@@ -367,14 +370,14 @@ internal static class SharedBilevelEncoding
         ReadOnlySpan<Jbig2BilevelPage> pages,
         IBufferWriter<byte> globals,
         scoped BilevelSymbolLayout layout,
-        scoped Span<int> ids,
+        scoped Span<int> identifiers,
         scoped ReadOnlySpan<byte> dictionary,
         CancellationToken token)
     {
         var refinements = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
         try
         {
-            RefinedSymbolDictionaryWriter.Write(layout, ids, ref refinements, token);
+            RefinedSymbolDictionaryWriter.Write(layout, identifiers, ref refinements, token);
             return SmallestBilevelEncoding.Write(pages, globals, layout.UseExactDictionary(), new(dictionary, refinements.WrittenSpan), token);
         }
         finally
@@ -387,26 +390,26 @@ internal static class SharedBilevelEncoding
     /// <param name="bitmaps">The shared arena holding each exact bitmap.</param>
     /// <param name="exported">The selected dictionary entries.</param>
     /// <param name="changes">The compact IDs and markers when the dictionary was merged.</param>
-    /// <param name="ids">Receives transmitted IDs in source order.</param>
+    /// <param name="identifiers">Receives transmitted IDs in source order.</param>
     /// <param name="writer">The dictionary segment output.</param>
     /// <param name="cancellationToken">Cancels writing or mapping.</param>
     private static void WriteDictionary(
         scoped ReadOnlySpan<byte> bitmaps,
         scoped ReadOnlySpan<SharedSymbol> exported,
         scoped ReadOnlySpan<GlyphReplacement> changes,
-        scoped Span<int> ids,
+        scoped Span<int> identifiers,
         scoped ref Jbig2HuffmanWriter writer,
         CancellationToken cancellationToken)
     {
-        if (ids.IsEmpty)
+        if (identifiers.IsEmpty)
         {
             return;
         }
 
-        SharedSymbolDictionaryWriter.Write(bitmaps, exported, ids[..exported.Length], ref writer, cancellationToken);
+        SharedSymbolDictionaryWriter.Write(bitmaps, exported, identifiers[..exported.Length], ref writer, cancellationToken);
         if (!changes.IsEmpty)
         {
-            LossyGlyphs.Resolve(changes, ids, exported.Length, cancellationToken);
+            LossyGlyphs.Resolve(changes, identifiers, exported.Length, cancellationToken);
         }
     }
 
@@ -424,7 +427,7 @@ internal static class SharedBilevelEncoding
         scoped ref Jbig2HuffmanWriter writer,
         CancellationToken cancellationToken)
     {
-        var writesGlobals = !layout.Ids.IsEmpty;
+        var writesGlobals = !layout.Identifiers.IsEmpty;
         if (writesGlobals)
         {
             SharedBilevelSegments.WriteGlobal(globals, writer.WrittenSpan, cancellationToken);

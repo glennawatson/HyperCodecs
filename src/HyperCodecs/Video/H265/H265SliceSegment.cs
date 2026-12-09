@@ -18,10 +18,10 @@ internal sealed class H265SliceSegment
     internal bool First { get; set; }
 
     /// <summary>Gets or sets a value indicating whether pictures waiting for output are dropped when this IRAP picture starts.</summary>
-    internal bool NoOutputOfPriorPics { get; set; }
+    internal bool NoOutputOfPriorPictures { get; set; }
 
     /// <summary>Gets or sets the number of the picture parameter set in use.</summary>
-    internal int PpsId { get; set; }
+    internal int PictureParameterSetIdentifier { get; set; }
 
     /// <summary>Gets or sets a value indicating whether it continues the slice before it and takes the settings of that slice.</summary>
     internal bool Dependent { get; set; }
@@ -43,8 +43,8 @@ internal sealed class H265SliceSegment
     internal void CopyFrom(H265SliceSegment source)
     {
         First = source.First;
-        NoOutputOfPriorPics = source.NoOutputOfPriorPics;
-        PpsId = source.PpsId;
+        NoOutputOfPriorPictures = source.NoOutputOfPriorPictures;
+        PictureParameterSetIdentifier = source.PictureParameterSetIdentifier;
         Dependent = source.Dependent;
         Address = source.Address;
         DataOffset = source.DataOffset;

@@ -17,7 +17,7 @@ internal static class Jbig2Encoder
     /// <summary>The size of the page information payload from T.88 §7.4.8.</summary>
     internal const int PageInformationLength = 19;
 
-    /// <summary>The segment header and bitmap geometry before an MMR payload.</summary>
+    /// <summary>The segment header and bitmap geometry before a doubly modified read payload.</summary>
     internal const int GenericSegmentPrefixLength = SegmentHeaderLength + SegmentPayloads.GenericHeaderLength;
 
     /// <summary>The standalone identifier from T.88 Annex D.4.1.</summary>
@@ -65,7 +65,7 @@ internal static class Jbig2Encoder
     /// <summary>The size of both trailing segment headers, without payloads.</summary>
     private const int SuffixLength = SegmentHeaderLength + SegmentHeaderLength;
 
-    /// <summary>The maximum initial scratch rental for the MMR payload.</summary>
+    /// <summary>The maximum initial scratch rental for the doubly modified read payload.</summary>
     private const int InitialPayloadCapacity = 16 * 1024;
 
     /// <summary>The maximum byte count copied between cancellation checks.</summary>
@@ -79,7 +79,7 @@ internal static class Jbig2Encoder
     internal static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
         var length = BilevelBitmap.GetStride(size.Width) * size.Height;
         using var payload = new FaxPayloadBuffer(Math.Min(length, InitialPayloadCapacity));
@@ -95,7 +95,7 @@ internal static class Jbig2Encoder
             ArrayPool<byte>.Shared.Return(packed);
         }
 
-        WriteFile(size, payload.WrittenSpan, destination, SegmentPayloads.MmrFlag, false, cancellationToken);
+        WriteFile(size, payload.WrittenSpan, destination, SegmentPayloads.ModifiedModifiedReadFlag, false, cancellationToken);
     }
 
     /// <summary>Appends embedded JBIG2 segments from packed white-one PDF samples.</summary>
@@ -113,7 +113,7 @@ internal static class Jbig2Encoder
         try
         {
             CcittGroup4Encoder.Encode(pixels, size, false, new FaxPayloadWriter(ref payload), cancellationToken);
-            WriteFile(size, payload.WrittenSpan, destination, SegmentPayloads.MmrFlag, true, cancellationToken);
+            WriteFile(size, payload.WrittenSpan, destination, SegmentPayloads.ModifiedModifiedReadFlag, true, cancellationToken);
         }
         finally
         {

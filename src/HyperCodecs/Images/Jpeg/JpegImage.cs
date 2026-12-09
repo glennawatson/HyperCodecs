@@ -39,7 +39,7 @@ internal static class JpegImage
             throw new NotSupportedException("Two-component JPEG does not define an RGBA colour interpretation.");
         }
 
-        var length = header.Size.RgbaByteCount;
+        var length = header.Size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
 
         DecodePlanes(source, destination[..length], header, tables, cancellationToken);
@@ -64,7 +64,7 @@ internal static class JpegImage
             }
             else
             {
-                JpegDct.Decode(source, components, header, tables, recoverTruncated: false, cancellationToken);
+                JpegDiscreteCosineTransform.Decode(source, components, header, tables, recoverTruncated: false, cancellationToken);
             }
 
             JpegPixels.Convert(components, destination, header, cancellationToken);

@@ -5,15 +5,15 @@
 namespace HyperCodecs.Images.OpenExr;
 
 /// <summary>Borrows one packed source representation for OpenEXR encoding.</summary>
-/// <param name="rgba8">Straight linear byte samples, or an empty span for FLOAT input.</param>
-/// <param name="rgbaFloat">Associated linear float samples, or an empty span for RGBA8 input.</param>
-internal readonly ref struct OpenExrEncoderInput(ReadOnlySpan<byte> rgba8, ReadOnlySpan<float> rgbaFloat)
+/// <param name="redGreenBlueAlpha8">Straight linear byte samples, or an empty span for FLOAT input.</param>
+/// <param name="redGreenBlueAlphaFloat">Associated linear float samples, or an empty span for RGBA8 input.</param>
+internal readonly ref struct OpenExrEncoderInput(ReadOnlySpan<byte> redGreenBlueAlpha8, ReadOnlySpan<float> redGreenBlueAlphaFloat)
 {
     /// <summary>The packed RGBA8 samples, if supplied.</summary>
-    private readonly ReadOnlySpan<byte> _rgba8 = rgba8;
+    private readonly ReadOnlySpan<byte> _redGreenBlueAlpha8 = redGreenBlueAlpha8;
 
     /// <summary>The packed FLOAT samples, if supplied.</summary>
-    private readonly ReadOnlySpan<float> _rgbaFloat = rgbaFloat;
+    private readonly ReadOnlySpan<float> _redGreenBlueAlphaFloat = redGreenBlueAlphaFloat;
 
     /// <summary>Packs one row into OpenEXR's alphabetical channel planes.</summary>
     /// <param name="start">The index of the first input channel sample.</param>
@@ -21,13 +21,13 @@ internal readonly ref struct OpenExrEncoderInput(ReadOnlySpan<byte> rgba8, ReadO
     /// <param name="destination">The reserved scanline payload.</param>
     internal void WriteRow(int start, int sampleCount, Span<byte> destination)
     {
-        if (_rgbaFloat.IsEmpty)
+        if (_redGreenBlueAlphaFloat.IsEmpty)
         {
-            OpenExrEncoderSamples.WriteBytes(_rgba8.Slice(start, sampleCount), destination);
+            OpenExrEncoderSamples.WriteBytes(_redGreenBlueAlpha8.Slice(start, sampleCount), destination);
         }
         else
         {
-            OpenExrEncoderSamples.WriteFloats(_rgbaFloat.Slice(start, sampleCount), destination);
+            OpenExrEncoderSamples.WriteFloats(_redGreenBlueAlphaFloat.Slice(start, sampleCount), destination);
         }
     }
 }

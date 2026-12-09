@@ -52,7 +52,7 @@ public class HyperCodecsPngAnimationEncoderBenchmarks
         _frames = new ImageAnimationFrame[FrameCount];
         for (var index = 0; index < _frames.Length; index++)
         {
-            var pixels = new byte[_size.RgbaByteCount];
+            var pixels = new byte[_size.RedGreenBlueAlphaByteCount];
             random.NextBytes(pixels);
             _frames[index] = new(pixels, TimeSpan.FromMilliseconds(DelayMilliseconds));
         }

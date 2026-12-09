@@ -45,7 +45,7 @@ internal static class Av1SequenceHeader
     internal static Av1VideoSequence Read(ReadOnlySpan<byte> payload, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var bits = new MsbBitReader(payload);
+        var bits = new MostSignificantBitReader(payload);
         var profile = bits.Read(ThreeBits);
         var still = bits.ReadBit();
         var reduced = bits.ReadBit();
@@ -74,7 +74,7 @@ internal static class Av1SequenceHeader
     /// <summary>Reads the timing and layer selectors that precede picture dimensions.</summary>
     /// <param name="bits">The raw sequence syntax.</param>
     /// <param name="reduced">True for a reduced still-picture sequence.</param>
-    private static void ReadOperatingPoint(ref MsbBitReader bits, bool reduced)
+    private static void ReadOperatingPoint(ref MostSignificantBitReader bits, bool reduced)
     {
         if (reduced)
         {
@@ -105,7 +105,7 @@ internal static class Av1SequenceHeader
     /// <summary>Consumes the optional sequence clock; playback timestamps come from the container.</summary>
     /// <param name="bits">The raw timing fields.</param>
     /// <exception cref="InvalidDataException">Timing uses a zero time scale or an invalid UVLC.</exception>
-    private static void ReadTiming(ref MsbBitReader bits)
+    private static void ReadTiming(ref MostSignificantBitReader bits)
     {
         var ticks = bits.Read(ClockBits);
         var scale = bits.Read(ClockBits);
@@ -131,7 +131,7 @@ internal static class Av1SequenceHeader
     /// <summary>Reads flags that govern syntax omitted by the still-picture header.</summary>
     /// <param name="bits">The raw sequence fields.</param>
     /// <returns>The prediction flags and hint widths.</returns>
-    private static InterOptions ReadInterOptions(ref MsbBitReader bits)
+    private static InterOptions ReadInterOptions(ref MostSignificantBitReader bits)
     {
         var tools = ReadTool(ref bits, Av1VideoTools.InterIntra);
         bits.Skip(1); // Masked compound is only consulted for compound blocks.
@@ -152,24 +152,24 @@ internal static class Av1SequenceHeader
     /// <summary>Reads the fixed-or-frame-selectable coding of one tool.</summary>
     /// <param name="bits">The raw tool choice.</param>
     /// <returns>The fixed setting or the sentinel for a per-frame decision.</returns>
-    private static int ReadChoice(ref MsbBitReader bits) => bits.ReadBit() ? Av1Syntax.SelectPerFrame : (int)bits.Read(1);
+    private static int ReadChoice(ref MostSignificantBitReader bits) => bits.ReadBit() ? Av1Syntax.SelectPerFrame : (int)bits.Read(1);
 
     /// <summary>Decodes the header-level post-processing flags.</summary>
     /// <param name="bits">The raw sequence fields.</param>
     /// <returns>The post-processing flags.</returns>
-    private static Av1VideoTools ReadPostFilters(ref MsbBitReader bits) =>
-        ReadTool(ref bits, Av1VideoTools.SuperResolution) | ReadTool(ref bits, Av1VideoTools.Cdef) | ReadTool(ref bits, Av1VideoTools.Restoration);
+    private static Av1VideoTools ReadPostFilters(ref MostSignificantBitReader bits) =>
+        ReadTool(ref bits, Av1VideoTools.SuperResolution) | ReadTool(ref bits, Av1VideoTools.ConstrainedDirectionalEnhancementFilter) | ReadTool(ref bits, Av1VideoTools.Restoration);
 
     /// <summary>Reads an optional tool into a flags value.</summary>
     /// <param name="bits">The raw flag bit.</param>
     /// <param name="tool">The flag that represents the tool.</param>
     /// <returns>The tool when enabled.</returns>
-    private static Av1VideoTools ReadTool(ref MsbBitReader bits, Av1VideoTools tool) => bits.ReadBit() ? tool : Av1VideoTools.None;
+    private static Av1VideoTools ReadTool(ref MostSignificantBitReader bits, Av1VideoTools tool) => bits.ReadBit() ? tool : Av1VideoTools.None;
 
     /// <summary>Validates monochrome Main-profile colour syntax without transforming coded luma.</summary>
     /// <param name="bits">The sequence colour fields.</param>
     /// <returns>True for full-range samples.</returns>
-    private static bool ReadColor(ref MsbBitReader bits)
+    private static bool ReadColor(ref MostSignificantBitReader bits)
     {
         var highBitDepth = bits.ReadBit();
         var mono = bits.ReadBit();

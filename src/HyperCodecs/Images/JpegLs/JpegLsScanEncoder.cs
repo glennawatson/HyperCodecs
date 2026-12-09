@@ -59,7 +59,7 @@ internal static class JpegLsScanEncoder
     {
         var parameters = JpegLsParameters.Create(JpegLsEncoderMarkers.Precision, 0, default);
         Span<JpegLsContext> contexts = stackalloc JpegLsContext[JpegLsPrediction.ContextCount];
-        Span<int> runs = stackalloc int[JpegLsFrame.RgbComponents];
+        Span<int> runs = stackalloc int[JpegLsFrame.RedGreenBlueComponents];
         runs.Clear();
         JpegLsPrediction.Initialize(contexts, parameters.Range);
         var rows = initialRows;
@@ -171,7 +171,7 @@ internal static class JpegLsScanEncoder
         scoped ref int runIndex,
         in JpegLsParameters parameters)
     {
-        Span<int> indices = stackalloc int[JpegLsFrame.RgbComponents];
+        Span<int> indices = stackalloc int[JpegLsFrame.RedGreenBlueComponents];
         indices = indices[..rows.Count];
         var end = rows.Width + 1;
         var column = 1;

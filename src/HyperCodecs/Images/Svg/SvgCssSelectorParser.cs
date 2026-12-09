@@ -249,8 +249,8 @@ internal static class SvgCssSelectorParser
         /// <summary>The optional case-sensitive type selector.</summary>
         private string? _name;
 
-        /// <summary>The optional case-sensitive ID.</summary>
-        private string? _id;
+        /// <summary>The optional case-sensitive identifier.</summary>
+        private string? _identifier;
 
         /// <summary>The classes required by this compound.</summary>
         private List<string>? _classes;
@@ -262,7 +262,7 @@ internal static class SvgCssSelectorParser
         private bool _universal;
 
         /// <summary>Gets whether the compound contains at least one selector.</summary>
-        internal readonly bool HasCondition => _universal || _name is not null || _id is not null || _classes is not null || _root;
+        internal readonly bool HasCondition => _universal || _name is not null || _identifier is not null || _classes is not null || _root;
 
         /// <summary>Reads an optional type or universal token.</summary>
         /// <param name="text">The complete selector.</param>
@@ -282,7 +282,7 @@ internal static class SvgCssSelectorParser
             }
         }
 
-        /// <summary>Reads an ID, class or root pseudo-class.</summary>
+        /// <summary>Reads an identifier, class or root pseudo-class.</summary>
         /// <param name="text">The complete selector.</param>
         /// <param name="index">The simple selector's punctuation.</param>
         /// <param name="weight">The cumulative specificity.</param>
@@ -300,17 +300,17 @@ internal static class SvgCssSelectorParser
             {
                 case '#':
                 {
-                    if (_id is not null && _id != name)
+                    if (_identifier is not null && _identifier != name)
                     {
-                        // The compound is legal but no XML element has both of these IDs.
-                        _id = string.Empty;
+                        // The compound is legal but no XML element has both of these identifiers.
+                        _identifier = string.Empty;
                     }
                     else
                     {
-                        _id = name;
+                        _identifier = name;
                     }
 
-                    weight = weight with { Ids = weight.Ids + 1 };
+                    weight = weight with { Identifiers = weight.Identifiers + 1 };
                     return true;
                 }
 
@@ -320,15 +320,15 @@ internal static class SvgCssSelectorParser
                     break;
                 }
 
-                case ':' when name.Equals("root", StringComparison.OrdinalIgnoreCase):
-                {
-                    _root = true;
-                    break;
-                }
-
                 default:
                 {
-                    return false;
+                    if (!name.Equals("root", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return false;
+                    }
+
+                    _root = true;
+                    break;
                 }
             }
 
@@ -339,6 +339,6 @@ internal static class SvgCssSelectorParser
         /// <summary>Builds the compiled condition record.</summary>
         /// <param name="direct">Whether the preceding compound must match the immediate parent.</param>
         /// <returns>The completed compound.</returns>
-        internal readonly SvgCssSelectorPart Finish(bool direct) => new(_name, _id, _classes is null ? [] : [.. _classes], _root, direct);
+        internal readonly SvgCssSelectorPart Finish(bool direct) => new(_name, _identifier, _classes is null ? [] : [.. _classes], _root, direct);
     }
 }

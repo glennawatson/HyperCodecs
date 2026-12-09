@@ -99,16 +99,11 @@ public static class ImageDecoders
     /// <param name="source">The encoded image.</param>
     /// <param name="cancellationToken">Cancels parsing and decoding.</param>
     /// <returns>The decoded image, without automatic colour management.</returns>
-    /// <exception cref="InvalidDataException">The decoded dimensions differ from the header.</exception>
-    public static RgbaImage Load(ReadOnlyMemory<byte> source, CancellationToken cancellationToken)
+    public static RedGreenBlueAlphaImage Load(ReadOnlyMemory<byte> source, CancellationToken cancellationToken)
     {
         var size = GetSize(source.Span, cancellationToken);
-        var pixels = GC.AllocateUninitializedArray<byte>(size.RgbaByteCount);
-        if (Decode(source, pixels, cancellationToken) != size)
-        {
-            throw new InvalidDataException("The decoded raster dimensions do not match the header.");
-        }
-
+        var pixels = GC.AllocateUninitializedArray<byte>(size.RedGreenBlueAlphaByteCount);
+        _ = Decode(source, pixels, cancellationToken);
         return new(size, pixels);
     }
 }

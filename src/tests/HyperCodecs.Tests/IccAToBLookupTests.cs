@@ -11,7 +11,7 @@ namespace HyperCodecs.Tests;
 /// <summary>Exercises the stage order and element bounds of ICC v4 AToB tags.</summary>
 public sealed class IccAToBLookupTests
 {
-    /// <summary>The tolerance of the analytic PCS comparisons.</summary>
+    /// <summary>The tolerance of the analytic profile connection space comparisons.</summary>
     private const double Tolerance = 0.000004;
 
     /// <summary>The unsigned fixed-point scale of the normalized XYZ output.</summary>
@@ -23,8 +23,8 @@ public sealed class IccAToBLookupTests
     /// <summary>The positive X and negative Z translation in the test matrix.</summary>
     private const double Bias = 0.125;
 
-    /// <summary>Exercises A, asymmetric CLUT, M, matrix, and B stages against an analytic mapping.</summary>
-    /// <param name="wide">Whether the CLUT uses word precision.</param>
+    /// <summary>Exercises A, asymmetric colour lookup table, M, matrix, and B stages against an analytic mapping.</summary>
+    /// <param name="wide">Whether the colour lookup table uses word precision.</param>
     /// <param name="matrix">Whether the M and matrix stages are present.</param>
     /// <param name="token">Cancels profile validation or conversion.</param>
     [Test]
@@ -32,26 +32,26 @@ public sealed class IccAToBLookupTests
     [Arguments(false, true)]
     [Arguments(true, false)]
     [Arguments(true, true)]
-    public void ToXyz_CmykStages_MatchReference(bool wide, bool matrix, CancellationToken token)
+    public void ToXyz_CyanMagentaYellowBlackStages_MatchReference(bool wide, bool matrix, CancellationToken token)
     {
         const int Cases = 250;
         var profile = IccAToBTestInput.Create(wide, matrix, lab: false);
         Gen.Byte.Array[IccLookupTestInput.Channels].Sample(samples => MatchesReference(profile, samples, matrix, token), iter: Cases, threads: 1);
     }
 
-    /// <summary>Converts RGB directly through B curves with or without the matrix stage pair.</summary>
+    /// <summary>Converts red-green-blue directly through B curves with or without the matrix stage pair.</summary>
     /// <param name="matrix">Whether the tag includes M curves and a matrix.</param>
     /// <param name="token">Cancels profile validation or conversion.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task ToXyz_RgbWithoutClut_UsesOnlyPresentStages(bool matrix, CancellationToken token)
+    public async Task ToXyz_RedGreenBlueWithoutColorLookupTable_UsesOnlyPresentStages(bool matrix, CancellationToken token)
     {
         const float Red = 0.125F;
         const float Green = 0.75F;
         const float Blue = 0.0625F;
-        var transform = IccLookupTransform.Read(IccProfile.Read(IccAToBTestInput.CreateRgb(matrix), token), token);
+        var transform = IccLookupTransform.Read(IccProfile.Read(IccAToBTestInput.CreateRedGreenBlue(matrix), token), token);
         var x = matrix ? Red + Bias : Red;
         var expected = new IccXyz(x * x * XyzScale, (matrix ? 1 : Green) * XyzScale, (matrix ? 0 : Blue) * XyzScale);
         await Assert.That(Near(transform.ToXyz([Red, Green, Blue], token), expected)).IsTrue();
@@ -64,16 +64,16 @@ public sealed class IccAToBLookupTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task TransformToRgb_NeutralLab_UsesFullRange(bool wide, CancellationToken token)
+    public async Task TransformToRedGreenBlue_NeutralLab_UsesFullRange(bool wide, CancellationToken token)
     {
-        const double L = 100 * 56.0 / byte.MaxValue;
+        const double Lightness = 100 * 56.0 / byte.MaxValue;
         const double CubicOffset = 16.0;
         const double CubicDivisor = 116.0;
-        const double Root = (L + CubicOffset) / CubicDivisor;
+        const double Root = (Lightness + CubicOffset) / CubicDivisor;
         var transform = IccLookupTransform.Read(IccProfile.Read(IccAToBTestInput.Create(wide, matrix: false, lab: true), token), token);
         var xyz = transform.ToXyz([1, 0, 0, 1], token);
         var output = new byte[IccLookupTestInput.Outputs];
-        transform.TransformToRgb([byte.MaxValue, 0, 0, byte.MaxValue], output, token);
+        transform.TransformToRedGreenBlue([byte.MaxValue, 0, 0, byte.MaxValue], output, token);
         await Assert.That(Math.Abs(xyz.Y - (Root * Root * Root)) < Tolerance).IsTrue();
         await Assert.That(output[0] == output[1] && output[0] == output[Third]).IsTrue();
     }
@@ -82,7 +82,7 @@ public sealed class IccAToBLookupTests
     /// <param name="token">Cancels conversion.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task TransformToRgb_LongRow_AgreesWithIndividualPixels(CancellationToken token)
+    public async Task TransformToRedGreenBlue_LongRow_AgreesWithIndividualPixels(CancellationToken token)
     {
         const int Count = 513;
         const int Seed = 813;
@@ -93,10 +93,10 @@ public sealed class IccAToBLookupTests
         var aggregate = new byte[Count * Outputs];
         var individual = new byte[aggregate.Length];
         var transform = IccLookupTransform.Read(IccProfile.Read(IccAToBTestInput.Create(wide: true, matrix: true, lab: false), token), token);
-        transform.TransformToRgb(interleaved, aggregate, token);
+        transform.TransformToRedGreenBlue(interleaved, aggregate, token);
         for (var pixel = 0; pixel < Count; pixel++)
         {
-            transform.TransformToRgb(interleaved.AsSpan(pixel * Inputs, Inputs), individual.AsSpan(pixel * Outputs, Outputs), token);
+            transform.TransformToRedGreenBlue(interleaved.AsSpan(pixel * Inputs, Inputs), individual.AsSpan(pixel * Outputs, Outputs), token);
         }
 
         await Assert.That(aggregate.AsSpan().SequenceEqual(individual)).IsTrue();
@@ -120,7 +120,7 @@ public sealed class IccAToBLookupTests
     {
         const float Red = 0.5F;
         const double Output = (Red * Red) + Bias;
-        var profile = IccAToBTestInput.CreateRgb(matrix: true);
+        var profile = IccAToBTestInput.CreateRedGreenBlue(matrix: true);
         var tag = profile.AsSpan(IccLookupTestInput.TagOffset);
         tag.Slice(IccAToBTestInput.StageFields[0], sizeof(uint)).CopyTo(tag[IccAToBTestInput.StageFields[Third]..]);
         var transform = IccLookupTransform.Read(IccProfile.Read(profile, token), token);
@@ -128,7 +128,7 @@ public sealed class IccAToBLookupTests
         await Assert.That(Near(xyz, new(Output * Output * XyzScale, XyzScale, 0))).IsTrue();
     }
 
-    /// <summary>Rejects a CLUT that runs into the following curve element.</summary>
+    /// <summary>Rejects a colour lookup table that runs into the following curve element.</summary>
     /// <param name="token">Cancels profile validation.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -143,7 +143,7 @@ public sealed class IccAToBLookupTests
     }
 
     /// <summary>Returns the input layout after validating the selected lookup.</summary>
-    /// <param name="profile">The profile supplying the CLUT.</param>
+    /// <param name="profile">The profile supplying the colour lookup table.</param>
     /// <param name="token">Cancels profile validation.</param>
     /// <returns>The number of input channels.</returns>
     private static int ReadChannels(ReadOnlySpan<byte> profile, CancellationToken token) => IccLookupTransform.Read(IccProfile.Read(profile, token), token).ChannelCount;
@@ -174,7 +174,7 @@ public sealed class IccAToBLookupTests
 
     /// <summary>Checks that a generated colour follows the independently computed ICC stage order.</summary>
     /// <param name="profile">The generated ICC file.</param>
-    /// <param name="samples">The CMYK samples to convert.</param>
+    /// <param name="samples">The cyan-magenta-yellow-black samples to convert.</param>
     /// <param name="matrix">Whether the M and matrix stages are present.</param>
     /// <param name="token">Cancels validation or conversion.</param>
     /// <returns>Whether the colour matches the analytic response.</returns>
@@ -186,19 +186,19 @@ public sealed class IccAToBLookupTests
         const double MagentaGain = 51.0 / byte.MaxValue;
         const double YellowGain = 55.0 / byte.MaxValue;
         const double MatrixCurveSlope = 2.0;
-        var c = samples[0] * Unit;
-        var m = samples[1] * Unit;
-        var y = samples[Third] * Unit;
-        var k = samples[^1] * Unit;
-        var x = (CyanGain * c * c) + (BlackGain * k) + (matrix ? Bias : 0);
-        var green = MagentaGain * m * (matrix ? MatrixCurveSlope : 1);
-        var z = Math.Max(0, (YellowGain * y) - (matrix ? Bias : 0));
+        var cyan = samples[0] * Unit;
+        var magenta = samples[1] * Unit;
+        var yellow = samples[Third] * Unit;
+        var black = samples[^1] * Unit;
+        var x = (CyanGain * cyan * cyan) + (BlackGain * black) + (matrix ? Bias : 0);
+        var green = MagentaGain * magenta * (matrix ? MatrixCurveSlope : 1);
+        var z = Math.Max(0, (YellowGain * yellow) - (matrix ? Bias : 0));
         var expected = new IccXyz(x * x * XyzScale, green * XyzScale, z * XyzScale);
         var transform = IccLookupTransform.Read(IccProfile.Read(profile, token), token);
-        return Near(transform.ToXyz([c, m, y, k], token), expected);
+        return Near(transform.ToXyz([cyan, magenta, yellow, black], token), expected);
     }
 
-    /// <summary>Checks all PCS components against the independent prediction.</summary>
+    /// <summary>Checks all profile connection space components against the independent prediction.</summary>
     /// <param name="actual">The transformed colour.</param>
     /// <param name="expected">The reference colour.</param>
     /// <returns>Whether each component agrees within rounding error.</returns>

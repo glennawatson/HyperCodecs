@@ -11,13 +11,13 @@ namespace HyperCodecs.Benchmarks;
 public class HyperCodecsJpegLsBenchmarks
 {
     /// <summary>The line-interleaved RGB input.</summary>
-    private byte[] _rgb = [];
+    private byte[] _redGreenBlue = [];
 
     /// <summary>The eight-bit grey input.</summary>
     private byte[] _grey = [];
 
     /// <summary>The reusable RGB output.</summary>
-    private byte[] _rgbOutput = [];
+    private byte[] _redGreenBlueOutput = [];
 
     /// <summary>The reusable grey output.</summary>
     private byte[] _greyOutput = [];
@@ -27,16 +27,16 @@ public class HyperCodecsJpegLsBenchmarks
     public void Setup()
     {
         var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
-        _rgb = File.ReadAllBytes(Path.Combine(fixtures, "image-jpeg-ls-line.jls"));
+        _redGreenBlue = File.ReadAllBytes(Path.Combine(fixtures, "image-jpeg-ls-line.jls"));
         _grey = File.ReadAllBytes(Path.Combine(fixtures, "image-jpeg-ls-gray.jls"));
-        _rgbOutput = new byte[ImageDecoders.GetSize(_rgb, CancellationToken.None).RgbaByteCount];
-        _greyOutput = new byte[ImageDecoders.GetSize(_grey, CancellationToken.None).RgbaByteCount];
+        _redGreenBlueOutput = new byte[ImageDecoders.GetSize(_redGreenBlue, CancellationToken.None).RedGreenBlueAlphaByteCount];
+        _greyOutput = new byte[ImageDecoders.GetSize(_grey, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes a line-interleaved colour image.</summary>
     /// <returns>The decoded dimensions.</returns>
     [Benchmark]
-    public ImageSize DecodeJpegLsRgb() => ImageDecoders.Decode(_rgb, _rgbOutput, CancellationToken.None);
+    public ImageSize DecodeJpegLsRedGreenBlue() => ImageDecoders.Decode(_redGreenBlue, _redGreenBlueOutput, CancellationToken.None);
 
     /// <summary>Decodes an eight-bit grey image.</summary>
     /// <returns>The decoded dimensions.</returns>

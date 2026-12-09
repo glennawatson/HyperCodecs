@@ -71,13 +71,13 @@ public class GifAnimationEncoderBenchmarks
         const int GreenShift = 8;
         const uint Hash = 0x9E3779B1;
         const uint Colours = 0xFB;
-        var pixels = new byte[new ImageSize(side, side).RgbaByteCount];
-        for (var i = 0; i < side * side; i++)
+        var pixels = new byte[new ImageSize(side, side).RedGreenBlueAlphaByteCount];
+        for (var pixelIndex = 0; pixelIndex < side * side; pixelIndex++)
         {
-            var cell = (uint)((i / side / Tile) + (i % side / Tile) + frame);
-            var index = noise ? unchecked((uint)(i + frame) * Hash) % Colours : cell;
+            var cell = (uint)((pixelIndex / side / Tile) + (pixelIndex % side / Tile) + frame);
+            var index = noise ? unchecked((uint)(pixelIndex + frame) * Hash) % Colours : cell;
             var colour = (0xFF000000 | (index << GreenShift) | index);
-            BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(i * ImageSize.PixelBytes), colour);
+            BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(pixelIndex * ImageSize.PixelBytes), colour);
         }
 
         return pixels;

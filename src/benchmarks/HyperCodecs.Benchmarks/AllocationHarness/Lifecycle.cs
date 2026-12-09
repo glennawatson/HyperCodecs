@@ -19,10 +19,10 @@ internal static class Lifecycle
     private const double WindowMilliseconds = 150;
 
     /// <summary>The most calls a window makes.</summary>
-    private const int MaxCalls = 100_000;
+    private const int MaximumCalls = 100_000;
 
     /// <summary>The most calls a window makes when set-up and clean-up run around each one.</summary>
-    private const int MaxHookedCalls = 64;
+    private const int MaximumHookedCalls = 64;
 
     /// <summary>Runs one benchmark.</summary>
     /// <param name="name">The benchmark's full name with its parameters.</param>
@@ -103,13 +103,13 @@ internal static class Lifecycle
                 await call();
                 calls++;
             }
-            while (calls < MaxCalls && Stopwatch.GetElapsedTime(started).TotalMilliseconds < WindowMilliseconds);
+            while (calls < MaximumCalls && Stopwatch.GetElapsedTime(started).TotalMilliseconds < WindowMilliseconds);
 
             HarnessEvents.Log.WindowStop((long)calls * operationsPerCall);
             return;
         }
 
-        for (var calls = 0; calls < MaxHookedCalls && Stopwatch.GetElapsedTime(started).TotalMilliseconds < WindowMilliseconds; calls++)
+        for (var calls = 0; calls < MaximumHookedCalls && Stopwatch.GetElapsedTime(started).TotalMilliseconds < WindowMilliseconds; calls++)
         {
             await Run(iterationSetup);
             HarnessEvents.Log.WindowStart();

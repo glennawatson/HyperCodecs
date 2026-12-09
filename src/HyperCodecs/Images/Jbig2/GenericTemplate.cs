@@ -10,7 +10,7 @@ namespace HyperCodecs.Images.Jbig2;
 internal static class GenericTemplate
 {
     /// <summary>The largest neighbourhood, in pixels.</summary>
-    internal const int MaxPixels = 16;
+    internal const int MaximumPixels = 16;
 
     /// <summary>The stride of an encoded horizontal and vertical template offset.</summary>
     private const int CoordinatePair = 2;

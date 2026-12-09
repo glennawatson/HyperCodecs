@@ -31,9 +31,9 @@ public static class MpegVideoIntraEncoder
             Span<uint> luminanceDifferences = stackalloc uint[MpegVideoIntraCoefficients.DifferenceSizes];
             Span<uint> chrominanceDifferences = stackalloc uint[MpegVideoIntraCoefficients.DifferenceSizes];
             var runMap = runCodes.AsSpan(0, MpegVideoIntraCoefficients.RunCodeCount);
-            MpegVideoVlc.BuildWriteMap(luminanceDifferences, MpegVideoVlcTables.LuminanceDifferenceSizes);
-            MpegVideoVlc.BuildWriteMap(chrominanceDifferences, MpegVideoVlcTables.ChrominanceDifferenceSizes);
-            MpegVideoVlc.BuildWriteMap(runMap, MpegVideoVlcTables.CoefficientsZero);
+            MpegVideoVariableLengthCode.BuildWriteMap(luminanceDifferences, MpegVideoVariableLengthCodeTables.LuminanceDifferenceSizes);
+            MpegVideoVariableLengthCode.BuildWriteMap(chrominanceDifferences, MpegVideoVariableLengthCodeTables.ChrominanceDifferenceSizes);
+            MpegVideoVariableLengthCode.BuildWriteMap(runMap, MpegVideoVariableLengthCodeTables.CoefficientsZero);
             WriteSequence(frames, options.Quantizer, layout, new(luminanceDifferences, chrominanceDifferences, runMap), destination, cancellationToken);
         }
         finally

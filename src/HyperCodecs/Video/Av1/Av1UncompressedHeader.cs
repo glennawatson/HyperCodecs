@@ -34,7 +34,7 @@ internal static class Av1UncompressedHeader
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var bits = new MsbBitReader(payload);
+        var bits = new MostSignificantBitReader(payload);
         if (!sequence.Reduced && bits.ReadBit())
         {
             if (combined || sequence.Still)
@@ -50,7 +50,7 @@ internal static class Av1UncompressedHeader
         var picture = ReadPicture(ref bits, sequence);
         var control = ReadControls(ref bits, sequence, picture);
         var inter = Av1FrameReferences.Read(ref bits, sequence, picture, control, size, references, out var invalid);
-        var defaultCdf = sequence.Reduced || !control.UpdateCdf || bits.ReadBit();
+        var defaultCumulativeDistributionFunction = sequence.Reduced || !control.UpdateCumulativeDistributionFunction || bits.ReadBit();
         var tile = Av1FrameFilters.Read(ref bits, sequence, picture, control);
         if (combined)
         {
@@ -61,7 +61,7 @@ internal static class Av1UncompressedHeader
             Av1Syntax.Finish(ref bits, cancellationToken);
         }
 
-        return new(picture, tile, inter, -1, control.Refresh, invalid, control.OrderHint, defaultCdf);
+        return new(picture, tile, inter, -1, control.Refresh, invalid, control.OrderHint, defaultCumulativeDistributionFunction);
     }
 
     /// <summary>Reads the frame type, display state and error-resilience flags.</summary>
@@ -69,7 +69,7 @@ internal static class Av1UncompressedHeader
     /// <param name="sequence">The sequence coding options.</param>
     /// <returns>The picture classification.</returns>
     /// <exception cref="InvalidDataException">A still sequence contains a frame that is not a displayed key picture.</exception>
-    private static Av1FramePicture ReadPicture(ref MsbBitReader bits, in Av1VideoSequence sequence)
+    private static Av1FramePicture ReadPicture(ref MostSignificantBitReader bits, in Av1VideoSequence sequence)
     {
         if (sequence.Reduced)
         {
@@ -93,9 +93,9 @@ internal static class Av1UncompressedHeader
     /// <param name="sequence">The sequence coding options.</param>
     /// <param name="picture">The picture classification.</param>
     /// <returns>The remaining common frame flags.</returns>
-    private static Av1FrameControl ReadControls(ref MsbBitReader bits, in Av1VideoSequence sequence, Av1FramePicture picture)
+    private static Av1FrameControl ReadControls(ref MostSignificantBitReader bits, in Av1VideoSequence sequence, Av1FramePicture picture)
     {
-        var updateCdf = !bits.ReadBit();
+        var updateCumulativeDistributionFunction = !bits.ReadBit();
         var screen = ReadChoice(ref bits, sequence.ScreenTools);
         var integer = screen && ReadChoice(ref bits, sequence.IntegerMotion);
         var sizeOverride = picture.Kind == Av1FrameKind.Switch || (!sequence.Reduced && bits.ReadBit());
@@ -104,12 +104,12 @@ internal static class Av1UncompressedHeader
         var refresh = picture.Kind == Av1FrameKind.Switch || (picture.Kind == Av1FrameKind.Key && picture.Show)
             ? Av1ReferenceState.RefreshAll
             : (int)bits.Read(Av1Syntax.ByteBits);
-        return new(hint, refresh, primary, sizeOverride, screen, integer, updateCdf);
+        return new(hint, refresh, primary, sizeOverride, screen, integer, updateCumulativeDistributionFunction);
     }
 
     /// <summary>Reads a frame tool flag only when the sequence did not fix it.</summary>
     /// <param name="bits">The raw frame header.</param>
     /// <param name="choice">The sequence-level selector.</param>
     /// <returns>True when the tool is enabled for this frame.</returns>
-    private static bool ReadChoice(ref MsbBitReader bits, int choice) => choice == Av1Syntax.SelectPerFrame ? bits.ReadBit() : choice != 0;
+    private static bool ReadChoice(ref MostSignificantBitReader bits, int choice) => choice == Av1Syntax.SelectPerFrame ? bits.ReadBit() : choice != 0;
 }

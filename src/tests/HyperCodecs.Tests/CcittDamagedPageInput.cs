@@ -64,7 +64,7 @@ internal static class CcittDamagedPageInput
             for (var index = 0; index < EndMarkers; index++)
             {
                 WriteSignal(ref output, options.EncodedByteAlign);
-                if (options.K > 0)
+                if (options.EncodingScheme > 0)
                 {
                     output.Write(OneDimensional);
                 }
@@ -88,7 +88,7 @@ internal static class CcittDamagedPageInput
         }
 
         var reference = row is Scan.ReferToWhite or Scan.ReferToBlack;
-        if (options.K > 0)
+        if (options.EncodingScheme > 0)
         {
             output.Write(reference ? TwoDimensional : OneDimensional);
         }

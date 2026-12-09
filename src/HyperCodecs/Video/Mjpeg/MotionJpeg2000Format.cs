@@ -45,8 +45,8 @@ internal readonly record struct MotionJpeg2000Format(int FieldCount, bool Bottom
             bottomFirst = payload[1] == BottomFieldFirst;
         }
 
-        var header = Mp4Boxes.TryFind(data, 0, data.Length, Mp4Boxes.Type("jp2h"u8), out var jp2) ? data[jp2.Start..jp2.End] : [];
-        var prefix = Mp4Boxes.TryFind(data, 0, data.Length, Mp4Boxes.Type("jp2x"u8), out var jp2x) ? configuration[jp2x.Start..jp2x.End] : default;
+        var header = Mp4Boxes.TryFind(data, 0, data.Length, Mp4Boxes.Type("jp2h"u8), out var headerBox) ? data[headerBox.Start..headerBox.End] : [];
+        var prefix = Mp4Boxes.TryFind(data, 0, data.Length, Mp4Boxes.Type("jp2x"u8), out var extensionBox) ? configuration[extensionBox.Start..extensionBox.End] : default;
         return new(count, bottomFirst, ReadColor(header), prefix);
     }
 

@@ -47,7 +47,7 @@ public class HyperCodecsPngWideBenchmarks
         {
             Png16BitLayout.Gray => 1,
             Png16BitLayout.GrayAlpha => sizeof(ushort),
-            Png16BitLayout.Rgb => PackedRgbSamples.PixelBytes,
+            Png16BitLayout.RedGreenBlue => PackedRedGreenBlueSamples.PixelBytes,
             _ => ImageSize.PixelBytes,
         };
         _stride = (Width * channels) + Padding;

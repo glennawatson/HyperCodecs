@@ -74,7 +74,7 @@ public class H263CustomPictureBenchmarks
         _ = _encoder.Encode(_original, forceIntraPicture: false, _bytes, CancellationToken.None);
         var intra = new MediaPacket();
         _bytes.WrittenSpan.CopyTo(intra.Begin(0, _bytes.WrittenCount, 0, 1, true));
-        _decoder!.Decode(intra, _decoded);
+        Required.Value(_decoder).Decode(intra, _decoded);
         _ = RecycleOutput();
         _ = EncodeMotion();
         _bytes.WrittenSpan.CopyTo(_prediction.Begin(0, _bytes.WrittenCount, 1, 1, false));
@@ -93,7 +93,7 @@ public class H263CustomPictureBenchmarks
     {
         _bytes.ResetWrittenCount();
         _encodeShifted = !_encodeShifted;
-        _ = _encoder!.Encode(_encodeShifted ? _shifted! : _original!, forceIntraPicture: false, _bytes, CancellationToken.None);
+        _ = Required.Value(_encoder).Encode(_encodeShifted ? Required.Value(_shifted) : Required.Value(_original), forceIntraPicture: false, _bytes, CancellationToken.None);
         return _bytes.WrittenCount;
     }
 
@@ -103,7 +103,7 @@ public class H263CustomPictureBenchmarks
     public int EncodeSkipped()
     {
         _bytes.ResetWrittenCount();
-        _ = _skipEncoder!.Encode(_flat!, forceIntraPicture: false, _bytes, CancellationToken.None);
+        _ = Required.Value(_skipEncoder).Encode(Required.Value(_flat), forceIntraPicture: false, _bytes, CancellationToken.None);
         return _bytes.WrittenCount;
     }
 
@@ -112,7 +112,7 @@ public class H263CustomPictureBenchmarks
     [Benchmark]
     public int DecodePredicted()
     {
-        _decoder!.Decode(_prediction, _decoded);
+        Required.Value(_decoder).Decode(_prediction, _decoded);
         return RecycleOutput();
     }
 
@@ -182,7 +182,7 @@ public class H263CustomPictureBenchmarks
     {
         var frame = _decoded[0];
         _decoded.Clear();
-        _decoder!.Recycle(frame);
+        Required.Value(_decoder).Recycle(frame);
         return frame.Y.Length;
     }
 }

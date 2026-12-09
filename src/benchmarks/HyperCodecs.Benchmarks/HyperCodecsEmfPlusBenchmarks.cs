@@ -20,7 +20,7 @@ public class HyperCodecsEmfPlusBenchmarks
     private static readonly ImageSize Size = new(Width, Height);
 
     /// <summary>The reused packed RGBA8 output buffer.</summary>
-    private readonly byte[] _pixels = new byte[Size.RgbaByteCount];
+    private readonly byte[] _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
 
     /// <summary>The input EMF+ metafile.</summary>
     private byte[] _source = [];

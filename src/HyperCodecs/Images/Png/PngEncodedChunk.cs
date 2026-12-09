@@ -9,7 +9,7 @@ using HyperCodecs.Checksums;
 
 namespace HyperCodecs.Images.Png;
 
-/// <summary>Writes the length, type and CRC defined by PNG (2003) sections 5.3 to 5.5.</summary>
+/// <summary>Writes the length, type and cyclic redundancy check defined by PNG (2003) sections 5.3 to 5.5.</summary>
 internal static class PngEncodedChunk
 {
     /// <summary>The number of bytes outside a chunk's data.</summary>
@@ -50,8 +50,8 @@ internal static class PngEncodedChunk
     {
         BinaryPrimitives.WriteInt32BigEndian(chunk, length);
         BinaryPrimitives.WriteUInt32BigEndian(chunk[sizeof(uint)..], type);
-        var crc = Crc32.Compute(chunk.Slice(sizeof(uint), sizeof(uint) + length), cancellationToken);
-        BinaryPrimitives.WriteUInt32BigEndian(chunk[(PngChunk.DataOffset + length)..], crc);
+        var cyclicRedundancyCheck = CyclicRedundancyCheck32.Compute(chunk.Slice(sizeof(uint), sizeof(uint) + length), cancellationToken);
+        BinaryPrimitives.WriteUInt32BigEndian(chunk[(PngChunk.DataOffset + length)..], cyclicRedundancyCheck);
         destination.Advance(Framing + length);
     }
 }

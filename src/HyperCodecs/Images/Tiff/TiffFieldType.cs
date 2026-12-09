@@ -44,7 +44,7 @@ internal enum TiffFieldType
     Double = 12,
 
     /// <summary>A 32-bit directory pointer.</summary>
-    Ifd = 13,
+    ImageFileDirectory = 13,
 
     /// <summary>An unsigned 64-bit value.</summary>
     Long8 = 16,
@@ -53,5 +53,5 @@ internal enum TiffFieldType
     SignedLong8 = 17,
 
     /// <summary>A 64-bit directory pointer.</summary>
-    Ifd8 = 18,
+    ImageFileDirectory8 = 18,
 }

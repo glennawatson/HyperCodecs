@@ -5,6 +5,6 @@
 namespace HyperCodecs.H265;
 
 /// <summary>Whether P slices and B slices use weighted prediction.</summary>
-/// <param name="Pred">Whether P slices do.</param>
-/// <param name="Bipred">Whether B slices do.</param>
-internal readonly record struct H265WeightedFlags(bool Pred, bool Bipred);
+/// <param name="Prediction">Whether P slices do.</param>
+/// <param name="BidirectionalPrediction">Whether B slices do.</param>
+internal readonly record struct H265WeightedFlags(bool Prediction, bool BidirectionalPrediction);

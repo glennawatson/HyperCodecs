@@ -65,9 +65,15 @@ internal readonly record struct GzipTileEncoder : IDisposable
         _ = gzipEncoder;
         using var target = new MemoryStream(output, offset, capacity, writable: true);
         target.SetLength(0);
-        using (var gzip = new GZipStream(target, (CompressionLevel)Fastest, leaveOpen: true))
+        try
         {
+            using var gzip = new GZipStream(target, (CompressionLevel)Fastest, leaveOpen: true);
             gzip.Write(source);
+        }
+        catch (NotSupportedException ex)
+        {
+            // A fixed-size memory stream refuses to grow past the tile buffer.
+            throw new InvalidOperationException("Could not complete gzip compression within the tile buffer.", ex);
         }
 
         return (int)target.Length;

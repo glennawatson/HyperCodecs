@@ -22,16 +22,16 @@ internal static class AvifItemLocations
     private const int NibbleShift = 4;
 
     /// <summary>The location table version with 32-bit item identifiers.</summary>
-    private const int WideIdVersion = 2;
+    private const int WideIdentifierVersion = 2;
 
     /// <summary>Locates the primary item's extents without allocating an index.</summary>
     /// <param name="source">The file bytes.</param>
     /// <param name="metadata">The file-level metadata content.</param>
-    /// <param name="itemId">The target item identifier.</param>
+    /// <param name="itemIdentifier">The target item identifier.</param>
     /// <param name="cancellationToken">Cancels location parsing.</param>
     /// <returns>The extent table for the requested item.</returns>
     /// <exception cref="InvalidDataException">The location table does not describe the requested item.</exception>
-    internal static AvifItemLocation Find(ReadOnlySpan<byte> source, Mp4Box metadata, uint itemId, CancellationToken cancellationToken)
+    internal static AvifItemLocation Find(ReadOnlySpan<byte> source, Mp4Box metadata, uint itemIdentifier, CancellationToken cancellationToken)
     {
         var box = AvifBoxes.Require(source, metadata, ItemLocation, cancellationToken);
         var reader = ReadTable(source[box.Start..box.End], out var version, out var widths, out var count);
@@ -39,7 +39,7 @@ internal static class AvifItemLocations
         {
             cancellationToken.ThrowIfCancellationRequested();
             var entry = ReadEntry(ref reader, box.End, version, widths);
-            if (entry.Id != itemId)
+            if (entry.Identifier != itemIdentifier)
             {
                 continue;
             }
@@ -54,7 +54,7 @@ internal static class AvifItemLocations
     /// <summary>Resolves the grid's tile locations in one walk through the extent table.</summary>
     /// <param name="source">The file bytes.</param>
     /// <param name="metadata">The file-level metadata content.</param>
-    /// <param name="cells">The grid references sorted by item ID.</param>
+    /// <param name="cells">The grid references sorted by item identifier.</param>
     /// <param name="cancellationToken">Cancels extent-table traversal.</param>
     /// <exception cref="InvalidDataException">A tile has invalid or duplicate location data.</exception>
     internal static void ReadGrid(ReadOnlySpan<byte> source, Mp4Box metadata, Span<AvifGridCell> cells, CancellationToken cancellationToken)
@@ -65,7 +65,7 @@ internal static class AvifItemLocations
         {
             cancellationToken.ThrowIfCancellationRequested();
             var entry = ReadEntry(ref reader, box.End, version, widths);
-            var match = AvifGridCell.Find(cells, entry.Id);
+            var match = AvifGridCell.Find(cells, entry.Identifier);
             if (match < 0)
             {
                 continue;
@@ -151,13 +151,13 @@ internal static class AvifItemLocations
     {
         var reader = new AvifFields(payload);
         version = reader.ReadVersion();
-        if (version > WideIdVersion)
+        if (version > WideIdentifierVersion)
         {
             throw new InvalidDataException("Invalid AVIF item location version.");
         }
 
         widths = ReadWidths(ref reader, version);
-        count = version < WideIdVersion ? reader.UInt16() : reader.UInt32();
+        count = version < WideIdentifierVersion ? reader.UInt16() : reader.UInt32();
         return reader;
     }
 
@@ -169,14 +169,14 @@ internal static class AvifItemLocations
     /// <returns>The parsed location entry.</returns>
     private static LocationEntry ReadEntry(ref AvifFields reader, int end, byte version, AvifLocationWidths widths)
     {
-        var id = version < WideIdVersion ? reader.UInt16() : reader.UInt32();
+        var identifier = version < WideIdentifierVersion ? reader.UInt16() : reader.UInt32();
         var method = version == 0 ? 0 : reader.UInt16() & NibbleMask;
         var reference = reader.UInt16();
         var baseOffset = reader.ReadVariable(widths.BaseOffset);
         var count = reader.UInt16();
         var start = end - reader.Length;
         _ = reader.Take(count * (widths.Index + widths.Offset + widths.Length));
-        return new(id, method, reference, baseOffset, count, start..(end - reader.Length));
+        return new(identifier, method, reference, baseOffset, count, start..(end - reader.Length));
     }
 
     /// <summary>Reads the four packed byte widths in an item location table.</summary>
@@ -268,11 +268,11 @@ internal static class AvifItemLocations
         : throw new InvalidDataException("AVIF items with multiple extents need explicit extent lengths.");
 
     /// <summary>The stored location and extent metadata of one item.</summary>
-    /// <param name="Id">The item identifier.</param>
+    /// <param name="Identifier">The item identifier.</param>
     /// <param name="Method">The offset construction method.</param>
     /// <param name="Reference">The optional external data reference index.</param>
     /// <param name="BaseOffset">The offset added to all extents.</param>
     /// <param name="Count">The extent count.</param>
     /// <param name="Extents">The range of the extent descriptors in the file.</param>
-    private readonly record struct LocationEntry(uint Id, int Method, ushort Reference, ulong BaseOffset, ushort Count, Range Extents);
+    private readonly record struct LocationEntry(uint Identifier, int Method, ushort Reference, ulong BaseOffset, ushort Count, Range Extents);
 }

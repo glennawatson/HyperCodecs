@@ -41,7 +41,7 @@ public sealed class H263AlternativeInterTests
         const int ExpectedDenseCoefficient = 195;
         const int ExpectedFinalCoefficient = 105;
         Span<byte> output = stackalloc byte[BufferBytes];
-        var writer = new MsbBitWriter(output);
+        var writer = new MostSignificantBitWriter(output);
         if (modifiedQuantization)
         {
             const uint EscapeCode = 3;
@@ -55,13 +55,13 @@ public sealed class H263AlternativeInterTests
         }
 
         WriteDenseBlock(ref writer);
-        var reader = new MsbBitReader(output[..writer.Complete()]);
-        Span<int> coefficients = stackalloc int[JpegDctOrder.Coefficients];
+        var reader = new MostSignificantBitReader(output[..writer.Complete()]);
+        Span<int> coefficients = stackalloc int[JpegDiscreteCosineTransformOrder.Coefficients];
         coefficients.Clear();
         var last = H263Coefficients.ReadAlternativeInter(ref reader, coefficients, Quantizer, modifiedQuantization);
         const int FirstStandardRun = 24;
         var first = modifiedQuantization ? EscapeRun + 1 : 0;
-        var scan = JpegDctOrder.Zigzag;
+        var scan = JpegDiscreteCosineTransformOrder.Zigzag;
         var firstCoefficient = coefficients[scan[first]];
         var secondCoefficient = coefficients[scan[first + 1]];
         const int ThirdOffset = 2;
@@ -88,9 +88,9 @@ public sealed class H263AlternativeInterTests
         const int DenseLevel = 19;
         const int FinalLevel = 10;
         const int FullLastPosition = 3;
-        Span<int> coefficients = stackalloc int[JpegDctOrder.Coefficients];
+        Span<int> coefficients = stackalloc int[JpegDiscreteCosineTransformOrder.Coefficients];
         coefficients.Clear();
-        var scan = JpegDctOrder.Zigzag;
+        var scan = JpegDiscreteCosineTransformOrder.Zigzag;
         coefficients[0] = DenseLevel;
         coefficients[scan[1]] = includeAllCoefficients ? -DenseLevel : 1;
         if (includeAllCoefficients)
@@ -102,10 +102,10 @@ public sealed class H263AlternativeInterTests
 
         var last = includeAllCoefficients ? FullLastPosition : 1;
         Span<byte> observed = stackalloc byte[BufferBytes];
-        var writer = new MsbBitWriter(observed);
+        var writer = new MostSignificantBitWriter(observed);
         H263CoefficientWriter.WriteInter(ref writer, coefficients, last, alternativeInterCodes: true);
         Span<byte> expected = stackalloc byte[BufferBytes];
-        var reference = new MsbBitWriter(expected);
+        var reference = new MostSignificantBitWriter(expected);
         if (includeAllCoefficients)
         {
             WriteDenseBlock(ref reference);
@@ -129,18 +129,18 @@ public sealed class H263AlternativeInterTests
     public async Task WriteInter_RequiresAStandardPositionBeyondTheBlock(int lastPosition, bool mayUseAlternativeTable)
     {
         const int DenseLevel = 19;
-        Span<int> coefficients = stackalloc int[JpegDctOrder.Coefficients];
+        Span<int> coefficients = stackalloc int[JpegDiscreteCosineTransformOrder.Coefficients];
         coefficients.Clear();
         coefficients[0] = DenseLevel;
-        coefficients[JpegDctOrder.Zigzag[1]] = -DenseLevel;
-        coefficients[JpegDctOrder.Zigzag[lastPosition]] = 1;
+        coefficients[JpegDiscreteCosineTransformOrder.Zigzag[1]] = -DenseLevel;
+        coefficients[JpegDiscreteCosineTransformOrder.Zigzag[lastPosition]] = 1;
         var usesAlternate = H263AlternativeInterCodes.IsShorter(coefficients, lastPosition);
         await Assert.That(usesAlternate).IsEqualTo(mayUseAlternativeTable);
     }
 
     /// <summary>Writes the four codes of an alternate block without consulting the production code tables.</summary>
     /// <param name="writer">The output positioned at the first dense event.</param>
-    private static void WriteDenseBlock(scoped ref MsbBitWriter writer)
+    private static void WriteDenseBlock(scoped ref MostSignificantBitWriter writer)
     {
         const int PositiveDense = (int)DenseCode << 1;
         writer.Write(PositiveDense, DenseCodeBits + 1);

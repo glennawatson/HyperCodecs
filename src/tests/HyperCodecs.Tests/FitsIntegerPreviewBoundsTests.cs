@@ -27,7 +27,7 @@ public sealed class FitsIntegerPreviewBoundsTests
     /// <param name="minimum">The smallest stored sample.</param>
     /// <param name="maximum">The largest stored sample.</param>
     /// <param name="token">Cancels processing.</param>
-    /// <returns>Whether both projections produce the same RGBA bytes.</returns>
+    /// <returns>Whether both projections produce the same red-green-blue-alpha bytes.</returns>
     private static bool WindowMatches<T>(T minimum, T maximum, CancellationToken token)
         where T : unmanaged, IBinaryInteger<T>
     {

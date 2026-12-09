@@ -55,10 +55,13 @@ public class HyperCodecsJpeg2000LayerBenchmarks
             Cleanup => Jpeg2000LayerInput.BuildInitialPass(original, Jpeg2000BlockStyle.None, CancellationToken.None).Data,
             StyledCleanup => Jpeg2000LayerInput.BuildInitialPass(original, Style, CancellationToken.None).Data,
             LayeredTree => Jpeg2000MultiBlockInput.Build(original, new(TreeWidth, TreeHeight), TreeLayer, CancellationToken.None).Data,
-            SparseLayers => Jpeg2000LayerInput.Build(original, new(SparseDelay, Jpeg2000Progression.Pcrl, UseTileParts: false, ZeroLengthFirst: false), CancellationToken.None).Data,
-            _ => Jpeg2000LayerInput.Build(original, new(0, Jpeg2000Progression.Lrcp, UseTileParts: true, ZeroLengthFirst: false), CancellationToken.None).Data,
+            SparseLayers => Jpeg2000LayerInput.Build(
+                original,
+                new(SparseDelay, Jpeg2000Progression.PositionComponentResolutionLayer, UseTileParts: false, ZeroLengthFirst: false),
+                CancellationToken.None).Data,
+            _ => Jpeg2000LayerInput.Build(original, new(0, Jpeg2000Progression.LayerResolutionComponentPosition, UseTileParts: true, ZeroLengthFirst: false), CancellationToken.None).Data,
         };
-        _pixels = new byte[ImageDecoders.GetSize(_encoded, CancellationToken.None).RgbaByteCount];
+        _pixels = new byte[ImageDecoders.GetSize(_encoded, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes the assembled quality-layer image.</summary>

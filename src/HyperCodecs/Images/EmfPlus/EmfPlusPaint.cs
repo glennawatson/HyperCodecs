@@ -5,25 +5,25 @@
 namespace HyperCodecs.Images.EmfPlus;
 
 /// <summary>The solid color and compositing rule for one fill.</summary>
-/// <param name="Rgba">The logical little-endian RGBA value.</param>
+/// <param name="RedGreenBlueAlpha">The logical little-endian RGBA value.</param>
 /// <param name="SourceCopy">Whether to replace rather than blend existing pixels.</param>
 /// <param name="Ellipse">Whether the shape is the ellipse inside the rectangle.</param>
-internal readonly record struct EmfPlusPaint(uint Rgba, bool SourceCopy, bool Ellipse)
+internal readonly record struct EmfPlusPaint(uint RedGreenBlueAlpha, bool SourceCopy, bool Ellipse)
 {
     /// <summary>Gets a value indicating whether this paint leaves the output unchanged.</summary>
-    internal bool IsTransparent => !SourceCopy && Rgba >> EmfPlusColor.AlphaShift == 0;
+    internal bool IsTransparent => !SourceCopy && RedGreenBlueAlpha >> EmfPlusColor.AlphaShift == 0;
 
     /// <summary>Gets a value indicating whether a rectangle can be written with one color.</summary>
-    internal bool CanWriteSolid => !Ellipse && (SourceCopy || Rgba >> EmfPlusColor.AlphaShift == byte.MaxValue);
+    internal bool CanWriteSolid => !Ellipse && (SourceCopy || RedGreenBlueAlpha >> EmfPlusColor.AlphaShift == byte.MaxValue);
 
     /// <summary>Returns the native-endian RGBA color to write at a covered pixel.</summary>
     /// <param name="destination">The current native-endian RGBA pixel.</param>
     /// <returns>The replacement pixel.</returns>
     internal uint Apply(uint destination)
     {
-        var result = SourceCopy || Rgba >> EmfPlusColor.AlphaShift == byte.MaxValue
-            ? Rgba
-            : EmfPlusColor.Over(Rgba, EmfPlusColor.ToOtherByteOrder(destination));
+        var result = SourceCopy || RedGreenBlueAlpha >> EmfPlusColor.AlphaShift == byte.MaxValue
+            ? RedGreenBlueAlpha
+            : EmfPlusColor.Over(RedGreenBlueAlpha, EmfPlusColor.ToOtherByteOrder(destination));
         return EmfPlusColor.ToOtherByteOrder(result);
     }
 }

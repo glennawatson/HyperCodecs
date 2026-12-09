@@ -36,20 +36,20 @@ internal readonly record struct Jpeg2000Packet(int Offset, int Length, int Passe
 
     /// <summary>Reads an empty packet header without constructing code-block state (T.800 B.10).</summary>
     /// <param name="source">The packet beginning with the presence bit.</param>
-    /// <param name="requiresEph">Whether the byte-aligned header must end with EPH.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether the byte-aligned header must end with EPH.</param>
     /// <returns>The length of an empty packet, or zero if the packet has a body.</returns>
     /// <exception cref="InvalidDataException">The header or the required EPH is missing.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int EmptyHeaderLength(ReadOnlySpan<byte> source, bool requiresEph) => EmptyHeaderLength(source, requiresEph, false);
+    internal static int EmptyHeaderLength(ReadOnlySpan<byte> source, bool requiresEndOfPacketHeader) => EmptyHeaderLength(source, requiresEndOfPacketHeader, false);
 
     /// <summary>Reads the empty header framing with optional physical-end recovery.</summary>
     /// <param name="source">The packet header bytes.</param>
-    /// <param name="requiresEph">Whether EPH terminates each packet header.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether EPH terminates each packet header.</param>
     /// <param name="abbreviated">Whether the header can end at physical EOF.</param>
     /// <returns>The length of an empty packet header, or zero for a nonempty packet.</returns>
     /// <exception cref="InvalidDataException">The header is missing.</exception>
     /// <exception cref="EndOfStreamException">The packet header was cut at physical EOF.</exception>
-    internal static int EmptyHeaderLength(ReadOnlySpan<byte> source, bool requiresEph, bool abbreviated)
+    internal static int EmptyHeaderLength(ReadOnlySpan<byte> source, bool requiresEndOfPacketHeader, bool abbreviated)
     {
         if (source.IsEmpty)
         {
@@ -61,28 +61,28 @@ internal readonly record struct Jpeg2000Packet(int Offset, int Length, int Passe
             throw new InvalidDataException("Truncated JPEG 2000 packet header.");
         }
 
-        return source[0] >= Present ? 0 : FinishHeader(source, 1, requiresEph, abbreviated);
+        return source[0] >= Present ? 0 : FinishHeader(source, 1, requiresEndOfPacketHeader, abbreviated);
     }
 
     /// <summary>Reads a packet when each subband contains at most one block.</summary>
     /// <param name="source">The packet header and its body.</param>
     /// <param name="bands">The subbands present in this resolution.</param>
     /// <param name="contributions">Storage for each band's code-block contribution.</param>
-    /// <param name="requiresEph">Whether EPH follows the byte-aligned packet header.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether EPH follows the byte-aligned packet header.</param>
     /// <returns>The length of the encoded packet.</returns>
     /// <exception cref="InvalidDataException">The packet is incomplete or inconsistent.</exception>
-    internal static int Read(ReadOnlySpan<byte> source, ReadOnlySpan<Jpeg2000TileBand> bands, Span<Jpeg2000Packet> contributions, bool requiresEph)
+    internal static int Read(ReadOnlySpan<byte> source, ReadOnlySpan<Jpeg2000TileBand> bands, Span<Jpeg2000Packet> contributions, bool requiresEndOfPacketHeader)
     {
         var reader = new Jpeg2000PacketHeaderBits(source);
         contributions.Clear();
         if (reader.ReadBit() == 0)
         {
-            return reader.EndHeader(requiresEph);
+            return reader.EndHeader(requiresEndOfPacketHeader);
         }
 
-        for (var i = 0; i < bands.Length; i++)
+        for (var index = 0; index < bands.Length; index++)
         {
-            var band = bands[i];
+            var band = bands[index];
             if (band.Width == 0 || band.Height == 0 || reader.ReadBit() == 0)
             {
                 continue;
@@ -90,10 +90,10 @@ internal readonly record struct Jpeg2000Packet(int Offset, int Length, int Passe
 
             var nominal = band.Quantization.CodedBitPlanes;
             var missing = reader.ReadUnary(0, nominal);
-            contributions[i] = ReadCodeBlock(ref reader, nominal - missing);
+            contributions[index] = ReadCodeBlock(ref reader, nominal - missing);
         }
 
-        return SetBodyOffsets(source, reader.EndHeader(requiresEph), contributions);
+        return SetBodyOffsets(source, reader.EndHeader(requiresEndOfPacketHeader), contributions);
     }
 
     /// <summary>Reads a packet whose subbands can have multiple code-blocks.</summary>
@@ -102,7 +102,7 @@ internal readonly record struct Jpeg2000Packet(int Offset, int Length, int Passe
     /// <param name="grids">The code-block grid for each band, in packet order.</param>
     /// <param name="contributions">The caller's storage for all potential contributions.</param>
     /// <param name="treeStorage">Reusable node states for the inclusion and zero-plane trees.</param>
-    /// <param name="requiresEph">Whether EPH follows the byte-aligned packet header.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether EPH follows the byte-aligned packet header.</param>
     /// <param name="token">Cancels traversing subbands and their block rows.</param>
     /// <returns>The number of bytes consumed.</returns>
     internal static int Read(
@@ -111,14 +111,14 @@ internal readonly record struct Jpeg2000Packet(int Offset, int Length, int Passe
         ReadOnlySpan<ImageSize> grids,
         Span<Jpeg2000Packet> contributions,
         Span<byte> treeStorage,
-        bool requiresEph,
+        bool requiresEndOfPacketHeader,
         CancellationToken token)
     {
         var reader = new Jpeg2000PacketHeaderBits(source);
         contributions.Clear();
         if (reader.ReadBit() == 0)
         {
-            return reader.EndHeader(requiresEph);
+            return reader.EndHeader(requiresEndOfPacketHeader);
         }
 
         var start = 0;
@@ -134,7 +134,7 @@ internal readonly record struct Jpeg2000Packet(int Offset, int Length, int Passe
             start += count;
         }
 
-        return SetBodyOffsets(source, reader.EndHeader(requiresEph), contributions);
+        return SetBodyOffsets(source, reader.EndHeader(requiresEndOfPacketHeader), contributions);
     }
 
     /// <summary>Rejects more coding passes than fit the code-block's available magnitude planes (T.800 Annex D.2).</summary>
@@ -247,14 +247,14 @@ internal readonly record struct Jpeg2000Packet(int Offset, int Length, int Passe
     /// <summary>Consumes the EPH delimiter when required by COD (T.800 A.8.2).</summary>
     /// <param name="source">The packet starting at the first header byte.</param>
     /// <param name="offset">The first byte after the aligned header.</param>
-    /// <param name="requiresEph">Whether the EPH delimiter is required.</param>
+    /// <param name="requiresEndOfPacketHeader">Whether the EPH delimiter is required.</param>
     /// <param name="abbreviated">Whether the delimiter may be physically truncated.</param>
     /// <returns>The position of the packet body.</returns>
     /// <exception cref="InvalidDataException">The required EPH delimiter is absent.</exception>
     /// <exception cref="EndOfStreamException">The physical end cuts through the required delimiter.</exception>
-    internal static int FinishHeader(ReadOnlySpan<byte> source, int offset, bool requiresEph, bool abbreviated)
+    internal static int FinishHeader(ReadOnlySpan<byte> source, int offset, bool requiresEndOfPacketHeader, bool abbreviated)
     {
-        if (!requiresEph)
+        if (!requiresEndOfPacketHeader)
         {
             return offset;
         }
@@ -316,11 +316,11 @@ internal readonly record struct Jpeg2000Packet(int Offset, int Length, int Passe
     /// <returns>The offset just past the packet body.</returns>
     private static int SetBodyOffsets(ReadOnlySpan<byte> source, int offset, Span<Jpeg2000Packet> contributions)
     {
-        for (var i = 0; i < contributions.Length; i++)
+        for (var index = 0; index < contributions.Length; index++)
         {
-            var contribution = contributions[i];
+            var contribution = contributions[index];
             CheckBody(source, offset, contribution.Length);
-            contributions[i] = contribution with { Offset = offset };
+            contributions[index] = contribution with { Offset = offset };
             offset += contribution.Length;
         }
 

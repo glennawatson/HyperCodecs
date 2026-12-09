@@ -81,7 +81,7 @@ public class H263DeblockingBenchmarks
     [Benchmark]
     public int EncodePair()
     {
-        var encoder = _encoder!;
+        var encoder = Required.Value(_encoder);
         _encoded.ResetWrittenCount();
         _ = encoder.Encode(_initial, true, _encoded, CancellationToken.None);
         _ = encoder.Encode(_moving, false, _encoded, CancellationToken.None);
@@ -92,7 +92,7 @@ public class H263DeblockingBenchmarks
     [Benchmark]
     public void DecodePair()
     {
-        var decoder = _decoder!;
+        var decoder = Required.Value(_decoder);
         DecodeAndRecycle(decoder, _intraPacket);
         DecodeAndRecycle(decoder, _interPacket);
     }

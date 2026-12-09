@@ -6,17 +6,22 @@ namespace HyperCodecs.Images.Icc;
 
 /// <summary>Borrows the validated input, grid, and output lookups.</summary>
 /// <param name="input">The input tone tables.</param>
-/// <param name="clut">The multidimensional table.</param>
+/// <param name="colorLookupTable">The multidimensional table.</param>
 /// <param name="output">The output tone tables.</param>
 /// <param name="shape">The validated layout.</param>
 /// <param name="matrix">The matrix used with a PCSXYZ source.</param>
-internal readonly ref struct IccLegacyLookupPipeline(ReadOnlySpan<byte> input, IccLookupGrid clut, ReadOnlySpan<byte> output, IccLegacyLookupShape shape, scoped in IccRgbMatrix matrix)
+internal readonly ref struct IccLegacyLookupPipeline(
+    ReadOnlySpan<byte> input,
+    IccLookupGrid colorLookupTable,
+    ReadOnlySpan<byte> output,
+    IccLegacyLookupShape shape,
+    scoped in IccRedGreenBlueMatrix matrix)
 {
     /// <summary>Gets the input tone tables.</summary>
     internal ReadOnlySpan<byte> Input { get; } = input;
 
     /// <summary>Gets the validated grid.</summary>
-    internal IccLookupGrid Clut { get; } = clut;
+    internal IccLookupGrid ColorLookupTable { get; } = colorLookupTable;
 
     /// <summary>Gets the output tone tables.</summary>
     internal ReadOnlySpan<byte> Output { get; } = output;
@@ -25,5 +30,5 @@ internal readonly ref struct IccLegacyLookupPipeline(ReadOnlySpan<byte> input, I
     internal IccLegacyLookupShape Shape { get; } = shape;
 
     /// <summary>Gets the optional XYZ matrix.</summary>
-    internal IccRgbMatrix Matrix { get; } = matrix;
+    internal IccRedGreenBlueMatrix Matrix { get; } = matrix;
 }

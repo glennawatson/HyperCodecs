@@ -10,14 +10,14 @@ namespace HyperCodecs.Tests;
 /// <summary>Writes original reverse ICC tags with independently predictable colour geometry.</summary>
 internal static class IccOutputTestProfile
 {
-    /// <summary>The count of PCS inputs in a reverse lookup.</summary>
-    private const int Inputs = IccLookupClut.PcsChannels;
+    /// <summary>The count of profile connection space inputs in a reverse lookup.</summary>
+    private const int Inputs = IccLookupColorLookupTable.ProfileConnectionSpaceChannels;
 
     /// <summary>The byte count of one common ICC element header.</summary>
     private const int Element = IccProfileTagWriter.ElementHeaderBytes;
 
-    /// <summary>The first B stage offset in a v4 LUT.</summary>
-    private const int B = 32;
+    /// <summary>The first B stage offset in a v4 lookup table.</summary>
+    private const int BCurveOffset = 32;
 
     /// <summary>The end of a triplet with one square curve and two identity curves.</summary>
     private const int Curves = 40;
@@ -25,11 +25,11 @@ internal static class IccOutputTestProfile
     /// <summary>The size of one identity curve.</summary>
     private const int Identity = 12;
 
-    /// <summary>The size of a LUT affine matrix.</summary>
+    /// <summary>The size of a lookup table affine matrix.</summary>
     private const int Affine = 48;
 
-    /// <summary>The size of the v4 CLUT prefix.</summary>
-    private const int ClutHeader = 20;
+    /// <summary>The size of the v4 colour lookup table prefix.</summary>
+    private const int ColorLookupTableHeader = 20;
 
     /// <summary>The number of nodes in the v4 three-by-two-by-two grid.</summary>
     private const int ModernNodes = 12;
@@ -40,10 +40,10 @@ internal static class IccOutputTestProfile
     /// <summary>The byte offset of the first channel count in the lookup payload.</summary>
     private const int ChannelField = 8;
 
-    /// <summary>Constructs a CMYK or five-colour profile with both forward and reverse tables.</summary>
+    /// <summary>Constructs a cyan-magenta-yellow-black or five-colour profile with both forward and reverse tables.</summary>
     /// <param name="modern">Whether to use the multi-stage v4 reverse tag.</param>
     /// <param name="wide">Whether the lookup writes 16-bit or 8-bit nodes.</param>
-    /// <param name="lab">Whether the PCS is Lab.</param>
+    /// <param name="lab">Whether the profile connection space is Lab.</param>
     /// <param name="channels">The output channel count.</param>
     /// <returns>The original ICC profile.</returns>
     internal static byte[] Create(bool modern, bool wide, bool lab, int channels)
@@ -55,26 +55,26 @@ internal static class IccOutputTestProfile
         return Assemble(reverse, forward, device, lab);
     }
 
-    /// <summary>Creates the legal curve-only reverse tag for an RGB destination.</summary>
-    /// <param name="lab">Whether the PCS is Lab.</param>
-    /// <returns>The original RGB profile with an unadorned B curve triplet.</returns>
+    /// <summary>Creates the legal curve-only reverse tag for a red-green-blue destination.</summary>
+    /// <param name="lab">Whether the profile connection space is Lab.</param>
+    /// <returns>The original red-green-blue profile with an unadorned B curve triplet.</returns>
     internal static byte[] CreateBOnly(bool lab)
     {
-        var tag = new byte[B + (Inputs * Identity)];
+        var tag = new byte[BCurveOffset + (Inputs * Identity)];
         WriteModernHeader(tag, Inputs);
-        for (var i = 0; i < Inputs; i++)
+        for (var index = 0; index < Inputs; index++)
         {
-            "curv"u8.CopyTo(tag.AsSpan(B + (i * Identity)));
+            "curv"u8.CopyTo(tag.AsSpan(BCurveOffset + (index * Identity)));
         }
 
         return Assemble(tag, [], "RGB "u8, lab);
     }
 
     /// <summary>Constructs an ICC profile around the independent reverse and optional forward tags.</summary>
-    /// <param name="reverse">The independently generated PCS-to-device tag.</param>
+    /// <param name="reverse">The independently generated profile connection space-to-device tag.</param>
     /// <param name="forward">A legacy ICC file holding a forward tag, or empty.</param>
     /// <param name="device">The destination colour space signature.</param>
-    /// <param name="lab">Whether to declare PCS Lab.</param>
+    /// <param name="lab">Whether to declare profile connection space Lab.</param>
     /// <returns>The profile containing the supplied tags.</returns>
     private static byte[] Assemble(ReadOnlySpan<byte> reverse, ReadOnlySpan<byte> forward, ReadOnlySpan<byte> device, bool lab)
     {
@@ -101,36 +101,36 @@ internal static class IccOutputTestProfile
     }
 
     /// <summary>Writes every reverse stage, with the square response used at distinct points in the pipeline.</summary>
-    /// <param name="precision">The bytes in a CLUT code.</param>
+    /// <param name="precision">The bytes in a colour lookup table code.</param>
     /// <param name="outputs">The output device channel count.</param>
     /// <returns>The complete lutBToAType tag.</returns>
     private static byte[] CreateModern(int precision, int outputs)
     {
-        const int MatrixOffset = B + Curves;
+        const int MatrixOffset = BCurveOffset + Curves;
         const int MiddleOffset = MatrixOffset + Affine;
         const int GridOffset = MiddleOffset + Curves;
-        var clutLength = ModernNodes * outputs * precision;
-        var outputOffset = (int)IccProfileTagWriter.Align(GridOffset + ClutHeader + clutLength);
+        var colorLookupTableLength = ModernNodes * outputs * precision;
+        var outputOffset = (int)IccProfileTagWriter.Align(GridOffset + ColorLookupTableHeader + colorLookupTableLength);
         var tag = new byte[outputOffset + Curves + ((outputs - Inputs) * Identity)];
         WriteModernHeader(tag, outputs);
         const int FirstOffsetField = 12;
         ReadOnlySpan<int> offsets = [MatrixOffset, MiddleOffset, GridOffset, outputOffset];
-        for (var i = 0; i < offsets.Length; i++)
+        for (var index = 0; index < offsets.Length; index++)
         {
-            BinaryPrimitives.WriteInt32BigEndian(tag.AsSpan(FirstOffsetField + ((i + 1) * sizeof(int))), offsets[i]);
+            BinaryPrimitives.WriteInt32BigEndian(tag.AsSpan(FirstOffsetField + ((index + 1) * sizeof(int))), offsets[index]);
         }
 
-        WriteCurves(tag.AsSpan(B), Inputs);
+        WriteCurves(tag.AsSpan(BCurveOffset), Inputs);
         WriteMatrix(tag.AsSpan(MatrixOffset, Affine));
         WriteCurves(tag.AsSpan(MiddleOffset), Inputs);
         WriteCurves(tag.AsSpan(outputOffset), outputs);
-        var clut = tag.AsSpan(GridOffset, ClutHeader + clutLength);
+        var colorLookupTable = tag.AsSpan(GridOffset, ColorLookupTableHeader + colorLookupTableLength);
         const byte EndpointCount = 2;
-        clut[0] = Inputs;
-        clut[1] = EndpointCount;
-        clut[Inputs - 1] = EndpointCount;
-        clut[ClutHeader - sizeof(int)] = (byte)precision;
-        WriteGrid(clut[ClutHeader..], precision, outputs, ModernNodes);
+        colorLookupTable[0] = Inputs;
+        colorLookupTable[1] = EndpointCount;
+        colorLookupTable[Inputs - 1] = EndpointCount;
+        colorLookupTable[ColorLookupTableHeader - sizeof(int)] = (byte)precision;
+        WriteGrid(colorLookupTable[ColorLookupTableHeader..], precision, outputs, ModernNodes);
         return tag;
     }
 
@@ -142,7 +142,7 @@ internal static class IccOutputTestProfile
         "mBA "u8.CopyTo(tag);
         tag[ChannelField] = Inputs;
         tag[ChannelField + 1] = (byte)outputs;
-        BinaryPrimitives.WriteInt32BigEndian(tag[(ChannelField + sizeof(int))..], B);
+        BinaryPrimitives.WriteInt32BigEndian(tag[(ChannelField + sizeof(int))..], BCurveOffset);
     }
 
     /// <summary>Writes a legacy lookup with identity tone tables and a two-point grid.</summary>
@@ -203,14 +203,14 @@ internal static class IccOutputTestProfile
         "para"u8.CopyTo(data);
         BinaryPrimitives.WriteInt32BigEndian(data[Identity..], Squared);
         var rest = data[(Identity + sizeof(int))..];
-        for (var i = 1; i < channels; i++)
+        for (var index = 1; index < channels; index++)
         {
-            "curv"u8.CopyTo(rest[((i - 1) * Identity)..]);
+            "curv"u8.CopyTo(rest[((index - 1) * Identity)..]);
         }
     }
 
     /// <summary>Writes a grid whose channels depend on distinct grid axes.</summary>
-    /// <param name="grid">The complete CLUT sample storage.</param>
+    /// <param name="grid">The complete colour lookup table sample storage.</param>
     /// <param name="precision">The byte width of each code.</param>
     /// <param name="outputs">The number of device channels.</param>
     /// <param name="points">The total number of nodes.</param>
@@ -247,9 +247,9 @@ internal static class IccOutputTestProfile
         var entries = stride / precision;
         for (var offset = 0; offset < data.Length; offset += stride)
         {
-            for (var i = 0; i < entries; i++)
+            for (var index = 0; index < entries; index++)
             {
-                WriteCode(data[(offset + (i * precision))..], precision, i * byte.MaxValue / (entries - 1));
+                WriteCode(data[(offset + (index * precision))..], precision, index * byte.MaxValue / (entries - 1));
             }
         }
     }

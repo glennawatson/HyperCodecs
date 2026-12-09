@@ -35,7 +35,7 @@ internal static class VaH265Layout
     internal const int PictureFields = 452;
 
     /// <summary>The offset of the largest decoded picture buffer size minus 1.</summary>
-    internal const int MaxDecPicBufferingMinus1 = 456;
+    internal const int MaximumDecodedPictureBufferingMinus1 = 456;
 
     /// <summary>The offset of the luma bit depth minus 8.</summary>
     internal const int BitDepthLumaMinus8 = 457;
@@ -50,43 +50,43 @@ internal static class VaH265Layout
     internal const int PcmBitDepthChromaMinus1 = 460;
 
     /// <summary>The offset of the smallest coding block size minus 3, as a base 2 logarithm.</summary>
-    internal const int Log2MinCbMinus3 = 461;
+    internal const int Logarithm2MinimumCodingBlockMinus3 = 461;
 
     /// <summary>The offset of the difference between the largest and smallest coding block sizes.</summary>
-    internal const int Log2DiffMaxMinCb = 462;
+    internal const int Logarithm2DifferenceMaximumMinimumCodingBlock = 462;
 
     /// <summary>The offset of the smallest transform block size minus 2, as a base 2 logarithm.</summary>
-    internal const int Log2MinTbMinus2 = 463;
+    internal const int Logarithm2MinimumTransformBlockMinus2 = 463;
 
     /// <summary>The offset of the difference between the largest and smallest transform block sizes.</summary>
-    internal const int Log2DiffMaxMinTb = 464;
+    internal const int Logarithm2DifferenceMaximumMinimumTransformBlock = 464;
 
     /// <summary>The offset of the smallest pulse code modulation block size minus 3.</summary>
-    internal const int Log2MinPcmCbMinus3 = 465;
+    internal const int Logarithm2MinimumPcmCodingBlockMinus3 = 465;
 
     /// <summary>The offset of the difference between the largest and smallest pulse code modulation block sizes.</summary>
-    internal const int Log2DiffMaxMinPcmCb = 466;
+    internal const int Logarithm2DifferenceMaximumMinimumPcmCodingBlock = 466;
 
     /// <summary>The offset of the largest intra transform tree depth.</summary>
-    internal const int MaxTransformHierarchyDepthIntra = 467;
+    internal const int MaximumTransformHierarchyDepthIntra = 467;
 
     /// <summary>The offset of the largest inter transform tree depth.</summary>
-    internal const int MaxTransformHierarchyDepthInter = 468;
+    internal const int MaximumTransformHierarchyDepthInter = 468;
 
     /// <summary>The offset of the initial quantiser minus 26.</summary>
-    internal const int InitQpMinus26 = 469;
+    internal const int InitialQuantiserMinus26 = 469;
 
     /// <summary>The offset of the quantiser delta depth.</summary>
-    internal const int DiffCuQpDeltaDepth = 470;
+    internal const int DifferenceCodingUnitQuantiserDeltaDepth = 470;
 
     /// <summary>The offset of the Cb quantiser offset.</summary>
-    internal const int CbQpOffset = 471;
+    internal const int ChromaBlueQuantiserOffset = 471;
 
     /// <summary>The offset of the Cr quantiser offset.</summary>
-    internal const int CrQpOffset = 472;
+    internal const int ChromaRedQuantiserOffset = 472;
 
     /// <summary>The offset of the parallel merge level minus 2.</summary>
-    internal const int Log2ParallelMergeLevelMinus2 = 473;
+    internal const int Logarithm2ParallelMergeLevelMinus2 = 473;
 
     /// <summary>The offset of the number of tile columns minus 1.</summary>
     internal const int TileColumnsMinus1 = 474;
@@ -110,31 +110,31 @@ internal static class VaH265Layout
     internal const int SliceParsingFields = 556;
 
     /// <summary>The offset of the picture order count lsb size minus 4.</summary>
-    internal const int Log2MaxPocLsbMinus4 = 560;
+    internal const int Logarithm2MaximumPictureOrderCountLeastSignificantBitsMinus4 = 560;
 
     /// <summary>The offset of the number of short-term reference picture sets.</summary>
-    internal const int NumShortTermRefPicSets = 561;
+    internal const int NumberShortTermReferencePictureSets = 561;
 
     /// <summary>The offset of the number of long-term reference pictures the sequence lists.</summary>
-    internal const int NumLongTermRefPicSps = 562;
+    internal const int NumberLongTermReferencePictureSequenceParameterSet = 562;
 
     /// <summary>The offset of the default active entries of list 0 minus 1.</summary>
-    internal const int NumRefIdxL0DefaultMinus1 = 563;
+    internal const int NumberReferenceIndexList0DefaultMinus1 = 563;
 
     /// <summary>The offset of the default active entries of list 1 minus 1.</summary>
-    internal const int NumRefIdxL1DefaultMinus1 = 564;
+    internal const int NumberReferenceIndexList1DefaultMinus1 = 564;
 
     /// <summary>The offset of the deblocking beta offset divided by 2.</summary>
-    internal const int PpsBetaOffsetDiv2 = 565;
+    internal const int PictureParameterSetBetaOffsetDividedBy2 = 565;
 
     /// <summary>The offset of the deblocking tc offset divided by 2.</summary>
-    internal const int PpsTcOffsetDiv2 = 566;
+    internal const int PictureParameterSetClipThresholdOffsetDividedBy2 = 566;
 
     /// <summary>The offset of the number of extra slice header bits.</summary>
-    internal const int NumExtraSliceHeaderBits = 567;
+    internal const int NumberExtraSliceHeaderBits = 567;
 
     /// <summary>The offset of the bits the short-term reference picture set takes in the slice header (32 bits).</summary>
-    internal const int StRpsBits = 568;
+    internal const int ShortTermReferencePictureSetBits = 568;
 
     /// <summary>The size of the slice parameter buffer.</summary>
     internal const int SliceSize = 264;
@@ -158,71 +158,71 @@ internal static class VaH265Layout
     internal const int SliceSegmentAddress = 16;
 
     /// <summary>The offset of the two reference lists, 15 bytes each.</summary>
-    internal const int RefPicList = 20;
+    internal const int ReferencePictureList = 20;
 
     /// <summary>The offset of the long slice flags word (32 bits).</summary>
     internal const int LongSliceFlags = 52;
 
     /// <summary>The offset of the collocated reference index.</summary>
-    internal const int CollocatedRefIdx = 56;
+    internal const int CollocatedReferenceIndex = 56;
 
     /// <summary>The offset of the active entries of list 0 minus 1.</summary>
-    internal const int NumRefIdxL0ActiveMinus1 = 57;
+    internal const int NumberReferenceIndexList0ActiveMinus1 = 57;
 
     /// <summary>The offset of the active entries of list 1 minus 1.</summary>
-    internal const int NumRefIdxL1ActiveMinus1 = 58;
+    internal const int NumberReferenceIndexList1ActiveMinus1 = 58;
 
     /// <summary>The offset of the slice quantiser delta.</summary>
-    internal const int SliceQpDelta = 59;
+    internal const int SliceQuantiserDelta = 59;
 
     /// <summary>The offset of the slice Cb quantiser offset.</summary>
-    internal const int SliceCbQpOffset = 60;
+    internal const int SliceChromaBlueQuantiserOffset = 60;
 
     /// <summary>The offset of the slice Cr quantiser offset.</summary>
-    internal const int SliceCrQpOffset = 61;
+    internal const int SliceChromaRedQuantiserOffset = 61;
 
     /// <summary>The offset of the slice deblocking beta offset divided by 2.</summary>
-    internal const int SliceBetaOffsetDiv2 = 62;
+    internal const int SliceBetaOffsetDividedBy2 = 62;
 
     /// <summary>The offset of the slice deblocking tc offset divided by 2.</summary>
-    internal const int SliceTcOffsetDiv2 = 63;
+    internal const int SliceClipThresholdOffsetDividedBy2 = 63;
 
     /// <summary>The offset of the luma weight denominator.</summary>
-    internal const int LumaLog2WeightDenom = 64;
+    internal const int LumaLogarithm2WeightDenominator = 64;
 
     /// <summary>The offset of the chroma weight denominator minus the luma one.</summary>
-    internal const int DeltaChromaLog2WeightDenom = 65;
+    internal const int DeltaChromaLogarithm2WeightDenominator = 65;
 
     /// <summary>The offset of the luma weight deltas of list 0.</summary>
-    internal const int DeltaLumaWeightL0 = 66;
+    internal const int DeltaLumaWeightList0 = 66;
 
     /// <summary>The offset of the luma offsets of list 0.</summary>
-    internal const int LumaOffsetL0 = 81;
+    internal const int LumaOffsetList0 = 81;
 
     /// <summary>The offset of the chroma weight deltas of list 0, two for each entry.</summary>
-    internal const int DeltaChromaWeightL0 = 96;
+    internal const int DeltaChromaWeightList0 = 96;
 
     /// <summary>The offset of the chroma offsets of list 0, two for each entry.</summary>
-    internal const int ChromaOffsetL0 = 126;
+    internal const int ChromaOffsetList0 = 126;
 
     /// <summary>The offset of the luma weight deltas of list 1.</summary>
-    internal const int DeltaLumaWeightL1 = 156;
+    internal const int DeltaLumaWeightList1 = 156;
 
     /// <summary>The offset of the luma offsets of list 1.</summary>
-    internal const int LumaOffsetL1 = 171;
+    internal const int LumaOffsetList1 = 171;
 
     /// <summary>The offset of the chroma weight deltas of list 1, two for each entry.</summary>
-    internal const int DeltaChromaWeightL1 = 186;
+    internal const int DeltaChromaWeightList1 = 186;
 
     /// <summary>The offset of the chroma offsets of list 1, two for each entry.</summary>
-    internal const int ChromaOffsetL1 = 216;
+    internal const int ChromaOffsetList1 = 216;
 
     /// <summary>The offset of five minus the largest number of merge candidates.</summary>
-    internal const int FiveMinusMaxNumMergeCand = 246;
+    internal const int FiveMinusMaximumNumberMergeCandidate = 246;
 
     /// <summary>The offset of the number of entry points (16 bits).</summary>
-    internal const int NumEntryPointOffsets = 248;
+    internal const int NumberEntryPointOffsets = 248;
 
     /// <summary>The offset of the number of emulation prevention bytes in the slice header (16 bits).</summary>
-    internal const int SliceDataNumEmuPrevnBytes = 252;
+    internal const int SliceDataNumberEmulationPreventionBytes = 252;
 }

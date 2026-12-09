@@ -26,22 +26,22 @@ public class HyperCodecsXbmBenchmarks
         var directory = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         _x10 = File.ReadAllBytes(Path.Combine(directory, "image-x10.xbm"));
         _x11 = File.ReadAllBytes(Path.Combine(directory, "image-x11.xbm"));
-        var size = XbmImages.GetInfo(_x11, CancellationToken.None).Size;
-        _output = new byte[size.RgbaByteCount];
+        var size = XbmImages.GetInformation(_x11, CancellationToken.None).Size;
+        _output = new byte[size.RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Parses the X11 declarations without decoding pixels.</summary>
     /// <returns>The bitmap dimensions and hotspot.</returns>
     [Benchmark]
-    public XbmImageInfo ReadX11Header() => XbmImages.GetInfo(_x11, CancellationToken.None);
+    public XbmImageInformation ReadX11Header() => XbmImages.GetInformation(_x11, CancellationToken.None);
 
     /// <summary>Decodes the X10 word initializer.</summary>
     /// <returns>The bitmap dimensions and hotspot.</returns>
     [Benchmark]
-    public XbmImageInfo DecodeX10() => XbmImages.Decode(_x10, _output, CancellationToken.None);
+    public XbmImageInformation DecodeX10() => XbmImages.Decode(_x10, _output, CancellationToken.None);
 
     /// <summary>Decodes the X11 byte initializer.</summary>
     /// <returns>The bitmap dimensions and hotspot.</returns>
     [Benchmark]
-    public XbmImageInfo DecodeX11() => XbmImages.Decode(_x11, _output, CancellationToken.None);
+    public XbmImageInformation DecodeX11() => XbmImages.Decode(_x11, _output, CancellationToken.None);
 }

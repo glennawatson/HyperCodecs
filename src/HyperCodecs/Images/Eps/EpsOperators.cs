@@ -10,13 +10,13 @@ namespace HyperCodecs.Images.Eps;
 internal static class EpsOperators
 {
     /// <summary>Dispatches an ASCII operator directly from the encoded token.</summary>
-    /// <param name="command">The candidate operator.</param>
+    /// <param name="command">The nonempty candidate operator.</param>
     /// <param name="state">The active graphics state.</param>
     /// <param name="operands">The numeric operand stack.</param>
     /// <exception cref="NotSupportedException">The operation is outside the drawing subset.</exception>
     internal static void Run(scoped ReadOnlySpan<byte> command, scoped ref EpsDrawingState state, scoped ref EpsOperands operands)
     {
-        var operation = (command.IsEmpty ? null : Find(command))
+        var operation = Find(command)
             ?? throw new NotSupportedException("The EPS document uses a drawing operator outside the managed subset.");
         operation(ref state, ref operands);
     }
@@ -91,7 +91,7 @@ internal static class EpsOperators
         command switch
         {
             _ when command.SequenceEqual("setgray"u8) => static (scoped ref state, scoped ref operands) => EpsGraphics.SetGray(ref state, operands.Pop()),
-            _ when command.SequenceEqual("setrgbcolor"u8) => SetRgb,
+            _ when command.SequenceEqual("setrgbcolor"u8) => SetRedGreenBlue,
             _ when command.SequenceEqual("setlinewidth"u8) => static (scoped ref state, scoped ref operands) => EpsGraphics.SetWidth(ref state, operands.Pop()),
             _ when command.SequenceEqual("setlinecap"u8) => static (scoped ref state, scoped ref operands) => EpsGraphics.SetLineCap(ref state, operands.Pop()),
             _ when command.SequenceEqual("setlinejoin"u8) => static (scoped ref state, scoped ref operands) => EpsGraphics.SetLineJoin(ref state, operands.Pop()),
@@ -125,11 +125,11 @@ internal static class EpsOperators
     /// <summary>Applies RGB paint in PostScript operand order.</summary>
     /// <param name="state">The active graphics state.</param>
     /// <param name="operands">The numeric operand stack.</param>
-    private static void SetRgb(scoped ref EpsDrawingState state, scoped ref EpsOperands operands)
+    private static void SetRedGreenBlue(scoped ref EpsDrawingState state, scoped ref EpsOperands operands)
     {
         var blue = operands.Pop();
         var green = operands.Pop();
-        EpsGraphics.SetRgb(ref state, operands.Pop(), green, blue);
+        EpsGraphics.SetRedGreenBlue(ref state, operands.Pop(), green, blue);
     }
 
     /// <summary>Converts a PostScript counter-clockwise angle to the matrix's units.</summary>

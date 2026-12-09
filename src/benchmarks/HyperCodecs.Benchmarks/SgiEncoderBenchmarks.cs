@@ -42,7 +42,7 @@ public class SgiEncoderBenchmarks
     public void Setup()
     {
         _size = new(Edge, Edge);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(_pixels);
         _output = new(_pixels.Length + SgiHeader.Length);
     }
@@ -50,7 +50,7 @@ public class SgiEncoderBenchmarks
     /// <summary>Writes bottom-up RGBA planes and the required SGI header.</summary>
     /// <returns>The byte length of the encoded file.</returns>
     [Benchmark]
-    public int EncodeVerbatimRgba()
+    public int EncodeVerbatimRedGreenBlueAlpha()
     {
         _output.ResetWrittenCount();
         SgiEncoder.Encode(_pixels, _size, _output, CancellationToken.None);

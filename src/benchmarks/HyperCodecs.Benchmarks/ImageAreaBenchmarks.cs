@@ -26,7 +26,7 @@ public class ImageAreaBenchmarks
     private byte[] _destination = [];
 
     /// <summary>Gets or sets the input and output pixel layout.</summary>
-    [Params(ImageAreaLayout.Rgba8, ImageAreaLayout.PremultipliedBgra8, ImageAreaLayout.Gray8, ImageAreaLayout.Coverage8)]
+    [Params(ImageAreaLayout.RedGreenBlueAlpha8, ImageAreaLayout.PremultipliedBlueGreenRedAlpha8, ImageAreaLayout.Gray8, ImageAreaLayout.Coverage8)]
     public ImageAreaLayout Layout { get; set; }
 
     /// <summary>Gets or sets the base-two exponent of the block width.</summary>
@@ -37,11 +37,11 @@ public class ImageAreaBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        var stride = Layout is ImageAreaLayout.Rgba8 or ImageAreaLayout.PremultipliedBgra8 ? ImageSize.PixelBytes : 1;
+        var stride = Layout is ImageAreaLayout.RedGreenBlueAlpha8 or ImageAreaLayout.PremultipliedBlueGreenRedAlpha8 ? ImageSize.PixelBytes : 1;
         var reduced = ImageEdits.GetAreaReducedSize(SourceSize, Levels, Layout);
         _pixels = new byte[Width * Height * stride];
         new SeededRandom(0).NextBytes(_pixels);
-        if (Layout == ImageAreaLayout.PremultipliedBgra8)
+        if (Layout == ImageAreaLayout.PremultipliedBlueGreenRedAlpha8)
         {
             for (var offset = 0; offset < _pixels.Length; offset += stride)
             {

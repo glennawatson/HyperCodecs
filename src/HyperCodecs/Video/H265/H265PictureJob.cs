@@ -22,16 +22,16 @@ internal sealed class H265PictureJob : DecodeJob
     private readonly List<H265Picture> _users = [];
 
     /// <summary>Gets the picture the job decodes into.</summary>
-    internal H265Picture Picture { get; private set; } = null!;
+    internal H265Picture Picture { get => RequiredState.Value(field); private set; }
 
     /// <summary>Gets the sequence parameter set.</summary>
-    internal H265Sps Sps { get; private set; } = null!;
+    internal H265SequenceParameterSet SequenceParameterSet { get => RequiredState.Value(field); private set; }
 
     /// <summary>Gets the picture parameter set.</summary>
-    internal H265Pps Pps { get; private set; } = null!;
+    internal H265PictureParameterSet PictureParameterSet { get => RequiredState.Value(field); private set; }
 
     /// <summary>Gets the layout of the picture.</summary>
-    internal H265PictureLayout Layout { get; private set; } = null!;
+    internal H265PictureLayout Layout { get => RequiredState.Value(field); private set; }
 
     /// <summary>Gets the frame the finished picture is copied into, or <see langword="null"/> for a picture that is not output.</summary>
     internal VideoFrame? Frame { get; private set; }
@@ -52,8 +52,8 @@ internal sealed class H265PictureJob : DecodeJob
     internal void Begin(H265Picture picture, H265PictureSetup sets, VideoFrame? frame)
     {
         Picture = picture;
-        Sps = sets.Sps;
-        Pps = sets.Pps;
+        SequenceParameterSet = sets.SequenceParameterSet;
+        PictureParameterSet = sets.PictureParameterSet;
         Layout = sets.Layout;
         Frame = frame;
         SliceCount = 0;

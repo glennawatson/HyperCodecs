@@ -14,16 +14,16 @@ internal ref struct JpegXsPacketReader
     private const int ByteBits = 8;
 
     /// <summary>The significance bits.</summary>
-    private MsbBitReader _significance;
+    private MostSignificantBitReader _significance;
 
     /// <summary>The raw or coded bit-plane counts.</summary>
-    private MsbBitReader _counts;
+    private MostSignificantBitReader _counts;
 
     /// <summary>The coefficient bit planes and inline signs.</summary>
-    private MsbBitReader _data;
+    private MostSignificantBitReader _data;
 
     /// <summary>The separately coded signs.</summary>
-    private MsbBitReader _signs;
+    private MostSignificantBitReader _signs;
 
     /// <summary>Initializes a new instance of the <see cref="JpegXsPacketReader"/> struct.</summary>
     /// <param name="significance">The significance flag bytes.</param>

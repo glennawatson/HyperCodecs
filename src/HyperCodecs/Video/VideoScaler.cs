@@ -14,7 +14,7 @@ namespace HyperCodecs.Video;
 public sealed class VideoScaler
 {
     /// <summary>The smallest side of the target, so the colour planes have a sample.</summary>
-    private const int MinSide = 2;
+    private const int MinimumSide = 2;
 
     /// <summary>The scaled luma plane.</summary>
     private readonly byte[] _luma;
@@ -25,11 +25,8 @@ public sealed class VideoScaler
     /// <summary>The scaled Cr plane.</summary>
     private byte[] _red;
 
-    /// <summary>Resizes the luma plane of pictures of the current source size, or <see langword="null"/> before the first picture.</summary>
-    private PlaneResampler? _lumaResampler;
-
-    /// <summary>Resizes the colour planes of pictures of the current source size.</summary>
-    private PlaneResampler? _colourResampler;
+    /// <summary>The resamplers for pictures of the current source size, or <see langword="null"/> before the first picture.</summary>
+    private PlaneResamplers? _resamplers;
 
     /// <summary>The width of the pictures the resamplers were made for.</summary>
     private int _sourceWidth;
@@ -49,8 +46,8 @@ public sealed class VideoScaler
     /// <exception cref="ArgumentOutOfRangeException">A side is below 2.</exception>
     public VideoScaler(int width, int height)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(width, MinSide);
-        ArgumentOutOfRangeException.ThrowIfLessThan(height, MinSide);
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, MinimumSide);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, MinimumSide);
         Width = width;
         Height = height;
         _luma = new byte[width * height];
@@ -75,49 +72,50 @@ public sealed class VideoScaler
 
     /// <summary>Converts a picture to the target size.</summary>
     /// <param name="frame">The decoded picture.</param>
-    /// <param name="bgra">Receives <see cref="ByteCount"/> bytes: blue, green, red, alpha for each pixel.</param>
-    /// <exception cref="ArgumentException"><paramref name="bgra"/> is too short.</exception>
-    public void Scale(VideoFrame frame, Span<byte> bgra)
+    /// <param name="blueGreenRedAlpha">Receives <see cref="ByteCount"/> bytes: blue, green, red, alpha for each pixel.</param>
+    /// <exception cref="ArgumentException"><paramref name="blueGreenRedAlpha"/> is too short.</exception>
+    public void Scale(VideoFrame frame, Span<byte> blueGreenRedAlpha)
     {
         ArgumentNullException.ThrowIfNull(frame);
         var matrix = ColorMatrix.For(frame.Height);
         if (frame.Width == Width && frame.Height == Height)
         {
-            YuvConverter.ToBgra(frame, matrix, bgra);
+            LumaChromaConverter.ToBlueGreenRedAlpha(frame, matrix, blueGreenRedAlpha);
             return;
         }
 
-        Prepare(frame);
-        Resample(frame);
-        YuvConverter.ToBgra(new YuvPlanes(_luma, _blue, _red, Width, Height, _horizontalShift, _verticalShift), matrix, bgra);
+        Resample(frame, Prepare(frame));
+        LumaChromaConverter.ToBlueGreenRedAlpha(new LumaChromaPlanes(_luma, _blue, _red, Width, Height, _horizontalShift, _verticalShift), matrix, blueGreenRedAlpha);
     }
 
     /// <summary>Resizes the native planes into the reusable preview buffers.</summary>
     /// <param name="frame">The source picture.</param>
-    private void Resample(VideoFrame frame)
+    /// <param name="resamplers">The resamplers made for the source size.</param>
+    private void Resample(VideoFrame frame, PlaneResamplers resamplers)
     {
         if (frame.BitsPerSample <= VideoFrame.ByteSampleBits)
         {
-            _lumaResampler!.Resample(frame.Y, _luma);
-            _colourResampler!.Resample(frame.U, _blue);
-            _colourResampler.Resample(frame.V, _red);
+            resamplers.Luma.Resample(frame.Y, _luma);
+            resamplers.Colour.Resample(frame.U, _blue);
+            resamplers.Colour.Resample(frame.V, _red);
             return;
         }
 
         var shift = frame.BitsPerSample - VideoFrame.ByteSampleBits;
-        _lumaResampler!.ResampleWide(frame.Y16, _luma, shift);
-        _colourResampler!.ResampleWide(frame.U16, _blue, shift);
-        _colourResampler.ResampleWide(frame.V16, _red, shift);
+        resamplers.Luma.ResampleWide(frame.Y16, _luma, shift);
+        resamplers.Colour.ResampleWide(frame.U16, _blue, shift);
+        resamplers.Colour.ResampleWide(frame.V16, _red, shift);
     }
 
     /// <summary>Makes the resamplers for a source size, unless they exist already.</summary>
     /// <param name="frame">The source picture with its luma and chroma layout.</param>
-    private void Prepare(VideoFrame frame)
+    /// <returns>The resamplers for the picture's size.</returns>
+    private PlaneResamplers Prepare(VideoFrame frame)
     {
-        if (_lumaResampler is not null && frame.Width == _sourceWidth && frame.Height == _sourceHeight
+        if (_resamplers is { } current && frame.Width == _sourceWidth && frame.Height == _sourceHeight
             && frame.HorizontalChromaShift == _horizontalShift && frame.VerticalChromaShift == _verticalShift)
         {
-            return;
+            return current;
         }
 
         _sourceWidth = frame.Width;
@@ -133,7 +131,15 @@ public sealed class VideoScaler
             _red = new byte[chromaLength];
         }
 
-        _lumaResampler = new(_sourceWidth, _sourceHeight, Width, Height);
-        _colourResampler = new(frame.ChromaWidth, frame.ChromaHeight, chromaWidth, chromaHeight);
+        var resamplers = new PlaneResamplers(
+            new PlaneResampler(_sourceWidth, _sourceHeight, Width, Height),
+            new PlaneResampler(frame.ChromaWidth, frame.ChromaHeight, chromaWidth, chromaHeight));
+        _resamplers = resamplers;
+        return resamplers;
     }
+
+    /// <summary>The luma and colour resamplers for one source size.</summary>
+    /// <param name="Luma">Resizes the luma plane.</param>
+    /// <param name="Colour">Resizes the colour planes.</param>
+    private sealed record PlaneResamplers(PlaneResampler Luma, PlaneResampler Colour);
 }

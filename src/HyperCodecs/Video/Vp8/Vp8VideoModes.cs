@@ -27,7 +27,7 @@ internal static class Vp8VideoModes
     /// <param name="neighbors">The previously decoded contexts beside the current block.</param>
     /// <param name="key">Whether the frame is independently coded.</param>
     /// <returns>The decoded luma prediction mode.</returns>
-    internal static Vp8BlockMode ReadLuma(scoped ref Vp8Bool bits, scoped Vp8VideoEntropy entropy, scoped Vp8NeighborState neighbors, bool key)
+    internal static Vp8BlockMode ReadLuma(scoped ref Vp8Boolean bits, scoped Vp8VideoEntropy entropy, scoped Vp8NeighborState neighbors, bool key)
     {
         if (key)
         {
@@ -52,7 +52,7 @@ internal static class Vp8VideoModes
     /// <param name="entropy">The current frame's adaptive probabilities.</param>
     /// <param name="key">Whether the frame is independently coded.</param>
     /// <returns>The decoded chroma prediction mode.</returns>
-    internal static Vp8BlockMode ReadChroma(scoped ref Vp8Bool bits, scoped Vp8VideoEntropy entropy, bool key) => key
+    internal static Vp8BlockMode ReadChroma(scoped ref Vp8Boolean bits, scoped Vp8VideoEntropy entropy, bool key) => key
         ? Vp8Modes.ReadChroma(ref bits)
         : (Vp8BlockMode)bits.Symbol(Chroma, entropy.Chroma, 0);
 }

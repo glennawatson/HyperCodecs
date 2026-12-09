@@ -35,14 +35,14 @@ public class TiffBilevelDecodeBenchmarks
 
     /// <summary>Gets or sets whether the TIFF stores the first pixel in the least significant bit.</summary>
     [Params(false, true)]
-    public bool LsbFirst { get; set; }
+    public bool LeastSignificantBitFirst { get; set; }
 
     /// <summary>Creates a one-strip WhiteIsZero TIFF outside the measured method.</summary>
     [GlobalSetup]
     public void Setup()
     {
         const uint Signature = 0x002A4949;
-        const int FillOrderLsb = 2;
+        const int FillOrderLeastSignificantBit = 2;
         const byte Pattern = 0x96;
         _source = new byte[RasterOffset + _packed.Length];
         BinaryPrimitives.WriteUInt32LittleEndian(_source, Signature);
@@ -54,7 +54,7 @@ public class TiffBilevelDecodeBenchmarks
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.BitsPerSample, TiffFieldType.Short, 1, 1);
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.Compression, TiffFieldType.Short, 1, TiffCompression.Uncompressed);
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.Photometric, TiffFieldType.Short, 1, 0);
-        entries = ClassicTiffFields.WriteEntry(entries, TiffTag.FillOrder, TiffFieldType.Short, 1, LsbFirst ? FillOrderLsb : 1U);
+        entries = ClassicTiffFields.WriteEntry(entries, TiffTag.FillOrder, TiffFieldType.Short, 1, LeastSignificantBitFirst ? FillOrderLeastSignificantBit : 1U);
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.StripOffsets, TiffFieldType.Long, 1, RasterOffset);
         entries = ClassicTiffFields.WriteEntry(entries, TiffTag.RowsPerStrip, TiffFieldType.Long, 1, Rows);
         _ = ClassicTiffFields.WriteEntry(entries, TiffTag.StripByteCounts, TiffFieldType.Long, 1, (uint)_packed.Length);

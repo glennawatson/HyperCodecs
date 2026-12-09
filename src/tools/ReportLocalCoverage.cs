@@ -194,7 +194,7 @@ namespace HyperCodecs.Scripts
         {
             while (lines.ReadToFollowing("line"))
             {
-                var number = XmlConvert.ToInt32(lines.GetAttribute("number")!);
+                var number = int.Parse(lines.GetAttribute("number").AsSpan(), NumberStyles.Integer, CultureInfo.InvariantCulture);
                 var covered = IsCovered(lines);
                 var branches = ReadBranches(lines.GetAttribute("condition-coverage"));
                 var counts = new LineCounts(covered, branches, !covered && (foreign || unavailable?.Contains(number) == true));
@@ -268,7 +268,7 @@ namespace HyperCodecs.Scripts
             var covered = false;
             while (method.ReadToFollowing("line"))
             {
-                numbers.Add(XmlConvert.ToInt32(method.GetAttribute("number")!));
+                numbers.Add(int.Parse(method.GetAttribute("number").AsSpan(), NumberStyles.Integer, CultureInfo.InvariantCulture));
                 covered |= IsCovered(method);
             }
 

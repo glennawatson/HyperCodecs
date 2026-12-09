@@ -75,7 +75,7 @@ public static class ImageEncoders
         new(ImageFileFormat.Xpm, XpmEncoder.Encode, ["xpm"]),
         new(ImageFileFormat.PsdPackBits, PsdEncoder.EncodePsdPackBits, []),
         new(ImageFileFormat.PsbPackBits, PsdEncoder.EncodePsbPackBits, []),
-        new(ImageFileFormat.TgaRle, TgaEncoder.EncodeRle, []),
+        new(ImageFileFormat.TgaRunLength, TgaEncoder.EncodeRunLength, []),
         new(ImageFileFormat.JpegLossless, JpegLosslessEncoder.Encode, []),
         new(ImageFileFormat.Pcx, PcxEncoder.Encode, ["pcx"]),
         new(ImageFileFormat.Ico, IcoEncoder.Encode, ["ico"]),
@@ -88,7 +88,7 @@ public static class ImageEncoders
         new(ImageFileFormat.Djvu, DjvuEncoder.Encode, ["djvu", "djv"]),
         new(ImageFileFormat.Pict, PictEncoder.Encode, ["pict", "pct"]),
         new(ImageFileFormat.Svg, SvgEncoder.Encode, ["svg"]),
-        new(ImageFileFormat.Radiance, RadianceEncoder.EncodeRgba, ["hdr", "pic", "rgbe"]),
+        new(ImageFileFormat.Radiance, RadianceEncoder.EncodeRedGreenBlueAlpha, ["hdr", "pic", "rgbe"]),
         new(ImageFileFormat.EmfPlus, EmfPlusEncoder.Encode, ["emfplus"]),
         new(ImageFileFormat.Wmf, WmfEncoder.Encode, ["wmf"]),
         new(ImageFileFormat.Webp, WebpEncoder.Encode, ["webp"]),
@@ -191,7 +191,7 @@ public static class ImageEncoders
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Width, nameof(size));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height, nameof(size));
         ArgumentOutOfRangeException.ThrowIfGreaterThan((long)size.Width * size.Height, int.MaxValue / (long)ImageSize.PixelBytes, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
         if (!Writers.TryGetValue(format, out var encode))
         {

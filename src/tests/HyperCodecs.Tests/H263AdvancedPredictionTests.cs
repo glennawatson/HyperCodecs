@@ -90,7 +90,7 @@ public sealed class H263AdvancedPredictionTests
         encoded.ResetWrittenCount();
         frame.Y.AsSpan().Fill(LightSample);
         _ = encoder.Encode(frame, false, [UpdatedQuantizer, UpdatedQuantizer], encoded, cancellationToken);
-        var bits = new MsbBitReader(encoded.WrittenSpan);
+        var bits = new MostSignificantBitReader(encoded.WrittenSpan);
         var header = H263PictureHeader.Read(ref bits, default, cancellationToken);
         var quantizer = header.Quantizer;
         var macroblock = H263Macroblock.Read(ref bits, true, header.Options, ref quantizer);
@@ -130,7 +130,7 @@ public sealed class H263AdvancedPredictionTests
         const uint RightwardMotion = 0b00000011000;
         const int RightwardMotionLength = 11;
         Span<byte> bytes = stackalloc byte[BufferBytes];
-        var writer = new MsbBitWriter(bytes);
+        var writer = new MostSignificantBitWriter(bytes);
         var format = H263CustomFormat.ForEncoding(Width, Height, default, H263MotionMode.ExtendedBounded);
         var motion = new H263PictureMotion(H263MotionMode.ExtendedBounded, false) { UsesAdvancedPrediction = true };
         var coding = new H263PictureCoding(motion, default, false) { Slices = separateSlices ? new(1, 0, false) : default };
@@ -154,7 +154,7 @@ public sealed class H263AdvancedPredictionTests
 
     /// <summary>Creates the decoder through the public video dispatch.</summary>
     /// <returns>The decoder for the test track.</returns>
-    private static H263Decoder MakeDecoder() => (H263Decoder)VideoDecoders.Create(new(0, MediaTrackKind.Video, MediaCodec.H263, 0, 0, 0, Width, Height, default))!;
+    private static H263Decoder MakeDecoder() => (H263Decoder)Required.Value(VideoDecoders.Create(new(0, MediaTrackKind.Video, MediaCodec.H263, 0, 0, 0, Width, Height, default)));
 
     /// <summary>Decodes a single picture packet.</summary>
     /// <param name="decoder">The decoder retaining reference state.</param>

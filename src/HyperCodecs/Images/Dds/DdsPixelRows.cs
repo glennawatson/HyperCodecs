@@ -11,7 +11,7 @@ namespace HyperCodecs.Images.Dds;
 /// <summary>Converts DDS packed RGB, luminance, and alpha rows to RGBA.</summary>
 internal static class DdsPixelRows
 {
-    /// <summary>Decodes an uncompressed mip level, skipping row padding.</summary>
+    /// <summary>Decodes an uncompressed mipmap level, skipping row padding.</summary>
     /// <param name="source">The stored level.</param>
     /// <param name="destination">The packed RGBA output.</param>
     /// <param name="level">The checked level geometry and pitch.</param>
@@ -30,17 +30,17 @@ internal static class DdsPixelRows
             cancellationToken.ThrowIfCancellationRequested();
             var input = source.Slice(row * level.Pitch, rowBytes);
             var output = destination.Slice(row * destinationBytes, destinationBytes);
-            if (masks == DdsMasks.Rgba8)
+            if (masks == DdsMasks.RedGreenBlueAlpha8)
             {
                 input.CopyTo(output);
             }
-            else if (masks == DdsMasks.Bgra8)
+            else if (masks == DdsMasks.BlueGreenRedAlpha8)
             {
-                TgaBgr.SwapRedBlue(input, output);
+                TgaBlueGreenRed.SwapRedBlue(input, output);
             }
-            else if (masks == DdsMasks.Bgr24 || masks == DdsMasks.Bgrx8)
+            else if (masks == DdsMasks.BlueGreenRed24 || masks == DdsMasks.BlueGreenRedUnused8)
             {
-                BmpBgrRows.Decode(input, output, masks.Bytes, BmpBgrRows.IsShuffleAccelerated);
+                BmpBlueGreenRedRows.Decode(input, output, masks.Bytes, BmpBlueGreenRedRows.IsShuffleAccelerated);
             }
             else
             {
@@ -79,7 +79,7 @@ internal static class DdsPixelRows
     {
         1 => source[0],
         sizeof(ushort) => BinaryPrimitives.ReadUInt16LittleEndian(source),
-        DdsMasks.Rgb24Bytes => (uint)BinaryPrimitives.ReadUInt16LittleEndian(source) | ((uint)source[sizeof(ushort)] << DdsBlockColor.BlueShift),
+        DdsMasks.RedGreenBlue24Bytes => (uint)BinaryPrimitives.ReadUInt16LittleEndian(source) | ((uint)source[sizeof(ushort)] << DdsBlockColor.BlueShift),
         sizeof(uint) => BinaryPrimitives.ReadUInt32LittleEndian(source),
         _ => BinaryPrimitives.ReadUInt64LittleEndian(source),
     };

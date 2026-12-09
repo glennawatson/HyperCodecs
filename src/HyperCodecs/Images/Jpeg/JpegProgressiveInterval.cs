@@ -34,7 +34,7 @@ internal ref struct JpegProgressiveInterval(int interval, int units)
     /// <typeparam name="TSink">The symbol consumer.</typeparam>
     /// <param name="sink">The consumer to notify of the boundary.</param>
     internal void Restart<TSink>(scoped ref TSink sink)
-        where TSink : IJpegHuffmanSink, allows ref struct
+        where TSink : struct, IJpegHuffmanSink, allows ref struct
     {
         sink.Restart(_marker);
         _marker = (_marker + 1) & RestartMask;

@@ -20,11 +20,20 @@ internal static class OpenExrEncoderSamples
     /// <summary>The packed alpha sample index.</summary>
     private const int Alpha = 3;
 
-    /// <summary>The number of bits per channel in the packed byte input.</summary>
-    private const int ChannelBits = 8;
-
     /// <summary>The multiplier that maps byte samples into the unit interval.</summary>
     private const float Scale = 1F / byte.MaxValue;
+
+    /// <summary>Selects the byte of each pixel's red sample into the value of its 32-bit lane, zeroing the rest.</summary>
+    private static readonly Vector128<byte> RedLanes = Vector128.Create(0x80808000U, 0x80808004U, 0x80808008U, 0x8080800CU).AsByte();
+
+    /// <summary>Selects the byte of each pixel's green sample into the value of its 32-bit lane, zeroing the rest.</summary>
+    private static readonly Vector128<byte> GreenLanes = Vector128.Create(0x80808001U, 0x80808005U, 0x80808009U, 0x8080800DU).AsByte();
+
+    /// <summary>Selects the byte of each pixel's blue sample into the value of its 32-bit lane, zeroing the rest.</summary>
+    private static readonly Vector128<byte> BlueLanes = Vector128.Create(0x80808002U, 0x80808006U, 0x8080800AU, 0x8080800EU).AsByte();
+
+    /// <summary>Selects the byte of each pixel's alpha sample into the value of its 32-bit lane, zeroing the rest.</summary>
+    private static readonly Vector128<byte> AlphaLanes = Vector128.Create(0x80808003U, 0x80808007U, 0x8080800BU, 0x8080800FU).AsByte();
 
     /// <summary>Normalizes linear RGBA8 and associates RGB with alpha.</summary>
     /// <param name="pixels">The exact packed straight RGBA8 scanline.</param>
@@ -33,7 +42,7 @@ internal static class OpenExrEncoderSamples
     {
         var width = pixels.Length / ImageSize.PixelBytes;
         var planes = new OpenExrEncoderPlanes(destination, width);
-        var start = Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian ? WriteByteBlocks(pixels, planes, width) : 0;
+        var start = Vector128.IsHardwareAccelerated ? WriteByteBlocks(pixels, planes, width) : 0;
         for (var column = start; column < width; column++)
         {
             var offset = column * ImageSize.PixelBytes;
@@ -52,7 +61,7 @@ internal static class OpenExrEncoderSamples
     {
         var width = pixels.Length / ImageSize.PixelBytes;
         var planes = new OpenExrEncoderPlanes(destination, width);
-        var start = Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian ? WriteFloatBlocks(pixels, planes, width) : 0;
+        var start = Vector128.IsHardwareAccelerated ? WriteFloatBlocks(pixels, planes, width) : 0;
         for (var column = start; column < width; column++)
         {
             var offset = column * ImageSize.PixelBytes;
@@ -69,15 +78,14 @@ internal static class OpenExrEncoderSamples
     {
         ref var input = ref MemoryMarshal.GetReference(pixels);
         var scale = Vector128.Create(Scale);
-        var mask = Vector128.Create((uint)byte.MaxValue);
         var column = 0;
         for (; column <= width - Vector128<uint>.Count; column += Vector128<uint>.Count)
         {
-            var samples = Vector128.LoadUnsafe(ref input, (nuint)(column * ImageSize.PixelBytes)).AsUInt32();
-            var alpha = Vector128.ConvertToSingle(samples >> (Alpha * ChannelBits)) * scale;
-            var red = (Vector128.ConvertToSingle(samples & mask) * scale) * alpha;
-            var green = (Vector128.ConvertToSingle((samples >> (Green * ChannelBits)) & mask) * scale) * alpha;
-            var blue = (Vector128.ConvertToSingle((samples >> (Blue * ChannelBits)) & mask) * scale) * alpha;
+            var samples = Vector128.LoadUnsafe(ref input, (nuint)(column * ImageSize.PixelBytes));
+            var alpha = Vector128.ConvertToSingle(Vector128.Shuffle(samples, AlphaLanes).AsUInt32()) * scale;
+            var red = (Vector128.ConvertToSingle(Vector128.Shuffle(samples, RedLanes).AsUInt32()) * scale) * alpha;
+            var green = (Vector128.ConvertToSingle(Vector128.Shuffle(samples, GreenLanes).AsUInt32()) * scale) * alpha;
+            var blue = (Vector128.ConvertToSingle(Vector128.Shuffle(samples, BlueLanes).AsUInt32()) * scale) * alpha;
             planes.WriteBlock(column, red, green, blue, alpha);
         }
 

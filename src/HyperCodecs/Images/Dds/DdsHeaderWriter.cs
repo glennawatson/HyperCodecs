@@ -18,7 +18,7 @@ internal static class DdsHeaderWriter
     /// <param name="format">The wire format identifiers.</param>
     internal static void Write(IBufferWriter<byte> destination, ImageSize size, int levels, in DdsWriteFormat format)
     {
-        var extended = format.FourCc == DdsStorage.Dx10;
+        var extended = format.FourCharacterCode == DdsStorage.Dx10;
         var length = DdsHeader.BaseLength + (extended ? DdsHeader.ExtensionLength : 0);
         var header = destination.GetSpan(length)[..length];
         header.Clear();
@@ -48,18 +48,18 @@ internal static class DdsHeaderWriter
     private static void WriteLayout(Span<byte> header, ImageSize size, int levels, in DdsStorage storage)
     {
         var flags = DdsHeader.RequiredFlags | (storage.IsCompressed ? DdsHeader.LinearSizeFlag : DdsHeader.PitchFlag);
-        var caps = DdsHeader.TextureCaps;
+        var capabilities = DdsHeader.TextureCapabilities;
         if (levels > 1)
         {
             flags |= DdsHeader.LevelsFlag;
-            caps |= DdsHeader.MipmapCaps;
+            capabilities |= DdsHeader.MipmapCapabilities;
             WriteField(header, DdsHeader.LevelsOffset, (uint)levels);
         }
 
-        var pitch = DdsMipLayout.TightPitch(size.Width, storage);
+        var pitch = DdsMipmapLayout.TightPitch(size.Width, storage);
         WriteField(header, DdsHeader.FlagsOffset, flags);
-        WriteField(header, DdsHeader.CapsOffset, caps);
-        WriteField(header, DdsHeader.PitchOffset, (uint)(storage.IsCompressed ? pitch * DdsMipLayout.RowCount(size.Height, storage) : pitch));
+        WriteField(header, DdsHeader.CapabilitiesOffset, capabilities);
+        WriteField(header, DdsHeader.PitchOffset, (uint)(storage.IsCompressed ? pitch * DdsMipmapLayout.RowCount(size.Height, storage) : pitch));
     }
 
     /// <summary>Writes the legacy DDS_PIXELFORMAT fields.</summary>
@@ -68,15 +68,15 @@ internal static class DdsHeaderWriter
     private static void WritePixelFormat(Span<byte> header, in DdsWriteFormat format)
     {
         WriteField(header, 0, DdsPixelFormat.ByteCount);
-        if (format.FourCc != 0)
+        if (format.FourCharacterCode != 0)
         {
-            WriteField(header, DdsPixelFormat.FlagsField * sizeof(uint), DdsPixelFormat.FourCc);
-            WriteField(header, DdsPixelFormat.FourCcField * sizeof(uint), format.FourCc);
+            WriteField(header, DdsPixelFormat.FlagsField * sizeof(uint), DdsPixelFormat.FourCharacterCode);
+            WriteField(header, DdsPixelFormat.FourCharacterCodeField * sizeof(uint), format.FourCharacterCode);
             return;
         }
 
         var masks = format.Storage.Masks;
-        WriteField(header, DdsPixelFormat.FlagsField * sizeof(uint), DdsPixelFormat.Rgb | DdsPixelFormat.AlphaPixels);
+        WriteField(header, DdsPixelFormat.FlagsField * sizeof(uint), DdsPixelFormat.RedGreenBlue | DdsPixelFormat.AlphaPixels);
         WriteField(header, DdsPixelFormat.BitsField * sizeof(uint), (uint)(masks.Bytes * DdsBlockColor.ByteBits));
         WriteField(header, DdsPixelFormat.RedField * sizeof(uint), (uint)masks.Red);
         WriteField(header, DdsPixelFormat.GreenField * sizeof(uint), (uint)masks.Green);
@@ -84,7 +84,7 @@ internal static class DdsHeaderWriter
         WriteField(header, DdsPixelFormat.AlphaField * sizeof(uint), (uint)masks.Alpha);
     }
 
-    /// <summary>Writes one little-endian DWORD.</summary>
+    /// <summary>Writes one little-endian double word.</summary>
     /// <param name="destination">The header bytes.</param>
     /// <param name="offset">The field offset.</param>
     /// <param name="value">The unsigned value.</param>

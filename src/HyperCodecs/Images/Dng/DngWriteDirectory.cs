@@ -23,7 +23,7 @@ internal static class DngWriteDirectory
     private const uint BayerRepeat = 0x00020002;
 
     /// <summary>The plane codes red, green, and blue in one little-endian value slot.</summary>
-    private const uint RgbPlaneCodes = 0x00020100;
+    private const uint RedGreenBluePlaneCodes = 0x00020100;
 
     /// <summary>The number of dimensions of a Bayer repeat.</summary>
     private const uint RepeatDimensions = 2;
@@ -48,7 +48,7 @@ internal static class DngWriteDirectory
     /// <param name="layout">The checked strip geometry and file offsets.</param>
     /// <param name="options">The sensor metadata to encode.</param>
     /// <param name="matrix">The checked XYZ-to-camera calibration coefficients.</param>
-    /// <param name="pattern">The packed Bayer repeat, or zero for linear RGB.</param>
+    /// <param name="pattern">The packed Bayer repeat, or zero for linear red-green-blue.</param>
     /// <param name="cancellationToken">Cancels bounded metadata writes.</param>
     internal static void Write(
         IBufferWriter<byte> destination,
@@ -85,7 +85,7 @@ internal static class DngWriteDirectory
     }
 
     /// <summary>Writes the TIFF fields that describe the raw raster and strips.</summary>
-    /// <param name="entries">The bytes starting at the first IFD entry.</param>
+    /// <param name="entries">The bytes starting at the first image file directory entry.</param>
     /// <param name="layout">The checked out-of-line field offsets.</param>
     /// <param name="options">The image dimensions, precision and orientation.</param>
     /// <returns>The bytes starting at the first DNG-specific field.</returns>
@@ -119,13 +119,13 @@ internal static class DngWriteDirectory
     /// <param name="entries">The bytes starting at the first DNG-specific tag.</param>
     /// <param name="layout">The checked field representation and offsets.</param>
     /// <param name="options">The camera identity, raw levels and calibration illuminant.</param>
-    /// <param name="pattern">The Bayer repeat, used only for CFA images.</param>
+    /// <param name="pattern">The Bayer repeat, used only for colour filter array images.</param>
     private static void WriteDngFields(Span<byte> entries, in DngWriteLayout layout, DngRawEncodingOptions options, uint pattern)
     {
         if (layout.IsBayer)
         {
-            entries = WriteEntry(entries, DngTags.CfaRepeatPatternDim, TiffFieldType.Short, RepeatDimensions, BayerRepeat);
-            entries = WriteEntry(entries, DngTags.CfaPattern, TiffFieldType.Byte, sizeof(uint), pattern);
+            entries = WriteEntry(entries, DngTags.ColorFilterArrayRepeatPatternDimension, TiffFieldType.Short, RepeatDimensions, BayerRepeat);
+            entries = WriteEntry(entries, DngTags.ColorFilterArrayPattern, TiffFieldType.Byte, sizeof(uint), pattern);
         }
 
         entries = WriteEntry(entries, DngTags.Version, TiffFieldType.Byte, sizeof(uint), WritingVersion);
@@ -134,7 +134,7 @@ internal static class DngWriteDirectory
         entries = WriteEntry(entries, DngTags.UniqueCameraModel, TiffFieldType.Ascii, (uint)layout.CameraBytes, camera);
         if (layout.IsBayer)
         {
-            entries = WriteEntry(entries, DngTags.CfaPlaneColor, TiffFieldType.Byte, DngRawWriter.RgbChannels, RgbPlaneCodes);
+            entries = WriteEntry(entries, DngTags.ColorFilterArrayPlaneColor, TiffFieldType.Byte, DngRawWriter.RedGreenBlueChannels, RedGreenBluePlaneCodes);
         }
 
         var black = layout.IsBayer ? options.BlackLevel : (uint)layout.BlackOffset;
@@ -169,12 +169,12 @@ internal static class DngWriteDirectory
         }
     }
 
-    /// <summary>Stores the same SHORT value for each of the three linear RGB samples.</summary>
+    /// <summary>Stores the same SHORT value for each of the three linear red-green-blue samples.</summary>
     /// <param name="output">The six output bytes in planar component order.</param>
     /// <param name="value">The common channel value.</param>
     private static void WriteChannels(Span<byte> output, ushort value)
     {
-        for (var channel = 0; channel < DngRawWriter.RgbChannels; channel++)
+        for (var channel = 0; channel < DngRawWriter.RedGreenBlueChannels; channel++)
         {
             BinaryPrimitives.WriteUInt16LittleEndian(output[(channel * sizeof(ushort))..], value);
         }

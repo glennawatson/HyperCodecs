@@ -45,7 +45,7 @@ public sealed class FitsImagesFuzzTests
             .SelectMany(static size => Gen.Byte.Array[size.Width * size.Height].Select(samples => new GraySamples(size, samples)))
             .SampleAsync(samples => AssertGrayRoundTripAsync(samples, cancellationToken), seed: Seed, iter: Cases, threads: 1);
 
-    /// <summary>Checks that every generated partial record is rejected before touching the RGBA buffer.</summary>
+    /// <summary>Checks that every generated partial record is rejected before touching the red-green-blue-alpha buffer.</summary>
     /// <param name="cancellationToken">Cancels generated decode attempts.</param>
     /// <returns>A task representing the property test.</returns>
     [Test]
@@ -57,7 +57,7 @@ public sealed class FitsImagesFuzzTests
     /// <param name="cancellationToken">Cancels generated header reads.</param>
     /// <returns>A task representing the property test.</returns>
     [Test]
-    public Task GetInfo_NonAsciiHeaderByte_ThrowsInvalidData(CancellationToken cancellationToken) =>
+    public Task GetInformation_NonAsciiHeaderByte_ThrowsInvalidData(CancellationToken cancellationToken) =>
         Gen.Int[0, FitsTestFiles.Block - 1]
             .SampleAsync(offset => AssertInvalidHeaderByteAsync(offset, cancellationToken), seed: Seed, iter: Cases, threads: 1);
 
@@ -71,9 +71,9 @@ public sealed class FitsImagesFuzzTests
         var writer = new ArrayBufferWriter<byte>();
         FitsImages.EncodeSamples(samples, [size.Width, size.Height], FitsScaling.Identity, writer, cancellationToken);
         var decoded = new int[samples.Length];
-        var info = FitsImages.ReadRaw(writer.WrittenSpan, decoded, cancellationToken);
+        var information = FitsImages.ReadRaw(writer.WrittenSpan, decoded, cancellationToken);
 
-        await Assert.That(info.Size).IsEqualTo(size);
+        await Assert.That(information.Size).IsEqualTo(size);
         await Assert.That(HasExpectedData(writer.WrittenSpan, samples)).IsTrue();
         await Assert.That(decoded.AsSpan().SequenceEqual(samples)).IsTrue();
     }
@@ -87,7 +87,7 @@ public sealed class FitsImagesFuzzTests
         const int Blue = 2;
         const int Alpha = ImageSize.PixelBytes - 1;
         var (size, samples) = generated;
-        var expected = new byte[size.RgbaByteCount];
+        var expected = new byte[size.RedGreenBlueAlphaByteCount];
         for (var pixel = 0; pixel < samples.Length; pixel++)
         {
             var index = pixel * ImageSize.PixelBytes;
@@ -131,14 +131,14 @@ public sealed class FitsImagesFuzzTests
     /// <returns>A task representing the property assertions.</returns>
     private static async Task AssertTruncationAsync(int length, CancellationToken cancellationToken)
     {
-        const int FixtureRgbaBytes = 16;
+        const int FixtureRedGreenBlueAlphaBytes = 16;
         const byte Sentinel = 0xA5;
         var source = FitsTestFiles.ByteImage();
-        var rgba = new byte[FixtureRgbaBytes];
-        rgba.AsSpan().Fill(Sentinel);
+        var redGreenBlueAlpha = new byte[FixtureRedGreenBlueAlphaBytes];
+        redGreenBlueAlpha.AsSpan().Fill(Sentinel);
 
-        await Assert.That(() => FitsImages.Decode(source.AsSpan(0, length), rgba, cancellationToken)).Throws<InvalidDataException>();
-        await Assert.That(rgba.AsSpan().ContainsAnyExcept(Sentinel)).IsFalse();
+        await Assert.That(() => FitsImages.Decode(source.AsSpan(0, length), redGreenBlueAlpha, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(redGreenBlueAlpha.AsSpan().ContainsAnyExcept(Sentinel)).IsFalse();
     }
 
     /// <summary>Replaces one valid header byte with an invalid value.</summary>
@@ -149,7 +149,7 @@ public sealed class FitsImagesFuzzTests
     {
         var source = FitsTestFiles.ByteImage();
         source[offset] = byte.MaxValue;
-        await Assert.That(() => FitsImages.GetInfo(source, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => FitsImages.GetInformation(source, cancellationToken)).Throws<InvalidDataException>();
     }
 
     /// <summary>A generated native image.</summary>

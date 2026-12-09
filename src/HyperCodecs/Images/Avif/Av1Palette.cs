@@ -10,22 +10,22 @@ namespace HyperCodecs.Images.Avif;
 internal static class Av1Palette
 {
     /// <summary>The smallest legal palette prediction block size.</summary>
-    internal const int MinBlock = 8;
+    internal const int MinimumBlock = 8;
 
     /// <summary>The largest legal palette prediction block size.</summary>
-    internal const int MaxBlock = 64;
+    internal const int MaximumBlock = 64;
 
     /// <summary>The smallest legal palette size.</summary>
-    internal const int MinColors = 2;
+    internal const int MinimumColors = 2;
 
     /// <summary>The largest legal palette size.</summary>
-    internal const int MaxColors = 8;
+    internal const int MaximumColors = 8;
 
     /// <summary>The bit width of an uncompressed luma sample.</summary>
     private const int LumaBits = 8;
 
     /// <summary>The minimum bit width of the delta between palette colours.</summary>
-    private const int MinDeltaBits = 5;
+    private const int MinimumDeltaBits = 5;
 
     /// <summary>The bit width of the delta width increment.</summary>
     private const int DeltaIncrementBits = 2;
@@ -45,7 +45,7 @@ internal static class Av1Palette
     /// <summary>Returns the default palette-mode table row for a supported square block.</summary>
     /// <param name="blockSize">The square block dimension.</param>
     /// <returns>The row for a block from eight to sixty-four pixels.</returns>
-    internal static int GetBlockContext(int blockSize) => BitOperations.Log2((uint)blockSize) - BitOperations.Log2((uint)MinBlock);
+    internal static int GetBlockContext(int blockSize) => BitOperations.Log2((uint)blockSize) - BitOperations.Log2((uint)MinimumBlock);
 
     /// <summary>Computes the coded symbol order and probability row from earlier palette indices.</summary>
     /// <param name="map">The tightly packed map of palette indices.</param>
@@ -79,10 +79,10 @@ internal static class Av1Palette
         }
 
         // AV1 §5.11.46. The first block has no neighboring palette entries to cache.
-        var count = symbols.Read(Av1PaletteCdfs.Size(context)) + MinColors;
+        var count = symbols.Read(Av1PaletteCumulativeDistributions.Size(context)) + MinimumColors;
         var value = symbols.ReadLiteral(LumaBits);
         palette[0] = (byte)value;
-        var bits = MinDeltaBits + symbols.ReadLiteral(DeltaIncrementBits);
+        var bits = MinimumDeltaBits + symbols.ReadLiteral(DeltaIncrementBits);
         for (var index = 1; index < count; index++)
         {
             value = Math.Min(byte.MaxValue, value + symbols.ReadLiteral(bits) + 1);
@@ -99,12 +99,12 @@ internal static class Av1Palette
     /// <param name="palette">The ascending luma values.</param>
     internal static void WriteColors(ref Av1SymbolWriter symbols, int context, scoped ReadOnlySpan<byte> palette)
     {
-        symbols.Write(Av1PaletteCdfs.Size(context), palette.Length - MinColors);
+        symbols.Write(Av1PaletteCumulativeDistributions.Size(context), palette.Length - MinimumColors);
         symbols.WriteLiteral(palette[0], LumaBits);
 
         // Use the full starting width, shrinking subsequent widths as the remaining range narrows.
         var bits = LumaBits;
-        symbols.WriteLiteral(bits - MinDeltaBits, DeltaIncrementBits);
+        symbols.WriteLiteral(bits - MinimumDeltaBits, DeltaIncrementBits);
         for (var index = 1; index < palette.Length; index++)
         {
             var value = palette[index];
@@ -121,10 +121,10 @@ internal static class Av1Palette
     /// <param name="cancellationToken">Cancels the map decode.</param>
     internal static void ReadBinaryMap(ref Av1SymbolReader symbols, scoped Span<byte> map, int width, int height, CancellationToken cancellationToken)
     {
-        Span<Av1BinaryCdf> cdfs = stackalloc Av1BinaryCdf[Av1PaletteCdfs.Contexts];
-        for (var index = 0; index < cdfs.Length; index++)
+        Span<Av1BinaryCumulativeDistribution> cumulativeDistributions = stackalloc Av1BinaryCumulativeDistribution[Av1PaletteCumulativeDistributions.Contexts];
+        for (var index = 0; index < cumulativeDistributions.Length; index++)
         {
-            cdfs[index] = new(Av1PaletteCdfs.BinaryIndex(index));
+            cumulativeDistributions[index] = new(Av1PaletteCumulativeDistributions.BinaryIndex(index));
         }
 
         map[0] = (byte)symbols.ReadLiteral(1);
@@ -135,7 +135,7 @@ internal static class Av1Palette
             var last = Math.Max(0, diagonal - height + 1);
             for (var column = first; column >= last; column--)
             {
-                ReadIndex(ref symbols, cdfs, map, width, diagonal - column, column);
+                ReadIndex(ref symbols, cumulativeDistributions, map, width, diagonal - column, column);
             }
         }
     }
@@ -152,14 +152,14 @@ internal static class Av1Palette
 
     /// <summary>Decodes a colour using the sorted scores of its already decoded neighbours.</summary>
     /// <param name="symbols">The AV1 arithmetic bit reader.</param>
-    /// <param name="cdfs">The adaptive palette index probabilities.</param>
+    /// <param name="cumulativeDistributions">The adaptive palette index probabilities.</param>
     /// <param name="map">The tightly packed map of palette indices.</param>
     /// <param name="width">The map row stride.</param>
     /// <param name="row">The current row index.</param>
     /// <param name="column">The current column index.</param>
-    private static void ReadIndex(ref Av1SymbolReader symbols, scoped Span<Av1BinaryCdf> cdfs, scoped Span<byte> map, int width, int row, int column)
+    private static void ReadIndex(ref Av1SymbolReader symbols, scoped Span<Av1BinaryCumulativeDistribution> cumulativeDistributions, scoped Span<byte> map, int width, int row, int column)
     {
         var (preferred, context) = GetIndexContext(map, width, row, column);
-        map[(row * width) + column] = (byte)(preferred ^ symbols.ReadAdaptiveBit(ref cdfs[context]));
+        map[(row * width) + column] = (byte)(preferred ^ symbols.ReadAdaptiveBit(ref cumulativeDistributions[context]));
     }
 }

@@ -26,7 +26,7 @@ internal readonly record struct RegionBitmap(GenericRegion Region, byte[] Buffer
             return new(region, [], 0);
         }
 
-        _ = size.RgbaByteCount;
+        _ = size.RedGreenBlueAlphaByteCount;
         var length = BilevelBitmap.GetStride(size.Width) * size.Height;
         return new(region, ArrayPool<byte>.Shared.Rent(length), length);
     }

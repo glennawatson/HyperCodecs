@@ -17,7 +17,7 @@ public sealed class JpegQuantisationTests
     {
         const int ExtendedPrecision = 12;
         const int FirstEntry = 0x100;
-        const int Steps = JpegDctOrder.Coefficients;
+        const int Steps = JpegDiscreteCosineTransformOrder.Coefficients;
         var segment = new byte[1 + (Steps * sizeof(ushort))];
         var tables = new ushort[JpegQuantisation.TableCount * Steps];
         segment[0] = 0x10;
@@ -29,7 +29,7 @@ public sealed class JpegQuantisationTests
         JpegQuantisation.Define(segment, tables, ExtendedPrecision, protectedTables: 0);
         for (var index = 0; index < Steps; index++)
         {
-            await Assert.That(tables[JpegDctOrder.Zigzag[index]]).IsEqualTo((ushort)(FirstEntry + index));
+            await Assert.That(tables[JpegDiscreteCosineTransformOrder.Zigzag[index]]).IsEqualTo((ushort)(FirstEntry + index));
         }
     }
 
@@ -44,7 +44,7 @@ public sealed class JpegQuantisationTests
     public async Task Define_InvalidDefinition_ThrowsInvalidData(byte selector)
     {
         const int BytePrecision = 8;
-        var tables = new ushort[JpegQuantisation.TableCount * JpegDctOrder.Coefficients];
+        var tables = new ushort[JpegQuantisation.TableCount * JpegDiscreteCosineTransformOrder.Coefficients];
         await Assert.That(() => JpegQuantisation.Define([selector], tables, BytePrecision, protectedTables: 0)).Throws<InvalidDataException>();
     }
 
@@ -54,8 +54,8 @@ public sealed class JpegQuantisationTests
     public async Task Define_TableWithZeroEntry_ThrowsInvalidData()
     {
         const int ExtendedPrecision = 12;
-        var tables = new ushort[JpegQuantisation.TableCount * JpegDctOrder.Coefficients];
-        var segment = new byte[1 + JpegDctOrder.Coefficients];
+        var tables = new ushort[JpegQuantisation.TableCount * JpegDiscreteCosineTransformOrder.Coefficients];
+        var segment = new byte[1 + JpegDiscreteCosineTransformOrder.Coefficients];
         await Assert.That(() => JpegQuantisation.Define(segment, tables, ExtendedPrecision, protectedTables: 0)).Throws<InvalidDataException>();
     }
 }

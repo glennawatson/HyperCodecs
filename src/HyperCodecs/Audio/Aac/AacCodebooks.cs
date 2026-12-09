@@ -120,7 +120,7 @@ internal static class AacCodebooks
     /// <returns>The tables, with an empty slot first so a codebook number indexes its table.</returns>
     private static PrefixCodeTable[] BuildSpectral() =>
     [
-        null!,
+        new([], []),
         new(AacCodebookData.Book1Lengths, AacCodebookData.Book1Codes),
         new(AacCodebookData.Book2Lengths, AacCodebookData.Book2Codes),
         new(AacCodebookData.Book3Lengths, AacCodebookData.Book3Codes),

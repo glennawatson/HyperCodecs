@@ -28,29 +28,18 @@ internal static unsafe class WicEncoder
         void* encoder = null;
         try
         {
-            var status = WicWriteInterop.OpenEncoder(encoding.ClassId, &stream, &encoder);
-            if (status < 0)
-            {
-                reason = WicCom.Describe("opening the encoder", status);
-                return false;
-            }
-
-            status = WriteFrame(encoder, encoding, pixels, size, cancellationToken);
-            if (status < 0)
-            {
-                reason = WicCom.Describe("writing the image frame", status);
-                return false;
-            }
-
+            WicWriteInterop.OpenEncoder(encoding.ClassIdentifier, &stream, &encoder);
+            WriteFrame(encoder, encoding, pixels, size, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            status = WicWriteInterop.CommitEncoder(encoder);
-            if (status < 0)
-            {
-                reason = WicCom.Describe("committing the encoded image", status);
-                return false;
-            }
-
-            return WicWriteInterop.CopyFile(stream, destination, out reason, cancellationToken);
+            WicWriteInterop.CommitEncoder(encoder);
+            WicWriteInterop.CopyFile(stream, destination, cancellationToken);
+            reason = null;
+            return true;
+        }
+        catch (IOException exception)
+        {
+            reason = exception.Message;
+            return false;
         }
         finally
         {
@@ -65,21 +54,16 @@ internal static unsafe class WicEncoder
     /// <param name="pixels">The packed source pixels.</param>
     /// <param name="size">The image dimensions.</param>
     /// <param name="cancellationToken">Cancels between native calls.</param>
-    /// <returns>The WIC status.</returns>
-    private static int WriteFrame(void* encoder, in WicEncoding encoding, ReadOnlySpan<byte> pixels, ImageSize size, CancellationToken cancellationToken)
+    /// <exception cref="IOException">Windows could not write the frame.</exception>
+    private static void WriteFrame(void* encoder, in WicEncoding encoding, ReadOnlySpan<byte> pixels, ImageSize size, CancellationToken cancellationToken)
     {
         void* frame = null;
         try
         {
-            var status = WicWriteInterop.OpenFrame(encoder, encoding.PixelFormat, size, &frame);
-            if (status < 0)
-            {
-                return status;
-            }
-
-            status = WriteBands(frame, pixels, size, encoding.BytesPerPixel, cancellationToken);
+            WicWriteInterop.OpenFrame(encoder, encoding.PixelFormat, size, &frame);
+            WriteBands(frame, pixels, size, encoding.BytesPerPixel, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            return status < 0 ? status : WicWriteInterop.CommitFrame(frame);
+            WicWriteInterop.CommitFrame(frame);
         }
         finally
         {
@@ -93,8 +77,8 @@ internal static unsafe class WicEncoder
     /// <param name="size">The image dimensions.</param>
     /// <param name="bytesPerPixel">The destination bytes per pixel.</param>
     /// <param name="cancellationToken">Cancels between bands.</param>
-    /// <returns>The first failed native write status or zero when all rows were written.</returns>
-    private static int WriteBands(void* frame, ReadOnlySpan<byte> pixels, ImageSize size, int bytesPerPixel, CancellationToken cancellationToken)
+    /// <exception cref="IOException">Windows could not take a band of rows.</exception>
+    private static void WriteBands(void* frame, ReadOnlySpan<byte> pixels, ImageSize size, int bytesPerPixel, CancellationToken cancellationToken)
     {
         var sourceStride = size.Width * sizeof(uint);
         var targetStride = size.Width * bytesPerPixel;
@@ -109,16 +93,9 @@ internal static unsafe class WicEncoder
                 var sourceLength = lines * sourceStride;
                 var target = rental.AsSpan(0, lines * targetStride);
                 WicPixelRows.Copy(pixels[..sourceLength], target, bytesPerPixel);
-                var status = WicWriteInterop.WritePixels(frame, (uint)lines, (uint)targetStride, target);
-                if (status < 0)
-                {
-                    return status;
-                }
-
+                WicWriteInterop.WritePixels(frame, (uint)lines, (uint)targetStride, target);
                 pixels = pixels[sourceLength..];
             }
-
-            return 0;
         }
         finally
         {

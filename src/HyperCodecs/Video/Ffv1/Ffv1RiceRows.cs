@@ -22,7 +22,7 @@ internal static class Ffv1RiceRows
     /// <param name="cancellationToken">Cancels between rows.</param>
     /// <exception cref="InvalidDataException">A row runs past the end of the packet.</exception>
     internal static void ReadPlane(
-        ref MsbBitReader bits,
+        ref MostSignificantBitReader bits,
         in Ffv1SliceDecoderPlane destination,
         Ffv1QuantizationSet quantizer,
         scoped Span<Ffv1RiceState> models,
@@ -53,7 +53,7 @@ internal static class Ffv1RiceRows
     /// <summary>Validates the byte alignment bits at the end of an FFV1 Rice slice.</summary>
     /// <param name="bits">The reader following the last coded sample.</param>
     /// <exception cref="InvalidDataException">The slice has missing or unexpected trailing data.</exception>
-    internal static void CheckPadding(ref MsbBitReader bits)
+    internal static void CheckPadding(ref MostSignificantBitReader bits)
     {
         var count = bits.BitsLeft;
         if (count is < 0 or >= ByteBits || bits.Read((int)count) != 0)
@@ -71,7 +71,7 @@ internal static class Ffv1RiceRows
     /// <param name="models">The initialized states for the quantizer.</param>
     /// <param name="runIndex">The adaptive run index.</param>
     private static void ReadRow(
-        ref MsbBitReader bits,
+        ref MostSignificantBitReader bits,
         scoped Span<byte> target,
         scoped ReadOnlySpan<byte> above,
         scoped ReadOnlySpan<byte> older,

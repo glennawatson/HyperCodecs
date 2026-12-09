@@ -35,10 +35,10 @@ public static class PngEncoder
     private const int ScanlineBlockBytes = 16_384;
 
     /// <summary>The largest payload written to a single IDAT chunk.</summary>
-    private const int MaxChunkPayload = 16_384;
+    private const int MaximumChunkPayload = 16_384;
 
     /// <summary>The smallest IDAT reservation, allowing for zlib framing of tiny images.</summary>
-    private const int MinChunkPayload = 256;
+    private const int MinimumChunkPayload = 256;
 
     /// <summary>Gets the eight-byte PNG signature.</summary>
     private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -56,8 +56,8 @@ public static class PngEncoder
     {
         ArgumentNullException.ThrowIfNull(destination);
         cancellationToken.ThrowIfCancellationRequested();
-        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RgbaByteCount, nameof(pixels));
-        Encode(pixels, PngRaster.PackedRgba(size, interlaced), ref destination, cancellationToken);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
+        Encode(pixels, PngRaster.PackedRedGreenBlueAlpha(size, interlaced), ref destination, cancellationToken);
     }
 
     /// <summary>Appends a PNG directly from the supplied rows without allocating a second raster.</summary>
@@ -145,7 +145,7 @@ public static class PngEncoder
     /// <param name="indices">One palette index per pixel, top-down, with optional padding between rows.</param>
     /// <param name="size">The dimensions in pixels.</param>
     /// <param name="stride">The distance between row starts in bytes.</param>
-    /// <param name="rgbaPalette">One to 256 palette entries, each four bytes in straight RGBA order.</param>
+    /// <param name="redGreenBlueAlphaPalette">One to 256 palette entries, each four bytes in straight RGBA order.</param>
     /// <param name="interlaced">True to use Adam7; false to write the rows in order.</param>
     /// <param name="destination">Receives the encoded image.</param>
     /// <param name="cancellationToken">Cancels validation or encoding. The writer may contain partial output once encoding starts.</param>
@@ -155,18 +155,18 @@ public static class PngEncoder
         ReadOnlySpan<byte> indices,
         ImageSize size,
         int stride,
-        ReadOnlySpan<byte> rgbaPalette,
+        ReadOnlySpan<byte> redGreenBlueAlphaPalette,
         bool interlaced,
         IBufferWriter<byte> destination,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
         cancellationToken.ThrowIfCancellationRequested();
-        var depth = PngPaletteWriter.GetDepth(rgbaPalette, out var lastIndex);
+        var depth = PngPaletteWriter.GetDepth(redGreenBlueAlphaPalette, out var lastIndex);
         var header = new PngHeader(size, depth, PngHeader.Indexed, interlaced);
         var raster = PngRaster.ValidateSingleChannel(indices, header, stride, lastIndex, nameof(indices), cancellationToken);
         WriteHeader(header, ref destination, cancellationToken);
-        PngPaletteWriter.Write(rgbaPalette, ref destination, cancellationToken);
+        PngPaletteWriter.Write(redGreenBlueAlphaPalette, ref destination, cancellationToken);
         EncodeRaster(indices, in raster, ref destination, cancellationToken);
     }
 
@@ -187,7 +187,7 @@ public static class PngEncoder
     /// <param name="cancellationToken">Cancels filtering and chunk writes.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Encode<TWriter>(ReadOnlySpan<byte> pixels, ImageSize size, ref TWriter destination, CancellationToken cancellationToken)
-        where TWriter : IBufferWriter<byte> => Encode(pixels, PngRaster.PackedRgba(size, interlaced: false), ref destination, cancellationToken);
+        where TWriter : IBufferWriter<byte> => Encode(pixels, PngRaster.PackedRedGreenBlueAlpha(size, interlaced: false), ref destination, cancellationToken);
 
     /// <summary>Writes the PNG signature and fixed RGBA8 IHDR layout.</summary>
     /// <param name="size">The image dimensions.</param>
@@ -196,21 +196,21 @@ public static class PngEncoder
     /// <param name="cancellationToken">Cancels the chunk write.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void WriteHeader(ImageSize size, bool interlaced, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        WriteHeader(new(size, PngHeader.ByteBits, PngHeader.Rgba, interlaced), ref destination, cancellationToken);
+        WriteHeader(new(size, PngHeader.ByteBits, PngHeader.RedGreenBlueAlpha, interlaced), ref destination, cancellationToken);
 
     /// <summary>Sizes a bounded filter buffer that can be reused for every image with this width.</summary>
     /// <param name="size">The image dimensions.</param>
     /// <param name="interlaced">Whether to reserve space for gathering sparse rows.</param>
     /// <returns>The total space required for filtering.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int GetScratchLength(ImageSize size, bool interlaced) => GetScratchLength(PngRaster.PackedRgba(size, interlaced));
+    internal static int GetScratchLength(ImageSize size, bool interlaced) => GetScratchLength(PngRaster.PackedRedGreenBlueAlpha(size, interlaced));
 
     /// <summary>Chooses a bounded chunk size based on the uncompressed image size.</summary>
     /// <param name="size">The image dimensions.</param>
     /// <returns>The maximum compressed bytes per chunk.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int GetChunkPayloadCapacity(ImageSize size) =>
-        GetChunkPayloadCapacity(new PngHeader(size, PngHeader.ByteBits, PngHeader.Rgba, Interlaced: false));
+        GetChunkPayloadCapacity(new PngHeader(size, PngHeader.ByteBits, PngHeader.RedGreenBlueAlpha, Interlaced: false));
 
     /// <summary>Writes one independent zlib stream using the PNG SIMD filter traversal.</summary>
     /// <param name="compression">The operation-owned compressor.</param>
@@ -230,7 +230,7 @@ public static class PngEncoder
         scoped Span<byte> scratch,
         IBufferWriter<byte> destination,
         uint sequence) =>
-        WriteImageData(in compression, pixels, PngRaster.PackedRgba(size, interlaced), scratch, ref destination, sequence);
+        WriteImageData(in compression, pixels, PngRaster.PackedRedGreenBlueAlpha(size, interlaced), scratch, ref destination, sequence);
 
     /// <summary>Appends a PNG using bounded filter workspace.</summary>
     /// <typeparam name="TWriter">The concrete writer type.</typeparam>
@@ -301,7 +301,7 @@ public static class PngEncoder
     /// <param name="header">The encoded image layout.</param>
     /// <returns>The maximum compressed bytes per chunk.</returns>
     private static int GetChunkPayloadCapacity(PngHeader header) =>
-        (int)Math.Clamp((header.RowBytes(header.Size.Width) + 1) * header.Size.Height, MinChunkPayload, MaxChunkPayload);
+        (int)Math.Clamp((header.RowBytes(header.Size.Width) + 1) * header.Size.Height, MinimumChunkPayload, MaximumChunkPayload);
 
     /// <summary>Writes the PNG signature and IHDR through the concrete writer.</summary>
     /// <typeparam name="TWriter">The concrete writer type.</typeparam>
@@ -344,7 +344,7 @@ public static class PngEncoder
     {
         var rowBytes = raster.SourceRowBytes;
         var header = raster.Header;
-        if (!header.Interlaced && raster.Layout == PngInputLayout.Rgba8 && raster.Stride == rowBytes)
+        if (!header.Interlaced && raster.Layout == PngInputLayout.RedGreenBlueAlpha8 && raster.Stride == rowBytes)
         {
             var rows = new PngFilteredRows(pixels[..(rowBytes * header.Size.Height)], rowBytes);
             return compression.Encode(rows, scratch, ref destination, sequence);

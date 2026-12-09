@@ -19,7 +19,7 @@ internal readonly ref struct TgaSamples
     private const int PackedComponentMask = (1 << PackedColorBits) - 1;
 
     /// <summary>The high attribute bit of a packed colour word.</summary>
-    private const int PackedAlphaMask = 1 << TgaHeader.Rgb555Depth;
+    private const int PackedAlphaMask = 1 << TgaHeader.RedGreenBlue555Depth;
 
     /// <summary>The byte offset of the red component in BGR or BGRA.</summary>
     private const int RedOffset = 2;
@@ -56,10 +56,10 @@ internal readonly ref struct TgaSamples
     }
 
     /// <summary>Gets whether the raster has byte-aligned true colour without premultiplied alpha.</summary>
-    internal bool CanShuffle => _kind == TgaHeader.TrueColor && _depth >= TgaHeader.BgrDepth && _alpha != TgaAlpha.Premultiplied;
+    internal bool CanShuffle => _kind == TgaHeader.TrueColor && _depth >= TgaHeader.BlueGreenRedDepth && _alpha != TgaAlpha.Premultiplied;
 
     /// <summary>Gets whether the fourth byte of a true-colour sample holds straight alpha.</summary>
-    internal bool HasStraightAlpha => _depth == TgaHeader.BgraDepth && _alpha == TgaAlpha.Straight;
+    internal bool HasStraightAlpha => _depth == TgaHeader.BlueGreenRedAlphaDepth && _alpha == TgaAlpha.Straight;
 
     /// <summary>Converts a complete sample to a word whose native byte order is RGBA.</summary>
     /// <param name="source">At least one complete image sample.</param>
@@ -83,7 +83,7 @@ internal readonly ref struct TgaSamples
             return ReadPackedColor(source, depth, alpha);
         }
 
-        var attribute = depth == TgaHeader.BgraDepth && alpha != TgaAlpha.Opaque ? source[AlphaOffset] : byte.MaxValue;
+        var attribute = depth == TgaHeader.BlueGreenRedAlphaDepth && alpha != TgaAlpha.Opaque ? source[AlphaOffset] : byte.MaxValue;
         return Pack(source[RedOffset], source[1], source[0], attribute, alpha);
     }
 
@@ -127,13 +127,13 @@ internal readonly ref struct TgaSamples
                 return 0;
             }
 
-            red = PackedRgbaSamples.Unpremultiply(red, alpha);
-            green = PackedRgbaSamples.Unpremultiply(green, alpha);
-            blue = PackedRgbaSamples.Unpremultiply(blue, alpha);
+            red = PackedRedGreenBlueAlphaSamples.Unpremultiply(red, alpha);
+            green = PackedRedGreenBlueAlphaSamples.Unpremultiply(green, alpha);
+            blue = PackedRedGreenBlueAlphaSamples.Unpremultiply(blue, alpha);
         }
 
-        var rgba = (uint)(red | (green << TgaHeader.ByteBits) | (blue << TgaHeader.WordBits) | (alpha << TgaHeader.BgrDepth));
-        return BitConverter.IsLittleEndian ? rgba : BinaryPrimitives.ReverseEndianness(rgba);
+        var redGreenBlueAlpha = (uint)(red | (green << TgaHeader.ByteBits) | (blue << TgaHeader.WordBits) | (alpha << TgaHeader.BlueGreenRedDepth));
+        return NativeWords.Reorder(redGreenBlueAlpha);
     }
 
     /// <summary>Looks up and converts a palette entry.</summary>

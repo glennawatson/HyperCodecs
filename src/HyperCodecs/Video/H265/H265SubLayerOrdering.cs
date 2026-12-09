@@ -5,7 +5,7 @@
 namespace HyperCodecs.H265;
 
 /// <summary>The decoded picture buffer limits that decide when a decoded picture may be output.</summary>
-/// <param name="MaxDecPicBuffering">The most pictures held in the buffer.</param>
-/// <param name="MaxNumReorder">The most pictures that may come before another in decoding order and after it in output order.</param>
-/// <param name="MaxLatencyIncreasePlus1">Zero for no limit, otherwise one more than the extra pictures that may wait for output.</param>
-internal readonly record struct H265SubLayerOrdering(int MaxDecPicBuffering, int MaxNumReorder, int MaxLatencyIncreasePlus1);
+/// <param name="MaximumDecodedPictureBuffering">The most pictures held in the buffer.</param>
+/// <param name="MaximumNumberReorder">The most pictures that may come before another in decoding order and after it in output order.</param>
+/// <param name="MaximumLatencyIncreasePlus1">Zero for no limit, otherwise one more than the extra pictures that may wait for output.</param>
+internal readonly record struct H265SubLayerOrdering(int MaximumDecodedPictureBuffering, int MaximumNumberReorder, int MaximumLatencyIncreasePlus1);

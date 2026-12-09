@@ -40,7 +40,7 @@ internal static class Jpeg2000Block
     internal const int MaximumWideBitPlanes = 26;
 
     /// <summary>The largest padded buffer is for a 1024-by-4 or 4-by-1024 code-block (T.800 A.6.1).</summary>
-    internal const int MaximumPaddedArea = (Jpeg2000Header.MaxBlockSide + Border) * (StripeRows + Border);
+    internal const int MaximumPaddedArea = (Jpeg2000Header.MaximumBlockSide + Border) * (StripeRows + Border);
 
     /// <summary>The number of magnitude bits available in an untagged signed coefficient.</summary>
     private const int WorkspaceBitPlanes = (sizeof(short) * Jpeg2000SamplePrecision.ByteBits) - 1;
@@ -100,9 +100,9 @@ internal static class Jpeg2000Block
         Jpeg2000BlockStyle style,
         CancellationToken cancellationToken)
     {
-        if ((style & Jpeg2000HtCoding.Style) != 0)
+        if ((style & Jpeg2000HighThroughputCoding.Style) != 0)
         {
-            Jpeg2000HtBlock.Decode(ref segments, packet, band, destination, planeWidth, style, cancellationToken);
+            Jpeg2000HighThroughputBlock.Decode(ref segments, packet, band, destination, planeWidth, style, cancellationToken);
             return;
         }
 
@@ -131,7 +131,7 @@ internal static class Jpeg2000Block
     /// <param name="planeWidth">The coefficient-plane stride.</param>
     /// <param name="style">The flags from COD.</param>
     /// <param name="token">Cancels coefficient decoding.</param>
-    /// <exception cref="NotSupportedException">The block uses HT.</exception>
+    /// <exception cref="NotSupportedException">An high throughput block needs more than 64-bit coefficients.</exception>
     /// <exception cref="InvalidDataException">The block's magnitude depth exceeds the Part 1 range.</exception>
     [SkipLocalsInit]
     internal static void DecodeWide(
@@ -143,9 +143,10 @@ internal static class Jpeg2000Block
         Jpeg2000BlockStyle style,
         CancellationToken token)
     {
-        if ((style & Jpeg2000HtCoding.Style) != 0)
+        if ((style & Jpeg2000HighThroughputCoding.Style) != 0)
         {
-            throw new NotSupportedException("Wide JPEG 2000 blocks do not support HT coding.");
+            Jpeg2000HighThroughputBlock.DecodeWide(ref segments, packet, band, destination, planeWidth, style, token);
+            return;
         }
 
         if ((uint)packet.BitPlanes > band.Quantization.CodedBitPlanes)
@@ -242,6 +243,28 @@ internal static class Jpeg2000Block
         flags[below - 1] += DiagonalWeight;
         flags[below] += VerticalWeight;
         flags[below + 1] += DiagonalWeight;
+    }
+
+    /// <summary>Runs one significance propagation scan and one refinement scan of a block with any symbol source.</summary>
+    /// <typeparam name="TReader">The arithmetic or raw symbol source.</typeparam>
+    /// <param name="decoder">The symbol reader.</param>
+    /// <param name="samples">The padded sample storage.</param>
+    /// <param name="flags">The padded state storage.</param>
+    /// <param name="band">The unpadded subband geometry.</param>
+    /// <param name="contexts">The arithmetic contexts.</param>
+    /// <param name="magnitude">The current bit-plane value.</param>
+    internal static void ScanSignificanceAndRefinement<TReader>(
+        scoped ref TReader decoder,
+        scoped Span<short> samples,
+        scoped Span<byte> flags,
+        in Jpeg2000TileBand band,
+        scoped Span<byte> contexts,
+        short magnitude)
+        where TReader : IJpeg2000SymbolReader, allows ref struct
+    {
+        var block = new Block<short>(samples, flags, band, false);
+        Propagate(ref decoder, block, contexts, magnitude);
+        Refine(ref decoder, block, contexts, magnitude);
     }
 
     /// <summary>Decodes Annex D codewords in the narrowest supported signed workspace.</summary>
@@ -1046,9 +1069,9 @@ internal static class Jpeg2000Block
                 for (var horizontal = 0; horizontal < AxisStates; horizontal++)
                 {
                     var state = horizontal + (vertical * VerticalWeight) + (diagonal * DiagonalWeight);
-                    table[state] = (byte)LlContext(horizontal, vertical, diagonal);
-                    table[NeighborStates + state] = (byte)LlContext(vertical, horizontal, diagonal);
-                    table[DiagonalBase + state] = (byte)HhContext(horizontal + vertical, diagonal);
+                    table[state] = (byte)LowLowContext(horizontal, vertical, diagonal);
+                    table[NeighborStates + state] = (byte)LowLowContext(vertical, horizontal, diagonal);
+                    table[DiagonalBase + state] = (byte)HighHighContext(horizontal + vertical, diagonal);
                 }
             }
         }
@@ -1061,7 +1084,7 @@ internal static class Jpeg2000Block
     /// <param name="secondary">The count along the other axis.</param>
     /// <param name="diagonals">The diagonal count.</param>
     /// <returns>The context label.</returns>
-    private static int LlContext(int primary, int secondary, int diagonals)
+    private static int LowLowContext(int primary, int secondary, int diagonals)
     {
         const int Two = 2;
         const int HorizontalOnly = 5;
@@ -1083,7 +1106,7 @@ internal static class Jpeg2000Block
     /// <param name="axes">The combined horizontal and vertical count.</param>
     /// <param name="diagonals">The diagonal count.</param>
     /// <returns>The context label.</returns>
-    private static int HhContext(int axes, int diagonals)
+    private static int HighHighContext(int axes, int diagonals)
     {
         const int Two = 2;
         const int OneDiagonalBase = 3;

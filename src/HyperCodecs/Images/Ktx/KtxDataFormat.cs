@@ -10,7 +10,7 @@ namespace HyperCodecs.Images.Ktx;
 internal static class KtxDataFormat
 {
     /// <summary>The complete descriptor length for four unsigned sRGB/alpha samples.</summary>
-    internal const int RgbaDescriptorLength = sizeof(uint) + RgbaBasicLength;
+    internal const int RedGreenBlueAlphaDescriptorLength = sizeof(uint) + RedGreenBlueAlphaBasicLength;
 
     /// <summary>The complete descriptor length of the single BC7 texel block sample.</summary>
     internal const int Bc7DescriptorLength = sizeof(uint) + BasicHeaderLength + SampleLength;
@@ -64,7 +64,7 @@ internal static class KtxDataFormat
     private const int Version = 2;
 
     /// <summary>The Khronos RGB data model identifier.</summary>
-    private const byte RgbSda = 1;
+    private const byte RedGreenBlueStencilDepthAlpha = 1;
 
     /// <summary>The Khronos BC7 data model identifier.</summary>
     private const byte Bc7 = 134;
@@ -88,7 +88,7 @@ internal static class KtxDataFormat
     private const byte LinearQualifier = 0x10;
 
     /// <summary>The rgba basic size in bytes.</summary>
-    private const int RgbaBasicLength = BasicHeaderLength + (ImageSize.PixelBytes * SampleLength);
+    private const int RedGreenBlueAlphaBasicLength = BasicHeaderLength + (ImageSize.PixelBytes * SampleLength);
 
     /// <summary>Validates the descriptor extent and reads the basic descriptor's alpha flag.</summary>
     /// <param name="source">The descriptor section, including its total length.</param>
@@ -122,11 +122,11 @@ internal static class KtxDataFormat
     /// <param name="destination">The zero-initialized descriptor span.</param>
     internal static void Write(Span<byte> destination)
     {
-        BinaryPrimitives.WriteUInt32LittleEndian(destination, RgbaDescriptorLength);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination, RedGreenBlueAlphaDescriptorLength);
         var block = destination[sizeof(uint)..];
         BinaryPrimitives.WriteUInt16LittleEndian(block[VersionOffset..], Version);
-        BinaryPrimitives.WriteUInt16LittleEndian(block[BlockSizeOffset..], RgbaBasicLength);
-        block[ColorModelOffset] = RgbSda;
+        BinaryPrimitives.WriteUInt16LittleEndian(block[BlockSizeOffset..], RedGreenBlueAlphaBasicLength);
+        block[ColorModelOffset] = RedGreenBlueStencilDepthAlpha;
         block[PrimariesOffset] = Bt709;
         block[TransferOffset] = Srgb;
         block[FirstPlaneOffset] = ImageSize.PixelBytes;

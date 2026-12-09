@@ -34,10 +34,10 @@ internal static class JpegLsPrediction
     private const int MediumGradient = 2;
 
     /// <summary>The minimum prediction bias correction.</summary>
-    private const int MinCorrection = -128;
+    private const int MinimumCorrection = -128;
 
     /// <summary>The maximum prediction bias correction.</summary>
-    private const int MaxCorrection = 127;
+    private const int MaximumCorrection = 127;
 
     /// <summary>The initial residual magnitude offset defined by T.87 A.2.</summary>
     private const int InitialMagnitudeOffset = 32;
@@ -46,14 +46,14 @@ internal static class JpegLsPrediction
     private const int InitialMagnitudeDivisor = 64;
 
     /// <summary>The lower bound of the initial residual magnitude estimate.</summary>
-    private const int MinInitialMagnitude = 2;
+    private const int MinimumInitialMagnitude = 2;
 
     /// <summary>Resets the statistics for an independently coded segment.</summary>
     /// <param name="contexts">The regular and run interruption contexts.</param>
     /// <param name="range">The number of different quantized residuals.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Initialize(Span<JpegLsContext> contexts, int range) =>
-        contexts.Fill(new(Math.Max(MinInitialMagnitude, (range + InitialMagnitudeOffset) / InitialMagnitudeDivisor), 1, 0, 0, 0));
+        contexts.Fill(new(Math.Max(MinimumInitialMagnitude, (range + InitialMagnitudeOffset) / InitialMagnitudeDivisor), 1, 0, 0, 0));
 
     /// <summary>Finds the signed context ID from three already reconstructed gradients.</summary>
     /// <param name="previous">The preceding row including its edge samples.</param>
@@ -84,11 +84,11 @@ internal static class JpegLsPrediction
         int prediction,
         in JpegLsParameters parameters)
     {
-        var predicted = CorrectPrediction(prediction, sign, context.Correction, parameters.MaxValue);
-        var k = GetGolombOrder(context.Magnitude, context.Count);
-        var mapped = entropy.ReadMappedResidual(k, parameters.Limit, parameters.ResidualBits);
+        var predicted = CorrectPrediction(prediction, sign, context.Correction, parameters.MaximumValue);
+        var golombOrder = GetGolombOrder(context.Magnitude, context.Count);
+        var mapped = entropy.ReadMappedResidual(golombOrder, parameters.Limit, parameters.ResidualBits);
         var error = (mapped >> 1) ^ -(mapped & 1);
-        if (parameters.Near == 0 && UsesSpecialMapping(context, k))
+        if (parameters.Near == 0 && UsesSpecialMapping(context, golombOrder))
         {
             error = ~error;
         }
@@ -115,12 +115,12 @@ internal static class JpegLsPrediction
         in JpegLsParameters parameters)
     {
         ref var context = ref contexts[RegularContexts + type];
-        var k = GetRunGolombOrder(context, type);
-        var mapped = entropy.ReadMappedResidual(k, limit, parameters.ResidualBits);
+        var golombOrder = GetRunGolombOrder(context, type);
+        var mapped = entropy.ReadMappedResidual(golombOrder, limit, parameters.ResidualBits);
         var value = mapped + type;
         var lowBit = value & 1;
         var magnitude = (value + lowBit) >> 1;
-        var negative = (lowBit != 0) != ReversesRunMapping(context, k);
+        var negative = (lowBit != 0) != ReversesRunMapping(context, golombOrder);
         var error = negative ? -magnitude : magnitude;
         ValidateError(error, parameters.Range);
         context = UpdateRun(context, mapped, type, error, parameters.Thresholds.Reset);
@@ -184,13 +184,13 @@ internal static class JpegLsPrediction
     /// <returns>The remainder width.</returns>
     internal static int GetGolombOrder(int magnitude, int count)
     {
-        var k = 0;
-        while (((long)count << k) < magnitude)
+        var golombOrder = 0;
+        while (((long)count << golombOrder) < magnitude)
         {
-            k++;
+            golombOrder++;
         }
 
-        return k;
+        return golombOrder;
     }
 
     /// <summary>Adapts regular residual statistics and the context's prediction correction.</summary>
@@ -208,12 +208,12 @@ internal static class JpegLsPrediction
         if (bias <= -count)
         {
             bias = Math.Max(bias + count, 1 - count);
-            correction = Math.Max(correction - 1, MinCorrection);
+            correction = Math.Max(correction - 1, MinimumCorrection);
         }
         else if (bias > 0)
         {
             bias = Math.Min(bias - count, 0);
-            correction = Math.Min(correction + 1, MaxCorrection);
+            correction = Math.Min(correction + 1, MaximumCorrection);
         }
 
         return new(magnitude, count, bias, correction, 0);
@@ -284,11 +284,11 @@ internal static class JpegLsPrediction
         {
             sample += parameters.Range * parameters.Step;
         }
-        else if (sample > parameters.MaxValue + parameters.Near)
+        else if (sample > parameters.MaximumValue + parameters.Near)
         {
             sample -= parameters.Range * parameters.Step;
         }
 
-        return (ushort)Math.Clamp(sample, 0, parameters.MaxValue);
+        return (ushort)Math.Clamp(sample, 0, parameters.MaximumValue);
     }
 }

@@ -45,7 +45,7 @@ public class Jbig2EncoderBenchmarks
     public void Setup()
     {
         _size = new(Edge, Edge);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         _pixels.AsSpan().Fill(byte.MaxValue);
         var width = Edge / RunWidthDivisor;
         var runBytes = width * ImageSize.PixelBytes;

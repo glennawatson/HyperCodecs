@@ -69,7 +69,7 @@ public sealed class Jpeg2000IrreversibleTests
         var source = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
         var integer = ImageDecoders.Load(source, cancellationToken);
         var data = Jpeg2000IrreversibleInput.Build(source, style, cancellationToken);
-        var output = new byte[integer.Size.RgbaByteCount + 1];
+        var output = new byte[integer.Size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = byte.MaxValue;
 
         await Assert.That(ImageDecoders.Decode(data, output, cancellationToken)).IsEqualTo(integer.Size);
@@ -91,7 +91,7 @@ public sealed class Jpeg2000IrreversibleTests
         var encoded = Jpeg2000IrreversibleInput.Build(original, Expounded, cancellationToken);
         var layout = Jpeg2000Header.ReadSize(encoded);
         var main = Jpeg2000Header.ReadMainHeader(encoded, layout, cancellationToken);
-        var output = new byte[layout.Size.RgbaByteCount + 1];
+        var output = new byte[layout.Size.RedGreenBlueAlphaByteCount + 1];
         output[^1] = Guard;
         Gen.Select(
             Gen.Int[main.QuantizationOffset - sizeof(ushort), main.QuantizationOffset + main.QuantizationLength - 1],
@@ -155,23 +155,23 @@ public sealed class Jpeg2000IrreversibleTests
     }
 
     /// <summary>Checks the Annex G transform against hand-calculated RGB values, including a scalar tail.</summary>
-    /// <param name="useIct">Whether the input uses the irreversible component transform.</param>
+    /// <param name="useIrreversibleColorTransform">Whether the input uses the irreversible component transform.</param>
     /// <param name="pixelHex">The expected RGBA pixel in hexadecimal.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(true, "6484B5FF")]
     [Arguments(false, "809E6CFF")]
-    public async Task PackColour_RoundsOnlyAfterAnyTransform(bool useIct, string pixelHex)
+    public async Task PackColour_RoundsOnlyAfterAnyTransform(bool useIrreversibleColorTransform, string pixelHex)
     {
         const int Pixels = 5;
         const int Channels = 3;
-        const float Cb = 30F;
-        const float Cr = -20F;
+        const float ChromaBlue = 30F;
+        const float ChromaRed = -20F;
         var planes = new float[Pixels * Channels];
-        planes.AsSpan(Pixels, Pixels).Fill(Cb);
-        planes.AsSpan(Pixels + Pixels).Fill(Cr);
+        planes.AsSpan(Pixels, Pixels).Fill(ChromaBlue);
+        planes.AsSpan(Pixels + Pixels).Fill(ChromaRed);
         var output = new byte[Pixels * ImageSize.PixelBytes];
-        Jpeg2000Pixels.PackTile(planes, new(Pixels, 1), useIct, output, Pixels, CancellationToken.None);
+        Jpeg2000Pixels.PackTile(planes, new(Pixels, 1), useIrreversibleColorTransform, output, Pixels, CancellationToken.None);
         var expected = Convert.FromHexString(pixelHex);
         for (var offset = 0; offset < output.Length; offset += ImageSize.PixelBytes)
         {

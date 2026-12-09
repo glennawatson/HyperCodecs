@@ -25,14 +25,14 @@ internal static class Jbig2SizeSelectionInput
         var stride = BilevelBitmap.GetStride(size.Width);
         for (var y = 0; y <= size.Height - GlyphHeight; y += Step)
         {
-            for (var dy = 0; dy < GlyphHeight; dy++)
+            for (var deltaY = 0; deltaY < GlyphHeight; deltaY++)
             {
-                var row = pixels.AsSpan((y + dy) * stride, stride);
+                var row = pixels.AsSpan((y + deltaY) * stride, stride);
                 for (var x = offset; x <= size.Width - GlyphWidth; x += Step)
                 {
-                    for (var dx = dy & AlternatingMask; dx < GlyphWidth; dx += AlternatingMask + 1)
+                    for (var deltaX = deltaY & AlternatingMask; deltaX < GlyphWidth; deltaX += AlternatingMask + 1)
                     {
-                        BilevelBitmap.Write(row, x + dx, false);
+                        BilevelBitmap.Write(row, x + deltaX, false);
                     }
                 }
             }

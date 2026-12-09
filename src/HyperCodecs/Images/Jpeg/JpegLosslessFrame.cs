@@ -19,7 +19,7 @@ internal readonly ref struct JpegLosslessFrame(
     private const int ComponentLimit = 4;
 
     /// <summary>The largest number of data units in an interleaved minimum coded unit.</summary>
-    private const int UnitsPerMcuLimit = 10;
+    private const int UnitsPerMinimumCodedUnitLimit = 10;
 
     /// <summary>The component geometry in frame order.</summary>
     private readonly ReadOnlySpan<JpegComponent> _components = components;
@@ -39,11 +39,11 @@ internal readonly ref struct JpegLosslessFrame(
     /// <summary>Reads the image until all component scans and the end-of-image marker are present.</summary>
     /// <param name="source">The complete JPEG.</param>
     /// <param name="samples">The working sample planes.</param>
-    /// <param name="dnlMarkerEnd">The offset after the first scan's DNL marker, or zero when absent.</param>
+    /// <param name="defineNumberOfLinesMarkerEnd">The offset after the first scan's DNL marker, or zero when absent.</param>
     /// <param name="initialTables">The optional tables-only stream defined by the container.</param>
     /// <param name="cancellationToken">Cancels marker and entropy processing.</param>
     /// <exception cref="InvalidDataException">The end-of-image marker is missing.</exception>
-    internal void Read(ReadOnlySpan<byte> source, Span<ushort> samples, int dnlMarkerEnd, ReadOnlySpan<byte> initialTables, CancellationToken cancellationToken)
+    internal void Read(ReadOnlySpan<byte> source, Span<ushort> samples, int defineNumberOfLinesMarkerEnd, ReadOnlySpan<byte> initialTables, CancellationToken cancellationToken)
     {
         Span<JpegHuffmanRange> ranges = stackalloc JpegHuffmanRange[JpegHuffman.TableCount * JpegHuffman.CodeLengths];
         Span<byte> symbols = stackalloc byte[JpegHuffman.TableCount * JpegHuffman.SymbolsPerTable];
@@ -65,7 +65,7 @@ internal readonly ref struct JpegLosslessFrame(
             }
 
             ValidateMarker(marker, scanned);
-            JpegLineCount.ValidateMarker(marker, sourceLength - source.Length, dnlMarkerEnd);
+            JpegLineCount.ValidateMarker(marker, sourceLength - source.Length, defineNumberOfLinesMarkerEnd);
             var segment = JpegHeader.ReadSegment(ref source);
             switch (marker)
             {
@@ -126,7 +126,7 @@ internal readonly ref struct JpegLosslessFrame(
     /// <summary>Resolves the scan selectors and decodes its entropy data.</summary>
     /// <param name="header">The scan header.</param>
     /// <param name="source">The unread bytes after the scan header.</param>
-    /// <param name="tables">The currently defined DC tables.</param>
+    /// <param name="tables">The currently defined average tables.</param>
     /// <param name="samples">The working sample planes.</param>
     /// <param name="restartInterval">The current restart interval.</param>
     /// <param name="scanned">The components already decoded.</param>
@@ -154,7 +154,7 @@ internal readonly ref struct JpegLosslessFrame(
     /// <param name="source">The component identifiers and table selectors.</param>
     /// <param name="selectors">The resolved scan components and tables.</param>
     /// <param name="scanned">The components already decoded.</param>
-    /// <param name="defined">The currently defined DC table identifiers.</param>
+    /// <param name="defined">The currently defined average table identifiers.</param>
     /// <param name="transform">The common point transform for this scan.</param>
     /// <returns>The mask of components covered through this scan.</returns>
     /// <exception cref="InvalidDataException">The scan selects invalid or repeated components or too many samples per unit.</exception>
@@ -179,7 +179,7 @@ internal readonly ref struct JpegLosslessFrame(
             source = source[JpegLosslessScan.SelectorBytes..];
         }
 
-        if (selectors.Length > 1 && units > UnitsPerMcuLimit)
+        if (selectors.Length > 1 && units > UnitsPerMinimumCodedUnitLimit)
         {
             throw new InvalidDataException("Too many samples in an interleaved JPEG lossless unit.");
         }

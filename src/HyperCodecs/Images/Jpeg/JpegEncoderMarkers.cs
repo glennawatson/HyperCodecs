@@ -24,7 +24,7 @@ internal static class JpegEncoderMarkers
     private const int BandBytes = 3;
 
     /// <summary>The payload bytes of one eight-bit DQT table, including its selector.</summary>
-    private const int QuantisationTableBytes = JpegDctOrder.Coefficients + 1;
+    private const int QuantisationTableBytes = JpegDiscreteCosineTransformOrder.Coefficients + 1;
 
     /// <summary>Gets SOI followed by the no-thumbnail JFIF 1.02 APP0 segment with square pixels (T.871 §10.1).</summary>
     private static ReadOnlySpan<byte> JfifHeader =>
@@ -111,7 +111,7 @@ internal static class JpegEncoderMarkers
 
     /// <summary>Starts a JPEG segment that uses the enclosing TIFF's global tables.</summary>
     /// <typeparam name="TWriter">The destination of the JPEG segment.</typeparam>
-    /// <param name="size">The actual strip dimensions, without MCU padding.</param>
+    /// <param name="size">The actual strip dimensions, without minimum coded unit padding.</param>
     /// <param name="sampling">The component count and sampling factors.</param>
     /// <param name="destination">The output at the start of a TIFF strip.</param>
     internal static void WriteAbbreviatedHeader<TWriter>(ImageSize size, JpegEncoderSampling sampling, TWriter destination)
@@ -149,7 +149,7 @@ internal static class JpegEncoderMarkers
     internal static void WriteScan<TWriter>(JpegEncoderSampling sampling, JpegEncoderBand band, int firstComponent, int componentCount, TWriter destination)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
-        var identifiers = ComponentIds(sampling);
+        var identifiers = ComponentIdentifiers(sampling);
         var payloadBytes = 1 + (componentCount * SelectorBytes) + BandBytes;
         var totalBytes = sizeof(uint) + payloadBytes;
         var output = destination.GetSpan(totalBytes);
@@ -207,7 +207,7 @@ internal static class JpegEncoderMarkers
     /// <param name="destination">The output at the start of an image.</param>
     private static void WriteAdobe(JpegColor color, IBufferWriter<byte> destination)
     {
-        const byte YcckTransform = 2;
+        const byte LumaChromaBlackTransform = 2;
         const ushort Version = 101;
         const int IdentifierBytes = 5;
         const int PayloadBytes = IdentifierBytes + sizeof(ushort) + sizeof(uint) + 1;
@@ -220,7 +220,7 @@ internal static class JpegEncoderMarkers
         "Adobe"u8.CopyTo(payload);
         BinaryPrimitives.WriteUInt16BigEndian(payload[IdentifierBytes..], Version);
         BinaryPrimitives.WriteUInt32BigEndian(payload[(IdentifierBytes + sizeof(ushort))..], 0);
-        payload[^1] = color == JpegColor.Ycck ? YcckTransform : (byte)0;
+        payload[^1] = color == JpegColor.LumaChromaBlack ? LumaChromaBlackTransform : (byte)0;
         destination.Advance(HeaderBytes);
     }
 
@@ -234,7 +234,7 @@ internal static class JpegEncoderMarkers
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
         const byte Precision = 8;
-        var identifiers = ComponentIds(sampling);
+        var identifiers = ComponentIdentifiers(sampling);
         var payloadBytes = FramePrefix + (identifiers.Length * JpegHeader.ComponentBytes);
         var totalBytes = sizeof(uint) + payloadBytes;
         var output = destination.GetSpan(totalBytes);
@@ -260,10 +260,10 @@ internal static class JpegEncoderMarkers
     /// <summary>Gets frame component identifiers for standard or Adobe CMYK color data.</summary>
     /// <param name="sampling">The color representation and component count.</param>
     /// <returns>The component identifiers in frame order.</returns>
-    private static ReadOnlySpan<byte> ComponentIds(JpegEncoderSampling sampling)
+    private static ReadOnlySpan<byte> ComponentIdentifiers(JpegEncoderSampling sampling)
     {
         ReadOnlySpan<byte> numeric = [1, 2, 3, 4];
-        return sampling.Color == JpegColor.AdobeCmyk ? "CMYK"u8 : numeric[..sampling.Components];
+        return sampling.Color == JpegColor.AdobeCyanMagentaYellowBlack ? "CMYK"u8 : numeric[..sampling.Components];
     }
 
     /// <summary>Writes the selected eight-bit inverse quantisation tables in zigzag order.</summary>
@@ -284,11 +284,11 @@ internal static class JpegEncoderMarkers
     /// <param name="tableCount">The number of tables to write.</param>
     private static void SetQuantisation(Span<byte> target, ReadOnlySpan<byte> steps, int tableCount)
     {
-        var order = JpegDctOrder.Zigzag;
+        var order = JpegDiscreteCosineTransformOrder.Zigzag;
         for (var table = 0; table < tableCount; table++)
         {
             var offset = table * QuantisationTableBytes;
-            var values = steps.Slice(table * JpegDctOrder.Coefficients, JpegDctOrder.Coefficients);
+            var values = steps.Slice(table * JpegDiscreteCosineTransformOrder.Coefficients, JpegDiscreteCosineTransformOrder.Coefficients);
             target[offset] = (byte)table;
             for (var index = 0; index < order.Length; index++)
             {
@@ -297,7 +297,7 @@ internal static class JpegEncoderMarkers
         }
     }
 
-    /// <summary>Writes DC and AC definitions in one marker segment.</summary>
+    /// <summary>Writes average and detail definitions in one marker segment.</summary>
     /// <param name="destination">The marker destination.</param>
     /// <param name="definitions">The custom definitions, or empty for the Annex K tables.</param>
     /// <param name="lumaOnly">Whether the chrominance tables are unused.</param>

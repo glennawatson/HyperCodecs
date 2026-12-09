@@ -30,7 +30,7 @@ internal ref struct H265AnnexBWriter
     /// <param name="type">The HEVC NAL unit type.</param>
     internal void Start(int type)
     {
-        const int HeaderBytes = sizeof(uint) + H265Nal.HeaderBytes;
+        const int HeaderBytes = sizeof(uint) + H265NetworkAbstractionLayer.HeaderBytes;
         var header = _destination.GetSpan(HeaderBytes);
         BinaryPrimitives.WriteUInt32BigEndian(header, 1);
         header[sizeof(uint)] = (byte)(type << 1);
@@ -40,28 +40,28 @@ internal ref struct H265AnnexBWriter
     }
 
     /// <summary>Appends raw payload bytes, escaping across calls within the NAL unit.</summary>
-    /// <param name="rbsp">A byte-aligned segment of the raw payload.</param>
-    internal void Write(scoped ReadOnlySpan<byte> rbsp)
+    /// <param name="rawByteSequencePayload">A byte-aligned segment of the raw payload.</param>
+    internal void Write(scoped ReadOnlySpan<byte> rawByteSequencePayload)
     {
-        if (_zeros != EscapeZeros && !rbsp.Contains((byte)0))
+        if (_zeros != EscapeZeros && !rawByteSequencePayload.Contains((byte)0))
         {
-            rbsp.CopyTo(_destination.GetSpan(rbsp.Length));
-            _destination.Advance(rbsp.Length);
+            rawByteSequencePayload.CopyTo(_destination.GetSpan(rawByteSequencePayload.Length));
+            _destination.Advance(rawByteSequencePayload.Length);
             _zeros = 0;
             return;
         }
 
-        WriteEscaped(rbsp);
+        WriteEscaped(rawByteSequencePayload);
     }
 
     /// <summary>Escapes payloads that contain zeros or follow two trailing zeros.</summary>
-    /// <param name="rbsp">A nonempty raw payload segment.</param>
-    private void WriteEscaped(scoped ReadOnlySpan<byte> rbsp)
+    /// <param name="rawByteSequencePayload">A nonempty raw payload segment.</param>
+    private void WriteEscaped(scoped ReadOnlySpan<byte> rawByteSequencePayload)
     {
         var length = 0;
         var zeros = _zeros;
-        var output = _destination.GetSpan(rbsp.Length + ((rbsp.Length + 1) / EscapeZeros));
-        foreach (var value in rbsp)
+        var output = _destination.GetSpan(rawByteSequencePayload.Length + ((rawByteSequencePayload.Length + 1) / EscapeZeros));
+        foreach (var value in rawByteSequencePayload)
         {
             if (zeros == EscapeZeros && value <= EscapeByte)
             {

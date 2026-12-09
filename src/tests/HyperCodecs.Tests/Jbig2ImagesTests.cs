@@ -15,8 +15,8 @@ public sealed class Jbig2ImagesTests
     /// <summary>The arithmetic encoding of the synthetic shapes.</summary>
     private const string ArithmeticFixture = "jbig2-synthetic-arithmetic.hex";
 
-    /// <summary>The MMR encoding of the same region.</summary>
-    private const string MmrFixture = "jbig2-synthetic-mmr.hex";
+    /// <summary>The doubly modified read encoding of the same region.</summary>
+    private const string ModifiedModifiedReadFixture = "jbig2-synthetic-mmr.hex";
 
     /// <summary>The arithmetic dictionary and text encoding of the synthetic shapes.</summary>
     private const string TextFixture = "jbig2-synthetic-text.hex";
@@ -48,20 +48,20 @@ public sealed class Jbig2ImagesTests
     /// <summary>The height of the synthetic page.</summary>
     private const int Height = 44;
 
-    /// <summary>Compares the independently decoded pixels with the packed RGBA result.</summary>
+    /// <summary>Compares the independently decoded pixels with the packed red-green-blue-alpha result.</summary>
     /// <param name="fixture">The hex-encoded standalone JBIG2 file.</param>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     [Arguments(ArithmeticFixture)]
-    [Arguments(MmrFixture)]
+    [Arguments(ModifiedModifiedReadFixture)]
     public async Task GenericRegionsMatchReference(string fixture, CancellationToken cancellationToken)
     {
         var source = await ReadFixture(fixture, cancellationToken);
         var expected = await ReadReference(cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
         await Assert.That(size).IsEqualTo(new(Width, Height));
-        var destination = new byte[size.RgbaByteCount];
+        var destination = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(source, destination, cancellationToken)).IsEqualTo(size);
         await Assert.That(Hash(destination)).IsEqualTo(expected);
     }
@@ -76,7 +76,7 @@ public sealed class Jbig2ImagesTests
         var random = ToRandomAccess(sequential);
         var expected = await ReadReference(cancellationToken);
         var size = Jbig2Images.GetSize(random, 1, cancellationToken);
-        var destination = new byte[size.RgbaByteCount];
+        var destination = new byte[size.RedGreenBlueAlphaByteCount];
         _ = Jbig2Images.Decode(random, 1, destination, cancellationToken);
         await Assert.That(Hash(destination)).IsEqualTo(expected);
     }
@@ -91,7 +91,7 @@ public sealed class Jbig2ImagesTests
         var expected = await ReadReference(cancellationToken);
         var embedded = standalone.AsMemory(FileHeader, ArithmeticRegionEnd - FileHeader);
         var size = Jbig2Images.GetEmbeddedSize(embedded.Span, 1, cancellationToken);
-        var destination = new byte[size.RgbaByteCount];
+        var destination = new byte[size.RedGreenBlueAlphaByteCount];
         _ = Jbig2Images.DecodeEmbedded(embedded.Span, 1, destination, cancellationToken);
         await Assert.That(Hash(destination)).IsEqualTo(expected);
     }
@@ -108,7 +108,7 @@ public sealed class Jbig2ImagesTests
         BinaryPrimitives.WriteUInt32BigEndian(standalone.AsSpan(RegionDataOffset - sizeof(uint)), ArithmeticDataLength - 1);
         var bare = standalone.AsMemory(FileHeader, End - FileHeader);
         var size = new ImageSize(Width, Height);
-        var destination = new byte[size.RgbaByteCount];
+        var destination = new byte[size.RedGreenBlueAlphaByteCount];
         _ = Jbig2Images.DecodeEmbedded(bare.Span, 1, destination, cancellationToken);
         await Assert.That(Hash(destination)).IsEqualTo(expected);
 
@@ -129,7 +129,7 @@ public sealed class Jbig2ImagesTests
         standalone[Entropy + 1] = MarkerSuffix;
         var bare = standalone.AsMemory(FileHeader, ArithmeticRegionEnd - FileHeader);
         var size = new ImageSize(Width, Height);
-        var destination = new byte[size.RgbaByteCount];
+        var destination = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(() => Jbig2Images.DecodeEmbedded(bare.Span, 1, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -142,28 +142,28 @@ public sealed class Jbig2ImagesTests
         var source = await ReadFixture(TextFixture, cancellationToken);
         var expected = await File.ReadAllTextAsync(Fixture("jbig2-synthetic-text-rgba.sha256"), cancellationToken);
         var size = Jbig2Images.GetSize(source, 1, cancellationToken);
-        var destination = new byte[size.RgbaByteCount];
+        var destination = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = Jbig2Images.Decode(source, 1, destination, cancellationToken);
         await Assert.That(decoded).IsEqualTo(new(Width, Height));
         await Assert.That(Hash(destination)).IsEqualTo(expected.Trim());
     }
 
-    /// <summary>Checks that streaming MMR stops on its byte-aligned end-of-block code before the region marker.</summary>
+    /// <summary>Checks that streaming doubly modified read stops on its byte-aligned end-of-block code before the region marker.</summary>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task StreamingMmrRegionRequiresAnEndOfBlockCode(CancellationToken cancellationToken)
+    public async Task StreamingModifiedModifiedReadRegionRequiresAnEndOfBlockCode(CancellationToken cancellationToken)
     {
         const int WhiteWidth = 8;
         const int WhiteHeight = 2;
-        const int FirstEolByte = 60;
+        const int FirstEndOfLineByte = 60;
         var encoded = Convert.FromHexString(
             "00000000300001000000130000000800000002000000000000000001000000000001260001FFFFFFFF000000080000000200000000000000000001C0040040000000000002");
         var size = new ImageSize(WhiteWidth, WhiteHeight);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(Jbig2Images.DecodeEmbedded(encoded, 1, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(output.AsSpan().IndexOfAnyExcept(byte.MaxValue)).IsEqualTo(-1);
-        encoded[FirstEolByte] ^= 1;
+        encoded[FirstEndOfLineByte] ^= 1;
         await Assert.That(() => Jbig2Images.DecodeEmbedded(encoded, 1, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -184,7 +184,7 @@ public sealed class Jbig2ImagesTests
         BinaryPrimitives.WriteUInt32BigEndian(changed.AsSpan(RegionDataOffset - sizeof(uint)), uint.MaxValue);
         BinaryPrimitives.WriteUInt32BigEndian(changed.AsSpan(ArithmeticRegionEnd), Height);
         var size = Jbig2Images.GetSize(changed, 1, cancellationToken);
-        var destination = new byte[size.RgbaByteCount];
+        var destination = new byte[size.RedGreenBlueAlphaByteCount];
         _ = Jbig2Images.Decode(changed, 1, destination, cancellationToken);
         await Assert.That(Hash(destination)).IsEqualTo(expected);
 
@@ -266,7 +266,7 @@ public sealed class Jbig2ImagesTests
         const int BitCount = 8;
         var source = await ReadFixture(ArithmeticFixture, cancellationToken);
         var size = new ImageSize(Width, Height);
-        var output = new byte[size.RgbaByteCount];
+        var output = new byte[size.RedGreenBlueAlphaByteCount];
         const int start = RegionDataOffset + AdaptiveAndFlags;
         var completed = 0;
         for (var position = start; position < ArithmeticRegionEnd; position++)
@@ -338,7 +338,7 @@ public sealed class Jbig2ImagesTests
     private static async Task<byte[]> ReadFixture(string name, CancellationToken cancellationToken) =>
         Convert.FromHexString((await File.ReadAllTextAsync(Fixture(name), cancellationToken)).Trim());
 
-    /// <summary>Reads the expected RGBA SHA-256, independently obtained using jbig2dec.</summary>
+    /// <summary>Reads the expected red-green-blue-alpha SHA-256, independently obtained using jbig2dec.</summary>
     /// <param name="cancellationToken">Cancels reading.</param>
     /// <returns>The reference hash.</returns>
     private static async Task<string> ReadReference(CancellationToken cancellationToken) =>
@@ -349,7 +349,7 @@ public sealed class Jbig2ImagesTests
     /// <returns>The fixture path.</returns>
     private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 
-    /// <summary>Hashes the exact packed RGBA output.</summary>
+    /// <summary>Hashes the exact packed red-green-blue-alpha output.</summary>
     /// <param name="pixels">The decoded output.</param>
     /// <returns>The uppercase SHA-256.</returns>
     private static string Hash(ReadOnlySpan<byte> pixels) => Convert.ToHexString(SHA256.HashData(pixels));

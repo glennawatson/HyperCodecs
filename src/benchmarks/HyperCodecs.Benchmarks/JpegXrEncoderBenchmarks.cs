@@ -40,8 +40,8 @@ public class JpegXrEncoderBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _pixels = new byte[Size.RgbaByteCount];
-        _destination = new(Size.RgbaByteCount);
+        _pixels = new byte[Size.RedGreenBlueAlphaByteCount];
+        _destination = new(Size.RedGreenBlueAlphaByteCount);
         for (var row = 0; row < Size.Height; row++)
         {
             for (var column = 0; column < Size.Width; column++)
@@ -58,7 +58,7 @@ public class JpegXrEncoderBenchmarks
     /// <summary>Encodes the generated RGB image and commits exactly the written bytes.</summary>
     /// <returns>The number of encoded bytes.</returns>
     [Benchmark]
-    public int EncodeJpegXrDc()
+    public int EncodeJpegXrAverage()
     {
         _destination.ResetWrittenCount();
         JpegXrEncoder.Encode(_pixels, Size, _destination, CancellationToken.None);

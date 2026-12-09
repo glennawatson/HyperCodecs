@@ -12,10 +12,10 @@ namespace HyperCodecs.Matroska;
 internal static class MatroskaVideoClusters
 {
     /// <summary>The recommended maximum difference between the first and last timestamps in a Cluster.</summary>
-    private const long MaxClusterMilliseconds = 5_000;
+    private const long MaximumClusterMilliseconds = 5_000;
 
     /// <summary>The recommended maximum Cluster payload before a new packet would be added.</summary>
-    private const ulong MaxClusterBytes = 5_000_000;
+    private const ulong MaximumClusterBytes = 5_000_000;
 
     /// <summary>The one-byte track-number VINT for track 1.</summary>
     private const byte TrackOneVint = 0x81;
@@ -46,7 +46,7 @@ internal static class MatroskaVideoClusters
         while (!frames.IsEmpty)
         {
             var cluster = FindCluster(frames, cancellationToken);
-            bytes += EbmlOutput.ElementLength(MatroskaIds.Cluster, cluster.PayloadLength);
+            bytes += EbmlOutput.ElementLength(MatroskaIdentifiers.Cluster, cluster.PayloadLength);
             frames = frames[cluster.FrameCount..];
         }
 
@@ -62,8 +62,8 @@ internal static class MatroskaVideoClusters
         while (!frames.IsEmpty)
         {
             var cluster = FindCluster(frames, cancellationToken);
-            EbmlOutput.WriteHeader(destination, MatroskaIds.Cluster, cluster.PayloadLength);
-            EbmlOutput.WriteUnsigned(destination, MatroskaIds.ClusterTimestamp, (ulong)cluster.Timestamp);
+            EbmlOutput.WriteHeader(destination, MatroskaIdentifiers.Cluster, cluster.PayloadLength);
+            EbmlOutput.WriteUnsigned(destination, MatroskaIdentifiers.ClusterTimestamp, (ulong)cluster.Timestamp);
             foreach (ref readonly var frame in frames[..cluster.FrameCount])
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -83,14 +83,14 @@ internal static class MatroskaVideoClusters
         var timestamp = Milliseconds(frames[0].Timestamp);
 
         // Include one packet even if it alone exceeds the recommended byte limit.
-        var length = EbmlOutput.UnsignedLength(MatroskaIds.ClusterTimestamp, (ulong)timestamp) + BlockLength(frames[0].Data.Length);
+        var length = EbmlOutput.UnsignedLength(MatroskaIdentifiers.ClusterTimestamp, (ulong)timestamp) + BlockLength(frames[0].Data.Length);
         var count = 1;
         while (count < frames.Length)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ref readonly var next = ref frames[count];
             var nextLength = BlockLength(next.Data.Length);
-            if (length + nextLength > MaxClusterBytes || Milliseconds(next.Timestamp) - timestamp > MaxClusterMilliseconds)
+            if (length + nextLength > MaximumClusterBytes || Milliseconds(next.Timestamp) - timestamp > MaximumClusterMilliseconds)
             {
                 break;
             }
@@ -106,7 +106,7 @@ internal static class MatroskaVideoClusters
     /// <param name="packetLength">The coded payload length.</param>
     /// <returns>The on-wire block length in bytes.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong BlockLength(int packetLength) => EbmlOutput.ElementLength(MatroskaIds.SimpleBlock, (ulong)packetLength + BlockHeaderLength);
+    private static ulong BlockLength(int packetLength) => EbmlOutput.ElementLength(MatroskaIdentifiers.SimpleBlock, (ulong)packetLength + BlockHeaderLength);
 
     /// <summary>Appends an unlaced SimpleBlock (RFC 9559, §§10.2 and 10.3).</summary>
     /// <param name="destination">The output for the block header and payload.</param>
@@ -116,10 +116,10 @@ internal static class MatroskaVideoClusters
     private static void WriteBlock(IBufferWriter<byte> destination, in MatroskaVideoFrame frame, short offset, CancellationToken cancellationToken)
     {
         var size = (ulong)frame.Data.Length + BlockHeaderLength;
-        var elementHeaderLength = EbmlOutput.HeaderLength(MatroskaIds.SimpleBlock, size);
+        var elementHeaderLength = EbmlOutput.HeaderLength(MatroskaIdentifiers.SimpleBlock, size);
         var headerLength = elementHeaderLength + BlockHeaderLength;
         var header = destination.GetSpan(headerLength);
-        EbmlOutput.WriteHeader(header, MatroskaIds.SimpleBlock, size);
+        EbmlOutput.WriteHeader(header, MatroskaIdentifiers.SimpleBlock, size);
         var block = header.Slice(elementHeaderLength, BlockHeaderLength);
         block[0] = TrackOneVint;
         BinaryPrimitives.WriteInt16BigEndian(block[1..], offset);

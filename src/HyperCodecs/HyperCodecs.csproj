@@ -9,7 +9,7 @@
     <IsPackable>true</IsPackable>
     <PackageId>HyperCodecs</PackageId>
     <Title>HyperCodecs</Title>
-    <PackageTags>audio;video;image;codec;aac;flac;mp3;opus;vorbis;h264;h265;hevc;mp4;matroska;ogg;png;jpeg;svg;tiff;aot</PackageTags>
+    <PackageTags>audio;video;image;codec;aac;flac;mp2;mp3;opus;vorbis;h264;h265;hevc;mp4;matroska;ogg;png;jpeg;svg;tiff;aot</PackageTags>
     <!-- The PDB is embedded in the assembly (DebugType embedded), so there is no separate symbol package. -->
     <IncludeSymbols>false</IncludeSymbols>
     <EnablePackageValidation>true</EnablePackageValidation>
@@ -36,6 +36,8 @@
     <InternalsVisibleTo Include="HyperCodecs.Platform" />
     <InternalsVisibleTo Include="HyperCodecs.Platform.Linux" />
     <InternalsVisibleTo Include="HyperCodecs.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Platform.Apple.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Platform.Android.Tests" />
     <InternalsVisibleTo Include="HyperCodecs.Benchmarks" />
   </ItemGroup>
 </Project>

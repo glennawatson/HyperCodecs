@@ -38,7 +38,7 @@ internal static class TiffJpegPixels
     /// <param name="geometry">The strip or tile grid.</param>
     /// <param name="jpeg">The TIFF color interpretation and optional shared tables.</param>
     /// <param name="segment">The row-major index in the grid.</param>
-    /// <param name="output">The packed RGBA page.</param>
+    /// <param name="output">The packed red-green-blue-alpha page.</param>
     /// <param name="state">The page's process and optional tile scratch.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     internal static void DecodeSegment(
@@ -54,7 +54,7 @@ internal static class TiffJpegPixels
         var header = ReadHeader(encoded, geometry, jpeg, rectangle.StoredRows, cancellationToken);
         state.CheckProcess(header.Process);
         var pageWidth = geometry.Size.Width;
-        var bytes = header.Size.RgbaByteCount;
+        var bytes = header.Size.RedGreenBlueAlphaByteCount;
         if (geometry.Width == pageWidth && rectangle.Height == rectangle.StoredRows)
         {
             var offset = rectangle.Y * pageWidth * ImageSize.PixelBytes;
@@ -99,7 +99,7 @@ internal static class TiffJpegPixels
         CheckSampling(encoded, header, jpeg.Sampling);
         if (header.Process != JpegMarker.StartOfFrame3)
         {
-            CheckDctGeometry(geometry, jpeg.Sampling);
+            CheckDiscreteCosineTransformGeometry(geometry, jpeg.Sampling);
         }
 
         // TTN2 makes the TIFF photometric field authoritative; ignore Adobe APP14 and component names.
@@ -128,14 +128,14 @@ internal static class TiffJpegPixels
         }
     }
 
-    /// <summary>Checks the TTN2 alignment of DCT tiles and nonfinal strips to interleaved MCU boundaries.</summary>
+    /// <summary>Checks the TTN2 alignment of discrete cosine transform tiles and nonfinal strips to interleaved MCU boundaries.</summary>
     /// <param name="geometry">The stored strip or tile geometry.</param>
     /// <param name="sampling">The horizontal and vertical factors of the largest component.</param>
     /// <exception cref="InvalidDataException">A tile or nonfinal strip does not contain complete MCUs.</exception>
-    private static void CheckDctGeometry(TiffGeometry geometry, ImageSize sampling)
+    private static void CheckDiscreteCosineTransformGeometry(TiffGeometry geometry, ImageSize sampling)
     {
-        if ((geometry.Tiled && geometry.Width % (sampling.Width * JpegDctOrder.Side) != 0)
-            || ((geometry.Tiled || geometry.Down > 1) && geometry.Height % (sampling.Height * JpegDctOrder.Side) != 0))
+        if ((geometry.Tiled && geometry.Width % (sampling.Width * JpegDiscreteCosineTransformOrder.Side) != 0)
+            || ((geometry.Tiled || geometry.Down > 1) && geometry.Height % (sampling.Height * JpegDiscreteCosineTransformOrder.Side) != 0))
         {
             throw new InvalidDataException("A DCT-compressed TIFF strip or tile is not MCU-aligned.");
         }
@@ -143,7 +143,7 @@ internal static class TiffJpegPixels
 
     /// <summary>Copies visible tile rows while leaving right and bottom padding out of the page.</summary>
     /// <param name="tile">The fully decoded JPEG tile.</param>
-    /// <param name="output">The packed RGBA page.</param>
+    /// <param name="output">The packed red-green-blue-alpha page.</param>
     /// <param name="pageWidth">The page width in pixels.</param>
     /// <param name="tileWidth">The stored tile width in pixels.</param>
     /// <param name="rectangle">The visible tile rectangle.</param>

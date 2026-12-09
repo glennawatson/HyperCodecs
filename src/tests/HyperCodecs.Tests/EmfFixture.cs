@@ -11,7 +11,7 @@ namespace HyperCodecs.TestData;
 internal static class EmfFixture
 {
     /// <summary>The low byte of each encoded RGB pixel.</summary>
-    internal const byte DibBlue = 0x1D;
+    internal const byte DeviceIndependentBitmapBlue = 0x1D;
 
     /// <summary>The rightmost device coordinate minus the origin plus one.</summary>
     private const int Width = 256;
@@ -71,7 +71,7 @@ internal static class EmfFixture
     /// <param name="size">The bitmap and output dimensions.</param>
     /// <param name="topDown">Whether the bitmap's first encoded row is its top row.</param>
     /// <returns>The complete enhanced metafile.</returns>
-    internal static byte[] CreateDib(ImageSize size, bool topDown)
+    internal static byte[] CreateDeviceIndependentBitmap(ImageSize size, bool topDown)
     {
         const int PixelOffset = 208;
         const int BitmapFieldsLength = 120;
@@ -79,7 +79,7 @@ internal static class EmfFixture
         var (width, height) = size;
         var w = checked((uint)width);
         var h = checked((uint)height);
-        var bitmapLength = size.RgbaByteCount;
+        var bitmapLength = size.RedGreenBlueAlphaByteCount;
         var source = new byte[PixelOffset + bitmapLength + EndLength];
         var signedHeight = topDown ? unchecked((uint)-height) : h;
         ReadOnlySpan<uint> fields =
@@ -92,7 +92,7 @@ internal static class EmfFixture
         ];
         ReadOnlySpan<uint> end = [0x0E, EndLength, 0, 0x10, EndLength];
         WriteWords(fields, source);
-        FillDib(source.AsSpan(PixelOffset, bitmapLength), size, topDown);
+        FillDeviceIndependentBitmap(source.AsSpan(PixelOffset, bitmapLength), size, topDown);
         WriteWords(end, source.AsSpan(PixelOffset + bitmapLength));
         return source;
     }
@@ -101,7 +101,7 @@ internal static class EmfFixture
     /// <param name="bits">The packed bitmap rows.</param>
     /// <param name="size">The bitmap dimensions.</param>
     /// <param name="topDown">Whether scanlines are stored from the top of the bitmap.</param>
-    private static void FillDib(Span<byte> bits, ImageSize size, bool topDown)
+    private static void FillDeviceIndependentBitmap(Span<byte> bits, ImageSize size, bool topDown)
     {
         const int Red = 2;
         const int Reserved = 3;
@@ -113,7 +113,7 @@ internal static class EmfFixture
             for (var x = 0; x < size.Width; x++)
             {
                 var offset = ((row * size.Width) + x) * PixelBytes;
-                bits[offset] = DibBlue;
+                bits[offset] = DeviceIndependentBitmapBlue;
                 bits[offset + 1] = unchecked((byte)y);
                 bits[offset + Red] = unchecked((byte)x);
                 bits[offset + Reserved] = ReservedValue;

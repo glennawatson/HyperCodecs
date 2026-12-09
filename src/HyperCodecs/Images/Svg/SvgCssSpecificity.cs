@@ -5,19 +5,19 @@
 namespace HyperCodecs.Images.Svg;
 
 /// <summary>The three CSS selector specificity columns, compared independently.</summary>
-/// <param name="Ids">The number of ID selectors.</param>
+/// <param name="Identifiers">The number of identifier selectors.</param>
 /// <param name="Classes">The number of classes and pseudo-classes.</param>
 /// <param name="Types">The number of non-universal type selectors.</param>
-internal readonly record struct SvgCssSpecificity(int Ids, int Classes, int Types)
+internal readonly record struct SvgCssSpecificity(int Identifiers, int Classes, int Types)
 {
     /// <summary>Compares the specificity columns in descending significance.</summary>
     /// <param name="other">The competing selector's specificity.</param>
     /// <returns>Positive for a stronger selector, negative for a weaker one, zero for a tie.</returns>
     internal int Compare(SvgCssSpecificity other)
     {
-        if (Ids != other.Ids)
+        if (Identifiers != other.Identifiers)
         {
-            return Ids.CompareTo(other.Ids);
+            return Identifiers.CompareTo(other.Identifiers);
         }
 
         return Classes != other.Classes ? Classes.CompareTo(other.Classes) : Types.CompareTo(other.Types);

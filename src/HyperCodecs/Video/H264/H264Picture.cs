@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 namespace HyperCodecs.H264;
 
 /// <summary>A decoded picture: its planes, and what the decoder keeps about each macroblock for the neighbours that follow it.</summary>
-[DebuggerDisplay("H264Picture: {MbWidth}x{MbHeight} macroblocks")]
+[DebuggerDisplay("H264Picture: {MacroblockWidth}x{MacroblockHeight} macroblocks")]
 internal sealed class H264Picture
 {
     /// <summary>The luma samples in a macroblock row.</summary>
@@ -18,16 +18,16 @@ internal sealed class H264Picture
     internal const int ChromaSize = 8;
 
     /// <summary>The coefficient counts kept per macroblock: 16 luma blocks and 4 for each chroma component.</summary>
-    internal const int CountsPerMb = 24;
+    internal const int CountsPerMacroblock = 24;
 
     /// <summary>The first of the chroma counts.</summary>
     internal const int ChromaCounts = 16;
 
     /// <summary>The 4x4 blocks in a macroblock, each with a motion vector.</summary>
-    internal const int BlocksPerMb = 16;
+    internal const int BlocksPerMacroblock = 16;
 
     /// <summary>The 8x8 groups in a macroblock, each with a reference index.</summary>
-    internal const int GroupsPerMb = 4;
+    internal const int GroupsPerMacroblock = 4;
 
     /// <summary>The reference index of a block that is intra coded or not decoded.</summary>
     internal const sbyte NoReference = -1;
@@ -57,29 +57,29 @@ internal sealed class H264Picture
     private int _users;
 
     /// <summary>The entry that lists the picture among the reference frames, kept so each decoding of the picture makes none.</summary>
-    private H264RefPicture? _entry;
+    private H264ReferencePicture? _entry;
 
     /// <summary>Initializes a new instance of the <see cref="H264Picture"/> class.</summary>
     /// <param name="columns">The width in macroblocks.</param>
     /// <param name="rows">The height in macroblocks.</param>
     internal H264Picture(int columns, int rows)
     {
-        MbWidth = columns;
-        MbHeight = rows;
+        MacroblockWidth = columns;
+        MacroblockHeight = rows;
         var count = columns * rows;
         Luma = new byte[count * LumaSize * LumaSize];
-        Cb = new byte[count * ChromaSize * ChromaSize];
-        Cr = new byte[count * ChromaSize * ChromaSize];
-        SliceOfMb = new int[count];
+        Blue = new byte[count * ChromaSize * ChromaSize];
+        Red = new byte[count * ChromaSize * ChromaSize];
+        SliceOfMacroblock = new int[count];
         RowsDecoded = new int[rows];
         SliceFilters = new H264SliceFilter[count];
         Kinds = new byte[count];
         IntraModes = new byte[count * LumaSize];
-        Counts = new byte[count * CountsPerMb];
-        Qp = new sbyte[count];
-        Cbp = new byte[count];
+        Counts = new byte[count * CountsPerMacroblock];
+        Quantiser = new sbyte[count];
+        CodedBlockPattern = new byte[count];
         ChromaModes = new byte[count];
-        DcFlags = new byte[count];
+        AverageFlags = new byte[count];
         Field0 = new(count);
         Field1 = new(count);
         Skipped = new bool[count];
@@ -89,34 +89,34 @@ internal sealed class H264Picture
     }
 
     /// <summary>Gets the width in macroblocks.</summary>
-    internal int MbWidth { get; }
+    internal int MacroblockWidth { get; }
 
     /// <summary>Gets the height in macroblocks.</summary>
-    internal int MbHeight { get; }
+    internal int MacroblockHeight { get; }
 
     /// <summary>Gets the lines of luma in the picture.</summary>
-    internal int LumaLines => MbHeight * LumaSize;
+    internal int LumaLines => MacroblockHeight * LumaSize;
 
     /// <summary>Gets the number of rows of macroblocks the deblocking filter has been run on. Only the thread decoding the picture reads this.</summary>
     internal int FilteredRows { get; private set; }
 
     /// <summary>Gets the bytes in a row of the luma plane.</summary>
-    internal int LumaStride => MbWidth * LumaSize;
+    internal int LumaStride => MacroblockWidth * LumaSize;
 
     /// <summary>Gets the bytes in a row of a chroma plane.</summary>
-    internal int ChromaStride => MbWidth * ChromaSize;
+    internal int ChromaStride => MacroblockWidth * ChromaSize;
 
     /// <summary>Gets the luma plane.</summary>
     internal byte[] Luma { get; }
 
     /// <summary>Gets the Cb plane.</summary>
-    internal byte[] Cb { get; }
+    internal byte[] Blue { get; }
 
     /// <summary>Gets the Cr plane.</summary>
-    internal byte[] Cr { get; }
+    internal byte[] Red { get; }
 
     /// <summary>Gets the number of the slice each macroblock belongs to, or -1 for a macroblock not yet decoded.</summary>
-    internal int[] SliceOfMb { get; }
+    internal int[] SliceOfMacroblock { get; }
 
     /// <summary>Gets how many macroblocks of each row have been decoded, which a thread filtering the rows alongside the decoding follows.</summary>
     internal int[] RowsDecoded { get; }
@@ -131,16 +131,16 @@ internal sealed class H264Picture
     internal byte[] Counts { get; }
 
     /// <summary>Gets the luma quantiser of each macroblock.</summary>
-    internal sbyte[] Qp { get; }
+    internal sbyte[] Quantiser { get; }
 
     /// <summary>Gets the coded block pattern of each macroblock: the luma bits, then the chroma value shifted left by four.</summary>
-    internal byte[] Cbp { get; }
+    internal byte[] CodedBlockPattern { get; }
 
     /// <summary>Gets the intra chroma prediction mode of each macroblock.</summary>
     internal byte[] ChromaModes { get; }
 
     /// <summary>Gets which DC blocks of each macroblock had coded_block_flag set: bit 0 luma, bit 1 Cb, bit 2 Cr.</summary>
-    internal byte[] DcFlags { get; }
+    internal byte[] AverageFlags { get; }
 
     /// <summary>Gets the motion of every macroblock for reference list 0.</summary>
     internal H264MotionField Field0 { get; }
@@ -149,37 +149,37 @@ internal sealed class H264Picture
     internal H264MotionField Field1 { get; }
 
     /// <summary>Gets the horizontal motion vector of each 4x4 block of each macroblock for list 0, in quarter samples, by raster position in the macroblock.</summary>
-    internal short[] MvX => Field0.MvX;
+    internal short[] MotionVectorX => Field0.MotionVectorX;
 
     /// <summary>Gets the vertical motion vector of each 4x4 block of each macroblock for list 0, in quarter samples.</summary>
-    internal short[] MvY => Field0.MvY;
+    internal short[] MotionVectorY => Field0.MotionVectorY;
 
     /// <summary>Gets the list 0 reference index of each 8x8 group of each macroblock, or -1 when the group is intra coded.</summary>
-    internal sbyte[] RefIdx => Field0.RefIdx;
+    internal sbyte[] ReferenceIndex => Field0.ReferenceIndex;
 
     /// <summary>Gets the identity of the frame each 8x8 group of each macroblock refers to in list 0, or -1 when it is intra coded.</summary>
-    internal int[] RefUid => Field0.RefUid;
+    internal int[] ReferenceUniqueIdentifier => Field0.ReferenceUniqueIdentifier;
 
     /// <summary>Gets the size of the horizontal list 0 motion vector difference of each 4x4 block of each macroblock, limited to 255.</summary>
-    internal byte[] MvdX => Field0.MvdX;
+    internal byte[] MotionVectorDifferenceX => Field0.MotionVectorDifferenceX;
 
     /// <summary>Gets the size of the vertical list 0 motion vector difference of each 4x4 block of each macroblock, limited to 255.</summary>
-    internal byte[] MvdY => Field0.MvdY;
+    internal byte[] MotionVectorDifferenceY => Field0.MotionVectorDifferenceY;
 
     /// <summary>Gets or sets the surface a hardware decoder holds this picture in, for a picture whose samples are not kept here.</summary>
     internal uint Surface { get; set; }
 
     /// <summary>Gets or sets the identity of this frame among the frames of the stream.</summary>
-    internal int Uid { get; set; }
+    internal int UniqueIdentifier { get; set; }
 
     /// <summary>Gets or sets the picture order count of the frame.</summary>
-    internal int Poc { get; set; }
+    internal int PictureOrderCount { get; set; }
 
     /// <summary>Gets or sets the offset of the Cb quantiser from the luma quantiser, which the deblocking filter needs.</summary>
-    internal int ChromaQpOffsetCb { get; set; }
+    internal int ChromaQuantiserOffsetBlue { get; set; }
 
     /// <summary>Gets or sets the offset of the Cr quantiser from the luma quantiser, which the deblocking filter needs.</summary>
-    internal int ChromaQpOffsetCr { get; set; }
+    internal int ChromaQuantiserOffsetRed { get; set; }
 
     /// <summary>Gets the deblocking filter settings of each slice, in the order the slices were decoded. There is room for a slice of a single macroblock each.</summary>
     internal H264SliceFilter[] SliceFilters { get; }
@@ -201,10 +201,10 @@ internal sealed class H264Picture
     /// <returns><see langword="true"/> when the macroblock was the last of its row to be decoded.</returns>
     internal bool MacroblockDecoded(int address)
     {
-        ref var count = ref RowsDecoded[address / MbWidth];
+        ref var count = ref RowsDecoded[address / MacroblockWidth];
         var next = count + 1;
         Volatile.Write(ref count, next);
-        if (next != MbWidth)
+        if (next != MacroblockWidth)
         {
             return false;
         }
@@ -216,13 +216,13 @@ internal sealed class H264Picture
     /// <summary>Tells whether a row can be filtered: the row and the one below it are decoded, and the one below holds the last reads of the row's samples.</summary>
     /// <param name="row">The row.</param>
     /// <returns><see langword="true"/> when it can.</returns>
-    internal bool CanFilter(int row) => RowsDecoded[row] >= MbWidth && RowsDecoded[Math.Min(row + 1, MbHeight - 1)] >= MbWidth;
+    internal bool CanFilter(int row) => RowsDecoded[row] >= MacroblockWidth && RowsDecoded[Math.Min(row + 1, MacroblockHeight - 1)] >= MacroblockWidth;
 
     /// <summary>Records that the next row has been filtered, which makes the lines above the reach of the next row's filtering final. Only the thread decoding the picture calls this.</summary>
     internal void RowFiltered()
     {
         FilteredRows++;
-        Volatile.Write(ref _finalLines, FilteredRows == MbHeight ? LumaLines : (FilteredRows * LumaSize) - FilterReach);
+        Volatile.Write(ref _finalLines, FilteredRows == MacroblockHeight ? LumaLines : (FilteredRows * LumaSize) - FilterReach);
         _gate.Pulse();
     }
 
@@ -269,7 +269,7 @@ internal sealed class H264Picture
     /// <exception cref="InvalidDataException">The picture failed to decode.</exception>
     internal void WaitForDecodedRow(int row, WorkTokens? tokens)
     {
-        if (Volatile.Read(ref RowsDecoded[row]) >= MbWidth)
+        if (Volatile.Read(ref RowsDecoded[row]) >= MacroblockWidth)
         {
             return;
         }
@@ -278,12 +278,12 @@ internal sealed class H264Picture
     }
 
     /// <summary>Gets the entry that lists the picture among the reference frames, as it stands when the picture has just been decoded.</summary>
-    /// <param name="frameNum">The frame_num of the picture.</param>
+    /// <param name="frameNumber">The frame_num of the picture.</param>
     /// <returns>The entry, which is the same object each time and so holds nothing from the last time.</returns>
-    internal H264RefPicture ReferenceEntry(int frameNum)
+    internal H264ReferencePicture ReferenceEntry(int frameNumber)
     {
-        var entry = _entry ??= new(this, frameNum);
-        entry.Reset(frameNum);
+        var entry = _entry ??= new(this, frameNumber);
+        entry.Reset(frameNumber, PictureOrderCount);
         return entry;
     }
 
@@ -311,19 +311,19 @@ internal sealed class H264Picture
     internal void ClearData()
     {
         // Decoding writes every sample of a macroblock, so the planes of a picture whose macroblocks were all decoded hold nothing that needs clearing.
-        if (Array.IndexOf(SliceOfMb, -1) >= 0)
+        if (Array.IndexOf(SliceOfMacroblock, -1) >= 0)
         {
             Array.Clear(Luma);
-            Array.Clear(Cb);
-            Array.Clear(Cr);
+            Array.Clear(Blue);
+            Array.Clear(Red);
         }
 
         Array.Clear(IntraModes);
         Array.Clear(Counts);
-        Array.Clear(Qp);
-        Array.Clear(Cbp);
+        Array.Clear(Quantiser);
+        Array.Clear(CodedBlockPattern);
         Array.Clear(ChromaModes);
-        Array.Clear(DcFlags);
+        Array.Clear(AverageFlags);
         Array.Clear(Skipped);
         Array.Clear(Transform8x8);
         Array.Clear(DirectOnly);
@@ -340,16 +340,16 @@ internal sealed class H264Picture
         FilteredRows = 0;
         Volatile.Write(ref _finalLines, 0);
         Volatile.Write(ref _decoding, Running);
-        Uid = 0;
-        Poc = 0;
-        ChromaQpOffsetCb = 0;
-        ChromaQpOffsetCr = 0;
+        UniqueIdentifier = 0;
+        PictureOrderCount = 0;
+        ChromaQuantiserOffsetBlue = 0;
+        ChromaQuantiserOffsetRed = 0;
     }
 
     /// <summary>Marks every macroblock as not decoded.</summary>
     internal void ResetMacroblocks()
     {
-        Array.Fill(SliceOfMb, -1);
+        Array.Fill(SliceOfMacroblock, -1);
         Array.Clear(Kinds);
     }
 
@@ -366,7 +366,7 @@ internal sealed class H264Picture
     /// <summary>Waits for a line of luma to be final.</summary>
     /// <param name="Picture">The picture.</param>
     /// <param name="Line">The line.</param>
-    private readonly record struct LinesFinal(H264Picture Picture, int Line) : IProgressCondition
+    internal readonly record struct LinesFinal(H264Picture Picture, int Line) : IProgressCondition
     {
         /// <inheritdoc/>
         public bool IsMet()
@@ -384,12 +384,12 @@ internal sealed class H264Picture
     /// <summary>Waits for a row of macroblocks to be decoded.</summary>
     /// <param name="Picture">The picture.</param>
     /// <param name="Row">The row.</param>
-    private readonly record struct RowDecoded(H264Picture Picture, int Row) : IProgressCondition
+    internal readonly record struct RowDecoded(H264Picture Picture, int Row) : IProgressCondition
     {
         /// <inheritdoc/>
         public bool IsMet()
         {
-            if (Volatile.Read(ref Picture.RowsDecoded[Row]) >= Picture.MbWidth || Volatile.Read(ref Picture._decoding) == Finished)
+            if (Volatile.Read(ref Picture.RowsDecoded[Row]) >= Picture.MacroblockWidth || Volatile.Read(ref Picture._decoding) == Finished)
             {
                 return true;
             }

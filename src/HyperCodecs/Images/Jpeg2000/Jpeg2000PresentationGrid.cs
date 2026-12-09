@@ -24,18 +24,21 @@ internal readonly record struct Jpeg2000PresentationGrid(ImageSize Size, Jpeg200
     /// <param name="registration">The optional layer registration.</param>
     /// <param name="reduction">The number of discarded wavelet resolutions.</param>
     /// <returns>The presentation geometry at the same dyadic reduction.</returns>
-    internal static Jpeg2000PresentationGrid Create(Jpeg2000PlanarInfo native, in Jpeg2000Bounds original, Jpeg2000LayerRegistration? registration, int reduction)
+    internal static Jpeg2000PresentationGrid Create(Jpeg2000PlanarInformation native, in Jpeg2000Bounds original, Jpeg2000LayerRegistration? registration, int reduction)
     {
         var quantum = 1L << reduction;
-        if (registration is not { IsIdentity: false } layer)
-        {
-            return new(native.Size, new((long)native.Left * quantum, 1, 1, 0), new((long)native.Top * quantum, 1, 1, 0), quantum, false);
-        }
-
-        var width = Extent(original.Size.Width, layer.GridX, layer.StepX, layer.OffsetX, quantum);
-        var height = Extent(original.Size.Height, layer.GridY, layer.StepY, layer.OffsetY, quantum);
-        return new(new(width, height), new(original.Left, layer.GridX, layer.StepX, layer.OffsetX), new(original.Top, layer.GridY, layer.StepY, layer.OffsetY), quantum, true);
+        return registration is { IsIdentity: false } layer
+            ? new(GetLayerSize(original.Size, layer, quantum), new(original.Left, layer.GridX, layer.StepX, layer.OffsetX), new(original.Top, layer.GridY, layer.StepY, layer.OffsetY), quantum, true)
+            : new(native.Size, new((long)native.Left * quantum, 1, 1, 0), new((long)native.Top * quantum, 1, 1, 0), quantum, false);
     }
+
+    /// <summary>Sizes the scaled and displaced image on the layer grid before samples are decoded.</summary>
+    /// <param name="original">The unreduced size from SIZ.</param>
+    /// <param name="layer">The validated placement of the codestream.</param>
+    /// <param name="quantum">The original-grid spacing between reduced positions.</param>
+    /// <returns>The dimensions on the layer grid.</returns>
+    internal static ImageSize GetLayerSize(ImageSize original, Jpeg2000LayerRegistration layer, long quantum) =>
+        new(Extent(original.Width, layer.GridX, layer.StepX, layer.OffsetX, quantum), Extent(original.Height, layer.GridY, layer.StepY, layer.OffsetY, quantum));
 
     /// <summary>Applies the component's fractional sample-centre offsets to each layer axis (T.800 A.9.1).</summary>
     /// <param name="plane">The decoded component grid.</param>

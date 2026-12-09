@@ -1,0 +1,32 @@
+<Project>
+  <!-- Android tests run only with ANDROID_SERIAL set, on net11.0 (the .NET 10 Android runner cannot run dotnet test). -->
+  <PropertyGroup>
+    <_HyperCodecsAndroidTestsRun Condition="'$(IsAndroidPlatformTestProject)' == 'true' and '$(ANDROID_SERIAL)' != '' and '$(HyperCodecsAndroidHost)' == 'true' and ('$(TargetFramework)' == '' or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0')))">true</_HyperCodecsAndroidTestsRun>
+  </PropertyGroup>
+
+  <!-- Apple tests run on a Mac. UIKit heads need net11.0 (.NET 10 has no dotnet test support for them); iOS and tvOS also need APPLE_SIMULATOR_UDID. -->
+  <PropertyGroup>
+    <_HyperCodecsApplePlatform>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</_HyperCodecsApplePlatform>
+    <_HyperCodecsAppleOnMac Condition="'$(IsApplePlatformTestProject)' == 'true' and $([MSBuild]::IsOsPlatform('OSX'))">true</_HyperCodecsAppleOnMac>
+    <_HyperCodecsAppleNet11 Condition="'$(_HyperCodecsApplePlatform)' != '' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">true</_HyperCodecsAppleNet11>
+    <_HyperCodecsAppleTestsRun Condition="'$(_HyperCodecsAppleOnMac)' == 'true' and ('$(TargetFramework)' == '' or '$(_HyperCodecsApplePlatform)' == 'macos')">true</_HyperCodecsAppleTestsRun>
+    <_HyperCodecsAppleTestsRun Condition="'$(_HyperCodecsAppleOnMac)' == 'true' and '$(_HyperCodecsAppleNet11)' == 'true' and '$(_HyperCodecsApplePlatform)' == 'maccatalyst'">true</_HyperCodecsAppleTestsRun>
+    <_HyperCodecsAppleTestsRun Condition="'$(_HyperCodecsAppleOnMac)' == 'true' and '$(_HyperCodecsAppleNet11)' == 'true' and ('$(_HyperCodecsApplePlatform)' == 'ios' or '$(_HyperCodecsApplePlatform)' == 'tvos') and '$(APPLE_SIMULATOR_UDID)' != ''">true</_HyperCodecsAppleTestsRun>
+  </PropertyGroup>
+
+  <!-- Demote platform tests that cannot run here. Set in targets because the testing platform props override Directory.Build.props. -->
+  <PropertyGroup Condition="('$(IsApplePlatformTestProject)' == 'true' and '$(_HyperCodecsAppleTestsRun)' != 'true') or ('$(IsAndroidPlatformTestProject)' == 'true' and '$(_HyperCodecsAndroidTestsRun)' != 'true')">
+    <IsTestProject>false</IsTestProject>
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+    <TestingPlatformDotnetTestSupport>false</TestingPlatformDotnetTestSupport>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+
+  <!-- dotnet test needs exactly one device per device platform head. Appended here so they load after the workload targets. -->
+  <PropertyGroup Condition="'$(IsApplePlatformTestProject)' == 'true' and '$(IsTestProject)' == 'true' and ('$(_HyperCodecsApplePlatform)' == 'macos' or '$(_HyperCodecsApplePlatform)' == 'maccatalyst')">
+    <AfterMicrosoftNETSdkTargets>$(AfterMicrosoftNETSdkTargets);$(MSBuildThisFileDirectory)tests/AppleTestLocalDevice.targets</AfterMicrosoftNETSdkTargets>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(IsTestProject)' != 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'windows'">
+    <AfterMicrosoftNETSdkTargets>$(AfterMicrosoftNETSdkTargets);$(MSBuildThisFileDirectory)NoDeviceToRunOn.targets</AfterMicrosoftNETSdkTargets>
+  </PropertyGroup>
+</Project>

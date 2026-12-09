@@ -33,7 +33,7 @@ public class Jbig2SizeSelectionBenchmarks
         /// <summary>Repeated marks on all pages.</summary>
         Marks = 0,
 
-        /// <summary>Flat black pages with cheap independent MMR.</summary>
+        /// <summary>Flat black pages with cheap independent doubly modified read.</summary>
         Solid = 1,
 
         /// <summary>Repeated marks on every page except one that is solid.</summary>

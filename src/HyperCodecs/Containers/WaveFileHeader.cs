@@ -101,6 +101,30 @@ internal static class WaveFileHeader
     /// <summary>Gets the suffix of the Microsoft WAVE subtype UUIDs after the subtype tag.</summary>
     internal static ReadOnlySpan<byte> SubtypeSuffix => [0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71];
 
+    /// <summary>Gets the format tag of a format body, taking an extensible format's subtype when it is a Microsoft subtype.</summary>
+    /// <param name="format">The format body, at least the 16 bytes of the plain header.</param>
+    /// <returns>The tag; an extensible format whose subtype is not a Microsoft one gives <see cref="ExtensibleTag"/>.</returns>
+    internal static int FormatTagOf(ReadOnlySpan<byte> format)
+    {
+        int code = BinaryPrimitives.ReadUInt16LittleEndian(format);
+        const int Suffix = SubtypeOffset + sizeof(ushort);
+        return code == ExtensibleTag && format.Length >= ExtendedSize && format[Suffix..ExtendedSize].SequenceEqual(SubtypeSuffix)
+            ? BinaryPrimitives.ReadUInt16LittleEndian(format[SubtypeOffset..])
+            : code;
+    }
+
+    /// <summary>Gets the uncompressed codec a format tag stands for.</summary>
+    /// <param name="tag">The format tag.</param>
+    /// <returns>The codec, or <see cref="MediaCodec.Unknown"/> for a compressed or unknown format.</returns>
+    internal static MediaCodec UncompressedCodecOf(int tag) => tag switch
+    {
+        PcmTag => MediaCodec.Pcm,
+        FloatTag => MediaCodec.PcmFloat,
+        ALawTag => MediaCodec.ALaw,
+        MuLawTag => MediaCodec.MuLaw,
+        _ => MediaCodec.Unknown,
+    };
+
     /// <summary>Validates a format and computes its fixed header fields.</summary>
     /// <param name="format">The input sample layout.</param>
     /// <returns>The prepared header layout.</returns>

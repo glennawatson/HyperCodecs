@@ -21,7 +21,7 @@ public class JbigImageBenchmarks
     public void Setup()
     {
         _source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-jbig-three-line.jbg"));
-        _destination = new byte[JbigImages.GetSize(_source, CancellationToken.None).RgbaByteCount];
+        _destination = new byte[JbigImages.GetSize(_source, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes a striped JBIG1 image with the three-line template.</summary>

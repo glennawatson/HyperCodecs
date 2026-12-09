@@ -16,7 +16,7 @@ internal static class JpegEncoderScan
     /// <typeparam name="TWriter">The destination of the packed bytes.</typeparam>
     /// <param name="raster">The source pixels and frame geometry.</param>
     /// <param name="factors">The luminance and any chrominance quantisation factors.</param>
-    /// <param name="codes">The canonical DC and AC codes in table order.</param>
+    /// <param name="codes">The canonical average and detail codes in table order.</param>
     /// <param name="restartInterval">The number of coded units per interval, or zero to disable restarts.</param>
     /// <param name="destination">The output positioned at the start of the scan.</param>
     /// <param name="cancellationToken">Cancels between coding-unit rows.</param>
@@ -53,7 +53,7 @@ internal static class JpegEncoderScan
         Visit(ref sink, raster, factors, restartInterval, cancellationToken);
     }
 
-    /// <summary>Visits the scan in MCU, component and block order.</summary>
+    /// <summary>Visits the scan in minimum coded unit, component and block order.</summary>
     /// <typeparam name="TSink">The consumer of the scan symbols.</typeparam>
     /// <param name="sink">The operation on each Huffman symbol and restart boundary.</param>
     /// <param name="raster">The source pixels and frame geometry.</param>
@@ -66,9 +66,9 @@ internal static class JpegEncoderScan
         ReadOnlySpan<float> factors,
         int restartInterval,
         CancellationToken cancellationToken)
-        where TSink : IJpegEncoderBlockSink, allows ref struct
+        where TSink : struct, IJpegEncoderBlockSink, allows ref struct
     {
-        const int Block = JpegDctOrder.Coefficients;
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
         Span<float> samples = stackalloc float[JpegEncoderSampling.InkComponents * Block];
         Span<float> chroma = stackalloc float[JpegEncoderTables.TablePairs * Block];
         Span<int> coefficients = stackalloc int[Block];
@@ -91,9 +91,9 @@ internal static class JpegEncoderScan
         scoped JpegEncoderScanBuffers buffers,
         int restartInterval,
         CancellationToken cancellationToken)
-        where TSink : IJpegEncoderBlockSink, allows ref struct
+        where TSink : struct, IJpegEncoderBlockSink, allows ref struct
     {
-        const int Side = JpegDctOrder.Side;
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
         const int RestartMask = JpegMarker.DefineRestart7 - JpegMarker.DefineRestart0;
         var unitWidth = raster.Sampling.Horizontal * Side;
         var unitHeight = raster.Sampling.Vertical * Side;
@@ -133,13 +133,13 @@ internal static class JpegEncoderScan
     /// <typeparam name="TSink">The consumer of the scan symbols.</typeparam>
     /// <param name="sink">The operation on each Huffman symbol.</param>
     /// <param name="raster">The source pixels and frame geometry.</param>
-    /// <param name="buffers">The scratch blocks and retained DC predictors.</param>
+    /// <param name="buffers">The scratch blocks and retained average predictors.</param>
     /// <param name="left">The first column of the unit.</param>
     /// <param name="top">The first row of the unit.</param>
     private static void WriteUnit<TSink>(scoped ref TSink sink, scoped JpegEncoderRaster raster, scoped JpegEncoderScanBuffers buffers, int left, int top)
-        where TSink : IJpegEncoderBlockSink, allows ref struct
+        where TSink : struct, IJpegEncoderBlockSink, allows ref struct
     {
-        const int Block = JpegDctOrder.Coefficients;
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
         if (raster.Sampling.Components == 1)
         {
             var luma = buffers.Samples[..Block];
@@ -168,15 +168,15 @@ internal static class JpegEncoderScan
     /// <param name="samples">The output planes in scan order.</param>
     private static void ReadFullUnit(JpegEncoderRaster raster, int left, int top, Span<float> samples)
     {
-        const int BlackOffset = JpegEncoderSampling.BlackComponent * JpegDctOrder.Coefficients;
-        if (raster.Sampling.Color == JpegColor.AdobeCmyk)
+        const int BlackOffset = JpegEncoderSampling.BlackComponent * JpegDiscreteCosineTransformOrder.Coefficients;
+        if (raster.Sampling.Color == JpegColor.AdobeCyanMagentaYellowBlack)
         {
             JpegEncoderInk.ReadBlock(raster, left, top, samples);
             return;
         }
 
         JpegEncoderColours.ReadBlock(raster, left, top, samples);
-        if (raster.Sampling.Color == JpegColor.Ycck)
+        if (raster.Sampling.Color == JpegColor.LumaChromaBlack)
         {
             JpegEncoderInk.ReadBlock(raster, left, top, samples[BlackOffset..]);
         }
@@ -186,19 +186,19 @@ internal static class JpegEncoderScan
     /// <typeparam name="TSink">The consumer of the scan symbols.</typeparam>
     /// <param name="sink">The operation on each Huffman symbol.</param>
     /// <param name="raster">The source pixels and frame geometry.</param>
-    /// <param name="buffers">The scratch blocks and retained DC predictors.</param>
+    /// <param name="buffers">The scratch blocks and retained average predictors.</param>
     /// <param name="left">The first column of the unit.</param>
     /// <param name="top">The first row of the unit.</param>
     private static void WriteSubsampledUnit<TSink>(scoped ref TSink sink, scoped JpegEncoderRaster raster, scoped JpegEncoderScanBuffers buffers, int left, int top)
-        where TSink : IJpegEncoderBlockSink, allows ref struct
+        where TSink : struct, IJpegEncoderBlockSink, allows ref struct
     {
-        const int Side = JpegDctOrder.Side;
-        const int Block = JpegDctOrder.Coefficients;
-        const int CrComponent = JpegEncoderSampling.ColourComponents - 1;
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
+        const int ChromaRedComponent = JpegEncoderSampling.ColourComponents - 1;
         var vertical = raster.Sampling.Vertical;
         var luma = buffers.Samples[..Block];
-        var cb = buffers.Samples.Slice(Block, Block);
-        var cr = buffers.Samples.Slice(CrComponent * Block, Block);
+        var chromaBlue = buffers.Samples.Slice(Block, Block);
+        var chromaRed = buffers.Samples.Slice(ChromaRedComponent * Block, Block);
         var blueChroma = buffers.Chroma[..Block];
         var redChroma = buffers.Chroma[Block..];
         for (var row = 0; row < vertical; row++)
@@ -208,20 +208,20 @@ internal static class JpegEncoderScan
                 var tileOffset = (row * Block / vertical) + (column * Side / JpegEncoderSampling.HalfChroma);
                 JpegEncoderColours.ReadBlock(raster, left + (column * Side), top + (row * Side), buffers.Samples);
                 WriteBlock(ref sink, buffers, luma, 0, 0);
-                JpegEncoderChroma.ReduceTile(cb, blueChroma[tileOffset..], vertical);
-                JpegEncoderChroma.ReduceTile(cr, redChroma[tileOffset..], vertical);
+                JpegEncoderChroma.ReduceTile(chromaBlue, blueChroma[tileOffset..], vertical);
+                JpegEncoderChroma.ReduceTile(chromaRed, redChroma[tileOffset..], vertical);
             }
         }
 
         WriteBlock(ref sink, buffers, blueChroma, 1, 1);
-        WriteBlock(ref sink, buffers, redChroma, CrComponent, 1);
-        if (raster.Sampling.Color == JpegColor.Ycck)
+        WriteBlock(ref sink, buffers, redChroma, ChromaRedComponent, 1);
+        if (raster.Sampling.Color == JpegColor.LumaChromaBlack)
         {
             WriteBlackGrid(ref sink, raster, buffers, left, top);
         }
     }
 
-    /// <summary>Writes full-resolution black blocks in MCU raster order after Cb and Cr (T.81 A.2.3).</summary>
+    /// <summary>Writes full-resolution black blocks in minimum coded unit raster order after Cb and Cr (T.81 A.2.3).</summary>
     /// <typeparam name="TSink">The consumer of the scan symbols.</typeparam>
     /// <param name="sink">The operation on each Huffman symbol.</param>
     /// <param name="raster">The CMYK input and frame sampling.</param>
@@ -229,10 +229,10 @@ internal static class JpegEncoderScan
     /// <param name="left">The first column of the unit.</param>
     /// <param name="top">The first row of the unit.</param>
     private static void WriteBlackGrid<TSink>(scoped ref TSink sink, scoped JpegEncoderRaster raster, scoped JpegEncoderScanBuffers buffers, int left, int top)
-        where TSink : IJpegEncoderBlockSink, allows ref struct
+        where TSink : struct, IJpegEncoderBlockSink, allows ref struct
     {
-        const int Side = JpegDctOrder.Side;
-        var black = buffers.Samples[..JpegDctOrder.Coefficients];
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
+        var black = buffers.Samples[..JpegDiscreteCosineTransformOrder.Coefficients];
         for (var row = 0; row < raster.Sampling.Vertical; row++)
         {
             for (var column = 0; column < raster.Sampling.Horizontal; column++)
@@ -243,7 +243,7 @@ internal static class JpegEncoderScan
         }
     }
 
-    /// <summary>Transforms and writes a single block using the component's own DC history.</summary>
+    /// <summary>Transforms and writes a single block using the component's own average history.</summary>
     /// <typeparam name="TSink">The consumer of the scan symbols.</typeparam>
     /// <param name="sink">The operation on each Huffman symbol.</param>
     /// <param name="buffers">The quantisation factors, coefficient scratch and predictors.</param>
@@ -251,10 +251,10 @@ internal static class JpegEncoderScan
     /// <param name="component">The component index in the scan.</param>
     /// <param name="pair">The quantisation and Huffman table pair.</param>
     private static void WriteBlock<TSink>(scoped ref TSink sink, scoped JpegEncoderScanBuffers buffers, scoped ReadOnlySpan<float> samples, int component, int pair)
-        where TSink : IJpegEncoderBlockSink, allows ref struct
+        where TSink : struct, IJpegEncoderBlockSink, allows ref struct
     {
-        const int Block = JpegDctOrder.Coefficients;
-        JpegForwardDct.Transform(samples, buffers.Factors.Slice(pair * Block, Block), buffers.Coefficients);
+        const int Block = JpegDiscreteCosineTransformOrder.Coefficients;
+        JpegForwardDiscreteCosineTransform.Transform(samples, buffers.Factors.Slice(pair * Block, Block), buffers.Coefficients);
         sink.WriteBlock(buffers.Coefficients, pair, ref buffers.Predictors[component]);
     }
 }

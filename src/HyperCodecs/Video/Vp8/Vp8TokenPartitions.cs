@@ -28,28 +28,28 @@ internal ref struct Vp8TokenPartitions
     private const int Seventh = 6;
 
     /// <summary>The first coefficient partition reader.</summary>
-    private Vp8Bool _first;
+    private Vp8Boolean _first;
 
     /// <summary>The second coefficient partition reader.</summary>
-    private Vp8Bool _second;
+    private Vp8Boolean _second;
 
     /// <summary>The third coefficient partition reader.</summary>
-    private Vp8Bool _third;
+    private Vp8Boolean _third;
 
     /// <summary>The fourth coefficient partition reader.</summary>
-    private Vp8Bool _fourth;
+    private Vp8Boolean _fourth;
 
     /// <summary>The fifth coefficient partition reader.</summary>
-    private Vp8Bool _fifth;
+    private Vp8Boolean _fifth;
 
     /// <summary>The sixth coefficient partition reader.</summary>
-    private Vp8Bool _sixth;
+    private Vp8Boolean _sixth;
 
     /// <summary>The seventh coefficient partition reader.</summary>
-    private Vp8Bool _seventh;
+    private Vp8Boolean _seventh;
 
     /// <summary>The eighth coefficient partition reader.</summary>
-    private Vp8Bool _eighth;
+    private Vp8Boolean _eighth;
 
     /// <summary>Opens the coefficient partitions for the active macroblock rows.</summary>
     /// <param name="data">The partition length table and its bounded payload.</param>
@@ -77,7 +77,7 @@ internal ref struct Vp8TokenPartitions
 
             if (index < rows)
             {
-                Select(ref partitions, index) = Vp8Bool.OpenVideoTokens(data.Slice(offset, length));
+                Select(ref partitions, index) = Vp8Boolean.OpenVideoTokens(data.Slice(offset, length));
             }
 
             offset += length;
@@ -90,7 +90,7 @@ internal ref struct Vp8TokenPartitions
     /// <param name="partitions">The readers for the independent coefficient partitions.</param>
     /// <param name="index">The index within the corresponding table or partition list.</param>
     /// <returns>A reference to the reader for the selected coefficient partition.</returns>
-    internal static ref Vp8Bool Select(ref Vp8TokenPartitions partitions, int index)
+    internal static ref Vp8Boolean Select(ref Vp8TokenPartitions partitions, int index)
     {
         switch (index)
         {

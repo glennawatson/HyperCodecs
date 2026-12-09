@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using HyperCodecs;
 using HyperCodecs.H265;
 
@@ -44,32 +45,28 @@ internal sealed class VaApiH265Decoder : VideoDecoder
     /// <param name="track">The H.265 track.</param>
     /// <param name="failure">Receives why no decoder was made, when none was.</param>
     /// <returns>The decoder, or <see langword="null"/> when this system's graphics hardware cannot decode the track.</returns>
-    internal static VaApiH265Decoder? TryCreate(MediaTrack track, out DecoderFailure failure)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static VaApiH265Decoder? TryCreate(MediaTrack track, out DecoderFailure failure) => TryCreate(track, VaDisplay.DeviceFolder, out failure);
+
+    /// <summary>Makes a decoder for a track on the render nodes of a folder.</summary>
+    /// <param name="track">The H.265 track.</param>
+    /// <param name="folder">The folder of the render node files.</param>
+    /// <param name="failure">Receives why no decoder was made, when none was.</param>
+    /// <returns>The decoder, or <see langword="null"/> when the graphics hardware cannot decode the track.</returns>
+    internal static VaApiH265Decoder? TryCreate(MediaTrack track, string folder, out DecoderFailure failure)
     {
         ArgumentNullException.ThrowIfNull(track);
-        var sps = H265Decoder.ReadFirstSps(track);
-        if (sps is null)
+        var sequenceParameterSet = H265Decoder.ReadFirstSequenceParameterSet(track);
+        if (sequenceParameterSet is null)
         {
             failure = new("The H.265 configuration has no sequence parameter set", 0);
             return null;
         }
 
-        var hardware = VaApiH265Hardware.TryOpen(sps, out failure);
-        if (hardware is null)
-        {
-            return null;
-        }
+        var hardware = VaApiH265Hardware.TryOpen(sequenceParameterSet, folder, out failure);
 
-        try
-        {
-            return new(H265Decoder.CreateForHardware(track, hardware), hardware);
-        }
-        catch (NotSupportedException exception)
-        {
-            hardware.Dispose();
-            failure = new(exception.Message, 0);
-            return null;
-        }
+        // The hardware path only opens for streams the C# decoder reads too, so making the inner decoder cannot throw NotSupportedException.
+        return hardware is null ? null : new(H265Decoder.CreateForHardware(track, hardware), hardware);
     }
 
     /// <inheritdoc/>

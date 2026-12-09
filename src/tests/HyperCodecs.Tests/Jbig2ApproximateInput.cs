@@ -79,18 +79,18 @@ internal static class Jbig2ApproximateInput
         const int Two = 2;
         for (var row = 0; row < GlyphHeight; row++)
         {
-            var line = pixels.Slice((point.T + row) * stride, stride);
+            var line = pixels.Slice((point.Across + row) * stride, stride);
             for (var column = row % Two; column < GlyphWidth; column += Two)
             {
-                BilevelBitmap.Write(line, point.S + column, false);
+                BilevelBitmap.Write(line, point.Along + column, false);
             }
         }
 
-        var first = pixels.Slice(point.T * stride, stride);
+        var first = pixels.Slice(point.Across * stride, stride);
         for (var bits = (uint)variant; bits != 0; bits &= bits - 1)
         {
             var index = BitOperations.TrailingZeroCount(bits);
-            BilevelBitmap.Write(first, point.S + (index * Two) + 1, false);
+            BilevelBitmap.Write(first, point.Along + (index * Two) + 1, false);
         }
     }
 
@@ -103,9 +103,9 @@ internal static class Jbig2ApproximateInput
     private static int CountCell(ReadOnlySpan<byte> left, ReadOnlySpan<byte> right, int stride, TextPoint point)
     {
         var difference = 0;
-        for (var row = point.T; row < point.T + Cell; row++)
+        for (var row = point.Across; row < point.Across + Cell; row++)
         {
-            for (var column = point.S; column < point.S + Cell; column++)
+            for (var column = point.Along; column < point.Along + Cell; column++)
             {
                 difference += BilevelBitmap.Get(left, stride, column, row) ^ BilevelBitmap.Get(right, stride, column, row);
             }

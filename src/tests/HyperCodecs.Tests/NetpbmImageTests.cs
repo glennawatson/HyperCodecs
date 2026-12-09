@@ -31,7 +31,7 @@ public sealed class NetpbmImageTests
         var source = await File.ReadAllBytesAsync(path, cancellationToken);
         var expected = await File.ReadAllTextAsync($"{path}.sha256", cancellationToken);
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var decoded = ImageDecoders.Decode(source, pixels, cancellationToken);
         await Assert.That(size).IsEqualTo(new(Width, Height));
         await Assert.That(decoded).IsEqualTo(size);
@@ -47,7 +47,7 @@ public sealed class NetpbmImageTests
         const int Width = 2;
         var source = "P1\n# packed text\n2 1\n10\n"u8.ToArray();
         byte[] expected = [0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
-        var pixels = new byte[new ImageSize(Width, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(Width, 1).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
     }
@@ -61,7 +61,7 @@ public sealed class NetpbmImageTests
         const int Height = 2;
         byte[] source = [.."P4\n1 2\n"u8, 0x7F, 0x80];
         byte[] expected = [0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0xFF];
-        var pixels = new byte[new ImageSize(1, Height).RgbaByteCount];
+        var pixels = new byte[new ImageSize(1, Height).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
     }
@@ -74,7 +74,7 @@ public sealed class NetpbmImageTests
     {
         byte[] source = [.."P6\n1 1\n255# trailing header comment\n"u8, (byte)'\n', (byte)'#', (byte)' '];
         byte[] expected = [(byte)'\n', (byte)'#', (byte)' ', byte.MaxValue];
-        var pixels = new byte[new ImageSize(1, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(1, 1).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
     }
@@ -87,7 +87,7 @@ public sealed class NetpbmImageTests
     {
         byte[] source = [.."P7\r\n# test\r\nDEPTH 3\r\nHEIGHT 1\r\nWIDTH 1\r\nMAXVAL 1000\r\nTUPLTYPE GRAYSCALE_ALPHA\r\nENDHDR\r\n"u8, 0x01, 0xF4, 0, 0, 0, 0];
         byte[] expected = [0x80, 0x80, 0x80, 0];
-        var pixels = new byte[new ImageSize(1, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(1, 1).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
     }
@@ -126,7 +126,7 @@ public sealed class NetpbmImageTests
     public async Task Decode_InvalidSource_ThrowsInvalidData(string text, CancellationToken cancellationToken)
     {
         var source = Encoding.ASCII.GetBytes(text);
-        var pixels = new byte[new ImageSize(1, 1).RgbaByteCount];
+        var pixels = new byte[new ImageSize(1, 1).RedGreenBlueAlphaByteCount];
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -138,7 +138,7 @@ public sealed class NetpbmImageTests
     {
         var source = "P7\nWIDTH 1\nHEIGHT 1\nMAXVAL 255\nDEPTH 1\nTUPLTYPE rainfall\nENDHDR\nA"u8.ToArray();
         var size = ImageDecoders.GetSize(source, cancellationToken);
-        var pixels = new byte[size.RgbaByteCount];
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(size).IsEqualTo(new(1, 1));
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<NotSupportedException>();
     }

@@ -42,7 +42,7 @@ internal static class FitsHCompressCodes
     /// <param name="reader">The remaining bitplane stream.</param>
     /// <returns>The four occupancy bits.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static byte Read(ref MsbBitReader reader)
+    internal static byte Read(ref MostSignificantBitReader reader)
     {
         var entry = Lookup[(int)reader.Peek(LookupBits)];
         reader.Skip(entry >> MaskBits);
@@ -53,7 +53,7 @@ internal static class FitsHCompressCodes
     /// <param name="writer">The bitplane stream.</param>
     /// <param name="mask">The four occupancy bits.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void Write(scoped ref MsbBitWriter writer, int mask) => writer.Write(Codes[mask], Lengths[mask]);
+    internal static void Write(scoped ref MostSignificantBitWriter writer, int mask) => writer.Write(Codes[mask], Lengths[mask]);
 
     /// <summary>Gets the coded cost of one quadrant mask.</summary>
     /// <param name="mask">The four occupancy bits.</param>

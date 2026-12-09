@@ -12,7 +12,7 @@ namespace HyperCodecs.Images.Png;
 internal readonly record struct PngData(PngChunk Palette, PngChunk Transparency, PngChunk First, int CompressedLength)
 {
     /// <summary>The largest possible palette in a PNG.</summary>
-    internal const int MaxPaletteEntries = 256;
+    internal const int MaximumPaletteEntries = 256;
 
     /// <summary>The number of color samples in each palette entry.</summary>
     internal const int PaletteStride = 3;
@@ -102,7 +102,7 @@ internal readonly record struct PngData(PngChunk Palette, PngChunk Transparency,
     /// <exception cref="InvalidDataException">The palette is misplaced or has an invalid length or colour type.</exception>
     private static void ValidatePalette(int length, PngHeader header, uint previousPalette, uint previousTransparency)
     {
-        var capacity = header.Color == PngHeader.Indexed ? 1 << header.Depth : MaxPaletteEntries;
+        var capacity = header.Color == PngHeader.Indexed ? 1 << header.Depth : MaximumPaletteEntries;
         if (length == 0 || length % PaletteStride != 0 || length / PaletteStride > capacity
             || previousPalette != 0 || previousTransparency != 0 || header.Color is PngHeader.Gray or PngHeader.GrayAlpha)
         {
@@ -121,7 +121,7 @@ internal readonly record struct PngData(PngChunk Palette, PngChunk Transparency,
         var valid = color switch
         {
             PngHeader.Gray => length == sizeof(ushort),
-            PngHeader.Rgb => length == PaletteStride * sizeof(ushort),
+            PngHeader.RedGreenBlue => length == PaletteStride * sizeof(ushort),
             PngHeader.Indexed => length <= paletteEntries && paletteEntries > 0,
             _ => false,
         };

@@ -6,7 +6,7 @@ using System.Buffers.Binary;
 
 namespace HyperCodecs.Images.Bmp;
 
-/// <summary>Decodes DWORD-aligned Windows bitmap scanlines.</summary>
+/// <summary>Decodes double word-aligned Windows bitmap scanlines.</summary>
 internal static class BmpRows
 {
     /// <summary>The number of samples packed into one byte of 4-bit pixels.</summary>
@@ -63,15 +63,15 @@ internal static class BmpRows
         var header = layout.Header;
         switch (header.BitsPerPixel)
         {
-            case BmpHeader.BgrDepth:
+            case BmpHeader.BlueGreenRedDepth:
             {
-                BmpBgrRows.Decode(source, destination, BmpBgrRows.BgrBytes, BmpBgrRows.IsShuffleAccelerated);
+                BmpBlueGreenRedRows.Decode(source, destination, BmpBlueGreenRedRows.BlueGreenRedBytes, BmpBlueGreenRedRows.IsShuffleAccelerated);
                 break;
             }
 
-            case BmpHeader.DwordDepth when header.Compression == BmpCompression.Rgb:
+            case BmpHeader.DoubleWordDepth when header.Compression == BmpCompression.RedGreenBlue:
             {
-                BmpBgrRows.Decode(source, destination, sizeof(uint), BmpBgrRows.IsShuffleAccelerated);
+                BmpBlueGreenRedRows.Decode(source, destination, sizeof(uint), BmpBlueGreenRedRows.IsShuffleAccelerated);
                 break;
             }
 
@@ -81,7 +81,7 @@ internal static class BmpRows
                 break;
             }
 
-            case BmpHeader.DwordDepth:
+            case BmpHeader.DoubleWordDepth:
             {
                 DecodeMasked(source, destination, layout.Masks, sizeof(uint));
                 break;

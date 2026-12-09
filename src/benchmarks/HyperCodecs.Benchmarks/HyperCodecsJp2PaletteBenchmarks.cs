@@ -29,8 +29,8 @@ public class HyperCodecsJp2PaletteBenchmarks
     public void Setup()
     {
         var raw = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", IndexFixture));
-        _source = Mixed ? Jp2PaletteInput.BuildMixedRgb(raw) : Jp2PaletteInput.BuildRgb(raw);
-        _pixels = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RgbaByteCount];
+        _source = Mixed ? Jp2PaletteInput.BuildMixedRedGreenBlue(raw) : Jp2PaletteInput.BuildRedGreenBlue(raw);
+        _pixels = new byte[ImageDecoders.GetSize(_source, CancellationToken.None).RedGreenBlueAlphaByteCount];
     }
 
     /// <summary>Decodes and maps the index plane into a packed output.</summary>

@@ -113,7 +113,7 @@ internal ref struct MpegVideoPacketHeaders(MpegVideoSequence sequence)
     /// <exception cref="NotSupportedException">The sequence uses scalable coding.</exception>
     private void ReadExtension(scoped ReadOnlySpan<byte> source, scoped Span<byte> matrices)
     {
-        var bits = new MsbBitReader(source);
+        var bits = new MostSignificantBitReader(source);
         var identifier = bits.Read(MpegVideoHeaders.ExtensionBits);
         switch (identifier)
         {

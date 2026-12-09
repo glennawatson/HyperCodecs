@@ -10,7 +10,7 @@ namespace HyperCodecs.Aac;
 /// One coded channel: what the frame being decoded says about it, the spectrum, and the overlap kept for the next frame. The frame
 /// arrays are overwritten by every frame; only the overlap and the window shape live on between frames.
 /// </summary>
-[DebuggerDisplay("AacChannel: sequence {WindowSequence}, {MaxSfb} bands")]
+[DebuggerDisplay("AacChannel: sequence {WindowSequence}, {MaximumScaleFactorBand} bands")]
 internal sealed class AacChannel
 {
     /// <summary>The coefficients of a long window.</summary>
@@ -29,10 +29,10 @@ internal sealed class AacChannel
     internal const int EightShortSequence = 2;
 
     /// <summary>The most TNS filters a window has.</summary>
-    internal const int TnsFilters = 3;
+    internal const int TemporalNoiseShapingFilters = 3;
 
     /// <summary>The most coefficients of a TNS filter.</summary>
-    internal const int TnsOrder = 32;
+    internal const int TemporalNoiseShapingOrder = 32;
 
     /// <summary>The most pulses.</summary>
     internal const int PulseSlots = 4;
@@ -62,22 +62,22 @@ internal sealed class AacChannel
     internal int[] PulseAmplitude { get; } = new int[PulseSlots];
 
     /// <summary>Gets the number of TNS filters of each window.</summary>
-    internal byte[] TnsFilterCount { get; } = new byte[ShortCount];
+    internal byte[] TemporalNoiseShapingFilterCount { get; } = new byte[ShortCount];
 
     /// <summary>Gets the number of bands each TNS filter covers, by window then filter.</summary>
-    internal byte[] TnsLength { get; } = new byte[ShortCount * TnsFilters];
+    internal byte[] TemporalNoiseShapingLength { get; } = new byte[ShortCount * TemporalNoiseShapingFilters];
 
     /// <summary>Gets the order of each TNS filter, by window then filter.</summary>
-    internal byte[] TnsFilterOrder { get; } = new byte[ShortCount * TnsFilters];
+    internal byte[] TemporalNoiseShapingFilterOrder { get; } = new byte[ShortCount * TemporalNoiseShapingFilters];
 
     /// <summary>Gets whether each TNS filter runs from the top of its range down, by window then filter.</summary>
-    internal bool[] TnsDownward { get; } = new bool[ShortCount * TnsFilters];
+    internal bool[] TemporalNoiseShapingDownward { get; } = new bool[ShortCount * TemporalNoiseShapingFilters];
 
     /// <summary>Gets the quantised coefficients of each TNS filter, by window, filter and coefficient.</summary>
-    internal sbyte[] TnsCoefficients { get; } = new sbyte[ShortCount * TnsFilters * TnsOrder];
+    internal sbyte[] TemporalNoiseShapingCoefficients { get; } = new sbyte[ShortCount * TemporalNoiseShapingFilters * TemporalNoiseShapingOrder];
 
     /// <summary>Gets the bits of the TNS coefficients before any compression, by window.</summary>
-    internal byte[] TnsResolution { get; } = new byte[ShortCount];
+    internal byte[] TemporalNoiseShapingResolution { get; } = new byte[ShortCount];
 
     /// <summary>Gets or sets the window sequence: 0 long, 1 long start, 2 eight short, 3 long stop.</summary>
     internal int WindowSequence { get; set; }
@@ -89,7 +89,7 @@ internal sealed class AacChannel
     internal int PreviousShape { get; set; }
 
     /// <summary>Gets or sets the number of bands coded in each window.</summary>
-    internal int MaxSfb { get; set; }
+    internal int MaximumScaleFactorBand { get; set; }
 
     /// <summary>Gets or sets the number of groups of windows.</summary>
     internal int GroupCount { get; set; }
@@ -104,7 +104,7 @@ internal sealed class AacChannel
     internal int PulseStartBand { get; set; }
 
     /// <summary>Gets or sets a value indicating whether the frame has TNS.</summary>
-    internal bool HasTns { get; set; }
+    internal bool HasTemporalNoiseShaping { get; set; }
 
     /// <summary>Gets a value indicating whether the frame is eight short windows.</summary>
     internal bool IsShort => WindowSequence == EightShortSequence;
@@ -114,11 +114,11 @@ internal sealed class AacChannel
 
     /// <summary>Copies what the first channel of a pair says about the windows, for a pair that shares it.</summary>
     /// <param name="other">The channel to copy from.</param>
-    internal void CopyWindowInfo(AacChannel other)
+    internal void CopyWindowInformation(AacChannel other)
     {
         WindowSequence = other.WindowSequence;
         WindowShape = other.WindowShape;
-        MaxSfb = other.MaxSfb;
+        MaximumScaleFactorBand = other.MaximumScaleFactorBand;
         GroupCount = other.GroupCount;
         other.GroupLength.CopyTo(GroupLength, 0);
     }

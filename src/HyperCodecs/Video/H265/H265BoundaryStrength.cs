@@ -21,7 +21,13 @@ internal static class H265BoundaryStrength
     /// <param name="followingReferences">The reference lists of the slice that holds the Q block.</param>
     /// <param name="transformEdge">Whether the edge is also a transform block edge.</param>
     /// <returns>0, 1 or 2.</returns>
-    internal static int Of(H265Picture picture, int precedingBlockIndex, int followingBlockIndex, H265SliceRefs? precedingReferences, H265SliceRefs? followingReferences, bool transformEdge)
+    internal static int Of(
+        H265Picture picture,
+        int precedingBlockIndex,
+        int followingBlockIndex,
+        H265SliceReferences precedingReferences,
+        H265SliceReferences followingReferences,
+        bool transformEdge)
     {
         if (picture.Kind[precedingBlockIndex] == H265Picture.Intra || picture.Kind[followingBlockIndex] == H265Picture.Intra)
         {
@@ -33,11 +39,6 @@ internal static class H265BoundaryStrength
             return 1;
         }
 
-        if (precedingReferences is null || followingReferences is null)
-        {
-            return 0;
-        }
-
         return MotionDiffers(picture.Motion[precedingBlockIndex], precedingReferences, picture.Motion[followingBlockIndex], followingReferences) ? 1 : 0;
     }
 
@@ -47,7 +48,11 @@ internal static class H265BoundaryStrength
     /// <param name="followingMotion">The motion of the Q block.</param>
     /// <param name="followingReferences">The reference lists of the Q block's slice.</param>
     /// <returns><see langword="true"/> when the edge has strength 1.</returns>
-    private static bool MotionDiffers(H265PuMotion precedingMotion, H265SliceRefs precedingReferences, H265PuMotion followingMotion, H265SliceRefs followingReferences)
+    internal static bool MotionDiffers(
+        H265PredictionUnitMotion precedingMotion,
+        H265SliceReferences precedingReferences,
+        H265PredictionUnitMotion followingMotion,
+        H265SliceReferences followingReferences)
     {
         var precedingListCount = ListCount(precedingMotion);
         if (precedingListCount != ListCount(followingMotion))
@@ -57,25 +62,25 @@ internal static class H265BoundaryStrength
 
         return precedingListCount == 1
             ? SingleReference(precedingMotion, precedingReferences) != SingleReference(followingMotion, followingReferences) || Far(SingleVector(precedingMotion), SingleVector(followingMotion))
-            : BiMotionDiffers(precedingMotion, precedingReferences, followingMotion, followingReferences);
+            : BidirectionalMotionDiffers(precedingMotion, precedingReferences, followingMotion, followingReferences);
     }
 
     /// <summary>Counts the reference lists a block predicts from.</summary>
     /// <param name="motion">The motion.</param>
     /// <returns>1 or 2 for an inter block.</returns>
-    private static int ListCount(H265PuMotion motion) => (motion.UsesList0 ? 1 : 0) + (motion.UsesList1 ? 1 : 0);
+    private static int ListCount(H265PredictionUnitMotion motion) => (motion.UsesList0 ? 1 : 0) + (motion.UsesList1 ? 1 : 0);
 
     /// <summary>Gets the picture order count of the one reference a block predicts from.</summary>
     /// <param name="motion">The motion.</param>
-    /// <param name="refs">The reference lists of the block's slice.</param>
+    /// <param name="references">The reference lists of the block's slice.</param>
     /// <returns>The picture order count.</returns>
-    private static int SingleReference(H265PuMotion motion, H265SliceRefs refs) =>
-        motion.UsesList0 ? refs.Poc0[motion.RefIdx0] : refs.Poc1[motion.RefIdx1];
+    private static int SingleReference(H265PredictionUnitMotion motion, H265SliceReferences references) =>
+        motion.UsesList0 ? references.PictureOrderCount0[motion.ReferenceIndex0] : references.PictureOrderCount1[motion.ReferenceIndex1];
 
     /// <summary>Gets the vector of the one list a block predicts from.</summary>
     /// <param name="motion">The motion.</param>
     /// <returns>The vector.</returns>
-    private static MotionVector SingleVector(H265PuMotion motion) => motion.UsesList0 ? motion.Vector0 : motion.Vector1;
+    private static MotionVector SingleVector(H265PredictionUnitMotion motion) => motion.UsesList0 ? motion.Vector0 : motion.Vector1;
 
     /// <summary>Compares the motion of two bi-predicted blocks.</summary>
     /// <param name="precedingMotion">The motion of the P block.</param>
@@ -83,12 +88,16 @@ internal static class H265BoundaryStrength
     /// <param name="followingMotion">The motion of the Q block.</param>
     /// <param name="followingReferences">The reference lists of the Q block's slice.</param>
     /// <returns><see langword="true"/> when the edge has strength 1.</returns>
-    private static bool BiMotionDiffers(H265PuMotion precedingMotion, H265SliceRefs precedingReferences, H265PuMotion followingMotion, H265SliceRefs followingReferences)
+    private static bool BidirectionalMotionDiffers(
+        H265PredictionUnitMotion precedingMotion,
+        H265SliceReferences precedingReferences,
+        H265PredictionUnitMotion followingMotion,
+        H265SliceReferences followingReferences)
     {
-        var precedingPictureOrder0 = precedingReferences.Poc0[precedingMotion.RefIdx0];
-        var precedingPictureOrder1 = precedingReferences.Poc1[precedingMotion.RefIdx1];
-        var followingPictureOrder0 = followingReferences.Poc0[followingMotion.RefIdx0];
-        var followingPictureOrder1 = followingReferences.Poc1[followingMotion.RefIdx1];
+        var precedingPictureOrder0 = precedingReferences.PictureOrderCount0[precedingMotion.ReferenceIndex0];
+        var precedingPictureOrder1 = precedingReferences.PictureOrderCount1[precedingMotion.ReferenceIndex1];
+        var followingPictureOrder0 = followingReferences.PictureOrderCount0[followingMotion.ReferenceIndex0];
+        var followingPictureOrder1 = followingReferences.PictureOrderCount1[followingMotion.ReferenceIndex1];
         var straight = Far(precedingMotion.Vector0, followingMotion.Vector0) || Far(precedingMotion.Vector1, followingMotion.Vector1);
         var crossed = Far(precedingMotion.Vector0, followingMotion.Vector1) || Far(precedingMotion.Vector1, followingMotion.Vector0);
         if (precedingPictureOrder0 == followingPictureOrder0 && precedingPictureOrder1 == followingPictureOrder1)

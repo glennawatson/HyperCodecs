@@ -15,7 +15,7 @@ public class Vp8DecoderBenchmarks
     private const int PreviewWidth = 513;
 
     /// <summary>A common high-definition coded width.</summary>
-    private const int HdWidth = 1280;
+    private const int HighDefinitionWidth = 1280;
 
     /// <summary>The numerator of the height-to-width ratio.</summary>
     private const int HeightNumerator = 9;
@@ -39,7 +39,7 @@ public class Vp8DecoderBenchmarks
     private MediaPacket _fractional = new();
 
     /// <summary>Gets or sets the coded width of the benchmark packets.</summary>
-    [Params(PreviewWidth, HdWidth)]
+    [Params(PreviewWidth, HighDefinitionWidth)]
     public int Width { get; set; }
 
     /// <summary>Encodes deterministic packets and warms the decoder and output pool.</summary>

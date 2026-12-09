@@ -8,7 +8,7 @@ namespace HyperCodecs.H264;
 internal static class H264Tables
 {
     /// <summary>The first value of the quantiser index from which the chroma quantiser differs from it.</summary>
-    internal const int ChromaQpKnee = 30;
+    internal const int ChromaQuantiserKnee = 30;
 
     /// <summary>Gets the raster index (row times 8 plus column) of each position in the zig-zag scan of an 8x8 block (Table 8-14).</summary>
     internal static ReadOnlySpan<byte> ZigZag8x8 =>
@@ -29,10 +29,10 @@ internal static class H264Tables
     internal static ReadOnlySpan<byte> BlockRow => [0x0, 0x0, 0x1, 0x1, 0x0, 0x0, 0x1, 0x1, 0x2, 0x2, 0x3, 0x3, 0x2, 0x2, 0x3, 0x3];
 
     /// <summary>Gets the chroma quantiser for each luma-derived index from 30 to 51.</summary>
-    private static ReadOnlySpan<byte> ChromaQpAbove => [0x1D, 0x1E, 0x1F, 0x20, 0x20, 0x21, 0x22, 0x22, 0x23, 0x23, 0x24, 0x24, 0x25, 0x25, 0x25, 0x26, 0x26, 0x26, 0x27, 0x27, 0x27, 0x27];
+    private static ReadOnlySpan<byte> ChromaQuantiserAbove => [0x1D, 0x1E, 0x1F, 0x20, 0x20, 0x21, 0x22, 0x22, 0x23, 0x23, 0x24, 0x24, 0x25, 0x25, 0x25, 0x26, 0x26, 0x26, 0x27, 0x27, 0x27, 0x27];
 
     /// <summary>Maps the quantiser index of a chroma component to its quantiser.</summary>
     /// <param name="index">The index, already clipped to 0 to 51.</param>
     /// <returns>The chroma quantiser.</returns>
-    internal static int ChromaQp(int index) => index < ChromaQpKnee ? index : ChromaQpAbove[index - ChromaQpKnee];
+    internal static int ChromaQuantiser(int index) => index < ChromaQuantiserKnee ? index : ChromaQuantiserAbove[index - ChromaQuantiserKnee];
 }

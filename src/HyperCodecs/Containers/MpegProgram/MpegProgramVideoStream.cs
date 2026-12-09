@@ -7,7 +7,7 @@ namespace HyperCodecs.Containers.MpegProgram;
 /// <summary>Presents the indexed video payloads as one seekable bitstream without copying the complete stream.</summary>
 /// <param name="source">The original program stream.</param>
 /// <param name="segments">The physical and logical position of each video payload.</param>
-internal sealed class MpegProgramVideoStream(Stream source, List<MpegProgramVideoSegment> segments) : Stream
+internal sealed class MpegProgramVideoStream(Stream source, ContainerPooledList<MpegProgramVideoSegment> segments) : Stream
 {
     /// <summary>The next byte in the joined video stream.</summary>
     private long _position;
@@ -25,7 +25,7 @@ internal sealed class MpegProgramVideoStream(Stream source, List<MpegProgramVide
     public override bool CanWrite => false;
 
     /// <inheritdoc/>
-    public override long Length => segments[^1].VideoEnd;
+    public override long Length => segments.Count == 0 ? 0 : segments.Items[^1].VideoEnd;
 
     /// <inheritdoc/>
     public override long Position
@@ -37,9 +37,6 @@ internal sealed class MpegProgramVideoStream(Stream source, List<MpegProgramVide
             _position = value;
         }
     }
-
-    /// <summary>Gets or sets a value indicating whether disposal closes the original stream.</summary>
-    internal bool OwnsSource { get; set; }
 
     /// <inheritdoc/>
     public override void Flush()
@@ -83,17 +80,6 @@ internal sealed class MpegProgramVideoStream(Stream source, List<MpegProgramVide
     /// <inheritdoc/>
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
-    /// <inheritdoc/>
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing && OwnsSource)
-        {
-            source.Dispose();
-        }
-
-        base.Dispose(disposing);
-    }
-
     /// <summary>Fills the destination across packet boundaries in elementary-stream order.</summary>
     /// <param name="buffer">The destination for the joined video bytes.</param>
     /// <returns>The number of bytes read before filling the buffer or reaching end of stream.</returns>
@@ -102,7 +88,7 @@ internal sealed class MpegProgramVideoStream(Stream source, List<MpegProgramVide
         var written = 0;
         while (written < buffer.Length && _segmentIndex < segments.Count)
         {
-            var segment = segments[_segmentIndex];
+            var segment = segments.Items[_segmentIndex];
             var relative = (int)(_position - segment.VideoOffset);
             var length = Math.Min(segment.Length - relative, buffer.Length - written);
             source.Position = segment.FileOffset + relative;
@@ -126,17 +112,18 @@ internal sealed class MpegProgramVideoStream(Stream source, List<MpegProgramVide
     /// <summary>Finds the segment containing the next byte after a position change.</summary>
     private void FindSegment()
     {
-        if (_segmentIndex < segments.Count && _position >= segments[_segmentIndex].VideoOffset && _position < segments[_segmentIndex].VideoEnd)
+        var items = segments.Items;
+        if (_segmentIndex < items.Length && _position >= items[_segmentIndex].VideoOffset && _position < items[_segmentIndex].VideoEnd)
         {
             return;
         }
 
         var first = 0;
-        var end = segments.Count;
+        var end = items.Length;
         while (first < end)
         {
             var middle = first + ((end - first) >> 1);
-            if (segments[middle].VideoEnd <= _position)
+            if (items[middle].VideoEnd <= _position)
             {
                 first = middle + 1;
             }

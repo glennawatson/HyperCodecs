@@ -52,13 +52,13 @@ public class PcxEncoderBenchmarks
     public void Setup()
     {
         _size = new(Width, Width / AspectRatio);
-        _pixels = new byte[_size.RgbaByteCount];
+        _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         if (Noise)
         {
             new SeededRandom(NoiseSeed).NextBytes(_pixels);
         }
 
-        _ = _writer.GetSpan(PcxHeader.Length + ((Width + (Width & 1)) * _size.Height * PcxHeader.RgbPlanes * RunBytes));
+        _ = _writer.GetSpan(PcxHeader.Length + ((Width + (Width & 1)) * _size.Height * PcxHeader.RedGreenBluePlanes * RunBytes));
     }
 
     /// <summary>Writes one planar PCX to the reusable buffer.</summary>

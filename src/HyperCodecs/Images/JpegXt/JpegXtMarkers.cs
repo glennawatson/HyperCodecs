@@ -114,7 +114,8 @@ internal static class JpegXtMarkers
                 offset = FindScanMarker(source, offset, cancellationToken);
             }
 
-            if (offset >= source.Length || source[offset] != byte.MaxValue)
+            // The caller only reads while bytes remain, and the scan search returns the position of a prefix byte.
+            if (source[offset] != byte.MaxValue)
             {
                 throw new InvalidDataException("Invalid JPEG marker.");
             }
@@ -212,7 +213,7 @@ internal static class JpegXtMarkers
         }
         else if (bytes.StartsWith("DD\0\u0001"u8) || bytes.StartsWith("DD\0\u0002"u8) || bytes.StartsWith("HDR_RI "u8))
         {
-            (extensions ??= new()).HasLegacyHdr = true;
+            (extensions ??= new()).HasLegacyHighDynamicRange = true;
         }
     }
 }

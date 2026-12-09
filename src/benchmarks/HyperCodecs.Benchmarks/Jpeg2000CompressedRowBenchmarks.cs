@@ -32,7 +32,7 @@ public class Jpeg2000CompressedRowBenchmarks
         var page = new ImageSize(PageWidth, PageHeight);
         var detailed = new ImageSize(TextureWidth, TextureHeight);
         _empty = Encode(new(EmptyLevels, page, default, 1, 0), false);
-        _detailed = Encode(new(DetailedLevels, detailed, default, Layers, 0) { Progression = Jpeg2000Progression.Rlcp }, true);
+        _detailed = Encode(new(DetailedLevels, detailed, default, Layers, 0) { Progression = Jpeg2000Progression.ResolutionLayerComponentPosition }, true);
     }
 
     /// <summary>Decodes the large page whose packets have no coefficients.</summary>
