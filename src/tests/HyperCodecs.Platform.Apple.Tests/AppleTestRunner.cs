@@ -19,6 +19,9 @@ internal static class AppleTestRunner
     /// <summary>The folder for the TRX report inside the app's documents.</summary>
     private const string ResultsFolder = "TestResults";
 
+    /// <summary>The TRX report's file name, fixed so its path can be reported before the run.</summary>
+    private const string TrxFileName = "results.trx";
+
     /// <summary>The exit code when the test run could not start.</summary>
     private const int RunFailed = 1;
 
@@ -38,20 +41,23 @@ internal static class AppleTestRunner
     }
 
     /// <summary>Gets the testing platform arguments: those the app was started with, plus the TRX report the first launch adds.</summary>
+    /// <param name="trxPath">The TRX report's path when this launch adds it; otherwise <see langword="null"/>.</param>
     /// <returns>The arguments.</returns>
-    private static string[] ArgumentsFor()
+    private static string[] ArgumentsFor(out string? trxPath)
     {
         var launch = Environment.GetCommandLineArgs() is [_, .. var rest] ? rest : [];
 
         // The testing platform relaunches the app with these options already present.
         if (launch.Contains("--results-directory"))
         {
+            trxPath = null;
             return launch;
         }
 
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         var results = Path.Combine(documents.Length > 0 ? documents : Path.GetTempPath(), ResultsFolder);
-        return [.. launch, "--results-directory", results, "--report-trx", "--no-progress", "--no-ansi"];
+        trxPath = Path.Combine(results, TrxFileName);
+        return [.. launch, "--results-directory", results, "--report-trx", "--report-trx-filename", TrxFileName, "--no-progress", "--no-ansi"];
     }
 
     /// <summary>Runs the tests in this process, reports them and exits with the testing platform's exit code.</summary>
@@ -61,7 +67,15 @@ internal static class AppleTestRunner
     {
         try
         {
-            var arguments = ArgumentsFor();
+            var arguments = ArgumentsFor(out var trxPath);
+
+            // The simulator console can drop the output written just before the process exits. Reporting the TRX path first lets the
+            // launcher read the results from the report even when the closing lines are lost.
+            if (trxPath is not null)
+            {
+                reporter.WriteResultsPath(trxPath);
+            }
+
             var builder = await TestApplication.CreateBuilderAsync(arguments).ConfigureAwait(false);
             builder.AddSelfRegisteredExtensions(arguments);
             builder.TestHost.AddDataConsumer(_ => reporter);

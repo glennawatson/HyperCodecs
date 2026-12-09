@@ -68,7 +68,7 @@ internal sealed class AppleTestOutputReporter : IDataConsumer
 
             case SessionFileArtifact artifact when artifact.FileInfo.Extension.Equals(".trx", StringComparison.OrdinalIgnoreCase):
             {
-                WriteResult("resultsPath", artifact.FileInfo.FullName);
+                WriteResultsPath(artifact.FileInfo.FullName);
                 break;
             }
         }
@@ -83,6 +83,10 @@ internal sealed class AppleTestOutputReporter : IDataConsumer
         WriteResult("failed", Volatile.Read(ref _failed).ToString(CultureInfo.InvariantCulture));
         WriteResult("skipped", Volatile.Read(ref _skipped).ToString(CultureInfo.InvariantCulture));
     }
+
+    /// <summary>Writes the path of the TRX report the launcher reads the results from.</summary>
+    /// <param name="path">The report's path.</param>
+    internal void WriteResultsPath(string path) => WriteResult("resultsPath", path);
 
     /// <summary>Writes why the run failed to start.</summary>
     /// <param name="message">The failure.</param>
