@@ -50,7 +50,7 @@ internal static class PremultipliedAlpha
                 // Each alpha byte multiplies its own pixel; the alpha lane multiplies by 255, which leaves it unchanged.
                 // Opaque pixels are unchanged by the multiply, so a run of them skips it.
                 var factors = Vector256.Shuffle(pixels, FramePixel.AlphaBroadcast256) | FramePixel.AlphaLanes256;
-                var premultiplied = (pixels | colourLanes) == Vector256<byte>.AllBitsSet ? pixels : MultiplyWide(pixels, factors);
+                var premultiplied = (pixels | colourLanes) == Vector256<byte>.AllBitsSet ? pixels : ByteScale.Multiply(pixels, factors);
                 premultiplied.StoreUnsafe(ref to, (nuint)index);
             }
         }
@@ -62,7 +62,7 @@ internal static class PremultipliedAlpha
             {
                 var pixels = Vector128.LoadUnsafe(ref from, (nuint)index);
                 var factors = Vector128.Shuffle(pixels, FramePixel.AlphaBroadcast) | FramePixel.AlphaLanes;
-                var premultiplied = (pixels | colourLanes) == Vector128<byte>.AllBitsSet ? pixels : Multiply(pixels, factors);
+                var premultiplied = (pixels | colourLanes) == Vector128<byte>.AllBitsSet ? pixels : ByteScale.Multiply(pixels, factors);
                 premultiplied.StoreUnsafe(ref to, (nuint)index);
             }
         }
@@ -72,7 +72,7 @@ internal static class PremultipliedAlpha
             var alpha = source[index + AlphaIndex];
             for (var channel = index; channel < index + AlphaIndex; channel++)
             {
-                destination[channel] = (byte)DivideBy255(source[channel] * alpha);
+                destination[channel] = (byte)ByteScale.DivideBy255(source[channel] * alpha);
             }
 
             destination[index + AlphaIndex] = alpha;
@@ -126,16 +126,6 @@ internal static class PremultipliedAlpha
         }
     }
 
-    /// <summary>Divides a product of two channel values by 255, rounding to nearest.</summary>
-    /// <param name="product">The product, at most 255 times 255.</param>
-    /// <returns>The rounded quotient.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int DivideBy255(int product)
-    {
-        var biased = product + RoundingBias;
-        return (biased + (biased >> ByteShift)) >> ByteShift;
-    }
-
     /// <summary>Divides one premultiplied pixel's colour channels by its alpha.</summary>
     /// <param name="source">The premultiplied pixel.</param>
     /// <param name="destination">The straight pixel.</param>
@@ -155,41 +145,6 @@ internal static class PremultipliedAlpha
         }
 
         destination[AlphaIndex] = (byte)alpha;
-    }
-
-    /// <summary>Multiplies sixteen channel values by sixteen factors out of 255, rounding to nearest.</summary>
-    /// <param name="values">The channel values.</param>
-    /// <param name="factors">The factors.</param>
-    /// <returns>The scaled channel values.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<byte> Multiply(Vector128<byte> values, Vector128<byte> factors)
-    {
-        var low = DivideBy255(Vector128.WidenLower(values) * Vector128.WidenLower(factors));
-        var high = DivideBy255(Vector128.WidenUpper(values) * Vector128.WidenUpper(factors));
-        return Vector128.Narrow(low, high);
-    }
-
-    /// <summary>Multiplies thirty-two channel values by thirty-two factors out of 255, rounding to nearest.</summary>
-    /// <param name="values">The channel values.</param>
-    /// <param name="factors">The factors.</param>
-    /// <returns>The scaled channel values.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector256<byte> MultiplyWide(Vector256<byte> values, Vector256<byte> factors)
-    {
-        var rounding = Vector256.Create((ushort)RoundingBias);
-        var low = (Vector256.WidenLower(values) * Vector256.WidenLower(factors)) + rounding;
-        var high = (Vector256.WidenUpper(values) * Vector256.WidenUpper(factors)) + rounding;
-        return Vector256.Narrow((low + (low >>> ByteShift)) >>> ByteShift, (high + (high >>> ByteShift)) >>> ByteShift);
-    }
-
-    /// <summary>Divides eight products of two channel values by 255, rounding to nearest.</summary>
-    /// <param name="product">The products.</param>
-    /// <returns>The rounded quotients.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<ushort> DivideBy255(Vector128<ushort> product)
-    {
-        var biased = product + Vector128.Create((ushort)RoundingBias);
-        return (biased + (biased >>> ByteShift)) >>> ByteShift;
     }
 
     /// <summary>Unpremultiplies four pixels, computing each channel as the floor of (c × 255 + ⌊a / 2⌋) / a in single precision.</summary>
