@@ -116,6 +116,13 @@ internal sealed unsafe class AudioQueueStreamingOutput : IStreamingAudioOutput
 
             for (var offset = 0; offset < samples.Length; offset += _bufferSamples)
             {
+                // The ring usually has a free buffer, so the wait below may never run; check here too so a
+                // cancelled write stops even when no wait is needed.
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return false;
+                }
+
                 nint buffer = 0;
                 while (!state.Free.TryDequeue(out buffer))
                 {
