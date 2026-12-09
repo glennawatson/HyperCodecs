@@ -55,10 +55,7 @@ public sealed class H264GarbageSweepTests
         {
             foreach (var arithmetic in new[] { false, true })
             {
-                for (var seed = 0; seed < Seeds; seed++)
-                {
-                    decoded += Try(new(interlaced, mbaff, spatial, false, 0), sliceType, arithmetic, seed);
-                }
+                decoded += TrySeeds(new(interlaced, mbaff, spatial, false, 0), sliceType, arithmetic, Seeds);
             }
         }
 
@@ -76,10 +73,7 @@ public sealed class H264GarbageSweepTests
         var decoded = 0;
         foreach (var sliceType in SliceTypes)
         {
-            for (var seed = 0; seed < Seeds; seed++)
-            {
-                decoded += Try(new(interlaced, mbaff, spatial, true, 0), sliceType, false, seed);
-            }
+            decoded += TrySeeds(new(interlaced, mbaff, spatial, true, 0), sliceType, false, Seeds);
         }
 
         await Assert.That(decoded).IsGreaterThanOrEqualTo(0);
@@ -99,10 +93,7 @@ public sealed class H264GarbageSweepTests
             {
                 foreach (var arithmetic in new[] { false, true })
                 {
-                    for (var seed = 0; seed < FormatSeeds; seed++)
-                    {
-                        decoded += Try(new(interlaced, mbaff, spatial, false, format), sliceType, arithmetic, seed);
-                    }
+                    decoded += TrySeeds(new(interlaced, mbaff, spatial, false, format), sliceType, arithmetic, FormatSeeds);
                 }
             }
         }
@@ -124,10 +115,7 @@ public sealed class H264GarbageSweepTests
             {
                 foreach (var arithmetic in new[] { false, true })
                 {
-                    for (var seed = 0; seed < ToolSeeds; seed++)
-                    {
-                        decoded += Try(new(interlaced, mbaff, spatial, false, 0, tools), sliceType, arithmetic, seed);
-                    }
+                    decoded += TrySeeds(new(interlaced, mbaff, spatial, false, 0, tools), sliceType, arithmetic, ToolSeeds);
                 }
             }
         }
@@ -135,22 +123,29 @@ public sealed class H264GarbageSweepTests
         await Assert.That(decoded).IsGreaterThanOrEqualTo(0);
     }
 
-    /// <summary>Decodes one garbage slice.</summary>
+    /// <summary>Decodes a garbage slice for each seed, reusing one decoder for the whole kind of stream.</summary>
     /// <param name="shape">The kind of stream.</param>
     /// <param name="sliceType">The slice type.</param>
     /// <param name="arithmetic">Whether the slice data is arithmetic coded.</param>
-    /// <param name="seed">The seed of the garbage.</param>
-    /// <returns>1 when the slice decoded, otherwise 0.</returns>
-    private static int Try(H264GarbageShape shape, int sliceType, bool arithmetic, int seed)
+    /// <param name="seeds">The number of seeds, starting from 0.</param>
+    /// <returns>The number of slices that decoded.</returns>
+    private static int TrySeeds(H264GarbageShape shape, int sliceType, bool arithmetic, int seeds)
     {
-        try
+        using var decoder = new H264GarbageSliceDecoder(shape, sliceType, arithmetic);
+        var decoded = 0;
+        for (var seed = 0; seed < seeds; seed++)
         {
-            H264GarbageSliceTests.Decode(shape, sliceType, arithmetic, seed);
-            return 1;
+            try
+            {
+                decoder.Decode(seed);
+                decoded++;
+            }
+            catch (InvalidDataException)
+            {
+                // Refusing garbage as invalid data is the expected outcome; any other exception fails the test.
+            }
         }
-        catch (InvalidDataException)
-        {
-            return 0;
-        }
+
+        return decoded;
     }
 }

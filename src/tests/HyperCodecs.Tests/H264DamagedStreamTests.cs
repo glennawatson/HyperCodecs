@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Buffers;
+using System.Buffers.Binary;
 using HyperCodecs.H264;
 
 namespace HyperCodecs.Tests;
@@ -64,6 +66,7 @@ public sealed class H264DamagedStreamTests
         var sequenceParameterSet = H264FullDecoderTests.SequenceParameterSetFor(interlaced);
         var pictureParameterSet = new H264TestPictureParameterSet();
         var clip = Clip(sequenceParameterSet, pictureParameterSet, true);
+        using var decoder = new ReplacedUnitDecoder(sequenceParameterSet, pictureParameterSet, clip);
         var failures = 0;
         for (var picture = 0; picture < clip.Count; picture++)
         {
@@ -71,7 +74,7 @@ public sealed class H264DamagedStreamTests
             {
                 for (var length = 0; length < clip[picture][unit].Length; length++)
                 {
-                    failures += Decode(sequenceParameterSet, pictureParameterSet, clip, picture, unit, clip[picture][unit].AsSpan(0, length).ToArray()) ? 0 : 1;
+                    failures += decoder.Decode(picture, unit, clip[picture][unit].AsSpan(0, length)) ? 0 : 1;
                 }
             }
         }
@@ -86,19 +89,23 @@ public sealed class H264DamagedStreamTests
     /// <returns>The number of changes that gave a frame that is not whole or an error that is not a format error.</returns>
     private static int CountByteFailures(H264TestSequenceParameterSet sequenceParameterSet, H264TestPictureParameterSet pictureParameterSet, List<byte[][]> clip)
     {
+        using var decoder = new ReplacedUnitDecoder(sequenceParameterSet, pictureParameterSet, clip);
         var failures = 0;
         for (var picture = 0; picture < clip.Count; picture++)
         {
             for (var unit = 0; unit < clip[picture].Length; unit++)
             {
-                for (var position = 0; position < clip[picture][unit].Length; position++)
+                var original = clip[picture][unit];
+                var damaged = original.ToArray();
+                for (var position = 0; position < damaged.Length; position++)
                 {
                     foreach (var overwrite in Overwrites)
                     {
-                        var damaged = clip[picture][unit].ToArray();
                         damaged[position] = overwrite;
-                        failures += Decode(sequenceParameterSet, pictureParameterSet, clip, picture, unit, damaged) ? 0 : 1;
+                        failures += decoder.Decode(picture, unit, damaged) ? 0 : 1;
                     }
+
+                    damaged[position] = original[position];
                 }
             }
         }
@@ -137,41 +144,6 @@ public sealed class H264DamagedStreamTests
         ];
     }
 
-    /// <summary>Decodes a clip in which one NAL unit is replaced.</summary>
-    /// <param name="sequenceParameterSet">The sequence parameter set.</param>
-    /// <param name="pictureParameterSet">The picture parameter set.</param>
-    /// <param name="clip">The NAL units of each picture.</param>
-    /// <param name="picture">The index of the picture that holds the unit.</param>
-    /// <param name="unit">The index of the unit in the picture.</param>
-    /// <param name="replacement">What the unit becomes.</param>
-    /// <returns>Whether every packet gave whole frames or a format error and nothing else.</returns>
-    private static bool Decode(H264TestSequenceParameterSet sequenceParameterSet, H264TestPictureParameterSet pictureParameterSet, List<byte[][]> clip, int picture, int unit, byte[] replacement)
-    {
-        using var decoder = H264TestDecoder.Create(sequenceParameterSet, pictureParameterSet);
-        for (var index = 0; index < clip.Count; index++)
-        {
-            var units = clip[index];
-            if (index == picture)
-            {
-                units = [.. units];
-                units[unit] = replacement;
-            }
-
-            List<VideoFrame> frames = [];
-            try
-            {
-                decoder.Decode(H264TestDecoder.MakePacket(units, index), frames);
-            }
-            catch (InvalidDataException)
-            {
-                // A rejected picture is the expected outcome of damage; the next picture must still decode or be rejected.
-            }
-        }
-
-        decoder.Flush([]);
-        return true;
-    }
-
     /// <summary>Makes an intra picture, a predicted picture and optionally a bidirectional picture between them.</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <param name="pictureParameterSet">The picture parameter set.</param>
@@ -201,5 +173,93 @@ public sealed class H264DamagedStreamTests
         }
 
         return clip;
+    }
+
+    /// <summary>
+    /// Decodes a clip in which one NAL unit is replaced, with one decoder that is reset before each clip.
+    /// The packets of the pictures that are not changed are made once and reused.
+    /// </summary>
+    private sealed class ReplacedUnitDecoder : IDisposable
+    {
+        /// <summary>The NAL units of each picture.</summary>
+        private readonly List<byte[][]> _clip;
+
+        /// <summary>The packet of each picture as it was made.</summary>
+        private readonly MediaPacket[] _packets;
+
+        /// <summary>The packet of the picture with the replaced unit.</summary>
+        private readonly MediaPacket _replaced = new();
+
+        /// <summary>The length-prefixed NAL units of the picture with the replaced unit.</summary>
+        private readonly ArrayBufferWriter<byte> _replacedData = new();
+
+        /// <summary>The pictures the decoder gave, handed back after each packet.</summary>
+        private readonly List<VideoFrame> _frames = [];
+
+        /// <summary>The decoder.</summary>
+        private readonly H264Decoder _decoder;
+
+        /// <summary>Initializes a new instance of the <see cref="ReplacedUnitDecoder"/> class.</summary>
+        /// <param name="sequenceParameterSet">The sequence parameter set.</param>
+        /// <param name="pictureParameterSet">The picture parameter set.</param>
+        /// <param name="clip">The NAL units of each picture.</param>
+        internal ReplacedUnitDecoder(H264TestSequenceParameterSet sequenceParameterSet, H264TestPictureParameterSet pictureParameterSet, List<byte[][]> clip)
+        {
+            _clip = clip;
+            _packets = H264TestDecoder.MakePackets(clip);
+            _decoder = H264TestDecoder.Create(sequenceParameterSet, pictureParameterSet);
+        }
+
+        /// <inheritdoc/>
+        public void Dispose() => _decoder.Dispose();
+
+        /// <summary>Decodes the clip with one NAL unit replaced, from a reset decoder.</summary>
+        /// <param name="picture">The index of the picture that holds the unit.</param>
+        /// <param name="unit">The index of the unit in the picture.</param>
+        /// <param name="replacement">What the unit becomes.</param>
+        /// <returns>Whether every packet gave whole frames or a format error and nothing else.</returns>
+        internal bool Decode(int picture, int unit, ReadOnlySpan<byte> replacement)
+        {
+            _decoder.Reset();
+            for (var index = 0; index < _packets.Length; index++)
+            {
+                var packet = index == picture ? Replace(picture, unit, replacement) : _packets[index];
+                try
+                {
+                    _decoder.Decode(packet, _frames);
+                }
+                catch (InvalidDataException)
+                {
+                    // A rejected picture is the expected outcome of damage; the next picture must still decode or be rejected.
+                }
+
+                H264TestDecoder.Recycle(_decoder, _frames);
+            }
+
+            _decoder.Flush(_frames);
+            H264TestDecoder.Recycle(_decoder, _frames);
+            return true;
+        }
+
+        /// <summary>Fills the replaced picture's packet with its NAL units, one of them replaced.</summary>
+        /// <param name="picture">The index of the picture.</param>
+        /// <param name="unit">The index of the unit to replace.</param>
+        /// <param name="replacement">What the unit becomes.</param>
+        /// <returns>The packet.</returns>
+        private MediaPacket Replace(int picture, int unit, ReadOnlySpan<byte> replacement)
+        {
+            var units = _clip[picture];
+            _replacedData.ResetWrittenCount();
+            for (var index = 0; index < units.Length; index++)
+            {
+                var data = index == unit ? replacement : units[index];
+                BinaryPrimitives.WriteInt32BigEndian(_replacedData.GetSpan(sizeof(int)), data.Length);
+                _replacedData.Advance(sizeof(int));
+                _replacedData.Write(data);
+            }
+
+            _replacedData.WrittenSpan.CopyTo(_replaced.Begin(0, _replacedData.WrittenCount, picture, 0, isKey: true));
+            return _replaced;
+        }
     }
 }

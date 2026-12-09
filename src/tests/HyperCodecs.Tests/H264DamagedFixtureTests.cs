@@ -25,6 +25,7 @@ public sealed class H264DamagedFixtureTests
     /// <summary>Damages the bytes of every packet of a stream and decodes the stream each time.</summary>
     /// <param name="name">The name of the fixture, without the extension.</param>
     /// <returns>A task representing the asynchronous test.</returns>
+    /// <exception cref="InvalidDataException">The fixture's track has no decoder.</exception>
     [Test]
     [Arguments("h264-intra-baseline")]
     [Arguments("h264-intra-cabac")]
@@ -49,15 +50,21 @@ public sealed class H264DamagedFixtureTests
     public async Task Decode_AnyPacketDamaged_GivesWholeFramesOrAFormatError(string name)
     {
         var clip = Load(name);
+        using var decoder = VideoDecoders.Create(clip.Track) ?? throw new InvalidDataException("The H.264 track has no decoder.");
+        var packet = new MediaPacket();
+        List<VideoFrame> frames = [];
         var failures = 0;
-        for (var packet = 0; packet < clip.Packets.Count; packet++)
+        foreach (var damaged in clip.Packets)
         {
-            var stride = Math.Max(1, clip.Packets[packet].Length / PositionsPerPacket);
-            for (var position = FirstPosition; position < clip.Packets[packet].Length; position += stride)
+            var stride = Math.Max(1, damaged.Length / PositionsPerPacket);
+            for (var position = FirstPosition; position < damaged.Length; position += stride)
             {
                 foreach (var mask in Masks)
                 {
-                    failures += Decode(clip, packet, position, mask) ? 0 : 1;
+                    // The clip's own copy of the packet is damaged and then put back, so no packet is copied for each change.
+                    damaged[position] ^= mask;
+                    failures += Decode(decoder, clip, packet, frames) ? 0 : 1;
+                    damaged[position] ^= mask;
                 }
             }
         }
@@ -87,27 +94,19 @@ public sealed class H264DamagedFixtureTests
         return new(container.Tracks[index], packets);
     }
 
-    /// <summary>Decodes a clip with one byte of one packet changed.</summary>
-    /// <param name="clip">The clip.</param>
-    /// <param name="packetIndex">The packet to damage.</param>
-    /// <param name="position">The byte to change.</param>
-    /// <param name="mask">The bits to flip.</param>
+    /// <summary>Decodes a clip from a reset decoder, checking each frame as it comes and handing it back.</summary>
+    /// <param name="decoder">The decoder, reused for every change.</param>
+    /// <param name="clip">The clip, with one byte of one packet changed.</param>
+    /// <param name="packet">The packet to fill, reused for every packet.</param>
+    /// <param name="frames">The list that receives the frames, empty between calls.</param>
     /// <returns>Whether every frame is whole, and a rejected packet gave no frame.</returns>
-    /// <exception cref="InvalidDataException">The track has no decoder.</exception>
-    private static bool Decode(DamagedClip clip, int packetIndex, int position, byte mask)
+    private static bool Decode(VideoDecoder decoder, DamagedClip clip, MediaPacket packet, List<VideoFrame> frames)
     {
-        using var decoder = VideoDecoders.Create(clip.Track) ?? throw new InvalidDataException("The H.264 track has no decoder.");
-        var packet = new MediaPacket();
-        List<VideoFrame> frames = [];
+        decoder.Reset();
+        var whole = true;
         for (var index = 0; index < clip.Packets.Count; index++)
         {
             var data = clip.Packets[index];
-            if (index == packetIndex)
-            {
-                data = [.. data];
-                data[position] ^= mask;
-            }
-
             data.CopyTo(packet.Begin(clip.Track.Index, data.Length, index, 0, true));
             try
             {
@@ -117,18 +116,28 @@ public sealed class H264DamagedFixtureTests
             {
                 // A rejected packet is the expected outcome of damage; the next packet must still decode or be rejected.
             }
+
+            whole &= AreWhole(decoder, frames);
         }
 
         decoder.Flush(frames);
+        return AreWhole(decoder, frames) && whole;
+    }
+
+    /// <summary>Checks that every frame holds a sample for each pixel, then hands the frames back to the decoder.</summary>
+    /// <param name="decoder">The decoder that made the frames.</param>
+    /// <param name="frames">The frames, emptied afterwards.</param>
+    /// <returns>Whether every frame is whole.</returns>
+    private static bool AreWhole(VideoDecoder decoder, List<VideoFrame> frames)
+    {
+        var whole = true;
         foreach (var frame in frames)
         {
-            if (Math.Max(frame.Y.Length, frame.Y16.Length) < frame.Width * frame.Height)
-            {
-                return false;
-            }
+            whole &= Math.Max(frame.Y.Length, frame.Y16.Length) >= frame.Width * frame.Height;
         }
 
-        return true;
+        H264TestDecoder.Recycle(decoder, frames);
+        return whole;
     }
 
     /// <summary>The track and the packets of a fixture.</summary>

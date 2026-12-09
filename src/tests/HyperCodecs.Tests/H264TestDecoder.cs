@@ -96,6 +96,33 @@ internal static class H264TestDecoder
         return packet;
     }
 
+    /// <summary>Makes one packet for each picture of a clip, timed by its index.</summary>
+    /// <param name="pictures">The NAL units of each picture.</param>
+    /// <returns>The packets.</returns>
+    internal static MediaPacket[] MakePackets(IReadOnlyList<byte[][]> pictures)
+    {
+        var packets = new MediaPacket[pictures.Count];
+        for (var index = 0; index < packets.Length; index++)
+        {
+            packets[index] = MakePacket(pictures[index], index);
+        }
+
+        return packets;
+    }
+
+    /// <summary>Hands every picture back to the decoder and empties the list, so later pictures reuse their samples.</summary>
+    /// <param name="decoder">The decoder that made the pictures.</param>
+    /// <param name="frames">The pictures, which are not used again.</param>
+    internal static void Recycle(VideoDecoder decoder, List<VideoFrame> frames)
+    {
+        foreach (var frame in frames)
+        {
+            decoder.Recycle(frame);
+        }
+
+        frames.Clear();
+    }
+
     /// <summary>Appends a length-prefixed parameter set to the decoder configuration.</summary>
     /// <param name="configuration">The decoder configuration being written.</param>
     /// <param name="set">The parameter set.</param>
