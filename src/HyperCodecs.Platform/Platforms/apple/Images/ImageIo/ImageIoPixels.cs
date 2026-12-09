@@ -70,8 +70,12 @@ internal static unsafe class ImageIoPixels
     /// <param name="data">The pinned first byte.</param>
     /// <param name="length">The byte count.</param>
     /// <returns>An owned data provider that must be released before the pointer is unpinned.</returns>
-    internal static ImageIoObject WrapPinned(void* data, int length) =>
-        new(NativeMethods.CoreGraphicsDataProviderCreateWithData(null, data, (nuint)length, &ReleasePinned));
+    internal static ImageIoObject WrapPinned(void* data, int length)
+    {
+        // The fixed statement owns the pin, so no release callback is needed. Passing none also keeps Core Graphics from
+        // calling back into managed code on whichever thread drops the last reference.
+        return new(NativeMethods.CoreGraphicsDataProviderCreateWithData(null, data, (nuint)length, null));
+    }
 
     /// <summary>Creates an sRGB color space for the public pixel contract.</summary>
     /// <returns>An owned color space, or zero.</returns>
@@ -92,15 +96,5 @@ internal static unsafe class ImageIoPixels
         {
             NativeLibrary.Free(framework);
         }
-    }
-
-    /// <summary>Supplies the release callback for bytes whose lifetime is managed by a fixed statement.</summary>
-    /// <param name="info">Unused callback context.</param>
-    /// <param name="data">The borrowed data pointer.</param>
-    /// <param name="length">The borrowed byte count.</param>
-    [UnmanagedCallersOnly]
-    private static void ReleasePinned(void* info, void* data, nuint length)
-    {
-        // The provider has finished with the bytes. The fixed statement owns the pin.
     }
 }

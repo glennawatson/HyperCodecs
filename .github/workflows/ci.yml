@@ -87,6 +87,16 @@ jobs:
         with:
           project: src/tests/HyperCodecs.Platform.Apple.Tests/HyperCodecs.Platform.Apple.Tests.csproj
           framework: ${{ matrix.framework }}
+      # The simulator app can die mid-run and the launcher still passes the tests it saw, so keep the evidence on every run.
+      - name: Upload the simulator crash reports and test logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apple-simulator-diagnostics-${{ matrix.framework }}
+          path: |
+            ~/Library/Logs/DiagnosticReports/
+            ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/**/TestResults/
+          if-no-files-found: warn
 
   # The branch ruleset requires only this check. It waits for every other job and fails when any of them
   # failed or was cancelled, so skipped jobs and matrix legs count correctly and a new job needs no ruleset change.
