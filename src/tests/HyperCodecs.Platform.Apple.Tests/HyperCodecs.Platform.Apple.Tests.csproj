@@ -36,6 +36,11 @@
     <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" />
   </ItemGroup>
 
+  <!-- The launcher hides the simulator app's own output unless it is verbose, and that output holds the reason the app ends early. -->
+  <PropertyGroup Condition="'$(_HyperCodecsTestPlatform)' == 'ios' or '$(_HyperCodecsTestPlatform)' == 'tvos'">
+    <MlaunchAdditionalArgumentsProperty>-v</MlaunchAdditionalArgumentsProperty>
+  </PropertyGroup>
+
   <!-- On a simulator, crash dumps and coverage would relaunch the app as a child process, which the simulator cannot start. -->
   <ItemGroup Condition="'$(_HyperCodecsTestPlatform)' == 'ios' or '$(_HyperCodecsTestPlatform)' == 'tvos'">
     <PackageReference Update="Microsoft.Testing.Extensions.CodeCoverage" ExcludeAssets="all" />
