@@ -21,5 +21,14 @@ internal sealed class AppleTestMacAppDelegate : NSApplicationDelegate
         // AppKit waits for this method, so the tests run on the thread pool and exit the process when they finish.
         _ = Task.Run(AppleTestRunner.RunAsync);
     }
+
+    /// <summary>Starts AppKit with this delegate and runs its loop until the tests exit the process.</summary>
+    internal static void RunApplication()
+    {
+        NSApplication.Init();
+        var application = NSApplication.SharedApplication;
+        application.Delegate = new AppleTestMacAppDelegate();
+        application.Run();
+    }
 }
 #endif

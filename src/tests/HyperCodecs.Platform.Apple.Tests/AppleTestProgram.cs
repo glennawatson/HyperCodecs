@@ -6,8 +6,5 @@
 #if IOS || TVOS || MACCATALYST
 UIKit.UIApplication.Main(args, null, typeof(HyperCodecs.Tests.AppleTestAppDelegate));
 #elif APPKIT_TEST_HOST
-AppKit.NSApplication.Init();
-var application = AppKit.NSApplication.SharedApplication;
-application.Delegate = new HyperCodecs.Tests.AppleTestMacAppDelegate();
-application.Run();
+HyperCodecs.Tests.AppleTestMacAppDelegate.RunApplication();
 #endif
