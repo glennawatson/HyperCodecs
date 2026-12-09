@@ -38,5 +38,6 @@
   { "type": "System.String", "frame": "HyperCodecs.Benchmarks.HyperCodecsAacDecodeBenchmarks.Open", "reason": "The benchmark builds the path of the file it opens." },
   { "type": "System.String", "frame": "HyperCodecs.Benchmarks.HyperCodecsContainerBenchmarks.Open", "reason": "The benchmark builds the path of the file it opens." },
   { "type": "System.String", "frame": "HyperCodecs.Benchmarks.HyperCodecsMatroskaBenchmarks.Open", "reason": "The benchmark builds the path of the file it opens." },
-  { "type": "System.String", "frame": "HyperCodecs.Benchmarks.FlvSorensonSparkBenchmarks.FixturePath", "reason": "The benchmark builds the path of the file it opens." }
+  { "type": "System.String", "frame": "HyperCodecs.Benchmarks.FlvSorensonSparkBenchmarks.FixturePath", "reason": "The benchmark builds the path of the file it opens." },
+  { "type": "HyperCodecs.Imaging.ImageFrame", "frame": "HyperCodecs.Imaging.ImageFrame.CreateUninitialized(", "reason": "Creating a frame makes the 32-byte owner the caller receives and disposes; its pixels come from the shared pool. CopyFromStraight reuses a frame without allocating." }
 ]

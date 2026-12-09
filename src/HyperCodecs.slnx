@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="HyperCodecs/HyperCodecs.csproj" />
+    <Project Path="HyperCodecs.Imaging/HyperCodecs.Imaging.csproj" />
     <Project Path="HyperCodecs.Platform/HyperCodecs.Platform.csproj" />
     <Project Path="HyperCodecs.Platform.Linux/HyperCodecs.Platform.Linux.csproj" />
   </Folder>
