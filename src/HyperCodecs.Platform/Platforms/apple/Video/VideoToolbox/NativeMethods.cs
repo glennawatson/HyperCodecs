@@ -29,12 +29,12 @@ internal static unsafe partial class NativeMethods
 
     /// <summary>Native <c>CFNumberCreate</c>.</summary>
     /// <param name="allocator">The allocator, or null for the default.</param>
-    /// <param name="type">The kind of number.</param>
+    /// <param name="type">The kind of number, a pointer-sized CFNumberType.</param>
     /// <param name="value">The number.</param>
     /// <returns>The number object.</returns>
     [LibraryImport(CoreFoundation, EntryPoint = "CFNumberCreate")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial void* CoreFoundationNumberCreate(void* allocator, int type, int* value);
+    internal static partial void* CoreFoundationNumberCreate(void* allocator, nint type, int* value);
 
     /// <summary>Native <c>CFDictionaryCreate</c>.</summary>
     /// <param name="allocator">The allocator, or null for the default.</param>

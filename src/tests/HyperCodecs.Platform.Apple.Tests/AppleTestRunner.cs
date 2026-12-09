@@ -57,7 +57,16 @@ internal static class AppleTestRunner
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         var results = Path.Combine(documents.Length > 0 ? documents : Path.GetTempPath(), ResultsFolder);
         trxPath = Path.Combine(results, TrxFileName);
-        return [.. launch, "--results-directory", results, "--report-trx", "--report-trx-filename", TrxFileName, "--no-progress", "--no-ansi"];
+
+        // The diagnostic log is written synchronously so it still shows the last test that ran when the app dies mid-run.
+        return
+        [
+            .. launch,
+            "--results-directory", results,
+            "--report-trx", "--report-trx-filename", TrxFileName,
+            "--diagnostic", "--diagnostic-synchronous-write", "--diagnostic-output-directory", results,
+            "--no-progress", "--no-ansi",
+        ];
     }
 
     /// <summary>Runs the tests in this process, reports them and exits with the testing platform's exit code.</summary>
