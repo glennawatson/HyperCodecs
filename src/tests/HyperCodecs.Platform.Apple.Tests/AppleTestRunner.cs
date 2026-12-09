@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 #if IOS || TVOS || MACCATALYST || APPKIT_TEST_HOST
+using System.Runtime.InteropServices;
 using HyperCodecs.Platform.Apple.Tests;
 using Microsoft.Testing.Platform.Builder;
 using Microsoft.Win32.SafeHandles;
@@ -18,9 +19,6 @@ internal static class AppleTestRunner
 {
     /// <summary>The folder for the TRX report inside the app's documents.</summary>
     private const string ResultsFolder = "TestResults";
-
-    /// <summary>The TRX report's file name, fixed so its path can be reported before the run.</summary>
-    private const string TrxFileName = "results.trx";
 
     /// <summary>The exit code when the test run could not start.</summary>
     private const int RunFailed = 1;
@@ -56,14 +54,17 @@ internal static class AppleTestRunner
 
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         var results = Path.Combine(documents.Length > 0 ? documents : Path.GetTempPath(), ResultsFolder);
-        trxPath = Path.Combine(results, TrxFileName);
+        // macOS and Mac Catalyst share the runner's Documents folder, so each run names its report after its platform and process.
+        // The name is chosen here so its path can be reported before the run.
+        var trxFileName = $"results-{RuntimeInformation.RuntimeIdentifier}-{Environment.ProcessId}.trx";
+        trxPath = Path.Combine(results, trxFileName);
 
         // The diagnostic log is written synchronously so it still shows the last test that ran when the app dies mid-run.
         return
         [
             .. launch,
             "--results-directory", results,
-            "--report-trx", "--report-trx-filename", TrxFileName,
+            "--report-trx", "--report-trx-filename", trxFileName,
             "--diagnostic", "--diagnostic-synchronous-write", "--diagnostic-output-directory", results,
             "--progress", "off", "--no-ansi",
         ];
