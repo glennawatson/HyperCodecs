@@ -13,6 +13,17 @@
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
 
+  <!-- A test app is never shipped, and Release builds would otherwise AOT compile it in every build and analysis job.
+       .NET 10 Android runs on Mono AOT; .NET 11 runs on CoreCLR, which compiles ReadyToRun instead and rejects RunAOTCompilation. -->
+  <PropertyGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
+    <PublishReadyToRun>false</PublishReadyToRun>
+  </PropertyGroup>
+
   <!-- With the testing platform switched off TUnit stops adding its implicit usings. -->
   <ItemGroup>
     <Using Include="TUnit.Core" />
