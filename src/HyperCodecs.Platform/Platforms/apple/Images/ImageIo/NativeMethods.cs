@@ -272,10 +272,10 @@ internal static unsafe partial class NativeMethods
 
     /// <summary>Converts a CFNumber to a signed 32-bit integer.</summary>
     /// <param name="number">The numerical property.</param>
-    /// <param name="type">The Core Foundation conversion type.</param>
+    /// <param name="type">The Core Foundation conversion type, a pointer-sized CFNumberType.</param>
     /// <param name="value">Receives the converted integer.</param>
     /// <returns>A nonzero Core Foundation Boolean if conversion was exact.</returns>
     [LibraryImport(VideoToolboxNativeMethods.CoreFoundation, EntryPoint = "CFNumberGetValue")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    internal static partial byte CoreFoundationNumberGetValue(nint number, int type, out int value);
+    internal static partial byte CoreFoundationNumberGetValue(nint number, nint type, out int value);
 }
