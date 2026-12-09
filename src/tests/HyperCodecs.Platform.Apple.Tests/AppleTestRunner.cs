@@ -65,7 +65,7 @@ internal static class AppleTestRunner
             "--results-directory", results,
             "--report-trx", "--report-trx-filename", TrxFileName,
             "--diagnostic", "--diagnostic-synchronous-write", "--diagnostic-output-directory", results,
-            "--no-progress", "--no-ansi",
+            "--progress", "off", "--no-ansi",
         ];
     }
 
