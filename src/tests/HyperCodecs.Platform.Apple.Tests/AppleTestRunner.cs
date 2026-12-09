@@ -54,6 +54,7 @@ internal static class AppleTestRunner
 
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         var results = Path.Combine(documents.Length > 0 ? documents : Path.GetTempPath(), ResultsFolder);
+
         // macOS and Mac Catalyst share the runner's Documents folder, so each run names its report after its platform and process.
         // The name is chosen here so its path can be reported before the run.
         var trxFileName = $"results-{RuntimeInformation.RuntimeIdentifier}-{Environment.ProcessId}.trx";
