@@ -2,7 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace HyperCodecs.Images.Jpeg;
 
@@ -36,7 +38,7 @@ internal ref struct JpegDetailEndRun
             // The histogram needs the same flush boundary, but not the correction bits themselves.
             if (TSink.ConsumesRawBits)
             {
-                _corrections[_count] = JpegDetailCorrectionBits.Pack(history, corrections);
+                _corrections.AsSpan()[_count] = JpegDetailCorrectionBits.Pack(history, corrections);
             }
 
             _count++;
@@ -65,8 +67,7 @@ internal ref struct JpegDetailEndRun
         sink.WriteDetail(extra << JpegHeader.NibbleBits, _blocks - (1 << extra), extra);
         if (TSink.ConsumesRawBits)
         {
-            ReadOnlySpan<ulong> words = _corrections;
-            foreach (var word in words[.._count])
+            foreach (var word in _corrections.AsSpan()[.._count])
             {
                 JpegDetailCorrectionBits.Write(ref sink, word);
             }
@@ -82,5 +83,11 @@ internal ref struct JpegDetailEndRun
     {
         /// <summary>The first word in the compiler's inline buffer.</summary>
         private ulong _word;
+
+        /// <summary>Gets the buffer's words.</summary>
+        /// <returns>The words, backed by this buffer.</returns>
+        [UnscopedRef]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal Span<ulong> AsSpan() => MemoryMarshal.CreateSpan(ref _word, CorrectionWords);
     }
 }
