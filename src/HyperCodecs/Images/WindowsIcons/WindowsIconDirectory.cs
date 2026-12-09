@@ -121,7 +121,7 @@ internal static class WindowsIconDirectory
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         var count = ReadCount(source, type, cancellationToken);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
-        return ReadEntry(source, index, HeaderLength + (count * EntryLength));
+        return ReadEntryAt(source, index, HeaderLength + (count * EntryLength));
     }
 
     /// <summary>Selects the largest frame by pixel count, preferring higher bit depth for icons.</summary>
@@ -133,12 +133,12 @@ internal static class WindowsIconDirectory
     {
         var count = ReadCount(source, type, cancellationToken);
         var directoryEnd = HeaderLength + (count * EntryLength);
-        var best = ReadEntry(source, 0, directoryEnd);
+        var best = ReadEntryAt(source, 0, directoryEnd);
         var bestRank = Rank(best, type);
         for (var index = 1; index < count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var candidate = ReadEntry(source, index, directoryEnd);
+            var candidate = ReadEntryAt(source, index, directoryEnd);
             var rank = Rank(candidate, type);
             if (rank <= bestRank)
             {
@@ -173,7 +173,7 @@ internal static class WindowsIconDirectory
     /// <param name="directoryEnd">The first byte beyond the directory.</param>
     /// <returns>The bounded entry.</returns>
     /// <exception cref="InvalidDataException">The entry is reserved or points outside of the image data area.</exception>
-    private static WindowsIconEntry ReadEntry(ReadOnlySpan<byte> source, int index, int directoryEnd)
+    private static WindowsIconEntry ReadEntryAt(ReadOnlySpan<byte> source, int index, int directoryEnd)
     {
         var entry = source.Slice(HeaderLength + (index * EntryLength), EntryLength);
         if (!TryReadPayload(entry, source.Length, directoryEnd, out var offset, out var length))
