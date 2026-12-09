@@ -87,9 +87,9 @@ jobs:
         with:
           project: src/tests/HyperCodecs.Platform.Apple.Tests/HyperCodecs.Platform.Apple.Tests.csproj
           framework: ${{ matrix.framework }}
-      # The simulator app can die mid-run without a result. Its crash reports and diagnostic log show where.
+      # The simulator app can die mid-run and the launcher still passes the tests it saw, so keep the evidence on every run.
       - name: Upload the simulator crash reports and test logs
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apple-simulator-diagnostics-${{ matrix.framework }}
