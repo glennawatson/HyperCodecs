@@ -44,23 +44,57 @@ public static class ImageComposite
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        Check(destination, destinationLayout, layer, layerLayout, placement.Options);
+        DrawRows(destination, destinationLayout, layer, layerLayout, placement, new(0, destinationLayout.Size.Height), cancellationToken);
+    }
+
+    /// <summary>Throws unless a layer can be composited onto a destination.</summary>
+    /// <param name="destination">The destination pixels.</param>
+    /// <param name="destinationLayout">The destination's layout.</param>
+    /// <param name="layer">The layer pixels.</param>
+    /// <param name="layerLayout">The layer's layout.</param>
+    /// <param name="options">The blend, the operator and the opacity.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A layout does not fit its buffer, an option is unknown, or the opacity is not from 0 to 1.</exception>
+    /// <exception cref="ArgumentException">The two buffers overlap.</exception>
+    internal static void Check(ReadOnlySpan<byte> destination, ImageBufferLayout destinationLayout, ReadOnlySpan<byte> layer, ImageBufferLayout layerLayout, in ImageCompositeOptions options)
+    {
         FrameLayout.Validate(destinationLayout, destination.Length, nameof(destination));
         FrameLayout.Validate(layerLayout, layer.Length, nameof(layer));
-        var options = placement.Options;
         CheckOptions(options);
         if (destination.Overlaps(layer))
         {
             throw new ArgumentException("The layer and the destination must not share memory.", nameof(layer));
         }
+    }
 
+    /// <summary>Composites the part of a checked layer that falls within a band of destination rows.</summary>
+    /// <param name="destination">The destination pixels.</param>
+    /// <param name="destinationLayout">The destination's layout.</param>
+    /// <param name="layer">The layer pixels.</param>
+    /// <param name="layerLayout">The layer's layout.</param>
+    /// <param name="placement">Where the layer lands and how it is composited.</param>
+    /// <param name="band">The destination rows drawn.</param>
+    /// <param name="cancellationToken">Cancels between rows.</param>
+    internal static void DrawRows(
+        Span<byte> destination,
+        ImageBufferLayout destinationLayout,
+        ReadOnlySpan<byte> layer,
+        ImageBufferLayout layerLayout,
+        in ImageLayerPlacement placement,
+        LayerBand band,
+        CancellationToken cancellationToken)
+    {
         var area = FrameArea.Clip(new(placement.X, placement.Y, layerLayout.Size.Width, layerLayout.Size.Height), destinationLayout.Size);
+        var top = Math.Max(area.Y, band.Top);
+        var bottom = Math.Min(area.Y + area.Height, band.Bottom);
         var rowBytes = area.Width * FramePixel.Bytes;
         var left = (area.X - placement.X) * FramePixel.Bytes;
-        for (var row = 0; row < area.Height; row++)
+        var options = placement.Options;
+        for (var row = top; row < bottom; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var below = destination.Slice(((area.Y + row) * destinationLayout.Stride) + (area.X * FramePixel.Bytes), rowBytes);
-            var above = layer.Slice(((area.Y - placement.Y + row) * layerLayout.Stride) + left, rowBytes);
+            var below = destination.Slice((row * destinationLayout.Stride) + (area.X * FramePixel.Bytes), rowBytes);
+            var above = layer.Slice(((row - placement.Y) * layerLayout.Stride) + left, rowBytes);
             CompositeRows.Apply(below, above, options);
         }
     }
