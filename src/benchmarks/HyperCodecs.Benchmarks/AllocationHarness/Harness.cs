@@ -2,8 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Text.RegularExpressions;
-
 namespace AllocationHarness;
 
 /// <summary>
@@ -23,10 +21,10 @@ internal static class Harness
     internal static async Task<int> RunAsync(string[] args, TextWriter output)
     {
         var filterAt = Array.IndexOf(args, FilterOption);
-        var filters = filterAt < 0 ? [] : args[(filterAt + 1)..].Where(static a => !a.StartsWith("--", StringComparison.Ordinal)).Select(Glob).ToArray();
+        var filters = filterAt < 0 ? [] : args[(filterAt + 1)..].Where(static a => !a.StartsWith("--", StringComparison.Ordinal)).ToArray();
         var all = new List<CaseEntry>();
         GeneratedCases.Add(all);
-        var cases = all.Where(entry => filters.Length == 0 || Array.Exists(filters, filter => filter.IsMatch(entry.FilterName))).ToList();
+        var cases = all.Where(entry => filters.Length == 0 || Array.Exists(filters, filter => GlobMatches(filter, entry.FilterName))).ToList();
         await output.WriteLineAsync($"Allocation harness: {cases.Count} benchmark(s).");
         var failed = 0;
         foreach (var entry in cases)
@@ -46,9 +44,47 @@ internal static class Harness
         return cases.Count == 0 || failed != 0 ? 1 : 0;
     }
 
-    /// <summary>Turns a glob with <c>*</c> and <c>?</c> into a case-insensitive expression.</summary>
+    /// <summary>Checks a name against a case-insensitive glob where <c>*</c> matches any run and <c>?</c> one character.</summary>
     /// <param name="glob">The glob.</param>
-    /// <returns>The expression.</returns>
-    private static Regex Glob(string glob) =>
-        new($"^{Regex.Escape(glob).Replace("\\*", ".*", StringComparison.Ordinal).Replace("\\?", ".", StringComparison.Ordinal)}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    /// <param name="name">The name.</param>
+    /// <returns>Whether the whole name matches.</returns>
+    private static bool GlobMatches(ReadOnlySpan<char> glob, ReadOnlySpan<char> name)
+    {
+        // Greedy matching that backtracks only to the last star, which is linear enough for benchmark names.
+        var at = 0;
+        var from = 0;
+        var star = -1;
+        var resume = 0;
+        while (from < name.Length)
+        {
+            if (at < glob.Length && (glob[at] == '?' || char.ToUpperInvariant(glob[at]) == char.ToUpperInvariant(name[from])))
+            {
+                at++;
+                from++;
+            }
+            else if (at < glob.Length && glob[at] == '*')
+            {
+                star = at;
+                at++;
+                resume = from;
+            }
+            else if (star >= 0)
+            {
+                at = star + 1;
+                resume++;
+                from = resume;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        while (at < glob.Length && glob[at] == '*')
+        {
+            at++;
+        }
+
+        return at == glob.Length;
+    }
 }
