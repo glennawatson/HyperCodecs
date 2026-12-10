@@ -35,6 +35,9 @@ internal static class TransformRows
     /// <summary>The cubic's fourfold term.</summary>
     private const float Fourfold = 4;
 
+    /// <summary>One in the 8-bit fixed-point weights of the bilinear fast path.</summary>
+    private const double FixedOne = 256;
+
     /// <summary>The pixels on each side of a bicubic footprint's first column beyond the next.</summary>
     private const int CubicReach = 2;
 
@@ -102,27 +105,23 @@ internal static class TransformRows
             var top = Math.Floor(y);
             var column = (int)left;
             var row = (int)top;
-            var across = Vector128.Create((float)(x - left));
-            var down = Vector128.Create((float)(y - top));
-            Vector128<float> value;
             if ((uint)column < (uint)lastColumn && (uint)row < (uint)lastRow)
             {
-                var upper = image.Pair(column, row);
-                var lower = image.Pair(column, row + 1);
-                value = Lerp(Lerp(upper.Lower, upper.Upper, across), Lerp(lower.Lower, lower.Upper, across), down);
+                var word = image.BilinearInside(column, row, (int)Math.Round((x - left) * FixedOne), (int)Math.Round((y - top) * FixedOne));
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref to, pixel * FramePixel.Bytes), word);
+                continue;
             }
-            else if (column < -1 || row < -1 || column > lastColumn || row > lastRow)
+
+            if (column < -1 || row < -1 || column > lastColumn || row > lastRow)
             {
                 Unsafe.WriteUnaligned(ref Unsafe.Add(ref to, pixel * FramePixel.Bytes), 0U);
                 continue;
             }
-            else
-            {
-                var upper = Lerp(image.At(column, row), image.At(column + 1, row), across);
-                value = Lerp(upper, Lerp(image.At(column, row + 1), image.At(column + 1, row + 1), across), down);
-            }
 
-            Store(ref to, pixel, value);
+            var across = Vector128.Create((float)(x - left));
+            var down = Vector128.Create((float)(y - top));
+            var upper = Lerp(image.At(column, row), image.At(column + 1, row), across);
+            Store(ref to, pixel, Lerp(upper, Lerp(image.At(column, row + 1), image.At(column + 1, row + 1), across), down));
         }
     }
 

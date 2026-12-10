@@ -14,6 +14,18 @@ namespace HyperCodecs.Imaging;
 /// <param name="layout">The dimensions and row pitch.</param>
 internal readonly ref struct TransformSource(ReadOnlySpan<byte> pixels, ImageBufferLayout layout)
 {
+    /// <summary>The bits of the fixed-point weights.</summary>
+    private const int FixedShift = 8;
+
+    /// <summary>One in the fixed-point weights.</summary>
+    private const int FixedOne = 1 << FixedShift;
+
+    /// <summary>Half of one, added to round.</summary>
+    private const int FixedHalf = FixedOne >> 1;
+
+    /// <summary>The bits of the first pixel in a two-pixel load.</summary>
+    private const int FirstPixelBits = 32;
+
     /// <summary>Gets the premultiplied pixels.</summary>
     internal ReadOnlySpan<byte> Pixels { get; } = pixels;
 
@@ -61,4 +73,43 @@ internal readonly ref struct TransformSource(ReadOnlySpan<byte> pixels, ImageBuf
     /// <returns>The four channels as floats.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Vector128<float> At(int x, int y) => Contains(x, y) ? Inside(x, y) : Vector128<float>.Zero;
+
+    /// <summary>
+    /// Blends the four pixels around a point, all inside the image, in 8-bit fixed point: the upper and lower pairs are blended
+    /// across together in one 16-bit operation, then the two results down.
+    /// </summary>
+    /// <param name="x">The left column.</param>
+    /// <param name="y">The upper row.</param>
+    /// <param name="across">The share of the right column, 0 to 256.</param>
+    /// <param name="down">The share of the lower row, 0 to 256.</param>
+    /// <returns>The blended pixel's bytes.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal uint BilinearInside(int x, int y, int across, int down)
+    {
+        ref var at = ref Unsafe.Add(ref MemoryMarshal.GetReference(Pixels), (y * Layout.Stride) + (x * FramePixel.Bytes));
+        var upper = Unsafe.ReadUnaligned<ulong>(ref at);
+        var lower = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref at, Layout.Stride));
+
+        // Each vector holds the upper row's pixel in lanes 0-3 and the lower row's in lanes 4-7, so one multiply-add and shift blends
+        // both rows across. A weighted sum of two bytes with weights totalling 256 fits 16 bits, and rounding a convex blend keeps
+        // colour within alpha.
+        var left = Vector128.WidenLower(Vector128.Create((uint)upper, (uint)lower, 0, 0).AsByte());
+        var right = Vector128.WidenLower(Vector128.Create((uint)(upper >> FirstPixelBits), (uint)(lower >> FirstPixelBits), 0, 0).AsByte());
+        var rows = Blend(left, right, (ushort)across);
+        var bottom = Vector128.Create(rows.AsUInt64().GetElement(1)).AsUInt16();
+        var blended = Blend(rows, bottom, (ushort)down);
+        return Vector128.Narrow(blended, blended).AsUInt32().ToScalar();
+    }
+
+    /// <summary>Blends two sets of channels with an 8-bit weight, rounding.</summary>
+    /// <param name="from">The first channels, 0 to 255.</param>
+    /// <param name="to">The second channels, 0 to 255.</param>
+    /// <param name="weight">The share of the second, 0 to 256.</param>
+    /// <returns>The blended channels, 0 to 255.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<ushort> Blend(Vector128<ushort> from, Vector128<ushort> to, ushort weight)
+    {
+        var sum = (from * Vector128.Create((ushort)(FixedOne - weight))) + (to * Vector128.Create(weight)) + Vector128.Create((ushort)FixedHalf);
+        return Vector128.ShiftRightLogical(sum, FixedShift);
+    }
 }
