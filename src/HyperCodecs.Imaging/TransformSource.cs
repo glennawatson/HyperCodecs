@@ -69,6 +69,19 @@ internal readonly ref struct TransformSource(ReadOnlySpan<byte> pixels, ImageBuf
         return new(Vector128.ConvertToSingle(Vector128.WidenLower(wide).AsInt32()), Vector128.ConvertToSingle(Vector128.WidenUpper(wide).AsInt32()));
     }
 
+    /// <summary>Reads four pixels in a row, all known to be inside the image, as one 16-byte load.</summary>
+    /// <param name="x">The left column.</param>
+    /// <param name="y">The row.</param>
+    /// <returns>The first two pixels and the last two, each as eight floats.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal TransformQuad Quad(int x, int y)
+    {
+        var bytes = Vector128.LoadUnsafe(ref Unsafe.Add(ref MemoryMarshal.GetReference(Pixels), (y * Layout.Stride) + (x * FramePixel.Bytes)));
+        var first = Vector256.WidenLower(Vector128.WidenLower(bytes).ToVector256Unsafe());
+        var second = Vector256.WidenLower(Vector128.WidenUpper(bytes).ToVector256Unsafe());
+        return new(Vector256.ConvertToSingle(first.AsInt32()), Vector256.ConvertToSingle(second.AsInt32()));
+    }
+
     /// <summary>Reads one pixel, or a transparent pixel when it is outside the image.</summary>
     /// <param name="x">The column.</param>
     /// <param name="y">The row.</param>

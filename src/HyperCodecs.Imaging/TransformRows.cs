@@ -152,6 +152,12 @@ internal static class TransformRows
             var across = Weights((float)(x - left));
             var down = Weights((float)(y - top));
             var inside = Within(column, width) && Within(row, height);
+            if (inside && Vector256.IsHardwareAccelerated)
+            {
+                Store(ref to, pixel, WideInside(image, across, down, column, row));
+                continue;
+            }
+
             var sum = Vector128<float>.Zero;
             for (var tap = 0; tap < Vector128<float>.Count; tap++)
             {
@@ -192,6 +198,32 @@ internal static class TransformRows
         sum = Vector128.FusedMultiplyAdd(Vector128.Create(weights.GetElement(1)), first.Upper, sum);
         sum = Vector128.FusedMultiplyAdd(Vector128.Create(weights.GetElement(CubicReach)), second.Lower, sum);
         return Vector128.FusedMultiplyAdd(Vector128.Create(weights.GetElement(CubicReach + 1)), second.Upper, sum);
+    }
+
+    /// <summary>
+    /// Weights the sixteen pixels around a point, all inside the image, two pixels to each 256-bit operation: each row of four is
+    /// one load, two multiply-adds weight it across, and one more adds it in by its weight down.
+    /// </summary>
+    /// <param name="image">The source.</param>
+    /// <param name="across">The four weights across.</param>
+    /// <param name="down">The four weights down.</param>
+    /// <param name="column">The first column.</param>
+    /// <param name="row">The first row.</param>
+    /// <returns>The weighted sum.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<float> WideInside(in TransformSource image, Vector128<float> across, Vector128<float> down, int column, int row)
+    {
+        var firstPair = Vector256.Create(Vector128.Create(across.GetElement(0)), Vector128.Create(across.GetElement(1)));
+        var secondPair = Vector256.Create(Vector128.Create(across.GetElement(CubicReach)), Vector128.Create(across.GetElement(CubicReach + 1)));
+        var sum = Vector256<float>.Zero;
+        for (var tap = 0; tap < Vector128<float>.Count; tap++)
+        {
+            var quad = image.Quad(column, row + tap);
+            var line = Vector256.FusedMultiplyAdd(quad.First, firstPair, quad.Second * secondPair);
+            sum = Vector256.FusedMultiplyAdd(line, Vector256.Create(down.GetElement(tap)), sum);
+        }
+
+        return sum.GetLower() + sum.GetUpper();
     }
 
     /// <summary>Weights four pixels across one row, reading transparent beyond the edges.</summary>
