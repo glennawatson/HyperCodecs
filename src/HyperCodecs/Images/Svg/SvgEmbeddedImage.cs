@@ -5,7 +5,6 @@
 using System.Buffers;
 using System.Buffers.Text;
 using System.Numerics;
-using System.Xml;
 using HyperCodecs.Images.Jpeg;
 using HyperCodecs.Images.Png;
 
@@ -32,7 +31,7 @@ internal static class SvgEmbeddedImage
     /// <param name="surface">The destination raster and cancellation token.</param>
     /// <param name="context">The document memory budget and local references.</param>
     /// <exception cref="InvalidDataException">The data URL or its raster data is invalid.</exception>
-    internal static void Draw(XmlReader element, in SvgFrame frame, SvgSurface surface, ref SvgSceneContext context)
+    internal static void Draw(SvgXmlCursor element, in SvgFrame frame, SvgSurface surface, ref SvgSceneContext context)
     {
         var reference = SvgScene.Reference(element);
         var prefix = PrefixLength(reference);
@@ -134,7 +133,7 @@ internal static class SvgEmbeddedImage
     /// <param name="surface">The output surface.</param>
     /// <param name="context">The document state.</param>
     /// <param name="encoded">The referenced raster file.</param>
-    private static void DrawRaster(XmlReader element, in SvgFrame frame, SvgSurface surface, ref SvgSceneContext context, ReadOnlyMemory<byte> encoded)
+    private static void DrawRaster(SvgXmlCursor element, in SvgFrame frame, SvgSurface surface, ref SvgSceneContext context, ReadOnlyMemory<byte> encoded)
     {
         var token = surface.CancellationToken;
         var size = ImageDecoders.GetSize(encoded.Span, token);
@@ -152,7 +151,7 @@ internal static class SvgEmbeddedImage
             return;
         }
 
-        var transform = source.Map(rectangle, element.GetAttribute("preserveAspectRatio")) * frame.Transform;
+        var transform = source.Map(rectangle, element.Attribute("preserveAspectRatio").Span) * frame.Transform;
         if (!Matrix3x2.Invert(transform, out var inverse))
         {
             return;
@@ -176,7 +175,7 @@ internal static class SvgEmbeddedImage
     /// <param name="rectangle">The placement rectangle.</param>
     /// <param name="source">The intrinsic image rectangle.</param>
     /// <returns>Whether the image can be painted without sampling coverage.</returns>
-    private static bool CanBlit(XmlReader element, in SvgFrame frame, SvgViewBox rectangle, SvgViewBox source) =>
+    private static bool CanBlit(SvgXmlCursor element, in SvgFrame frame, SvgViewBox rectangle, SvgViewBox source) =>
         rectangle == source && frame.Transform.IsIdentity && frame.Clip is null && SvgGeometry.Presentation(element, "clip-path").IsEmpty;
 
     /// <summary>Resolves position and dimensions, using the intrinsic aspect ratio for auto sizes.</summary>
@@ -184,7 +183,7 @@ internal static class SvgEmbeddedImage
     /// <param name="viewport">The percentage-length reference rectangle.</param>
     /// <param name="size">The intrinsic image dimensions.</param>
     /// <returns>The image's viewport in local coordinates.</returns>
-    private static SvgViewBox Placement(XmlReader element, SvgViewBox viewport, ImageSize size)
+    private static SvgViewBox Placement(SvgXmlCursor element, SvgViewBox viewport, ImageSize size)
     {
         var x = SvgGeometry.Length(element, "x", viewport.Width, 0);
         var y = SvgGeometry.Length(element, "y", viewport.Height, 0);

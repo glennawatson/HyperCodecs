@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Text;
 using System.Xml;
 
 namespace HyperCodecs.Images.Svg;
@@ -19,10 +18,11 @@ internal sealed class SvgCssSheet
 
     /// <summary>Reads local SVG style elements before painting so later rules can affect earlier elements.</summary>
     /// <param name="source">The encoded SVG or SVGZ document.</param>
+    /// <param name="reads">The render's shared reader settings, and the kept text the rules point into.</param>
     /// <param name="cancellationToken">Cancels collecting or parsing style elements.</param>
     /// <param name="definitions">The local reference map when collected in the same scan.</param>
     /// <returns>The applicable author stylesheet, or null if there are no supported rules.</returns>
-    internal static SvgCssSheet? Read(ReadOnlyMemory<byte> source, CancellationToken cancellationToken, out Dictionary<string, SvgDefinition>? definitions)
+    internal static SvgCssSheet? Read(ReadOnlyMemory<byte> source, SvgRenderReads reads, CancellationToken cancellationToken, out Dictionary<string, SvgDefinition>? definitions)
     {
         definitions = null;
         if (!MayContainStyle(source.Span))
@@ -30,21 +30,20 @@ internal sealed class SvgCssSheet
             return null;
         }
 
-        using var cursor = SvgMarkup.Open(source, cancellationToken);
+        using var cursor = SvgMarkup.Open(source, reads, cancellationToken);
         using var index = MayContainReferences(source.Span) ? new SvgDefinitionIndex() : null;
         index?.Record(cursor);
-        var element = cursor.Element;
         List<Rule>? rules = null;
         while (cursor.Read())
         {
             index?.Record(cursor);
-            if (!IsScreenStyle(element))
+            if (!IsScreenStyle(cursor))
             {
                 continue;
             }
 
             var css = ReadStyleText(cursor, index);
-            AppendRules(css.AsMemory(), rules ??= [], 0, cancellationToken);
+            AppendRules(css, rules ??= [], 0, cancellationToken);
         }
 
         definitions = index?.Entries;
@@ -97,16 +96,15 @@ internal sealed class SvgCssSheet
     /// <summary>Tests the reader node for applicable stylesheet text.</summary>
     /// <param name="element">The current XML node.</param>
     /// <returns>Whether the element supplies CSS for the screen.</returns>
-    private static bool IsScreenStyle(XmlReader element)
+    private static bool IsScreenStyle(SvgXmlCursor element)
     {
         if (element.NodeType != XmlNodeType.Element || element.LocalName != "style" || element.IsEmptyElement)
         {
             return false;
         }
 
-        var type = element.GetAttribute("type");
-        return (string.IsNullOrEmpty(type) || type.Equals("text/css", StringComparison.OrdinalIgnoreCase))
-            && MatchesMedium(element.GetAttribute("media").AsSpan());
+        var type = element.Attribute("type").Span;
+        return (type.IsEmpty || type.Equals("text/css", StringComparison.OrdinalIgnoreCase)) && MatchesMedium(element.Attribute("media").Span);
     }
 
     /// <summary>Matches unconditional screen media types.</summary>
@@ -135,38 +133,27 @@ internal sealed class SvgCssSheet
     /// <summary>Reads a style element's text or CDATA without building nodes.</summary>
     /// <param name="cursor">The stream positioned on a nonempty style element.</param>
     /// <param name="index">Receives any reference targets encountered in the style element.</param>
-    /// <returns>The element's CSS text.</returns>
-    private static string ReadStyleText(SvgXmlCursor cursor, SvgDefinitionIndex? index)
+    /// <returns>The element's CSS text, held by the render's store for as long as the rules point into it.</returns>
+    private static ReadOnlyMemory<char> ReadStyleText(SvgXmlCursor cursor, SvgDefinitionIndex? index)
     {
-        var element = cursor.Element;
-        var depth = element.Depth;
-        string? first = null;
-        StringBuilder? rest = null;
+        var depth = cursor.Depth;
+        ReadOnlyMemory<char> css = default;
         while (cursor.Read())
         {
             index?.Record(cursor);
-            if (element.Depth <= depth)
+            if (cursor.Depth <= depth)
             {
                 break;
             }
 
-            if (!IsStyleText(element.NodeType))
+            // Nothing else is kept between the style's text nodes, so each one joins the text before it.
+            if (IsStyleText(cursor.NodeType))
             {
-                continue;
-            }
-
-            if (first is null)
-            {
-                first = element.Value;
-            }
-            else
-            {
-                rest ??= new(first);
-                _ = rest.Append(element.Value);
+                css = cursor.KeepValue(css);
             }
         }
 
-        return rest?.ToString() ?? first ?? string.Empty;
+        return css;
     }
 
     /// <summary>Recognizes text-bearing nodes in the style block.</summary>

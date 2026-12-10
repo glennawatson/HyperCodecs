@@ -24,11 +24,12 @@ internal sealed class SvgDefinitionIndex : IDisposable
 
     /// <summary>Indexes references when there is no stylesheet scan to share.</summary>
     /// <param name="source">The encoded SVG or SVGZ document.</param>
+    /// <param name="reads">The render's shared reader settings and kept text.</param>
     /// <param name="cancellationToken">Cancels reading the index.</param>
     /// <returns>The local reference map.</returns>
-    internal static Dictionary<string, SvgDefinition> Read(ReadOnlyMemory<byte> source, CancellationToken cancellationToken)
+    internal static Dictionary<string, SvgDefinition> Read(ReadOnlyMemory<byte> source, SvgRenderReads reads, CancellationToken cancellationToken)
     {
-        using var cursor = SvgMarkup.Open(source, cancellationToken);
+        using var cursor = SvgMarkup.Open(source, reads, cancellationToken);
         using var index = new SvgDefinitionIndex();
         index.Record(cursor);
         while (cursor.Read())
@@ -54,14 +55,13 @@ internal sealed class SvgDefinitionIndex : IDisposable
     /// <param name="cursor">The cursor after a successful read.</param>
     internal void Record(SvgXmlCursor cursor)
     {
-        var element = cursor.Element;
-        if (element.NodeType == XmlNodeType.Element)
+        if (cursor.NodeType == XmlNodeType.Element)
         {
-            RecordStart(element, cursor.Position);
+            RecordStart(cursor, cursor.Position);
             return;
         }
 
-        if (element.NodeType == XmlNodeType.EndElement && _frames[element.Depth].Identifier is { } identifier)
+        if (cursor.NodeType == XmlNodeType.EndElement && _frames[cursor.Depth].Identifier is { } identifier)
         {
             Entries[identifier] = Entries[identifier] with { End = cursor.Position };
         }
@@ -70,10 +70,10 @@ internal sealed class SvgDefinitionIndex : IDisposable
     /// <summary>Stores the inherited style and the first occurrence of a local identifier.</summary>
     /// <param name="element">The opening tag.</param>
     /// <param name="position">The tag's position in the replay stream.</param>
-    private void RecordStart(XmlReader element, int position)
+    private void RecordStart(SvgXmlCursor element, int position)
     {
-        var identifier = element.GetAttribute("id");
-        if (identifier is null && element.IsEmptyElement)
+        var hasIdentifier = element.TryAttribute("id", out var identifier);
+        if (!hasIdentifier && element.IsEmptyElement)
         {
             return;
         }
@@ -81,8 +81,11 @@ internal sealed class SvgDefinitionIndex : IDisposable
         var depth = element.Depth;
         var parent = depth == 0 ? Initial : _frames[depth - 1].Style;
         var style = parent.Read(element);
-        var added = identifier is not null && Entries.TryAdd(identifier, new(element.LocalName, position, position, style));
-        _frames[depth] = new(style, added ? identifier : null);
+
+        // The key string is made only for an identifier seen for the first time; a repeated one adds nothing.
+        var lookup = Entries.GetAlternateLookup<ReadOnlySpan<char>>();
+        var added = hasIdentifier && lookup.TryAdd(identifier.Span, new(element.LocalName, position, position, style));
+        _frames[depth] = new(style, added && lookup.TryGetValue(identifier.Span, out var key, out _) ? key : null);
     }
 
     /// <summary>Stores metadata for one open tag.</summary>

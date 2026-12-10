@@ -90,6 +90,25 @@ public sealed class ImageResampleTests
         await Assert.That(result.Pixels.SequenceEqual(frame.Pixels)).IsTrue();
     }
 
+    /// <summary>Checks a plan to the same size copies unchanged too, rather than softening the frame with a smoothing curve.</summary>
+    /// <param name="cancellationToken">Cancels the resample.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Copy_SameSizePlan_CopiesUnchanged(CancellationToken cancellationToken)
+    {
+        const int Width = 25;
+        const int Height = 3;
+        using var frame = ImageFrame.Create(new(Width, Height));
+        new SeededRandom(Width).NextBytes(frame.Pixels);
+        ImageAlpha.Premultiply(frame.Pixels, frame.Pixels);
+        using var plan = ImageResamplePlan.Create(frame.Size, frame.Size, ImageResampleKernel.Mitchell);
+        using var result = ImageFrame.Create(frame.Size);
+
+        ImageResample.Copy(frame, result, plan, cancellationToken);
+
+        await Assert.That(result.Pixels.SequenceEqual(frame.Pixels)).IsTrue();
+    }
+
     /// <summary>Checks unknown curves, overlapping buffers and cancelled calls are refused.</summary>
     /// <param name="cancellationToken">Cancels the resample.</param>
     /// <returns>A task representing the asynchronous test.</returns>

@@ -2,8 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Xml;
-
 namespace HyperCodecs.Images.Svg;
 
 /// <summary>The inherited properties used by clip silhouettes and gradient stops.</summary>
@@ -13,9 +11,9 @@ namespace HyperCodecs.Images.Svg;
 internal readonly record struct SvgDefinitionStyle(bool Visible, bool EvenOdd, SvgColor Color)
 {
     /// <summary>Updates inherited properties from the current XML element.</summary>
-    /// <param name="element">The reader at the element's start tag.</param>
+    /// <param name="element">The cursor at the element's start tag.</param>
     /// <returns>The presentation state for this element and its descendants.</returns>
-    internal SvgDefinitionStyle Read(XmlReader element)
+    internal SvgDefinitionStyle Read(SvgXmlCursor element)
     {
         var visible = SvgGeometry.Presentation(element, "visibility").Trim() switch
         {

@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
-using System.Xml;
 using HyperCodecs.Images.Svg;
 
 namespace HyperCodecs.Tests.Svg;
@@ -65,10 +64,9 @@ public sealed class SvgTransformsTests
     [Arguments("translate(4)", 4F)]
     public async Task Local_Attribute_ReadsTheTransform(string attribute, float expected)
     {
-        using var reader = XmlReader.Create(new StringReader($"<g transform=\"{attribute}\"/>"), new() { Async = true });
-        _ = await reader.MoveToContentAsync();
+        using var cursor = await SvgTestCursor.Open($"<g transform=\"{attribute}\"/>");
 
-        var matrix = SvgTransforms.Local(reader);
+        var matrix = SvgTransforms.Local(cursor);
 
         await Assert.That(matrix.Translation.X).IsEqualTo(expected);
     }

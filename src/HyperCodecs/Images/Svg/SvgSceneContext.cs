@@ -7,9 +7,10 @@ namespace HyperCodecs.Images.Svg;
 /// <summary>Owns document references and expansion limits for one render.</summary>
 /// <param name="source">The original replayable SVG or SVGZ input.</param>
 /// <param name="active">Caller-owned slots for the active reference chain.</param>
+/// <param name="reads">The render's shared reader settings and kept text.</param>
 /// <param name="sheet">The internal CSS rules, if any.</param>
 /// <param name="definitions">The reference map, if collected with the stylesheet.</param>
-internal ref struct SvgSceneContext(ReadOnlyMemory<byte> source, Span<int> active, SvgCssSheet? sheet, Dictionary<string, SvgDefinition>? definitions)
+internal ref struct SvgSceneContext(ReadOnlyMemory<byte> source, Span<int> active, SvgRenderReads reads, SvgCssSheet? sheet, Dictionary<string, SvgDefinition>? definitions)
 {
     /// <summary>Bounds nested use instances independently of XML depth.</summary>
     internal const int MaximumReferenceDepth = 32;
@@ -53,8 +54,9 @@ internal ref struct SvgSceneContext(ReadOnlyMemory<byte> source, Span<int> activ
     /// <summary>Initializes a new instance of the <see cref="SvgSceneContext"/> struct without local CSS.</summary>
     /// <param name="source">The original replayable SVG or SVGZ input.</param>
     /// <param name="active">Caller-owned slots for the active reference chain.</param>
-    internal SvgSceneContext(ReadOnlyMemory<byte> source, Span<int> active)
-        : this(source, active, null, null)
+    /// <param name="reads">The render's shared reader settings and kept text.</param>
+    internal SvgSceneContext(ReadOnlyMemory<byte> source, Span<int> active, SvgRenderReads reads)
+        : this(source, active, reads, null, null)
     {
     }
 
@@ -95,7 +97,7 @@ internal ref struct SvgSceneContext(ReadOnlyMemory<byte> source, Span<int> activ
     /// <returns>The matching definition, if any.</returns>
     internal SvgDefinition? Find(ReadOnlySpan<char> identifier, CancellationToken cancellationToken)
     {
-        _identifiers ??= SvgDefinitionIndex.Read(source, cancellationToken);
+        _identifiers ??= SvgDefinitionIndex.Read(source, reads, cancellationToken);
         return _identifiers.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(identifier, out var definition) ? definition : null;
     }
 
@@ -161,7 +163,7 @@ internal ref struct SvgSceneContext(ReadOnlyMemory<byte> source, Span<int> activ
     /// <exception cref="InvalidDataException">The indexed definition is missing from the source.</exception>
     internal SvgXmlCursor OpenReference(SvgDefinition definition, CancellationToken cancellationToken)
     {
-        var cursor = SvgMarkup.Open(source, cancellationToken);
+        var cursor = SvgMarkup.Open(source, reads, cancellationToken);
         try
         {
             while (cursor.Position < definition.Start)

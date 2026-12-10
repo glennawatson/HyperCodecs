@@ -5,7 +5,6 @@
 using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Xml;
 
 namespace HyperCodecs.Images.Svg;
 
@@ -18,7 +17,7 @@ internal static class SvgScene
     /// <summary>Gets the fragment identifier, preferring the SVG 2 href over the legacy XLink value.</summary>
     /// <param name="element">The element that may contain a reference.</param>
     /// <returns>The local identifier without its prefix, or an empty span.</returns>
-    internal static ReadOnlySpan<char> LocalReference(XmlReader element)
+    internal static ReadOnlySpan<char> LocalReference(SvgXmlCursor element)
     {
         var href = Reference(element);
         return href.Length > 1 && href[0] == '#' ? href[1..] : [];
@@ -28,8 +27,8 @@ internal static class SvgScene
     /// <param name="element">The element supplying the reference.</param>
     /// <returns>The reference without surrounding whitespace.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ReadOnlySpan<char> Reference(XmlReader element) =>
-        (element.GetAttribute("href") ?? element.GetAttribute("href", XLink)).AsSpan().Trim();
+    internal static ReadOnlySpan<char> Reference(SvgXmlCursor element) =>
+        (element.TryAttribute("href", out var value) || element.TryAttribute("href", XLink, out value) ? value.Span : default).Trim();
 
     /// <summary>Renders static geometry and same-document references in the requested pixel viewport.</summary>
     /// <param name="source">The original XML bytes, for replaying local references.</param>
@@ -43,8 +42,8 @@ internal static class SvgScene
         var viewport = new SvgViewBox(0, 0, size.Width, size.Height);
         var frame = new SvgFrame(Matrix3x2.Identity, viewport, SvgStyle.Initial, null);
         Span<int> active = stackalloc int[SvgSceneContext.MaximumReferenceDepth];
-        var sheet = SvgCssSheet.Read(source, cancellationToken, out var definitions);
-        var context = new SvgSceneContext(source, active, sheet, definitions);
+        var sheet = SvgCssSheet.Read(source, root.Reads, cancellationToken, out var definitions);
+        var context = new SvgSceneContext(source, active, root.Reads, sheet, definitions);
         if (sheet is not null)
         {
             root.TrackStyles();
@@ -71,9 +70,8 @@ internal static class SvgScene
     /// <returns>The frame used to draw this element.</returns>
     private static SvgFrame Enter(SvgXmlCursor cursor, in SvgFrame parent, SvgCssSheet? sheet, out Matrix3x2 local)
     {
-        var element = cursor.Element;
-        var style = parent.Style.Read(element, SvgGeometry.Diagonal(parent.Viewport), sheet, cursor.StylePath);
-        local = SvgTransforms.Local(element);
+        var style = parent.Style.Read(cursor, SvgGeometry.Diagonal(parent.Viewport), sheet);
+        local = SvgTransforms.Local(cursor);
         return parent with { Transform = local * parent.Transform, Style = style };
     }
 
@@ -85,7 +83,7 @@ internal static class SvgScene
     private static void Draw(SvgXmlCursor element, in SvgFrame parent, SvgSurface surface, scoped ref SvgSceneContext context)
     {
         surface.CancellationToken.ThrowIfCancellationRequested();
-        if (!IsRenderable(element.Element.LocalName))
+        if (!IsRenderable(element.LocalName))
         {
             return;
         }
@@ -155,8 +153,7 @@ internal static class SvgScene
     /// <param name="viewport">The optional viewport supplied by the root or instance.</param>
     private static void DrawElement(SvgXmlCursor element, in SvgFrame frame, SvgSurface surface, scoped ref SvgSceneContext context, SvgViewBox? viewport)
     {
-        var tag = element.Element;
-        switch (tag.LocalName)
+        switch (element.LocalName)
         {
             case "g" or "a":
             {
@@ -166,7 +163,7 @@ internal static class SvgScene
 
             case "svg" or "symbol":
             {
-                DrawViewport(element, viewport ?? NestedViewport(tag, frame.Viewport, new(float.NaN, float.NaN)), frame, surface, ref context);
+                DrawViewport(element, viewport ?? NestedViewport(element, frame.Viewport, new(float.NaN, float.NaN)), frame, surface, ref context);
                 break;
             }
 
@@ -178,7 +175,7 @@ internal static class SvgScene
 
             case "image":
             {
-                SvgEmbeddedImage.Draw(tag, frame, surface, ref context);
+                SvgEmbeddedImage.Draw(element, frame, surface, ref context);
                 break;
             }
 
@@ -186,8 +183,8 @@ internal static class SvgScene
             {
                 if (frame.Style.Visible)
                 {
-                    var shape = ReadShape(tag, frame, surface.CancellationToken);
-                    var clipped = SvgClipPaths.Apply(tag, frame, shape, ref context, surface.CancellationToken);
+                    var shape = ReadShape(element, frame, surface.CancellationToken);
+                    var clipped = SvgClipPaths.Apply(element, frame, shape, ref context, surface.CancellationToken);
                     SvgRaster.Draw(shape, clipped, surface, ref context);
                 }
 
@@ -201,7 +198,7 @@ internal static class SvgScene
     /// <param name="frame">The viewport and presentation for this shape.</param>
     /// <param name="cancellationToken">Cancels parsing contours.</param>
     /// <returns>The outline to paint.</returns>
-    private static SvgShape ReadShape(XmlReader element, in SvgFrame frame, CancellationToken cancellationToken)
+    private static SvgShape ReadShape(SvgXmlCursor element, in SvgFrame frame, CancellationToken cancellationToken)
     {
         var shape = SvgGeometry.Read(element, frame.Viewport, cancellationToken);
         return frame.Style.DashArray.Count == 0 ? shape : shape with { PathLength = SvgGeometry.AuthorPathLength(element) };
@@ -214,14 +211,13 @@ internal static class SvgScene
     /// <param name="context">The document reference and work limits.</param>
     private static void DrawChildren(SvgXmlCursor element, in SvgFrame frame, SvgSurface surface, scoped ref SvgSceneContext context)
     {
-        var tag = element.Element;
-        if (tag.IsEmptyElement)
+        if (element.IsEmptyElement)
         {
             return;
         }
 
-        var clipped = SvgClipPaths.Apply(tag, frame, default, ref context, surface.CancellationToken);
-        var depth = tag.Depth;
+        var clipped = SvgClipPaths.Apply(element, frame, default, ref context, surface.CancellationToken);
+        var depth = element.Depth;
         while (element.MoveToChild(depth))
         {
             Draw(element, clipped, surface, ref context);
@@ -233,7 +229,7 @@ internal static class SvgScene
     /// <param name="parent">The enclosing viewport used for percentage lengths.</param>
     /// <param name="size">The width and height overrides, if supplied by use.</param>
     /// <returns>The viewport rectangle in the parent's user space.</returns>
-    private static SvgViewBox NestedViewport(XmlReader element, SvgViewBox parent, SvgUseSize size) =>
+    private static SvgViewBox NestedViewport(SvgXmlCursor element, SvgViewBox parent, SvgUseSize size) =>
         new(
             SvgGeometry.Length(element, "x", parent.Width, 0),
             SvgGeometry.Length(element, "y", parent.Height, 0),
@@ -253,16 +249,15 @@ internal static class SvgScene
             return;
         }
 
-        var tag = element.Element;
-        var box = SvgViewBox.Read(tag.GetAttribute("viewBox"), viewport);
+        var box = SvgViewBox.Read(element, viewport);
         if (box.Width == 0 || box.Height == 0 || !Matrix3x2.Invert(frame.Transform, out var inverse))
         {
             return;
         }
 
         // The output bitmap bounds the root; only nested viewports introduce a local clip.
-        var clip = frame.Style.OverflowVisible || tag.Depth == 0 ? frame.Clip : new(viewport, inverse, null, frame.Clip);
-        var map = box.Map(viewport, tag.GetAttribute("preserveAspectRatio"));
+        var clip = frame.Style.OverflowVisible || element.Depth == 0 ? frame.Clip : new(viewport, inverse, null, frame.Clip);
+        var map = box.Map(viewport, element.Attribute("preserveAspectRatio").Span);
         var mapped = frame with { Transform = map * frame.Transform, Viewport = box, Clip = clip };
         DrawChildren(element, mapped, surface, ref context);
     }
@@ -274,7 +269,7 @@ internal static class SvgScene
     /// <param name="context">The document's references and active expansion chain.</param>
     private static void DrawReference(SvgXmlCursor use, in SvgFrame frame, SvgSurface surface, scoped ref SvgSceneContext context)
     {
-        var href = LocalReference(use.Element);
+        var href = LocalReference(use);
         if (href.IsEmpty)
         {
             return;
@@ -292,7 +287,7 @@ internal static class SvgScene
         {
             if (context.TryGetRectangle(target.Start, frame, out var rectangle))
             {
-                var inherited = PositionUse(use.Element, frame, surface, ref context);
+                var inherited = PositionUse(use, frame, surface, ref context);
                 rectangle.Draw(inherited, surface, ref context);
                 return;
             }
@@ -303,7 +298,7 @@ internal static class SvgScene
                 reference.TrackStyles();
             }
 
-            DrawInstance(use.Element, reference, target, frame, surface, ref context);
+            DrawInstance(use, reference, target, frame, surface, ref context);
         }
         finally
         {
@@ -317,7 +312,7 @@ internal static class SvgScene
     /// <param name="surface">The output surface and cancellation token.</param>
     /// <param name="context">The document render state.</param>
     /// <returns>The frame inherited by the shadow tree root.</returns>
-    private static SvgFrame PositionUse(XmlReader use, in SvgFrame frame, SvgSurface surface, scoped ref SvgSceneContext context)
+    private static SvgFrame PositionUse(SvgXmlCursor use, in SvgFrame frame, SvgSurface surface, scoped ref SvgSceneContext context)
     {
         var x = SvgGeometry.Length(use, "x", frame.Viewport.Width, 0);
         var y = SvgGeometry.Length(use, "y", frame.Viewport.Height, 0);
@@ -332,11 +327,11 @@ internal static class SvgScene
     /// <param name="frame">The original use frame.</param>
     /// <param name="surface">The output surface.</param>
     /// <param name="context">The document render state.</param>
-    private static void DrawInstance(XmlReader use, SvgXmlCursor target, SvgDefinition definition, in SvgFrame frame, SvgSurface surface, scoped ref SvgSceneContext context)
+    private static void DrawInstance(SvgXmlCursor use, SvgXmlCursor target, SvgDefinition definition, in SvgFrame frame, SvgSurface surface, scoped ref SvgSceneContext context)
     {
         var viewport = frame.Viewport;
         var clipped = PositionUse(use, frame, surface, ref context);
-        if (target.Element.LocalName is not ("svg" or "symbol"))
+        if (target.LocalName is not ("svg" or "symbol"))
         {
             if (context.ShouldPrepareRectangle(definition))
             {
@@ -352,7 +347,7 @@ internal static class SvgScene
 
         var size = new SvgUseSize(SvgGeometry.Length(use, "width", viewport.Width, float.NaN), SvgGeometry.Length(use, "height", viewport.Height, float.NaN));
         var instance = Enter(target, clipped, context.Sheet);
-        DrawStyled(target, instance, surface, ref context, NestedViewport(target.Element, viewport, size));
+        DrawStyled(target, instance, surface, ref context, NestedViewport(target, viewport, size));
     }
 
     /// <summary>Draws a rectangle or single-child group and saves a recipe when possible.</summary>
@@ -363,7 +358,7 @@ internal static class SvgScene
     private static void PrepareRectangle(SvgXmlCursor target, in SvgFrame parent, SvgSurface surface, scoped ref SvgSceneContext context)
     {
         var template = new RectanglePreparation(target.Position, parent.Style, null);
-        if (target.Element.LocalName == "rect")
+        if (target.LocalName == "rect")
         {
             DrawPreparedRectangle(target, parent, template, surface, ref context);
             return;
@@ -372,13 +367,13 @@ internal static class SvgScene
         surface.CancellationToken.ThrowIfCancellationRequested();
         context.Visit();
         var group = Enter(target, parent, context.Sheet, out var local);
-        if (!CanPrepareRectangle(target.Element, group.Style))
+        if (!CanPrepareRectangle(target, group.Style))
         {
             DrawStyled(target, group, surface, ref context, null);
             return;
         }
 
-        if (target.MoveToChild(target.Element.Depth))
+        if (target.MoveToChild(target.Depth))
         {
             DrawRectangleChild(target, group, template with { Group = local }, surface, ref context);
         }
@@ -397,7 +392,7 @@ internal static class SvgScene
         SvgSurface surface,
         scoped ref SvgSceneContext context)
     {
-        if (target.Element.LocalName == "rect")
+        if (target.LocalName == "rect")
         {
             DrawPreparedRectangle(target, parent, template, surface, ref context);
             return;
@@ -422,14 +417,13 @@ internal static class SvgScene
         surface.CancellationToken.ThrowIfCancellationRequested();
         context.Visit();
         var frame = Enter(target, parent, context.Sheet, out var local);
-        var element = target.Element;
-        if (!frame.Style.Visible || !CanPrepareRectangle(element, frame.Style))
+        if (!frame.Style.Visible || !CanPrepareRectangle(target, frame.Style))
         {
             DrawStyled(target, frame, surface, ref context, null);
             return;
         }
 
-        var shape = ReadShape(element, frame, surface.CancellationToken);
+        var shape = ReadShape(target, frame, surface.CancellationToken);
         if (shape.Rectangle is { } box)
         {
             context.SaveRectangle(template.Start, new(frame.Viewport, template.InheritedStyle, frame.Style, box, shape.PathLength, local, template.Group));
@@ -442,7 +436,7 @@ internal static class SvgScene
     /// <param name="element">The current shape or group.</param>
     /// <param name="style">The element's computed style.</param>
     /// <returns>True for a displayed, fully opaque element without a local clip.</returns>
-    private static bool CanPrepareRectangle(XmlReader element, in SvgStyle style) =>
+    private static bool CanPrepareRectangle(SvgXmlCursor element, in SvgStyle style) =>
         style.Display && style.Opacity >= 1 && SvgGeometry.Presentation(element, "clip-path").IsEmpty;
 
     /// <summary>The reference inputs shared when preparing a direct or grouped rectangle.</summary>

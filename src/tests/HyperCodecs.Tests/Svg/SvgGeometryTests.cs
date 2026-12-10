@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
-using System.Xml;
 using HyperCodecs.Images.Svg;
 
 namespace HyperCodecs.Tests.Svg;
@@ -163,11 +162,6 @@ public sealed class SvgGeometryTests
 
     /// <summary>Opens an element for reading.</summary>
     /// <param name="markup">The element markup.</param>
-    /// <returns>The reader positioned on the element.</returns>
-    private static async Task<XmlReader> Open(string markup)
-    {
-        var reader = XmlReader.Create(new StringReader(markup), new() { Async = true });
-        _ = await reader.MoveToContentAsync();
-        return reader;
-    }
+    /// <returns>The cursor positioned on the element.</returns>
+    private static Task<SvgXmlCursor> Open(string markup) => SvgTestCursor.Open(markup);
 }
