@@ -4,6 +4,7 @@
 
 using System.Buffers;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using HyperCodecs.Images;
 
 namespace HyperCodecs.Imaging;
@@ -12,6 +13,10 @@ namespace HyperCodecs.Imaging;
 /// An image held as premultiplied four-byte pixels, red, green, blue then alpha, with rows packed one after another. The pixels come
 /// from a shared pool, so dispose the frame, usually with <see langword="using"/>, to return them.
 /// </summary>
+/// <remarks>
+/// Rows are packed with no padding and the pool's arrays are not aligned to cache lines. <c>ImageAlignmentBenchmarks</c> found no gain
+/// for the vector loops from starting a frame on a 64-byte boundary, so frames use no extra memory for alignment.
+/// </remarks>
 [DebuggerDisplay("ImageFrame {Size}")]
 public sealed class ImageFrame : IDisposable
 {
@@ -129,6 +134,40 @@ public sealed class ImageFrame : IDisposable
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
+    }
+
+    /// <summary>Views a rectangle of the frame in place, so an operation on that area copies nothing.</summary>
+    /// <param name="area">The rectangle, which is clipped to the frame.</param>
+    /// <returns>The view, empty when the rectangle misses the frame. It is valid until the frame is disposed.</returns>
+    /// <exception cref="ObjectDisposedException">The frame was disposed.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ImageFrameArea GetArea(ImageRectangle area) => ImageFrameArea.Of(Pixels, Layout, area);
+
+    /// <summary>Copies a rectangle of the frame into a new frame.</summary>
+    /// <param name="area">The rectangle, which is clipped to the frame.</param>
+    /// <param name="cancellationToken">Cancels between rows.</param>
+    /// <returns>The new frame, which the caller disposes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The rectangle misses the frame.</exception>
+    /// <exception cref="ObjectDisposedException">The frame was disposed.</exception>
+    public ImageFrame Crop(ImageRectangle area, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var view = GetArea(area);
+        if (view.Pixels.IsEmpty)
+        {
+            throw new ArgumentOutOfRangeException(nameof(area), "The rectangle does not overlap the frame.");
+        }
+
+        var result = CreateUninitialized(view.Size);
+        var rowBytes = view.Size.Width * FramePixel.Bytes;
+        var target = result.Pixels;
+        for (var row = 0; row < view.Size.Height; row++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            view.GetRow(row).CopyTo(target.Slice(row * rowBytes, rowBytes));
+        }
+
+        return result;
     }
 
     /// <summary>Returns the pixels to the shared pool. Later uses of the frame throw.</summary>

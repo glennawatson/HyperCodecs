@@ -361,8 +361,10 @@ internal static class CompositeRows
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static PlanarColor Straight(in PlanarColor color, Vector256<float> alpha)
     {
-        var inverse = Vector256.ConditionalSelect(Vector256.GreaterThan(alpha, Vector256<float>.Zero), Vector256<float>.One / alpha, Vector256<float>.Zero);
-        return new(color.Red * inverse, color.Green * inverse, color.Blue * inverse);
+        // A true division, not a reciprocal, so a channel equal to its alpha is exactly 1: colour dodge and burn test for that edge.
+        // Premultiplied colour is zero wherever alpha is, so a zero alpha can divide by one instead.
+        var divisor = Vector256.ConditionalSelect(Vector256.GreaterThan(alpha, Vector256<float>.Zero), alpha, Vector256<float>.One);
+        return new(color.Red / divisor, color.Green / divisor, color.Blue / divisor);
     }
 
     /// <summary>Loads eight floats from a plane.</summary>
