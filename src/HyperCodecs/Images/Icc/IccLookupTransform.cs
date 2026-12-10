@@ -145,6 +145,20 @@ public readonly ref struct IccLookupTransform
         IccBlueGreenRedAlphaRows.FromLookup(row, destination, _deviceToProfileConnectionSpace, _pipeline, _lab, _adjustment, cancellationToken);
     }
 
+    /// <summary>
+    /// Evaluates this transform once at every table node into a reusable sRGB grid, so later 8-bit rows only interpolate.
+    /// Prepare once per profile and keep the result for many rows; preparing costs about as much as converting a few thousand pixels.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels preparation.</param>
+    /// <returns>The prepared transform, which the caller disposes, or null when the lookup has no grid with four or fewer channels, or its grid is too large.</returns>
+    /// <exception cref="InvalidOperationException">The transform is not initialized.</exception>
+    public IccPreparedLookup? Prepare(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _ = RequireChannels();
+        return IccPreparedLookupBuilder.TryCreate(_deviceToProfileConnectionSpace, _pipeline, _lab, _adjustment, cancellationToken);
+    }
+
     /// <summary>Reads a supported lookup or returns an empty transform if the profile needs a different colour model.</summary>
     /// <param name="profile">The validated profile.</param>
     /// <param name="intent">The rendering intent used to select the lookup.</param>

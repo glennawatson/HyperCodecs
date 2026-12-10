@@ -1,6 +1,7 @@
 [
   { "type": "System.UInt32[]", "frame": "HyperCodecs.Imaging.PaletteHistogram.Colors(", "reason": "Choosing a palette makes the colour array the returned palette keeps." },
-  { "type": "", "frame": "HyperCodecs.Images.ImageEdits.", "reason": "Each edit returns a new image the caller receives. HyperCodecs.Imaging edits pooled frames in place without allocating." },
+  { "type": "HyperCodecs.Images.Icc.IccPreparedLookup", "frame": "HyperCodecs.Images.Icc.IccPreparedLookupBuilder.TryCreate(", "reason": "Preparing returns the reusable transform the caller keeps for many rows; its grid and cells are pooled." },
+  { "type": "", "frame": "HyperCodecs.Images.ImageEdits.","reason": "Each edit returns a new image the caller receives. HyperCodecs.Imaging edits pooled frames in place without allocating." },
   { "type": "", "frame": "HyperCodecs.Images.NearestImageResize.Resize(", "reason": "Resizing returns a new image the caller receives." },
   { "type": "System.Byte[]", "frame": "HyperCodecs.Benchmarks.ImageEditsBenchmarks.", "reason": "The pixels of the new image an edit returns, attributed to the benchmark where the edit is inlined into it." },
   { "type": "HyperCodecs.Imaging.ImagePalette", "frame": "HyperCodecs.Imaging.ImageQuantize.CreatePalette(", "reason": "Choosing a palette makes the palette the caller receives." },
