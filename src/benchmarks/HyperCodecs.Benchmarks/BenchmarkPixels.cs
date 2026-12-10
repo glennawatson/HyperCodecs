@@ -30,4 +30,39 @@ internal static class BenchmarkPixels
 
         return pixels;
     }
+
+    /// <summary>
+    /// Makes opaque pixels that change smoothly like a photograph: red across, green down and blue along the diagonal, with a little
+    /// grain. Operations whose cost depends on how many distinct colours an image has see their usual case here, not their worst.
+    /// </summary>
+    /// <param name="size">The size.</param>
+    /// <param name="seed">The seed for the grain.</param>
+    /// <returns>The pixels.</returns>
+    internal static byte[] Smooth(ImageSize size, int seed)
+    {
+        const int Grain = 8;
+        var pixels = new byte[size.RedGreenBlueAlphaByteCount];
+        var grain = new byte[size.Width * size.Height];
+        new SeededRandom(seed).NextBytes(grain);
+        for (var y = 0; y < size.Height; y++)
+        {
+            for (var x = 0; x < size.Width; x++)
+            {
+                var pixel = (y * size.Width) + x;
+                var noise = (grain[pixel] % Grain) - (Grain >> 1);
+                var at = pixel * (AlphaIndex + 1);
+                pixels[at] = Channel((x * byte.MaxValue / size.Width) + noise);
+                pixels[at + 1] = Channel((y * byte.MaxValue / size.Height) + noise);
+                pixels[at + AlphaIndex - 1] = Channel(((x + y) * byte.MaxValue / (size.Width + size.Height)) + noise);
+                pixels[at + AlphaIndex] = byte.MaxValue;
+            }
+        }
+
+        return pixels;
+    }
+
+    /// <summary>Clamps a channel value.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The channel.</returns>
+    private static byte Channel(int value) => (byte)Math.Clamp(value, 0, byte.MaxValue);
 }
