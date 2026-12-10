@@ -1,5 +1,8 @@
 [
   { "type": "System.UInt32[]", "frame": "HyperCodecs.Imaging.PaletteHistogram.Colors(", "reason": "Choosing a palette makes the colour array the returned palette keeps." },
+  { "type": "", "frame": "HyperCodecs.Images.ImageEdits.", "reason": "Each edit returns a new image the caller receives. HyperCodecs.Imaging edits pooled frames in place without allocating." },
+  { "type": "", "frame": "HyperCodecs.Images.NearestImageResize.Resize(", "reason": "Resizing returns a new image the caller receives." },
+  { "type": "System.Byte[]", "frame": "HyperCodecs.Benchmarks.ImageEditsBenchmarks.", "reason": "The pixels of the new image an edit returns, attributed to the benchmark where the edit is inlined into it." },
   { "type": "HyperCodecs.Imaging.ImagePalette", "frame": "HyperCodecs.Imaging.ImageQuantize.CreatePalette(", "reason": "Choosing a palette makes the palette the caller receives." },
   { "type": "", "frame": "HyperCodecs.MediaContainers.Open(", "reason": "Opening a file makes its stream and the container the caller receives." },
   { "type": "", "frame": "HyperCodecs.Mp4.Mp4Container.ReadSamples(", "reason": "Opening an MP4 file makes the container and its track list; the sample table is pooled." },
