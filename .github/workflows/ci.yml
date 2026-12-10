@@ -17,7 +17,7 @@ jobs:
       contents: read
       actions: write
       pull-requests: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@1466373ee76126c7728eec3a39829b77f917071d # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@dd5b829e53744a691663344a75759f0a2f0edccb # main
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -51,14 +51,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup .NET Environment
-        uses: glennawatson/actions-common/.github/actions/dotnet-environment@1466373ee76126c7728eec3a39829b77f917071d # main
+        uses: glennawatson/actions-common/.github/actions/dotnet-environment@dd5b829e53744a691663344a75759f0a2f0edccb # main
         with:
           dotnet-versions: 10.x
           solution-file: HyperCodecs.slnx
           install-workloads: true
           minver-tag-prefix: ''
       - name: Run Android tests on an emulator
-        uses: glennawatson/actions-common/.github/actions/android-emulator-test@1466373ee76126c7728eec3a39829b77f917071d # main
+        uses: glennawatson/actions-common/.github/actions/android-emulator-test@dd5b829e53744a691663344a75759f0a2f0edccb # main
         with:
           project: src/tests/HyperCodecs.Platform.Android.Tests/HyperCodecs.Platform.Android.Tests.csproj
           framework: net11.0-android37
@@ -80,7 +80,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup .NET Environment
-        uses: glennawatson/actions-common/.github/actions/dotnet-environment@1466373ee76126c7728eec3a39829b77f917071d # main
+        uses: glennawatson/actions-common/.github/actions/dotnet-environment@dd5b829e53744a691663344a75759f0a2f0edccb # main
         with:
           dotnet-versions: 10.x
           solution-file: HyperCodecs.slnx
@@ -88,7 +88,7 @@ jobs:
           xcode-version: '27.2'
           minver-tag-prefix: ''
       - name: Run the tests on a simulator
-        uses: glennawatson/actions-common/.github/actions/apple-simulator-test@1466373ee76126c7728eec3a39829b77f917071d # main
+        uses: glennawatson/actions-common/.github/actions/apple-simulator-test@dd5b829e53744a691663344a75759f0a2f0edccb # main
         with:
           project: src/tests/HyperCodecs.Platform.Apple.Tests/HyperCodecs.Platform.Apple.Tests.csproj
           framework: ${{ matrix.framework }}
