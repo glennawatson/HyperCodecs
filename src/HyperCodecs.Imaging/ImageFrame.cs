@@ -61,6 +61,31 @@ public sealed class ImageFrame : IDisposable
         return frame;
     }
 
+    /// <summary>
+    /// Decodes an encoded image straight into a new frame. The decoder writes into the frame's own pooled pixels, which are then
+    /// premultiplied in place, so no other image-sized buffer is made.
+    /// </summary>
+    /// <param name="source">The encoded image, in any format <see cref="ImageDecoders"/> reads.</param>
+    /// <param name="cancellationToken">Cancels parsing and decoding.</param>
+    /// <returns>The frame, which the caller disposes.</returns>
+    /// <exception cref="NotSupportedException">The format is not supported.</exception>
+    public static ImageFrame Decode(ReadOnlyMemory<byte> source, CancellationToken cancellationToken)
+    {
+        var frame = CreateUninitialized(ImageDecoders.GetSize(source.Span, cancellationToken));
+        try
+        {
+            var pixels = frame.Pixels;
+            _ = ImageDecoders.Decode(source, pixels, cancellationToken);
+            PremultipliedAlpha.Premultiply(pixels, pixels);
+            return frame;
+        }
+        catch
+        {
+            frame.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>Creates a frame from straight RGBA pixels, multiplying each colour by its alpha.</summary>
     /// <param name="image">The straight image.</param>
     /// <param name="cancellationToken">Cancels before the conversion.</param>
