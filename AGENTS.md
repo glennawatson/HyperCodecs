@@ -2,11 +2,86 @@
 
 - **Frozen collections are banned throughout this project.** Use `Dictionary` or `HashSet`, never `System.Collections.Frozen`, `FrozenDictionary`, `FrozenSet`, `ToFrozenDictionary`, or `ToFrozenSet`. The reusable library may run in a short-lived host. The global long-running-application exception does not apply here.
 
-HyperCodecs is a NuGet package of sound and video containers and decoders written in managed C# for Linux, Windows and macOS. It is the codec layer that [HyperPDF](https://github.com/glennawatson/HyperPDF) plays media with. There are three packages: `src/HyperCodecs` (managed decoders and containers), `src/HyperCodecs.Platform` (Windows, Apple and Android sound output and hardware video decoding) and `src/HyperCodecs.Platform.Linux` (PulseAudio and VA-API).
+HyperCodecs is a NuGet package of sound and video containers and decoders written in managed C# for Linux, Windows and macOS. It is the codec layer that [HyperPDF](https://github.com/glennawatson/HyperPDF) plays media with. There are four packages: `src/HyperCodecs` (managed decoders and containers), `src/HyperCodecs.Imaging` (image manipulation on premultiplied frames), `src/HyperCodecs.Platform` (Windows, Apple and Android sound output and hardware video decoding) and `src/HyperCodecs.Platform.Linux` (PulseAudio and VA-API).
+
+## Base rules
+
+These rules apply to every agent working in this repository. The project rules in the sections after this one add detail but never weaken them. The owner's latest instruction overrides any rule here: follow it, say which rule it conflicts with, and propose updating this file.
+
+### Working
+
+- Inspect the code and instructions, then finish the whole request. Make routine decisions yourself. Do not stop after a plan, an explanation or the easy part.
+- Ask only when a material choice cannot be settled from the conversation, the repository or tool output, and name the exact decision.
+- Do not invent approval gates, scope limits, version limits or extra tasks. Avoid unrelated refactors and new dependencies.
+- Never weaken, reinterpret or bypass an explicit requirement to make a task easier. Report real conflicts.
+- When a tool or check fails, find out why (the change, the environment or an existing problem) and fix it. Do not rerun a failed command without changing what made it fail.
+- Treat an incomplete diagnostic as a measurement limit. Report what is known and unknown, then continue.
+- Finish with the real outcome: what changed, what was verified, and any limits. Never claim a check that did not run, or promise later work with no way to do it.
+- Work in the main thread. Use sub-agents only when the owner asks. When delegating, quote the owner's instruction exactly, pass these rules, and send partial work back to be finished.
+
+### Scripts and tools
+
+- Write scripts and programmatic file edits as C# file-based apps run with `dotnet run --file`. Use Roslyn for structural C# changes across many files.
+- Do not use Python, Node.js, other scripting runtimes, or text-rewriting shell commands (`sed`, `awk`, `perl`) on this repository.
+- Keep shell commands plain: no output redirection.
+- Keep one-off programs, traces, screenshots, raw benchmark output and temporary fixtures outside the repository. Summarise the findings in the PR or issue.
+- Some agent sandboxes mount placeholder dotfiles (`.gitmodules`, `.bashrc`, `.mcp.json` and similar) into the working tree. Check `git ls-files` before acting on an unexpected dotfile. Never commit or "fix" a placeholder.
+
+### .NET
+
+- .NET 11 is the default. Do not limit code to .NET 10 APIs.
+- Every library, test and benchmark project targets `net10.0` and `net11.0`. Native AOT builds, published builds and single-file C# tools target `net11.0`.
+- Where a package has target-specific `<Choose>` branches, use the newest stable .NET 10 Microsoft package for `net10.0` and the newest stable .NET 11 one for `net11.0`. Look the versions up on NuGet; never guess.
+- CI installs only the .NET 11 SDK unless a job needs an older one.
+- Never downgrade a framework, package or API to dodge a problem. Fix the cause or report the incompatibility.
+
+### Cross-platform code
+
+- Everything runs on Linux, Windows and macOS. Use managed, cross-platform APIs. Never drop a platform because it is harder.
+- No P/Invoke, `NativeMethods` or `LibraryImport` without the owner's approval for that native boundary.
+- No platform-specific packages (`System.Management`, `Microsoft.Win32.Registry`, `System.Drawing.Common`, the Windows Compatibility Pack, `Mono.Posix`) and no unguarded `[SupportedOSPlatform]` APIs. Guard Unix-only calls with `OperatingSystem` checks.
+
+### Async and cancellation
+
+- Never block: no `Thread.Sleep`, `.Result`, `.Wait()` or `GetAwaiter().GetResult()`.
+- Pass `CancellationToken` explicitly through every read, parse, decode, render and write path. Never hide it in static, thread-static, `AsyncLocal` or other ambient state.
+- Wait for an observable condition with `PeriodicTimer` or a `Task.Delay` loop bounded by a timeout, never a blind sleep.
+
+### CI workflows
+
+- Keep workflow shell steps to simple commands. No shell `if`, `case`, loops, arrays, command substitution, `&&` or `||`. YAML `if:` conditions are fine.
+- Put parsing, file processing, signing, retries and version logic in one C# file-based app per CI action, run with `dotnet run --file`.
+
+### Code, analyzers and verification
+
+- Never grant `InternalsVisibleTo` to a production assembly. Tests and benchmarks may have it. Share code across production assemblies through a public API or an explicit `Compile Include`.
+- Follow the analyzers and existing patterns. Name files and types after the exact operation they perform.
+- Never weaken `.editorconfig` or the analyzers: no new `.editorconfig`, `NoWarn`, `#pragma`, `[SuppressMessage]`, `GlobalSuppressions` or lowered severity. Fix every error in code. If a rule truly cannot be met, stop and ask the owner. The one documented exception is the Snyk rule in the Implementation section below.
+- Never use git submodules, `../` source references or copied source from another repository. Consume other libraries as NuGet packages.
+- Comments explain non-obvious reasons at the statement they apply to. No change-history comments.
+- Run tests from `./src` with `dotnet test --project PROJECT_PATH`, runner flags after `--`, never `--no-build`.
+- Measure before claiming a performance change, and state the results and their limits.
+
+### Git and pull requests
+
+- Commit, push, open PRs, merge or release only when asked. Permission covers the named action and the steps it needs, never the steps after it.
+- Never open a new PR while one is open in this repository. Push to the open PR's branch and update its title and body. Open a new PR only when asked, or when none is open.
+- One PR per piece of work; no stacked or split PRs unless asked.
+- Follow `.github/PULL_REQUEST_TEMPLATE.md`. Use `Closes #N` only for issues the PR fully resolves, otherwise `Refs #N`.
+- Never close a PR unless told to.
+- Write commit messages as Conventional Commits with a short bulleted body.
+- Never add AI attribution: no `Co-authored-by` trailers, "Generated with" footers, session IDs or transcript links.
+
+### Writing
+
+- Lead with the answer or action, then the detail. Use headings for long text, numbered steps for procedures and tables for comparisons.
+- Write plain English at about a Year 8 reading level: short sentences, active voice.
+- Never use em dashes. Never use the word "corpus".
+- Separate fact, inference and preference. Never ask the owner to run a check you can run yourself.
 
 ## Standards
 
-Write and check each reader and writer against its specification. The shared `../docs/HyperCodecs/README.md` maps formats to `../docs/PdViewerLite/media`, `../docs/image-standards` and `../docs/video-standards`. Keep standards and detailed format notes in `../docs`, not in this repository. Where a specification is not freely published (AAC, MP3, MP4), check the result against files from an independent encoder and keep the MD5 or SHA-256 of the expected output beside the fixture.
+Write and check each reader and writer against its published specification. Keep copies of standards and detailed format notes out of this repository. Where a specification is not freely published (AAC, MP3, MP4), check the result against files from an independent encoder and keep the MD5 or SHA-256 of the expected output beside the fixture.
 
 ## Performance
 
@@ -48,7 +123,8 @@ Write and check each reader and writer against its specification. The shared `..
 ## Layout
 
 - `src/HyperCodecs` is the package. Codec source is grouped into `Audio/`, `Images/` and `Video/`, with a subfolder for each format. Container formats and common parsing helpers remain separate. `MediaContainers`, `AudioDecoders`, `VideoDecoders` and `HyperCodecs.Images.ImageDecoders` are the entry points. Existing audio and video API namespaces are unchanged.
-- `src/HyperCodecs.Platform` is the second package, built the way ReactiveUI builds its platform libraries: one project, one target framework per system, and each build compiles only its own system's code. `Platforms/common` holds the public surface (`IStreamingAudioOutput`, `PlatformAudioOutputs`, `PlatformVideoDecoders`) and the shared helpers. `Platforms/windows` (WASAPI, Media Foundation), `Platforms/apple` (Audio Toolbox, VideoToolbox; iOS, tvOS, macOS, Mac Catalyst), `Platforms/android` (AudioTrack, MediaCodec) and `Platforms/none` (the plain `net10.0` and `net11.0` builds, which have no system code) each define `SystemAudioOutputs` and `SystemVideoDecoders`, which the common code calls. Linux has no platform target framework, so its code is the separate `src/HyperCodecs.Platform.Linux` project (public `LinuxAudioOutputs` and `LinuxVideoDecoders`), which references `HyperCodecs.Platform`. Target frameworks come from `Directory.Build.props`; the csproj includes folders by target platform. Never compile one system's code into another system's build, and never make a system's types public: package validation compares the public API of every target framework.
+- `src/HyperCodecs.Imaging` is the image manipulation package. It works on `ImageFrame`, a pooled, disposable frame of premultiplied RGBA pixels, through focused static operation classes, and uses only the public API of `HyperCodecs`.
+- `src/HyperCodecs.Platform` is the platform package, built the way ReactiveUI builds its platform libraries: one project, one target framework per system, and each build compiles only its own system's code. `Platforms/common` holds the public surface (`IStreamingAudioOutput`, `PlatformAudioOutputs`, `PlatformVideoDecoders`) and the shared helpers. `Platforms/windows` (WASAPI, Media Foundation), `Platforms/apple` (Audio Toolbox, VideoToolbox; iOS, tvOS, macOS, Mac Catalyst), `Platforms/android` (AudioTrack, MediaCodec) and `Platforms/none` (the plain `net10.0` and `net11.0` builds, which have no system code) each define `SystemAudioOutputs` and `SystemVideoDecoders`, which the common code calls. Linux has no platform target framework, so its code is the separate `src/HyperCodecs.Platform.Linux` project (public `LinuxAudioOutputs` and `LinuxVideoDecoders`), which references `HyperCodecs.Platform`. Target frameworks come from `Directory.Build.props`; the csproj includes folders by target platform. Never compile one system's code into another system's build, and never make a system's types public: package validation compares the public API of every target framework.
 - Tests and benchmarks run against the Windows build on Windows and the Linux project on Linux. The Apple and Android builds are compile-checked only.
 - `src/tests/HyperCodecs.Tests` holds the tests. `Fixtures/` holds short files from independent encoders, each with the checksum of the expected output.
 - Image fixtures stay out of Git. Test and benchmark builds restore the pinned [TestAssets-v1 release](https://github.com/glennawatson/HyperCodecs/releases/tag/TestAssets-v1) into their intermediate directories and verify every file against `src/tests/ImageTestAssets.tsv`. For an offline build, pass `-p:ImageTestAssetArchive=/path/to/image-test-assets-v1.zip`. Keep the manifest and release version in `src/tests/ImageTestAssets.targets` in sync when updating the fixture bundle.

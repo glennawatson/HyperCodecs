@@ -39,7 +39,7 @@ jobs:
       contents: write
       id-token: write
       packages: read
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-release.yml@1466373ee76126c7728eec3a39829b77f917071d # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-release.yml@dd5b829e53744a691663344a75759f0a2f0edccb # main
     with:
       solutionFile: HyperCodecs.slnx
       installWorkloads: true
@@ -98,7 +98,7 @@ jobs:
     needs: [release, publish-nuget]
     permissions:
       contents: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-create-release.yml@1466373ee76126c7728eec3a39829b77f917071d # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-create-release.yml@dd5b829e53744a691663344a75759f0a2f0edccb # main
     with:
       version: ${{ needs.release.outputs.semver2 }}
       tag: ${{ needs.release.outputs.tag }}

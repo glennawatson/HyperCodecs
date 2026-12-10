@@ -36,11 +36,6 @@
     <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" />
   </ItemGroup>
 
-  <!-- The launcher hides the simulator app's own output unless it is verbose, and that output holds the reason the app ends early. -->
-  <PropertyGroup Condition="'$(_HyperCodecsTestPlatform)' == 'ios' or '$(_HyperCodecsTestPlatform)' == 'tvos'">
-    <MlaunchAdditionalArgumentsProperty>-v</MlaunchAdditionalArgumentsProperty>
-  </PropertyGroup>
-
   <!-- On a simulator, crash dumps and coverage would relaunch the app as a child process, which the simulator cannot start. -->
   <ItemGroup Condition="'$(_HyperCodecsTestPlatform)' == 'ios' or '$(_HyperCodecsTestPlatform)' == 'tvos'">
     <PackageReference Update="Microsoft.Testing.Extensions.CodeCoverage" ExcludeAssets="all" />
@@ -50,6 +45,8 @@
   <ItemGroup>
     <!-- Simulator logs show ANSI colour codes as text. -->
     <RuntimeEnvironmentVariable Include="NO_COLOR" Value="1" />
+    <!-- The simulator launcher reads the results from the app's output but waits only a second after the app exits, so print no banner. -->
+    <RuntimeEnvironmentVariable Include="TESTINGPLATFORM_TELEMETRY_OPTOUT" Value="1" />
     <!-- Needs the testing platform's generated registration, which exists only for a test run. -->
     <Compile Remove="AppleTestProgram.cs;AppleTestAppDelegate.cs;AppleTestMacAppDelegate.cs;AppleTestRunner.cs;AppleTestSceneDelegate.cs;AppleTestOutputReporter.cs" Condition="'$(IsTestProject)' != 'true'" />
     <!-- iOS and Mac Catalyst warn without a supported orientation. -->

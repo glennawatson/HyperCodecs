@@ -1,4 +1,9 @@
 [
+  { "type": "System.UInt32[]", "frame": "HyperCodecs.Imaging.PaletteHistogram.Colors(", "reason": "Choosing a palette makes the colour array the returned palette keeps." },
+  { "type": "", "frame": "HyperCodecs.Images.ImageEdits.", "reason": "Each edit returns a new image the caller receives. HyperCodecs.Imaging edits pooled frames in place without allocating." },
+  { "type": "", "frame": "HyperCodecs.Images.NearestImageResize.Resize(", "reason": "Resizing returns a new image the caller receives." },
+  { "type": "System.Byte[]", "frame": "HyperCodecs.Benchmarks.ImageEditsBenchmarks.", "reason": "The pixels of the new image an edit returns, attributed to the benchmark where the edit is inlined into it." },
+  { "type": "HyperCodecs.Imaging.ImagePalette", "frame": "HyperCodecs.Imaging.ImageQuantize.CreatePalette(", "reason": "Choosing a palette makes the palette the caller receives." },
   { "type": "", "frame": "HyperCodecs.MediaContainers.Open(", "reason": "Opening a file makes its stream and the container the caller receives." },
   { "type": "", "frame": "HyperCodecs.Mp4.Mp4Container.ReadSamples(", "reason": "Opening an MP4 file makes the container and its track list; the sample table is pooled." },
   { "type": "", "frame": "HyperCodecs.Mp4.Mp4Container.Build(", "reason": "Opening an MP4 file makes the container the caller receives." },
@@ -38,5 +43,14 @@
   { "type": "System.String", "frame": "HyperCodecs.Benchmarks.HyperCodecsAacDecodeBenchmarks.Open", "reason": "The benchmark builds the path of the file it opens." },
   { "type": "System.String", "frame": "HyperCodecs.Benchmarks.HyperCodecsContainerBenchmarks.Open", "reason": "The benchmark builds the path of the file it opens." },
   { "type": "System.String", "frame": "HyperCodecs.Benchmarks.HyperCodecsMatroskaBenchmarks.Open", "reason": "The benchmark builds the path of the file it opens." },
-  { "type": "System.String", "frame": "HyperCodecs.Benchmarks.FlvSorensonSparkBenchmarks.FixturePath", "reason": "The benchmark builds the path of the file it opens." }
+  { "type": "System.String", "frame": "HyperCodecs.Benchmarks.FlvSorensonSparkBenchmarks.FixturePath", "reason": "The benchmark builds the path of the file it opens." },
+  { "type": "HyperCodecs.Imaging.ImageFrame", "frame": "HyperCodecs.Imaging.ImageFrame.CreateUninitialized(", "reason": "Creating a frame makes the 32-byte owner the caller receives and disposes; its pixels come from the shared pool. CopyFromStraight reuses a frame without allocating." },
+  { "type": "ZLibStreamHandle", "frame": "HyperCodecs.Compat.PngRowInflater..ctor(", "reason": "Each PNG decode opens one native zlib stream for its image data. ImageDecoders holds no state between calls, so the stream cannot be carried to the next image; the inflater resets it between the chunks of one image." },
+  { "type": "System.IO.Compression.ZLibDecoder", "frame": "HyperCodecs.Compat.PngRowInflater..ctor(", "reason": "The managed owner of the one native zlib stream a PNG decode opens; see the ZLibStreamHandle entry." },
+  { "type": "System.IO.Compression.DeflateDecoder", "frame": "HyperCodecs.Compat.PngRowInflater..ctor(", "reason": "The managed owner of the one native zlib stream a PNG decode opens; see the ZLibStreamHandle entry." },
+  { "type": "ZLibStreamHandle", "frame": "HyperCodecs.Compat.PngDeflateSession`1", "reason": "Each PNG encode opens one native zlib stream for its image data. ImageEncoders holds no state between calls, so the stream cannot be carried to the next image." },
+  { "type": "System.IO.Compression.ZLibEncoder", "frame": "HyperCodecs.Compat.PngDeflateSession`1", "reason": "The managed owner of the one native zlib stream a PNG encode opens; see the ZLibStreamHandle entry." },
+  { "type": "System.IO.Compression.DeflateEncoder", "frame": "HyperCodecs.Compat.PngDeflateSession`1", "reason": "The managed owner of the one native zlib stream a PNG encode opens; see the ZLibStreamHandle entry." },
+  { "type": "System.Byte[]", "frame": "HyperCodecs.Images.ImageDecoders.Load(", "reason": "Load returns a new image that the caller owns, so its pixels are a new array. ImageDecoders.Decode writes into a caller's buffer and ImageFrame.Decode into a pooled frame without it." },
+  { "type": "HyperCodecs.Images.RedGreenBlueAlphaImage", "frame": "HyperCodecs.Images.ImageDecoders.Load(", "reason": "Load returns a new image that the caller owns. ImageDecoders.Decode writes into a caller's buffer without it." }
 ]
