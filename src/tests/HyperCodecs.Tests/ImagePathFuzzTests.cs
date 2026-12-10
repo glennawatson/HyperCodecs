@@ -30,12 +30,6 @@ public sealed class ImagePathFuzzTests
     /// <summary>The bytes in a pixel.</summary>
     private const int PixelBytes = 4;
 
-    /// <summary>
-    /// The most a byte may differ after a move or a reversal. Edge crossings are worked out in single precision from absolute
-    /// coordinates, so moving or reversing a shape can round a crossing the other way: one step in 255, in about one case in ten.
-    /// </summary>
-    private const int RoundingStep = 1;
-
     /// <summary>The canvas size.</summary>
     private static readonly ImageSize Size = new(Edge, Edge);
 
@@ -119,7 +113,7 @@ public sealed class ImagePathFuzzTests
                 var fromY = y - dy;
                 var expected = fromX >= 0 && fromY >= 0 ? still.AsSpan(((fromY * Edge) + fromX) * PixelBytes, PixelBytes) : default;
                 var actual = moved.AsSpan(((y * Edge) + x) * PixelBytes, PixelBytes);
-                if (expected.IsEmpty ? actual.ContainsAnyExcept((byte)0) : !Near(actual, expected))
+                if (expected.IsEmpty ? actual.ContainsAnyExcept((byte)0) : !actual.SequenceEqual(expected))
                 {
                     return false;
                 }
@@ -137,24 +131,9 @@ public sealed class ImagePathFuzzTests
         var rule = test.EvenOdd ? ImageFillRule.EvenOdd : ImageFillRule.NonZero;
         var reversed = test.Points.ToArray();
         Array.Reverse(reversed);
-        return Near(Draw(new ImagePath().AddPolygon(test.Points), Matrix3x2.Identity, rule), Draw(new ImagePath().AddPolygon(reversed), Matrix3x2.Identity, rule));
-    }
-
-    /// <summary>Checks two runs of bytes differ by no more than one rounding step anywhere.</summary>
-    /// <param name="actual">The bytes drawn.</param>
-    /// <param name="expected">The bytes expected.</param>
-    /// <returns>Whether they are within the step.</returns>
-    private static bool Near(ReadOnlySpan<byte> actual, ReadOnlySpan<byte> expected)
-    {
-        for (var at = 0; at < actual.Length; at++)
-        {
-            if (Math.Abs(actual[at] - expected[at]) > RoundingStep)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return Draw(new ImagePath().AddPolygon(test.Points), Matrix3x2.Identity, rule)
+            .AsSpan()
+            .SequenceEqual(Draw(new ImagePath().AddPolygon(reversed), Matrix3x2.Identity, rule));
     }
 
     /// <summary>Fills a path in white onto a clear canvas.</summary>
