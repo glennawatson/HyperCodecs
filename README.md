@@ -315,16 +315,28 @@ ImageSharpen.Unsharp(small, deviation: 1, amount: 0.5f, cancellationToken);
 await ImageFiles.SaveAsync("small.png", small.ToStraight(cancellationToken), cancellationToken);
 ```
 
-| Operation | What it does |
-|---|---|
-| `ImageReorient` | Crops, mirrors and turns by quarter turns, or undoes any Exif orientation. |
-| `ImageResample` | Changes size with `Box`, `Triangle`, `CatmullRom`, `Mitchell` or `Lanczos3` weights. |
-| `ImageColorAdjust` | Applies brightness, contrast, saturation, grayscale, sepia, invert, hue rotation and opacity from `ImageColorFilters`. `Then` joins several into one pass. |
-| `ImageBlur` | Gaussian and box blurs, in place. Box blurs, and Gaussians with a standard deviation of 2 or more, cost the same at any size. |
-| `ImageSharpen` | Unsharp-mask sharpening, in place. |
-| `ImageFill` | Fills a rectangle with a colour, replacing, drawing over or adding. |
+`ImageFrameFiles` reads and writes frames directly, choosing the format from the file extension:
 
-Every operation also takes a span and an `ImageBufferLayout`, so you can work on your own buffers, including padded rows. Working memory is a few rows from the shared pool whatever the image size, and no operation allocates except the frames and images it returns. Colour filters follow the W3C Filter Effects definitions.
+```csharp
+using var photo = await ImageFrameFiles.ReadAsync("photo.jpg", cancellationToken);
+_ = ImageQuantize.Reduce(photo, 256, ImageDither.FloydSteinberg, cancellationToken);
+await ImageFrameFiles.WriteAsync(photo, "photo.gif", cancellationToken);
+```
+
+| Area | Classes | What they do |
+|---|---|---|
+| Files | `ImageFrame`, `ImageFrameFiles` | Decode straight into a pooled frame, read and write files, and encode to any HyperCodecs format. |
+| Crop and turn | `ImageReorient`, `ImageTrim` | Crop, mirror, turn by quarter turns, undo any Exif orientation, and trim plain borders. |
+| Size | `ImageResample`, `ImageFitting`, `ImageCanvas`, `ImageAnchors` | Resize with `Box`, `Triangle`, `CatmullRom`, `Mitchell` or `Lanczos3` weights; fit by `Stretch`, `Contain` or `Cover`; grow, shrink or pad the canvas at an anchor; flatten onto a background colour. |
+| Transform | `ImageTransforms` | Rotate by any angle or apply any affine matrix, with nearest, bilinear or bicubic sampling. |
+| Colour | `ImageColorAdjust`, `ImageColorFilters`, `ImageTone`, `ImageTones` | Brightness, contrast, saturation, grayscale, sepia, invert, hue and opacity (`Then` joins filters into one pass); levels, auto levels, gamma, curves, threshold and posterize. |
+| Filters | `ImageBlur`, `ImageSharpen`, `ImageConvolution`, `ImageKernels` | Gaussian and box blur, unsharp mask, and any convolution kernel, with ready-made sharpen, mean, emboss, outline and Sobel kernels. |
+| Drawing | `ImageFill`, `ImageShapes`, `ImagePath`, `ImageStrokes`, `ImageGradients` | Fill rectangles; fill anti-aliased paths by non-zero or even-odd rules; stroke lines with caps and joins; paint linear, radial and conic gradients. |
+| Layers | `ImageComposite`, `ImageLayers`, `ImageEffects` | Draw one frame over another with the 16 W3C blend modes, the 12 Porter-Duff operators and opacity; flatten a stack of layers; add drop shadows, vignettes and masks. |
+| Palettes | `ImageQuantize`, `ImagePalette` | Reduce to 256 colours or fewer for GIF, with no dither, ordered dither or Floyd-Steinberg. |
+| Inspect | `ImageHistogram`, `ImageAlpha` | Count channel values and find percentiles; premultiply and unpremultiply buffers. |
+
+Every operation also takes a span and an `ImageBufferLayout`, so you can work on your own buffers, including padded rows. Working memory is a few rows from the shared pool whatever the image size, and no operation allocates except the frames, palettes and images it returns. Colour filters and blend modes follow the W3C Filter Effects and Compositing definitions.
 
 ## Sound output and hardware video
 
