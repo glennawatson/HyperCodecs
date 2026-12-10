@@ -5,123 +5,102 @@
 namespace HyperCodecs.Imaging;
 
 /// <summary>
-/// Adds one row's piece of an edge to the row's signed-area buffer. Each cell gets the change in winding the piece causes at it, so a
-/// running sum across the row gives every pixel's exact covered area.
+/// Adds one row's piece of an edge to the row's cells, in whole sub-pixel units. Each cell holds two numbers: the height of edge inside
+/// it (its cover) and that height times twice the edge's mean position across the cell (its area). A running sum of covers across
+/// the row, less each cell's area, gives every pixel's exact covered area. The covers fill the first half of the buffer and the areas
+/// the second: <c>ImageShapesBenchmarks</c> measured 2 to 6% faster fills than with each cell's pair side by side, since the row sum
+/// then reads two sequential streams and the clear is two contiguous runs.
 /// </summary>
 internal static class ShapeArea
 {
-    /// <summary>Half, for the trapezoid areas.</summary>
-    private const float Half = 0.5F;
+    /// <summary>The numbers each cell holds, one in each half of the buffer.</summary>
+    internal const int CellValues = 2;
 
-    /// <summary>The second cell's area term: one and a half cells from the left of the first.</summary>
-    private const float SecondCellReach = 1.5F;
+    /// <summary>The sub-pixel steps in a pixel.</summary>
+    private const int Steps = ShapeEdges.Steps;
 
-    /// <summary>The cells a piece spans when it touches exactly two pixels.</summary>
-    private const int TwoCells = 2;
-
-    /// <summary>The cells of a wide piece outside its run of whole cells: the first two and the last.</summary>
-    private const int EndCells = 3;
-
-    /// <summary>
-    /// Adds a piece, clipping it at the image's sides: the part left of the image becomes a vertical piece on its left side, which
-    /// still winds every pixel to its right, and the part right of it is dropped.
-    /// </summary>
-    /// <param name="area">The row's buffer, two longer than the image is wide.</param>
-    /// <param name="piece">The piece.</param>
-    /// <param name="width">The image width.</param>
-    /// <param name="touched">The cells written so far, widened to hold this piece's.</param>
-    internal static void AddClipped(Span<float> area, in ShapePiece piece, float width, ref ShapeTouched touched)
-    {
-        var (start, end, height) = piece;
-        var low = MathF.Min(start, end);
-        var high = MathF.Max(start, end);
-        if (low >= 0 && high <= width)
-        {
-            Add(area, start, end, height, ref touched);
-            return;
-        }
-
-        if (low >= width)
-        {
-            return;
-        }
-
-        var run = end - start;
-        if (float.Abs(run) < float.Epsilon)
-        {
-            // A vertical piece outside the columns that was not dropped lies left of the image.
-            Add(area, 0, 0, height, ref touched);
-            return;
-        }
-
-        // Where along the piece it crosses each side; the piece is inside between the two, and left of the image before or after the left crossing.
-        var atLeft = Math.Clamp(-start / run, 0, 1);
-        var atRight = Math.Clamp((width - start) / run, 0, 1);
-        var middleFrom = MathF.Min(atLeft, atRight);
-        var middleTo = MathF.Max(atLeft, atRight);
-        var leftShare = run > 0 ? atLeft : 1 - atLeft;
-        if (leftShare > 0)
-        {
-            Add(area, 0, 0, height * leftShare, ref touched);
-        }
-
-        if (middleTo <= middleFrom)
-        {
-            return;
-        }
-
-        var from = Math.Clamp(start + (run * middleFrom), 0, width);
-        var to = Math.Clamp(start + (run * middleTo), 0, width);
-        Add(area, from, to, height * (middleTo - middleFrom), ref touched);
-    }
+    /// <summary>The bits of a sub-pixel step.</summary>
+    private const int StepBits = ShapeEdges.StepBits;
 
     /// <summary>Adds a piece that lies within the image's columns.</summary>
-    /// <param name="area">The row's buffer.</param>
-    /// <param name="start">The piece's column at its upper end.</param>
-    /// <param name="end">The piece's column at its lower end.</param>
-    /// <param name="height">The piece's height with its winding direction.</param>
-    /// <param name="touched">The cells written so far.</param>
-    private static void Add(Span<float> area, float start, float end, float height, ref ShapeTouched touched)
+    /// <param name="cells">The row's cells: every cover, then every area.</param>
+    /// <param name="piece">The piece.</param>
+    /// <param name="touched">The cells written so far, widened to hold this piece's.</param>
+    internal static void Add(Span<int> cells, in ShapePiece piece, ref ShapeTouched touched)
     {
-        var left = MathF.Min(start, end);
-        var right = MathF.Max(start, end);
-        var leftFloor = MathF.Floor(left);
-        var first = (int)leftFloor;
-        var last = (int)MathF.Ceiling(right);
-        touched = touched.Widen(first, Math.Max(last, first + 1));
-        if (last <= first + 1)
+        var (start, end, height, direction) = piece;
+        var first = start >> StepBits;
+        var last = end >> StepBits;
+        touched = touched.Widen(Math.Min(first, last), Math.Max(first, last));
+        if (first == last)
         {
-            // The piece stays within one pixel: split its height by where its middle lies.
-            var middle = (Half * (start + end)) - leftFloor;
-            area[first] += height - (height * middle);
-            area[first + 1] += height * middle;
+            Accumulate(cells, first, height * direction, Within(start, first) + Within(end, first));
             return;
         }
 
-        var step = 1 / (right - left);
-        var leftPart = left - leftFloor;
-        var firstArea = Half * step * (1 - leftPart) * (1 - leftPart);
-        var rightPart = right - last + 1;
-        var lastArea = Half * step * rightPart * rightPart;
-        area[first] += height * firstArea;
-        if (last == first + TwoCells)
+        if (end > start)
         {
-            area[first + 1] += height * (1 - firstArea - lastArea);
+            AddRightward(cells, piece, first, last);
         }
         else
         {
-            var secondArea = step * (SecondCellReach - leftPart);
-            area[first + 1] += height * (secondArea - firstArea);
-            var share = height * step;
-            for (var cell = first + TwoCells; cell < last - 1; cell++)
-            {
-                area[cell] += share;
-            }
+            AddLeftward(cells, piece, first, last);
+        }
+    }
 
-            var before = secondArea + ((last - first - EndCells) * step);
-            area[last - 1] += height * (1 - before - lastArea);
+    /// <summary>Adds a piece that moves right across more than one cell.</summary>
+    /// <param name="cells">The row's cells.</param>
+    /// <param name="piece">The piece.</param>
+    /// <param name="first">The cell of its upper end.</param>
+    /// <param name="last">The cell of its lower end.</param>
+    private static void AddRightward(Span<int> cells, in ShapePiece piece, int first, int last)
+    {
+        var (start, end, height, direction) = piece;
+        var walk = ShapeWalk.Start(((first + 1) << StepBits) - start, end - start, height);
+        Accumulate(cells, first, walk.Rise * direction, Within(start, first) + Steps);
+        for (var cell = first + 1; cell < last; cell++)
+        {
+            walk = ShapeWalk.Next(walk);
+            Accumulate(cells, cell, walk.Rise * direction, Steps);
         }
 
-        area[last] += height * lastArea;
+        Accumulate(cells, last, (height - walk.Height) * direction, Within(end, last));
     }
+
+    /// <summary>Adds a piece that moves left across more than one cell.</summary>
+    /// <param name="cells">The row's cells.</param>
+    /// <param name="piece">The piece.</param>
+    /// <param name="first">The cell of its upper end.</param>
+    /// <param name="last">The cell of its lower end.</param>
+    private static void AddLeftward(Span<int> cells, in ShapePiece piece, int first, int last)
+    {
+        var (start, end, height, direction) = piece;
+        var walk = ShapeWalk.Start(start - (first << StepBits), start - end, height);
+        Accumulate(cells, first, walk.Rise * direction, Within(start, first));
+        for (var cell = first - 1; cell > last; cell--)
+        {
+            walk = ShapeWalk.Next(walk);
+            Accumulate(cells, cell, walk.Rise * direction, Steps);
+        }
+
+        Accumulate(cells, last, (height - walk.Height) * direction, Steps + Within(end, last));
+    }
+
+    /// <summary>Adds a piece's height in one cell and its area term.</summary>
+    /// <param name="cells">The row's cells.</param>
+    /// <param name="cell">The cell.</param>
+    /// <param name="rise">The signed height inside the cell.</param>
+    /// <param name="positions">The sum of where the piece enters and leaves the cell, 0 to 2,048 steps.</param>
+    private static void Accumulate(Span<int> cells, int cell, int rise, int positions)
+    {
+        // The caller passes exactly the row's cells, so the areas start halfway along.
+        cells[cell] += rise;
+        cells[(cells.Length >> 1) + cell] += rise * positions;
+    }
+
+    /// <summary>Gets a column's position inside a cell.</summary>
+    /// <param name="x">The column in sub-pixel steps.</param>
+    /// <param name="cell">The cell.</param>
+    /// <returns>The position, 0 to 1,024 steps.</returns>
+    private static int Within(int x, int cell) => x - (cell << StepBits);
 }

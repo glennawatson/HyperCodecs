@@ -10,8 +10,8 @@ namespace HyperCodecs.Imaging;
 /// <param name="Edges">The edges, sorted by top.</param>
 /// <param name="Count">The edges used.</param>
 /// <param name="Active">The indices of the edges crossing the current row.</param>
-/// <param name="Area">The row's signed areas, kept zero between rows.</param>
+/// <param name="Cells">The row's cover for each cell, then its area for each cell, kept zero between rows.</param>
 /// <param name="Coverage">The row's coverage bytes.</param>
 /// <param name="Width">The image width.</param>
-[DebuggerDisplay("ShapeRows Edges {Edges}, Count {Count}, Active {Active}, Area {Area}")]
-internal readonly record struct ShapeRows(ShapeEdge[] Edges, int Count, int[] Active, float[] Area, byte[] Coverage, int Width);
+[DebuggerDisplay("ShapeRows Edges {Edges}, Count {Count}, Active {Active}, Cells {Cells}")]
+internal readonly record struct ShapeRows(ShapeEdge[] Edges, int Count, int[] Active, int[] Cells, byte[] Coverage, int Width);
