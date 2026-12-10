@@ -158,8 +158,10 @@ internal static class PremultipliedAlpha
     private static Vector128<byte> Divide(Vector128<byte> pixels)
     {
         var alphas = Vector128.Shuffle(pixels, FramePixel.AlphaBroadcast);
-        var (valueLow, valueHigh) = Vector128.Widen(pixels);
-        var (alphaLow, alphaHigh) = Vector128.Widen(alphas);
+        var valueLow = Vector128.WidenLower(pixels);
+        var valueHigh = Vector128.WidenUpper(pixels);
+        var alphaLow = Vector128.WidenLower(alphas);
+        var alphaHigh = Vector128.WidenUpper(alphas);
         var low = Vector128.Narrow(DivideLanes(Vector128.WidenLower(valueLow), Vector128.WidenLower(alphaLow)), DivideLanes(Vector128.WidenUpper(valueLow), Vector128.WidenUpper(alphaLow)));
         var high = Vector128.Narrow(DivideLanes(Vector128.WidenLower(valueHigh), Vector128.WidenLower(alphaHigh)), DivideLanes(Vector128.WidenUpper(valueHigh), Vector128.WidenUpper(alphaHigh)));
         var straight = Vector128.Narrow(low, high);
@@ -178,7 +180,9 @@ internal static class PremultipliedAlpha
         // Signed lanes convert with one instruction on every vector set; every value here is far below int.MaxValue.
         var signedAlphas = alphas.AsInt32();
         var numerator = Vector128.ConvertToSingle((values.AsInt32() * ChannelMax) + (signedAlphas >> 1));
-        var quotient = Vector128.ConvertToInt32(numerator / Vector128.ConvertToSingle(signedAlphas));
+
+        // A zero alpha gives NaN or infinity here, which converts to an undefined value, but those lanes are cleared below.
+        var quotient = Vector128.ConvertToInt32Native(numerator / Vector128.ConvertToSingle(signedAlphas));
         var straight = Vector128.Min(quotient, Vector128.Create(ChannelMax));
         return Vector128.AndNot(straight, Vector128.Equals(signedAlphas, Vector128<int>.Zero)).AsUInt32();
     }
@@ -190,8 +194,10 @@ internal static class PremultipliedAlpha
     private static Vector256<byte> DivideWide(Vector256<byte> pixels)
     {
         var alphas = Vector256.Shuffle(pixels, FramePixel.AlphaBroadcast256);
-        var (valueLow, valueHigh) = Vector256.Widen(pixels);
-        var (alphaLow, alphaHigh) = Vector256.Widen(alphas);
+        var valueLow = Vector256.WidenLower(pixels);
+        var valueHigh = Vector256.WidenUpper(pixels);
+        var alphaLow = Vector256.WidenLower(alphas);
+        var alphaHigh = Vector256.WidenUpper(alphas);
         var low = Vector256.Narrow(
             DivideWideLanes(Vector256.WidenLower(valueLow), Vector256.WidenLower(alphaLow)),
             DivideWideLanes(Vector256.WidenUpper(valueLow), Vector256.WidenUpper(alphaLow)));
@@ -210,7 +216,7 @@ internal static class PremultipliedAlpha
     {
         var signedAlphas = alphas.AsInt32();
         var numerator = Vector256.ConvertToSingle((values.AsInt32() * ChannelMax) + (signedAlphas >> 1));
-        var quotient = Vector256.ConvertToInt32(numerator / Vector256.ConvertToSingle(signedAlphas));
+        var quotient = Vector256.ConvertToInt32Native(numerator / Vector256.ConvertToSingle(signedAlphas));
         var straight = Vector256.Min(quotient, Vector256.Create(ChannelMax));
         return Vector256.AndNot(straight, Vector256.Equals(signedAlphas, Vector256<int>.Zero)).AsUInt32();
     }
