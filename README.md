@@ -298,6 +298,34 @@ Use `WebpAnimationEncoder.Encode` in `HyperCodecs.Images.Webp` to write lossless
 
 `SvgRenderer` draws static shapes, paths, gradients, clipping paths and base64-embedded PNG or JPEG images. It reads the XML forward without building a document tree. Local stylesheets support type, ID and class selectors, child and descendant combinators, and `!important`. The renderer does not render text or animation, execute scripts, or load external resources. The SVG writer embeds a lossless PNG that can be rendered back into pixels.
 
+## Edit images with HyperCodecs.Imaging
+
+Install [HyperCodecs.Imaging](https://www.nuget.org/packages/HyperCodecs.Imaging) to edit images in memory. It works on `ImageFrame`, a frame of premultiplied RGBA pixels rented from the shared array pool. Dispose a frame when you finish with it.
+
+```csharp
+using HyperCodecs.Images;
+using HyperCodecs.Imaging;
+
+var image = await ImageFiles.LoadAsync("photo.jpg", cancellationToken);
+using var frame = ImageFrame.FromStraight(image, cancellationToken);
+using var upright = ImageReorient.ToFrame(frame, new(0, 0, frame.Size.Width, frame.Size.Height), ExifOrientation.RightTop, cancellationToken);
+using var small = ImageResample.ToFrame(upright, new(640, 480), ImageResampleKernel.Lanczos3, cancellationToken);
+ImageColorAdjust.Apply(small, ImageColorFilters.Sepia(0.8f).Then(ImageColorFilters.Contrast(1.2f)), cancellationToken);
+ImageSharpen.Unsharp(small, deviation: 1, amount: 0.5f, cancellationToken);
+await ImageFiles.SaveAsync("small.png", small.ToStraight(cancellationToken), cancellationToken);
+```
+
+| Operation | What it does |
+|---|---|
+| `ImageReorient` | Crops, mirrors and turns by quarter turns, or undoes any Exif orientation. |
+| `ImageResample` | Changes size with `Box`, `Triangle`, `CatmullRom`, `Mitchell` or `Lanczos3` weights. |
+| `ImageColorAdjust` | Applies brightness, contrast, saturation, grayscale, sepia, invert, hue rotation and opacity from `ImageColorFilters`. `Then` joins several into one pass. |
+| `ImageBlur` | Gaussian and box blurs, in place. |
+| `ImageSharpen` | Unsharp-mask sharpening, in place. |
+| `ImageFill` | Fills a rectangle with a colour, replacing, drawing over or adding. |
+
+Every operation also takes a span and an `ImageBufferLayout`, so you can work on your own buffers, including padded rows. Working memory is a few rows from the shared pool whatever the image size, and no operation allocates except the frames and images it returns. Colour filters follow the W3C Filter Effects definitions.
+
 ## Sound output and hardware video
 
 Install [HyperCodecs.Platform](https://www.nuget.org/packages/HyperCodecs.Platform) for Windows, Apple devices or Android, or [HyperCodecs.Platform.Linux](https://www.nuget.org/packages/HyperCodecs.Platform.Linux) for Linux. The core package stays fully managed.
