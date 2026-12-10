@@ -94,6 +94,14 @@ public static class ImageResample
             throw new ArgumentException("The buffer sizes must match the plan.", nameof(plan));
         }
 
+        // Same as a one-off resample: an unchanged size copies the pixels, since a smoothing curve such as Mitchell would
+        // otherwise soften an image that is not being resized.
+        if (plan.Source == plan.Result)
+        {
+            CopyRows(source, sourceLayout, destination, destinationLayout, cancellationToken);
+            return;
+        }
+
         Run(source, sourceLayout, destination, destinationLayout, plan.Axes, cancellationToken);
     }
 
