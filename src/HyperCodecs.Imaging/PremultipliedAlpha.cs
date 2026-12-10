@@ -35,7 +35,18 @@ internal static class PremultipliedAlpha
     /// <param name="destination">The premultiplied pixels, the same length as the source. It may be the source itself.</param>
     /// <param name="wide">Whether to use 256-bit vectors. Only pass <see langword="true"/> where they are accelerated.</param>
     /// <param name="narrow">Whether to use 128-bit vectors. Only pass <see langword="true"/> where they are accelerated.</param>
-    internal static void Premultiply(ReadOnlySpan<byte> source, Span<byte> destination, bool wide, bool narrow)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void Premultiply(ReadOnlySpan<byte> source, Span<byte> destination, bool wide, bool narrow) =>
+        Premultiply<SamePixelOrder>(source, destination, wide, narrow);
+
+    /// <summary>Multiplies each colour channel by its pixel's alpha and writes the colour bytes in an order, with the chosen vector widths.</summary>
+    /// <typeparam name="TOrder">How the colour bytes are ordered in the destination.</typeparam>
+    /// <param name="source">The straight pixels.</param>
+    /// <param name="destination">The premultiplied pixels, the same length as the source. It may be the source itself.</param>
+    /// <param name="wide">Whether to use 256-bit vectors. Only pass <see langword="true"/> where they are accelerated.</param>
+    /// <param name="narrow">Whether to use 128-bit vectors. Only pass <see langword="true"/> where they are accelerated.</param>
+    internal static void Premultiply<TOrder>(ReadOnlySpan<byte> source, Span<byte> destination, bool wide, bool narrow)
+        where TOrder : struct, IPixelOrder
     {
         var index = 0;
         ref var from = ref MemoryMarshal.GetReference(source);
@@ -45,7 +56,7 @@ internal static class PremultipliedAlpha
             var colourLanes = ~FramePixel.AlphaLanes256;
             for (; index <= source.Length - Vector256<byte>.Count; index += Vector256<byte>.Count)
             {
-                var pixels = Vector256.LoadUnsafe(ref from, (nuint)index);
+                var pixels = TOrder.Arrange(Vector256.LoadUnsafe(ref from, (nuint)index));
 
                 // Each alpha byte multiplies its own pixel; the alpha lane multiplies by 255, which leaves it unchanged.
                 // Opaque pixels are unchanged by the multiply, so a run of them skips it.
@@ -60,23 +71,14 @@ internal static class PremultipliedAlpha
             var colourLanes = ~FramePixel.AlphaLanes;
             for (; index <= source.Length - Vector128<byte>.Count; index += Vector128<byte>.Count)
             {
-                var pixels = Vector128.LoadUnsafe(ref from, (nuint)index);
+                var pixels = TOrder.Arrange(Vector128.LoadUnsafe(ref from, (nuint)index));
                 var factors = Vector128.Shuffle(pixels, FramePixel.AlphaBroadcast) | FramePixel.AlphaLanes;
                 var premultiplied = (pixels | colourLanes) == Vector128<byte>.AllBitsSet ? pixels : ByteScale.Multiply(pixels, factors);
                 premultiplied.StoreUnsafe(ref to, (nuint)index);
             }
         }
 
-        for (; index < source.Length; index += FramePixel.Bytes)
-        {
-            var alpha = source[index + AlphaIndex];
-            for (var channel = index; channel < index + AlphaIndex; channel++)
-            {
-                destination[channel] = (byte)ByteScale.DivideBy255(source[channel] * alpha);
-            }
-
-            destination[index + AlphaIndex] = alpha;
-        }
+        PremultiplyScalars<TOrder>(source[index..], destination[index..]);
     }
 
     /// <summary>Divides each colour channel by its pixel's alpha, rounding to nearest. A clear pixel becomes all zeros.</summary>
@@ -219,5 +221,27 @@ internal static class PremultipliedAlpha
         var quotient = Vector256.ConvertToInt32Native(numerator / Vector256.ConvertToSingle(signedAlphas));
         var straight = Vector256.Min(quotient, Vector256.Create(ChannelMax));
         return Vector256.AndNot(straight, Vector256.Equals(signedAlphas, Vector256<int>.Zero)).AsUInt32();
+    }
+
+    /// <summary>Premultiplies the pixels the vectors left, one at a time.</summary>
+    /// <typeparam name="TOrder">How the colour bytes are ordered in the destination.</typeparam>
+    /// <param name="source">The straight pixels.</param>
+    /// <param name="destination">The premultiplied pixels. It may be the source itself.</param>
+    private static void PremultiplyScalars<TOrder>(ReadOnlySpan<byte> source, Span<byte> destination)
+        where TOrder : struct, IPixelOrder
+    {
+        Span<byte> colours = stackalloc byte[AlphaIndex];
+        for (var index = 0; index < source.Length; index += FramePixel.Bytes)
+        {
+            // All three are read before any is written, because a reordered write may land on a byte not yet read.
+            var alpha = source[index + AlphaIndex];
+            for (var channel = 0; channel < AlphaIndex; channel++)
+            {
+                colours[TOrder.Place(channel)] = (byte)ByteScale.DivideBy255(source[index + channel] * alpha);
+            }
+
+            colours.CopyTo(destination[index..]);
+            destination[index + AlphaIndex] = alpha;
+        }
     }
 }
