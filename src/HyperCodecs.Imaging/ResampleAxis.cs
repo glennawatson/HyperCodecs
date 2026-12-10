@@ -57,6 +57,39 @@ internal readonly record struct ResampleAxis(int Length, int Taps, int[] Indices
         return axis;
     }
 
+    /// <summary>
+    /// Builds a same-size axis from one symmetric table of weights centred on each pixel. Near an edge the weights past it are left out
+    /// and the rest renormalised, so blurring does not darken or fade the border.
+    /// </summary>
+    /// <param name="length">The axis length.</param>
+    /// <param name="table">The weights for offsets from minus the reach to plus the reach, an odd number of them.</param>
+    /// <returns>The axis, which the caller disposes once.</returns>
+    internal static ResampleAxis CreateCentred(int length, ReadOnlySpan<double> table)
+    {
+        var reach = table.Length >> 1;
+        var taps = Math.Min(length, table.Length);
+        var axis = new ResampleAxis(length, taps, ArrayPool<int>.Shared.Rent(checked(length + length)), ArrayPool<float>.Shared.Rent(checked(length * taps)));
+        for (var index = 0; index < length; index++)
+        {
+            var first = Math.Max(0, index - reach);
+            var last = Math.Min(length - 1, index + reach);
+            var weights = axis.WeightSlots.AsSpan(index * taps, last - first + 1);
+            double total = 0;
+            for (var pixel = first; pixel <= last; pixel++)
+            {
+                var weight = table[pixel - index + reach];
+                weights[pixel - first] = (float)weight;
+                total += weight;
+            }
+
+            Normalise(weights, total);
+            axis.Indices[index] = first;
+            axis.Indices[length + index] = weights.Length;
+        }
+
+        return axis;
+    }
+
     /// <summary>Scales weights to sum to one, or makes the run a plain average if they cancel out.</summary>
     /// <param name="weights">The weights.</param>
     /// <param name="total">Their sum.</param>

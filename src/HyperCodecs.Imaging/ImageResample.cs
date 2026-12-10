@@ -71,27 +71,12 @@ public static class ImageResample
         using var across = ResampleAxis.Create(sourceLayout.Size.Width, width, kernel);
         using var down = ResampleAxis.Create(sourceLayout.Size.Height, height, kernel);
         using var ring = ResampleRing.Rent(down.Taps, width * FramePixel.Bytes, sourceLayout.Size.Width * FramePixel.Bytes);
+        var axes = new ResampleAxes(across, down);
         for (var row = 0; row < height; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var first = down.Starts[row];
-            var weights = down.Weights.Slice(row * down.Taps, down.Counts[row]);
-            var offsets = ring.Offsets[..weights.Length];
-            for (var tap = 0; tap < weights.Length; tap++)
-            {
-                var line = first + tap;
-                offsets[tap] = ring.Offset(line);
-                if (ring.Holds(line))
-                {
-                    continue;
-                }
-
-                ResampleRows.Widen(FrameLayout.Row(source, sourceLayout, line), ring.Source);
-                ResampleRows.Across(ring.Source, across, ring.Row(line));
-                ring.Hold(line);
-            }
-
-            ResampleRows.Down(ring.Rows, offsets, weights, FrameLayout.Row(destination, destinationLayout, row));
+            var weights = ResamplePasses.Gather(source, sourceLayout, axes, ring, row);
+            ResampleRows.Down(ring.Rows, ring.Offsets[..weights.Length], weights, FrameLayout.Row(destination, destinationLayout, row));
         }
     }
 

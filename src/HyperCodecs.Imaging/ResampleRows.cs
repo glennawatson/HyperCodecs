@@ -108,6 +108,19 @@ internal static class ResampleRows
         }
     }
 
+    /// <summary>Clamps one pixel's channels to 0 to 255 and its colours to its alpha, then rounds to nearest.</summary>
+    /// <param name="pixel">The pixel's channel values.</param>
+    /// <returns>The rounded channels.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<uint> Round(Vector128<float> pixel)
+    {
+        var clamped = Vector128.Min(Vector128.Max(pixel, Vector128<float>.Zero), Vector128.Create(ChannelMax));
+        var alpha = Vector128.Shuffle(clamped, Vector128.Create(FramePixel.AlphaIndex));
+
+        // The value is already within 0 to 255.5, so the platform's own conversion needs none of the saturating fix-ups of ConvertToInt32.
+        return Vector128.ConvertToInt32Native(Vector128.Min(clamped, alpha) + Vector128.Create(Half)).AsUInt32();
+    }
+
     /// <summary>Writes a row scaled by a weight.</summary>
     /// <param name="row">The row, a whole number of pixels.</param>
     /// <param name="weight">The weight.</param>
@@ -225,18 +238,5 @@ internal static class ResampleRows
         var clamped = Vector256.Min(Vector256.Max(pixels, Vector256<float>.Zero), Vector256.Create(ChannelMax));
         var alpha = Vector256.Shuffle(clamped, Vector256.Create(0x3, 0x3, 0x3, 0x3, 0x7, 0x7, 0x7, 0x7));
         return Vector256.ConvertToInt32Native(Vector256.Min(clamped, alpha) + Vector256.Create(Half)).AsUInt32();
-    }
-
-    /// <summary>Clamps one pixel's channels to 0 to 255 and its colours to its alpha, then rounds to nearest.</summary>
-    /// <param name="pixel">The pixel's channel values.</param>
-    /// <returns>The rounded channels.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<uint> Round(Vector128<float> pixel)
-    {
-        var clamped = Vector128.Min(Vector128.Max(pixel, Vector128<float>.Zero), Vector128.Create(ChannelMax));
-        var alpha = Vector128.Shuffle(clamped, Vector128.Create(FramePixel.AlphaIndex));
-
-        // The value is already within 0 to 255.5, so the platform's own conversion needs none of the saturating fix-ups of ConvertToInt32.
-        return Vector128.ConvertToInt32Native(Vector128.Min(clamped, alpha) + Vector128.Create(Half)).AsUInt32();
     }
 }
