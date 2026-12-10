@@ -170,14 +170,15 @@ internal static class ShapeRaster
         var coverage = rows.Coverage;
         var last = Math.Min(touched.Last, rows.Width - 1);
         var winding = 0;
+        var half = rows.Width + CellPadding;
         for (var cell = touched.First; cell <= last; cell++)
         {
-            var at = cell * ShapeArea.CellValues;
-            winding += cells[at];
-            coverage[cell] = ToByte((winding * CoverWeight) - cells[at + 1], rule);
+            winding += cells[cell];
+            coverage[cell] = ToByte((winding * CoverWeight) - cells[half + cell], rule);
         }
 
-        cells.AsSpan(touched.First * ShapeArea.CellValues, (touched.Last - touched.First + 1) * ShapeArea.CellValues).Clear();
+        cells.AsSpan(touched.First, touched.Last - touched.First + 1).Clear();
+        cells.AsSpan(half + touched.First, touched.Last - touched.First + 1).Clear();
 
         // Past the last written cell the winding no longer changes, so the rest of the row shares one coverage.
         var rest = ToByte(winding * CoverWeight, rule);
