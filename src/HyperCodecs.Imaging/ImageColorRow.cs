@@ -11,5 +11,5 @@ namespace HyperCodecs.Imaging;
 /// <param name="Green">The weight of the input green.</param>
 /// <param name="Blue">The weight of the input blue.</param>
 /// <param name="Offset">The amount added, as a fraction of full intensity.</param>
-[DebuggerDisplay("{Red} r + {Green} g + {Blue} b + {Offset}")]
+[DebuggerDisplay("ImageColorRow {Red} r + {Green} g + {Blue} b + {Offset}")]
 public readonly record struct ImageColorRow(float Red, float Green, float Blue, float Offset);

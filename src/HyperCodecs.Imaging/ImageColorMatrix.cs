@@ -14,7 +14,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="Green">How the output green is made.</param>
 /// <param name="Blue">How the output blue is made.</param>
 /// <param name="Alpha">The factor applied to alpha, from 0 to 1.</param>
-[DebuggerDisplay("Red {Red}, Green {Green}, Blue {Blue}, Alpha × {Alpha}")]
+[DebuggerDisplay("ImageColorMatrix Red {Red}, Green {Green}, Blue {Blue}, Alpha × {Alpha}")]
 public readonly record struct ImageColorMatrix(ImageColorRow Red, ImageColorRow Green, ImageColorRow Blue, float Alpha)
 {
     /// <summary>Gets the adjustment that changes nothing.</summary>

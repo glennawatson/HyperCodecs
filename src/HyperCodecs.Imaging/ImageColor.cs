@@ -12,7 +12,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="Green">The green intensity.</param>
 /// <param name="Blue">The blue intensity.</param>
 /// <param name="Alpha">The opacity, from 0 (clear) to 255 (opaque).</param>
-[DebuggerDisplay("#{Red:X2}{Green:X2}{Blue:X2}{Alpha:X2}")]
+[DebuggerDisplay("ImageColor #{Red:X2}{Green:X2}{Blue:X2}{Alpha:X2}")]
 public readonly record struct ImageColor(byte Red, byte Green, byte Blue, byte Alpha)
 {
     /// <summary>The bits in a byte.</summary>

@@ -12,7 +12,7 @@ namespace HyperCodecs.Imaging;
 /// An image held as premultiplied four-byte pixels, red, green, blue then alpha, with rows packed one after another. The pixels come
 /// from a shared pool, so dispose the frame, usually with <see langword="using"/>, to return them.
 /// </summary>
-[DebuggerDisplay("{Size}")]
+[DebuggerDisplay("ImageFrame {Size}")]
 public sealed class ImageFrame : IDisposable
 {
     /// <summary>The rented pixel array, which may be longer than the frame, or <see langword="null"/> once disposed.</summary>
