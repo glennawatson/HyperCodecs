@@ -18,7 +18,7 @@ public sealed class ImageBlurFuzzTests
     private const int SideLimit = 20;
 
     /// <summary>The largest generated deviation, in tenths of a pixel.</summary>
-    private const int DeviationTenths = 40;
+    private const int DeviationTenths = 80;
 
     /// <summary>Tenths in a pixel.</summary>
     private const float Tenths = 10;
@@ -171,7 +171,15 @@ public sealed class ImageBlurFuzzTests
     /// <param name="size">The size.</param>
     /// <param name="deviation">The standard deviation.</param>
     /// <returns>The unrounded channel values.</returns>
-    private static double[] ReferenceBlur(byte[] source, ImageSize size, float deviation)
+    private static double[] ReferenceBlur(byte[] source, ImageSize size, float deviation) =>
+        deviation >= GaussianBoxes.SmallestDeviation ? ReferenceBoxes(source, size, GaussianBoxes.For(deviation)) : ReferenceGaussian(source, size, deviation);
+
+    /// <summary>Blurs with the exact Gaussian weights.</summary>
+    /// <param name="source">The source pixels.</param>
+    /// <param name="size">The size.</param>
+    /// <param name="deviation">The standard deviation.</param>
+    /// <returns>The unrounded channel values.</returns>
+    private static double[] ReferenceGaussian(byte[] source, ImageSize size, float deviation)
     {
         var table = ImageBlur.GaussianTable(deviation);
         var length = ImageBlur.TableLength(deviation);
@@ -200,6 +208,71 @@ public sealed class ImageBlurFuzzTests
         }
 
         return sums;
+    }
+
+    /// <summary>Applies the three boxes across every row and then down every column in double precision, renormalising near the edges.</summary>
+    /// <param name="source">The source pixels.</param>
+    /// <param name="size">The size.</param>
+    /// <param name="boxes">The boxes.</param>
+    /// <returns>The unrounded channel values.</returns>
+    private static double[] ReferenceBoxes(byte[] source, ImageSize size, GaussianBoxes boxes)
+    {
+        var values = Array.ConvertAll(source, static value => (double)value);
+        foreach (var reach in new[] { boxes.First, boxes.Second, boxes.Third })
+        {
+            values = ReferenceBox(values, size, reach, PixelBytes, size.Width * PixelBytes);
+        }
+
+        foreach (var reach in new[] { boxes.First, boxes.Second, boxes.Third })
+        {
+            values = ReferenceBox(values, new(size.Height, size.Width), reach, size.Width * PixelBytes, PixelBytes);
+        }
+
+        return values;
+    }
+
+    /// <summary>Averages every value over a box along one axis.</summary>
+    /// <param name="values">The values.</param>
+    /// <param name="lines">The length along the axis as the width, and the number of lines as the height.</param>
+    /// <param name="reach">The box.</param>
+    /// <param name="step">The distance between neighbours along the axis.</param>
+    /// <param name="lineStep">The distance between lines.</param>
+    /// <returns>The averages.</returns>
+    private static double[] ReferenceBox(double[] values, ImageSize lines, BoxReach reach, int step, int lineStep)
+    {
+        var result = new double[values.Length];
+        for (var line = 0; line < lines.Height; line++)
+        {
+            for (var at = 0; at < lines.Width; at++)
+            {
+                var first = Math.Max(0, at - reach.Before);
+                var last = Math.Min(lines.Width - 1, at + reach.After);
+                for (var channel = 0; channel < PixelBytes; channel++)
+                {
+                    var origin = (line * lineStep) + channel;
+                    result[origin + (at * step)] = ReferenceAverage(values, origin + (first * step), step, last - first + 1);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Averages evenly spaced values.</summary>
+    /// <param name="values">The values.</param>
+    /// <param name="start">The first value's index.</param>
+    /// <param name="step">The distance between values.</param>
+    /// <param name="count">The number of values.</param>
+    /// <returns>The average.</returns>
+    private static double ReferenceAverage(double[] values, int start, int step, int count)
+    {
+        double total = 0;
+        for (var index = 0; index < count; index++)
+        {
+            total += values[start + (index * step)];
+        }
+
+        return total / count;
     }
 
     /// <summary>Rounds one channel the way a premultiplied result is stored: within 0 to 255, colours no greater than alpha.</summary>

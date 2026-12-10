@@ -49,17 +49,27 @@ public static class ImageSharpen
             return;
         }
 
-        var table = ImageBlur.GaussianTable(deviation);
         var rowBytes = layout.Size.Width * FramePixel.Bytes;
-        var blurred = ArrayPool<byte>.Shared.Rent(rowBytes);
+        var blurred = ArrayPool<byte>.Shared.Rent(Math.Max(1, rowBytes));
+        double[]? table = null;
         try
         {
+            if (deviation >= GaussianBoxes.SmallestDeviation)
+            {
+                GaussianBoxPasses.Run(pixels, layout, new(GaussianBoxes.For(deviation), blurred.AsSpan(0, rowBytes), amount), cancellationToken);
+                return;
+            }
+
+            table = ImageBlur.GaussianTable(deviation);
             Sharpen(pixels, layout, new(table.AsSpan(0, ImageBlur.TableLength(deviation)), blurred.AsSpan(0, rowBytes), amount), cancellationToken);
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(blurred);
-            ArrayPool<double>.Shared.Return(table);
+            if (table is not null)
+            {
+                ArrayPool<double>.Shared.Return(table);
+            }
         }
     }
 

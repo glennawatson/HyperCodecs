@@ -49,6 +49,12 @@ public static class ImageBlur
             return;
         }
 
+        if (deviation >= GaussianBoxes.SmallestDeviation)
+        {
+            GaussianBoxPasses.Run(pixels, layout, new(GaussianBoxes.For(deviation), default, 0), cancellationToken);
+            return;
+        }
+
         var table = GaussianTable(deviation);
         try
         {

@@ -125,7 +125,7 @@ internal static class ResampleRows
     /// <param name="row">The row, a whole number of pixels.</param>
     /// <param name="weight">The weight.</param>
     /// <param name="sum">The scaled row.</param>
-    private static void Scale(ReadOnlySpan<float> row, float weight, Span<float> sum)
+    internal static void Scale(ReadOnlySpan<float> row, float weight, Span<float> sum)
     {
         ref var from = ref MemoryMarshal.GetReference(row);
         ref var to = ref MemoryMarshal.GetReference(sum);
@@ -150,7 +150,7 @@ internal static class ResampleRows
     /// <param name="row">The row, a whole number of pixels.</param>
     /// <param name="weight">The weight.</param>
     /// <param name="sum">The sum.</param>
-    private static void AddScaled(ReadOnlySpan<float> row, float weight, Span<float> sum)
+    internal static void AddScaled(ReadOnlySpan<float> row, float weight, Span<float> sum)
     {
         ref var from = ref MemoryMarshal.GetReference(row);
         ref var to = ref MemoryMarshal.GetReference(sum);
@@ -177,7 +177,7 @@ internal static class ResampleRows
     /// </summary>
     /// <param name="last">The last row, its weight and the partial sum, which is empty when the row is the only one.</param>
     /// <param name="pixels">The bytes, the row's length.</param>
-    private static void Narrow(in ResampleLastRow last, Span<byte> pixels)
+    internal static void Narrow(in ResampleLastRow last, Span<byte> pixels)
     {
         var (row, weight, partial) = last;
         ref var from = ref MemoryMarshal.GetReference(row);

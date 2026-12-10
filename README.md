@@ -320,7 +320,7 @@ await ImageFiles.SaveAsync("small.png", small.ToStraight(cancellationToken), can
 | `ImageReorient` | Crops, mirrors and turns by quarter turns, or undoes any Exif orientation. |
 | `ImageResample` | Changes size with `Box`, `Triangle`, `CatmullRom`, `Mitchell` or `Lanczos3` weights. |
 | `ImageColorAdjust` | Applies brightness, contrast, saturation, grayscale, sepia, invert, hue rotation and opacity from `ImageColorFilters`. `Then` joins several into one pass. |
-| `ImageBlur` | Gaussian and box blurs, in place. |
+| `ImageBlur` | Gaussian and box blurs, in place. Box blurs, and Gaussians with a standard deviation of 2 or more, cost the same at any size. |
 | `ImageSharpen` | Unsharp-mask sharpening, in place. |
 | `ImageFill` | Fills a rectangle with a colour, replacing, drawing over or adding. |
 
