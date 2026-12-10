@@ -87,17 +87,7 @@ public static class ImageBlur
             return;
         }
 
-        var length = reach + reach + 1;
-        var table = ArrayPool<double>.Shared.Rent(length);
-        try
-        {
-            table.AsSpan(0, length).Fill(1);
-            Convolve(pixels, layout, table.AsSpan(0, length), cancellationToken);
-        }
-        finally
-        {
-            ArrayPool<double>.Shared.Return(table);
-        }
+        BoxPasses.Average(pixels, layout, new(reach, reach), cancellationToken);
     }
 
     /// <summary>Throws unless a standard deviation can be used.</summary>

@@ -54,6 +54,69 @@ public sealed class ImageBlurFuzzTests
     public void Unsharp_GeneratedImages_MatchTheReference() =>
         Blurs.Sample(SharpenMatches, seed: "5pVa4Ky9wR3d", iter: Cases, threads: 1);
 
+    /// <summary>Checks an in-place box blur matches the exact average of the untouched pixels its box covers inside the image.</summary>
+    [Test]
+    public void Box_GeneratedImages_MatchTheAverage() =>
+        Blurs.Sample(BoxMatches, seed: "8sTq2Wn5bH6e", iter: Cases, threads: 1);
+
+    /// <summary>Box blurs in place and compares with the exact average.</summary>
+    /// <param name="blurCase">The case; the deviation rounded up is the reach.</param>
+    /// <returns>Whether every channel is within one step.</returns>
+    private static bool BoxMatches(BlurCase blurCase)
+    {
+        var (width, height) = blurCase.Size;
+        var reach = (int)Math.Ceiling(blurCase.Deviation);
+        var source = RandomPremultiplied(blurCase.Size, blurCase.Seed);
+        var result = source.ToArray();
+        ImageBlur.Box(result, ImageBufferLayout.Packed(blurCase.Size), reach, CancellationToken.None);
+        for (var row = 0; row < height; row++)
+        {
+            for (var column = 0; column < width; column++)
+            {
+                if (!BoxPixelMatches(source, result, blurCase.Size, new(column, row, reach)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Compares one pixel with the exact average of its box.</summary>
+    /// <param name="source">The untouched pixels.</param>
+    /// <param name="result">The blurred pixels.</param>
+    /// <param name="size">The size.</param>
+    /// <param name="at">The pixel and the reach.</param>
+    /// <returns>Whether every channel is within one step.</returns>
+    private static bool BoxPixelMatches(byte[] source, byte[] result, ImageSize size, BoxPixel at)
+    {
+        var top = Math.Max(0, at.Row - at.Reach);
+        var bottom = Math.Min(size.Height - 1, at.Row + at.Reach);
+        var left = Math.Max(0, at.Column - at.Reach);
+        var right = Math.Min(size.Width - 1, at.Column + at.Reach);
+        var count = (double)(bottom - top + 1) * (right - left + 1);
+        for (var channel = 0; channel < PixelBytes; channel++)
+        {
+            double total = 0;
+            for (var y = top; y <= bottom; y++)
+            {
+                for (var x = left; x <= right; x++)
+                {
+                    total += source[(((y * size.Width) + x) * PixelBytes) + channel];
+                }
+            }
+
+            var expected = Math.Floor((total / count) + Half);
+            if (Math.Abs(result[(((at.Row * size.Width) + at.Column) * PixelBytes) + channel] - expected) > 1)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Blurs in place and compares with the reference.</summary>
     /// <param name="blurCase">The case.</param>
     /// <returns>Whether every channel is within one step.</returns>
@@ -167,6 +230,12 @@ public sealed class ImageBlurFuzzTests
 
         return pixels;
     }
+
+    /// <summary>One pixel of a box blur check.</summary>
+    /// <param name="Column">The column.</param>
+    /// <param name="Row">The row.</param>
+    /// <param name="Reach">The box reach.</param>
+    private readonly record struct BoxPixel(int Column, int Row, int Reach);
 
     /// <summary>A generated blur or sharpen.</summary>
     /// <param name="Size">The image size.</param>
