@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Imaging;
@@ -15,6 +16,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="FromGreen">The weights of the input green, alpha lane zero.</param>
 /// <param name="FromBlue">The weights of the input blue, alpha lane zero.</param>
 /// <param name="FromAlpha">The offsets, and the alpha factor in the alpha lane.</param>
+[DebuggerDisplay("ColorMatrixColumns FromRed {FromRed}, FromGreen {FromGreen}, FromBlue {FromBlue}, FromAlpha {FromAlpha}")]
 internal readonly record struct ColorMatrixColumns(Vector128<float> FromRed, Vector128<float> FromGreen, Vector128<float> FromBlue, Vector128<float> FromAlpha)
 {
     /// <summary>Rearranges a matrix into columns.</summary>

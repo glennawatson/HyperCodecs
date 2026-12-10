@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Imaging;
@@ -11,6 +12,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="FromGreen">The weight of the green plane.</param>
 /// <param name="FromBlue">The weight of the blue plane.</param>
 /// <param name="FromAlpha">The weight of the alpha plane, which carries the offset.</param>
+[DebuggerDisplay("ColorMatrixChannel FromRed {FromRed}, FromGreen {FromGreen}, FromBlue {FromBlue}, FromAlpha {FromAlpha}")]
 internal readonly record struct ColorMatrixChannel(Vector256<float> FromRed, Vector256<float> FromGreen, Vector256<float> FromBlue, Vector256<float> FromAlpha)
 {
     /// <summary>Picks one output channel's weights out of the columns.</summary>

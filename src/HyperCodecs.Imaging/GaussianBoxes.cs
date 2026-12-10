@@ -2,12 +2,15 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.Imaging;
 
 /// <summary>The three box averages Filter Effects 9.14 gives for a Gaussian of a standard deviation of 2 or more.</summary>
 /// <param name="First">The first box.</param>
 /// <param name="Second">The second box.</param>
 /// <param name="Third">The third box.</param>
+[DebuggerDisplay("GaussianBoxes First {First}, Second {Second}, Third {Third}")]
 internal readonly record struct GaussianBoxes(BoxReach First, BoxReach Second, BoxReach Third)
 {
     /// <summary>The smallest standard deviation the boxes stand in for.</summary>

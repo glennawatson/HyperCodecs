@@ -2,11 +2,14 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.Imaging;
 
 /// <summary>The cells of a row's area buffer that hold anything, so only they are summed and cleared.</summary>
 /// <param name="First">The first cell, or <see cref="int.MaxValue"/> when none.</param>
 /// <param name="Last">The last cell, or -1 when none.</param>
+[DebuggerDisplay("ShapeTouched First {First}, Last {Last}")]
 internal readonly record struct ShapeTouched(int First, int Last)
 {
     /// <summary>Gets a range that holds nothing.</summary>

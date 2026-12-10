@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Imaging;
@@ -12,6 +13,7 @@ namespace HyperCodecs.Imaging;
 /// result row covers are in, the total is that row's sum, and the row that leaves the box is taken away. It holds one box of rows.
 /// </summary>
 /// <remarks>It is a mutable struct so a blur allocates nothing: keep it in one local and pass it by reference, never in a <c>using</c>, which would copy it.</remarks>
+[DebuggerDisplay("BoxStage")]
 internal record struct BoxStage : IDisposable
 {
     /// <summary>The box.</summary>

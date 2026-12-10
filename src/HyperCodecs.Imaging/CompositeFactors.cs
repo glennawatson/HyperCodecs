@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.Imaging;
 
 /// <summary>
@@ -12,6 +14,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="SourceByBackdropAlpha">The part of the layer's factor that scales with the backdrop's alpha.</param>
 /// <param name="BackdropBase">The constant part of the backdrop's factor.</param>
 /// <param name="BackdropBySourceAlpha">The part of the backdrop's factor that scales with the layer's alpha.</param>
+[DebuggerDisplay("CompositeFactors SourceBase {SourceBase}, SourceByBackdropAlpha {SourceByBackdropAlpha}, BackdropBase {BackdropBase}, BackdropBySourceAlpha {BackdropBySourceAlpha}")]
 internal readonly record struct CompositeFactors(float SourceBase, float SourceByBackdropAlpha, float BackdropBase, float BackdropBySourceAlpha)
 {
     /// <summary>Gets the factors of an operator.</summary>

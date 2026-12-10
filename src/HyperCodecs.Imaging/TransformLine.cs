@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using System.Numerics;
 
 namespace HyperCodecs.Imaging;
@@ -14,6 +15,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="StartY">The source row under the first destination pixel.</param>
 /// <param name="StepX">The source columns moved per destination pixel.</param>
 /// <param name="StepY">The source rows moved per destination pixel.</param>
+[DebuggerDisplay("TransformLine StartX {StartX}, StartY {StartY}, StepX {StepX}, StepY {StepY}")]
 internal readonly record struct TransformLine(double StartX, double StartY, double StepX, double StepY)
 {
     /// <summary>The centre of a pixel from its leading edge.</summary>

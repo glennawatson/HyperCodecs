@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Imaging;
@@ -16,6 +17,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="SourceFloats">The channel values in a source row.</param>
 /// <param name="Indices">The source row each slot holds, or -1, then room for one result row's source row offsets.</param>
 /// <param name="Floats">The slots, then the widened source row.</param>
+[DebuggerDisplay("ResampleRing Slots {Slots}, ResultFloats {ResultFloats}, SourceFloats {SourceFloats}, Indices {Indices}")]
 internal readonly record struct ResampleRing(int Slots, int ResultFloats, int SourceFloats, int[] Indices, float[] Floats) : IDisposable
 {
     /// <summary>Gets every slot's channel values, one slot after another.</summary>

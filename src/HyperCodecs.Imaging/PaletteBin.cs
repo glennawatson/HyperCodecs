@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.Imaging;
 
 /// <summary>
@@ -13,4 +15,5 @@ namespace HyperCodecs.Imaging;
 /// <param name="Red">The sum of their red values.</param>
 /// <param name="Green">The sum of their green values.</param>
 /// <param name="Blue">The sum of their blue values.</param>
+[DebuggerDisplay("PaletteBin Count {Count}, Red {Red}, Green {Green}, Blue {Blue}")]
 internal readonly record struct PaletteBin(int Count, long Red, long Green, long Blue);

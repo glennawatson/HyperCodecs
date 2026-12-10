@@ -2,12 +2,15 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.Imaging;
 
 /// <summary>The parts of an unsharp mask. It holds spans, so it is a ref struct, not a record.</summary>
 /// <param name="table">The Gaussian weights.</param>
 /// <param name="blurred">The working row the blur is written into.</param>
 /// <param name="amount">How far each pixel moves away from the blur.</param>
+[DebuggerDisplay("SharpenMask Amount {Amount}")]
 internal readonly ref struct SharpenMask(ReadOnlySpan<double> table, Span<byte> blurred, float amount)
 {
     /// <summary>Gets the Gaussian weights.</summary>

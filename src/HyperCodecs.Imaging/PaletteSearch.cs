@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers;
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.Intrinsics;
 
@@ -13,6 +14,7 @@ namespace HyperCodecs.Imaging;
 /// once per image. A search looks only at the candidates for its 16 by 16 by 16 block: the colours that can be nearest to some point in
 /// the block, found once per block. Every buffer comes from the shared pool and goes back when disposed.
 /// </summary>
+[DebuggerDisplay("PaletteSearch")]
 internal readonly ref struct PaletteSearch : IDisposable
 {
     /// <summary>The bits dropped from a channel to find its grid cell.</summary>

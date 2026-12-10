@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using HyperCodecs.Images;
 
 namespace HyperCodecs.Imaging;
@@ -13,6 +14,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="Start">The source pixel index of the destination's top-left pixel.</param>
 /// <param name="Across">The source pixel step for one destination pixel to the right.</param>
 /// <param name="Down">The source pixel step for one destination row down.</param>
+[DebuggerDisplay("ReorientSteps Start {Start}, Across {Across}, Down {Down}")]
 internal readonly record struct ReorientSteps(long Start, long Across, long Down)
 {
     /// <summary>Gets a value indicating whether destination rows run along source rows, forwards or backwards.</summary>

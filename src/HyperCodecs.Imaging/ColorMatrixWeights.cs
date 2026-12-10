@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using System.Runtime.Intrinsics;
 
 namespace HyperCodecs.Imaging;
@@ -11,6 +12,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="Green">The green output's weights.</param>
 /// <param name="Blue">The blue output's weights.</param>
 /// <param name="Alpha">The alpha factor, repeated across a vector.</param>
+[DebuggerDisplay("ColorMatrixWeights Red {Red}, Green {Green}, Blue {Blue}, Alpha {Alpha}")]
 internal readonly record struct ColorMatrixWeights(ColorMatrixChannel Red, ColorMatrixChannel Green, ColorMatrixChannel Blue, Vector256<float> Alpha)
 {
     /// <summary>The index of the blue channel.</summary>

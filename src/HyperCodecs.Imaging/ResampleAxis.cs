@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers;
+using System.Diagnostics;
 
 namespace HyperCodecs.Imaging;
 
@@ -14,6 +15,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="Taps">The weight slots per result pixel, the most source pixels any result pixel uses.</param>
 /// <param name="Indices">The first source pixel of each result pixel, then the number of source pixels of each.</param>
 /// <param name="WeightSlots">The weights, <paramref name="Taps"/> slots per result pixel, each run summing to one.</param>
+[DebuggerDisplay("ResampleAxis Length {Length}, Taps {Taps}, Indices {Indices}, WeightSlots {WeightSlots}")]
 internal readonly record struct ResampleAxis(int Length, int Taps, int[] Indices, float[] WeightSlots) : IDisposable
 {
     /// <summary>The centre of a pixel from its leading edge.</summary>

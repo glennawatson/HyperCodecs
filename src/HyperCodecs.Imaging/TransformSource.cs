@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -12,6 +13,7 @@ namespace HyperCodecs.Imaging;
 /// <summary>The source image a transform samples, read as float pixels with transparent pixels beyond every edge.</summary>
 /// <param name="pixels">The premultiplied pixels.</param>
 /// <param name="layout">The dimensions and row pitch.</param>
+[DebuggerDisplay("TransformSource Layout {Layout}")]
 internal readonly ref struct TransformSource(ReadOnlySpan<byte> pixels, ImageBufferLayout layout)
 {
     /// <summary>The bits of the fixed-point weights.</summary>

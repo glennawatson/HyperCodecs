@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.Imaging;
 
 /// <summary>A box and the working memory of one box pass. It holds spans, so it is a ref struct, not a record.</summary>
@@ -10,6 +12,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="originals">The kept original rows.</param>
 /// <param name="sums">The column totals followed by one row of sums.</param>
 /// <param name="columnScales">One over the pixels each column's box covers.</param>
+[DebuggerDisplay("BoxWork Reach {Reach}, Kept {Kept}")]
 internal readonly ref struct BoxWork(BoxReach reach, int kept, Span<byte> originals, Span<int> sums, ReadOnlySpan<float> columnScales)
 {
     /// <summary>Gets the box.</summary>

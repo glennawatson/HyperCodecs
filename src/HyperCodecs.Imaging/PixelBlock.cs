@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 
@@ -12,6 +13,7 @@ namespace HyperCodecs.Imaging;
 /// <param name="Row1">The second row.</param>
 /// <param name="Row2">The third row.</param>
 /// <param name="Row3">The fourth row.</param>
+[DebuggerDisplay("PixelBlock Row0 {Row0}, Row1 {Row1}, Row2 {Row2}, Row3 {Row3}")]
 internal readonly record struct PixelBlock(Vector128<uint> Row0, Vector128<uint> Row1, Vector128<uint> Row2, Vector128<uint> Row3)
 {
     /// <summary>Gets the block with every row in reverse order.</summary>

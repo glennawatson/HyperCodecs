@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using System.Numerics;
 using HyperCodecs.Images;
 
@@ -10,6 +11,7 @@ namespace HyperCodecs.Imaging;
 /// <summary>Where a transformed image lies: its top-left corner and the whole-pixel size that holds it.</summary>
 /// <param name="Corner">The top-left corner of the transformed corners' bounding box.</param>
 /// <param name="Size">The bounding box's size, rounded up.</param>
+[DebuggerDisplay("TransformExtent Corner {Corner}, Size {Size}")]
 internal readonly record struct TransformExtent(Vector2 Corner, ImageSize Size)
 {
     /// <summary>The slack allowed before a side counts as the next pixel, so exact quarter turns do not gain a column.</summary>
