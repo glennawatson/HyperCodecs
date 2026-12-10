@@ -69,7 +69,7 @@ public sealed class ImageReorientFuzzTests
     private static uint[] CopyWith(uint[] source, ImageBufferLayout layout, ReorientSteps steps, bool wide, bool narrow)
     {
         var result = new uint[layout.Size.Width * layout.Size.Height];
-        ReorientRows.Copy(source, result, layout, steps, wide, narrow, CancellationToken.None);
+        ReorientRows.Copy(source, result, layout, steps, new(wide, narrow, ReorientTile.Default), CancellationToken.None);
         return result;
     }
 

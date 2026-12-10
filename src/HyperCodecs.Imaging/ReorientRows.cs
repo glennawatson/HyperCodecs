@@ -15,12 +15,6 @@ internal static class ReorientRows
     /// <summary>The pixels in a 128-bit vector, and the side of the blocks a turned copy transposes.</summary>
     private const int Block = 4;
 
-    /// <summary>The destination rows in a tile of a turned copy: the pixels in a 64-byte cache line of a source row.</summary>
-    private const int TileRows = 16;
-
-    /// <summary>The destination columns in a tile of a turned copy, one source row each, so a tile's source lines fit in the first-level cache.</summary>
-    private const int TileColumns = 64;
-
     /// <summary>Copies every destination pixel from its source position with the fastest vectors available.</summary>
     /// <param name="source">The source pixels.</param>
     /// <param name="destination">The destination pixels.</param>
@@ -29,21 +23,21 @@ internal static class ReorientRows
     /// <param name="cancellationToken">Cancels between rows or strips of rows.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Copy(ReadOnlySpan<uint> source, Span<uint> destination, ImageBufferLayout layout, ReorientSteps steps, CancellationToken cancellationToken) =>
-        Copy(source, destination, layout, steps, Vector256.IsHardwareAccelerated, Vector128.IsHardwareAccelerated, cancellationToken);
+        Copy(source, destination, layout, steps, new(Vector256.IsHardwareAccelerated, Vector128.IsHardwareAccelerated, ReorientTile.Default), cancellationToken);
 
-    /// <summary>Copies every destination pixel from its source position with the chosen vector widths, so tests can reach each path.</summary>
+    /// <summary>Copies every destination pixel from its source position with chosen vector widths and tile, so tests and benchmarks can reach each path.</summary>
     /// <param name="source">The source pixels.</param>
     /// <param name="destination">The destination pixels.</param>
     /// <param name="layout">The destination dimensions and row pitch.</param>
     /// <param name="steps">Where each destination pixel comes from.</param>
-    /// <param name="wide">Whether to use 256-bit vectors. Only pass <see langword="true"/> where they are accelerated.</param>
-    /// <param name="narrow">Whether to use 128-bit vectors. Only pass <see langword="true"/> where they are accelerated.</param>
+    /// <param name="paths">The vector widths to use, only where accelerated, and the tile of a quarter turn.</param>
     /// <param name="cancellationToken">Cancels between rows or strips of rows.</param>
-    internal static void Copy(ReadOnlySpan<uint> source, Span<uint> destination, ImageBufferLayout layout, ReorientSteps steps, bool wide, bool narrow, CancellationToken cancellationToken)
+    internal static void Copy(ReadOnlySpan<uint> source, Span<uint> destination, ImageBufferLayout layout, ReorientSteps steps, ReorientPaths paths, CancellationToken cancellationToken)
     {
+        var (wide, narrow, tile) = paths;
         if (!steps.FollowsRows)
         {
-            CopyTurned(source, destination, layout, steps, narrow, cancellationToken);
+            CopyTurned(source, destination, layout, steps, narrow ? tile : default, cancellationToken);
             return;
         }
 
@@ -105,25 +99,25 @@ internal static class ReorientRows
     /// <param name="destination">The destination pixels.</param>
     /// <param name="layout">The destination dimensions and row pitch.</param>
     /// <param name="steps">Where each destination pixel comes from: across is a whole source row, down is one pixel either way.</param>
-    /// <param name="narrow">Whether to use 128-bit vectors.</param>
+    /// <param name="tile">The tile, or empty to gather one pixel at a time where 128-bit vectors are not accelerated.</param>
     /// <param name="cancellationToken">Cancels between strips of rows.</param>
-    private static void CopyTurned(ReadOnlySpan<uint> source, Span<uint> destination, ImageBufferLayout layout, ReorientSteps steps, bool narrow, CancellationToken cancellationToken)
+    private static void CopyTurned(ReadOnlySpan<uint> source, Span<uint> destination, ImageBufferLayout layout, ReorientSteps steps, ReorientTile tile, CancellationToken cancellationToken)
     {
         var height = layout.Size.Height;
         var row = 0;
-        if (narrow)
+        if (tile.Rows > 0)
         {
             var blockWidth = layout.Size.Width - (layout.Size.Width % Block);
-            for (; row <= height - TileRows; row += TileRows)
+            for (; row <= height - tile.Rows; row += tile.Rows)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                CopyTurnedTile(source, destination, layout, steps, new(row, TileRows), blockWidth);
+                CopyTurnedTile(source, destination, layout, steps, new(row, tile.Rows), new(blockWidth, tile.Columns));
             }
 
             for (; row <= height - Block; row += Block)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                CopyTurnedTile(source, destination, layout, steps, new(row, Block), blockWidth);
+                CopyTurnedTile(source, destination, layout, steps, new(row, Block), new(blockWidth, tile.Columns));
             }
         }
 
@@ -143,13 +137,14 @@ internal static class ReorientRows
     /// <param name="layout">The destination dimensions and row pitch.</param>
     /// <param name="steps">Where each destination pixel comes from.</param>
     /// <param name="band">The destination rows, as a first row and a count.</param>
-    /// <param name="blockWidth">The columns covered by whole blocks.</param>
-    private static void CopyTurnedTile(ReadOnlySpan<uint> source, Span<uint> destination, ImageBufferLayout layout, ReorientSteps steps, RowBand band, int blockWidth)
+    /// <param name="span">The columns covered by whole blocks, and the columns in a tile.</param>
+    private static void CopyTurnedTile(ReadOnlySpan<uint> source, Span<uint> destination, ImageBufferLayout layout, ReorientSteps steps, RowBand band, ColumnSpan span)
     {
         var (top, rows) = band;
-        for (var left = 0; left < blockWidth; left += TileColumns)
+        var (blockWidth, tileColumns) = span;
+        for (var left = 0; left < blockWidth; left += tileColumns)
         {
-            var columns = new ColumnRange(left, Math.Min(blockWidth, left + TileColumns));
+            var columns = new ColumnRange(left, (int)Math.Min(blockWidth, (long)left + tileColumns));
             for (var strip = top; strip < top + rows; strip += Block)
             {
                 CopyTurnedBlocks(source, destination, layout, steps, strip, columns);
