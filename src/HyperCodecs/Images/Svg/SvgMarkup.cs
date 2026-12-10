@@ -21,23 +21,13 @@ internal static class SvgMarkup
     /// <summary>The length above which XmlReader uses larger buffers for seekable inputs.</summary>
     private const int LargeXmlThreshold = 64 * 1024;
 
-    /// <summary>The settings for local, forward-only XML reads.</summary>
-    private static readonly XmlReaderSettings Settings = new()
-    {
-        CloseInput = true,
-        DtdProcessing = DtdProcessing.Ignore,
-        XmlResolver = null,
-        IgnoreComments = true,
-        IgnoreProcessingInstructions = true,
-        IgnoreWhitespace = true,
-    };
-
     /// <summary>Opens the document and positions its reader on the SVG root.</summary>
     /// <param name="source">The encoded SVG or SVGZ.</param>
+    /// <param name="reads">The render's shared reader settings and kept text.</param>
     /// <param name="cancellationToken">Cancels forward reads.</param>
     /// <returns>The owned cursor positioned on the root.</returns>
     /// <exception cref="InvalidDataException">The document does not have an SVG root.</exception>
-    internal static SvgXmlCursor Open(ReadOnlyMemory<byte> source, CancellationToken cancellationToken)
+    internal static SvgXmlCursor Open(ReadOnlyMemory<byte> source, SvgRenderReads reads, CancellationToken cancellationToken)
     {
         var compressed = source.Length >= sizeof(ushort) && BinaryPrimitives.ReadUInt16LittleEndian(source.Span) == GzipSignature;
 
@@ -51,14 +41,14 @@ internal static class SvgMarkup
                 input = new GZipStream(input, CompressionMode.Decompress);
             }
 
-            reader = XmlReader.Create(input, Settings);
+            reader = XmlReader.Create(input, reads.Settings);
             cancellationToken.ThrowIfCancellationRequested();
             if (reader.MoveToContent() != XmlNodeType.Element || reader.LocalName != "svg" || reader.NamespaceURI != Namespace)
             {
                 throw new InvalidDataException("Expected an SVG document with an SVG root element.");
             }
 
-            return new(reader, cancellationToken);
+            return new(reader, reads, cancellationToken);
         }
         catch
         {

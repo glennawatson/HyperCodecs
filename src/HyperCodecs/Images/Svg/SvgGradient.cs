@@ -4,7 +4,6 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Xml;
 
 namespace HyperCodecs.Images.Svg;
 
@@ -34,9 +33,9 @@ internal static class SvgGradient
         var radial = definition.Name == "radialGradient";
         var stops = new List<SvgGradientStop>();
         var attributes = ReadTemplates(definition, radial, stops, ref context, cancellationToken);
-        var objectBounds = attributes.Units != "userSpaceOnUse";
+        var objectBounds = attributes.UserSpace != true;
         var coordinates = objectBounds ? new SvgViewBox(0, 0, 1, 1) : viewport;
-        var transform = SvgTransforms.Read(attributes.Transform);
+        var transform = attributes.Transform ?? SvgTransforms.Read(default);
         if (objectBounds)
         {
             var box = SvgGeometry.ObjectBounds(shape, cancellationToken);
@@ -49,7 +48,7 @@ internal static class SvgGradient
         }
 
         var area = radial ? ReadRadial(attributes, coordinates) : ReadLinear(attributes, coordinates);
-        return new(stops, area, inverse, ReadSpread(attributes.Spread));
+        return new(stops, area, inverse, attributes.Spread ?? SvgGradientSpread.Pad);
     }
 
     /// <summary>Reads inherited attributes and stops without retaining template XML.</summary>
@@ -67,8 +66,8 @@ internal static class SvgGradient
         {
             visited[count] = definition.Start;
             using var template = context.OpenReference(definition, cancellationToken);
-            attributes = attributes.Read(template.Element, radial);
-            var href = SvgScene.LocalReference(template.Element);
+            attributes = attributes.Read(template, radial);
+            var href = SvgScene.LocalReference(template);
             if (stops.Count == 0)
             {
                 AppendStops(template, stops, definition.Style.Color);
@@ -96,23 +95,22 @@ internal static class SvgGradient
     /// <param name="inherited">The gradient definition's current colour.</param>
     private static void AppendStops(SvgXmlCursor template, List<SvgGradientStop> stops, SvgColor inherited)
     {
-        var element = template.Element;
-        if (element.IsEmptyElement)
+        if (template.IsEmptyElement)
         {
             return;
         }
 
         var minimum = 0F;
-        var depth = element.Depth;
+        var depth = template.Depth;
         while (template.MoveToChild(depth))
         {
-            if (element.LocalName != "stop")
+            if (template.LocalName != "stop")
             {
                 continue;
             }
 
-            var offset = Math.Clamp(SvgLengths.Read(element.GetAttribute("offset"), 1, 0), minimum, 1);
-            var color = ReadStopColor(element, inherited);
+            var offset = Math.Clamp(SvgLengths.Read(template.Attribute("offset").Span, 1, 0), minimum, 1);
+            var color = ReadStopColor(template, inherited);
             stops.Add(new(offset, color));
             minimum = offset;
         }
@@ -122,7 +120,7 @@ internal static class SvgGradient
     /// <param name="stop">The reader positioned on a gradient stop.</param>
     /// <param name="inherited">The gradient definition's current colour.</param>
     /// <returns>The colour with the stop opacity applied.</returns>
-    private static SvgColor ReadStopColor(XmlReader stop, SvgColor inherited)
+    private static SvgColor ReadStopColor(SvgXmlCursor stop, SvgColor inherited)
     {
         var current = SvgColor.TryRead(SvgGeometry.Presentation(stop, "color"), out var local) ? local : inherited;
         var paint = SvgPaint.Read(SvgGeometry.PresentationMemory(stop, "stop-color"), SvgStyle.Initial.Fill);
@@ -137,8 +135,8 @@ internal static class SvgGradient
     /// <returns>The starting point and axis direction.</returns>
     private static SvgGradientArea ReadLinear(in GradientAttributes templates, SvgViewBox coordinates)
     {
-        var start = new Vector2(SvgLengths.Read(templates.FirstX, coordinates.Width, 0), SvgLengths.Read(templates.FirstY, coordinates.Height, 0));
-        var end = new Vector2(SvgLengths.Read(templates.SecondX, coordinates.Width, coordinates.Width), SvgLengths.Read(templates.SecondY, coordinates.Height, 0));
+        var start = new Vector2(SvgLengths.Resolve(templates.FirstX, coordinates.Width, 0), SvgLengths.Resolve(templates.FirstY, coordinates.Height, 0));
+        var end = new Vector2(SvgLengths.Resolve(templates.SecondX, coordinates.Width, coordinates.Width), SvgLengths.Resolve(templates.SecondY, coordinates.Height, 0));
         return new(false, start, end - start, 0, 0);
     }
 
@@ -150,11 +148,11 @@ internal static class SvgGradient
     {
         var diagonal = SvgGeometry.Diagonal(coordinates);
         var center = new Vector2(
-            SvgLengths.Read(templates.FirstX, coordinates.Width, coordinates.Width * Midpoint),
-            SvgLengths.Read(templates.FirstY, coordinates.Height, coordinates.Height * Midpoint));
-        var radius = MathF.Max(0, SvgLengths.Read(templates.Radius, diagonal, diagonal * Midpoint));
-        var focal = new Vector2(SvgLengths.Read(templates.SecondX, coordinates.Width, center.X), SvgLengths.Read(templates.SecondY, coordinates.Height, center.Y));
-        var focalRadius = Math.Clamp(SvgLengths.Read(templates.FocalRadius, diagonal, 0), 0, radius);
+            SvgLengths.Resolve(templates.FirstX, coordinates.Width, coordinates.Width * Midpoint),
+            SvgLengths.Resolve(templates.FirstY, coordinates.Height, coordinates.Height * Midpoint));
+        var radius = MathF.Max(0, SvgLengths.Resolve(templates.Radius, diagonal, diagonal * Midpoint));
+        var focal = new Vector2(SvgLengths.Resolve(templates.SecondX, coordinates.Width, center.X), SvgLengths.Resolve(templates.SecondY, coordinates.Height, center.Y));
+        var focalRadius = Math.Clamp(SvgLengths.Resolve(templates.FocalRadius, diagonal, 0), 0, radius);
         var offset = focal - center;
         var distance = offset.Length();
         var maximum = radius - focalRadius;
@@ -166,18 +164,11 @@ internal static class SvgGradient
         return new(true, center + offset, -offset, focalRadius, maximum);
     }
 
-    /// <summary>Resolves the handling of samples outside the gradient range.</summary>
-    /// <param name="value">The optional spreadMethod value.</param>
-    /// <returns>The spread mode, defaulting to pad.</returns>
-    private static SvgGradientSpread ReadSpread(string? value) => value switch
-    {
-        "repeat" => SvgGradientSpread.Repeat,
-        "reflect" => SvgGradientSpread.Reflect,
-        _ => SvgGradientSpread.Pad,
-    };
-
-    /// <summary>The nearest supplied gradient properties.</summary>
-    /// <param name="Units">The gradient coordinate units.</param>
+    /// <summary>
+    /// The nearest supplied gradient properties, parsed where found. Each template's reader closes before the next opens, so values are
+    /// kept parsed rather than as text; a null property is one no template has supplied yet.
+    /// </summary>
+    /// <param name="UserSpace">Whether gradientUnits is userSpaceOnUse.</param>
     /// <param name="Transform">The gradient's local transform.</param>
     /// <param name="Spread">The method for sampling outside the range.</param>
     /// <param name="FirstX">The start or outer circle's horizontal coordinate.</param>
@@ -187,41 +178,92 @@ internal static class SvgGradient
     /// <param name="Radius">The outer circle's radius.</param>
     /// <param name="FocalRadius">The focal circle's radius.</param>
     private readonly record struct GradientAttributes(
-        string? Units,
-        string? Transform,
-        string? Spread,
-        string? FirstX,
-        string? FirstY,
-        string? SecondX,
-        string? SecondY,
-        string? Radius,
-        string? FocalRadius)
+        bool? UserSpace,
+        Matrix3x2? Transform,
+        SvgGradientSpread? Spread,
+        SvgPendingLength? FirstX,
+        SvgPendingLength? FirstY,
+        SvgPendingLength? SecondX,
+        SvgPendingLength? SecondY,
+        SvgPendingLength? Radius,
+        SvgPendingLength? FocalRadius)
     {
+        /// <summary>The point attributes of a linear gradient.</summary>
+        private static readonly CoordinateNames LinearNames = new("x1", "y1", "x2", "y2");
+
+        /// <summary>The centre and focal point attributes of a radial gradient.</summary>
+        private static readonly CoordinateNames RadialNames = new("cx", "cy", "fx", "fy");
+
         /// <summary>Fills missing values from the current template.</summary>
-        /// <param name="template">The XML reader positioned on the template.</param>
+        /// <param name="template">The cursor positioned on the template.</param>
         /// <param name="radial">Whether the resolved gradient is radial.</param>
         /// <returns>The merged properties.</returns>
-        internal GradientAttributes Read(XmlReader template, bool radial) => this with
+        internal GradientAttributes Read(SvgXmlCursor template, bool radial) => ReadCoordinates(template, radial) with
         {
-            Units = Units ?? template.GetAttribute("gradientUnits"),
-            Transform = Transform ?? template.GetAttribute("gradientTransform"),
-            Spread = Spread ?? template.GetAttribute("spreadMethod"),
-            FirstX = FirstX ?? Coordinate(template, radial, "x1", "cx"),
-            FirstY = FirstY ?? Coordinate(template, radial, "y1", "cy"),
-            SecondX = SecondX ?? Coordinate(template, radial, "x2", "fx"),
-            SecondY = SecondY ?? Coordinate(template, radial, "y2", "fy"),
-            Radius = Radius ?? template.GetAttribute("r"),
-            FocalRadius = FocalRadius ?? template.GetAttribute("fr"),
+            UserSpace = UserSpace ?? ReadUserSpace(template),
+            Transform = Transform ?? ReadTransform(template),
+            Spread = Spread ?? ReadSpread(template),
         };
 
-        /// <summary>Reads the coordinate appropriate to the resolved gradient type.</summary>
-        /// <param name="template">The XML reader positioned on the current template.</param>
-        /// <param name="radial">Whether the resolved gradient is radial.</param>
-        /// <param name="linearName">The attribute used by linear gradients.</param>
-        /// <param name="radialName">The attribute used by radial gradients.</param>
-        /// <returns>The coordinate when the template supplies it.</returns>
+        /// <summary>Reads spreadMethod when the template supplies it.</summary>
+        /// <param name="template">The cursor on the template.</param>
+        /// <returns>The spread mode, defaulting to pad for an unknown value, or null when absent.</returns>
+        private static SvgGradientSpread? ReadSpread(SvgXmlCursor template) =>
+            template.TryAttribute("spreadMethod", out var value) ? SpreadMode(value.Span) : null;
+
+        /// <summary>Resolves the handling of samples outside the gradient range.</summary>
+        /// <param name="value">The spreadMethod value.</param>
+        /// <returns>The spread mode, defaulting to pad.</returns>
+        private static SvgGradientSpread SpreadMode(ReadOnlySpan<char> value) => value switch
+        {
+            "repeat" => SvgGradientSpread.Repeat,
+            "reflect" => SvgGradientSpread.Reflect,
+            _ => SvgGradientSpread.Pad,
+        };
+
+        /// <summary>Reads gradientUnits when the template supplies it.</summary>
+        /// <param name="template">The cursor on the template.</param>
+        /// <returns>Whether the units are userSpaceOnUse, or null when absent.</returns>
+        private static bool? ReadUserSpace(SvgXmlCursor template) =>
+            template.TryAttribute("gradientUnits", out var value) ? value.Span.SequenceEqual("userSpaceOnUse") : null;
+
+        /// <summary>Reads gradientTransform when the template supplies it.</summary>
+        /// <param name="template">The cursor on the template.</param>
+        /// <returns>The transform, or null when absent.</returns>
+        private static Matrix3x2? ReadTransform(SvgXmlCursor template) =>
+            template.TryAttribute("gradientTransform", out var value) ? SvgTransforms.Read(value.Span) : null;
+
+        /// <summary>Reads a length when the template supplies it.</summary>
+        /// <param name="template">The cursor on the template.</param>
+        /// <param name="name">The attribute name.</param>
+        /// <returns>The parsed length, or null when absent.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static string? Coordinate(XmlReader template, bool radial, string linearName, string radialName) =>
-            template.GetAttribute(radial ? radialName : linearName);
+        private static SvgPendingLength? ReadLength(SvgXmlCursor template, string name) =>
+            template.TryAttribute(name, out var value) ? SvgLengths.Parse(value.Span) : null;
+
+        /// <summary>Fills missing coordinates and radii from the current template.</summary>
+        /// <param name="template">The cursor on the template.</param>
+        /// <param name="radial">Whether the resolved gradient is radial, which picks the attribute names.</param>
+        /// <returns>The merged properties.</returns>
+        private GradientAttributes ReadCoordinates(SvgXmlCursor template, bool radial)
+        {
+            var names = radial ? RadialNames : LinearNames;
+            return this with
+            {
+                FirstX = FirstX ?? ReadLength(template, names.FirstX),
+                FirstY = FirstY ?? ReadLength(template, names.FirstY),
+                SecondX = SecondX ?? ReadLength(template, names.SecondX),
+                SecondY = SecondY ?? ReadLength(template, names.SecondY),
+                Radius = Radius ?? ReadLength(template, "r"),
+                FocalRadius = FocalRadius ?? ReadLength(template, "fr"),
+            };
+        }
     }
+
+    /// <summary>The attribute names of a gradient's two points.</summary>
+    /// <param name="FirstX">The start or centre's horizontal coordinate.</param>
+    /// <param name="FirstY">The start or centre's vertical coordinate.</param>
+    /// <param name="SecondX">The end or focal point's horizontal coordinate.</param>
+    /// <param name="SecondY">The end or focal point's vertical coordinate.</param>
+    private sealed record CoordinateNames(string FirstX, string FirstY, string SecondX, string SecondY);
 }

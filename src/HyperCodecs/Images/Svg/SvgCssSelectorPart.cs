@@ -17,14 +17,15 @@ internal readonly record struct SvgCssSelectorPart(string? Name, string? Identif
     /// <returns>True when all conditions match.</returns>
     internal bool Matches(in SvgCssElement element)
     {
-        if ((Name is not null && Name != element.Name) || (Identifier is not null && (Identifier.Length == 0 || Identifier != element.Identifier)) || (Root && !element.IsDocumentRoot))
+        if ((Name is not null && Name != element.Name) || (Identifier is not null && (Identifier.Length == 0 || !element.Identifier.Span.SequenceEqual(Identifier)))
+            || (Root && !element.IsDocumentRoot))
         {
             return false;
         }
 
         foreach (var required in Classes)
         {
-            if (!ContainsClass(element.Classes.AsSpan(), required))
+            if (!ContainsClass(element.Classes.Span, required))
             {
                 return false;
             }

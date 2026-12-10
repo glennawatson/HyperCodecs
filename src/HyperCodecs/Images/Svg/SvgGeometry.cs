@@ -5,7 +5,6 @@
 using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Xml;
 
 namespace HyperCodecs.Images.Svg;
 
@@ -29,7 +28,7 @@ internal static class SvgGeometry
     /// <param name="frame">The viewport used by percentage lengths.</param>
     /// <param name="cancellationToken">Cancels reading paths and point lists.</param>
     /// <returns>The shape in local coordinates.</returns>
-    internal static SvgShape Read(XmlReader element, SvgViewBox frame, CancellationToken cancellationToken)
+    internal static SvgShape Read(SvgXmlCursor element, SvgViewBox frame, CancellationToken cancellationToken)
     {
         var name = element.LocalName;
         if (name == "rect")
@@ -62,7 +61,7 @@ internal static class SvgGeometry
             return new(Polygon(element, false, cancellationToken), null);
         }
 
-        return name == "path" ? new(SvgPath.Read(element.GetAttribute("d"), cancellationToken), null) : default;
+        return name == "path" ? new(SvgPath.Read(element.Attribute("d").Span, cancellationToken), null) : default;
     }
 
     /// <summary>Tests whether an SVG element has a supported shape or path outline.</summary>
@@ -77,23 +76,23 @@ internal static class SvgGeometry
     /// <param name="fallback">The default when the property is missing or invalid.</param>
     /// <returns>The length in viewport user units.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static float Length(XmlReader element, string name, float relative, float fallback) => SvgLengths.Read(Presentation(element, name), relative, fallback);
+    internal static float Length(SvgXmlCursor element, string name, float relative, float fallback) => SvgLengths.Read(Presentation(element, name), relative, fallback);
 
     /// <summary>Reads a property from inline style before its presentation attribute.</summary>
     /// <param name="element">The element supplying local declarations.</param>
     /// <param name="name">The property and attribute name.</param>
     /// <returns>The local declaration value, or an empty span when absent.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ReadOnlySpan<char> Presentation(XmlReader element, string name) => PresentationMemory(element, name).Span;
+    internal static ReadOnlySpan<char> Presentation(SvgXmlCursor element, string name) => PresentationMemory(element, name).Span;
 
     /// <summary>Gets the local presentation value as a slice of its attribute or inline style.</summary>
     /// <param name="element">The element supplying local declarations.</param>
     /// <param name="name">The property and attribute name.</param>
     /// <returns>The local declaration value, or empty memory when absent.</returns>
-    internal static ReadOnlyMemory<char> PresentationMemory(XmlReader element, string name)
+    internal static ReadOnlyMemory<char> PresentationMemory(SvgXmlCursor element, string name)
     {
         var inline = Inline(element, name);
-        return inline.IsEmpty ? element.GetAttribute(name).AsMemory() : inline;
+        return inline.IsEmpty ? element.Attribute(name) : inline;
     }
 
     /// <summary>Gets the normalized viewport diagonal used for isotropic percentages.</summary>
@@ -105,7 +104,7 @@ internal static class SvgGeometry
     /// <summary>Reads the author's calibrated outline length under SVG 2 §9.6.</summary>
     /// <param name="element">The graphic declaring the path length.</param>
     /// <returns>The specified length, or NaN without a valid declaration.</returns>
-    internal static float AuthorPathLength(XmlReader element)
+    internal static float AuthorPathLength(SvgXmlCursor element)
     {
         var css = Inline(element, "path-length").Span;
         if (css.SequenceEqual("none"))
@@ -119,7 +118,7 @@ internal static class SvgGeometry
             return length;
         }
 
-        var attribute = element.GetAttribute("pathLength");
+        var attribute = element.Attribute("pathLength").Span;
         return float.TryParse(attribute, NumberStyles.Float, CultureInfo.InvariantCulture, out length) && length >= 0 && float.IsFinite(length) ? length : float.NaN;
     }
 
@@ -172,10 +171,10 @@ internal static class SvgGeometry
     /// <param name="element">The element containing the style declaration.</param>
     /// <param name="name">The CSS property to locate.</param>
     /// <returns>The declaration value, or empty memory.</returns>
-    private static ReadOnlyMemory<char> Inline(XmlReader element, string name)
+    private static ReadOnlyMemory<char> Inline(SvgXmlCursor element, string name)
     {
         ReadOnlyMemory<char> value = default;
-        var declarations = element.GetAttribute("style").AsMemory();
+        var declarations = element.InlineStyle;
         foreach (var range in declarations.Span.Split(';'))
         {
             var declaration = declarations[range];
@@ -203,7 +202,7 @@ internal static class SvgGeometry
     /// <param name="element">The rectangle element.</param>
     /// <param name="frame">The viewport used by percentage lengths.</param>
     /// <returns>The rectangle, its rounded contour, or an empty shape.</returns>
-    private static SvgShape Rectangle(XmlReader element, SvgViewBox frame)
+    private static SvgShape Rectangle(SvgXmlCursor element, SvgViewBox frame)
     {
         var x = Length(element, "x", frame.Width, 0);
         var y = Length(element, "y", frame.Height, 0);
@@ -281,7 +280,7 @@ internal static class SvgGeometry
     /// <param name="frame">The viewport used by percentage lengths.</param>
     /// <param name="circle">Whether the shape uses a single radius.</param>
     /// <returns>The closed contour, or no contour for an empty shape.</returns>
-    private static List<SvgContour> Ellipse(XmlReader element, SvgViewBox frame, bool circle)
+    private static List<SvgContour> Ellipse(SvgXmlCursor element, SvgViewBox frame, bool circle)
     {
         var center = new Vector2(Length(element, "cx", frame.Width, 0), Length(element, "cy", frame.Height, 0));
         var radiusX = circle ? Length(element, "r", Diagonal(frame), 0) : Length(element, "rx", frame.Width, 0);
@@ -306,7 +305,7 @@ internal static class SvgGeometry
     /// <param name="element">The line element.</param>
     /// <param name="frame">The viewport used by percentage lengths.</param>
     /// <returns>The contour containing the two endpoints.</returns>
-    private static List<SvgContour> Line(XmlReader element, SvgViewBox frame) =>
+    private static List<SvgContour> Line(SvgXmlCursor element, SvgViewBox frame) =>
         [new(
             [new(Length(element, "x1", frame.Width, 0), Length(element, "y1", frame.Height, 0)),
              new(Length(element, "x2", frame.Width, 0), Length(element, "y2", frame.Height, 0))],
@@ -317,9 +316,9 @@ internal static class SvgGeometry
     /// <param name="closed">Whether the outline closes.</param>
     /// <param name="cancellationToken">Cancels point-list parsing.</param>
     /// <returns>The contour in source order.</returns>
-    private static List<SvgContour> Polygon(XmlReader element, bool closed, CancellationToken cancellationToken)
+    private static List<SvgContour> Polygon(SvgXmlCursor element, bool closed, CancellationToken cancellationToken)
     {
-        var numbers = new SvgNumbers(element.GetAttribute("points"));
+        var numbers = new SvgNumbers(element.Attribute("points").Span);
         var points = new List<Vector2>();
         while (!numbers.Finished)
         {

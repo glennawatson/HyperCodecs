@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Runtime.CompilerServices;
-using System.Xml;
 
 namespace HyperCodecs.Images.Svg;
 
@@ -239,26 +238,26 @@ internal readonly record struct SvgStyle(
         value.Span is "inherit" or "initial" or "unset" || IsSupportedPropertyValue(property, value);
 
     /// <summary>Inherits paint values and applies presentation attributes, stylesheets and inline CSS.</summary>
-    /// <param name="element">The element supplying local declarations.</param>
+    /// <param name="element">The element supplying local declarations, with its open ancestry.</param>
     /// <param name="diagonal">The normalized viewport diagonal for percentage stroke widths.</param>
     /// <param name="sheet">The local stylesheet rules, when present.</param>
-    /// <param name="path">The ancestry to match at this element.</param>
     /// <returns>The presentation values for this element.</returns>
-    internal SvgStyle Read(XmlReader element, float diagonal, SvgCssSheet? sheet, ReadOnlySpan<SvgCssElement> path)
+    internal SvgStyle Read(SvgXmlCursor element, float diagonal, SvgCssSheet? sheet)
     {
         var computed = this with { Opacity = 1, Display = true, OverflowVisible = false };
+        var kept = element.Kept;
         while (element.MoveToNextAttribute())
         {
             var property = FindProperty(element.LocalName);
-            if (property != Property.Other && element.NamespaceURI.Length == 0)
+            if (property != Property.Other && element.NamespaceUri.Length == 0)
             {
-                computed = computed.Apply(property, element.Value.AsMemory(), diagonal, this);
+                computed = computed.Apply(property, element.Value(), diagonal, this, kept);
             }
         }
 
-        _ = element.MoveToElement();
-        var declarations = element.GetAttribute("style").AsMemory();
-        return declarations.IsEmpty && sheet is null ? computed : ApplyCss(computed, declarations, sheet, path, diagonal);
+        element.MoveToElement();
+        var declarations = element.InlineStyle;
+        return declarations.IsEmpty && sheet is null ? computed : ApplyCss(computed, declarations, sheet, element.StylePath, diagonal, kept);
     }
 
     /// <summary>Checks the portion of each property's grammar supported by the renderer.</summary>
@@ -338,14 +337,28 @@ internal readonly record struct SvgStyle(
     private static float ReadOpacity(ReadOnlySpan<char> value, float fallback) =>
         Math.Clamp(SvgLengths.Read(value, 1, fallback), 0, 1);
 
+    /// <summary>Moves a paint server reference into the render's store, since the style outlives the attribute it came from.</summary>
+    /// <param name="paint">The parsed paint.</param>
+    /// <param name="kept">The render's store.</param>
+    /// <returns>The paint, with any reference held by the store.</returns>
+    private static SvgPaint Keep(SvgPaint paint, SvgTextBlocks kept) =>
+        paint.Reference.IsEmpty ? paint : paint with { Reference = kept.Keep(paint.Reference) };
+
+    /// <summary>Moves a dash pattern's text into the render's store, since the style outlives the attribute it came from.</summary>
+    /// <param name="dashes">The parsed pattern.</param>
+    /// <param name="kept">The render's store.</param>
+    /// <returns>The pattern, with its text held by the store.</returns>
+    private static SvgDashArray Keep(SvgDashArray dashes, SvgTextBlocks kept) => dashes with { Source = kept.Keep(dashes.Source) };
+
     /// <summary>Applies the winning CSS declarations to the style built from presentation attributes.</summary>
     /// <param name="computed">The style with inheritance and presentation attributes applied.</param>
     /// <param name="inline">The style attribute text.</param>
     /// <param name="sheet">The compiled author stylesheet.</param>
     /// <param name="path">The ancestry to match at this element.</param>
     /// <param name="diagonal">The viewport diagonal for percentage stroke widths.</param>
+    /// <param name="kept">The render's store for text the style keeps.</param>
     /// <returns>The final presentation style.</returns>
-    private SvgStyle ApplyCss(SvgStyle computed, ReadOnlyMemory<char> inline, SvgCssSheet? sheet, ReadOnlySpan<SvgCssElement> path, float diagonal)
+    private SvgStyle ApplyCss(SvgStyle computed, ReadOnlyMemory<char> inline, SvgCssSheet? sheet, ReadOnlySpan<SvgCssElement> path, float diagonal, SvgTextBlocks kept)
     {
         SvgCssCascade cascade = default;
         sheet?.Match(path, ref cascade);
@@ -356,7 +369,7 @@ internal readonly record struct SvgStyle(
             var value = cascade.Value(property);
             if (!value.IsEmpty)
             {
-                computed = computed.Apply(property, value, diagonal, this);
+                computed = computed.Apply(property, value, diagonal, this, kept);
             }
         }
 
@@ -365,11 +378,12 @@ internal readonly record struct SvgStyle(
 
     /// <summary>Applies one recognized presentation value.</summary>
     /// <param name="property">The presentation property.</param>
-    /// <param name="value">The property value.</param>
+    /// <param name="value">The property value, which may be valid only until the cursor moves.</param>
     /// <param name="diagonal">The normalized viewport diagonal.</param>
     /// <param name="inherited">The parent presentation style before local declarations began.</param>
+    /// <param name="kept">The render's store for text the style keeps.</param>
     /// <returns>The changed style, or this style for an unsupported property.</returns>
-    private SvgStyle Apply(Property property, ReadOnlyMemory<char> value, float diagonal, in SvgStyle inherited)
+    private SvgStyle Apply(Property property, ReadOnlyMemory<char> value, float diagonal, in SvgStyle inherited, SvgTextBlocks kept)
     {
         value = value.Trim();
         if (value.Span.SequenceEqual("inherit") || (property == Property.Color && value.Span.Equals("currentColor", StringComparison.OrdinalIgnoreCase)))
@@ -381,7 +395,7 @@ internal readonly record struct SvgStyle(
         {
             "initial" => Copy(property, Initial),
             "unset" => Copy(property, property is Property.Display or Property.Opacity or Property.Overflow ? Initial : inherited),
-            _ => ApplyValue(property, value, diagonal),
+            _ => ApplyValue(property, value, diagonal, kept),
         };
     }
 
@@ -413,11 +427,12 @@ internal readonly record struct SvgStyle(
     /// <param name="property">The presentation property.</param>
     /// <param name="value">The trimmed declaration value.</param>
     /// <param name="diagonal">The normalized viewport diagonal.</param>
+    /// <param name="kept">The render's store for paint references and dash patterns, the only text a style keeps.</param>
     /// <returns>The style after applying the declaration.</returns>
-    private SvgStyle ApplyValue(Property property, ReadOnlyMemory<char> value, float diagonal) => property switch
+    private SvgStyle ApplyValue(Property property, ReadOnlyMemory<char> value, float diagonal, SvgTextBlocks kept) => property switch
     {
-        Property.Fill => this with { Fill = SvgPaint.Read(value, Fill) },
-        Property.Stroke => this with { Stroke = SvgPaint.Read(value, Stroke) },
+        Property.Fill => this with { Fill = Keep(SvgPaint.Read(value, Fill), kept) },
+        Property.Stroke => this with { Stroke = Keep(SvgPaint.Read(value, Stroke), kept) },
         Property.Color => this with { Color = SvgPaint.Read(value, new(Color, false, default)).Resolve(Color) },
         Property.StrokeWidth => this with { StrokeWidth = MathF.Max(0, SvgLengths.Read(value.Span, diagonal, StrokeWidth)) },
         Property.StrokeOpacity => this with { StrokeOpacity = ReadOpacity(value.Span, StrokeOpacity) },
@@ -430,7 +445,7 @@ internal readonly record struct SvgStyle(
         Property.LineCap => this with { LineCap = ReadLineCap(value.Span) },
         Property.LineJoin => this with { LineJoin = ReadLineJoin(value.Span) },
         Property.MiterLimit => this with { MiterLimit = MathF.Max(1, SvgLengths.Read(value.Span, 1, MiterLimit)) },
-        Property.DashArray => this with { DashArray = SvgDashArray.Read(value, DashArray) },
+        Property.DashArray => this with { DashArray = Keep(SvgDashArray.Read(value, DashArray), kept) },
         _ => this with { DashOffset = SvgDashLength.Read(value.Span, DashOffset) },
     };
 }

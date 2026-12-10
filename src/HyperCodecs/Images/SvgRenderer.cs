@@ -31,7 +31,8 @@ public static class SvgRenderer
 
         try
         {
-            using var document = SvgMarkup.Open(source, cancellationToken);
+            using var reads = new SvgRenderReads();
+            using var document = SvgMarkup.Open(source, reads, cancellationToken);
             SvgScene.Render(source, document, size, pixels, cancellationToken);
             document.Drain();
         }

@@ -19,7 +19,7 @@ public sealed class SvgSceneContextTests
         const int MaximumLayerBytes = 0x10000000;
         await Assert.That(static () =>
         {
-            var scene = new SvgSceneContext(default, []);
+            var scene = new SvgSceneContext(default, [], new SvgRenderReads());
             scene.ReserveLayer(MaximumLayerBytes);
             scene.ReserveLayer(1);
         }).Throws<InvalidDataException>();
@@ -34,7 +34,7 @@ public sealed class SvgSceneContextTests
         const int MaximumElements = 100_000;
         await Assert.That(() =>
         {
-            var scene = new SvgSceneContext(default, []);
+            var scene = new SvgSceneContext(default, [], new SvgRenderReads());
             for (var element = 0; element <= MaximumElements; element++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -51,7 +51,7 @@ public sealed class SvgSceneContextTests
         await Assert.That(() =>
         {
             var source = """<svg xmlns="http://www.w3.org/2000/svg"/>"""u8.ToArray();
-            var scene = new SvgSceneContext(source, []);
+            var scene = new SvgSceneContext(source, [], new SvgRenderReads());
             using var cursor = scene.OpenReference(new("rect", 1, 1, default), cancellationToken);
         }).Throws<InvalidDataException>();
 
@@ -69,7 +69,7 @@ public sealed class SvgSceneContextTests
     [Arguments("circle", 0, false)]
     public async Task ShouldPrepareRectangle_Target_ChecksTheShape(string name, int end, bool expected)
     {
-        var scene = new SvgSceneContext(default, []);
+        var scene = new SvgSceneContext(default, [], new SvgRenderReads());
 
         var prepared = scene.ShouldPrepareRectangle(new(name, 0, end, default));
 
@@ -101,7 +101,8 @@ public sealed class SvgSceneContextTests
     public async Task DefinitionIndex_DisposeRepeatedly_PreservesEntries(CancellationToken cancellationToken)
     {
         var source = """<svg xmlns="http://www.w3.org/2000/svg" id="root"/>"""u8.ToArray();
-        using var cursor = SvgMarkup.Open(source, cancellationToken);
+        using var reads = new SvgRenderReads();
+        using var cursor = SvgMarkup.Open(source, reads, cancellationToken);
         var index = new SvgDefinitionIndex();
         IDisposable lifetime = index;
         try
@@ -122,7 +123,7 @@ public sealed class SvgSceneContextTests
     /// <returns>The answers joined with bars.</returns>
     private static string RunRectangleSequence()
     {
-        var scene = new SvgSceneContext(default, []);
+        var scene = new SvgSceneContext(default, [], new SvgRenderReads());
         var answers = new List<bool> { scene.ShouldPrepareRectangle(new("rect", 1, 1, default)) };
         scene.SaveRectangle(1, default);
         answers.Add(scene.ShouldPrepareRectangle(new("rect", 1, 1, default)));
@@ -147,7 +148,7 @@ public sealed class SvgSceneContextTests
     /// <returns>The answers joined with bars.</returns>
     private static string RunRectangleLookup()
     {
-        var scene = new SvgSceneContext(default, []);
+        var scene = new SvgSceneContext(default, [], new SvgRenderReads());
         var frame = new SvgFrame(default, new(0, 0, 1, 1), SvgStyle.Initial, null);
         var other = frame with { Viewport = new(0, 0, 0x02, 0x02) };
         var instance = new SvgRectangleInstance(frame.Viewport, frame.Style, frame.Style, default, 0, default, null);
@@ -166,7 +167,7 @@ public sealed class SvgSceneContextTests
     private static string RunReferences()
     {
         var slots = new int[2];
-        var scene = new SvgSceneContext(default, slots);
+        var scene = new SvgSceneContext(default, slots, new SvgRenderReads());
         var first = scene.EnterReference(0x07);
         var cycle = scene.EnterReference(0x07);
         var second = scene.EnterReference(0x08);

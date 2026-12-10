@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
-using System.Xml;
 
 namespace HyperCodecs.Images.Svg;
 
@@ -20,7 +19,7 @@ internal static class SvgClipPaths
     /// <param name="context">The local references and expansion limits.</param>
     /// <param name="cancellationToken">Cancels resolving clipping geometry.</param>
     /// <returns>The frame with the local clip, if it resolves.</returns>
-    internal static SvgFrame Apply(XmlReader element, in SvgFrame frame, in SvgShape shape, scoped ref SvgSceneContext context, CancellationToken cancellationToken)
+    internal static SvgFrame Apply(SvgXmlCursor element, in SvgFrame frame, in SvgShape shape, scoped ref SvgSceneContext context, CancellationToken cancellationToken)
     {
         var space = new ClipSpace(frame.Viewport, frame.Transform);
         var path = Resolve(element, space, shape, ref context, cancellationToken);
@@ -34,7 +33,7 @@ internal static class SvgClipPaths
     /// <param name="context">The document's identifier index and active expansion state.</param>
     /// <param name="cancellationToken">Cancels expanding clip definitions.</param>
     /// <returns>The resolved geometry, or null when no local clip applies.</returns>
-    private static SvgClipPath? Resolve(XmlReader element, in ClipSpace space, in SvgShape shape, scoped ref SvgSceneContext context, CancellationToken cancellationToken)
+    private static SvgClipPath? Resolve(SvgXmlCursor element, in ClipSpace space, in SvgShape shape, scoped ref SvgSceneContext context, CancellationToken cancellationToken)
     {
         var fragment = ReadFragment(SvgGeometry.Presentation(element, "clip-path"));
         if (fragment.IsEmpty || context.Find(fragment, cancellationToken) is not { Name: "clipPath" } definition)
@@ -50,7 +49,7 @@ internal static class SvgClipPaths
         try
         {
             using var reference = context.OpenReference(definition, cancellationToken);
-            var definitionSpace = DefinitionSpace(reference.Element, space, shape, cancellationToken);
+            var definitionSpace = DefinitionSpace(reference, space, shape, cancellationToken);
             return definitionSpace is { } units ? Build(reference, units, definition.Style, ref context, cancellationToken) : null;
         }
         finally
@@ -85,10 +84,10 @@ internal static class SvgClipPaths
     /// <param name="shape">The graphic's shape for object-bounding-box units.</param>
     /// <param name="cancellationToken">Cancels computing object bounds.</param>
     /// <returns>The transformed clip space, or null when box units cannot be resolved.</returns>
-    private static ClipSpace? DefinitionSpace(XmlReader element, in ClipSpace target, in SvgShape shape, CancellationToken cancellationToken)
+    private static ClipSpace? DefinitionSpace(SvgXmlCursor element, in ClipSpace target, in SvgShape shape, CancellationToken cancellationToken)
     {
         var local = SvgTransforms.Local(element);
-        if (element.GetAttribute("clipPathUnits") != "objectBoundingBox")
+        if (!element.Attribute("clipPathUnits").Span.SequenceEqual("objectBoundingBox"))
         {
             return target with { Transform = local * target.Transform };
         }
@@ -113,15 +112,14 @@ internal static class SvgClipPaths
     private static SvgClipPath Build(SvgXmlCursor definition, in ClipSpace space, SvgDefinitionStyle style, scoped ref SvgSceneContext context, CancellationToken cancellationToken)
     {
         var shapes = new List<SvgClipShape>();
-        var element = definition.Element;
-        var intersection = Resolve(element, space, default, ref context, cancellationToken);
-        if (!element.IsEmptyElement)
+        var intersection = Resolve(definition, space, default, ref context, cancellationToken);
+        if (!definition.IsEmptyElement)
         {
-            var depth = element.Depth;
+            var depth = definition.Depth;
             while (definition.MoveToChild(depth))
             {
                 context.Visit();
-                if (SvgGeometry.IsShape(element.LocalName) && ReadShape(element, space, style, ref context, cancellationToken) is { } shape)
+                if (SvgGeometry.IsShape(definition.LocalName) && ReadShape(definition, space, style, ref context, cancellationToken) is { } shape)
                 {
                     shapes.Add(shape);
                 }
@@ -138,7 +136,7 @@ internal static class SvgClipPaths
     /// <param name="context">The document references.</param>
     /// <param name="cancellationToken">Cancels geometry and bounds processing.</param>
     /// <returns>The prepared silhouette, or null for empty or singular geometry.</returns>
-    private static SvgClipShape? ReadShape(XmlReader child, in ClipSpace parent, SvgDefinitionStyle style, scoped ref SvgSceneContext context, CancellationToken cancellationToken)
+    private static SvgClipShape? ReadShape(SvgXmlCursor child, in ClipSpace parent, SvgDefinitionStyle style, scoped ref SvgSceneContext context, CancellationToken cancellationToken)
     {
         var computed = style.Read(child);
         if (!computed.Visible || SvgGeometry.Presentation(child, "display").Trim().SequenceEqual("none"))

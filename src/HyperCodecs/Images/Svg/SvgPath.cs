@@ -14,7 +14,7 @@ internal static class SvgPath
     /// <param name="cancellationToken">Cancels path parsing.</param>
     /// <returns>The completed contours in drawing order.</returns>
     /// <exception cref="InvalidDataException">The path contains invalid commands or operands.</exception>
-    internal static List<SvgContour> Read(string? data, CancellationToken cancellationToken)
+    internal static List<SvgContour> Read(ReadOnlySpan<char> data, CancellationToken cancellationToken)
     {
         var numbers = new SvgNumbers(data);
         var state = new SvgPathState();

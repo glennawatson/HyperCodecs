@@ -16,18 +16,20 @@ internal readonly record struct SvgViewBox(float X, float Y, float Width, float 
     /// <summary>The midpoint used for centred alignment.</summary>
     private const float Midpoint = 0.5F;
 
-    /// <summary>Reads the user-coordinate frame, defaulting to the viewport size.</summary>
-    /// <param name="value">The optional viewBox attribute.</param>
+    /// <summary>Reads the user-coordinate frame an element supplies, or the viewport's own size when it supplies none.</summary>
+    /// <param name="element">The element that may have a viewBox attribute.</param>
     /// <param name="viewport">The containing viewport.</param>
     /// <returns>The frame used for child coordinates.</returns>
     /// <exception cref="InvalidDataException">The box has invalid values or dimensions.</exception>
-    internal static SvgViewBox Read(string? value, SvgViewBox viewport)
-    {
-        if (value is null)
-        {
-            return new(0, 0, viewport.Width, viewport.Height);
-        }
+    internal static SvgViewBox Read(SvgXmlCursor element, SvgViewBox viewport) =>
+        element.TryAttribute("viewBox", out var value) ? Read(value.Span) : new(0, 0, viewport.Width, viewport.Height);
 
+    /// <summary>Reads a user-coordinate frame.</summary>
+    /// <param name="value">The viewBox attribute.</param>
+    /// <returns>The frame used for child coordinates.</returns>
+    /// <exception cref="InvalidDataException">The box has invalid values or dimensions.</exception>
+    internal static SvgViewBox Read(ReadOnlySpan<char> value)
+    {
         var values = new SvgNumbers(value);
         var box = new SvgViewBox(values.Read(), values.Read(), values.Read(), values.Read());
         if (!values.Finished || box.Width < 0 || box.Height < 0)
@@ -42,11 +44,11 @@ internal readonly record struct SvgViewBox(float X, float Y, float Width, float 
     /// <param name="viewport">The destination rectangle.</param>
     /// <param name="aspectRatio">The optional preserveAspectRatio value.</param>
     /// <returns>The affine map from this view box to the viewport.</returns>
-    internal Matrix3x2 Map(SvgViewBox viewport, string? aspectRatio)
+    internal Matrix3x2 Map(SvgViewBox viewport, ReadOnlySpan<char> aspectRatio)
     {
         var scaleX = viewport.Width / Width;
         var scaleY = viewport.Height / Height;
-        var options = aspectRatio.AsSpan().Trim();
+        var options = aspectRatio.Trim();
         var align = ReadWord(ref options);
         if (align.SequenceEqual("defer"))
         {

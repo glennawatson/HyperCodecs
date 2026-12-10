@@ -15,13 +15,17 @@ public sealed class SvgViewBoxTests
     /// <summary>The view box for the mapping tests.</summary>
     private static readonly SvgViewBox Box = new(0, 0, 50, 50);
 
-    /// <summary>Uses the viewport when no box is given and reads the four numbers otherwise.</summary>
+    /// <summary>Uses the viewport when an element has no box and reads the four numbers otherwise.</summary>
+    /// <param name="cancellationToken">Cancels reading the documents.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Read_NullAndNumbers_ReturnsTheBox()
+    public async Task Read_MissingAndPresentViewBox_ReturnsTheBox(CancellationToken cancellationToken)
     {
-        await Assert.That(SvgViewBox.Read(null, Viewport)).IsEqualTo(Viewport);
-        await Assert.That(SvgViewBox.Read("1 2 3 4", Viewport)).IsEqualTo(new(1, 0x02, 0x03, 0x04));
+        using var reads = new SvgRenderReads();
+        using var plain = SvgMarkup.Open("""<svg xmlns="http://www.w3.org/2000/svg"/>"""u8.ToArray(), reads, cancellationToken);
+        await Assert.That(SvgViewBox.Read(plain, Viewport)).IsEqualTo(Viewport);
+        using var boxed = SvgMarkup.Open("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="1 2 3 4"/>"""u8.ToArray(), reads, cancellationToken);
+        await Assert.That(SvgViewBox.Read(boxed, Viewport)).IsEqualTo(new(1, 0x02, 0x03, 0x04));
     }
 
     /// <summary>Refuses boxes that are short, long or have negative sizes.</summary>
@@ -34,7 +38,7 @@ public sealed class SvgViewBoxTests
     [Arguments("0 0 4 -1")]
     [Arguments("a b c d")]
     public async Task Read_BadBox_ThrowsInvalidData(string text) =>
-        await Assert.That(() => SvgViewBox.Read(text, Viewport)).Throws<InvalidDataException>();
+        await Assert.That(() => SvgViewBox.Read(text)).Throws<InvalidDataException>();
 
     /// <summary>Maps with each alignment and scaling rule.</summary>
     /// <param name="aspect">The preserveAspectRatio value.</param>

@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
-using System.Xml;
 
 namespace HyperCodecs.Images.Svg;
 
@@ -16,7 +15,7 @@ internal static class SvgTransforms
     /// <summary>Reads the affine transform controlling an element or clip-path definition.</summary>
     /// <param name="element">The element supplying the transform property.</param>
     /// <returns>The resulting local transform, or identity when it is absent.</returns>
-    internal static Matrix3x2 Local(XmlReader element)
+    internal static Matrix3x2 Local(SvgXmlCursor element)
     {
         var transformText = SvgGeometry.Presentation(element, "transform").Trim();
         return transformText.SequenceEqual("none") ? Matrix3x2.Identity : Read(transformText);

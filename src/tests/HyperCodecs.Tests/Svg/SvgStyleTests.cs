@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Globalization;
-using System.Xml;
 using HyperCodecs.Images.Svg;
 
 namespace HyperCodecs.Tests.Svg;
@@ -228,9 +227,8 @@ public sealed class SvgStyleTests
     /// <returns>The computed style.</returns>
     private static async Task<SvgStyle> ReadStyle(SvgStyle parent, string element)
     {
-        using var reader = XmlReader.Create(new StringReader(element), new() { Async = true });
-        _ = await reader.MoveToContentAsync();
-        return parent.Read(reader, Diagonal, null, []);
+        using var cursor = await SvgTestCursor.Open(element);
+        return parent.Read(cursor, Diagonal, null);
     }
 
     /// <summary>Describes the field that an attribute controls.</summary>
