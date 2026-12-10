@@ -12,6 +12,19 @@ namespace HyperCodecs.Images;
 /// <summary>Crops, mirrors, rotates and resizes packed images.</summary>
 public static class ImageEdits
 {
+    /// <summary>The source rows in a quarter-turn tile.</summary>
+    private const int TurnTileRows = 64;
+
+    /// <summary>The source columns in a quarter-turn tile.</summary>
+    private const int TurnTileColumns = 32;
+
+    /// <summary>
+    /// The largest image, in bytes, turned a source row at a time within each tile. <c>ImageEditsBenchmarks</c> measured row order
+    /// fastest at 257 pixels square (264 KB: 23 µs against 29 µs), and destination-row order fastest at 1024 square (4 MB: 0.68 ms
+    /// against 1.85 ms), where rows 4 KB apart evict each other.
+    /// </summary>
+    private const int SmallTurnBytes = 1 << 20;
+
     /// <summary>Copies a rectangular part of an image.</summary>
     /// <param name="source">The image to crop.</param>
     /// <param name="x">The left edge, in pixels.</param>
@@ -24,12 +37,8 @@ public static class ImageEdits
     public static RedGreenBlueAlphaImage Crop(RedGreenBlueAlphaImage source, int x, int y, ImageSize size, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
-        ArgumentOutOfRangeException.ThrowIfNegative(x);
-        ArgumentOutOfRangeException.ThrowIfNegative(y);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Width, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, source.Size.Width - x, nameof(size));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, source.Size.Height - y, nameof(size));
+        var area = new ImageRectangle(x, y, size.Width, size.Height);
+        ImageEditBuffers.CheckCrop(source.Size, area);
         cancellationToken.ThrowIfCancellationRequested();
         if (source.Size == size)
         {
@@ -37,18 +46,30 @@ public static class ImageEdits
         }
 
         var output = GC.AllocateUninitializedArray<byte>(size.RedGreenBlueAlphaByteCount);
-        var input = source.Pixels.Span;
-        var sourceStride = source.Size.Width * ImageSize.PixelBytes;
-        var rowBytes = size.Width * ImageSize.PixelBytes;
-        var offset = (y * sourceStride) + (x * ImageSize.PixelBytes);
-        for (var row = 0; row < size.Height; row++)
+        Crop(source.Pixels.Span, source.Size, area, output, cancellationToken);
+        return new(size, output);
+    }
+
+    /// <summary>Copies a rectangular part of packed RGBA pixels into a caller's buffer, allocating nothing.</summary>
+    /// <param name="pixels">The tightly packed source.</param>
+    /// <param name="size">The source size.</param>
+    /// <param name="area">The part to copy, inside the source.</param>
+    /// <param name="destination">The output, at least four bytes per pixel of the area, separate from the source.</param>
+    /// <param name="cancellationToken">Cancels row copying.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The area reaches outside the image, a length is wrong, or the buffers overlap.</exception>
+    public static void Crop(ReadOnlySpan<byte> pixels, ImageSize size, ImageRectangle area, Span<byte> destination, CancellationToken cancellationToken)
+    {
+        ImageEditBuffers.CheckCrop(size, area);
+        ImageEditBuffers.Check(pixels, size, destination, new(area.Width, area.Height));
+        var sourceStride = size.Width * ImageSize.PixelBytes;
+        var rowBytes = area.Width * ImageSize.PixelBytes;
+        var offset = (area.Y * sourceStride) + (area.X * ImageSize.PixelBytes);
+        for (var row = 0; row < area.Height; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            input.Slice(offset, rowBytes).CopyTo(output.AsSpan(row * rowBytes, rowBytes));
+            pixels.Slice(offset, rowBytes).CopyTo(destination.Slice(row * rowBytes, rowBytes));
             offset += sourceStride;
         }
-
-        return new(size, output);
     }
 
     /// <summary>Mirrors an image from left to right.</summary>
@@ -65,16 +86,27 @@ public static class ImageEdits
         }
 
         var output = GC.AllocateUninitializedArray<byte>(source.Pixels.Length);
-        var input = MemoryMarshal.Cast<byte, uint>(source.Pixels.Span);
-        var destination = MemoryMarshal.Cast<byte, uint>(output.AsSpan());
-        var width = source.Size.Width;
+        FlipHorizontal(source.Pixels.Span, source.Size, output, cancellationToken);
+        return new(source.Size, output);
+    }
+
+    /// <summary>Mirrors packed RGBA pixels from left to right into a caller's buffer, allocating nothing.</summary>
+    /// <param name="pixels">The tightly packed source.</param>
+    /// <param name="size">The size.</param>
+    /// <param name="destination">The output, at least as long as the source and separate from it.</param>
+    /// <param name="cancellationToken">Cancels row processing.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A length is wrong, or the buffers overlap.</exception>
+    public static void FlipHorizontal(ReadOnlySpan<byte> pixels, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
+    {
+        ImageEditBuffers.Check(pixels, size, destination, size);
+        var input = MemoryMarshal.Cast<byte, uint>(pixels);
+        var output = MemoryMarshal.Cast<byte, uint>(destination);
+        var width = size.Width;
         for (var offset = 0; offset < input.Length; offset += width)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ReverseRow(input.Slice(offset, width), destination.Slice(offset, width), Vector128.IsHardwareAccelerated);
+            ReverseRow(input.Slice(offset, width), output.Slice(offset, width), Vector128.IsHardwareAccelerated);
         }
-
-        return new(source.Size, output);
     }
 
     /// <summary>Mirrors an image from top to bottom.</summary>
@@ -91,15 +123,25 @@ public static class ImageEdits
         }
 
         var output = GC.AllocateUninitializedArray<byte>(source.Pixels.Length);
-        var input = source.Pixels.Span;
-        var stride = source.Size.Width * ImageSize.PixelBytes;
-        for (var offset = 0; offset < input.Length; offset += stride)
+        FlipVertical(source.Pixels.Span, source.Size, output, cancellationToken);
+        return new(source.Size, output);
+    }
+
+    /// <summary>Mirrors packed RGBA pixels from top to bottom into a caller's buffer, allocating nothing.</summary>
+    /// <param name="pixels">The tightly packed source.</param>
+    /// <param name="size">The size.</param>
+    /// <param name="destination">The output, at least as long as the source and separate from it.</param>
+    /// <param name="cancellationToken">Cancels row copying.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A length is wrong, or the buffers overlap.</exception>
+    public static void FlipVertical(ReadOnlySpan<byte> pixels, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
+    {
+        ImageEditBuffers.Check(pixels, size, destination, size);
+        var stride = size.Width * ImageSize.PixelBytes;
+        for (var offset = 0; offset < pixels.Length; offset += stride)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            input.Slice(offset, stride).CopyTo(output.AsSpan(input.Length - offset - stride, stride));
+            pixels.Slice(offset, stride).CopyTo(destination.Slice(pixels.Length - offset - stride, stride));
         }
-
-        return new(source.Size, output);
     }
 
     /// <summary>Rotates an image by a quarter turn clockwise.</summary>
@@ -111,21 +153,43 @@ public static class ImageEdits
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
         var output = GC.AllocateUninitializedArray<byte>(source.Pixels.Length);
-        var input = MemoryMarshal.Cast<byte, uint>(source.Pixels.Span);
-        var destination = MemoryMarshal.Cast<byte, uint>(output.AsSpan());
-        var (width, height) = source.Size;
-        for (var y = 0; y < height; y++)
+        RotateClockwise(source.Pixels.Span, source.Size, output, cancellationToken);
+        return new(new(Width: source.Size.Height, Height: source.Size.Width), output);
+    }
+
+    /// <summary>Rotates packed RGBA pixels a quarter turn clockwise into a caller's buffer, allocating nothing.</summary>
+    /// <param name="pixels">The tightly packed source.</param>
+    /// <param name="size">The source size; the output's width and height are swapped.</param>
+    /// <param name="destination">The output, at least as long as the source and separate from it.</param>
+    /// <param name="cancellationToken">Cancels row processing.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A length is wrong, or the buffers overlap.</exception>
+    public static void RotateClockwise(ReadOnlySpan<byte> pixels, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
+    {
+        var (width, height) = size;
+        ImageEditBuffers.Check(pixels, size, destination, new(Width: height, Height: width));
+        var input = MemoryMarshal.Cast<byte, uint>(pixels);
+        var output = MemoryMarshal.Cast<byte, uint>(destination);
+
+        // A source row becomes a destination column, so a row at a time writes one pixel to every destination row. Tiles of 64 source
+        // rows by 32 source columns keep the 32 destination rows being written, 256 bytes each, in the first-level cache.
+        var byRows = pixels.Length <= SmallTurnBytes;
+        for (var top = 0; top < height; top += TurnTileRows)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var row = input.Slice(y * width, width);
-            var first = height - 1 - y;
-            for (var x = 0; x < row.Length; x++)
+            var bottom = Math.Min(top + TurnTileRows, height);
+            for (var left = 0; left < width; left += TurnTileColumns)
             {
-                destination[first + (x * height)] = row[x];
+                var tile = new ImageTurnTile(top, bottom, left, Math.Min(left + TurnTileColumns, width));
+                if (byRows)
+                {
+                    ImageTurnTile.ClockwiseByRows(input, output, size, tile);
+                }
+                else
+                {
+                    ImageTurnTile.ClockwiseByColumns(input, output, size, tile);
+                }
             }
         }
-
-        return new(new(Width: height, Height: width), output);
     }
 
     /// <summary>Changes image size using the closest source pixel to each output pixel centre.</summary>
@@ -137,7 +201,27 @@ public static class ImageEdits
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
-        return source.Size == size ? source : NearestImageResize.Resize(source, size, cancellationToken);
+        if (source.Size == size)
+        {
+            return source;
+        }
+
+        var output = GC.AllocateUninitializedArray<byte>(size.RedGreenBlueAlphaByteCount);
+        ResizeNearest(source.Pixels.Span, source.Size, size, output, cancellationToken);
+        return new(size, output);
+    }
+
+    /// <summary>Resizes packed RGBA pixels by taking the closest source pixel to each output pixel centre, into a caller's buffer, allocating nothing.</summary>
+    /// <param name="pixels">The tightly packed source.</param>
+    /// <param name="source">The source size.</param>
+    /// <param name="size">The output size.</param>
+    /// <param name="destination">The output, at least four bytes per output pixel, separate from the source.</param>
+    /// <param name="cancellationToken">Cancels row processing.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A size is empty, a length is wrong, or the buffers overlap.</exception>
+    public static void ResizeNearest(ReadOnlySpan<byte> pixels, ImageSize source, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
+    {
+        ImageEditBuffers.Check(pixels, source, destination, size);
+        NearestImageResize.Resize(pixels, source, size, destination, cancellationToken);
     }
 
     /// <summary>Resizes an RGBA8 image with alpha-weighted bilinear interpolation of the stored samples.</summary>
