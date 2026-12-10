@@ -10,18 +10,18 @@ namespace HyperCodecs.Images;
 internal static class NearestImageResize
 {
     /// <summary>Selects a source pixel for each output pixel.</summary>
-    /// <param name="source">The original raster.</param>
+    /// <param name="pixels">The checked source pixels.</param>
+    /// <param name="source">The source size.</param>
     /// <param name="size">The output dimensions.</param>
+    /// <param name="output">The checked, separate output.</param>
     /// <param name="cancellationToken">Cancels row processing.</param>
-    /// <returns>The new raster.</returns>
-    internal static RedGreenBlueAlphaImage Resize(RedGreenBlueAlphaImage source, ImageSize size, CancellationToken cancellationToken)
+    internal static void Resize(ReadOnlySpan<byte> pixels, ImageSize source, ImageSize size, Span<byte> output, CancellationToken cancellationToken)
     {
-        var output = GC.AllocateUninitializedArray<byte>(size.RedGreenBlueAlphaByteCount);
-        var input = MemoryMarshal.Cast<byte, uint>(source.Pixels.Span);
-        var destination = MemoryMarshal.Cast<byte, uint>(output.AsSpan());
+        var input = MemoryMarshal.Cast<byte, uint>(pixels);
+        var destination = MemoryMarshal.Cast<byte, uint>(output);
         var previous = -1;
-        var horizontal = new NearestAxis(source.Size.Width, size.Width);
-        var vertical = new NearestAxis(source.Size.Height, size.Height);
+        var horizontal = new NearestAxis(source.Width, size.Width);
+        var vertical = new NearestAxis(source.Height, size.Height);
         for (var y = 0; y < size.Height; y++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -34,11 +34,9 @@ internal static class NearestImageResize
                 continue;
             }
 
-            CopyRow(input.Slice(sourceRow * source.Size.Width, source.Size.Width), row, horizontal);
+            CopyRow(input.Slice(sourceRow * source.Width, source.Width), row, horizontal);
             previous = sourceRow;
         }
-
-        return new(size, output);
     }
 
     /// <summary>Samples a single row using its pixel-centre mapping.</summary>
