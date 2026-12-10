@@ -47,7 +47,8 @@ internal static class ColorMatrixPlanes
         // A 256-bit byte shuffle indexes the whole vector, so the upper half's indices point 16 bytes further on.
         var lanes = Vector256.Create(Transpose, Transpose + Vector128.Create((byte)Vector128<byte>.Count));
         var planes = Vector256.Shuffle(Vector256.Shuffle(pixels, lanes).AsUInt32(), Gather).AsByte();
-        var (redGreen, blueAlpha) = Vector256.Widen(planes);
+        var redGreen = Vector256.WidenLower(planes);
+        var blueAlpha = Vector256.WidenUpper(planes);
         var red = Vector256.ConvertToSingle(Vector256.WidenLower(redGreen).AsInt32());
         var green = Vector256.ConvertToSingle(Vector256.WidenUpper(redGreen).AsInt32());
         var blue = Vector256.ConvertToSingle(Vector256.WidenLower(blueAlpha).AsInt32());
@@ -68,7 +69,9 @@ internal static class ColorMatrixPlanes
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Vector128<byte> Apply(Vector128<byte> pixels, in ColorMatrixWeights weights)
     {
-        var (redGreen, blueAlpha) = Vector128.Widen(Vector128.Shuffle(pixels, Transpose));
+        var planes = Vector128.Shuffle(pixels, Transpose);
+        var redGreen = Vector128.WidenLower(planes);
+        var blueAlpha = Vector128.WidenUpper(planes);
         var red = Vector128.ConvertToSingle(Vector128.WidenLower(redGreen).AsInt32());
         var green = Vector128.ConvertToSingle(Vector128.WidenUpper(redGreen).AsInt32());
         var blue = Vector128.ConvertToSingle(Vector128.WidenLower(blueAlpha).AsInt32());
