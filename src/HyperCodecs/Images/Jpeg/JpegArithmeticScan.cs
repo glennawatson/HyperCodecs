@@ -90,15 +90,13 @@ internal readonly ref struct JpegArithmeticScan(
         foreach (var selector in selectors)
         {
             ref readonly var component = ref _components[selector.Component];
-            var width = unit.Interleaved ? component.Sampling.Width : 1;
-            var height = unit.Interleaved ? component.Sampling.Height : 1;
-            var first = component.Offset + (unit.Column * width) + (unit.Row * height * component.Stride);
+            var (first, width, height) = JpegUnitBlockWindow.Locate(unit, in component);
             for (var row = 0; row < height; row++)
             {
                 var offset = first + (row * component.Stride);
                 for (var column = 0; column < width; column++)
                 {
-                    var block = _coefficients.Slice((offset + column) * JpegDiscreteCosineTransformOrder.Coefficients, JpegDiscreteCosineTransformOrder.Coefficients);
+                    var block = JpegUnitBlockWindow.BlockAt(_coefficients, offset + column);
                     JpegArithmeticScanState.ReadBlock(state, ref reader, selector, block);
                 }
             }

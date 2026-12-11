@@ -74,37 +74,13 @@ public sealed class VorbisTests
     [Test]
     [Arguments("vorbis-stereo-44100")]
     [Arguments("vorbis-mono-22050")]
-    public async Task Length_MatchesTheDuration(string name)
-    {
-        using var container = AudioTestFiles.Open($"{name}.ogg");
-        var track = container.Tracks[0];
-        var decoded = AudioTestFiles.Decode($"{name}.ogg", CancellationToken.None);
-
-        var seconds = (double)decoded.Count / track.Channels / track.SampleRate;
-        await Assert.That(container.Duration.TotalSeconds).IsEqualTo(seconds).Within(1D / track.SampleRate);
-    }
+    public Task Length_MatchesTheDuration(string name) => AudioTestChecks.DurationMatchesAsync($"{name}.ogg", CancellationToken.None);
 
     /// <summary>Checks that decoding from a seek reaches the same sound as decoding straight through.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Seek_ReachesTheSameSound()
-    {
-        const string name = "vorbis-stereo-44100.ogg";
-        var whole = AudioTestFiles.Decode(name, CancellationToken.None);
-
-        using var container = AudioTestFiles.Open(name);
-        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
-        await Assert.That(container.Seek(TimeSpan.FromSeconds(SeekSeconds))).IsTrue();
-        var pcm = new PcmBuffer();
-        var packet = new MediaPacket();
-        while (container.ReadPacket(packet))
-        {
-            decoder.Decode(packet, pcm);
-        }
-
-        var tail = TailSamples * container.Tracks[0].Channels;
-        await Assert.That(pcm.Samples[^tail..].SequenceEqual(whole.Samples[^tail..])).IsTrue();
-    }
+    public Task Seek_ReachesTheSameSound() =>
+        AudioTestChecks.SeekMatchesAsync("vorbis-stereo-44100.ogg", TimeSpan.FromSeconds(SeekSeconds), TailSamples, CancellationToken.None);
 
     /// <summary>Checks that bytes that are not an Ogg file are not opened as one.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

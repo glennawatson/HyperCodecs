@@ -2,10 +2,10 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-namespace HyperCodecs.Benchmarks;
+namespace HyperCodecs;
 
-/// <summary>Generates deterministic values for benchmark input.</summary>
-internal static class BenchmarkXorShift
+/// <summary>Generates deterministic values for test and benchmark input.</summary>
+internal static class XorShift32
 {
     /// <summary>Advances a nonzero state by one xorshift32 step.</summary>
     /// <param name="state">The current generator state.</param>

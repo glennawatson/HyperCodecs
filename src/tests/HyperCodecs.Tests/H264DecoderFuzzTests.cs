@@ -97,7 +97,7 @@ public sealed class H264DecoderFuzzTests
             }
         }
 
-        return FlushIsWhole(decoder);
+        return VideoFixtures.FlushIsWhole(decoder);
     }
 
     /// <summary>Decodes one packet of random bytes with a new decoder.</summary>
@@ -109,7 +109,7 @@ public sealed class H264DecoderFuzzTests
     private static bool CheckPacket(H264TestSequenceParameterSet sequenceParameterSet, H264TestPictureParameterSet pictureParameterSet, byte[] data, CancellationToken cancellationToken)
     {
         using var decoder = H264TestDecoder.Create(sequenceParameterSet, pictureParameterSet);
-        return DecodeIsWholeOrRejected(decoder, [data], 0, cancellationToken) && FlushIsWhole(decoder);
+        return DecodeIsWholeOrRejected(decoder, [data], 0, cancellationToken) && VideoFixtures.FlushIsWhole(decoder);
     }
 
     /// <summary>Decodes a packet and checks the outcome.</summary>
@@ -125,38 +125,12 @@ public sealed class H264DecoderFuzzTests
         try
         {
             decoder.Decode(H264TestDecoder.MakePacket(units, time), frames);
-            return AllWhole(frames);
+            return VideoFixtures.AllWhole(frames);
         }
         catch (InvalidDataException)
         {
             return frames.Count == 0;
         }
-    }
-
-    /// <summary>Flushes a decoder and checks every frame it holds is whole.</summary>
-    /// <param name="decoder">The decoder.</param>
-    /// <returns>Whether every frame is whole.</returns>
-    private static bool FlushIsWhole(H264Decoder decoder)
-    {
-        List<VideoFrame> frames = [];
-        decoder.Flush(frames);
-        return AllWhole(frames);
-    }
-
-    /// <summary>Checks that the planes of every frame match its size.</summary>
-    /// <param name="frames">The frames.</param>
-    /// <returns>Whether every frame is whole.</returns>
-    private static bool AllWhole(List<VideoFrame> frames)
-    {
-        foreach (var frame in frames)
-        {
-            if (frame.Y.Length < frame.Width * frame.Height || frame.U.Length < frame.ChromaWidth * frame.ChromaHeight)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>Truncates a NAL unit and flips one bit after its header byte.</summary>

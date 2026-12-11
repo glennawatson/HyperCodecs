@@ -95,8 +95,8 @@ public class H263ModifiedQuantizationBenchmarks
     public void DecodePair()
     {
         Required.Value(_decoder).Reset();
-        DecodeAndRecycle(_intra);
-        DecodeAndRecycle(_prediction);
+        VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), _intra, _decoded);
+        VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), _prediction, _decoded);
     }
 
     /// <summary>Fills luma and chroma with opposite values to exercise both signs of the residual.</summary>
@@ -108,15 +108,5 @@ public class H263ModifiedQuantizationBenchmarks
         picture.Y.AsSpan().Fill(luma);
         picture.U.AsSpan().Fill(chroma);
         picture.V.AsSpan().Fill(chroma);
-    }
-
-    /// <summary>Returns one displayed picture to the decoder.</summary>
-    /// <param name="packet">The coded picture.</param>
-    private void DecodeAndRecycle(MediaPacket packet)
-    {
-        var decoder = Required.Value(_decoder);
-        decoder.Decode(packet, _decoded);
-        decoder.Recycle(_decoded[0]);
-        _decoded.Clear();
     }
 }

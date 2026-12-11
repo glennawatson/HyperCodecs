@@ -89,8 +89,8 @@ public class H263AdvancedPredictionBenchmarks
     public void DecodePair()
     {
         var decoder = Required.Value(_decoder);
-        DecodeAndRecycle(decoder, _referencePacket);
-        DecodeAndRecycle(decoder, _predictedPacket);
+        VideoBenchmarkRuns.DecodeSingle(decoder, _referencePacket, _decoded);
+        VideoBenchmarkRuns.DecodeSingle(decoder, _predictedPacket, _decoded);
     }
 
     /// <summary>Fills all three planes with moving luma detail and chroma variation.</summary>
@@ -98,38 +98,8 @@ public class H263AdvancedPredictionBenchmarks
     /// <param name="phase">The motion step of this picture.</param>
     private static void FillFrame(VideoFrame frame, int phase)
     {
-        FillPlane(frame.Y, frame.Width, phase);
-        FillPlane(frame.U, frame.ChromaWidth, phase >> 1);
-        FillPlane(frame.V, frame.ChromaWidth, -(phase >> 1));
-    }
-
-    /// <summary>Fills a textured plane with distinct displacements on successive block rows.</summary>
-    /// <param name="samples">The plane to fill.</param>
-    /// <param name="stride">The number of samples per row.</param>
-    /// <param name="phase">The horizontal displacement step.</param>
-    private static void FillPlane(Span<byte> samples, int stride, int phase)
-    {
-        const int BlockShift = 3;
-        const int RowVariation = 7;
-        const int ColumnVariation = 13;
-        const int StripeWidth = 17;
-        for (var row = 0; row < samples.Length / stride; row++)
-        {
-            var shift = ((row >> BlockShift) & 1) == 0 ? phase : -phase;
-            for (var column = 0; column < stride; column++)
-            {
-                samples[(row * stride) + column] = unchecked((byte)((row * RowVariation) + (((column + shift) % StripeWidth) * ColumnVariation)));
-            }
-        }
-    }
-
-    /// <summary>Decodes a packet and returns its display allocation to the decoder.</summary>
-    /// <param name="decoder">The warmed decoder.</param>
-    /// <param name="packet">The next picture in the group.</param>
-    private void DecodeAndRecycle(VideoDecoder decoder, MediaPacket packet)
-    {
-        decoder.Decode(packet, _decoded);
-        decoder.Recycle(_decoded[0]);
-        _decoded.Clear();
+        H263BenchmarkPictures.FillPlane(frame.Y, frame.Width, phase);
+        H263BenchmarkPictures.FillPlane(frame.U, frame.ChromaWidth, phase >> 1);
+        H263BenchmarkPictures.FillPlane(frame.V, frame.ChromaWidth, -(phase >> 1));
     }
 }

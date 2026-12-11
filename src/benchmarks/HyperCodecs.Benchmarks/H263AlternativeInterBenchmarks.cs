@@ -72,7 +72,7 @@ public class H263AlternativeInterBenchmarks
         _ = _encoder.Encode(_flat, false, _encoded, CancellationToken.None);
         var reference = new MediaPacket();
         _encoded.WrittenSpan.CopyTo(reference.Begin(0, _encoded.WrittenCount, 0, 1, true));
-        DecodeAndRecycle(reference);
+        VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), reference, _decoded);
         _ = Encode(_patterned);
         _encoded.WrittenSpan.CopyTo(_addPattern.Begin(0, _encoded.WrittenCount, 1, 1, false));
         _ = Encode(_flat);
@@ -93,8 +93,8 @@ public class H263AlternativeInterBenchmarks
     [Benchmark(OperationsPerInvoke = PicturesPerPair)]
     public void DecodePair()
     {
-        DecodeAndRecycle(_addPattern);
-        DecodeAndRecycle(_removePattern);
+        VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), _addPattern, _decoded);
+        VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), _removePattern, _decoded);
     }
 
     /// <summary>Fills the first luma block of each macroblock with wide residual levels in zigzag order.</summary>
@@ -145,15 +145,5 @@ public class H263AlternativeInterBenchmarks
         _encoded.ResetWrittenCount();
         _ = _encoder.Encode(picture, false, _encoded, CancellationToken.None);
         return _encoded.WrittenCount;
-    }
-
-    /// <summary>Decodes the packet and returns the displayed frame to the decoder.</summary>
-    /// <param name="packet">The selected picture.</param>
-    private void DecodeAndRecycle(MediaPacket packet)
-    {
-        var decoder = Required.Value(_decoder);
-        decoder.Decode(packet, _decoded);
-        decoder.Recycle(_decoded[0]);
-        _decoded.Clear();
     }
 }

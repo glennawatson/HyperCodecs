@@ -18,9 +18,6 @@ public sealed class AsfContainerFuzzTests
     /// <summary>The cases tried for each test.</summary>
     private const int Cases = 512;
 
-    /// <summary>The most bytes a case changes.</summary>
-    private const int MostChanges = 8;
-
     /// <summary>The parts the duration is split into to find a seek target in the middle.</summary>
     private const int Halves = 2;
 
@@ -69,9 +66,7 @@ public sealed class AsfContainerFuzzTests
     public async Task Open_DamagedFile_OpensOrNotWithoutThrowing(string name)
     {
         var file = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"{name}.asf"));
-        var changes = Gen.Select(Gen.Int[0, file.Length - 1], Gen.Byte, static (position, value) => new AsfFuzzChange(position, value)).Array[1, MostChanges];
-        Gen.Select(changes, Gen.Int[1, file.Length], static (edits, length) => new AsfFuzzDamage(edits, length))
-            .Sample(damage => ReadEverything(Damage(file, damage)), seed: Seed, iter: Cases, threads: 1);
+        ContainerFuzzCases.DamagedFiles(file).Sample(static damage => ReadEverything(damage.Apply()), seed: Seed, iter: Cases, threads: 1);
         await Assert.That(file.Length).IsGreaterThan(0);
     }
 
@@ -125,24 +120,6 @@ public sealed class AsfContainerFuzzTests
         return Packet(AsfTestPacketLayout.MultiplePayloads(PacketSize), built);
     }
 
-    /// <summary>Applies a damage case to a copy of a file.</summary>
-    /// <param name="file">The file.</param>
-    /// <param name="damage">The case.</param>
-    /// <returns>The damaged copy.</returns>
-    private static byte[] Damage(byte[] file, AsfFuzzDamage damage)
-    {
-        var copy = file.AsSpan(0, damage.Length).ToArray();
-        foreach (var change in damage.Changes)
-        {
-            if (change.Position < copy.Length)
-            {
-                copy[change.Position] = change.Value;
-            }
-        }
-
-        return copy;
-    }
-
     /// <summary>Opens a file, reads every packet and seeks; any exception fails the case.</summary>
     /// <param name="file">The file.</param>
     private static void ReadEverything(byte[] file)
@@ -158,16 +135,6 @@ public sealed class AsfContainerFuzzTests
         _ = container.Seek(TimeSpan.FromSeconds(LaterSeek));
         _ = ReadAll(container);
     }
-
-    /// <summary>One byte changed in a damaged file.</summary>
-    /// <param name="Position">The offset of the byte.</param>
-    /// <param name="Value">The new value.</param>
-    private sealed record AsfFuzzChange(int Position, byte Value);
-
-    /// <summary>A damaged file: bytes changed and the end cut off.</summary>
-    /// <param name="Changes">The changed bytes.</param>
-    /// <param name="Length">The bytes kept.</param>
-    private sealed record AsfFuzzDamage(AsfFuzzChange[] Changes, int Length);
 
     /// <summary>The timing and place of a random payload in its object.</summary>
     /// <param name="Offset">Where the payload's data lies in the object.</param>

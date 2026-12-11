@@ -131,7 +131,7 @@ public sealed class H265DecoderFuzzTests
             }
         }
 
-        return FlushIsWhole(decoder);
+        return VideoFixtures.FlushIsWhole(decoder);
     }
 
     /// <summary>Decodes one packet of random bytes with a new decoder.</summary>
@@ -142,7 +142,7 @@ public sealed class H265DecoderFuzzTests
     private static bool CheckPacket(MediaTrack track, byte[] data, CancellationToken cancellationToken)
     {
         using var decoder = H265Decoder.Create(track);
-        return DecodeIsWholeOrRejected(decoder, data, 0, cancellationToken) && FlushIsWhole(decoder);
+        return DecodeIsWholeOrRejected(decoder, data, 0, cancellationToken) && VideoFixtures.FlushIsWhole(decoder);
     }
 
     /// <summary>Decodes a packet and checks the outcome.</summary>
@@ -158,38 +158,12 @@ public sealed class H265DecoderFuzzTests
         try
         {
             decoder.Decode(H265TestStream.MakePacket(data, time), frames);
-            return AllWhole(frames);
+            return VideoFixtures.AllWhole(frames);
         }
         catch (Exception exception) when (exception is InvalidDataException or NotSupportedException)
         {
             return frames.Count == 0;
         }
-    }
-
-    /// <summary>Flushes a decoder and checks every frame it holds is whole.</summary>
-    /// <param name="decoder">The decoder.</param>
-    /// <returns>Whether every frame is whole.</returns>
-    private static bool FlushIsWhole(H265Decoder decoder)
-    {
-        List<VideoFrame> frames = [];
-        decoder.Flush(frames);
-        return AllWhole(frames);
-    }
-
-    /// <summary>Checks that the planes of every frame match its size.</summary>
-    /// <param name="frames">The frames.</param>
-    /// <returns>Whether every frame is whole.</returns>
-    private static bool AllWhole(List<VideoFrame> frames)
-    {
-        foreach (var frame in frames)
-        {
-            if (frame.Y.Length < frame.Width * frame.Height || frame.U.Length < frame.ChromaWidth * frame.ChromaHeight)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>Truncates data and flips one bit.</summary>

@@ -41,14 +41,14 @@ internal ref struct JbigStripeWriter(IBufferWriter<byte> destination, Span<byte>
         }
 
         DrainZeros();
-        Append(value);
+        EntropyByteBuffer.Append(_scratch, ref _length, destination, value, cancellationToken);
         if (value != JbigMarkers.Escape)
         {
             return;
         }
 
         // The protection byte belongs to FF and is not arithmetic zero padding.
-        Append(0);
+        EntropyByteBuffer.Append(_scratch, ref _length, destination, 0, cancellationToken);
     }
 
     /// <summary>Stages zeros from a carry into a stack of tentative FF bytes.</summary>
@@ -64,7 +64,7 @@ internal ref struct JbigStripeWriter(IBufferWriter<byte> destination, Span<byte>
             return;
         }
 
-        Flush();
+        EntropyByteBuffer.Flush(_scratch, ref _length, destination, cancellationToken);
     }
 
     /// <summary>Writes the pending arithmetic zeros before a nonzero byte.</summary>
@@ -74,7 +74,7 @@ internal ref struct JbigStripeWriter(IBufferWriter<byte> destination, Span<byte>
         {
             if (_length == _scratch.Length)
             {
-                Flush();
+                EntropyByteBuffer.Flush(_scratch, ref _length, destination, cancellationToken);
             }
 
             var count = Math.Min(_pendingZeros, _scratch.Length - _length);
@@ -82,26 +82,5 @@ internal ref struct JbigStripeWriter(IBufferWriter<byte> destination, Span<byte>
             _pendingZeros -= count;
             _length += count;
         }
-    }
-
-    /// <summary>Appends a protected byte to the outgoing buffer.</summary>
-    /// <param name="value">The byte to buffer.</param>
-    private void Append(byte value)
-    {
-        if (_length == _scratch.Length)
-        {
-            Flush();
-        }
-
-        _scratch[_length] = value;
-        _length++;
-    }
-
-    /// <summary>Appends the buffered payload to the caller's writer.</summary>
-    private void Flush()
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        destination.Write(_scratch[.._length]);
-        _length = 0;
     }
 }

@@ -90,10 +90,10 @@ public sealed class ImageJpegXsTests
         for (var attempt = 0; attempt < MutationCount; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            state = NextState(state);
+            state = XorShift32.Next(state);
             var position = sizeof(ushort) + (int)(state % (uint)(source.Length - sizeof(ushort)));
             var saved = source[position];
-            source[position] ^= (byte)(1 + (NextState(state) % byte.MaxValue));
+            source[position] ^= (byte)(1 + (XorShift32.Next(state) % byte.MaxValue));
             var decoded = TryDecode(source, output, cancellationToken);
             source[position] = saved;
             if (decoded is { } size)
@@ -123,19 +123,6 @@ public sealed class ImageJpegXsTests
         {
             return null;
         }
-    }
-
-    /// <summary>Advances the deterministic byte selection state.</summary>
-    /// <param name="state">The current state.</param>
-    /// <returns>The next state.</returns>
-    private static uint NextState(uint state)
-    {
-        const int FirstShift = 13;
-        const int SecondShift = 17;
-        const int ThirdShift = 5;
-        state ^= state << FirstShift;
-        state ^= state >> SecondShift;
-        return state ^ (state << ThirdShift);
     }
 
     /// <summary>Finds a fixture alongside the test assembly.</summary>

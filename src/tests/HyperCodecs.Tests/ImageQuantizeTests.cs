@@ -39,15 +39,6 @@ public sealed class ImageQuantizeTests
     /// <summary>The width of a search grid cell.</summary>
     private const int CellWidth = 4;
 
-    /// <summary>The first xorshift step.</summary>
-    private const int FirstShift = 13;
-
-    /// <summary>The second xorshift step.</summary>
-    private const int SecondShift = 17;
-
-    /// <summary>The third xorshift step.</summary>
-    private const int ThirdShift = 5;
-
     /// <summary>Gets generated images, palette sizes and dithers.</summary>
     private static Gen<QuantizeCase> Images { get; } =
         Gen.Select(Gen.Int[1, LargestSide], Gen.Int[1, LargestSide], Gen.UInt, Gen.Int[FewestColors, ImagePalette.MaximumCount], Gen.Int[0, LastDither], NewCase);
@@ -108,7 +99,7 @@ public sealed class ImageQuantizeTests
     public async Task Reduce_ThenGif_RoundTrips(CancellationToken cancellationToken)
     {
         const int Side = 40;
-        using var frame = Pixels(new(Side, Side), 1, true);
+        using var frame = ImageTestPixels.Create(new(Side, Side), 1, true, CancellationToken.None);
         _ = ImageQuantize.Reduce(frame, ImagePalette.MaximumCount, ImageDither.FloydSteinberg, cancellationToken);
         using var encoded = new FrameBufferWriter(0);
         ImageFrameFiles.Encode(frame, ImageFileFormat.Gif, encoded, cancellationToken);
@@ -210,7 +201,7 @@ public sealed class ImageQuantizeTests
     /// <returns>Whether every pixel is a palette colour.</returns>
     private static bool UsesOnlyPalette(QuantizeCase quantizeCase)
     {
-        using var frame = Pixels(quantizeCase.Size, quantizeCase.Seed, false);
+        using var frame = ImageTestPixels.Create(quantizeCase.Size, quantizeCase.Seed, false, CancellationToken.None);
         var palette = ImageQuantize.Reduce(frame, quantizeCase.Colors, quantizeCase.Dither, CancellationToken.None);
         if (palette.Count > quantizeCase.Colors)
         {
@@ -232,26 +223,6 @@ public sealed class ImageQuantizeTests
         }
 
         return true;
-    }
-
-    /// <summary>Makes a frame of valid premultiplied pixels from a seed.</summary>
-    /// <param name="size">The size.</param>
-    /// <param name="seed">The seed.</param>
-    /// <param name="opaque">Whether every pixel is opaque.</param>
-    /// <returns>The frame.</returns>
-    private static ImageFrame Pixels(ImageSize size, uint seed, bool opaque)
-    {
-        var straight = new byte[size.RedGreenBlueAlphaByteCount];
-        var state = seed | 1;
-        for (var index = 0; index < straight.Length; index++)
-        {
-            state ^= state << FirstShift;
-            state ^= state >> SecondShift;
-            state ^= state << ThirdShift;
-            straight[index] = opaque && (index & AlphaIndex) == AlphaIndex ? byte.MaxValue : (byte)state;
-        }
-
-        return ImageFrame.FromStraight(straight, size, CancellationToken.None);
     }
 
     /// <summary>A generated palette and the colours searched for in it.</summary>

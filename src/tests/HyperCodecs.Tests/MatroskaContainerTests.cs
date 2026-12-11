@@ -162,14 +162,8 @@ public sealed partial class MatroskaContainerTests
     [Arguments("aac-stereo-44100.mkv", "aac-stereo-44100.mkv.reference.flac")]
     [Arguments("flac-stereo-44100.mkv", "flac-stereo-44100.mkv.reference.flac")]
     [Arguments("mp3-stereo-44100.mkv", "mp3-stereo-44100.mkv.reference.flac")]
-    public async Task Sound_DecodesToTheReference(string name, string reference)
-    {
-        var decoded = AudioTestFiles.DecodeAudioTrack(name, CancellationToken.None);
-        var expected = AudioTestFiles.DecodeAudioTrack(reference, CancellationToken.None);
-
-        await Assert.That(Math.Abs(decoded.Count - expected.Count)).IsLessThanOrEqualTo(EndSlack);
-        await Assert.That(AudioTestMetrics.SignalToError(decoded.Samples, expected.Samples)).IsGreaterThanOrEqualTo(MinimumSignalToError);
-    }
+    public Task Sound_DecodesToTheReference(string name, string reference) =>
+        AudioTestChecks.MatchesReferenceAsync(name, reference, EndSlack, MinimumSignalToError, CancellationToken.None);
 
     /// <summary>Checks that a block with no lacing gives one frame that fills the block.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

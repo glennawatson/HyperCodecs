@@ -9,6 +9,33 @@ namespace HyperCodecs.Imaging;
 /// <summary>Brings the source rows a result row needs into the ring, weighing each across once.</summary>
 internal static class ResamplePasses
 {
+    /// <summary>Applies centred weights in place, optionally sharpening with the difference from the blur.</summary>
+    /// <param name="pixels">The pixels, changed in place.</param>
+    /// <param name="layout">The pixel layout.</param>
+    /// <param name="resample">The weights and optional unsharp mask.</param>
+    /// <param name="cancellationToken">Cancels between rows.</param>
+    internal static void Centred(Span<byte> pixels, ImageBufferLayout layout, in CentredResample resample, CancellationToken cancellationToken)
+    {
+        var (table, blurred, amount) = resample;
+        var (width, height) = layout.Size;
+        var rowBytes = width * FramePixel.Bytes;
+        using var across = ResampleAxis.CreateCentred(width, table);
+        using var down = ResampleAxis.CreateCentred(height, table);
+        using var ring = ResampleRing.Rent(down.Taps, rowBytes, rowBytes);
+        var axes = new ResampleAxes(across, down);
+        for (var row = 0; row < height; row++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var weights = Gather(pixels, layout, axes, ring, row);
+            var destination = FrameLayout.Row(pixels, layout, row);
+            ResampleRows.Down(ring.Rows, ring.Offsets[..weights.Length], weights, amount == 0 ? destination : blurred);
+            if (amount != 0)
+            {
+                SharpenRows.Apply(destination, blurred, amount);
+            }
+        }
+    }
+
     /// <summary>
     /// Makes sure every source row of one result row is in the ring, already weighed across, and records where each starts.
     /// Rows already in the ring are not read again. Because a result row only ever needs rows at or after the earliest one still in the

@@ -100,8 +100,8 @@ public class H263ReferenceResamplingBenchmarks
     [Benchmark(OperationsPerInvoke = ResizeCyclePictures)]
     public void DecodeAlternatingSizes()
     {
-        DecodeAndRecycle(_enlargement);
-        DecodeAndRecycle(_reduction);
+        VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), _enlargement, _decoded);
+        VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), _reduction, _decoded);
     }
 
     /// <summary>Encodes two alternating picture sizes with the same sample values.</summary>
@@ -170,17 +170,7 @@ public class H263ReferenceResamplingBenchmarks
     private void PrepareDecodedPictures(MediaPacket initial)
     {
         _decoder = VideoDecoders.Create(new(0, MediaTrackKind.Video, MediaCodec.H263, 0, 0, 0, CifWidth, CifHeight, default));
-        DecodeAndRecycle(initial);
+        VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), initial, _decoded);
         DecodeAlternatingSizes();
-    }
-
-    /// <summary>Decodes one packet and hands its visible frame back to the decoder.</summary>
-    /// <param name="packet">The coded picture.</param>
-    private void DecodeAndRecycle(MediaPacket packet)
-    {
-        var decoder = Required.Value(_decoder);
-        decoder.Decode(packet, _decoded);
-        decoder.Recycle(_decoded[0]);
-        _decoded.Clear();
     }
 }

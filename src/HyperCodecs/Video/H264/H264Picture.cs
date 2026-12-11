@@ -41,6 +41,9 @@ internal sealed class H264Picture
     /// <summary>The state of a picture whose decoding has failed.</summary>
     private const int Aborted = 2;
 
+    /// <summary>The error reported when a reference picture fails before its data is ready.</summary>
+    private const string ReferenceFailure = "An H.264 picture that a later picture refers to failed to decode.";
+
     /// <summary>The lines of luma, counting from the top of the picture, that the filtering will no longer change.</summary>
     private const int FilterReach = 3;
 
@@ -353,32 +356,14 @@ internal sealed class H264Picture
         Array.Clear(Kinds);
     }
 
-    /// <summary>Throws when the picture failed to decode, so a picture that waits for it does not wait for ever.</summary>
-    /// <exception cref="InvalidDataException">The picture failed to decode.</exception>
-    private void ThrowIfAborted()
-    {
-        if (Volatile.Read(ref _decoding) == Aborted)
-        {
-            throw new InvalidDataException("An H.264 picture that a later picture refers to failed to decode.");
-        }
-    }
-
     /// <summary>Waits for a line of luma to be final.</summary>
     /// <param name="Picture">The picture.</param>
     /// <param name="Line">The line.</param>
     internal readonly record struct LinesFinal(H264Picture Picture, int Line) : IProgressCondition
     {
         /// <inheritdoc/>
-        public bool IsMet()
-        {
-            if (Line < Volatile.Read(ref Picture._finalLines))
-            {
-                return true;
-            }
-
-            Picture.ThrowIfAborted();
-            return false;
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool IsMet() => ReferencePictureProgress.ReadyOrThrow(Line < Volatile.Read(ref Picture._finalLines), ref Picture._decoding, Aborted, ReferenceFailure);
     }
 
     /// <summary>Waits for a row of macroblocks to be decoded.</summary>
@@ -387,15 +372,11 @@ internal sealed class H264Picture
     internal readonly record struct RowDecoded(H264Picture Picture, int Row) : IProgressCondition
     {
         /// <inheritdoc/>
-        public bool IsMet()
-        {
-            if (Volatile.Read(ref Picture.RowsDecoded[Row]) >= Picture.MacroblockWidth || Volatile.Read(ref Picture._decoding) == Finished)
-            {
-                return true;
-            }
-
-            Picture.ThrowIfAborted();
-            return false;
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool IsMet() => ReferencePictureProgress.ReadyOrThrow(
+            Volatile.Read(ref Picture.RowsDecoded[Row]) >= Picture.MacroblockWidth || Volatile.Read(ref Picture._decoding) == Finished,
+            ref Picture._decoding,
+            Aborted,
+            ReferenceFailure);
     }
 }

@@ -26,15 +26,6 @@ public sealed class ImageLayersTests
     /// <summary>The bytes in a pixel.</summary>
     private const int PixelBytes = 4;
 
-    /// <summary>The first xorshift step.</summary>
-    private const int FirstShift = 13;
-
-    /// <summary>The second xorshift step.</summary>
-    private const int SecondShift = 17;
-
-    /// <summary>The third xorshift step.</summary>
-    private const int ThirdShift = 5;
-
     /// <summary>The largest blend value.</summary>
     private const int LastBlend = (int)ImageLayerBlend.Luminosity;
 
@@ -100,12 +91,12 @@ public sealed class ImageLayersTests
     /// <returns>Whether the pixels match.</returns>
     private static bool Matches(StackCase stack)
     {
-        var frames = stack.Layers.Select(static layer => Pixels(layer.Size, layer.Seed)).ToArray();
+        var frames = stack.Layers.Select(static layer => ImageTestPixels.Create(layer.Size, layer.Seed, CancellationToken.None)).ToArray();
         try
         {
             var layers = stack.Layers.Select((layer, index) => new ImageLayer(frames[index], layer.X, layer.Y, layer.Options)).ToArray();
-            using var banded = Pixels(stack.Size, 1);
-            using var plain = Pixels(stack.Size, 1);
+            using var banded = ImageTestPixels.Create(stack.Size, 1, CancellationToken.None);
+            using var plain = ImageTestPixels.Create(stack.Size, 1, CancellationToken.None);
             ImageLayers.Flatten(banded.Pixels, banded.Layout, layers, stack.BandRows, CancellationToken.None);
             foreach (var layer in layers)
             {
@@ -121,25 +112,6 @@ public sealed class ImageLayersTests
                 frame.Dispose();
             }
         }
-    }
-
-    /// <summary>Makes a frame of valid premultiplied pixels from a seed.</summary>
-    /// <param name="size">The size.</param>
-    /// <param name="seed">The seed.</param>
-    /// <returns>The frame.</returns>
-    private static ImageFrame Pixels(ImageSize size, uint seed)
-    {
-        var straight = new byte[size.RedGreenBlueAlphaByteCount];
-        var state = seed | 1;
-        for (var index = 0; index < straight.Length; index++)
-        {
-            state ^= state << FirstShift;
-            state ^= state >> SecondShift;
-            state ^= state << ThirdShift;
-            straight[index] = (byte)state;
-        }
-
-        return ImageFrame.FromStraight(straight, size, CancellationToken.None);
     }
 
     /// <summary>A generated layer.</summary>

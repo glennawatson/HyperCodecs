@@ -96,7 +96,7 @@ public sealed class ImageDecodersTests
         var decoded = ImageDecoders.Decode(source, actual, token);
         var referenceSize = ImageDecoders.Decode(png, expected, token);
         await Assert.That(decoded).IsEqualTo(referenceSize);
-        await Assert.That(MaximumDifference(actual, expected)).IsLessThanOrEqualTo(JpegTolerance);
+        await Assert.That(ImageTestPixels.MaximumDifference(actual, expected)).IsLessThanOrEqualTo(JpegTolerance);
     }
 
     /// <summary>Rejects a JPEG that ends without the end-of-image marker.</summary>
@@ -153,21 +153,6 @@ public sealed class ImageDecodersTests
         await Assert.That(output[..PixelBytes]).IsEquivalentTo(new byte[PixelBytes]);
         await Assert.That(output.AsSpan(SvgLeftEdge * PixelBytes, PixelBytes).SequenceEqual(purple)).IsTrue();
         await Assert.That(output[^PixelBytes..]).IsEquivalentTo(new byte[PixelBytes]);
-    }
-
-    /// <summary>Computes the largest byte difference between two reference buffers.</summary>
-    /// <param name="actual">The decoded pixels.</param>
-    /// <param name="expected">The reference pixels.</param>
-    /// <returns>The largest absolute difference.</returns>
-    private static int MaximumDifference(ReadOnlySpan<byte> actual, ReadOnlySpan<byte> expected)
-    {
-        var maximum = 0;
-        for (var index = 0; index < actual.Length; index++)
-        {
-            maximum = Math.Max(maximum, Math.Abs(actual[index] - expected[index]));
-        }
-
-        return maximum;
     }
 
     /// <summary>Builds an SVGZ stream from the SVG sample.</summary>

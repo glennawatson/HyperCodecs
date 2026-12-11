@@ -49,7 +49,7 @@ public sealed class Mpeg4DecoderFuzzTests
     [Arguments("mpeg4-divx-packed.avi")]
     public async Task Decode_DamagedPicture_GivesWholeFramesOrAFormatError(string name)
     {
-        var clip = Packets(name, out var track);
+        var clip = MpegVideoTestPackets.Read(name, out var track);
         Gen.Select(Gen.Int[0, clip.Count - 1], Gen.Int[0, int.MaxValue], Gen.Int[0, int.MaxValue], static (picture, length, bit) => new Mutation(picture, length, bit))
             .Sample(mutation => CheckClip(track, clip, mutation), seed: Seed, iter: Cases, threads: 1);
         await Assert.That(clip.Count).IsGreaterThan(0);
@@ -92,29 +92,6 @@ public sealed class Mpeg4DecoderFuzzTests
             iter: Cases,
             threads: 1);
         await Assert.That(rejected).IsGreaterThan(0);
-    }
-
-    /// <summary>Reads the coded pictures of a file.</summary>
-    /// <param name="name">The fixture name, with its extension.</param>
-    /// <param name="track">The video track.</param>
-    /// <returns>The pictures.</returns>
-    /// <exception cref="InvalidDataException">The file did not open.</exception>
-    private static List<byte[]> Packets(string name, out MediaTrack track)
-    {
-        using var container = MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", name)) ?? throw new InvalidDataException($"{name} did not open.");
-        var index = container.FindTrack(MediaTrackKind.Video);
-        track = container.Tracks[index];
-        List<byte[]> clip = [];
-        var packet = new MediaPacket();
-        while (container.ReadPacket(packet))
-        {
-            if (packet.Track == index)
-            {
-                clip.Add(packet.Data.ToArray());
-            }
-        }
-
-        return clip;
     }
 
     /// <summary>Decodes a clip with one picture damaged.</summary>

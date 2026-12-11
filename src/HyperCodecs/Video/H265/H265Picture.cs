@@ -65,6 +65,9 @@ internal sealed class H265Picture
     /// <summary>The state of a picture whose decoding has failed.</summary>
     private const int Aborted = 2;
 
+    /// <summary>The error reported when a reference picture fails before its data is ready.</summary>
+    private const string ReferenceFailure = "An H.265 picture that a later picture refers to failed to decode.";
+
     /// <summary>The colour components.</summary>
     private const int Components = 3;
 
@@ -428,32 +431,14 @@ internal sealed class H265Picture
     /// <returns>The stride.</returns>
     internal int StrideOf(int component) => component == 0 ? Width : ChromaWidth;
 
-    /// <summary>Throws when the picture failed to decode, so a picture that waits for it does not wait for ever.</summary>
-    /// <exception cref="InvalidDataException">The picture failed to decode.</exception>
-    private void ThrowIfAborted()
-    {
-        if (Volatile.Read(ref _decoding) == Aborted)
-        {
-            throw new InvalidDataException("An H.265 picture that a later picture refers to failed to decode.");
-        }
-    }
-
     /// <summary>Waits for a line of luma to be final.</summary>
     /// <param name="Picture">The picture.</param>
     /// <param name="Line">The line.</param>
     private readonly record struct LinesFinal(H265Picture Picture, int Line) : IProgressCondition
     {
         /// <inheritdoc/>
-        public bool IsMet()
-        {
-            if (Line < Volatile.Read(ref Picture._finalLines))
-            {
-                return true;
-            }
-
-            Picture.ThrowIfAborted();
-            return false;
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool IsMet() => ReferencePictureProgress.ReadyOrThrow(Line < Volatile.Read(ref Picture._finalLines), ref Picture._decoding, Aborted, ReferenceFailure);
     }
 
     /// <summary>Waits for a row of coding tree blocks to be decoded.</summary>
@@ -462,15 +447,11 @@ internal sealed class H265Picture
     private readonly record struct RowDecoded(H265Picture Picture, int Row) : IProgressCondition
     {
         /// <inheritdoc/>
-        public bool IsMet()
-        {
-            if (Volatile.Read(ref Picture.RowsDecoded[Row]) >= Picture.CodingTreeBlockColumns || Volatile.Read(ref Picture._decoding) == Finished)
-            {
-                return true;
-            }
-
-            Picture.ThrowIfAborted();
-            return false;
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool IsMet() => ReferencePictureProgress.ReadyOrThrow(
+            Volatile.Read(ref Picture.RowsDecoded[Row]) >= Picture.CodingTreeBlockColumns || Volatile.Read(ref Picture._decoding) == Finished,
+            ref Picture._decoding,
+            Aborted,
+            ReferenceFailure);
     }
 }

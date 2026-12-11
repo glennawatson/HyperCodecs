@@ -21,18 +21,14 @@ internal static class Av1PaletteMap
         defaults.CopyTo(probabilities);
         counts.Clear();
         map[0] = (byte)symbols.ReadNonSymmetric(colors);
-        for (var diagonal = 1; diagonal < size.Width + size.Height - 1; diagonal++)
+        var walk = new Av1PaletteWalk(size, cancellationToken);
+        while (walk.MoveNext())
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var last = Math.Max(0, diagonal - size.Height + 1);
-            for (var column = Math.Min(diagonal, size.Width - 1); column >= last; column--)
-            {
-                var row = diagonal - column;
-                var order = Av1PaletteNeighbors.GetOrder(map, size.Width, row, column);
-                var cumulativeDistribution = probabilities.Slice(order.Context * colors, colors);
-                var symbol = symbols.ReadAdaptive(cumulativeDistribution, ref counts[order.Context]);
-                map[(row * size.Width) + column] = order.Decode(symbol);
-            }
+            var (row, column) = walk.Current;
+            var order = Av1PaletteNeighbors.GetOrder(map, size.Width, row, column);
+            var cumulativeDistribution = probabilities.Slice(order.Context * colors, colors);
+            var symbol = symbols.ReadAdaptive(cumulativeDistribution, ref counts[order.Context]);
+            map[(row * size.Width) + column] = order.Decode(symbol);
         }
     }
 
@@ -46,17 +42,13 @@ internal static class Av1PaletteMap
     {
         var probabilities = Av1PaletteCumulativeDistributions.Indices(colors);
         symbols.WriteNonSymmetric(map[0], colors);
-        for (var diagonal = 1; diagonal < size.Width + size.Height - 1; diagonal++)
+        var walk = new Av1PaletteWalk(size, cancellationToken);
+        while (walk.MoveNext())
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var last = Math.Max(0, diagonal - size.Height + 1);
-            for (var column = Math.Min(diagonal, size.Width - 1); column >= last; column--)
-            {
-                var row = diagonal - column;
-                var order = Av1PaletteNeighbors.GetOrder(map, size.Width, row, column);
-                var cumulativeDistribution = probabilities.Slice(order.Context * colors, colors);
-                symbols.Write(cumulativeDistribution, order.Encode(map[(row * size.Width) + column]));
-            }
+            var (row, column) = walk.Current;
+            var order = Av1PaletteNeighbors.GetOrder(map, size.Width, row, column);
+            var cumulativeDistribution = probabilities.Slice(order.Context * colors, colors);
+            symbols.Write(cumulativeDistribution, order.Encode(map[(row * size.Width) + column]));
         }
     }
 }

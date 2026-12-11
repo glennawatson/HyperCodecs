@@ -27,7 +27,7 @@ public sealed class EmfImagesFuzzTests
     {
         var seed = EmfFixture.Create();
         Gen.Select(Gen.Int[0, seed.Length - 1], Gen.Byte, static (offset, value) => new Alteration(offset, value))
-            .Sample(alteration => DecodesSafely(Altered(seed, alteration), cancellationToken), iter: Samples, threads: 1);
+            .Sample(alteration => DecodesSafely(FixtureByteCopies.ReplaceByte(seed, alteration.Offset, alteration.Value), cancellationToken), iter: Samples, threads: 1);
     }
 
     /// <summary>Cuts a valid EMF short and decodes it.</summary>
@@ -47,7 +47,7 @@ public sealed class EmfImagesFuzzTests
     {
         var seed = PlusSeed();
         Gen.Select(Gen.Int[0, seed.Length - 1], Gen.Byte, static (offset, value) => new Alteration(offset, value))
-            .Sample(alteration => RendersSafely(Altered(seed, alteration), cancellationToken), iter: Samples, threads: 1);
+            .Sample(alteration => RendersSafely(FixtureByteCopies.ReplaceByte(seed, alteration.Offset, alteration.Value), cancellationToken), iter: Samples, threads: 1);
     }
 
     /// <summary>Cuts a valid EMF+ file short and renders it.</summary>
@@ -68,17 +68,6 @@ public sealed class EmfImagesFuzzTests
             EmfPlusTestFile.Record(EmfPlusTestFile.RotateWorldType, 0, EmfPlusTestFile.Floats(0x2D)),
             EmfPlusTestFile.Rectangle(EmfPlusTestFile.RedArgb, 1, 1, 0x03, 0x03),
             EmfPlusTestFile.Ellipse(0x80FF0000, 0x02, 0x02, 0x04, 0x04));
-
-    /// <summary>Applies an alteration to a copy of the seed.</summary>
-    /// <param name="seed">The valid file.</param>
-    /// <param name="alteration">The change.</param>
-    /// <returns>The altered copy.</returns>
-    private static byte[] Altered(byte[] seed, Alteration alteration)
-    {
-        var copy = seed.ToArray();
-        copy[alteration.Offset] = alteration.Value;
-        return copy;
-    }
 
     /// <summary>Decodes into a guarded buffer, accepting only the documented failures.</summary>
     /// <param name="source">The file.</param>

@@ -50,11 +50,7 @@ public sealed class MpegTsContainerTests
     [Arguments("ts-h264-aac")]
     [Arguments("ts-mpeg2-mp3")]
     [Arguments(Mpeg1Fixture)]
-    public async Task ReadPacket_FfmpegFile_MatchesFfmpegPacketForPacket(string name)
-    {
-        using var container = MediaContainers.Open(PathOf(name)) ?? throw new InvalidDataException($"{name} did not open.");
-        await FfmpegPacketList.AssertMatchesAsync(container, Path.Combine(AppContext.BaseDirectory, FixtureFolder, $"{name}.packets"), TimeTolerance);
-    }
+    public Task ReadPacket_FfmpegFile_MatchesFfmpegPacketForPacket(string name) => FfmpegPacketList.AssertMatchesAsync(PathOf(name), TimeTolerance, CancellationToken.None);
 
     /// <summary>Checks that each file's pictures decode to FFmpeg's, sample for sample.</summary>
     /// <param name="name">The fixture name, without its extension.</param>
@@ -98,22 +94,7 @@ public sealed class MpegTsContainerTests
     [Test]
     [Arguments("ts-h264-aac")]
     [Arguments("ts-mpeg2-mp3")]
-    public async Task Decode_FfmpegFile_SoundDecodes(string name)
-    {
-        using var container = Required.Value(MediaContainers.Open(PathOf(name)));
-        using var sound = Required.Value(AudioDecoders.Create(container.Tracks[1]));
-        var samples = new PcmBuffer();
-        var packet = new MediaPacket();
-        while (container.ReadPacket(packet))
-        {
-            if (packet.Track == 1)
-            {
-                sound.Decode(packet, samples);
-            }
-        }
-
-        await Assert.That(samples.Count).IsGreaterThan(LeastDecodedSamples);
-    }
+    public Task Decode_FfmpegFile_SoundDecodes(string name) => ContainerTestChecks.SoundDecodesAsync(PathOf(name), 1, LeastDecodedSamples, CancellationToken.None);
 
     /// <summary>Checks that a seek lands on the last video key frame at or before the target, and a seek to the start lands on the first packet.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -135,15 +116,7 @@ public sealed class MpegTsContainerTests
     /// <summary>Checks that a disposed container refuses to read, and that disposing twice is harmless.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Dispose_Twice_ThenReadThrows()
-    {
-        var container = Required.Value(MediaContainers.Open(PathOf(Mpeg1Fixture)));
-        var packet = new MediaPacket();
-        container.Dispose();
-        container.Dispose();
-        await Assert.That(() => container.ReadPacket(packet)).Throws<ObjectDisposedException>();
-        await Assert.That(() => container.Seek(TimeSpan.Zero)).Throws<ObjectDisposedException>();
-    }
+    public Task Dispose_Twice_ThenReadThrows() => ContainerTestChecks.RejectOperationsAfterDisposalAsync(PathOf(Mpeg1Fixture));
 
     /// <summary>Checks that a stream that cannot seek is not opened.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

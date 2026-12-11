@@ -64,12 +64,8 @@ public sealed class AviContainerTests
     [Arguments("avi-ffv1-aac")]
     [Arguments("avi-h264-pcm")]
     [Arguments("avi-vp8-float")]
-    public async Task ReadPacket_FfmpegFile_MatchesFfprobePacketForPacket(string name)
-    {
-        var folder = Path.Combine(AppContext.BaseDirectory, FixtureFolder);
-        using var container = MediaContainers.Open(Path.Combine(folder, $"{name}.avi")) ?? throw new InvalidDataException($"{name} did not open.");
-        await FfmpegPacketList.AssertMatchesAsync(container, Path.Combine(folder, $"{name}.packets"), TimeTolerance);
-    }
+    public Task ReadPacket_FfmpegFile_MatchesFfprobePacketForPacket(string name) =>
+        FfmpegPacketList.AssertMatchesAsync(Path.Combine(AppContext.BaseDirectory, FixtureFolder, $"{name}.avi"), TimeTolerance, CancellationToken.None);
 
     /// <summary>Checks that the codecs of FFmpeg's files are named, with the sound formats' fields.</summary>
     /// <param name="name">The fixture name, without its extension.</param>

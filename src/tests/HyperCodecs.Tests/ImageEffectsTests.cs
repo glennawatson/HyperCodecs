@@ -38,15 +38,6 @@ public sealed class ImageEffectsTests
     /// <summary>The smooth step's cubic term's coefficient.</summary>
     private const double StepCubic = 2;
 
-    /// <summary>The first xorshift step.</summary>
-    private const int FirstShift = 13;
-
-    /// <summary>The second xorshift step.</summary>
-    private const int SecondShift = 17;
-
-    /// <summary>The third xorshift step.</summary>
-    private const int ThirdShift = 5;
-
     /// <summary>Gets generated vignettes on generated sizes.</summary>
     private static Gen<VignetteCase> Vignettes { get; } =
         Gen.Select(Gen.Int[1, LargestSide], Gen.Int[1, LargestSide], Gen.Single[0, 1], Gen.Single[0, 1], Gen.Single[0, 1], NewVignette);
@@ -180,8 +171,8 @@ public sealed class ImageEffectsTests
     /// <returns>Whether every channel matches.</returns>
     private static bool MaskMatches(MaskCase maskCase)
     {
-        using var frame = Pixels(maskCase.Size, maskCase.FrameSeed);
-        using var mask = Pixels(maskCase.Size, maskCase.MaskSeed);
+        using var frame = ImageTestPixels.Create(maskCase.Size, maskCase.FrameSeed, CancellationToken.None);
+        using var mask = ImageTestPixels.Create(maskCase.Size, maskCase.MaskSeed, CancellationToken.None);
         var before = frame.Pixels.ToArray();
         ImageEffects.Mask(frame, mask, CancellationToken.None);
         for (var index = 0; index < before.Length; index++)
@@ -194,25 +185,6 @@ public sealed class ImageEffectsTests
         }
 
         return true;
-    }
-
-    /// <summary>Makes a frame of valid premultiplied pixels from a seed.</summary>
-    /// <param name="size">The size.</param>
-    /// <param name="seed">The seed.</param>
-    /// <returns>The frame.</returns>
-    private static ImageFrame Pixels(ImageSize size, uint seed)
-    {
-        var straight = new byte[size.RedGreenBlueAlphaByteCount];
-        var state = seed | 1;
-        for (var index = 0; index < straight.Length; index++)
-        {
-            state ^= state << FirstShift;
-            state ^= state >> SecondShift;
-            state ^= state << ThirdShift;
-            straight[index] = (byte)state;
-        }
-
-        return ImageFrame.FromStraight(straight, size, CancellationToken.None);
     }
 
     /// <summary>Reads a pixel's alpha.</summary>

@@ -55,8 +55,16 @@ internal static class AudioTestFiles
     internal static PcmBuffer DecodeAudioTrack(string name, CancellationToken cancellationToken)
     {
         using var container = Open(name);
-        return DecodePackets(container, container.FindTrack(MediaTrackKind.Audio), filterTrack: true, cancellationToken);
+        return DecodeTrack(container, container.FindTrack(MediaTrackKind.Audio), cancellationToken);
     }
+
+    /// <summary>Decodes only packets from a selected audio track.</summary>
+    /// <param name="container">The open fixture.</param>
+    /// <param name="index">The track index.</param>
+    /// <param name="cancellationToken">Cancels between packets.</param>
+    /// <returns>The track's decoded samples.</returns>
+    internal static PcmBuffer DecodeTrack(MediaContainer container, int index, CancellationToken cancellationToken) =>
+        DecodePackets(container, index, filterTrack: true, cancellationToken);
 
     /// <summary>Finds the largest difference between a decoded sound and a 16 bit reference of the same length.</summary>
     /// <param name="decoded">The decoded sound.</param>

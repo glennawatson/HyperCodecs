@@ -58,7 +58,7 @@ public static class ImageBlur
         var table = GaussianTable(deviation);
         try
         {
-            Convolve(pixels, layout, table.AsSpan(0, TableLength(deviation)), cancellationToken);
+            ResamplePasses.Centred(pixels, layout, new(table.AsSpan(0, TableLength(deviation)), [], 0), cancellationToken);
         }
         finally
         {
@@ -132,25 +132,5 @@ public static class ImageBlur
         }
 
         return table;
-    }
-
-    /// <summary>Weighs every pixel with a centred table, across and then down, writing each result row back once its rows are gathered.</summary>
-    /// <param name="pixels">The pixels, changed in place.</param>
-    /// <param name="layout">The layout.</param>
-    /// <param name="table">The weights.</param>
-    /// <param name="cancellationToken">Cancels between rows.</param>
-    private static void Convolve(Span<byte> pixels, ImageBufferLayout layout, ReadOnlySpan<double> table, CancellationToken cancellationToken)
-    {
-        var (width, height) = layout.Size;
-        using var across = ResampleAxis.CreateCentred(width, table);
-        using var down = ResampleAxis.CreateCentred(height, table);
-        using var ring = ResampleRing.Rent(down.Taps, width * FramePixel.Bytes, width * FramePixel.Bytes);
-        var axes = new ResampleAxes(across, down);
-        for (var row = 0; row < height; row++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var weights = ResamplePasses.Gather(pixels, layout, axes, ring, row);
-            ResampleRows.Down(ring.Rows, ring.Offsets[..weights.Length], weights, FrameLayout.Row(pixels, layout, row));
-        }
     }
 }

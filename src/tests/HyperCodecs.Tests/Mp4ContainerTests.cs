@@ -145,14 +145,8 @@ public sealed partial class Mp4ContainerTests
     [Arguments("flac-stereo-44100.mp4", "flac-stereo-44100.mp4.reference.flac")]
     [Arguments("mp3-stereo-44100.mp4", "mp3-stereo-44100.mp4.reference.flac")]
     [Arguments("opus-stereo-music.mp4", "opus-stereo-music.reference.flac")]
-    public async Task Sound_DecodesToTheReference(string name, string reference)
-    {
-        var decoded = AudioTestFiles.DecodeAudioTrack(name, CancellationToken.None);
-        var expected = AudioTestFiles.DecodeAudioTrack(reference, CancellationToken.None);
-
-        await Assert.That(Math.Abs(decoded.Count - expected.Count)).IsLessThanOrEqualTo(EndSlack);
-        await Assert.That(AudioTestMetrics.SignalToError(decoded.Samples, expected.Samples)).IsGreaterThanOrEqualTo(MinimumSignalToError);
-    }
+    public Task Sound_DecodesToTheReference(string name, string reference) =>
+        AudioTestChecks.MatchesReferenceAsync(name, reference, EndSlack, MinimumSignalToError, CancellationToken.None);
 
     /// <summary>Checks that files that are not MP4 are left alone.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

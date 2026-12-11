@@ -26,6 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../../Shared/XorShift32.cs" Link="Shared/XorShift32.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\DngFixture.cs" Link="DngFixture.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\VorbisFloorZeroInput.cs" Link="VorbisFloorZeroInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\FlacEncoderInput.cs" Link="FlacEncoderInput.cs" />
@@ -93,6 +94,7 @@
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000NonlinearInput.cs" Link="Jpeg2000NonlinearInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\JpxBaselineFallbackInput.cs" Link="JpxBaselineFallbackInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\JpxReferenceInput.cs" Link="JpxReferenceInput.cs" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\JpxFragmentEntry.cs" Link="JpxFragmentEntry.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInput.cs" Link="Jpeg2000LayerInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInputOptions.cs" Link="Jpeg2000LayerInputOptions.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\Jpeg2000LayerInputSample.cs" Link="Jpeg2000LayerInputSample.cs" />

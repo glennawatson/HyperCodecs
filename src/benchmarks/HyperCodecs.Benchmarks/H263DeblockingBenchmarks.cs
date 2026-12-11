@@ -93,8 +93,8 @@ public class H263DeblockingBenchmarks
     public void DecodePair()
     {
         var decoder = Required.Value(_decoder);
-        DecodeAndRecycle(decoder, _intraPacket);
-        DecodeAndRecycle(decoder, _interPacket);
+        VideoBenchmarkRuns.DecodeSingle(decoder, _intraPacket, _decoded);
+        VideoBenchmarkRuns.DecodeSingle(decoder, _interPacket, _decoded);
     }
 
     /// <summary>Fills all three planes with motion and edges small enough to exercise the filter.</summary>
@@ -128,15 +128,5 @@ public class H263DeblockingBenchmarks
                 plane[(row * stride) + column] = (byte)(BaseSample + texture + (shifted >> BlockShift));
             }
         }
-    }
-
-    /// <summary>Decodes one picture and returns its display buffer to the decoder.</summary>
-    /// <param name="decoder">The decoder and its current reference.</param>
-    /// <param name="packet">The next coded packet.</param>
-    private void DecodeAndRecycle(VideoDecoder decoder, MediaPacket packet)
-    {
-        decoder.Decode(packet, _decoded);
-        decoder.Recycle(_decoded[0]);
-        _decoded.Clear();
     }
 }

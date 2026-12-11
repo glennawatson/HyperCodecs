@@ -2,7 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Buffers;
 using System.Buffers.Binary;
+using HyperCodecs.Images;
 using HyperCodecs.Images.Jbig2;
 
 namespace HyperCodecs.Tests;
@@ -62,6 +64,16 @@ internal static class Jbig2TestStream
     /// <param name="parts">The segments.</param>
     /// <returns>The joined bytes.</returns>
     internal static byte[] Join(params byte[][] parts) => [.. parts.SelectMany(static part => part)];
+
+    /// <summary>Reads the type of the first region after the embedded page header.</summary>
+    /// <param name="page">The encoded page.</param>
+    /// <param name="token">Cancels parsing.</param>
+    /// <returns>The segment type, or zero when the segment is missing.</returns>
+    internal static byte RegionType(ArrayBufferWriter<byte> page, CancellationToken token)
+    {
+        var reader = new Jbig2SegmentReader(page.WrittenSpan, embedded: true, token);
+        return reader.TryRead(out _, token) && reader.TryRead(out var region, token) ? region.Type : (byte)0;
+    }
 
     /// <summary>Builds one segment with its header.</summary>
     /// <param name="number">The segment number.</param>

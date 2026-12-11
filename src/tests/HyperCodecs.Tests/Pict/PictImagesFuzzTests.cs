@@ -34,7 +34,7 @@ public sealed class PictImagesFuzzTests
     {
         var seed = Seed();
         Gen.Select(Gen.Int[0, seed.Length - 1], Gen.Byte, static (offset, value) => new Alteration(offset, value))
-            .Sample(alteration => DecodesSafely(Altered(seed, alteration), cancellationToken), iter: Samples, threads: 1);
+            .Sample(alteration => DecodesSafely(FixtureByteCopies.ReplaceByte(seed, alteration.Offset, alteration.Value), cancellationToken), iter: Samples, threads: 1);
     }
 
     /// <summary>Cuts a valid picture short and decodes it.</summary>
@@ -92,17 +92,6 @@ public sealed class PictImagesFuzzTests
             Operation(0xA1, [.. Words(1, 0x02), 0x01, 0x02]),
             indexed.Build(),
             direct.Build());
-    }
-
-    /// <summary>Applies an alteration to a copy of the seed.</summary>
-    /// <param name="seed">The valid picture.</param>
-    /// <param name="alteration">The change.</param>
-    /// <returns>The altered copy.</returns>
-    private static byte[] Altered(byte[] seed, Alteration alteration)
-    {
-        var copy = seed.ToArray();
-        copy[alteration.Offset] = alteration.Value;
-        return copy;
     }
 
     /// <summary>Decodes into a guarded buffer, accepting only the documented failures.</summary>

@@ -53,7 +53,7 @@ internal static class H265InterpolationEightBit
         ref var origin = ref MemoryMarshal.GetReference(reference);
         ref var target = ref MemoryMarshal.GetReference(destination);
         Span<Vector<short>> wideStore = stackalloc Vector<short>[H265InterpolationFilters.LumaTaps];
-        var wide = H265InterpolationWide.ShortTaps(taps, wideStore, H265InterpolationWide.IsHardwareAccelerated);
+        var wide = H265InterpolationWide.WidenTaps(taps, wideStore, H265InterpolationWide.IsHardwareAccelerated);
         for (var y = 0; y < area.Height; y++)
         {
             var row = (first + y) * area.Stride;
@@ -86,7 +86,7 @@ internal static class H265InterpolationEightBit
         ref var origin = ref MemoryMarshal.GetReference(reference);
         ref var target = ref MemoryMarshal.GetReference(destination);
         Span<Vector<short>> wideStore = stackalloc Vector<short>[H265InterpolationFilters.LumaTaps];
-        var wide = H265InterpolationWide.ShortTaps(taps, wideStore, H265InterpolationWide.IsHardwareAccelerated);
+        var wide = H265InterpolationWide.WidenTaps(taps, wideStore, H265InterpolationWide.IsHardwareAccelerated);
         for (var y = 0; y < size.Height; y++)
         {
             var x = H265InterpolationWide.Sum(ref origin, y * stride, stride, width, wide, ref Unsafe.Add(ref target, y * width));
@@ -119,7 +119,7 @@ internal static class H265InterpolationEightBit
         ref var origin = ref MemoryMarshal.GetReference(source);
         ref var target = ref MemoryMarshal.GetReference(destination);
         Span<Vector<int>> wideStore = stackalloc Vector<int>[H265InterpolationFilters.LumaTaps];
-        var wide = H265InterpolationWide.IntTaps(taps, wideStore, H265InterpolationWide.IsHardwareAccelerated);
+        var wide = H265InterpolationWide.WidenTaps(taps, wideStore, H265InterpolationWide.IsHardwareAccelerated);
         for (var y = 0; y < size.Height; y++)
         {
             var x = H265InterpolationWide.Intermediate(ref origin, y * stride, stride, width, wide, shift, ref Unsafe.Add(ref target, y * width));

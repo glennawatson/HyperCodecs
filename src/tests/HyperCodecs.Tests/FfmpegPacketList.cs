@@ -31,26 +31,30 @@ internal static class FfmpegPacketList
     /// <summary>The field of a packet list line that holds the SHA-256.</summary>
     private const int HashField = 5;
 
-    /// <summary>Checks that a container reads the packets of a list, stream by stream.</summary>
-    /// <param name="container">The container, at its first packet.</param>
-    /// <param name="listPath">The packet list.</param>
+    /// <summary>Checks the fixture against its companion packet list, stream by stream.</summary>
+    /// <param name="path">The container fixture path.</param>
     /// <param name="timeTolerance">The largest difference allowed between times and between durations, in seconds.</param>
+    /// <param name="cancellationToken">Cancels reading the fixture or list.</param>
     /// <returns>A task representing the asynchronous check.</returns>
-    internal static Task AssertMatchesAsync(MediaContainer container, string listPath, double timeTolerance) => AssertMatchesAsync(container, listPath, timeTolerance, int.MaxValue);
+    internal static Task AssertMatchesAsync(string path, double timeTolerance, CancellationToken cancellationToken) =>
+        AssertMatchesAsync(path, timeTolerance, int.MaxValue, cancellationToken);
 
-    /// <summary>Checks that a container reads the packets of a list, stream by stream, for the first tracks only.</summary>
-    /// <param name="container">The container, at its first packet.</param>
-    /// <param name="listPath">The packet list.</param>
+    /// <summary>Checks the first tracks of a fixture against its companion packet list.</summary>
+    /// <param name="path">The container fixture path.</param>
     /// <param name="timeTolerance">The largest difference allowed between times and between durations, in seconds.</param>
     /// <param name="trackCount">The tracks the list covers, which are tracks 0 up to this number; the container's other tracks are not compared.</param>
+    /// <param name="cancellationToken">Cancels reading the fixture or list.</param>
     /// <returns>A task representing the asynchronous check.</returns>
-    internal static async Task AssertMatchesAsync(MediaContainer container, string listPath, double timeTolerance, int trackCount)
+    /// <exception cref="InvalidDataException">The container fixture did not open.</exception>
+    internal static async Task AssertMatchesAsync(string path, double timeTolerance, int trackCount, CancellationToken cancellationToken)
     {
-        var expected = await File.ReadAllLinesAsync(listPath);
+        using var container = MediaContainers.Open(path) ?? throw new InvalidDataException($"{Path.GetFileName(path)} did not open.");
+        var expected = await File.ReadAllLinesAsync(Path.ChangeExtension(path, ".packets"), cancellationToken);
         var actual = new List<string>();
         var packet = new MediaPacket();
         while (container.ReadPacket(packet))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (packet.Track < trackCount)
             {
                 actual.Add(Describe(packet));

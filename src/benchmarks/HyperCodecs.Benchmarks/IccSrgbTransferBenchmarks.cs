@@ -83,7 +83,7 @@ public class IccSrgbTransferBenchmarks
         const float Span = 1.2F;
         const float Below = 0.1F;
         const float DarkSlope = 3;
-        state = BenchmarkXorShift.Next(state);
+        state = XorShift32.Next(state);
         var encoded = ((state >> (StateBits - MantissaBits)) / (float)(1 << MantissaBits) * Span) - Below;
         return encoded < 0 ? encoded / DarkSlope : (float)IccSrgbTransfer.Decode(encoded);
     }

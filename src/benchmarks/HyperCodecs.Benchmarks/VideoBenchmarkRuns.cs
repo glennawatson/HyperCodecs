@@ -33,6 +33,17 @@ internal static class VideoBenchmarkRuns
         return [.. pictures];
     }
 
+    /// <summary>Decodes a packet that produces exactly one displayed frame and recycles it.</summary>
+    /// <param name="decoder">The warmed decoder.</param>
+    /// <param name="packet">The next packet in decode order.</param>
+    /// <param name="output">The empty, reusable output list.</param>
+    internal static void DecodeSingle(VideoDecoder decoder, MediaPacket packet, List<VideoFrame> output)
+    {
+        decoder.Decode(packet, output);
+        decoder.Recycle(output[0]);
+        output.Clear();
+    }
+
     /// <summary>Decodes from the first packet and returns each frame to the decoder.</summary>
     /// <param name="decoder">The decoder owned by the benchmark.</param>
     /// <param name="pictures">The packets in decode order.</param>

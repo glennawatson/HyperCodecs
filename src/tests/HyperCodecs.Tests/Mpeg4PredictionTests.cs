@@ -24,12 +24,6 @@ public sealed class Mpeg4PredictionTests
     /// <summary>The width of a chrominance block.</summary>
     private const int BlockSide = 8;
 
-    /// <summary>The factor of a row in the test pattern.</summary>
-    private const int RowFactor = 7;
-
-    /// <summary>The factor of a column in the test pattern.</summary>
-    private const int ColumnFactor = 3;
-
     /// <summary>A vector that points far past the bottom right of the picture.</summary>
     private const int FarAway = 4000;
 
@@ -44,7 +38,7 @@ public sealed class Mpeg4PredictionTests
     [Arguments(true)]
     public async Task PredictFourVectors_VectorsPastTheCorner_RepeatTheCornerSample(bool quarterPixel)
     {
-        var reference = Pattern();
+        var reference = VideoFixtures.Gradient(Side);
         var target = new VideoFrame(Side, Side, 0);
         var prediction = new Mpeg4Prediction();
         prediction.Configure(quarterPixel, Side, Side);
@@ -65,7 +59,7 @@ public sealed class Mpeg4PredictionTests
     [Arguments(true)]
     public async Task PredictFields_NoMotion_ReproducesTheReference(bool quarterPixel)
     {
-        var reference = Pattern();
+        var reference = VideoFixtures.Gradient(Side);
         var target = new VideoFrame(Side, Side, 0);
         var prediction = new Mpeg4Prediction();
         prediction.Configure(quarterPixel, Side, Side);
@@ -80,24 +74,5 @@ public sealed class Mpeg4PredictionTests
         }
 
         await Assert.That(target.U.AsSpan(0, BlockSide).SequenceEqual(reference.U.AsSpan(0, BlockSide))).IsTrue();
-    }
-
-    /// <summary>Makes a picture whose samples differ from their neighbours.</summary>
-    /// <returns>The picture.</returns>
-    private static VideoFrame Pattern()
-    {
-        var frame = new VideoFrame(Side, Side, 0);
-        for (var index = 0; index < frame.Y.Length; index++)
-        {
-            frame.Y[index] = (byte)(((index / Side) * RowFactor) + ((index % Side) * ColumnFactor));
-        }
-
-        for (var index = 0; index < frame.U.Length; index++)
-        {
-            frame.U[index] = (byte)(((index / ChromaSide) * RowFactor) + ((index % ChromaSide) * ColumnFactor));
-            frame.V[index] = (byte)(frame.U[index] + 1);
-        }
-
-        return frame;
     }
 }

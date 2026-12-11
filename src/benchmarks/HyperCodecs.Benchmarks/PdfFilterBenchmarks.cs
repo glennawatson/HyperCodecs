@@ -49,7 +49,7 @@ public class PdfFilterBenchmarks
         var state = Seed;
         for (var index = 0; index < _data.Length; index++)
         {
-            state = BenchmarkXorShift.Next(state);
+            state = XorShift32.Next(state);
             _data[index] = ((index / RunLength) & 1) == 0 ? (byte)(index / RunLength) : (byte)state;
         }
 

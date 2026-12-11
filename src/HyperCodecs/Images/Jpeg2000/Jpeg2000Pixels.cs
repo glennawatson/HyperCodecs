@@ -224,6 +224,45 @@ internal static class Jpeg2000Pixels
         second = green;
     }
 
+    /// <summary>Restores one pixel's components using the transform for its sample representation.</summary>
+    /// <typeparam name="T">Either a reversible integer or an irreversible float.</typeparam>
+    /// <param name="first">Luma, replaced with red.</param>
+    /// <param name="second">Blue difference, replaced with green.</param>
+    /// <param name="third">Red difference, replaced with blue.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void RestoreSamples<T>(ref T first, ref T second, ref T third)
+        where T : unmanaged
+    {
+        // The packing and plane callers specialize this loop for int or float before passing samples.
+        if (typeof(T) == typeof(int))
+        {
+            Restore(ref Unsafe.As<T, int>(ref first), ref Unsafe.As<T, int>(ref second), ref Unsafe.As<T, int>(ref third));
+        }
+        else
+        {
+            Restore(ref Unsafe.As<T, float>(ref first), ref Unsafe.As<T, float>(ref second), ref Unsafe.As<T, float>(ref third));
+        }
+    }
+
+    /// <summary>Restores several pixels with the transform for their sample representation.</summary>
+    /// <typeparam name="T">Either a reversible integer or an irreversible float.</typeparam>
+    /// <param name="first">Luma, replaced with red.</param>
+    /// <param name="second">Blue difference, replaced with green.</param>
+    /// <param name="third">Red difference, replaced with blue.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void RestoreSamples<T>(ref Vector128<T> first, ref Vector128<T> second, ref Vector128<T> third)
+        where T : unmanaged
+    {
+        if (typeof(T) == typeof(int))
+        {
+            Restore(ref Unsafe.As<Vector128<T>, Vector128<int>>(ref first), ref Unsafe.As<Vector128<T>, Vector128<int>>(ref second), ref Unsafe.As<Vector128<T>, Vector128<int>>(ref third));
+        }
+        else
+        {
+            Restore(ref Unsafe.As<Vector128<T>, Vector128<float>>(ref first), ref Unsafe.As<Vector128<T>, Vector128<float>>(ref second), ref Unsafe.As<Vector128<T>, Vector128<float>>(ref third));
+        }
+    }
+
     /// <summary>Selects the integer or floating-point SIMD conversion for a contiguous run of pixels.</summary>
     /// <typeparam name="T">Either integer 5/3 coefficients or floating-point 9/7 coefficients.</typeparam>
     /// <param name="planes">The reconstructed tile planes.</param>
@@ -286,17 +325,19 @@ internal static class Jpeg2000Pixels
         }
     }
 
-    /// <summary>Replicates unsigned grayscale samples across red, green and blue.</summary>
+    /// <summary>Replicates grayscale samples across red, green and blue after level shift and rounding.</summary>
+    /// <typeparam name="T">Either a reversible integer or an irreversible float.</typeparam>
     /// <param name="samples">The signed grayscale samples.</param>
     /// <param name="pixels">The output pixels.</param>
-    private static void PackGray(ReadOnlySpan<int> samples, Span<uint> pixels)
+    private static void PackGray<T>(ReadOnlySpan<T> samples, Span<uint> pixels)
+        where T : unmanaged
     {
         var index = 0;
         if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
         {
-            for (; index <= samples.Length - Vector128<int>.Count; index += Vector128<int>.Count)
+            for (; index <= samples.Length - Vector128<T>.Count; index += Vector128<T>.Count)
             {
-                var gray = Unsigned(Vector128.LoadUnsafe(in samples[index]));
+                var gray = UnsignedSamples(Vector128.LoadUnsafe(in samples[index]));
                 var redGreenBlueAlpha = (gray * Vector128.Create(ReplicateGray)) | Vector128.Create(Opaque);
                 redGreenBlueAlpha.StoreUnsafe(ref pixels[index]);
             }
@@ -304,85 +345,34 @@ internal static class Jpeg2000Pixels
 
         for (; index < samples.Length; index++)
         {
-            pixels[index] = Native(Unsigned(samples[index]) * ReplicateGray | Opaque);
+            pixels[index] = Native(UnsignedSamples(samples[index]) * ReplicateGray | Opaque);
         }
     }
 
-    /// <summary>Rounds grayscale coefficients and writes each into three colour lanes.</summary>
-    /// <param name="samples">The floating-point luminance.</param>
-    /// <param name="pixels">The output pixels.</param>
-    private static void PackGray(ReadOnlySpan<float> samples, Span<uint> pixels)
-    {
-        var index = 0;
-        if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
-        {
-            for (; index <= samples.Length - Vector128<float>.Count; index += Vector128<float>.Count)
-            {
-                var gray = Unsigned(Vector128.LoadUnsafe(in samples[index]));
-                ((gray * Vector128.Create(ReplicateGray)) | Vector128.Create(Opaque)).StoreUnsafe(ref pixels[index]);
-            }
-        }
-
-        for (; index < samples.Length; index++)
-        {
-            pixels[index] = Native(Unsigned(samples[index]) * ReplicateGray | Opaque);
-        }
-    }
-
-    /// <summary>Packs signed RGB planes or reversible Y, Cb and Cr coefficients.</summary>
+    /// <summary>Packs signed RGB planes or restores the components before packing.</summary>
+    /// <typeparam name="T">Either a reversible integer or an irreversible float.</typeparam>
     /// <param name="first">The red or luminance plane.</param>
     /// <param name="second">The green or blue-difference plane.</param>
     /// <param name="third">The blue or red-difference plane.</param>
-    /// <param name="transform">Whether to undo the reversible component transform.</param>
+    /// <param name="transform">Whether to undo the component transform.</param>
     /// <param name="pixels">The output pixels.</param>
-    private static void PackColor(ReadOnlySpan<int> first, ReadOnlySpan<int> second, ReadOnlySpan<int> third, bool transform, Span<uint> pixels)
+    private static void PackColor<T>(ReadOnlySpan<T> first, ReadOnlySpan<T> second, ReadOnlySpan<T> third, bool transform, Span<uint> pixels)
+        where T : unmanaged
     {
         var index = 0;
         if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
         {
-            for (; index <= first.Length - Vector128<int>.Count; index += Vector128<int>.Count)
+            for (; index <= first.Length - Vector128<T>.Count; index += Vector128<T>.Count)
             {
                 var red = Vector128.LoadUnsafe(in first[index]);
                 var green = Vector128.LoadUnsafe(in second[index]);
                 var blue = Vector128.LoadUnsafe(in third[index]);
                 if (transform)
                 {
-                    Restore(ref red, ref green, ref blue);
+                    RestoreSamples(ref red, ref green, ref blue);
                 }
 
-                var redGreenBlueAlpha = Unsigned(red) | (Unsigned(green) << GreenOffset) | (Unsigned(blue) << BlueOffset) | Vector128.Create(Opaque);
-                redGreenBlueAlpha.StoreUnsafe(ref pixels[index]);
-            }
-        }
-
-        for (; index < first.Length; index++)
-        {
-            pixels[index] = PackOne(first[index], second[index], third[index], transform);
-        }
-    }
-
-    /// <summary>Packs floating-point RGB or applies the inverse ICT before rounding.</summary>
-    /// <param name="first">The red or luminance plane.</param>
-    /// <param name="second">The green or blue-difference plane.</param>
-    /// <param name="third">The blue or red-difference plane.</param>
-    /// <param name="transform">Whether the samples require the inverse ICT.</param>
-    /// <param name="pixels">The output pixels.</param>
-    private static void PackColor(ReadOnlySpan<float> first, ReadOnlySpan<float> second, ReadOnlySpan<float> third, bool transform, Span<uint> pixels)
-    {
-        var index = 0;
-        if (Jpeg2000ByteOrder.UsesVectors(BitConverter.IsLittleEndian, Vector128.IsHardwareAccelerated))
-        {
-            for (; index <= first.Length - Vector128<float>.Count; index += Vector128<float>.Count)
-            {
-                var red = Vector128.LoadUnsafe(in first[index]);
-                var green = Vector128.LoadUnsafe(in second[index]);
-                var blue = Vector128.LoadUnsafe(in third[index]);
-                if (transform)
-                {
-                    Restore(ref red, ref green, ref blue);
-                }
-
-                var redGreenBlueAlpha = Unsigned(red) | (Unsigned(green) << GreenOffset) | (Unsigned(blue) << BlueOffset) | Vector128.Create(Opaque);
+                var redGreenBlueAlpha = UnsignedSamples(red) | (UnsignedSamples(green) << GreenOffset) | (UnsignedSamples(blue) << BlueOffset) | Vector128.Create(Opaque);
                 redGreenBlueAlpha.StoreUnsafe(ref pixels[index]);
             }
         }
@@ -394,34 +384,36 @@ internal static class Jpeg2000Pixels
     }
 
     /// <summary>Converts one signed pixel with the scalar component-transform fallback.</summary>
+    /// <typeparam name="T">Either a reversible integer or an irreversible float.</typeparam>
     /// <param name="red">The red or luminance component.</param>
     /// <param name="green">The green or blue-difference component.</param>
     /// <param name="blue">The blue or red-difference component.</param>
-    /// <param name="transform">Whether to undo the reversible component transform.</param>
+    /// <param name="transform">Whether to undo the component transform.</param>
     /// <returns>The packed pixel in native order.</returns>
-    private static uint PackOne(int red, int green, int blue, bool transform)
+    private static uint PackOne<T>(T red, T green, T blue, bool transform)
+        where T : unmanaged
     {
         if (transform)
         {
-            Restore(ref red, ref green, ref blue);
+            RestoreSamples(ref red, ref green, ref blue);
         }
 
-        return Native(Unsigned(red) | (Unsigned(green) << GreenOffset) | (Unsigned(blue) << BlueOffset) | Opaque);
+        return Native(UnsignedSamples(red) | (UnsignedSamples(green) << GreenOffset) | (UnsignedSamples(blue) << BlueOffset) | Opaque);
     }
 
-    /// <summary>Converts one irreversible pixel with the scalar colour transform.</summary>
-    /// <param name="red">The red or luminance component.</param>
-    /// <param name="green">The green or blue-difference component.</param>
-    /// <param name="blue">The blue or red-difference component.</param>
-    /// <param name="transform">Whether the samples require the inverse ICT.</param>
-    /// <returns>The packed pixel in native order.</returns>
-    private static uint PackOne(float red, float green, float blue, bool transform)
-    {
-        if (transform)
-        {
-            Restore(ref red, ref green, ref blue);
-        }
+    /// <summary>Level-shifts a scalar sample in its native representation.</summary>
+    /// <typeparam name="T">Either a reversible integer or an irreversible float.</typeparam>
+    /// <param name="sample">The signed sample.</param>
+    /// <returns>The unsigned channel value.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static uint UnsignedSamples<T>(T sample)
+        where T : unmanaged => typeof(T) == typeof(int) ? Unsigned(Unsafe.As<T, int>(ref sample)) : Unsigned(Unsafe.As<T, float>(ref sample));
 
-        return Native(Unsigned(red) | (Unsigned(green) << GreenOffset) | (Unsigned(blue) << BlueOffset) | Opaque);
-    }
+    /// <summary>Level-shifts a vector of samples in its native representation.</summary>
+    /// <typeparam name="T">Either a reversible integer or an irreversible float.</typeparam>
+    /// <param name="samples">The signed samples.</param>
+    /// <returns>The unsigned channel values.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<uint> UnsignedSamples<T>(Vector128<T> samples)
+        where T : unmanaged => typeof(T) == typeof(int) ? Unsigned(samples.AsInt32()) : Unsigned(samples.AsSingle());
 }

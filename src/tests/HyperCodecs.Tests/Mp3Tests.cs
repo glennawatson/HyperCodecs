@@ -52,37 +52,13 @@ public sealed class Mp3Tests
     [Arguments("stereo-44100-128k")]
     [Arguments("vbr-44100")]
     [Arguments("mono-8000-16k")]
-    public async Task Duration_MatchesTheDecodedLength(string name)
-    {
-        using var container = AudioTestFiles.Open($"{name}.mp3");
-        var track = container.Tracks[0];
-        var decoded = AudioTestFiles.Decode($"{name}.mp3", CancellationToken.None);
-
-        var seconds = (double)decoded.Count / track.Channels / track.SampleRate;
-        await Assert.That(container.Duration.TotalSeconds).IsEqualTo(seconds).Within(1D / track.SampleRate);
-    }
+    public Task Duration_MatchesTheDecodedLength(string name) => AudioTestChecks.DurationMatchesAsync($"{name}.mp3", CancellationToken.None);
 
     /// <summary>Checks that decoding from a seek reaches the same sound as decoding straight through.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Seek_ReachesTheSameSound()
-    {
-        const string name = "stereo-44100-128k.mp3";
-        var whole = AudioTestFiles.Decode(name, CancellationToken.None);
-
-        using var container = AudioTestFiles.Open(name);
-        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
-        await Assert.That(container.Seek(TimeSpan.FromSeconds(SeekSeconds))).IsTrue();
-        var pcm = new PcmBuffer();
-        var packet = new MediaPacket();
-        while (container.ReadPacket(packet))
-        {
-            decoder.Decode(packet, pcm);
-        }
-
-        var tail = TailSamples * container.Tracks[0].Channels;
-        await Assert.That(pcm.Samples[^tail..].SequenceEqual(whole.Samples[^tail..])).IsTrue();
-    }
+    public Task Seek_ReachesTheSameSound() =>
+        AudioTestChecks.SeekMatchesAsync("stereo-44100-128k.mp3", TimeSpan.FromSeconds(SeekSeconds), TailSamples, CancellationToken.None);
 
     /// <summary>Checks that bytes that are not an MP3 file are not opened as one.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

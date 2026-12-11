@@ -149,16 +149,8 @@ internal ref struct JpegEntropyWriter<TWriter>(TWriter destination, Span<byte> s
 
     /// <summary>Appends a byte, flushing when the scratch buffer is full.</summary>
     /// <param name="value">The encoded entropy byte or stuffing byte.</param>
-    private void Append(byte value)
-    {
-        if (_length == _scratch.Length)
-        {
-            Flush();
-        }
-
-        _scratch[_length] = value;
-        _length++;
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void Append(byte value) => EntropyByteBuffer.Append(_scratch, ref _length, _destination, value, CancellationToken.None);
 
     /// <summary>Writes the pending bytes and clears the buffered length.</summary>
     private void Flush()
@@ -168,9 +160,6 @@ internal ref struct JpegEntropyWriter<TWriter>(TWriter destination, Span<byte> s
             return;
         }
 
-        var output = _destination;
-        _scratch[.._length].CopyTo(output.GetSpan(_length));
-        output.Advance(_length);
-        _length = 0;
+        EntropyByteBuffer.Flush(_scratch, ref _length, _destination, CancellationToken.None);
     }
 }

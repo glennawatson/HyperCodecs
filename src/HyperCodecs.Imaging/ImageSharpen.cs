@@ -61,7 +61,7 @@ public static class ImageSharpen
             }
 
             table = ImageBlur.GaussianTable(deviation);
-            Sharpen(pixels, layout, new(table.AsSpan(0, ImageBlur.TableLength(deviation)), blurred.AsSpan(0, rowBytes), amount), cancellationToken);
+            ResamplePasses.Centred(pixels, layout, new(table.AsSpan(0, ImageBlur.TableLength(deviation)), blurred.AsSpan(0, rowBytes), amount), cancellationToken);
         }
         finally
         {
@@ -70,28 +70,6 @@ public static class ImageSharpen
             {
                 ArrayPool<double>.Shared.Return(table);
             }
-        }
-    }
-
-    /// <summary>Blurs each row into the working row, then moves the untouched original away from it and writes the result back.</summary>
-    /// <param name="pixels">The pixels, changed in place.</param>
-    /// <param name="layout">The layout.</param>
-    /// <param name="mask">The blur weights, the working row and the amount.</param>
-    /// <param name="cancellationToken">Cancels between rows.</param>
-    private static void Sharpen(Span<byte> pixels, ImageBufferLayout layout, in SharpenMask mask, CancellationToken cancellationToken)
-    {
-        var (table, blurred, amount) = mask;
-        var (width, height) = layout.Size;
-        using var across = ResampleAxis.CreateCentred(width, table);
-        using var down = ResampleAxis.CreateCentred(height, table);
-        using var ring = ResampleRing.Rent(down.Taps, width * FramePixel.Bytes, width * FramePixel.Bytes);
-        var axes = new ResampleAxes(across, down);
-        for (var row = 0; row < height; row++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var weights = ResamplePasses.Gather(pixels, layout, axes, ring, row);
-            ResampleRows.Down(ring.Rows, ring.Offsets[..weights.Length], weights, blurred);
-            SharpenRows.Apply(FrameLayout.Row(pixels, layout, row), blurred, amount);
         }
     }
 }

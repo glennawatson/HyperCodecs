@@ -76,11 +76,7 @@ public sealed class AsfContainerTests
     [Arguments(Mpeg4Fixture)]
     [Arguments(Mpeg2Fixture)]
     [Arguments(SmallPacketsFixture)]
-    public async Task ReadPacket_FfmpegFile_MatchesFfmpegPacketForPacket(string name)
-    {
-        using var container = MediaContainers.Open(PathOf(name)) ?? throw new InvalidDataException($"{name} did not open.");
-        await FfmpegPacketList.AssertMatchesAsync(container, Path.Combine(AppContext.BaseDirectory, FixtureFolder, $"{name}.packets"), TimeTolerance);
-    }
+    public Task ReadPacket_FfmpegFile_MatchesFfmpegPacketForPacket(string name) => FfmpegPacketList.AssertMatchesAsync(PathOf(name), TimeTolerance, CancellationToken.None);
 
     /// <summary>Checks that the H.264 pictures match FFmpeg's, sample for sample.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -144,22 +140,7 @@ public sealed class AsfContainerTests
     [Test]
     [Arguments(H264Fixture)]
     [Arguments(Mpeg2Fixture)]
-    public async Task Decode_FfmpegFile_SoundDecodes(string name)
-    {
-        using var container = Required.Value(MediaContainers.Open(PathOf(name)));
-        using var sound = Required.Value(AudioDecoders.Create(container.Tracks[1]));
-        var samples = new PcmBuffer();
-        var packet = new MediaPacket();
-        while (container.ReadPacket(packet))
-        {
-            if (packet.Track == 1)
-            {
-                sound.Decode(packet, samples);
-            }
-        }
-
-        await Assert.That(samples.Count).IsGreaterThan(LeastDecodedSamples);
-    }
+    public Task Decode_FfmpegFile_SoundDecodes(string name) => ContainerTestChecks.SoundDecodesAsync(PathOf(name), 1, LeastDecodedSamples, CancellationToken.None);
 
     /// <summary>Checks that a seek lands on the last picture key frame at or before the target, using the file's simple index.</summary>
     /// <param name="name">The fixture name, without its extension.</param>

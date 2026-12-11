@@ -227,22 +227,12 @@ public class Jpeg2000MetadataBenchmarks
         Span<byte> list = stackalloc byte[sizeof(ushort) + (FragmentCount * EntryBytes)];
         list.Clear();
         BinaryPrimitives.WriteUInt16BigEndian(list, FragmentCount);
-        WriteFragment(list[sizeof(ushort)..], first, split);
-        WriteFragment(list[(sizeof(ushort) + EntryBytes)..], next, raw.Length - split);
+        Tests.JpxFragmentEntry.WriteLocal(list[sizeof(ushort)..], first, split);
+        Tests.JpxFragmentEntry.WriteLocal(list[(sizeof(ushort) + EntryBytes)..], next, raw.Length - split);
         var table = new ArrayBufferWriter<byte>();
         WriteBox(table, "flst"u8, list);
         WriteBox(output, "ftbl"u8, table.WrittenSpan);
         return output.WrittenSpan.ToArray();
-    }
-
-    /// <summary>Writes a local fragment offset and length to a zero-initialized entry.</summary>
-    /// <param name="entry">The entry storage.</param>
-    /// <param name="offset">The absolute file offset.</param>
-    /// <param name="length">The fragment length.</param>
-    private static void WriteFragment(Span<byte> entry, int offset, int length)
-    {
-        BinaryPrimitives.WriteUInt64BigEndian(entry, (ulong)offset);
-        BinaryPrimitives.WriteUInt32BigEndian(entry[sizeof(ulong)..], (uint)length);
     }
 
     /// <summary>Visits the colour declarations and resolves source precision for each logical channel.</summary>

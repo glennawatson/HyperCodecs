@@ -84,11 +84,8 @@ public sealed class MpegProgramContainerTests
     [Arguments(H264Fixture, 2)]
     [Arguments(Ac3Fixture, 1)]
     [Arguments(LinearPcmFixture, 1)]
-    public async Task ReadPacket_FfmpegFile_MatchesFfmpegPacketForPacket(string name, int tracks)
-    {
-        using var container = MediaContainers.Open(PathOf(name)) ?? throw new InvalidDataException($"{name} did not open.");
-        await FfmpegPacketList.AssertMatchesAsync(container, Path.Combine(AppContext.BaseDirectory, FixtureFolder, $"{name}.packets"), TimeTolerance, tracks);
-    }
+    public Task ReadPacket_FfmpegFile_MatchesFfmpegPacketForPacket(string name, int tracks) =>
+        FfmpegPacketList.AssertMatchesAsync(PathOf(name), TimeTolerance, tracks, CancellationToken.None);
 
     /// <summary>Checks that each file's pictures decode to FFmpeg's, sample for sample.</summary>
     /// <param name="name">The fixture name, without its extension.</param>
@@ -201,15 +198,7 @@ public sealed class MpegProgramContainerTests
     /// <summary>Checks that a disposed container refuses to read, and that disposing twice is harmless.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Dispose_Twice_ThenReadThrows()
-    {
-        var container = Required.Value(MediaContainers.Open(PathOf(Mpeg1Fixture)));
-        var packet = new MediaPacket();
-        container.Dispose();
-        container.Dispose();
-        await Assert.That(() => container.ReadPacket(packet)).Throws<ObjectDisposedException>();
-        await Assert.That(() => container.Seek(TimeSpan.Zero)).Throws<ObjectDisposedException>();
-    }
+    public Task Dispose_Twice_ThenReadThrows() => ContainerTestChecks.RejectOperationsAfterDisposalAsync(PathOf(Mpeg1Fixture));
 
     /// <summary>Checks that a stream that cannot seek is not opened.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
