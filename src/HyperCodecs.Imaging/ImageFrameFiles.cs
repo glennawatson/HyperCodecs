@@ -13,9 +13,6 @@ namespace HyperCodecs.Imaging;
 /// </summary>
 public static class ImageFrameFiles
 {
-    /// <summary>The largest file read, which is the largest array .NET can make.</summary>
-    private static readonly long LargestFile = Array.MaxLength;
-
     /// <summary>Encodes a frame as straight RGBA in a format.</summary>
     /// <param name="frame">The frame.</param>
     /// <param name="format">The format.</param>
@@ -49,19 +46,14 @@ public static class ImageFrameFiles
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        var length = RandomAccess.GetLength(handle);
-        if (length > LargestFile)
-        {
-            throw new InvalidDataException("The image file is larger than one array can hold.");
-        }
-
-        var bytes = ArrayPool<byte>.Shared.Rent((int)length);
+        var length = CheckedFileLength(RandomAccess.GetLength(handle));
+        var bytes = ArrayPool<byte>.Shared.Rent(length);
         try
         {
             var read = 0;
             while (read < length)
             {
-                var count = await RandomAccess.ReadAsync(handle, bytes.AsMemory(read, (int)length - read), read, cancellationToken).ConfigureAwait(false);
+                var count = await RandomAccess.ReadAsync(handle, bytes.AsMemory(read, length - read), read, cancellationToken).ConfigureAwait(false);
                 if (count == 0)
                 {
                     break;
@@ -107,4 +99,11 @@ public static class ImageFrameFiles
         using var handle = File.OpenHandle(path, FileMode.Create, FileAccess.Write, FileShare.None, FileOptions.Asynchronous, encoded.WrittenCount);
         await RandomAccess.WriteAsync(handle, encoded.WrittenMemory, 0, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Checks a file length before narrowing it to the array capacity.</summary>
+    /// <param name="length">The nonnegative file length reported by the platform.</param>
+    /// <returns>The file length as an array length.</returns>
+    /// <exception cref="InvalidDataException">The file is larger than one array can hold.</exception>
+    internal static int CheckedFileLength(long length) =>
+        length <= Array.MaxLength ? (int)length : throw new InvalidDataException("The image file is larger than one array can hold.");
 }

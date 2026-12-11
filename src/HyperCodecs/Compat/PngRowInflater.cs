@@ -31,7 +31,7 @@ internal ref struct PngRowInflater
     private bool _ended;
 #else
     /// <summary>The reusable stream adapter for all members in the replay.</summary>
-    private readonly ChunkStream _input;
+    private readonly PngChunkStream _input;
 
     /// <summary>The stream inflater shared by all scanlines.</summary>
     private ZLibStream _decoder;
@@ -216,102 +216,5 @@ internal ref struct PngRowInflater
         OperationStatus.NeedMoreData => consumed != 0 && _input.HasPayload,
         _ => false,
     };
-#else
-    /// <summary>Reads validated compressed payloads for a stream inflater without joining them.</summary>
-    /// <param name="source">The encoded PNG or APNG when not borrowed.</param>
-    /// <param name="borrowedAddress">The start of the borrowed, pinned PNG, or zero.</param>
-    /// <param name="borrowedLength">The size of the borrowed PNG.</param>
-    /// <param name="first">The first compressed payload.</param>
-    /// <param name="compressedLength">The total validated payload length.</param>
-    /// <param name="cancellationToken">Cancels reads and chunk traversal.</param>
-    private sealed class ChunkStream(
-        ReadOnlyMemory<byte> source,
-        nint borrowedAddress,
-        int borrowedLength,
-        PngChunk first,
-        int compressedLength,
-        CancellationToken cancellationToken) : Stream
-    {
-        /// <summary>The size of a borrowed file.</summary>
-        private readonly int _borrowedLength = borrowedLength;
-
-        /// <summary>The current file when using the memory input.</summary>
-        private ReadOnlyMemory<byte> _source = source;
-
-        /// <summary>The file address while a borrowed input is pinned.</summary>
-        private nint _borrowedAddress = borrowedAddress;
-
-        /// <summary>The remaining compressed payloads.</summary>
-        private PngCompressedCursor _input = new(first, compressedLength);
-
-        /// <inheritdoc />
-        public override bool CanRead => true;
-
-        /// <inheritdoc />
-        public override bool CanSeek => false;
-
-        /// <inheritdoc />
-        public override bool CanWrite => false;
-
-        /// <inheritdoc />
-        public override long Length => throw new NotSupportedException();
-
-        /// <inheritdoc />
-        public override long Position
-        {
-            get => throw new NotSupportedException();
-            set => throw new NotSupportedException();
-        }
-
-        /// <inheritdoc />
-        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
-
-        /// <inheritdoc />
-        /// <exception cref="InvalidDataException">The inflater needs input after the final payload.</exception>
-        public override unsafe int Read(Span<byte> buffer)
-        {
-            var encoded = _borrowedAddress == 0 ? _source.Span : new ReadOnlySpan<byte>((void*)_borrowedAddress, _borrowedLength);
-            var payload = _input.Current(encoded);
-            if (payload.IsEmpty && !buffer.IsEmpty)
-            {
-                throw new InvalidDataException("Truncated PNG zlib stream.");
-            }
-
-            var count = Math.Min(buffer.Length, payload.Length);
-            payload[..count].CopyTo(buffer);
-            _input.Advance(count, encoded, cancellationToken);
-            return count;
-        }
-
-        /// <inheritdoc />
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        /// <inheritdoc />
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        /// <inheritdoc />
-        public override void Flush() => throw new NotSupportedException();
-
-        /// <inheritdoc />
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        /// <summary>Starts reading another frame's validated chunks.</summary>
-        /// <param name="frameSource">The encoded APNG.</param>
-        /// <param name="first">The next frame's first compressed payload.</param>
-        /// <param name="compressedLength">The next frame's validated payload length.</param>
-        internal void Reset(ReadOnlyMemory<byte> frameSource, PngChunk first, int compressedLength)
-        {
-            _source = frameSource;
-            _input = new(first, compressedLength);
-        }
-
-        /// <inheritdoc />
-        protected override void Dispose(bool disposing)
-        {
-            _borrowedAddress = 0;
-            _source = default;
-            base.Dispose(disposing);
-        }
-    }
 #endif
 }

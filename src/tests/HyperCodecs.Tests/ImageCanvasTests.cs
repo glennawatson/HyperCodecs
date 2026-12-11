@@ -28,6 +28,18 @@ public sealed class ImageCanvasTests
     /// <summary>The blue background.</summary>
     private static readonly ImageColor BlueColor = new(0, 0, byte.MaxValue, byte.MaxValue);
 
+    /// <summary>Checks the resize does not return a frame when the source was disposed.</summary>
+    /// <param name="cancellationToken">Cancels the resize.</param>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    public async Task Resize_DisposedSource_Throws(CancellationToken cancellationToken)
+    {
+        var source = ImageFrame.Create(new(1, 1));
+        source.Dispose();
+        await Assert.That(() => ImageCanvas.Resize(source, new(Large, Large), ImageAnchor.Center, BlueColor, cancellationToken))
+            .Throws<ObjectDisposedException>();
+    }
+
     /// <summary>Checks growing the canvas centres the image in background.</summary>
     /// <param name="cancellationToken">Cancels the resize.</param>
     /// <returns>A task representing the asynchronous test.</returns>

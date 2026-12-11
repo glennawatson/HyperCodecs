@@ -158,6 +158,18 @@ public sealed class ImageColorAdjustTests
         await Assert.That(() => ImageColorAdjust.Apply(new byte[PixelBytes], ImageBufferLayout.Packed(new(TwoPixels, 1)), ImageColorFilters.Invert(1), cancellationToken))
             .Throws<ArgumentOutOfRangeException>();
 
+    /// <summary>Checks the frame overload leaves an opaque red pixel unchanged with the identity matrix.</summary>
+    /// <param name="cancellationToken">Cancels the adjustment.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Apply_FrameIdentity_ChangesNothing(CancellationToken cancellationToken)
+    {
+        using var frame = ImageFrame.Create(new(1, 1));
+        Convert.FromHexString("FF0000FF").CopyTo(frame.Pixels);
+        ImageColorAdjust.Apply(frame, ImageColorMatrix.Identity, cancellationToken);
+        await Assert.That(Convert.ToHexString(frame.Pixels)).IsEqualTo("FF0000FF");
+    }
+
     /// <summary>Checks a hand-built matrix with an alpha factor above one or a value that is not a number is refused, since either would wrap or differ by processor.</summary>
     /// <param name="cancellationToken">Cancels the adjustment.</param>
     /// <returns>A task that completes when the checks are verified.</returns>

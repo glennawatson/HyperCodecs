@@ -46,6 +46,56 @@ public sealed class ImageEffectsTests
     private static Gen<MaskCase> Masks { get; } =
         Gen.Select(Gen.Int[1, LargestSide], Gen.Int[1, LargestSide], Gen.UInt, Gen.UInt, static (width, height, frame, mask) => new MaskCase(new(width, height), frame, mask));
 
+    /// <summary>Checks the shadow entry point rejects a deviation outside the blur's domain.</summary>
+    /// <param name="deviation">The invalid deviation.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    [Arguments(-1F)]
+    [Arguments(float.NaN)]
+    [Arguments(float.MaxValue)]
+    public async Task DrawShadow_InvalidDeviation_Throws(float deviation, CancellationToken cancellationToken)
+    {
+        using var destination = ImageFrame.Create(new(1, 1));
+        using var layer = ImageFrame.Create(new(1, 1));
+        await Assert.That(() => ImageEffects.DrawShadow(destination, layer, 0, 0, new(0, 0, deviation, default), cancellationToken))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Checks the frame vignette darkens a corner without changing the centre or alpha.</summary>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Vignette_Frame_PreservesTheCentreAndAlpha(CancellationToken cancellationToken)
+    {
+        const int Side = 3;
+        const int Centre = (Side + 1) * PixelBytes;
+        using var frame = ImageFrame.Create(new(Side, Side));
+        frame.Pixels.Fill(byte.MaxValue);
+        ImageEffects.Vignette(frame, new(0, 0, 1), cancellationToken);
+        await Assert.That(frame.Pixels[0]).IsEqualTo((byte)0);
+        await Assert.That(frame.Pixels[Centre]).IsEqualTo(byte.MaxValue);
+        await Assert.That(frame.Pixels[AlphaIndex]).IsEqualTo(byte.MaxValue);
+    }
+
+    /// <summary>Checks the vignette's shares are ordered and its strength is finite.</summary>
+    /// <param name="inner">Where darkening starts.</param>
+    /// <param name="outer">Where darkening reaches full strength.</param>
+    /// <param name="strength">How dark the corners become.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    [Arguments(-1F, 1F, 1F)]
+    [Arguments(0F, float.NaN, 1F)]
+    [Arguments(1F, 0F, 1F)]
+    [Arguments(0F, 1F, float.PositiveInfinity)]
+    public async Task Vignette_InvalidOptions_Throws(float inner, float outer, float strength, CancellationToken cancellationToken)
+    {
+        using var frame = ImageFrame.Create(new(1, 1));
+        await Assert.That(() => ImageEffects.Vignette(frame, new(inner, outer, strength), cancellationToken))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
     /// <summary>Checks an unblurred shadow of an opaque square lands at its offset in the shadow colour.</summary>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>A task representing the asynchronous test.</returns>

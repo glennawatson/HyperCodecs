@@ -39,6 +39,20 @@ public sealed class ZstandardFrameEncoderTests
     /// <summary>The shift that keeps the high bits of the generator state.</summary>
     private const int DenseShift = 16;
 
+    /// <summary>Checks that output may not be too short or overlap the frame input.</summary>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Encode_InvalidDestination_LeavesInputIntact(CancellationToken cancellationToken)
+    {
+        const byte Sample = 0xA6;
+        var shared = new byte[ZstandardFrameEncoder.MaximumEncodedLength(1)];
+        shared[0] = Sample;
+        await Assert.That(() => ZstandardFrameEncoder.Encode(shared.AsSpan(0, 1), [], cancellationToken)).Throws<ArgumentException>();
+        await Assert.That(() => ZstandardFrameEncoder.Encode(shared.AsSpan(0, 1), shared, cancellationToken)).Throws<ArgumentException>();
+        await Assert.That(shared[0]).IsEqualTo(Sample);
+    }
+
     /// <summary>Encodes data of each pattern and size and decodes it again.</summary>
     /// <param name="kind">The pattern of the data.</param>
     /// <param name="length">The number of bytes to encode.</param>
@@ -122,7 +136,7 @@ public sealed class ZstandardFrameEncoderTests
         var original = ZstandardSampleData.Create(ZstandardSampleKind.Text, ShortTextSize);
         var destination = new byte[ZstandardFrameEncoder.MaximumEncodedLength(original.Length)];
 
-        await Assert.That(() => Encode(original, destination, token)).Throws<OperationCanceledException>();
+        await Assert.That(() => ZstandardFrameEncoder.Encode(original, destination, token)).Throws<OperationCanceledException>();
     }
 
     /// <summary>Encodes and decodes one input.</summary>
@@ -132,28 +146,10 @@ public sealed class ZstandardFrameEncoderTests
     private static byte[] RoundTrip(byte[] original, CancellationToken cancellationToken)
     {
         var destination = new byte[ZstandardFrameEncoder.MaximumEncodedLength(original.Length)];
-        var written = Encode(original, destination, cancellationToken);
+        var written = ZstandardFrameEncoder.Encode(original, destination, cancellationToken);
         var decoded = new byte[original.Length];
         ZstandardFrames.Decode(destination.AsSpan(0, written), decoded, cancellationToken);
         return decoded;
-    }
-
-    /// <summary>Encodes one input with a fresh workspace and releases it.</summary>
-    /// <param name="original">The bytes to encode.</param>
-    /// <param name="destination">The frame storage.</param>
-    /// <param name="cancellationToken">Cancels encoding.</param>
-    /// <returns>The frame length.</returns>
-    private static int Encode(byte[] original, byte[] destination, CancellationToken cancellationToken)
-    {
-        var workspace = default(ZstandardEncoderWorkspace);
-        try
-        {
-            return ZstandardFrameEncoder.Encode(original, destination, ref workspace, cancellationToken);
-        }
-        finally
-        {
-            workspace.Release();
-        }
     }
 
     /// <summary>Builds one block made only of four-byte words whose copies are always exactly four bytes long.</summary>

@@ -26,6 +26,29 @@ public sealed class JpegEncoderBlockTests
     /// <summary>The deterministic seed for signed coefficients and zero positions.</summary>
     private const string Seed = "0000007mYRGG";
 
+    /// <summary>Checks that subsampling rounds signed box averages and preserves the neighbouring tile.</summary>
+    /// <param name="vectorized">Whether to reduce four sample boxes at a time.</param>
+    /// <returns>A task representing the comparisons.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ReduceChromaTile_OneOrTwoRows_RoundsTheBoxAverage(bool vectorized)
+    {
+        const int Side = JpegDiscreteCosineTransformOrder.Side;
+        const int VerticalPair = 2;
+        ReadOnlySpan<float> source = [1, 0, 3, 2, 0, -1, -3, -2, 3, 4, 5, 6, -4, -5, -6, -7];
+        ReadOnlySpan<float> horizontal = [1, 3, 0, -2, 0, 0, 0, 0];
+        ReadOnlySpan<float> square = [2, 4, -2, -4, 0, 0, 0, 0];
+        Span<float> destination = stackalloc float[Side];
+        destination.Clear();
+        JpegEncoderChroma.ReduceTile(source[..Side], destination, 1, vectorized);
+        var horizontalMatches = destination.SequenceEqual(horizontal);
+        JpegEncoderChroma.ReduceTile(source, destination, VerticalPair, vectorized);
+        var squareMatches = destination.SequenceEqual(square);
+        await Assert.That(horizontalMatches).IsTrue();
+        await Assert.That(squareMatches).IsTrue();
+    }
+
     /// <summary>Checks the average, EOB and padding bits of an empty block against Annex K.</summary>
     /// <param name="pair">The table pair to use.</param>
     /// <param name="expectedByte">The expected bits including one-bit padding.</param>

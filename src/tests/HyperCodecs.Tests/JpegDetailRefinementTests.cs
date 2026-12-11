@@ -13,6 +13,31 @@ public sealed class JpegDetailRefinementTests
     /// <summary>The start of the luminance detail codes in the combined Huffman bank.</summary>
     private const int DetailOffset = JpegEncoderTables.TablePairs * JpegEncoderTables.Alphabet;
 
+    /// <summary>Checks both classifiers agree on the significant, history and correction masks of a band.</summary>
+    /// <param name="vectorized">Whether to classify several coefficients at a time.</param>
+    /// <returns>A task representing the mask assertions.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Classify_MixedBand_SeparatesNewAndOldCoefficients(bool vectorized)
+    {
+        const int BlockSize = JpegDiscreteCosineTransformOrder.Coefficients;
+        const ulong Significant = 0b11100;
+        const ulong Old = 0b11000;
+        const ulong Correction = 0b10000;
+        const byte LastIncluded = 4;
+        const byte PriorApproximation = 2;
+        ReadOnlySpan<short> coefficients = [0, -1, -2, 4, -6, 8];
+        Span<short> block = stackalloc short[BlockSize];
+        block.Clear();
+        coefficients.CopyTo(block);
+        var band = new JpegEncoderBand(1, LastIncluded) { Approximation = new(0, 1) };
+        var initial = JpegDetailRefinementMasks.Classify(block, band, vectorized);
+        var refinement = JpegDetailRefinementMasks.Classify(block, band with { Approximation = new(PriorApproximation, 1) }, vectorized);
+        await Assert.That(initial).IsEqualTo(new(Significant, 0, 0));
+        await Assert.That(refinement).IsEqualTo(new(Significant, Old, Correction));
+    }
+
     /// <summary>Checks that a ZRL consumes precisely the corrections before its sixteenth zero.</summary>
     /// <returns>A task representing the exact entropy-byte comparison.</returns>
     [Test]

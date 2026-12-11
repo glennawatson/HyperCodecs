@@ -55,23 +55,25 @@ public sealed class ImageReorientTests
     }
 
     /// <summary>Checks a quarter turn clockwise of a frame matches the existing image rotation.</summary>
+    /// <param name="side">The image width.</param>
+    /// <param name="tall">The image height.</param>
     /// <param name="cancellationToken">Cancels the copy.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task ToFrame_RightTop_MatchesRotateClockwise(CancellationToken cancellationToken)
+    [Arguments(37, 70)]
+    [Arguments(529, 513)]
+    public async Task ToFrame_RightTop_MatchesRotateClockwise(int side, int tall, CancellationToken cancellationToken)
     {
-        const int Side = 37;
-        const int Tall = 70;
-        var pixels = new byte[Side * Tall * PixelBytes];
-        new SeededRandom(Side).NextBytes(pixels);
+        var pixels = new byte[side * tall * PixelBytes];
+        new SeededRandom(side).NextBytes(pixels);
         for (var alpha = PixelBytes - 1; alpha < pixels.Length; alpha += PixelBytes)
         {
             pixels[alpha] = byte.MaxValue;
         }
 
-        var image = RedGreenBlueAlphaImage.CopyFrom(new(Side, Tall), pixels, cancellationToken);
+        var image = RedGreenBlueAlphaImage.CopyFrom(new(side, tall), pixels, cancellationToken);
         using var frame = ImageFrame.FromStraight(image, cancellationToken);
-        using var turned = ImageReorient.ToFrame(frame, new(0, 0, Side, Tall), ExifOrientation.RightTop, cancellationToken);
+        using var turned = ImageReorient.ToFrame(frame, new(0, 0, side, tall), ExifOrientation.RightTop, cancellationToken);
         var expected = ImageEdits.RotateClockwise(image, cancellationToken);
         using (Assert.Multiple())
         {

@@ -19,10 +19,20 @@ internal readonly record struct JpegDetailRefinementMasks(ulong Significant, ulo
     /// <param name="block">The complete block in zigzag order.</param>
     /// <param name="band">The selected coefficients and approximation bits.</param>
     /// <returns>Masks for significant coefficients and their refinement bits.</returns>
-    internal static JpegDetailRefinementMasks Classify(ReadOnlySpan<short> block, JpegEncoderBand band)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static JpegDetailRefinementMasks Classify(ReadOnlySpan<short> block, JpegEncoderBand band) =>
+        Classify(block, band, Vector.IsHardwareAccelerated);
+
+    /// <summary>Finds the band masks with a selected coefficient classifier.</summary>
+    /// <param name="block">The complete block in zigzag order.</param>
+    /// <param name="band">The selected coefficients and approximation bits.</param>
+    /// <param name="vectorized">Whether to classify multiple coefficients at a time.</param>
+    /// <returns>Masks for significant coefficients and their refinement bits.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static JpegDetailRefinementMasks Classify(ReadOnlySpan<short> block, JpegEncoderBand band, bool vectorized)
     {
         var point = (short)(1 << band.Approximation.Low);
-        return Vector.IsHardwareAccelerated ? ClassifyVectors(block, band, point) : ClassifyScalar(block, band, point);
+        return vectorized ? ClassifyVectors(block, band, point) : ClassifyScalar(block, band, point);
     }
 
     /// <summary>Classifies each vector of consecutive zigzag coefficients with magnitude comparisons.</summary>

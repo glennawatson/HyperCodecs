@@ -58,6 +58,41 @@ public sealed class VaH265WriterTests
     /// <summary>The bytes the slice data starts after in the test NAL unit with two emulation prevention bytes.</summary>
     private const int DataStartAfterTwoPreventions = 7;
 
+    /// <summary>Checks signed differences and offsets in the VA-API prediction weights without opening a video device.</summary>
+    /// <param name="bidirectional">Whether the slice has weights for the second list.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task WriteWeights_LumaAndChroma_WritesDeltasAndSignedOffsets(bool bidirectional)
+    {
+        const int LumaDenominator = 2;
+        const int ChromaDenominator = 1;
+        const int LumaWeight = (1 << LumaDenominator) - 1;
+        const int ChromaWeight = (1 << ChromaDenominator) + 1;
+        var weights = new H265PredictionWeights { LumaLog2Denominator = LumaDenominator, ChromaLog2Denominator = ChromaDenominator, HasList1 = bidirectional };
+        var block = new VaBlock(VaH265Layout.SliceSize);
+        weights.List0.Begin(1);
+        weights.List0.LumaWeight[0] = LumaWeight;
+        weights.List0.LumaOffset[0] = -1;
+        weights.List0.ChromaWeight[0] = ChromaWeight;
+        weights.List0.ChromaWeight[1] = 1 << ChromaDenominator;
+        weights.List0.ChromaOffset[0] = -1;
+        weights.List1Storage.CopyFrom(weights.List0);
+
+        VaH265Writer.WriteWeights(block, weights);
+
+        await Assert.That(block.Bytes[VaH265Layout.LumaLogarithm2WeightDenominator]).IsEqualTo((byte)LumaDenominator);
+        await Assert.That(block.Bytes[VaH265Layout.DeltaChromaLogarithm2WeightDenominator]).IsEqualTo(byte.MaxValue);
+        await Assert.That(block.Bytes[VaH265Layout.DeltaLumaWeightList0]).IsEqualTo(byte.MaxValue);
+        await Assert.That(block.Bytes[VaH265Layout.LumaOffsetList0]).IsEqualTo(byte.MaxValue);
+        await Assert.That(block.Bytes[VaH265Layout.DeltaChromaWeightList0]).IsEqualTo((byte)1);
+        await Assert.That(block.Bytes[VaH265Layout.DeltaChromaWeightList0 + 1]).IsEqualTo((byte)0);
+        await Assert.That(block.Bytes[VaH265Layout.ChromaOffsetList0]).IsEqualTo(byte.MaxValue);
+        await Assert.That(block.Bytes[VaH265Layout.LumaOffsetList1]).IsEqualTo(bidirectional ? byte.MaxValue : (byte)0);
+        await Assert.That(block.Bytes[VaH265Layout.DeltaChromaWeightList1]).IsEqualTo(bidirectional ? (byte)1 : (byte)0);
+    }
+
     /// <summary>A plain 8 bit 4:2:0 stream is supported, and each unsupported feature on its own makes a stream unsupported.</summary>
     /// <returns>A task.</returns>
     [Test]

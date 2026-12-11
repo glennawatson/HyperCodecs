@@ -23,6 +23,23 @@ public sealed class DdsBc7Tests
     /// <summary>The first texture block after the DDS and DX10 headers.</summary>
     private const int BlockOffset = 148;
 
+    /// <summary>Checks integer rounding for ascending and descending channels in a two-bit palette.</summary>
+    /// <param name="vectorized">Whether to interpolate multiple entries at a time.</param>
+    /// <returns>A task representing the palette comparison.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Build_TwoBitPalette_InterpolatesEachChannel(bool vectorized)
+    {
+        const uint First = 0xFF20E000;
+        const uint Last = 0x803020FF;
+        const int PaletteSize = 4;
+        ReadOnlySpan<uint> expected = [First, 0xD525A154, 0xAA2B5FAB, Last];
+        Span<uint> actual = stackalloc uint[PaletteSize];
+        DdsBc7Palette.Build(actual, First, Last, vectorized);
+        await Assert.That(actual.SequenceEqual(expected)).IsTrue();
+    }
+
     /// <summary>Checks byte-exact output against hashes from a separate, per-bit implementation of the BPTC tables.</summary>
     /// <param name="mode">The packed BC7 mode to exercise.</param>
     /// <param name="expected">The expected hash of all expanded blocks in order.</param>

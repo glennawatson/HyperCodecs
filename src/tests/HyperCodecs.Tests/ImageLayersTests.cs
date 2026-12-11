@@ -59,6 +59,16 @@ public sealed class ImageLayersTests
             .Throws<ArgumentException>();
     }
 
+    /// <summary>Checks validation rejects a missing frame before modifying the destination.</summary>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Flatten_LayerWithoutAFrame_LeavesDestinationUnchanged()
+    {
+        using var frame = ImageFrame.Create(new(1, 1));
+        await Assert.That(() => ImageLayers.Flatten(frame, [default], CancellationToken.None)).Throws<ArgumentException>();
+        await Assert.That(Convert.ToHexString(frame.Pixels)).IsEqualTo("00000000");
+    }
+
     /// <summary>Makes generated options.</summary>
     /// <param name="blend">The blend, as a number.</param>
     /// <param name="composite">The operator, as a number.</param>
@@ -97,13 +107,15 @@ public sealed class ImageLayersTests
             var layers = stack.Layers.Select((layer, index) => new ImageLayer(frames[index], layer.X, layer.Y, layer.Options)).ToArray();
             using var banded = ImageTestPixels.Create(stack.Size, 1, CancellationToken.None);
             using var plain = ImageTestPixels.Create(stack.Size, 1, CancellationToken.None);
+            using var automatic = ImageTestPixels.Create(stack.Size, 1, CancellationToken.None);
             ImageLayers.Flatten(banded.Pixels, banded.Layout, layers, stack.BandRows, CancellationToken.None);
+            ImageLayers.Flatten(automatic, layers, CancellationToken.None);
             foreach (var layer in layers)
             {
                 ImageComposite.Draw(plain, layer.Frame, layer.X, layer.Y, layer.Options, CancellationToken.None);
             }
 
-            return banded.Pixels.SequenceEqual(plain.Pixels);
+            return banded.Pixels.SequenceEqual(plain.Pixels) && automatic.Pixels.SequenceEqual(plain.Pixels);
         }
         finally
         {

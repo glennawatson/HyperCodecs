@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using HyperCodecs.Compat;
@@ -21,7 +22,16 @@ internal static class JpegEncoderChroma
     /// <param name="source">One full-resolution chroma block, including edge extension.</param>
     /// <param name="target">The upper left location of the tile in the larger chroma block.</param>
     /// <param name="vertical">The number of original rows covered by each sample.</param>
-    internal static void ReduceTile(ReadOnlySpan<float> source, Span<float> target, int vertical)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void ReduceTile(ReadOnlySpan<float> source, Span<float> target, int vertical) =>
+        ReduceTile(source, target, vertical, Vector128.IsHardwareAccelerated);
+
+    /// <summary>Writes a subsampled tile using the selected reducer.</summary>
+    /// <param name="source">The full-resolution chroma block.</param>
+    /// <param name="target">The tile in the output block.</param>
+    /// <param name="vertical">The height of the sample box.</param>
+    /// <param name="vectorized">Whether to reduce a row with vector operations.</param>
+    internal static void ReduceTile(ReadOnlySpan<float> source, Span<float> target, int vertical, bool vectorized)
     {
         var sourceStride = vertical * JpegDiscreteCosineTransformOrder.Side;
         var scale = Round / vertical;
@@ -31,7 +41,7 @@ internal static class JpegEncoderChroma
             var upper = source.Slice(row, JpegDiscreteCosineTransformOrder.Side);
             var lower = source.Slice(row + sourceStride - JpegDiscreteCosineTransformOrder.Side, JpegDiscreteCosineTransformOrder.Side);
             var output = target[outputOffset..];
-            if (Vector128.IsHardwareAccelerated)
+            if (vectorized)
             {
                 ReduceRowVector(upper, lower, output, scale, vertical);
             }

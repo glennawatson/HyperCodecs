@@ -135,6 +135,20 @@ public sealed class ImageTransformsTests
     public async Task Copy_SquashingTransform_Throws() =>
         await Assert.That(static () => Squash()).Throws<ArgumentException>();
 
+    /// <summary>Checks invalid samplers and overlapping pixel buffers are refused before writing.</summary>
+    /// <param name="cancellationToken">Cancels the transform.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Copy_UnknownSamplerOrAliasedPixels_Throws(CancellationToken cancellationToken)
+    {
+        using var source = ImageFrame.Create(new(1, 1));
+        const ImageSampler UnknownSampler = (ImageSampler)(-1);
+        await Assert.That(() => ImageTransforms.ToFrame(source, Matrix3x2.Identity, UnknownSampler, cancellationToken))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => ImageTransforms.Copy(source.Pixels, source.Layout, source.Pixels, source.Layout, Matrix3x2.Identity, ImageSampler.Nearest, cancellationToken))
+            .Throws<ArgumentException>();
+    }
+
     /// <summary>Checks every generated transform is within the leeway of a double-precision sampler on every channel.</summary>
     [Test]
     public void ToFrame_GeneratedTransforms_MatchTheReference() =>

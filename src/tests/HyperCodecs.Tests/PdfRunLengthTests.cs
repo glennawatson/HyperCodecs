@@ -34,6 +34,17 @@ public sealed class PdfRunLengthTests
         await Assert.That(written).IsEqualTo(destination.Length);
     }
 
+    /// <summary>Checks that a repeat run cannot overwrite its own source data.</summary>
+    /// <param name="cancellationToken">Cancels decoding.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Decode_OverlappingDestination_ThrowsWithoutChangingTheSource(CancellationToken cancellationToken)
+    {
+        var source = Convert.FromHexString("FE4180");
+        await Assert.That(() => PdfRunLength.Decode(source, source, cancellationToken)).Throws<ArgumentException>();
+        await Assert.That(Convert.ToHexString(source)).IsEqualTo("FE4180");
+    }
+
     /// <summary>Checks that bytes with long and short runs round trip within the stated bound.</summary>
     [Test]
     public void Encode_GeneratedBytes_RoundTripWithinTheBound() =>

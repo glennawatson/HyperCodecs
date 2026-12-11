@@ -65,11 +65,20 @@ internal static class DdsBc7Palette
     /// <param name="palette">A power-of-two-sized palette for the selected index width.</param>
     /// <param name="first">The packed first RGBA endpoint.</param>
     /// <param name="second">The packed second RGBA endpoint.</param>
-    internal static void Build(Span<uint> palette, uint first, uint second)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void Build(Span<uint> palette, uint first, uint second) =>
+        Build(palette, first, second, Vector128.IsHardwareAccelerated);
+
+    /// <summary>Interpolates a palette with the selected scalar or vector implementation.</summary>
+    /// <param name="palette">A power-of-two-sized palette for the selected index width.</param>
+    /// <param name="first">The packed first RGBA endpoint.</param>
+    /// <param name="second">The packed second RGBA endpoint.</param>
+    /// <param name="vectorized">Whether to interpolate several entries at a time.</param>
+    internal static void Build(Span<uint> palette, uint first, uint second, bool vectorized)
     {
         const int Bias = 4;
         var weights = Weights.Slice(palette.Length - Bias, palette.Length);
-        if (Vector128.IsHardwareAccelerated)
+        if (vectorized)
         {
             BuildVector(palette, weights, first, second);
             return;
