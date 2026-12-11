@@ -95,8 +95,11 @@ internal static class IccPreparedLookupSampler
         var secondAxisTrails = ab & (1 - bc);
         var firstStride = (firstAxisLeads * a.Stride) + (secondAxisLeads * b.Stride) + ((1 - firstAxisLeads - secondAxisLeads) * c.Stride);
         var lastStride = (firstAxisTrails * a.Stride) + (secondAxisTrails * b.Stride) + ((1 - firstAxisTrails - secondAxisTrails) * c.Stride);
-        var largest = MathF.Max(a.Fraction, MathF.Max(b.Fraction, c.Fraction));
-        var smallest = MathF.Min(a.Fraction, MathF.Min(b.Fraction, c.Fraction));
+
+        // Fractions are never NaN or negative zero, so the native forms are exact here, and they compile to one instruction
+        // where the IEEE forms branch on CPUs without AVX-512.
+        var largest = float.MaxNative(a.Fraction, float.MaxNative(b.Fraction, c.Fraction));
+        var smallest = float.MinNative(a.Fraction, float.MinNative(b.Fraction, c.Fraction));
         var middle = a.Fraction + b.Fraction + c.Fraction - largest - smallest;
         var all = a.Stride + b.Stride + c.Stride;
         var origin = Load(ref nodes, node);
