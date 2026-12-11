@@ -43,9 +43,6 @@ public sealed partial class Mp4ContainerTests
     /// <summary>The least ratio of sound to error, in decibels, a decode may have against the reference.</summary>
     private const double MinimumSignalToError = 80D;
 
-    /// <summary>The ratio of an amplitude to a decibel, for turning an energy ratio into decibels.</summary>
-    private const double DecibelsPerDecade = 10D;
-
     /// <summary>The samples the decoded length may differ from the reference by.</summary>
     private const int EndSlack = 2_048;
 
@@ -154,7 +151,7 @@ public sealed partial class Mp4ContainerTests
         var expected = Decode(reference);
 
         await Assert.That(Math.Abs(decoded.Count - expected.Count)).IsLessThanOrEqualTo(EndSlack);
-        await Assert.That(SignalToError(decoded.Samples, expected.Samples)).IsGreaterThanOrEqualTo(MinimumSignalToError);
+        await Assert.That(AudioTestMetrics.SignalToError(decoded.Samples, expected.Samples)).IsGreaterThanOrEqualTo(MinimumSignalToError);
     }
 
     /// <summary>Checks that files that are not MP4 are left alone.</summary>
@@ -194,24 +191,5 @@ public sealed partial class Mp4ContainerTests
         }
 
         return pcm;
-    }
-
-    /// <summary>Works out how far above the error the reference sound is, over the samples both sounds have.</summary>
-    /// <param name="decoded">The decoded sound.</param>
-    /// <param name="reference">The reference.</param>
-    /// <returns>The ratio of the sound's energy to the error's energy, in decibels.</returns>
-    private static double SignalToError(ReadOnlySpan<float> decoded, ReadOnlySpan<float> reference)
-    {
-        var count = Math.Min(decoded.Length, reference.Length);
-        double signal = 0;
-        double error = 0;
-        for (var index = 0; index < count; index++)
-        {
-            var difference = decoded[index] - reference[index];
-            signal += reference[index] * reference[index];
-            error += difference * difference;
-        }
-
-        return error == 0 ? double.PositiveInfinity : DecibelsPerDecade * Math.Log10(signal / error);
     }
 }

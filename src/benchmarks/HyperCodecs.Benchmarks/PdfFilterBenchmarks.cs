@@ -46,15 +46,10 @@ public class PdfFilterBenchmarks
     public void Setup()
     {
         const uint Seed = 0x2545F491;
-        const int FirstShift = 13;
-        const int SecondShift = 17;
-        const int ThirdShift = 5;
         var state = Seed;
         for (var index = 0; index < _data.Length; index++)
         {
-            state ^= state << FirstShift;
-            state ^= state >> SecondShift;
-            state ^= state << ThirdShift;
+            state = BenchmarkXorShift.Next(state);
             _data[index] = ((index / RunLength) & 1) == 0 ? (byte)(index / RunLength) : (byte)state;
         }
 

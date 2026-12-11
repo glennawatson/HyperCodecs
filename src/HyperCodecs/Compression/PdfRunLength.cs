@@ -48,13 +48,13 @@ public static class PdfRunLength
     /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
     public static int Encode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
-        CheckDestination(source, destination, GetMaximumEncodedLength(source.Length));
+        PdfFilterChecks.CheckDestination(source, destination, GetMaximumEncodedLength(source.Length));
         var written = 0;
         var index = 0;
         var literalStart = 0;
         while (index < source.Length)
         {
-            CheckCancellation(index, cancellationToken);
+            PdfFilterChecks.CheckCancellation(index, CancellationMask, cancellationToken);
             var run = CountRepeats(source[index..]);
             if (run < MinimumRepeat)
             {
@@ -87,11 +87,7 @@ public static class PdfRunLength
         var index = 0;
         while (index < source.Length && source[index] != EndOfData)
         {
-            if ((runs & CancellationMask) == 0)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
+            PdfFilterChecks.CheckCancellation(runs, CancellationMask, cancellationToken);
             runs++;
             var run = Run(source, index);
             length += run.Count;
@@ -119,11 +115,7 @@ public static class PdfRunLength
         var index = 0;
         while (index < source.Length && source[index] != EndOfData)
         {
-            if ((runs & CancellationMask) == 0)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
+            PdfFilterChecks.CheckCancellation(runs, CancellationMask, cancellationToken);
             runs++;
             var run = Run(source, index);
             if (run.Count > destination.Length - written)
@@ -197,35 +189,6 @@ public static class PdfRunLength
         }
 
         return written;
-    }
-
-    /// <summary>Checks the destination's size and that it does not overlap the source.</summary>
-    /// <param name="source">The input.</param>
-    /// <param name="destination">The output.</param>
-    /// <param name="required">The capacity needed.</param>
-    /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
-    private static void CheckDestination(ReadOnlySpan<byte> source, Span<byte> destination, int required)
-    {
-        if (destination.Length < required)
-        {
-            throw new ArgumentException($"The destination needs at least {required} bytes.", nameof(destination));
-        }
-
-        if (source.Overlaps(destination))
-        {
-            throw new ArgumentException("The destination must not overlap the source.", nameof(destination));
-        }
-    }
-
-    /// <summary>Checks cancellation once per block of input.</summary>
-    /// <param name="position">The input position.</param>
-    /// <param name="cancellationToken">Cancels the operation.</param>
-    private static void CheckCancellation(int position, CancellationToken cancellationToken)
-    {
-        if ((position & CancellationMask) == 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-        }
     }
 
     /// <summary>One run.</summary>

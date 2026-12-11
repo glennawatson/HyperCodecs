@@ -53,7 +53,7 @@ public static class PdfAsciiHex
     /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
     public static int Encode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
-        CheckDestination(source, destination, GetMaximumEncodedLength(source.Length));
+        PdfFilterChecks.CheckDestination(source, destination, GetMaximumEncodedLength(source.Length));
         var written = 0;
         for (var offset = 0; offset < source.Length; offset += BytesPerLine)
         {
@@ -95,7 +95,7 @@ public static class PdfAsciiHex
     /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
     public static PdfTextDecodeResult Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
-        CheckDestination(source, destination, GetMaximumDecodedLength(source.Length));
+        PdfFilterChecks.CheckDestination(source, destination, GetMaximumDecodedLength(source.Length));
         var end = source.IndexOf(EndMarker);
         if (end >= 0)
         {
@@ -167,24 +167,6 @@ public static class PdfAsciiHex
         >= (byte)'a' and <= (byte)'f' => character - 'a' + TenDigit,
         _ => NoDigit,
     };
-
-    /// <summary>Checks the destination's size and that it does not overlap the source.</summary>
-    /// <param name="source">The input.</param>
-    /// <param name="destination">The output.</param>
-    /// <param name="required">The capacity needed.</param>
-    /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
-    private static void CheckDestination(ReadOnlySpan<byte> source, Span<byte> destination, int required)
-    {
-        if (destination.Length < required)
-        {
-            throw new ArgumentException($"The destination needs at least {required} bytes.", nameof(destination));
-        }
-
-        if (source.Overlaps(destination))
-        {
-            throw new ArgumentException("The destination must not overlap the source.", nameof(destination));
-        }
-    }
 
     /// <summary>The decoding state carried between chunks.</summary>
     /// <param name="High">The digit waiting for its pair, or -1.</param>

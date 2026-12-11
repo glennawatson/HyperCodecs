@@ -63,13 +63,13 @@ public static class PdfAscii85
     /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
     public static int Encode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
-        CheckDestination(source, destination, GetMaximumEncodedLength(source.Length));
+        PdfFilterChecks.CheckDestination(source, destination, GetMaximumEncodedLength(source.Length));
         var written = 0;
         var column = 0;
         var index = 0;
         for (; index + GroupBytes <= source.Length; index += GroupBytes)
         {
-            CheckCancellation(index, cancellationToken);
+            PdfFilterChecks.CheckCancellation(index, CancellationMask, cancellationToken);
             var value = BinaryPrimitives.ReadUInt32BigEndian(source[index..]);
             var characters = value == 0 ? WriteZeroGroup(destination[written..]) : WriteDigits(value, GroupLength, destination[written..]);
             written += characters;
@@ -115,13 +115,13 @@ public static class PdfAscii85
     /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
     public static PdfTextDecodeResult Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
-        CheckDestination(source, destination, GetMaximumDecodedLength(source));
+        PdfFilterChecks.CheckDestination(source, destination, GetMaximumDecodedLength(source));
         source = SkipPrefix(source);
         var state = new Ascii85State(0, 0, 0, true);
         var index = 0;
         for (; index < source.Length; index++)
         {
-            CheckCancellation(index, cancellationToken);
+            PdfFilterChecks.CheckCancellation(index, CancellationMask, cancellationToken);
             if (TryRead(source[index], ref state, destination))
             {
                 continue;
@@ -265,35 +265,6 @@ public static class PdfAscii85
         padded.Clear();
         tail.CopyTo(padded);
         return WriteDigits(BinaryPrimitives.ReadUInt32BigEndian(padded), tail.Length + 1, destination);
-    }
-
-    /// <summary>Checks the destination's size and that it does not overlap the source.</summary>
-    /// <param name="source">The input.</param>
-    /// <param name="destination">The output.</param>
-    /// <param name="required">The capacity needed.</param>
-    /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
-    private static void CheckDestination(ReadOnlySpan<byte> source, Span<byte> destination, int required)
-    {
-        if (destination.Length < required)
-        {
-            throw new ArgumentException($"The destination needs at least {required} bytes.", nameof(destination));
-        }
-
-        if (source.Overlaps(destination))
-        {
-            throw new ArgumentException("The destination must not overlap the source.", nameof(destination));
-        }
-    }
-
-    /// <summary>Checks cancellation once per block of input.</summary>
-    /// <param name="position">The input position.</param>
-    /// <param name="cancellationToken">Cancels the operation.</param>
-    private static void CheckCancellation(int position, CancellationToken cancellationToken)
-    {
-        if ((position & CancellationMask) == 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-        }
     }
 
     /// <summary>The group being read.</summary>
