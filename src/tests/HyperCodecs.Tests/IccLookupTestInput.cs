@@ -6,7 +6,7 @@ using System.Buffers.Binary;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Constructs an original ICC cyan-magenta-yellow-black lookup with independent affine colour axes.</summary>
+/// <summary>Constructs ICC lookup profiles with independent affine colour axes.</summary>
 internal static class IccLookupTestInput
 {
     /// <summary>The number of cyan-magenta-yellow-black inputs.</summary>
@@ -40,15 +40,23 @@ internal static class IccLookupTestInput
     /// <param name="wide">Whether to write the ICC lut16Type layout.</param>
     /// <param name="lab">Whether to use legal Lab codes rather than XYZ.</param>
     /// <returns>The complete ICC profile.</returns>
-    internal static byte[] Create(bool wide, bool lab)
+    internal static byte[] Create(bool wide, bool lab) => Create(wide, lab, "CMYK"u8, Channels);
+
+    /// <summary>Creates a synthetic profile with a given device colour space and one A2B0 tag.</summary>
+    /// <param name="wide">Whether to write the ICC lut16Type layout.</param>
+    /// <param name="lab">Whether to encode Lab rather than XYZ.</param>
+    /// <param name="device">The four-byte device signature.</param>
+    /// <param name="channels">The device's number of channels.</param>
+    /// <returns>The complete ICC profile.</returns>
+    internal static byte[] Create(bool wide, bool lab, ReadOnlySpan<byte> device, int channels)
     {
         const int WideHeader = Header + sizeof(ushort) + sizeof(ushort);
         var bytes = wide ? sizeof(ushort) : 1;
         var entries = wide ? Points : byte.MaxValue + 1;
         var start = wide ? WideHeader : Header;
-        var length = start + ((((Channels + Outputs) * entries) + ((1 << Channels) * Outputs)) * bytes);
-        var profile = CreateProfile(length, "CMYK"u8, lab);
-        FillTag(profile.AsSpan(TagOffset), wide, lab, entries, bytes, start);
+        var length = start + ((((channels + Outputs) * entries) + ((1 << channels) * Outputs)) * bytes);
+        var profile = CreateProfile(length, device, lab);
+        FillTag(profile.AsSpan(TagOffset), new(channels, wide, lab), entries, bytes, start);
         return profile;
     }
 
@@ -87,15 +95,15 @@ internal static class IccLookupTestInput
 
     /// <summary>Writes the identity tone tables around the affine test grid.</summary>
     /// <param name="tag">The complete ICC lookup tag.</param>
-    /// <param name="wide">Whether the entries use two bytes.</param>
-    /// <param name="lab">Whether the test colour space is Lab.</param>
+    /// <param name="shape">The device channels, precision and connection space.</param>
     /// <param name="entries">The number of tone response entries per channel.</param>
     /// <param name="bytes">The byte width of each code.</param>
     /// <param name="offset">The first entry after the header.</param>
-    private static void FillTag(Span<byte> tag, bool wide, bool lab, int entries, int bytes, int offset)
+    private static void FillTag(Span<byte> tag, LookupShape shape, int entries, int bytes, int offset)
     {
+        var (channels, wide, lab) = shape;
         (wide ? "mft2"u8 : "mft1"u8).CopyTo(tag);
-        tag[InputOffset] = Channels;
+        tag[InputOffset] = (byte)channels;
         tag[OutputOffset] = Outputs;
         tag[GridOffset] = Points;
         "\0\u0001\0\0"u8.CopyTo(tag[(GridOffset + Points)..]);
@@ -107,16 +115,16 @@ internal static class IccLookupTestInput
             BinaryPrimitives.WriteUInt16BigEndian(tag[(Header + sizeof(ushort))..], Points);
         }
 
-        var inputBytes = entries * Channels * bytes;
+        var inputBytes = entries * channels * bytes;
         var data = tag[offset..];
         WriteCurves(data[..inputBytes], bytes);
         var grid = data[inputBytes..];
-        for (var node = 0; node < (1 << Channels); node++)
+        for (var node = 0; node < (1 << channels); node++)
         {
             WriteNode(grid.Slice(node * Outputs * bytes, Outputs * bytes), node, bytes, lab);
         }
 
-        WriteCurves(grid[((1 << Channels) * Outputs * bytes)..], bytes);
+        WriteCurves(grid[((1 << channels) * Outputs * bytes)..], bytes);
     }
 
     /// <summary>Writes a node with channel-dependent XYZ values or neutral Lab values.</summary>
@@ -184,4 +192,10 @@ internal static class IccLookupTestInput
             BinaryPrimitives.WriteUInt16BigEndian(destination, (ushort)code);
         }
     }
+
+    /// <summary>The dimensions and format of a synthetic ICC lookup tag.</summary>
+    /// <param name="Channels">The device colour channels.</param>
+    /// <param name="Wide">Whether table entries use two bytes.</param>
+    /// <param name="Lab">Whether the connection space is Lab.</param>
+    private readonly record struct LookupShape(int Channels, bool Wide, bool Lab);
 }

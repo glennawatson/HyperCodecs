@@ -42,11 +42,11 @@ internal static class JpxFragmentInput
         Span<byte> list = stackalloc byte[sizeof(ushort) + EntrySize + EntrySize];
         list.Clear();
         var count = 1;
-        WriteEntry(list[sizeof(ushort)..], firstOffset, split);
+        JpxFragmentEntry.WriteLocal(list[sizeof(ushort)..], firstOffset, split);
         if (split < raw.Length)
         {
             count++;
-            WriteEntry(list[(sizeof(ushort) + EntrySize)..], secondOffset, raw.Length - split);
+            JpxFragmentEntry.WriteLocal(list[(sizeof(ushort) + EntrySize)..], secondOffset, raw.Length - split);
         }
 
         BinaryPrimitives.WriteUInt16BigEndian(list, (ushort)count);
@@ -80,15 +80,5 @@ internal static class JpxFragmentInput
         }
 
         return start;
-    }
-
-    /// <summary>Writes one local fragment record into a zeroed range.</summary>
-    /// <param name="entry">The record storage.</param>
-    /// <param name="offset">The absolute file offset.</param>
-    /// <param name="length">The length in bytes.</param>
-    private static void WriteEntry(Span<byte> entry, int offset, int length)
-    {
-        BinaryPrimitives.WriteUInt64BigEndian(entry, (ulong)offset);
-        BinaryPrimitives.WriteUInt32BigEndian(entry[sizeof(ulong)..], (uint)length);
     }
 }

@@ -60,9 +60,9 @@ public class H263SliceBenchmarks
         var options = new H263EncoderOptions(H263MotionMode.ExtendedBounded, default, default, false, H263IntraPrediction.FromAbove) { Slices = slices };
         _encoder = H263Encoder.Create(Width, Height, Quantizer, options);
         _skipEncoder = H263Encoder.Create(Width, Height, Quantizer, options);
-        Fill(_source.Y, Width);
-        Fill(_source.U, _source.ChromaWidth);
-        Fill(_source.V, _source.ChromaWidth);
+        H263BenchmarkPictures.FillPlane(_source.Y, Width, 0);
+        H263BenchmarkPictures.FillPlane(_source.U, _source.ChromaWidth, 0);
+        H263BenchmarkPictures.FillPlane(_source.V, _source.ChromaWidth, 0);
         _flat.Y.AsSpan().Fill(NeutralSample);
         _flat.U.AsSpan().Fill(NeutralSample);
         _flat.V.AsSpan().Fill(NeutralSample);
@@ -81,47 +81,14 @@ public class H263SliceBenchmarks
     /// <summary>Encodes a textured independent picture with coefficient prediction within each slice.</summary>
     /// <returns>The coded picture size.</returns>
     [Benchmark]
-    public int EncodeIntraPicture()
-    {
-        _encoded.ResetWrittenCount();
-        _ = Required.Value(_encoder).Encode(_source, true, _encoded, CancellationToken.None);
-        return _encoded.WrittenCount;
-    }
+    public int EncodeIntraPicture() => H263BenchmarkPictures.Encode(Required.Value(_encoder), _source, true, _encoded, CancellationToken.None);
 
     /// <summary>Writes slice headers and skip flags for a picture that exactly matches its reference.</summary>
     /// <returns>The coded picture size.</returns>
     [Benchmark]
-    public int EncodeSkippedPicture()
-    {
-        _encoded.ResetWrittenCount();
-        _ = Required.Value(_skipEncoder).Encode(_flat, false, _encoded, CancellationToken.None);
-        return _encoded.WrittenCount;
-    }
+    public int EncodeSkippedPicture() => H263BenchmarkPictures.Encode(Required.Value(_skipEncoder), _flat, false, _encoded, CancellationToken.None);
 
     /// <summary>Reconstructs the intra slices and recycles the finished picture.</summary>
     [Benchmark]
-    public void DecodeIntraPicture()
-    {
-        var decoder = Required.Value(_decoder);
-        decoder.Decode(_packet, _decoded);
-        decoder.Recycle(_decoded[0]);
-        _decoded.Clear();
-    }
-
-    /// <summary>Fills a plane with structure across both dimensions and transform boundaries.</summary>
-    /// <param name="samples">The plane to fill.</param>
-    /// <param name="stride">The number of samples in a row.</param>
-    private static void Fill(Span<byte> samples, int stride)
-    {
-        const int RowVariation = 7;
-        const int ColumnVariation = 13;
-        const int StripeWidth = 17;
-        for (var row = 0; row < samples.Length / stride; row++)
-        {
-            for (var column = 0; column < stride; column++)
-            {
-                samples[(row * stride) + column] = unchecked((byte)((row * RowVariation) + ((column % StripeWidth) * ColumnVariation)));
-            }
-        }
-    }
+    public void DecodeIntraPicture() => VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), _packet, _decoded);
 }

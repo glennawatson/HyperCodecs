@@ -42,7 +42,7 @@ public sealed class H263DeblockingTests
         var output = new ArrayBufferWriter<byte>();
         _ = encoder.Encode(frame, false, output, cancellationToken);
         using var decoder = CreateDecoder();
-        var decoded = Decode(decoder, output.WrittenSpan, cancellationToken);
+        var decoded = VideoFixtures.DecodeFirst(decoder, output.WrittenSpan, cancellationToken);
         await Assert.That(decoded.Y.AsSpan(FirstChangedSample, ChangedSamples).SequenceEqual(expected)).IsTrue();
     }
 
@@ -57,7 +57,7 @@ public sealed class H263DeblockingTests
         var output = new ArrayBufferWriter<byte>();
         _ = encoder.Encode(MakePicture(), false, output, cancellationToken);
         using var decoder = CreateDecoder();
-        var filtered = Decode(decoder, output.WrittenSpan, cancellationToken);
+        var filtered = VideoFixtures.DecodeFirst(decoder, output.WrittenSpan, cancellationToken);
         output.ResetWrittenCount();
         var isIntra = encoder.Encode(filtered, false, output, cancellationToken);
         var reader = new MostSignificantBitReader(output.WrittenSpan);
@@ -65,7 +65,7 @@ public sealed class H263DeblockingTests
         var firstSkipped = reader.ReadBit();
         var secondSkipped = reader.ReadBit();
         H263PictureHeader.VerifyEnd(ref reader, true, cancellationToken);
-        var predicted = Decode(decoder, output.WrittenSpan, cancellationToken);
+        var predicted = VideoFixtures.DecodeFirst(decoder, output.WrittenSpan, cancellationToken);
         await Assert.That(isIntra).IsFalse();
         await Assert.That(header.Motion.UsesDeblockingFilter).IsTrue();
         await Assert.That(firstSkipped).IsTrue();
@@ -106,18 +106,4 @@ public sealed class H263DeblockingTests
     /// <summary>Creates the decoder through the public video dispatch.</summary>
     /// <returns>The decoder for the test picture.</returns>
     private static H263Decoder CreateDecoder() => (H263Decoder)Required.Value(VideoDecoders.Create(new(0, MediaTrackKind.Video, MediaCodec.H263, 0, 0, 0, Width, Height, default)));
-
-    /// <summary>Decodes one packet without recycling the displayed picture.</summary>
-    /// <param name="decoder">The decoder and its retained reference.</param>
-    /// <param name="bytes">The encoded picture payload.</param>
-    /// <param name="cancellationToken">Cancels decoding the picture.</param>
-    /// <returns>The displayed frame.</returns>
-    private static VideoFrame Decode(H263Decoder decoder, ReadOnlySpan<byte> bytes, CancellationToken cancellationToken)
-    {
-        var packet = new MediaPacket();
-        bytes.CopyTo(packet.Begin(0, bytes.Length, 0, 1, false));
-        List<VideoFrame> pictures = [];
-        decoder.Decode(packet, pictures, cancellationToken);
-        return pictures[0];
-    }
 }

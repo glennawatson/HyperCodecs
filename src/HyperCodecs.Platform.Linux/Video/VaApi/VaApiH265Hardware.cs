@@ -49,11 +49,8 @@ internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
     /// <summary>The picture parameter buffer.</summary>
     private readonly VaBlock _pictureBlock = new(VaH265Layout.PictureSize);
 
-    /// <summary>The layout the tile boundaries were last taken from.</summary>
-    private H265PictureLayout? _layout;
-
-    /// <summary>The picture parameter set the layout was made from.</summary>
-    private H265PictureParameterSet? _layoutPictureParameterSet;
+    /// <summary>The retained tile boundaries and the parameter set they came from.</summary>
+    private VaH265TileLayoutCache _tileLayout;
 
     /// <summary>Initializes a new instance of the <see cref="VaApiH265Hardware"/> class.</summary>
     /// <param name="session">The hardware decoding context.</param>
@@ -109,29 +106,6 @@ internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
         var surfaces = sequenceParameterSet.Ordering.MaximumDecodedPictureBuffering + ExtraSurfaces;
         var session = VaDecoderSession.TryOpen(folder, MainProfile, sequenceParameterSet.Width, sequenceParameterSet.Height, surfaces, out failure);
         return session is null ? null : new(session);
-    }
-
-    /// <summary>Writes the tile columns and rows, in coding tree blocks.</summary>
-    /// <param name="block">The picture parameter buffer.</param>
-    /// <param name="sequenceParameterSet">The sequence parameter set.</param>
-    /// <param name="pictureParameterSet">The picture parameter set.</param>
-    internal void WriteTiles(VaBlock block, H265SequenceParameterSet sequenceParameterSet, H265PictureParameterSet pictureParameterSet)
-    {
-        if (!pictureParameterSet.Tiles.Enabled)
-        {
-            return;
-        }
-
-        if (_layout is null || !ReferenceEquals(_layoutPictureParameterSet, pictureParameterSet))
-        {
-            _layout = new(sequenceParameterSet, pictureParameterSet);
-            _layoutPictureParameterSet = pictureParameterSet;
-        }
-
-        block.Set(VaH265Layout.TileColumnsMinus1, (byte)(pictureParameterSet.Tiles.Columns - 1));
-        block.Set(VaH265Layout.TileRowsMinus1, (byte)(pictureParameterSet.Tiles.Rows - 1));
-        VaH265Writer.WriteSizes(block, VaH265Layout.ColumnWidthMinus1, VaH265Layout.ColumnWidthCount, _layout.ColumnBoundaries);
-        VaH265Writer.WriteSizes(block, VaH265Layout.RowHeightMinus1, VaH265Layout.RowHeightCount, _layout.RowBoundaries);
     }
 
     /// <summary>Picks the pictures the current one may refer to from the decoded picture buffer.</summary>
@@ -192,7 +166,7 @@ internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
         block.Set(VaH265Layout.ChromaBlueQuantiserOffset, (sbyte)pictureParameterSet.Quantization.ChromaBlueQuantiserOffset);
         block.Set(VaH265Layout.ChromaRedQuantiserOffset, (sbyte)pictureParameterSet.Quantization.ChromaRedQuantiserOffset);
         block.Set(VaH265Layout.Logarithm2ParallelMergeLevelMinus2, (byte)(pictureParameterSet.Log2ParallelMergeLevel - MergeLevelBase));
-        WriteTiles(block, sequenceParameterSet, pictureParameterSet);
+        VaH265Writer.WriteTiles(block, sequenceParameterSet, pictureParameterSet, ref _tileLayout);
         block.Set(VaH265Layout.SliceParsingFields, VaH265Writer.ParsingFields(picture));
         block.Set(VaH265Layout.NumberReferenceIndexList0DefaultMinus1, (byte)Math.Max(pictureParameterSet.NumberReferenceIndexL0Default - 1, 0));
         block.Set(VaH265Layout.NumberReferenceIndexList1DefaultMinus1, (byte)Math.Max(pictureParameterSet.NumberReferenceIndexL1Default - 1, 0));

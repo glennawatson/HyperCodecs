@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using HyperCodecs.Compat;
@@ -52,10 +53,18 @@ internal static class JpegQualityScale
     /// <summary>Sums a complete table directly from its zigzag wire order, rejecting zero entries.</summary>
     /// <param name="entries">The raw table bytes, or an empty span for a missing table.</param>
     /// <returns>The sum, or zero when the table is absent or contains zero entries.</returns>
-    internal static int Sum(ReadOnlySpan<byte> entries) => entries.Length switch
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static int Sum(ReadOnlySpan<byte> entries) => Sum(entries, Vector128.IsHardwareAccelerated);
+
+    /// <summary>Sums a table with the selected accumulator without changing wire order or zero validation.</summary>
+    /// <param name="entries">The raw quantization table bytes.</param>
+    /// <param name="vectorized">Whether to accumulate multiple entries at a time.</param>
+    /// <returns>The sum, or zero for an invalid table.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static int Sum(ReadOnlySpan<byte> entries, bool vectorized) => entries.Length switch
     {
-        JpegDiscreteCosineTransformOrder.Coefficients => entries.Contains((byte)0) ? 0 : SumBytes(entries),
-        JpegDiscreteCosineTransformOrder.Coefficients * sizeof(ushort) => MemoryMarshal.Cast<byte, ushort>(entries).Contains((ushort)0) ? 0 : SumWords(entries),
+        JpegDiscreteCosineTransformOrder.Coefficients => entries.Contains((byte)0) ? 0 : SumBytes(entries, vectorized),
+        JpegDiscreteCosineTransformOrder.Coefficients * sizeof(ushort) => MemoryMarshal.Cast<byte, ushort>(entries).Contains((ushort)0) ? 0 : SumWords(entries, vectorized),
         _ => 0,
     };
 
@@ -83,10 +92,11 @@ internal static class JpegQualityScale
 
     /// <summary>Sums the eight-bit entries with unsigned widening.</summary>
     /// <param name="source">The complete 64-entry byte table.</param>
+    /// <param name="vectorized">Whether to accumulate multiple entries at a time.</param>
     /// <returns>The total of its entries.</returns>
-    private static int SumBytes(ReadOnlySpan<byte> source)
+    private static int SumBytes(ReadOnlySpan<byte> source, bool vectorized)
     {
-        if (Vector128.IsHardwareAccelerated)
+        if (vectorized)
         {
             var sum = Vector128<ushort>.Zero;
             for (var offset = 0; offset < source.Length; offset += Vector128<byte>.Count)
@@ -108,10 +118,11 @@ internal static class JpegQualityScale
 
     /// <summary>Sums big-endian words by accumulating their byte positions independently.</summary>
     /// <param name="source">The complete 64-entry word table.</param>
+    /// <param name="vectorized">Whether to accumulate multiple entries at a time.</param>
     /// <returns>The total of its entries.</returns>
-    private static int SumWords(ReadOnlySpan<byte> source)
+    private static int SumWords(ReadOnlySpan<byte> source, bool vectorized)
     {
-        if (Vector128.IsHardwareAccelerated)
+        if (vectorized)
         {
             var high = Vector128<ushort>.Zero;
             var low = Vector128<ushort>.Zero;

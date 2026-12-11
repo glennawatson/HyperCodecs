@@ -6,12 +6,12 @@ using System.Diagnostics;
 
 namespace HyperCodecs.Imaging;
 
-/// <summary>The parts of an unsharp mask. It holds spans, so it is a ref struct, not a record.</summary>
+/// <summary>The weights and optional unsharp mask for a centred resampling pass.</summary>
 /// <param name="table">The Gaussian weights.</param>
 /// <param name="blurred">The working row the blur is written into.</param>
 /// <param name="amount">How far each pixel moves away from the blur.</param>
-[DebuggerDisplay("SharpenMask Amount {Amount}")]
-internal readonly ref struct SharpenMask(ReadOnlySpan<double> table, Span<byte> blurred, float amount)
+[DebuggerDisplay("CentredResample Amount {Amount}")]
+internal readonly ref struct CentredResample(ReadOnlySpan<double> table, Span<byte> blurred, float amount)
 {
     /// <summary>Gets the Gaussian weights.</summary>
     internal ReadOnlySpan<double> Table { get; } = table;

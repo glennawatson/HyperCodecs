@@ -125,8 +125,8 @@ public sealed partial class MpegVideoDecoderFuzzTests
             seed =>
             {
                 var outcome = DecodeStructured(seed);
-                rejected += outcome == Outcome.Rejected ? 1 : 0;
-                return outcome != Outcome.Broken;
+                rejected += outcome == MpegVideoFuzzOutcome.Rejected ? 1 : 0;
+                return outcome != MpegVideoFuzzOutcome.Broken;
             },
             seed: StructuredSeed,
             iter: StructuredCases,
@@ -137,7 +137,7 @@ public sealed partial class MpegVideoDecoderFuzzTests
     /// <summary>Decodes one random clip.</summary>
     /// <param name="seed">The seed of the clip.</param>
     /// <returns>The outcome, which is rejected if any picture was.</returns>
-    private static Outcome DecodeStructured(int seed)
+    private static MpegVideoFuzzOutcome DecodeStructured(int seed)
     {
         var random = new SeededRandom(seed);
         var kind = random.Next(MostPictures);
@@ -155,24 +155,24 @@ public sealed partial class MpegVideoDecoderFuzzTests
         byte[] configuration = [.. SequenceHeader, .. extension];
         using var decoder = Required.Value(VideoDecoders.Create(new(0, MediaTrackKind.Video, MediaCodec.Mpeg2Video, 0, 0, 0, Side, Side, configuration)));
         var first = interlaced ? [.. IntraTopField, .. IntraBottomField] : IntraFrame;
-        if (DecodePacket(decoder, first) != Outcome.Whole)
+        if (MpegVideoFuzzChecks.DecodePacket(decoder, first) != MpegVideoFuzzOutcome.Whole)
         {
-            return Outcome.Broken;
+            return MpegVideoFuzzOutcome.Broken;
         }
 
-        var result = Outcome.Whole;
+        var result = MpegVideoFuzzOutcome.Whole;
         var count = 1 + random.Next(MostPictures);
         for (var index = 0; index < count; index++)
         {
             var fields = interlaced && random.Next(MostPictures) != 0;
             var packet = RandomPicture(random, interlaced, fields);
-            var outcome = DecodePacket(decoder, packet);
-            if (outcome == Outcome.Broken)
+            var outcome = MpegVideoFuzzChecks.DecodePacket(decoder, packet);
+            if (outcome == MpegVideoFuzzOutcome.Broken)
             {
                 return outcome;
             }
 
-            result = outcome == Outcome.Rejected ? outcome : result;
+            result = outcome == MpegVideoFuzzOutcome.Rejected ? outcome : result;
         }
 
         return result;

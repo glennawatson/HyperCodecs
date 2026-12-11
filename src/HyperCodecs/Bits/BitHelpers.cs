@@ -5,7 +5,7 @@
 namespace HyperCodecs.Bits;
 
 /// <summary>Reading helpers that the bit reader does not give directly.</summary>
-internal static class BitHelpers
+public static class BitHelpers
 {
     /// <summary>The most bits the reader skips at once.</summary>
     private const int SkipStep = 32;
@@ -16,7 +16,7 @@ internal static class BitHelpers
     /// <summary>Skips any number of bits.</summary>
     /// <param name="reader">The bits.</param>
     /// <param name="count">The number of bits to skip.</param>
-    internal static void Skip(ref MostSignificantBitReader reader, int count)
+    public static void Skip(ref MostSignificantBitReader reader, int count)
     {
         while (count > SkipStep)
         {
@@ -30,5 +30,5 @@ internal static class BitHelpers
     /// <summary>Finds the number of bits needed to code values from 0 up to a count, Ceil(Log2(count)).</summary>
     /// <param name="count">The number of values.</param>
     /// <returns>The bits; 0 when there is one value.</returns>
-    internal static int CeilLog2(int count) => count <= 1 ? 0 : WordBits - System.Numerics.BitOperations.LeadingZeroCount((uint)(count - 1));
+    public static int CeilLog2(int count) => count <= 1 ? 0 : WordBits - System.Numerics.BitOperations.LeadingZeroCount((uint)(count - 1));
 }

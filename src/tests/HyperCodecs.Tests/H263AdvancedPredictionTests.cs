@@ -65,8 +65,8 @@ public sealed class H263AdvancedPredictionTests
         var encoder = H263Encoder.Create(Width, Height, Quantizer, new(H263MotionMode.ExtendedBounded, default, default, false, H263IntraPrediction.Disabled));
         _ = encoder.Encode(frame, false, encoded, cancellationToken);
         using var decoder = MakeDecoder();
-        _ = Decode(decoder, encoded.WrittenSpan, cancellationToken);
-        var predicted = Decode(decoder, MakePredictedPacket(separateSlices), cancellationToken);
+        _ = VideoFixtures.DecodeFirst(decoder, encoded.WrittenSpan, cancellationToken);
+        var predicted = VideoFixtures.DecodeFirst(decoder, MakePredictedPacket(separateSlices), cancellationToken);
         await Assert.That(predicted.Y[Height - 1]).IsEqualTo(expected);
         await Assert.That(predicted.Y[0]).IsEqualTo(DarkSample);
         await Assert.That(predicted.U.AsSpan().SequenceEqual(frame.U)).IsTrue();
@@ -86,7 +86,7 @@ public sealed class H263AdvancedPredictionTests
         var encoded = new ArrayBufferWriter<byte>();
         _ = encoder.Encode(frame, false, encoded, cancellationToken);
         using var decoder = MakeDecoder();
-        _ = Decode(decoder, encoded.WrittenSpan, cancellationToken);
+        _ = VideoFixtures.DecodeFirst(decoder, encoded.WrittenSpan, cancellationToken);
         encoded.ResetWrittenCount();
         frame.Y.AsSpan().Fill(LightSample);
         _ = encoder.Encode(frame, false, [UpdatedQuantizer, UpdatedQuantizer], encoded, cancellationToken);
@@ -94,7 +94,7 @@ public sealed class H263AdvancedPredictionTests
         var header = H263PictureHeader.Read(ref bits, default, cancellationToken);
         var quantizer = header.Quantizer;
         var macroblock = H263Macroblock.Read(ref bits, true, header.Options, ref quantizer);
-        var decoded = Decode(decoder, encoded.WrittenSpan, cancellationToken);
+        var decoded = VideoFixtures.DecodeFirst(decoder, encoded.WrittenSpan, cancellationToken);
         await Assert.That(header.Motion.UsesAdvancedPrediction).IsTrue();
         await Assert.That(macroblock.Mode).IsEqualTo(H263MacroblockMode.InterWithFourVectorsAndQuantizer);
         await Assert.That(quantizer).IsEqualTo((int)UpdatedQuantizer);
@@ -155,18 +155,4 @@ public sealed class H263AdvancedPredictionTests
     /// <summary>Creates the decoder through the public video dispatch.</summary>
     /// <returns>The decoder for the test track.</returns>
     private static H263Decoder MakeDecoder() => (H263Decoder)Required.Value(VideoDecoders.Create(new(0, MediaTrackKind.Video, MediaCodec.H263, 0, 0, 0, Width, Height, default)));
-
-    /// <summary>Decodes a single picture packet.</summary>
-    /// <param name="decoder">The decoder retaining reference state.</param>
-    /// <param name="bytes">The coded picture payload.</param>
-    /// <param name="cancellationToken">Cancels decoding.</param>
-    /// <returns>The displayed frame.</returns>
-    private static VideoFrame Decode(H263Decoder decoder, ReadOnlySpan<byte> bytes, CancellationToken cancellationToken)
-    {
-        var packet = new MediaPacket();
-        bytes.CopyTo(packet.Begin(0, bytes.Length, 0, 1, false));
-        List<VideoFrame> pictures = [];
-        decoder.Decode(packet, pictures, cancellationToken);
-        return pictures[0];
-    }
 }

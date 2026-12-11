@@ -30,15 +30,15 @@ public sealed class Mp2ContainerTests
     [Arguments("mp4-mp2-stereo.mp4", "mp2-stereo-44100-128k")]
     public async Task Container_HoldsAnMp2TrackThatDecodes(string file, string reference)
     {
-        using var container = MpegAudioTestFiles.Open(file);
-        var expected = MpegAudioTestFiles.Decode($"{reference}.reference.flac");
+        using var container = AudioTestFiles.Open(file);
+        var expected = AudioTestFiles.Decode($"{reference}.reference.flac", CancellationToken.None);
 
         await Assert.That(container.Tracks[0].Codec).IsEqualTo(MediaCodec.Mp2);
         await Assert.That(container.Tracks[0].SampleRate).IsEqualTo(SampleRate);
         await Assert.That(container.Tracks[0].Channels).IsEqualTo(StereoChannels);
-        var decoded = MpegAudioTestFiles.Decode(container);
+        var decoded = AudioTestFiles.Decode(container, CancellationToken.None);
 
         await Assert.That(decoded.Count).IsEqualTo(expected.Count);
-        await Assert.That(MpegAudioTestFiles.LargestDifference(decoded.Samples, expected.Samples)).IsLessThanOrEqualTo(MpegAudioTestFiles.Tolerance);
+        await Assert.That(AudioTestFiles.LargestDifference(decoded.Samples, expected.Samples)).IsLessThanOrEqualTo(AudioTestFiles.Tolerance);
     }
 }

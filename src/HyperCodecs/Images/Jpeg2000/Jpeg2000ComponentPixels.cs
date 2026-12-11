@@ -129,21 +129,23 @@ internal static class Jpeg2000ComponentPixels
         }
     }
 
-    /// <summary>Applies the reversible component transform to a chunk of three planes.</summary>
+    /// <summary>Restores the colour components in a chunk of three planes.</summary>
+    /// <typeparam name="T">Either a reversible integer or an irreversible float.</typeparam>
     /// <param name="first">Luma, replaced with red.</param>
     /// <param name="second">Blue difference, replaced with green.</param>
     /// <param name="third">Red difference, replaced with blue.</param>
-    private static void RestoreColor(Span<int> first, Span<int> second, Span<int> third)
+    private static void RestoreColor<T>(Span<T> first, Span<T> second, Span<T> third)
+        where T : unmanaged
     {
         var index = 0;
         if (Vector128.IsHardwareAccelerated)
         {
-            for (; index <= first.Length - Vector128<int>.Count; index += Vector128<int>.Count)
+            for (; index <= first.Length - Vector128<T>.Count; index += Vector128<T>.Count)
             {
                 var red = Vector128.LoadUnsafe(in first[index]);
                 var green = Vector128.LoadUnsafe(in second[index]);
                 var blue = Vector128.LoadUnsafe(in third[index]);
-                Jpeg2000Pixels.Restore(ref red, ref green, ref blue);
+                Jpeg2000Pixels.RestoreSamples(ref red, ref green, ref blue);
                 red.StoreUnsafe(ref first[index]);
                 green.StoreUnsafe(ref second[index]);
                 blue.StoreUnsafe(ref third[index]);
@@ -152,34 +154,7 @@ internal static class Jpeg2000ComponentPixels
 
         for (; index < first.Length; index++)
         {
-            Jpeg2000Pixels.Restore(ref first[index], ref second[index], ref third[index]);
-        }
-    }
-
-    /// <summary>Applies the irreversible component transform to a chunk of three planes.</summary>
-    /// <param name="first">Luma, replaced with red.</param>
-    /// <param name="second">Blue difference, replaced with green.</param>
-    /// <param name="third">Red difference, replaced with blue.</param>
-    private static void RestoreColor(Span<float> first, Span<float> second, Span<float> third)
-    {
-        var index = 0;
-        if (Vector128.IsHardwareAccelerated)
-        {
-            for (; index <= first.Length - Vector128<float>.Count; index += Vector128<float>.Count)
-            {
-                var red = Vector128.LoadUnsafe(in first[index]);
-                var green = Vector128.LoadUnsafe(in second[index]);
-                var blue = Vector128.LoadUnsafe(in third[index]);
-                Jpeg2000Pixels.Restore(ref red, ref green, ref blue);
-                red.StoreUnsafe(ref first[index]);
-                green.StoreUnsafe(ref second[index]);
-                blue.StoreUnsafe(ref third[index]);
-            }
-        }
-
-        for (; index < first.Length; index++)
-        {
-            Jpeg2000Pixels.Restore(ref first[index], ref second[index], ref third[index]);
+            Jpeg2000Pixels.RestoreSamples(ref first[index], ref second[index], ref third[index]);
         }
     }
 

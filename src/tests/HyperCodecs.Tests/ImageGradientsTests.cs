@@ -76,6 +76,39 @@ public sealed class ImageGradientsTests
         await Assert.That((int)frame.Pixels[Middle * PixelBytes]).IsBetween(Halfway - (Leeway * PixelBytes), Halfway + (Leeway * PixelBytes));
     }
 
+    /// <summary>Checks that covering a blue row with red either replaces or adds to it, including the last partial vector.</summary>
+    /// <param name="blend">The rule for combining the colours.</param>
+    /// <param name="expected">The colour of every resulting pixel in hexadecimal.</param>
+    /// <param name="cancellationToken">Cancels the fills.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    [Arguments(ImageBlendMode.SourceOver, "FF0000FF")]
+    [Arguments(ImageBlendMode.Plus, "FF00FFFF")]
+    public async Task Fill_SolidGradient_BlendsTheWholeRow(ImageBlendMode blend, string expected, CancellationToken cancellationToken)
+    {
+        using var frame = ImageFrame.Create(new(Width, 1));
+        var area = ImageRectangle.Cover(frame.Size);
+        ImageFill.Fill(frame, area, Blue, ImageBlendMode.Source, cancellationToken);
+        var gradient = ImageGradient.Linear(Vector2.Zero, Vector2.UnitX, [new(0, Red), new(1, Red)], ImageGradientSpread.Pad);
+        ImageGradients.Fill(frame, area, gradient, blend, cancellationToken);
+        await Assert.That(Convert.ToHexString(frame.Pixels)).IsEqualTo(string.Concat(Enumerable.Repeat(expected, Width)));
+    }
+
+    /// <summary>Checks that painting outside the frame leaves the pixels alone, and unknown modes are refused.</summary>
+    /// <param name="cancellationToken">Cancels the fill.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Fill_OutsideFrame_LeavesThePixelAndRejectsUnknownBlend(CancellationToken cancellationToken)
+    {
+        using var frame = ImageFrame.Create(new(1, 1));
+        var gradient = ImageGradient.Linear(Vector2.Zero, Vector2.UnitX, [new(0, Red), new(1, Red)], ImageGradientSpread.Pad);
+        var outside = new ImageRectangle(1, 0, 1, 1);
+        ImageGradients.Fill(frame, outside, gradient, ImageBlendMode.Source, cancellationToken);
+        await Assert.That(Convert.ToHexString(frame.Pixels)).IsEqualTo("00000000");
+        await Assert.That(() => ImageGradients.Fill(frame, outside, gradient, (ImageBlendMode)(-1), cancellationToken))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
     /// <summary>Checks a fade from red to clear keeps red at full strength for its alpha, since stops blend premultiplied.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

@@ -82,6 +82,27 @@ public sealed class ImageToneTests
         await Assert.That(Convert.ToHexString(frame.Pixels)).IsEqualTo("00808080");
     }
 
+    /// <summary>Checks that an identity tone table preserves the premultiplied channels exactly.</summary>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Apply_Identity_PreservesThePixel(CancellationToken cancellationToken)
+    {
+        using var frame = ImageFrame.Create(new(1, 1));
+        Convert.FromHexString("473D1780").CopyTo(frame.Pixels);
+        ImageTone.Apply(frame, ImageTones.Gamma(1), cancellationToken);
+        await Assert.That(Convert.ToHexString(frame.Pixels)).IsEqualTo("473D1780");
+    }
+
+    /// <summary>Checks there is no nonzero percentile to report without counted pixels.</summary>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Percentile_EmptyHistogram_ReturnsZero()
+    {
+        var histogram = new ImageHistogram();
+        await Assert.That(ImageHistogram.Percentile(histogram.Red, 1)).IsEqualTo(0);
+    }
+
     /// <summary>Checks unusable arguments are refused.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

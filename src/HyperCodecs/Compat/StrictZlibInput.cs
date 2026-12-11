@@ -3,6 +3,8 @@
 // See LICENSE.md in the project root for full license information.
 
 #if !NET11_0_OR_GREATER
+using System.Runtime.CompilerServices;
+
 namespace HyperCodecs.Compat;
 
 /// <summary>Lets the stream inflater distinguish a missing zlib trailer from a finished stream.</summary>
@@ -58,14 +60,7 @@ internal sealed class StrictZlibInput(ReadOnlyMemory<byte> source) : Stream
     public override unsafe int Read(Span<byte> buffer)
     {
         var sourceBytes = _borrowedAddress == 0 ? _source.Span : new ReadOnlySpan<byte>((void*)_borrowedAddress, _borrowedLength);
-        var remaining = sourceBytes[_position..];
-        if (remaining.IsEmpty && !buffer.IsEmpty)
-        {
-            throw new InvalidDataException("Truncated zlib stream.");
-        }
-
-        var count = Math.Min(buffer.Length, remaining.Length);
-        remaining[..count].CopyTo(buffer);
+        var count = CopyAvailable(sourceBytes[_position..], buffer, "Truncated zlib stream.");
         _position += count;
         return count;
     }
@@ -81,6 +76,25 @@ internal sealed class StrictZlibInput(ReadOnlyMemory<byte> source) : Stream
 
     /// <inheritdoc />
     public override void Flush() => throw new NotSupportedException();
+
+    /// <summary>Copies available compressed input, failing when an inflater asks for data after the payload.</summary>
+    /// <param name="remaining">The bytes left in the current payload.</param>
+    /// <param name="buffer">The inflater's output span.</param>
+    /// <param name="truncated">The error when a nonempty read cannot be satisfied.</param>
+    /// <returns>The bytes copied from the payload.</returns>
+    /// <exception cref="InvalidDataException">The inflater needs bytes after the end of the payload.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static int CopyAvailable(ReadOnlySpan<byte> remaining, Span<byte> buffer, string truncated)
+    {
+        if (remaining.IsEmpty && !buffer.IsEmpty)
+        {
+            throw new InvalidDataException(truncated);
+        }
+
+        var count = Math.Min(buffer.Length, remaining.Length);
+        remaining[..count].CopyTo(buffer);
+        return count;
+    }
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)

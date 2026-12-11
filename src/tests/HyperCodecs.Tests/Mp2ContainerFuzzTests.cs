@@ -15,9 +15,6 @@ public sealed class Mp2ContainerFuzzTests
     /// <summary>The cases tried for each test.</summary>
     private const int Cases = 512;
 
-    /// <summary>The most bytes a case changes.</summary>
-    private const int MostChanges = 8;
-
     /// <summary>The most bytes of a random file.</summary>
     private const int MaximumRandomBytes = 4_096;
 
@@ -34,10 +31,8 @@ public sealed class Mp2ContainerFuzzTests
     [Arguments("mp1-padded-44100-192k.mp1")]
     public async Task Open_DamagedFile_OpensOrNotWithoutThrowing(string name)
     {
-        var file = await File.ReadAllBytesAsync(MpegAudioTestFiles.PathOf(name));
-        var changes = Gen.Select(Gen.Int[0, file.Length - 1], Gen.Byte, static (position, value) => new Mp2ContainerFuzzChange(position, value)).Array[1, MostChanges];
-        Gen.Select(changes, Gen.Int[1, file.Length], static (edits, length) => new Mp2ContainerFuzzDamage(edits, length))
-            .Sample(damage => ReadAll(Damage(file, damage)), seed: Seed, iter: Cases, threads: 1);
+        var file = await File.ReadAllBytesAsync(AudioTestFiles.PathOf(name));
+        ContainerFuzzCases.DamagedFiles(file).Sample(static damage => ReadAll(damage.Apply()), seed: Seed, iter: Cases, threads: 1);
         await Assert.That(file.Length).IsGreaterThan(0);
     }
 
@@ -49,24 +44,6 @@ public sealed class Mp2ContainerFuzzTests
         var random = Gen.Byte.Array[0, MaximumRandomBytes];
         random.Sample(ReadAll, seed: Seed, iter: Cases, threads: 1);
         await Assert.That(random).IsNotNull();
-    }
-
-    /// <summary>Applies a damage case to a copy of a file.</summary>
-    /// <param name="file">The file.</param>
-    /// <param name="damage">The case.</param>
-    /// <returns>The damaged copy.</returns>
-    private static byte[] Damage(byte[] file, Mp2ContainerFuzzDamage damage)
-    {
-        var copy = file.AsSpan(0, damage.Length).ToArray();
-        foreach (var change in damage.Changes)
-        {
-            if (change.Position < copy.Length)
-            {
-                copy[change.Position] = change.Value;
-            }
-        }
-
-        return copy;
     }
 
     /// <summary>Opens a file, reads every packet, and seeks; any exception fails the case.</summary>
@@ -88,14 +65,4 @@ public sealed class Mp2ContainerFuzzTests
         _ = container.Seek(container.Duration / Halves);
         _ = container.ReadPacket(packet);
     }
-
-    /// <summary>One byte changed in a damaged file.</summary>
-    /// <param name="Position">The offset of the byte.</param>
-    /// <param name="Value">The new value.</param>
-    private sealed record Mp2ContainerFuzzChange(int Position, byte Value);
-
-    /// <summary>A damaged file: bytes changed and the end cut off.</summary>
-    /// <param name="Changes">The changed bytes.</param>
-    /// <param name="Length">The bytes kept.</param>
-    private sealed record Mp2ContainerFuzzDamage(Mp2ContainerFuzzChange[] Changes, int Length);
 }

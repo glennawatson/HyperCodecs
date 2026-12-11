@@ -27,11 +27,13 @@ internal static class H265InterpolationWide
     internal static bool IsWide(bool accelerated, int lanes) => accelerated && lanes > Vector128<short>.Count;
 
     /// <summary>Repeats each tap of a filter in every lane of a wide vector.</summary>
+    /// <typeparam name="T">The filter's 16- or 32-bit signed tap type.</typeparam>
     /// <param name="taps">The taps, each in every lane of a 128 bit vector.</param>
     /// <param name="store">Room for at least as many vectors as taps.</param>
     /// <param name="wide">Whether the processor has wide vectors.</param>
     /// <returns>The wide taps, or nothing when the processor has no wide vectors.</returns>
-    internal static ReadOnlySpan<Vector<short>> ShortTaps(ReadOnlySpan<Vector128<short>> taps, Span<Vector<short>> store, bool wide)
+    internal static ReadOnlySpan<Vector<T>> WidenTaps<T>(ReadOnlySpan<Vector128<short>> taps, Span<Vector<T>> store, bool wide)
+        where T : unmanaged, IBinaryInteger<T>
     {
         if (!wide)
         {
@@ -40,27 +42,7 @@ internal static class H265InterpolationWide
 
         for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
         {
-            store[tapIndex] = new(taps[tapIndex].GetElement(0));
-        }
-
-        return store[..taps.Length];
-    }
-
-    /// <summary>Repeats each tap of a filter in every lane of a wide vector of 32 bit values.</summary>
-    /// <param name="taps">The taps, each in every lane of a 128 bit vector.</param>
-    /// <param name="store">Room for at least as many vectors as taps.</param>
-    /// <param name="wide">Whether the processor has wide vectors.</param>
-    /// <returns>The wide taps, or nothing when the processor has no wide vectors.</returns>
-    internal static ReadOnlySpan<Vector<int>> IntTaps(ReadOnlySpan<Vector128<short>> taps, Span<Vector<int>> store, bool wide)
-    {
-        if (!wide)
-        {
-            return default;
-        }
-
-        for (var tapIndex = 0; tapIndex < taps.Length; tapIndex++)
-        {
-            store[tapIndex] = new(taps[tapIndex].GetElement(0));
+            store[tapIndex] = new(T.CreateTruncating(taps[tapIndex].GetElement(0)));
         }
 
         return store[..taps.Length];

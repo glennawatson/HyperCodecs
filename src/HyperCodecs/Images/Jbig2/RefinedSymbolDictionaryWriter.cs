@@ -22,7 +22,7 @@ internal static class RefinedSymbolDictionaryWriter
     /// <param name="token">Cancels sorting, coding and writing.</param>
     internal static void Write(scoped BilevelSymbolLayout layout, scoped Span<int> identifiers, scoped ref FaxPayloadStorage payload, CancellationToken token)
     {
-        DictionaryScratch<RefinedSymbol> order = default;
+        DictionaryScratch<Jbig2SymbolOrder> order = default;
         try
         {
             for (var index = 0; index < layout.Symbols.Length; index++)
@@ -34,7 +34,7 @@ internal static class RefinedSymbolDictionaryWriter
                 }
             }
 
-            order.Written.Sort(Compare);
+            order.Written.Sort();
             WriteHeader(identifiers.Length, order.Count, ref payload);
             Span<byte> staging = stackalloc byte[Jbig2HuffmanWriter.ScratchLength];
             scoped var encoder = new ArithmeticEncoder(ref payload, staging);
@@ -45,22 +45,6 @@ internal static class RefinedSymbolDictionaryWriter
         {
             order.Release();
         }
-    }
-
-    /// <summary>Orders definitions by height class, then width and original identifier.</summary>
-    /// <param name="left">The first glyph.</param>
-    /// <param name="right">The second glyph.</param>
-    /// <returns>The relative order of the two definitions.</returns>
-    private static int Compare(RefinedSymbol left, RefinedSymbol right)
-    {
-        var height = left.Size.Height.CompareTo(right.Size.Height);
-        if (height != 0)
-        {
-            return height;
-        }
-
-        var width = left.Size.Width.CompareTo(right.Size.Width);
-        return width != 0 ? width : left.Identifier.CompareTo(right.Identifier);
     }
 
     /// <summary>Writes the flags, generic adaptive coordinates and exported and new symbol counts.</summary>
@@ -86,7 +70,7 @@ internal static class RefinedSymbolDictionaryWriter
     /// <param name="token">Cancels refinement coding.</param>
     private static void WriteClasses(
         scoped ref ArithmeticEncoder encoder,
-        scoped ReadOnlySpan<RefinedSymbol> order,
+        scoped ReadOnlySpan<Jbig2SymbolOrder> order,
         scoped BilevelSymbolLayout layout,
         scoped Span<int> symbolIdentifiers,
         CancellationToken token)
@@ -141,9 +125,4 @@ internal static class RefinedSymbolDictionaryWriter
 
         ArithmeticIntegers.Write(ref encoder, states, IntegerContext.Height, height - previous);
     }
-
-    /// <summary>A refined bitmap's height-class key and its original glyph identifier.</summary>
-    /// <param name="Size">The exact bitmap dimensions.</param>
-    /// <param name="Identifier">The glyph's discovery order identifier.</param>
-    private readonly record struct RefinedSymbol(ImageSize Size, int Identifier);
 }

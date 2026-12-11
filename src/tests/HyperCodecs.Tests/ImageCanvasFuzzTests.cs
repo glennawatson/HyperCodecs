@@ -82,7 +82,7 @@ public sealed class ImageCanvasFuzzTests
     /// <returns>Whether every pixel matches.</returns>
     private static bool ResizeMatches(CanvasCase canvas)
     {
-        using var source = Pixels(canvas.Source, canvas.Seed);
+        using var source = ImageTestPixels.Create(canvas.Source, canvas.Seed, CancellationToken.None);
         using var result = ImageCanvas.Resize(source, canvas.Target, canvas.Anchor, canvas.Background, CancellationToken.None);
         var place = ImageAnchors.Place(canvas.Source, canvas.Target, canvas.Anchor);
         return result.Size == canvas.Target && Matches(source, result, place.X, place.Y, canvas.Background);
@@ -93,7 +93,7 @@ public sealed class ImageCanvasFuzzTests
     /// <returns>Whether every pixel matches.</returns>
     private static bool PadMatches(PadCase pad)
     {
-        using var source = Pixels(pad.Source, pad.Seed);
+        using var source = ImageTestPixels.Create(pad.Source, pad.Seed, CancellationToken.None);
         var width = pad.Source.Width + pad.Thickness.Left + pad.Thickness.Right;
         var height = pad.Source.Height + pad.Thickness.Top + pad.Thickness.Bottom;
         if (width <= 0 || height <= 0)
@@ -178,28 +178,6 @@ public sealed class ImageCanvasFuzzTests
         const int BlueShift = 16;
         const int AlphaShift = 24;
         return new((byte)word, (byte)(word >> GreenShift), (byte)(word >> BlueShift), (byte)(word >> AlphaShift));
-    }
-
-    /// <summary>Makes a frame of seeded pixels.</summary>
-    /// <param name="size">The size.</param>
-    /// <param name="seed">The seed.</param>
-    /// <returns>The frame.</returns>
-    private static ImageFrame Pixels(ImageSize size, uint seed)
-    {
-        const int FirstShift = 13;
-        const int SecondShift = 17;
-        const int ThirdShift = 5;
-        var straight = new byte[size.RedGreenBlueAlphaByteCount];
-        var state = seed | 1;
-        for (var index = 0; index < straight.Length; index++)
-        {
-            state ^= state << FirstShift;
-            state ^= state >> SecondShift;
-            state ^= state << ThirdShift;
-            straight[index] = (byte)state;
-        }
-
-        return ImageFrame.FromStraight(straight, size, CancellationToken.None);
     }
 
     /// <summary>A generated canvas resize.</summary>

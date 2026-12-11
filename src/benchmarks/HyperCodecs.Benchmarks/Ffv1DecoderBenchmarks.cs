@@ -49,14 +49,7 @@ public class Ffv1DecoderBenchmarks
     /// <summary>Decodes and recycles a complete picture without growing storage.</summary>
     /// <returns>The number of luma samples.</returns>
     [Benchmark]
-    public int DecodeFrame()
-    {
-        Required.Value(_decoder).Decode(_packet, _frames);
-        var frame = _frames[0];
-        _frames.Clear();
-        _decoder.Recycle(frame);
-        return frame.Y.Length;
-    }
+    public int DecodeFrame() => Ffv1BenchmarkPictures.DecodeLumaSize(Required.Value(_decoder), _packet, _frames, wide: false);
 
     /// <summary>Generates gradients with larger local changes at a sparse grid of locations.</summary>
     /// <param name="bias">An offset that distinguishes the chroma planes.</param>

@@ -29,6 +29,11 @@ internal static class ContainerFuzzCases
     /// <returns>The file bytes.</returns>
     internal static byte[] ReadFixture(string name) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
 
+    /// <summary>Generates the same container edits for each seed.</summary>
+    /// <param name="file">The original fixture.</param>
+    /// <returns>The damaged file generator.</returns>
+    internal static Gen<FuzzDamagedFile> DamagedFiles(byte[] file) => FixtureByteCopies.Changes(file, MostChanges);
+
     /// <summary>Changes some bytes of a file and cuts off its end, then opens and reads the result; only a format error is allowed.</summary>
     /// <param name="file">The undamaged file.</param>
     internal static void CheckDamagedFiles(byte[] file) => CheckDamagedFiles(file, Seed, Cases);
@@ -74,42 +79,31 @@ internal static class ContainerFuzzCases
         }
     }
 
+    /// <summary>Reads through a fixture and seeks to its midpoint without swallowing failures.</summary>
+    /// <param name="file">The fixture bytes.</param>
+    /// <param name="cancellationToken">Cancels between packets.</param>
+    internal static void ReadAndSeek(byte[] file, CancellationToken cancellationToken)
+    {
+        using var container = MediaContainers.Open(new MemoryStream(file));
+        if (container is null)
+        {
+            return;
+        }
+
+        var packet = new MediaPacket();
+        while (container.ReadPacket(packet))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _ = container.Duration;
+        }
+
+        _ = container.Seek(container.Duration / Halves);
+    }
+
     /// <summary>Changes some bytes of a file and cuts off its end, then opens and reads the result; only a format error is allowed.</summary>
     /// <param name="file">The undamaged file.</param>
     /// <param name="seed">The CsCheck seed.</param>
     /// <param name="cases">The number of damaged files to try.</param>
-    private static void CheckDamagedFiles(byte[] file, string seed, int cases)
-    {
-        var changes = Gen.Select(Gen.Int[0, file.Length - 1], Gen.Byte, static (position, value) => new Change(position, value)).Array[1, MostChanges];
-        Gen.Select(changes, Gen.Int[1, file.Length], static (edits, length) => new Damage(edits, length))
-            .Sample(damage => ReadAll(Apply(file, damage)), seed: seed, iter: cases, threads: 1);
-    }
-
-    /// <summary>Applies a damage case to a copy of a file.</summary>
-    /// <param name="file">The file.</param>
-    /// <param name="damage">The case.</param>
-    /// <returns>The damaged copy.</returns>
-    private static byte[] Apply(byte[] file, Damage damage)
-    {
-        var copy = file.AsSpan(0, damage.Length).ToArray();
-        foreach (var change in damage.Changes)
-        {
-            if (change.Position < copy.Length)
-            {
-                copy[change.Position] = change.Value;
-            }
-        }
-
-        return copy;
-    }
-
-    /// <summary>One byte changed in a damaged file.</summary>
-    /// <param name="Position">The offset of the byte.</param>
-    /// <param name="Value">The new value.</param>
-    private sealed record Change(int Position, byte Value);
-
-    /// <summary>A damaged file: bytes changed and the end cut off.</summary>
-    /// <param name="Changes">The changed bytes.</param>
-    /// <param name="Length">The bytes kept.</param>
-    private sealed record Damage(Change[] Changes, int Length);
+    private static void CheckDamagedFiles(byte[] file, string seed, int cases) =>
+        DamagedFiles(file).Sample(static damage => ReadAll(damage.Apply()), seed: seed, iter: cases, threads: 1);
 }

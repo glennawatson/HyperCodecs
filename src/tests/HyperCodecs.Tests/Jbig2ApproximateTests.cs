@@ -41,7 +41,7 @@ public sealed class Jbig2ApproximateTests
         await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(globals.WrittenSpan[ExportsOffset..])).IsEqualTo(1U);
         await Assert.That(commonPage.WrittenSpan[PageFlagsOffset] & 1).IsEqualTo(1);
         await Assert.That(variantPage.WrittenSpan[PageFlagsOffset] & 1).IsEqualTo(1);
-        await Assert.That(RegionType(variantPage, token)).IsEqualTo(SegmentPayloads.LosslessText);
+        await Assert.That(Jbig2TestStream.RegionType(variantPage, token)).IsEqualTo(SegmentPayloads.LosslessText);
         await Assert.That(DecodedEquals(commonPage, globals, common, size, token)).IsTrue();
         await Assert.That(DecodedEquals(variantPage, globals, variant, size, token)).IsTrue();
 
@@ -86,7 +86,7 @@ public sealed class Jbig2ApproximateTests
         var counts = globals.WrittenMemory[(refinements.DataOffset + CountOffset)..];
         await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(counts.Span)).IsEqualTo(TotalExports);
         await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(counts.Span[sizeof(uint)..])).IsEqualTo(NewGlyphs);
-        await Assert.That(RegionType(second, token)).IsEqualTo(SegmentPayloads.LosslessText);
+        await Assert.That(Jbig2TestStream.RegionType(second, token)).IsEqualTo(SegmentPayloads.LosslessText);
         await Assert.That(DecodedEquals(first, globals, common, size, token)).IsTrue();
         await Assert.That(DecodedEquals(second, globals, varied, size, token)).IsTrue();
     }
@@ -115,8 +115,8 @@ public sealed class Jbig2ApproximateTests
         await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(globals.WrittenSpan[ExportsOffset..])).IsEqualTo(Exports);
         await Assert.That(commonPage.WrittenSpan[PageFlagsOffset] & 1).IsEqualTo(1);
         await Assert.That(rarePage.WrittenSpan[PageFlagsOffset] & 1).IsEqualTo(0);
-        await Assert.That(RegionType(commonPage, token)).IsEqualTo(SegmentPayloads.LosslessText);
-        await Assert.That(RegionType(rarePage, token)).IsEqualTo(SegmentPayloads.ImmediateText);
+        await Assert.That(Jbig2TestStream.RegionType(commonPage, token)).IsEqualTo(SegmentPayloads.LosslessText);
+        await Assert.That(Jbig2TestStream.RegionType(rarePage, token)).IsEqualTo(SegmentPayloads.ImmediateText);
         await Assert.That(DecodedEquals(commonPage, globals, common, size, token)).IsTrue();
         await Assert.That(DecodedEquals(rarePage, globals, expected, size, token)).IsTrue();
     }
@@ -246,16 +246,6 @@ public sealed class Jbig2ApproximateTests
         }
 
         return expected.AsSpan().SequenceEqual(decoded);
-    }
-
-    /// <summary>Gets the type of the local bitmap segment.</summary>
-    /// <param name="page">The encoded local output.</param>
-    /// <param name="token">Cancels reading.</param>
-    /// <returns>The bitmap segment type, or zero when absent.</returns>
-    private static byte RegionType(ArrayBufferWriter<byte> page, CancellationToken token)
-    {
-        var reader = new Jbig2SegmentReader(page.WrittenSpan, embedded: true, token);
-        return reader.TryRead(out _, token) && reader.TryRead(out var region, token) ? region.Type : (byte)0;
     }
 
     /// <summary>The generated parameters of one approximation trial.</summary>

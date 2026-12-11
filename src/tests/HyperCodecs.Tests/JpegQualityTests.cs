@@ -251,7 +251,8 @@ public sealed class JpegQualityTests
             }
         }
 
-        return JpegQualityScale.Sum(bytes) == (values.AsSpan().Contains(0) ? 0 : values.Sum());
+        var reference = values.AsSpan().Contains(0) ? 0 : values.Sum();
+        return JpegQualityScale.Sum(bytes, vectorized: false) == reference && JpegQualityScale.Sum(bytes, vectorized: true) == reference;
     }
 
     /// <summary>Builds a header with a single DQT and no entropy data.</summary>

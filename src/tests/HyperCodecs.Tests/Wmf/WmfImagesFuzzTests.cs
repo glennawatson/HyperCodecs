@@ -31,7 +31,7 @@ public sealed class WmfImagesFuzzTests
     {
         var seed = Seed();
         Gen.Select(Gen.Int[0, seed.Length - 1], Gen.Byte, static (offset, value) => new Alteration(offset, value))
-            .Sample(alteration => RendersSafely(Altered(seed, alteration), cancellationToken), iter: Samples, threads: 1);
+            .Sample(alteration => RendersSafely(FixtureByteCopies.ReplaceByte(seed, alteration.Offset, alteration.Value), cancellationToken), iter: Samples, threads: 1);
     }
 
     /// <summary>Cuts a valid file short and renders it.</summary>
@@ -51,7 +51,7 @@ public sealed class WmfImagesFuzzTests
     {
         var seed = Seed();
         Gen.Select(Gen.Int[0, seed.Length], Gen.Int[0, seed.Length - 1], Gen.Byte, static (length, offset, value) => new Cut(length, new Alteration(offset, value)))
-            .Sample(cut => ReadsSafely(Altered(seed, cut.Change)[..cut.Length], cancellationToken), iter: Samples, threads: 1);
+            .Sample(cut => ReadsSafely(FixtureByteCopies.ReplaceByte(seed, cut.Change.Offset, cut.Change.Value)[..cut.Length], cancellationToken), iter: Samples, threads: 1);
     }
 
     /// <summary>Builds a file that uses most record types.</summary>
@@ -77,17 +77,6 @@ public sealed class WmfImagesFuzzTests
             Record(Restore, -1),
             Stretch(SourceCopy, [BitmapSide, BitmapSide, 0, 0], [0x02, 0x02, BitmapSide, BitmapSide], Bitmap(BitmapSide, -BitmapSide, 0x20, new byte[BitmapSide * BitmapSide * ImageSize.PixelBytes])),
             Record(DeleteObject, 0));
-
-    /// <summary>Applies an alteration to a copy of a file.</summary>
-    /// <param name="seed">The valid file.</param>
-    /// <param name="alteration">The change.</param>
-    /// <returns>The altered copy.</returns>
-    private static byte[] Altered(byte[] seed, Alteration alteration)
-    {
-        var copy = seed.ToArray();
-        copy[alteration.Offset] = alteration.Value;
-        return copy;
-    }
 
     /// <summary>Renders into a guarded buffer, accepting only the documented failures.</summary>
     /// <param name="file">The file.</param>

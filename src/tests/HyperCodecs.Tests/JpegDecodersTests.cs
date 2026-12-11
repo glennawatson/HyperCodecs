@@ -84,7 +84,7 @@ public class JpegDecodersTests
         await Assert.That(ImageDecoders.Decode(png, expected, cancellationToken)).IsEqualTo(size);
         await Assert.That(Convert.ToHexString(SHA256.HashData(expected))).IsEqualTo(expectedHash.Trim());
         await Assert.That(ImageDecoders.Decode(jpeg, actual, cancellationToken)).IsEqualTo(size);
-        await Assert.That(MaximumDifference(actual, expected)).IsLessThanOrEqualTo(DiscreteCosineTransformTolerance);
+        await Assert.That(ImageTestPixels.MaximumDifference(actual, expected)).IsLessThanOrEqualTo(DiscreteCosineTransformTolerance);
     }
 
     /// <summary>Uses a DNL segment to supply or replace the image height at the first scan's end.</summary>
@@ -209,21 +209,6 @@ public class JpegDecodersTests
         }
 
         return Convert.ToHexString(SHA256.HashData(bytes));
-    }
-
-    /// <summary>Measures the largest absolute difference between the reference and decoder output.</summary>
-    /// <param name="actual">The decoder output.</param>
-    /// <param name="expected">The independent reference.</param>
-    /// <returns>The maximum individual byte error.</returns>
-    private static int MaximumDifference(ReadOnlySpan<byte> actual, ReadOnlySpan<byte> expected)
-    {
-        var maximum = 0;
-        for (var index = 0; index < actual.Length; index++)
-        {
-            maximum = Math.Max(maximum, Math.Abs(actual[index] - expected[index]));
-        }
-
-        return maximum;
     }
 
     /// <summary>Locates an input or expected digest beside the test assembly.</summary>

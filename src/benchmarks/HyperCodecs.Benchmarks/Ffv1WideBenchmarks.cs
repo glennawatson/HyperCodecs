@@ -72,7 +72,9 @@ public class Ffv1WideBenchmarks
         Ffv1Encoder.WriteConfiguration(_format, configuration, CancellationToken.None);
         _ = EncodeFrame();
         var external = Chroma ? Environment.GetEnvironmentVariable("HYPERCODECS_FFV1_WIDE_BENCHMARK_MATROSKA") : null;
-        _decoder = string.IsNullOrEmpty(external) ? PrepareGenerated(configuration.WrittenMemory) : PrepareExternal(external);
+        _decoder = string.IsNullOrEmpty(external)
+            ? Ffv1BenchmarkPictures.PrepareGenerated(configuration.WrittenMemory, new(Width, Height), _output.WrittenSpan, _packet)
+            : PrepareExternal(external);
         _decoder.Decode(_packet, _frames);
         _preview = _frames[0];
         _frames.Clear();
@@ -105,14 +107,7 @@ public class Ffv1WideBenchmarks
     /// <summary>Decodes into the picture recycled from the previous invocation.</summary>
     /// <returns>The luma sample count.</returns>
     [Benchmark]
-    public int DecodeFrame()
-    {
-        Required.Value(_decoder).Decode(_packet, _frames);
-        var frame = _frames[0];
-        _frames.Clear();
-        _decoder.Recycle(frame);
-        return frame.Y16.Length;
-    }
+    public int DecodeFrame() => Ffv1BenchmarkPictures.DecodeLumaSize(Required.Value(_decoder), _packet, _frames, wide: true);
 
     /// <summary>Converts native-precision samples to BGRA at the source dimensions.</summary>
     /// <returns>The first blue channel.</returns>
@@ -159,30 +154,13 @@ public class Ffv1WideBenchmarks
         return plane;
     }
 
-    /// <summary>Prepares decoding from the generated packet.</summary>
-    /// <param name="configuration">The configuration emitted by the writer.</param>
-    /// <returns>The initialized decoder.</returns>
-    /// <exception cref="InvalidDataException">The writer produced an unsupported configuration.</exception>
-    private Ffv1Decoder PrepareGenerated(ReadOnlyMemory<byte> configuration)
-    {
-        var track = new MediaTrack(0, MediaTrackKind.Video, MediaCodec.Ffv1, 0, 0, 0, Width, Height, configuration);
-        _output.WrittenSpan.CopyTo(_packet.Begin(0, _output.WrittenCount, 0, 0, true));
-        return Ffv1Decoder.Create(track) ?? throw new InvalidDataException("The generated FFV1 track did not open.");
-    }
-
     /// <summary>Prepares an independently encoded packet when one is provided.</summary>
     /// <param name="path">The external Matroska file.</param>
     /// <returns>The decoder for the packet.</returns>
     /// <exception cref="InvalidDataException">An appropriate high-precision keyframe could not be loaded.</exception>
     private Ffv1Decoder PrepareExternal(string path)
     {
-        using var file = MediaContainers.Open(path) ?? throw new InvalidDataException("The external FFV1 file did not open.");
-        if (!file.ReadPacket(_packet) || !_packet.IsKey)
-        {
-            throw new InvalidDataException("The external FFV1 file did not begin with a keyframe.");
-        }
-
-        var track = file.Tracks[_packet.Track];
+        var track = Ffv1BenchmarkPictures.ReadExternalKeyframe(path, _packet, CancellationToken.None);
         if (track.Width != Width || track.Height != Height)
         {
             throw new InvalidDataException("The external FFV1 picture does not match the benchmark dimensions.");

@@ -39,7 +39,7 @@ public sealed class DjvuImagesFuzzTests
     {
         var seed = Wrap(CreateStripedPage(0x02));
         Gen.Select(Gen.Int[0, seed.Length - 1], Gen.Byte, static (offset, value) => new Alteration(offset, value))
-            .Sample(alteration => DecodesSafely(Altered(seed, alteration), cancellationToken), iter: Samples, threads: 1);
+            .Sample(alteration => DecodesSafely(FixtureByteCopies.ReplaceByte(seed, alteration.Offset, alteration.Value), cancellationToken), iter: Samples, threads: 1);
     }
 
     /// <summary>Cuts a valid page short and decodes it.</summary>
@@ -63,18 +63,7 @@ public sealed class DjvuImagesFuzzTests
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(directory.AsSpan(FirstOffsetIndex), (uint)first);
         var seed = Wrap(CreateForm("DJVM"u8, CreateChunk("DIRM"u8, directory), page));
         Gen.Select(Gen.Int[0, seed.Length - 1], Gen.Byte, static (offset, value) => new Alteration(offset, value))
-            .Sample(alteration => ReadsSafely(Altered(seed, alteration), cancellationToken), iter: Samples, threads: 1);
-    }
-
-    /// <summary>Applies an alteration to a copy of the seed.</summary>
-    /// <param name="seed">The valid document.</param>
-    /// <param name="alteration">The change.</param>
-    /// <returns>The altered copy.</returns>
-    private static byte[] Altered(byte[] seed, Alteration alteration)
-    {
-        var copy = seed.ToArray();
-        copy[alteration.Offset] = alteration.Value;
-        return copy;
+            .Sample(alteration => ReadsSafely(FixtureByteCopies.ReplaceByte(seed, alteration.Offset, alteration.Value), cancellationToken), iter: Samples, threads: 1);
     }
 
     /// <summary>Reads page sizes and the count, accepting only the documented failures.</summary>

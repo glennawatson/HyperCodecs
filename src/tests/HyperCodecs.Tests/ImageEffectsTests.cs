@@ -38,15 +38,6 @@ public sealed class ImageEffectsTests
     /// <summary>The smooth step's cubic term's coefficient.</summary>
     private const double StepCubic = 2;
 
-    /// <summary>The first xorshift step.</summary>
-    private const int FirstShift = 13;
-
-    /// <summary>The second xorshift step.</summary>
-    private const int SecondShift = 17;
-
-    /// <summary>The third xorshift step.</summary>
-    private const int ThirdShift = 5;
-
     /// <summary>Gets generated vignettes on generated sizes.</summary>
     private static Gen<VignetteCase> Vignettes { get; } =
         Gen.Select(Gen.Int[1, LargestSide], Gen.Int[1, LargestSide], Gen.Single[0, 1], Gen.Single[0, 1], Gen.Single[0, 1], NewVignette);
@@ -54,6 +45,56 @@ public sealed class ImageEffectsTests
     /// <summary>Gets generated masks.</summary>
     private static Gen<MaskCase> Masks { get; } =
         Gen.Select(Gen.Int[1, LargestSide], Gen.Int[1, LargestSide], Gen.UInt, Gen.UInt, static (width, height, frame, mask) => new MaskCase(new(width, height), frame, mask));
+
+    /// <summary>Checks the shadow entry point rejects a deviation outside the blur's domain.</summary>
+    /// <param name="deviation">The invalid deviation.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    [Arguments(-1F)]
+    [Arguments(float.NaN)]
+    [Arguments(float.MaxValue)]
+    public async Task DrawShadow_InvalidDeviation_Throws(float deviation, CancellationToken cancellationToken)
+    {
+        using var destination = ImageFrame.Create(new(1, 1));
+        using var layer = ImageFrame.Create(new(1, 1));
+        await Assert.That(() => ImageEffects.DrawShadow(destination, layer, 0, 0, new(0, 0, deviation, default), cancellationToken))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Checks the frame vignette darkens a corner without changing the centre or alpha.</summary>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Vignette_Frame_PreservesTheCentreAndAlpha(CancellationToken cancellationToken)
+    {
+        const int Side = 3;
+        const int Centre = (Side + 1) * PixelBytes;
+        using var frame = ImageFrame.Create(new(Side, Side));
+        frame.Pixels.Fill(byte.MaxValue);
+        ImageEffects.Vignette(frame, new(0, 0, 1), cancellationToken);
+        await Assert.That(frame.Pixels[0]).IsEqualTo((byte)0);
+        await Assert.That(frame.Pixels[Centre]).IsEqualTo(byte.MaxValue);
+        await Assert.That(frame.Pixels[AlphaIndex]).IsEqualTo(byte.MaxValue);
+    }
+
+    /// <summary>Checks the vignette's shares are ordered and its strength is finite.</summary>
+    /// <param name="inner">Where darkening starts.</param>
+    /// <param name="outer">Where darkening reaches full strength.</param>
+    /// <param name="strength">How dark the corners become.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    [Arguments(-1F, 1F, 1F)]
+    [Arguments(0F, float.NaN, 1F)]
+    [Arguments(1F, 0F, 1F)]
+    [Arguments(0F, 1F, float.PositiveInfinity)]
+    public async Task Vignette_InvalidOptions_Throws(float inner, float outer, float strength, CancellationToken cancellationToken)
+    {
+        using var frame = ImageFrame.Create(new(1, 1));
+        await Assert.That(() => ImageEffects.Vignette(frame, new(inner, outer, strength), cancellationToken))
+            .Throws<ArgumentOutOfRangeException>();
+    }
 
     /// <summary>Checks an unblurred shadow of an opaque square lands at its offset in the shadow colour.</summary>
     /// <param name="cancellationToken">Cancels the work.</param>
@@ -180,8 +221,8 @@ public sealed class ImageEffectsTests
     /// <returns>Whether every channel matches.</returns>
     private static bool MaskMatches(MaskCase maskCase)
     {
-        using var frame = Pixels(maskCase.Size, maskCase.FrameSeed);
-        using var mask = Pixels(maskCase.Size, maskCase.MaskSeed);
+        using var frame = ImageTestPixels.Create(maskCase.Size, maskCase.FrameSeed, CancellationToken.None);
+        using var mask = ImageTestPixels.Create(maskCase.Size, maskCase.MaskSeed, CancellationToken.None);
         var before = frame.Pixels.ToArray();
         ImageEffects.Mask(frame, mask, CancellationToken.None);
         for (var index = 0; index < before.Length; index++)
@@ -194,25 +235,6 @@ public sealed class ImageEffectsTests
         }
 
         return true;
-    }
-
-    /// <summary>Makes a frame of valid premultiplied pixels from a seed.</summary>
-    /// <param name="size">The size.</param>
-    /// <param name="seed">The seed.</param>
-    /// <returns>The frame.</returns>
-    private static ImageFrame Pixels(ImageSize size, uint seed)
-    {
-        var straight = new byte[size.RedGreenBlueAlphaByteCount];
-        var state = seed | 1;
-        for (var index = 0; index < straight.Length; index++)
-        {
-            state ^= state << FirstShift;
-            state ^= state >> SecondShift;
-            state ^= state << ThirdShift;
-            straight[index] = (byte)state;
-        }
-
-        return ImageFrame.FromStraight(straight, size, CancellationToken.None);
     }
 
     /// <summary>Reads a pixel's alpha.</summary>

@@ -22,9 +22,6 @@ public sealed class OpusDecodeTests
     /// <summary>The least root mean square level the reference may have, which shows it is sound and not silence.</summary>
     private const double MinimumLevel = 0.01D;
 
-    /// <summary>The ratio of an amplitude to a decibel, for turning an energy ratio into decibels.</summary>
-    private const double DecibelsPerDecade = 10D;
-
     /// <summary>The greatest root mean square error a decode may have against libopus, full scale being 1: ten steps of a 16 bit sample.</summary>
     private const double MaximumError = 10D / 32768D;
 
@@ -52,12 +49,12 @@ public sealed class OpusDecodeTests
     [Arguments("celt-mono-10ms-narrow")]
     public async Task File_AgreesWithTheReference(string name)
     {
-        var decoded = Decode($"{name}.opus");
-        var reference = Decode($"{name}.reference.flac");
+        var decoded = AudioTestFiles.Decode($"{name}.opus", CancellationToken.None);
+        var reference = AudioTestFiles.Decode($"{name}.reference.flac", CancellationToken.None);
 
         await Assert.That(Math.Abs(decoded.Count - reference.Count)).IsLessThanOrEqualTo(EndSlack);
-        await Assert.That(RootMeanSquare(reference.Samples)).IsGreaterThan(MinimumLevel);
-        await Assert.That(SignalToError(decoded.Samples, reference.Samples)).IsGreaterThanOrEqualTo(MinimumSignalToError);
+        await Assert.That(AudioTestMetrics.RootMeanSquare(reference.Samples)).IsGreaterThan(MinimumLevel);
+        await Assert.That(AudioTestMetrics.SignalToError(decoded.Samples, reference.Samples)).IsGreaterThanOrEqualTo(MinimumSignalToError);
     }
 
     /// <summary>
@@ -88,11 +85,11 @@ public sealed class OpusDecodeTests
     [Arguments("celt-stereo-superwide")]
     public async Task File_AgreesWithLibopus(string name)
     {
-        var decoded = Decode($"{name}.opus");
-        var reference = Decode($"{name}.reference.flac");
+        var decoded = AudioTestFiles.Decode($"{name}.opus", CancellationToken.None);
+        var reference = AudioTestFiles.Decode($"{name}.reference.flac", CancellationToken.None);
 
         await Assert.That(Math.Abs(decoded.Count - reference.Count)).IsLessThanOrEqualTo(StereoEndSlack);
-        await Assert.That(RootMeanSquare(reference.Samples)).IsGreaterThan(QuietLevel);
+        await Assert.That(AudioTestMetrics.RootMeanSquare(reference.Samples)).IsGreaterThan(QuietLevel);
         await Assert.That(RootMeanSquareError(decoded.Samples, reference.Samples)).IsLessThan(MaximumError);
     }
 
@@ -125,20 +122,6 @@ public sealed class OpusDecodeTests
     [Arguments("silk-stereo-wide-20ms")]
     public Task LoudFile_AgreesWithLibopusFloat(string name) => File_AgreesWithLibopus(name);
 
-    /// <summary>Finds the root mean square of a sound.</summary>
-    /// <param name="samples">The sound.</param>
-    /// <returns>The level, with full scale being 1.</returns>
-    private static double RootMeanSquare(ReadOnlySpan<float> samples)
-    {
-        double energy = 0;
-        foreach (var sample in samples)
-        {
-            energy += sample * sample;
-        }
-
-        return Math.Sqrt(energy / samples.Length);
-    }
-
     /// <summary>Finds the root mean square of the difference of two sounds over the samples both have.</summary>
     /// <param name="decoded">The decoded sound.</param>
     /// <param name="reference">The reference.</param>
@@ -155,53 +138,5 @@ public sealed class OpusDecodeTests
         }
 
         return Math.Sqrt(error / count);
-    }
-
-    /// <summary>Gets the path of a test file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>The full path.</returns>
-    private static string PathOf(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
-
-    /// <summary>Opens a test file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>The container.</returns>
-    /// <exception cref="InvalidDataException">The file did not open.</exception>
-    private static MediaContainer Open(string name) =>
-        MediaContainers.Open(PathOf(name)) ?? throw new InvalidDataException($"{name} did not open.");
-
-    /// <summary>Decodes a whole file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>All the sound.</returns>
-    private static PcmBuffer Decode(string name)
-    {
-        using var container = Open(name);
-        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
-        var packet = new MediaPacket();
-        var pcm = new PcmBuffer();
-        while (container.ReadPacket(packet))
-        {
-            decoder.Decode(packet, pcm);
-        }
-
-        return pcm;
-    }
-
-    /// <summary>Works out how far above the error the reference sound is, over the samples both sounds have.</summary>
-    /// <param name="decoded">The decoded sound.</param>
-    /// <param name="reference">The reference.</param>
-    /// <returns>The ratio of the sound's energy to the error's energy, in decibels.</returns>
-    private static double SignalToError(ReadOnlySpan<float> decoded, ReadOnlySpan<float> reference)
-    {
-        var count = Math.Min(decoded.Length, reference.Length);
-        double signal = 0;
-        double error = 0;
-        for (var index = 0; index < count; index++)
-        {
-            var difference = decoded[index] - reference[index];
-            signal += reference[index] * reference[index];
-            error += difference * difference;
-        }
-
-        return error == 0 ? double.PositiveInfinity : DecibelsPerDecade * Math.Log10(signal / error);
     }
 }

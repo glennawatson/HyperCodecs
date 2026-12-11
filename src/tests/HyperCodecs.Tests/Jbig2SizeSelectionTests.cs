@@ -41,8 +41,8 @@ public sealed class Jbig2SizeSelectionTests
         var shares = Jbig2Images.EncodeSmallestEmbeddedBilevel([new(text, textSize, textPage), new(solid, solidSize, solidPage)], globals, token);
 
         await Assert.That(shares && globals.WrittenCount > 0).IsTrue();
-        await Assert.That(RegionType(textPage, token)).IsEqualTo(SegmentPayloads.LosslessText);
-        await Assert.That(RegionType(solidPage, token)).IsEqualTo(SegmentPayloads.LosslessGeneric);
+        await Assert.That(Jbig2TestStream.RegionType(textPage, token)).IsEqualTo(SegmentPayloads.LosslessText);
+        await Assert.That(Jbig2TestStream.RegionType(solidPage, token)).IsEqualTo(SegmentPayloads.LosslessGeneric);
         await Assert.That(DecodedEquals(textPage, globals, text, textSize, token)).IsTrue();
         await Assert.That(DecodedEquals(solidPage, globals, solid, solidSize, token)).IsTrue();
     }
@@ -113,7 +113,7 @@ public sealed class Jbig2SizeSelectionTests
         await Assert.That(arithmetic.WrittenCount).IsLessThan(modifiedModifiedRead.WrittenCount);
         await Assert.That(shares).IsFalse();
         await Assert.That(result.WrittenCount).IsEqualTo(arithmetic.WrittenCount);
-        await Assert.That(RegionType(result, token)).IsEqualTo(SegmentPayloads.LosslessGeneric);
+        await Assert.That(Jbig2TestStream.RegionType(result, token)).IsEqualTo(SegmentPayloads.LosslessGeneric);
         await Assert.That(DecodedEquals(result, globals, pixels, size, token)).IsTrue();
     }
 
@@ -199,16 +199,6 @@ public sealed class Jbig2SizeSelectionTests
         }
 
         return actual.AsSpan().SequenceEqual(expected);
-    }
-
-    /// <summary>Gets the type of the one bitmap region following the page information.</summary>
-    /// <param name="page">The selected page.</param>
-    /// <param name="token">Cancels segment reading.</param>
-    /// <returns>The bitmap segment type, or zero for a page with no bitmap.</returns>
-    private static byte RegionType(ArrayBufferWriter<byte> page, CancellationToken token)
-    {
-        var reader = new Jbig2SegmentReader(page.WrittenSpan, embedded: true, token);
-        return reader.TryRead(out _, token) && reader.TryRead(out var region, token) ? region.Type : (byte)0;
     }
 
     /// <summary>A generated pair of images with the same geometry.</summary>

@@ -61,7 +61,7 @@ internal ref struct JpegLsEntropyWriter(IBufferWriter<byte> destination, Span<by
         {
             _count -= _width;
             var next = (byte)((_bits >> _count) & ((1UL << _width) - 1));
-            Append(next);
+            EntropyByteBuffer.Append(_scratch, ref _length, destination, next, CancellationToken.None);
             _width = next == JpegLsMarkers.Prefix ? StuffedByteBits : ByteBits;
         }
     }
@@ -74,26 +74,6 @@ internal ref struct JpegLsEntropyWriter(IBufferWriter<byte> destination, Span<by
             WriteBits(0, _width - _count);
         }
 
-        Flush();
-    }
-
-    /// <summary>Batches one output byte.</summary>
-    /// <param name="value">The complete coded byte.</param>
-    private void Append(byte value)
-    {
-        if (_length == _scratch.Length)
-        {
-            Flush();
-        }
-
-        _scratch[_length] = value;
-        _length++;
-    }
-
-    /// <summary>Advances the writer by the pending output length.</summary>
-    private void Flush()
-    {
-        destination.Write(_scratch[.._length]);
-        _length = 0;
+        EntropyByteBuffer.Flush(_scratch, ref _length, destination, CancellationToken.None);
     }
 }

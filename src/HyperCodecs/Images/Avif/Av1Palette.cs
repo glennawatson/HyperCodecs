@@ -128,15 +128,11 @@ internal static class Av1Palette
         }
 
         map[0] = (byte)symbols.ReadLiteral(1);
-        for (var diagonal = 1; diagonal < width + height - 1; diagonal++)
+        var walk = new Av1PaletteWalk(new(width, height), cancellationToken);
+        while (walk.MoveNext())
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var first = Math.Min(diagonal, width - 1);
-            var last = Math.Max(0, diagonal - height + 1);
-            for (var column = first; column >= last; column--)
-            {
-                ReadIndex(ref symbols, cumulativeDistributions, map, width, diagonal - column, column);
-            }
+            var (row, column) = walk.Current;
+            ReadIndex(ref symbols, cumulativeDistributions, map, width, row, column);
         }
     }
 

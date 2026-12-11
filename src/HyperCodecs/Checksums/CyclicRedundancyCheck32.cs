@@ -10,7 +10,7 @@ using System.Runtime.Intrinsics.X86;
 namespace HyperCodecs.Checksums;
 
 /// <summary>Computes the reflected IEEE CRC-32 used in PNG chunks.</summary>
-internal static class CyclicRedundancyCheck32
+public static class CyclicRedundancyCheck32
 {
     /// <summary>The reflected generator polynomial.</summary>
     private const uint Polynomial = 0xEDB88320U;
@@ -55,7 +55,7 @@ internal static class CyclicRedundancyCheck32
     /// <param name="data">The input bytes.</param>
     /// <param name="cancellationToken">Cancels long checksum calculations.</param>
     /// <returns>The IEEE CRC-32.</returns>
-    internal static uint Compute(ReadOnlySpan<byte> data, CancellationToken cancellationToken)
+    public static uint Compute(ReadOnlySpan<byte> data, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var cyclicRedundancyCheck = uint.MaxValue;

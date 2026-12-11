@@ -7,10 +7,10 @@ using System.Buffers.Binary;
 namespace HyperCodecs.Compression.Zstandard;
 
 /// <summary>Writes dictionary-free Zstandard frames with raw, run-length or compressed blocks.</summary>
-internal static class ZstandardFrameEncoder
+public static class ZstandardFrameEncoder
 {
     /// <summary>The largest block permitted by RFC 8878.</summary>
-    internal const int MaximumBlockSize = 128 * 1024;
+    private const int BlockSize = 128 * 1024;
 
     /// <summary>The minimum number of bytes worth scanning for repeated ranges.</summary>
     private const int MinimumCompressedSource = 12;
@@ -45,13 +45,42 @@ internal static class ZstandardFrameEncoder
     /// <summary>The shift placing the size above the final and type bits.</summary>
     private const int BlockSizeShift = 3;
 
+    /// <summary>Gets the largest block permitted by RFC 8878; the encoder splits its input into blocks of this size.</summary>
+    public static int MaximumBlockSize => BlockSize;
+
     /// <summary>Bounds the compressed frame length even when no block can be compressed.</summary>
     /// <param name="sourceLength">The number of uncompressed bytes.</param>
     /// <returns>The longest possible frame.</returns>
-    internal static int MaximumEncodedLength(int sourceLength)
+    /// <exception cref="ArgumentOutOfRangeException">The length is negative.</exception>
+    public static int MaximumEncodedLength(int sourceLength)
     {
-        var blocks = Math.Max(1, ((sourceLength - 1) / MaximumBlockSize) + 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(sourceLength);
+        var blocks = Math.Max(1, ((sourceLength - 1) / BlockSize) + 1);
         return checked(FramePrefixSize + GetContentLengthWidth(sourceLength) + (blocks * BlockHeaderSize) + sourceLength + sizeof(uint));
+    }
+
+    /// <summary>Writes one complete frame with its content checksum.</summary>
+    /// <param name="source">The bytes to encode.</param>
+    /// <param name="destination">Space for at least <see cref="MaximumEncodedLength"/> bytes. It must not overlap the source.</param>
+    /// <param name="cancellationToken">Cancels encoding between blocks or matches.</param>
+    /// <returns>The frame bytes written.</returns>
+    /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
+    public static int Encode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
+    {
+        if (destination.Length < MaximumEncodedLength(source.Length) || source.Overlaps(destination))
+        {
+            throw new ArgumentException("The destination must hold the longest possible frame and must not overlap the source.", nameof(destination));
+        }
+
+        ZstandardEncoderWorkspace workspace = default;
+        try
+        {
+            return Encode(source, destination, ref workspace, cancellationToken);
+        }
+        finally
+        {
+            workspace.Release();
+        }
     }
 
     /// <summary>Writes one complete frame with its optional integrity check enabled.</summary>
@@ -69,7 +98,7 @@ internal static class ZstandardFrameEncoder
         do
         {
             token.ThrowIfCancellationRequested();
-            var blockLength = Math.Min(data.Length, MaximumBlockSize);
+            var blockLength = Math.Min(data.Length, BlockSize);
             written += WriteBlock(data[..blockLength], destination[written..], data.Length == blockLength, ref workspace, token);
             data = data[blockLength..];
         }

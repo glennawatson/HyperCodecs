@@ -78,6 +78,17 @@ public sealed class ImageConvolutionTests
     public async Task Create_EvenSide_Throws() =>
         await Assert.That(static () => ImageKernel.Create(LargestReach, 1, [1, 1])).Throws<ArgumentOutOfRangeException>();
 
+    /// <summary>Checks missing and non-finite weights are not accepted as a one-element kernel.</summary>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Create_MissingOrNonFiniteWeights_Throws()
+    {
+        await Assert.That(static () => ImageKernel.Create(1, 1, [])).Throws<ArgumentException>();
+        await Assert.That(static () => ImageKernel.Create(1, 1, [float.PositiveInfinity])).Throws<ArgumentException>();
+        await Assert.That(static () => ImageKernel.Create(1, 1, [1], new(float.NaN, 0, false))).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(static () => ImageKernel.Create(1, 1, [1], new(1, float.NegativeInfinity, false))).Throws<ArgumentOutOfRangeException>();
+    }
+
     /// <summary>Checks every generated convolution is within one step of the reference on every channel.</summary>
     [Test]
     public void Apply_GeneratedKernels_MatchTheSpecification() =>

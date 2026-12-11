@@ -266,6 +266,31 @@ internal static class VaH265Writer
         }
     }
 
+    /// <summary>Writes tile columns and rows in coding tree blocks, reusing the last picture's layout.</summary>
+    /// <param name="block">The picture parameter buffer.</param>
+    /// <param name="sequence">The sequence parameter set.</param>
+    /// <param name="picture">The picture parameter set.</param>
+    /// <param name="cache">The decoder's most recent tile layout.</param>
+    internal static void WriteTiles(VaBlock block, H265SequenceParameterSet sequence, H265PictureParameterSet picture, ref VaH265TileLayoutCache cache)
+    {
+        if (!picture.Tiles.Enabled)
+        {
+            return;
+        }
+
+        var layout = cache.Layout;
+        if (layout is null || !ReferenceEquals(cache.PictureParameters, picture))
+        {
+            layout = new(sequence, picture);
+            cache = new(picture, layout);
+        }
+
+        block.Set(VaH265Layout.TileColumnsMinus1, (byte)(picture.Tiles.Columns - 1));
+        block.Set(VaH265Layout.TileRowsMinus1, (byte)(picture.Tiles.Rows - 1));
+        WriteSizes(block, VaH265Layout.ColumnWidthMinus1, VaH265Layout.ColumnWidthCount, layout.ColumnBoundaries);
+        WriteSizes(block, VaH265Layout.RowHeightMinus1, VaH265Layout.RowHeightCount, layout.RowBoundaries);
+    }
+
     /// <summary>Writes the settings of a slice that are plain numbers.</summary>
     /// <param name="block">The slice parameter buffer.</param>
     /// <param name="header">The slice segment header.</param>

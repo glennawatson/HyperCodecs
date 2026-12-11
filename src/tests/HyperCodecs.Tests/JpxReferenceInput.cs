@@ -176,19 +176,9 @@ internal static class JpxReferenceInput
         Span<byte> list = stackalloc byte[PairBytes];
         list.Clear();
         BinaryPrimitives.WriteUInt16BigEndian(list, sizeof(ushort));
-        WriteFragment(list[sizeof(ushort)..], firstOffset, split);
-        WriteFragment(list[(sizeof(ushort) + FragmentBytes)..], secondOffset, payload.Length - split);
+        JpxFragmentEntry.WriteLocal(list[sizeof(ushort)..], firstOffset, split);
+        JpxFragmentEntry.WriteLocal(list[(sizeof(ushort) + FragmentBytes)..], secondOffset, payload.Length - split);
         WriteBox(target, "flst"u8, list);
-    }
-
-    /// <summary>Writes a local range into a fragment entry.</summary>
-    /// <param name="entry">The zeroed entry.</param>
-    /// <param name="offset">The absolute file offset.</param>
-    /// <param name="length">The range length.</param>
-    private static void WriteFragment(Span<byte> entry, int offset, int length)
-    {
-        BinaryPrimitives.WriteUInt64BigEndian(entry, (ulong)offset);
-        BinaryPrimitives.WriteUInt32BigEndian(entry[sizeof(ulong)..], (uint)length);
     }
 
     /// <summary>Appends a bounded short ISO box.</summary>

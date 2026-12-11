@@ -54,12 +54,6 @@ public sealed class Mpeg4GlobalMotionTests
     /// <summary>The number of bits that the interpolation shifts out.</summary>
     private const int InterpolationShift = 8;
 
-    /// <summary>The factor of a row in the test pattern.</summary>
-    private const int RowFactor = 7;
-
-    /// <summary>The factor of a column in the test pattern.</summary>
-    private const int ColumnFactor = 3;
-
     /// <summary>The macroblock that is predicted, which has room to its right and below.</summary>
     private const int Column = 0;
 
@@ -77,7 +71,7 @@ public sealed class Mpeg4GlobalMotionTests
     [Test]
     public async Task Predict_NoTranslation_CopiesTheReference()
     {
-        var reference = Pattern();
+        var reference = VideoFixtures.Gradient(Side);
         var target = new VideoFrame(Side, Side, 0);
 
         Predict(reference, target, new(1, HalfAccuracy, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), false);
@@ -92,7 +86,7 @@ public sealed class Mpeg4GlobalMotionTests
     [Test]
     public async Task Predict_WholeSampleTranslation_MovesTheReference()
     {
-        var reference = Pattern();
+        var reference = VideoFixtures.Gradient(Side);
         var target = new VideoFrame(Side, Side, 0);
 
         Predict(reference, target, new(1, HalfAccuracy, 0, 0, TwoSamples, 0, 0, 0, 0, 0, 0, 0), false);
@@ -108,7 +102,7 @@ public sealed class Mpeg4GlobalMotionTests
     [Arguments(true)]
     public async Task Predict_HalfSampleTranslation_AveragesTwoSamples(bool roundingDown)
     {
-        var reference = Pattern();
+        var reference = VideoFixtures.Gradient(Side);
         var target = new VideoFrame(Side, Side, 0);
 
         Predict(reference, target, new(1, HalfAccuracy, 0, 0, HalfSampleStep, 0, 0, 0, 0, 0, 0, 0), roundingDown);
@@ -125,7 +119,7 @@ public sealed class Mpeg4GlobalMotionTests
     [Arguments(true)]
     public async Task Predict_QuarterSampleTranslation_Interpolates(bool roundingDown)
     {
-        var reference = Pattern();
+        var reference = VideoFixtures.Gradient(Side);
         var target = new VideoFrame(Side, Side, 0);
 
         Predict(reference, target, new(1, QuarterAccuracy, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0), roundingDown);
@@ -143,7 +137,7 @@ public sealed class Mpeg4GlobalMotionTests
     [Arguments(-FarAway)]
     public async Task Predict_TranslationOutsideThePicture_RepeatsTheEdge(int offset)
     {
-        var reference = Pattern();
+        var reference = VideoFixtures.Gradient(Side);
         var target = new VideoFrame(Side, Side, 0);
 
         Predict(reference, target, new(1, HalfAccuracy, 0, 0, offset, offset, offset, offset, 0, 0, 0, 0), false);
@@ -157,7 +151,7 @@ public sealed class Mpeg4GlobalMotionTests
     [Test]
     public async Task Predict_WarpWithManyPoints_WarpsSampleBySample()
     {
-        var reference = Pattern();
+        var reference = VideoFixtures.Gradient(Side);
         var target = new VideoFrame(Side, Side, 0);
         var sprite = new Mpeg4SpriteParameters(TwoPointWarp, QuarterAccuracy, GeneralShift, GeneralShift, 0, 0, 0, 0, QuarterSteps << GeneralShift, 0, 0, QuarterSteps << GeneralShift);
         var motion = new Mpeg4GlobalMotion();
@@ -178,24 +172,5 @@ public sealed class Mpeg4GlobalMotionTests
         var motion = new Mpeg4GlobalMotion();
         motion.Configure(sprite, Side, Side, roundingDown);
         motion.Predict(reference, target, Column, 0);
-    }
-
-    /// <summary>Makes a picture whose samples differ from their neighbours.</summary>
-    /// <returns>The picture.</returns>
-    private static VideoFrame Pattern()
-    {
-        var frame = new VideoFrame(Side, Side, 0);
-        for (var index = 0; index < frame.Y.Length; index++)
-        {
-            frame.Y[index] = (byte)(((index / Side) * RowFactor) + ((index % Side) * ColumnFactor));
-        }
-
-        for (var index = 0; index < frame.U.Length; index++)
-        {
-            frame.U[index] = (byte)(((index / ChromaSide) * RowFactor) + ((index % ChromaSide) * ColumnFactor));
-            frame.V[index] = (byte)(frame.U[index] + 1);
-        }
-
-        return frame;
     }
 }

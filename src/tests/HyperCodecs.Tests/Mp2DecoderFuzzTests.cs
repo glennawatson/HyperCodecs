@@ -58,7 +58,7 @@ public sealed class Mp2DecoderFuzzTests
     [Arguments("mp1-lsf-22050-128k.mp1")]
     public async Task Decode_DamagedFrame_DecodesOrIsInvalidData(string name)
     {
-        var path = MpegAudioTestFiles.PathOf(name);
+        var path = AudioTestFiles.PathOf(name);
         var file = await File.ReadAllBytesAsync(path);
         _ = Mp3FrameHeader.TryParse(file, out var header);
         var frame = file.AsSpan(0, header.FrameLength).ToArray();

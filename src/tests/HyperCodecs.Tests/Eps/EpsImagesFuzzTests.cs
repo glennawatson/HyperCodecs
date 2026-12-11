@@ -33,7 +33,7 @@ public sealed class EpsImagesFuzzTests
     {
         var seeds = Seeds();
         Gen.Select(Gen.Int[0, seeds.Length - 1], Gen.Int[0, int.MaxValue], Gen.Byte, static (seed, position, value) => new Alteration(seed, position, value))
-            .Sample(alteration => DecodesSafely(Altered(seeds, alteration), cancellationToken), iter: Samples, threads: 1);
+            .Sample(alteration => DecodesSafely(FixtureByteCopies.ReplaceByteWrapped(seeds[alteration.Seed], alteration.Position, alteration.Value), cancellationToken), iter: Samples, threads: 1);
     }
 
     /// <summary>Cuts a valid file short and decodes it.</summary>
@@ -63,17 +63,6 @@ public sealed class EpsImagesFuzzTests
         var counted = Text(Header, "%%BoundingBox: 0 0 4 4", "%%EndComments", "%%BeginData: 2 Hex Lines", "%%BoundingBox: 9 9 9 9", "%%EndData", "%%Trailer", "%%EOF");
         var dos = DosWithPreview(artwork, [], 0);
         return [artwork, preview, packed, counted, dos];
-    }
-
-    /// <summary>Applies an alteration to a copy of its seed file.</summary>
-    /// <param name="seeds">The valid files.</param>
-    /// <param name="alteration">The change.</param>
-    /// <returns>The altered copy.</returns>
-    private static byte[] Altered(byte[][] seeds, Alteration alteration)
-    {
-        var copy = seeds[alteration.Seed].ToArray();
-        copy[alteration.Position % copy.Length] = alteration.Value;
-        return copy;
     }
 
     /// <summary>Decodes into a guarded buffer, accepting only the documented failures.</summary>

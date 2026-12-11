@@ -2,9 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Buffers.Binary;
 using System.Diagnostics;
-using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.H264;
 
@@ -15,83 +14,23 @@ namespace HyperCodecs.H264;
 [DebuggerDisplay("H264FullCabacEngine: bit {BitPosition}")]
 internal sealed class H264FullContextAdaptiveBinaryArithmeticCodingEngine
 {
-    /// <summary>The mask of a context byte (a state of 0 to 63 and the more probable symbol).</summary>
-    private const int ContextMask = 0x7F;
-
-    /// <summary>The bits of codIOffset at the start.</summary>
-    private const int OffsetBits = 9;
-
-    /// <summary>The value codIRange starts at.</summary>
-    private const int InitialRange = 510;
-
-    /// <summary>The leading zeros of a 32 bit value whose highest set bit is bit 8.</summary>
-    private const int LeadingZerosAtMinimum = 23;
-
-    /// <summary>The shift that finds the quantised range index.</summary>
-    private const int RangeIndexShift = 6;
-
-    /// <summary>The mask of the quantised range index.</summary>
-    private const int RangeIndexMask = 3;
-
-    /// <summary>The amount codIRange shrinks by before the terminating bin is tested.</summary>
-    private const int TerminateRange = 2;
-
-    /// <summary>The bits of a byte.</summary>
-    private const int ByteBits = 8;
-
-    /// <summary>The shift that turns a bit index into a byte index.</summary>
-    private const int ByteShift = 3;
-
-    /// <summary>The mask of the bit within a byte.</summary>
-    private const int BitMask = 7;
-
-    /// <summary>The shift that turns a context byte into the index of its row of range values.</summary>
-    private const int RowShift = 1;
-
-    /// <summary>The shift that multiplies a state by the four range values it has.</summary>
-    private const int RowEntriesShift = 2;
-
-    /// <summary>The bits loaded at a time.</summary>
-    private const int LoadBits = 32;
-
-    /// <summary>The bytes loaded at a time.</summary>
-    private const int LoadBytes = 4;
-
-    /// <summary>The bits read when the engine starts.</summary>
-    private const int StartBits = 40;
-
-    /// <summary>The bytes read when the engine starts.</summary>
-    private const int StartBytes = 5;
-
-    /// <summary>The fewest bits kept after the offset.</summary>
-    private const int MinimumExtra = 8;
-
     /// <summary>The slice data.</summary>
     private byte[] _data = [];
 
     /// <summary>The number of bytes of the slice data.</summary>
     private int _length;
 
-    /// <summary>The offset in its high bits, then <see cref="_extra"/> bits that follow it in the data.</summary>
-    private ulong _value;
-
-    /// <summary>The range of the interval.</summary>
-    private int _range;
-
-    /// <summary>The number of bits held in the value below the offset.</summary>
-    private int _extra;
-
-    /// <summary>The index of the first bit not yet loaded into the value.</summary>
-    private long _loaded;
+    /// <summary>The offset, range and buffered bits for the active slice.</summary>
+    private CabacRegisters _registers;
 
     /// <summary>Gets the context states: the probability state in the high bits and the most probable symbol in the low bit.</summary>
     internal byte[] Contexts { get; } = new byte[H264ContextAdaptiveBinaryArithmeticCodingContexts.Count];
 
     /// <summary>Gets the index of the next bit the engine would read.</summary>
-    internal long BitPosition => _loaded - _extra;
+    internal long BitPosition => _registers.Loaded - _registers.Extra;
 
     /// <summary>Gets a value indicating whether the engine has read past the end of the data.</summary>
-    internal bool IsOverrun => BitPosition > (long)_length * ByteBits;
+    internal bool IsOverrun => BitPosition > (long)_length * CabacArithmetic.ByteBits;
 
     /// <summary>Gets the slice data the engine reads.</summary>
     internal byte[] Data => _data;
@@ -115,20 +54,19 @@ internal sealed class H264FullContextAdaptiveBinaryArithmeticCodingEngine
     /// <returns>The bin, 0 or 1.</returns>
     internal int DecodeDecision(int contextIndex)
     {
-        var context = Contexts[contextIndex] & ContextMask;
-        var rangeLeastProbableSymbol = CabacTables.RangeLeastProbableSymbol[((context >> RowShift) << RowEntriesShift) + ((_range >> RangeIndexShift) & RangeIndexMask)];
-        var range = _range - rangeLeastProbableSymbol;
-        var scaled = (ulong)range << _extra;
-        if (_value >= scaled)
+        var context = Contexts[contextIndex] & CabacArithmetic.ContextMask;
+        var rangeLeastProbableSymbol = CabacArithmetic.LeastProbableRange(context, _registers.Range);
+        var range = _registers.Range - rangeLeastProbableSymbol;
+        var scaled = (ulong)range << _registers.Extra;
+        if (_registers.Value >= scaled)
         {
-            _value -= scaled;
-            _range = rangeLeastProbableSymbol;
+            _registers = _registers with { Value = _registers.Value - scaled, Range = rangeLeastProbableSymbol };
             Contexts[contextIndex] = CabacTables.ContextAfterLeastProbableSymbol[context];
             Renormalize();
             return (context & 1) ^ 1;
         }
 
-        _range = range;
+        _registers = _registers with { Range = range };
         Contexts[contextIndex] = CabacTables.ContextAfterMostProbableSymbol[context];
         Renormalize();
         return context & 1;
@@ -138,92 +76,30 @@ internal sealed class H264FullContextAdaptiveBinaryArithmeticCodingEngine
     /// <returns>The bin.</returns>
     internal int DecodeBypass()
     {
-        _extra--;
-        var scaled = (ulong)_range << _extra;
-        var binaryDecision = 0;
-        if (_value >= scaled)
+        var bin = CabacArithmetic.Bypass(ref _registers);
+        if (_registers.Extra < CabacArithmetic.MinimumExtra)
         {
-            _value -= scaled;
-            binaryDecision = 1;
+            CabacArithmetic.Load(_data.AsSpan(0, _length), ref _registers);
         }
 
-        if (_extra < MinimumExtra)
-        {
-            Load();
-        }
-
-        return binaryDecision;
+        return bin;
     }
 
     /// <summary>Decodes the bin that tells the end of a slice or an I_PCM macroblock.</summary>
     /// <returns>The bin; 1 means arithmetic decoding has ended.</returns>
-    internal int DecodeTerminate()
-    {
-        _range -= TerminateRange;
-        if (_value >= (ulong)_range << _extra)
-        {
-            return 1;
-        }
-
-        Renormalize();
-        return 0;
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal int DecodeTerminate() => CabacArithmetic.Terminate(_data.AsSpan(0, _length), ref _registers);
 
     /// <summary>Starts decoding again at a bit position, as after the samples of an I_PCM macroblock.</summary>
     /// <param name="bitPosition">The index of the bit where arithmetic coded data resumes.</param>
-    internal void Restart(long bitPosition)
-    {
-        var first = (int)(bitPosition >> ByteShift);
-        var skip = (int)bitPosition & BitMask;
-        ulong word = 0;
-        for (var index = 0; index < StartBytes; index++)
-        {
-            word = (word << ByteBits) | (uint)ByteAt(first + index);
-        }
-
-        _value = word & ((1UL << (StartBits - skip)) - 1);
-        _extra = StartBits - skip - OffsetBits;
-        _loaded = ((long)first * ByteBits) + StartBits;
-        _range = InitialRange;
-    }
+    internal void Restart(long bitPosition) => _registers = CabacArithmetic.Start(_data.AsSpan(0, _length), bitPosition);
 
     /// <summary>Doubles the range until it is at least 256, taking the bits that follow the offset into it.</summary>
     private void Renormalize()
     {
-        var shift = BitOperations.LeadingZeroCount((uint)_range) - LeadingZerosAtMinimum;
-        _range <<= shift;
-        _extra -= shift;
-        if (_extra < MinimumExtra)
+        if (CabacArithmetic.Renormalize(ref _registers))
         {
-            Load();
+            CabacArithmetic.Load(_data.AsSpan(0, _length), ref _registers);
         }
     }
-
-    /// <summary>Loads the next 32 bits of the data below the bits already held; bits past the end read as zero.</summary>
-    private void Load()
-    {
-        var index = (int)(_loaded >> ByteShift);
-        uint word;
-        if (index + LoadBytes <= _length)
-        {
-            word = BinaryPrimitives.ReadUInt32BigEndian(_data.AsSpan(index, LoadBytes));
-        }
-        else
-        {
-            word = 0;
-            for (var offset = 0; offset < LoadBytes; offset++)
-            {
-                word = (word << ByteBits) | (uint)ByteAt(index + offset);
-            }
-        }
-
-        _value = (_value << LoadBits) | word;
-        _extra += LoadBits;
-        _loaded += LoadBits;
-    }
-
-    /// <summary>Gets a byte of the data, or zero past the end.</summary>
-    /// <param name="index">The byte's index.</param>
-    /// <returns>The byte.</returns>
-    private int ByteAt(int index) => (uint)index < (uint)_length ? _data[index] : 0;
 }

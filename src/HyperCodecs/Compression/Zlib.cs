@@ -10,7 +10,7 @@ using HyperCodecs.Compression.Deflate;
 namespace HyperCodecs.Compression;
 
 /// <summary>Reads a complete RFC 1950 zlib member directly into the caller's output span.</summary>
-internal static class Zlib
+public static class Zlib
 {
     /// <summary>The CMF and FLG prefix length.</summary>
     private const int HeaderBytes = 2;
@@ -20,7 +20,7 @@ internal static class Zlib
     /// <param name="destination">The exact expanded segment length.</param>
     /// <param name="token">Cancels decompression and checksum validation.</param>
     /// <exception cref="InvalidDataException">The member is malformed or its checksum or output length does not match.</exception>
-    internal static void Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken token)
+    public static void Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var window = ReadWindow(source);

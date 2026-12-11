@@ -120,8 +120,8 @@ public sealed class H265InterpolationWideTests
     {
         var taps = new Vector128<short>[TapCount];
         Array.Fill(taps, Vector128.Create(TapValue));
-        var shortTaps = H265InterpolationWide.ShortTaps(taps, new Vector<short>[TapCount], wide);
-        var intTaps = H265InterpolationWide.IntTaps(taps, new Vector<int>[TapCount], wide);
+        var shortTaps = H265InterpolationWide.WidenTaps(taps, new Vector<short>[TapCount], wide);
+        var intTaps = H265InterpolationWide.WidenTaps(taps, new Vector<int>[TapCount], wide);
         if (shortTaps.IsEmpty || intTaps.IsEmpty)
         {
             return (shortTaps.IsEmpty, intTaps.IsEmpty, default);

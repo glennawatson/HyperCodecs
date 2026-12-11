@@ -170,6 +170,23 @@ Use `TiffImages.OpenRasterSpan` if you have a span rather than memory. Keep the 
 
 For the LZW compression step, `HyperCodecs.Compression.PdfLzw` reads and writes `/LZWDecode` data with either `/EarlyChange` setting. Use `GetMaximumEncodedLength` for one-pass encoding into a reusable buffer, or `GetEncodedLength` when you need the exact size. `Decode` returns the actual expanded size and uses your destination length as its output limit. `DecodeAvailable` appends the readable prefix to a caller-owned `ILzwDecodeBuffer` and reports whether an undefined code stopped decoding.
 
+The other PDF and PostScript stream filters are in `HyperCodecs.Compression` too, all span-based and allocation-free:
+
+| Type | Filter | Notes |
+|---|---|---|
+| `PdfAscii85` | `/ASCII85Decode` | `Decode` returns the bytes written and whether the text followed every rule. Damaged text still decodes as far as it can. |
+| `PdfAsciiHex` | `/ASCIIHexDecode` | Same result shape as `PdfAscii85`. |
+| `PdfRunLength` | `/RunLengthDecode` | `GetDecodedLength` gives the exact output size before decoding. |
+| `PackBits` | TIFF PackBits | Rows never share a run. `Encode` with an empty destination counts the bytes instead. |
+
+Each type has a `GetMaximumEncodedLength` for sizing the encode destination. The general building blocks are public as well:
+- `Zlib`, `GzipMember` and `ZstandardFrames` decode into a destination of the known output size.
+- `ZstandardFrameEncoder` writes Zstandard frames.
+- `Adler32` and `CyclicRedundancyCheck32` compute checksums.
+- `MostSignificantBitWriter`, `ExponentialGolomb` and `BitHelpers` are in `HyperCodecs.Bits`.
+
+To turn packed 1, 2, 4, 8 or 16-bit image rows into one byte per sample, call `PackedSamples.Unpack` from `HyperCodecs.Images`. Its overload with lookup tables also maps each sample through its component's 256-entry table, which is how a PDF `/Decode` array is applied. `IccSrgbTransfer` in `HyperCodecs.Images.Icc` converts between linear light and 8-bit sRGB exactly.
+
 For lossless multiresolution JPEG 2000, use `Jpeg2000Encoder.EncodeJp2(pixels, size, decompositionLevels, destination, cancellationToken)` from `HyperCodecs.Images.Jpeg2000`. Set `decompositionLevels` from 0 to 32. `EncodeCodestream` writes raw J2K and omits alpha. The extension-based writers still use zero decompositions.
 
 Pass `Jpeg2000EncodingOptions` instead of the level count to choose tile and precinct sizes or split the bitplanes into quality layers. `QuantizationStep = 0` keeps the reversible 5/3 transform. A positive step selects lossy 9/7 encoding. Set `Progression` to choose any of the five Part 1 orders. `CodeBlockSize` accepts power-of-two sides from 4 to 1024, with at most 4096 samples per block. `PacketMarkers` enables SOP, EPH, or both. Layers do not target a bitrate.

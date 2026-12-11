@@ -30,7 +30,7 @@ public sealed class SvgRendererFuzzTests
     {
         var seeds = Seeds();
         Gen.Select(Gen.Int[0, seeds.Length - 1], Gen.Int[0, int.MaxValue], Gen.Byte, static (seed, position, value) => new Alteration(seed, position, value))
-            .Sample(alteration => RendersSafely(Altered(seeds, alteration), cancellationToken), iter: Samples, threads: 1);
+            .Sample(alteration => RendersSafely(FixtureByteCopies.ReplaceByteWrapped(seeds[alteration.Seed], alteration.Position, alteration.Value), cancellationToken), iter: Samples, threads: 1);
     }
 
     /// <summary>Cuts a valid document short and renders it.</summary>
@@ -63,17 +63,6 @@ public sealed class SvgRendererFuzzTests
     /// <param name="body">The child markup.</param>
     /// <returns>The document bytes.</returns>
     private static byte[] Document(string body) => Encoding.UTF8.GetBytes(SvgTestFile.Document(body));
-
-    /// <summary>Applies an alteration to a copy of its seed document.</summary>
-    /// <param name="seeds">The valid documents.</param>
-    /// <param name="alteration">The change.</param>
-    /// <returns>The altered copy.</returns>
-    private static byte[] Altered(byte[][] seeds, Alteration alteration)
-    {
-        var copy = seeds[alteration.Seed].ToArray();
-        copy[alteration.Position % copy.Length] = alteration.Value;
-        return copy;
-    }
 
     /// <summary>Renders into a guarded buffer, accepting only the documented failures.</summary>
     /// <param name="source">The document bytes.</param>

@@ -65,16 +65,12 @@ internal static class Av1PaletteWriter
     private static void WriteBinaryMap(ref Av1SymbolWriter symbols, scoped ReadOnlySpan<byte> map, ImageSize size, CancellationToken cancellationToken)
     {
         symbols.WriteLiteral(map[0], 1);
-        for (var diagonal = 1; diagonal < size.Width + size.Height - 1; diagonal++)
+        var walk = new Av1PaletteWalk(size, cancellationToken);
+        while (walk.MoveNext())
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var end = Math.Max(0, diagonal - size.Height + 1);
-            for (var column = Math.Min(diagonal, size.Width - 1); column >= end; column--)
-            {
-                var row = diagonal - column;
-                var (preferred, context) = Av1Palette.GetIndexContext(map, size.Width, row, column);
-                symbols.WriteBit(Av1PaletteCumulativeDistributions.BinaryIndex(context), map[(row * size.Width) + column] ^ preferred);
-            }
+            var (row, column) = walk.Current;
+            var (preferred, context) = Av1Palette.GetIndexContext(map, size.Width, row, column);
+            symbols.WriteBit(Av1PaletteCumulativeDistributions.BinaryIndex(context), map[(row * size.Width) + column] ^ preferred);
         }
     }
 }

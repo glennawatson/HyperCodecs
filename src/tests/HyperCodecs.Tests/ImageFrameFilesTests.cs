@@ -22,6 +22,15 @@ public sealed class ImageFrameFilesTests
     /// <summary>A seed for the pixels.</summary>
     private const int Seed = 71;
 
+    /// <summary>Checks the limit before the file reader rents a buffer or narrows the length.</summary>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task CheckedFileLength_AboveArrayLimit_Throws()
+    {
+        await Assert.That(ImageFrameFiles.CheckedFileLength(Array.MaxLength)).IsEqualTo(Array.MaxLength);
+        await Assert.That(static () => ImageFrameFiles.CheckedFileLength((long)Array.MaxLength + 1)).Throws<InvalidDataException>();
+    }
+
     /// <summary>Checks a frame encoded as PNG decodes back to the same premultiplied pixels.</summary>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>A task representing the asynchronous test.</returns>

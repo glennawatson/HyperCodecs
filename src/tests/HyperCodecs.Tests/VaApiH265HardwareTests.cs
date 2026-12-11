@@ -77,22 +77,27 @@ public sealed class VaApiH265HardwareTests
     [Test]
     public async Task WriteTiles_TilesEnabled_WritesColumnsAndRows()
     {
-        var recorded = RecordFirstPicture(out var hardware);
-        using var disposable = hardware;
-        var sps = recorded.SequenceParameterSet;
-        var tiled = recorded.PictureParameterSet with { Tiles = new(true, Tiles, Tiles, true, [], [], true) };
+        var sps = Sequence(TiledFile);
+        const int TransformSkipLog2 = 2;
+        H265PictureParameterSetRange range = new(TransformSkipLog2, false, false, 0, [], [], 0, 0);
+        var tiled = new H265PictureParameterSet(0, 0, default, 0, 1, 1, default, new(true, Tiles, Tiles, true, [], [], true), default, null, 1, range);
         var copy = tiled with { Identifier = CopyIdentifier };
         VaBlock first = new(VaH265Layout.PictureSize);
         VaBlock again = new(VaH265Layout.PictureSize);
         VaBlock other = new(VaH265Layout.PictureSize);
         VaBlock untiled = new(VaH265Layout.PictureSize);
         H265PictureLayout layout = new(sps, tiled);
+        VaH265TileLayoutCache cache = default;
 
-        hardware.WriteTiles(first, sps, tiled);
-        hardware.WriteTiles(again, sps, tiled);
-        hardware.WriteTiles(other, sps, copy);
-        hardware.WriteTiles(untiled, sps, recorded.PictureParameterSet with { Tiles = tiled.Tiles with { Enabled = false } });
+        VaH265Writer.WriteTiles(first, sps, tiled, ref cache);
+        var firstLayout = cache.Layout;
+        VaH265Writer.WriteTiles(again, sps, tiled, ref cache);
+        var repeatedLayout = cache.Layout;
+        VaH265Writer.WriteTiles(other, sps, copy, ref cache);
+        VaH265Writer.WriteTiles(untiled, sps, tiled with { Tiles = tiled.Tiles with { Enabled = false } }, ref cache);
 
+        await Assert.That(ReferenceEquals(firstLayout, repeatedLayout)).IsTrue();
+        await Assert.That(ReferenceEquals(firstLayout, cache.Layout)).IsFalse();
         await Assert.That(first.Bytes[VaH265Layout.TileColumnsMinus1]).IsEqualTo((byte)(Tiles - 1));
         await Assert.That(first.Bytes[VaH265Layout.TileRowsMinus1]).IsEqualTo((byte)(Tiles - 1));
         await Assert.That(BitConverter.ToUInt16(first.Bytes, VaH265Layout.ColumnWidthMinus1)).IsEqualTo((ushort)(layout.ColumnBoundaries[1] - layout.ColumnBoundaries[0] - 1));

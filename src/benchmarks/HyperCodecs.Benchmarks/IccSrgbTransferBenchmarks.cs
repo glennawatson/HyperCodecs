@@ -78,17 +78,12 @@ public class IccSrgbTransferBenchmarks
     /// <returns>A linear channel from about -0.03 to 1.3.</returns>
     private static float Next(ref uint state)
     {
-        const int FirstShift = 13;
-        const int SecondShift = 17;
-        const int ThirdShift = 5;
         const int MantissaBits = 24;
         const int StateBits = 32;
         const float Span = 1.2F;
         const float Below = 0.1F;
         const float DarkSlope = 3;
-        state ^= state << FirstShift;
-        state ^= state >> SecondShift;
-        state ^= state << ThirdShift;
+        state = XorShift32.Next(state);
         var encoded = ((state >> (StateBits - MantissaBits)) / (float)(1 << MantissaBits) * Span) - Below;
         return encoded < 0 ? encoded / DarkSlope : (float)IccSrgbTransfer.Decode(encoded);
     }

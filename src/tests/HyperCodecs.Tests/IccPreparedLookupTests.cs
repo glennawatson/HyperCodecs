@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Text;
 using CsCheck;
 using HyperCodecs.Images;
 using HyperCodecs.Images.Icc;
@@ -44,6 +45,26 @@ public sealed class IccPreparedLookupTests
         static () => new("v4 Lab", IccRenderingTestProfile.CreateLookup(staged: true, lab: true, relative: true), Absolute: true),
         static () => new("v4 XYZ", IccRenderingTestProfile.CreateLookup(staged: true, lab: false, relative: false), Absolute: true),
     ];
+
+    /// <summary>Checks the line, plane and tetrahedral interpolation paths against direct profile conversion.</summary>
+    /// <param name="device">The profile's device colour space.</param>
+    /// <param name="channels">The number of channels in the device space.</param>
+    /// <param name="token">Cancels the conversion.</param>
+    /// <returns>A task representing the comparisons.</returns>
+    [Test]
+    [Arguments("GRAY", 1)]
+    [Arguments("2CLR", 2)]
+    [Arguments("RGB ", 3)]
+    public async Task Transform_FewerThanFourChannels_MatchesDirectConversion(string device, int channels, CancellationToken token)
+    {
+        const int Seed = 1527;
+        var source = new byte[RowPixels * channels];
+        new SeededRandom(Seed).NextBytes(source);
+        source.AsSpan(0, channels).Fill(byte.MaxValue);
+        source.AsSpan(0, channels).CopyTo(source.AsSpan(channels));
+        var profile = IccLookupTestInput.Create(wide: false, lab: false, Encoding.ASCII.GetBytes(device), channels);
+        await Assert.That(MaximumDifference(profile, IccLookupIntent.RelativeColorimetric, default, source, token)).IsLessThanOrEqualTo(Tolerance);
+    }
 
     /// <summary>Checks random pixels convert within one code of the exact transform for every intent and the black-point mapping.</summary>
     /// <param name="profile">The profile under test.</param>
@@ -209,16 +230,17 @@ public sealed class IccPreparedLookupTests
     /// <exception cref="InvalidOperationException">The profile does not prepare.</exception>
     private static int MaximumDifference(byte[] profileBytes, IccLookupIntent intent, in IccProfileConnectionSpaceAdjustment compensation, byte[] source, CancellationToken token)
     {
-        var pixels = source.Length / Channels;
-        var exact = new byte[pixels * BlueGreenRedAlpha];
-        var fast = new byte[pixels * BlueGreenRedAlpha];
         var profile = IccProfile.Read(profileBytes, token);
         var transform = IccLookupTransform.Read(profile, intent, compensation, token);
+        var channels = transform.ChannelCount;
+        var pixels = source.Length / channels;
+        var exact = new byte[pixels * BlueGreenRedAlpha];
+        var fast = new byte[pixels * BlueGreenRedAlpha];
 
         // One pixel per call keeps the exact transform on its direct path rather than its shared-cell row path.
         for (var index = 0; index < pixels; index++)
         {
-            transform.TransformToBlueGreenRedAlpha(new(source.AsSpan(index * Channels, Channels), 1, ByteBits), exact.AsSpan(index * BlueGreenRedAlpha, BlueGreenRedAlpha), token);
+            transform.TransformToBlueGreenRedAlpha(new(source.AsSpan(index * channels, channels), 1, ByteBits), exact.AsSpan(index * BlueGreenRedAlpha, BlueGreenRedAlpha), token);
         }
 
         using var prepared = transform.Prepare(token) ?? throw new InvalidOperationException("The test profile should prepare.");

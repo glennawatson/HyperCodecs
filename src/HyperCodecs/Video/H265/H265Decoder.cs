@@ -97,11 +97,8 @@ public sealed class H265Decoder : VideoDecoder
     /// <summary>Makes a stand-in for a missing reference of the picture being started; made once so deriving the reference picture set allocates no delegate.</summary>
     private readonly Func<int, H265Picture> _makeMissing;
 
-    /// <summary>The picture jobs that are done and free to be used again.</summary>
-    private readonly Stack<H265PictureJob> _idleJobs = new();
-
-    /// <summary>The jobs given to the worker threads and not yet waited for, oldest first.</summary>
-    private readonly Queue<H265PictureJob> _inFlight = new();
+    /// <summary>The submitted picture jobs and the jobs available for reuse.</summary>
+    private readonly PictureJobQueues<H265PictureJob> _jobs = new(new(), new());
 
     /// <summary>The frames that have left the decoded picture buffer, in output order, and wait for the pictures that fill them.</summary>
     private readonly List<VideoFrame> _ready = [];
@@ -197,7 +194,7 @@ public sealed class H265Decoder : VideoDecoder
     /// <inheritdoc/>
     public override void Reset()
     {
-        WaitForJobs();
+        PictureJobRetirement.Drain(in _jobs);
         AbandonJob();
         _ready.Clear();
         _context = null;
@@ -274,7 +271,7 @@ public sealed class H265Decoder : VideoDecoder
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        WaitForJobs();
+        PictureJobRetirement.Drain(in _jobs);
         _workers?.Dispose();
     }
 
@@ -603,7 +600,7 @@ public sealed class H265Decoder : VideoDecoder
 
         var shown = H265FrameConverter.ShownSize(sequenceParameterSet);
         var frame = picture.NeededForOutput ? RentFrame(shown.Width, shown.Height, picture.Time) : null;
-        var job = _idleJobs.Count > 0 ? _idleJobs.Pop() : new();
+        var job = _jobs.Idle.Count > 0 ? _jobs.Idle.Pop() : new();
         job.Begin(picture, new(sequenceParameterSet, pictureParameterSet, layout), frame);
         _job = job;
     }
@@ -617,7 +614,7 @@ public sealed class H265Decoder : VideoDecoder
             return;
         }
 
-        WaitForJobs();
+        PictureJobRetirement.Drain(in _jobs);
         _workers?.Dispose();
         _workers = wanted > 0 ? CreateWorkers() : null;
     }
@@ -628,26 +625,6 @@ public sealed class H265Decoder : VideoDecoder
     {
         var tokens = new WorkTokens(MaximumThreads);
         return new(MaximumThreads * ThreadsPerToken, tokens, () => new(new(), tokens), H265PictureRunner.Run, "HyperCodecs frame worker");
-    }
-
-    /// <summary>Waits for every picture under way, without reporting a failure: a picture that failed reports it when its frame is taken.</summary>
-    private void WaitForJobs()
-    {
-        while (_inFlight.Count > 0)
-        {
-            Retire(_inFlight.Dequeue());
-        }
-    }
-
-    /// <summary>Waits for a job that has left the queue of jobs under way, and keeps it for use again once its frame has been given out.</summary>
-    /// <param name="job">The job.</param>
-    private void Retire(H265PictureJob job)
-    {
-        job.WaitQuietly();
-        if (job.Unqueue())
-        {
-            _idleJobs.Push(job);
-        }
     }
 
     /// <summary>Gives up the picture being read, because reading it failed.</summary>
@@ -661,7 +638,7 @@ public sealed class H265Decoder : VideoDecoder
         _job = null;
         job.Picture.AbortDecoding();
         job.Finish();
-        _idleJobs.Push(job);
+        _jobs.Idle.Push(job);
     }
 
     /// <summary>Runs the job of the picture just read on a worker thread, or here when the decoder uses one thread.</summary>
@@ -671,9 +648,9 @@ public sealed class H265Decoder : VideoDecoder
         var frame = job.Frame;
         if (_workers is { } workers)
         {
-            while (_inFlight.Count > 0 && (_inFlight.Count >= workers.Count || _inFlight.Peek().IsDone))
+            while (_jobs.InFlight.Count > 0 && (_jobs.InFlight.Count >= workers.Count || _jobs.InFlight.Peek().IsDone))
             {
-                Retire(_inFlight.Dequeue());
+                PictureJobRetirement.Retire(_jobs.InFlight.Dequeue(), _jobs.Idle);
             }
 
             job.Queue(frame is not null);
@@ -682,14 +659,14 @@ public sealed class H265Decoder : VideoDecoder
                 frame.Pending = job;
             }
 
-            _inFlight.Enqueue(job);
+            _jobs.InFlight.Enqueue(job);
             workers.Submit(job);
             return;
         }
 
         H265PictureRunner.Run(job, _contextStore);
         job.Wait();
-        _idleJobs.Push(job);
+        _jobs.Idle.Push(job);
     }
 
     /// <summary>Moves the frames that are complete from the list of released frames to the output, in order.</summary>
@@ -716,7 +693,7 @@ public sealed class H265Decoder : VideoDecoder
                     job.Wait();
                     if (keep)
                     {
-                        _idleJobs.Push(job);
+                        _jobs.Idle.Push(job);
                     }
                 }
                 else

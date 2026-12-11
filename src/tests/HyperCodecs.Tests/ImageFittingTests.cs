@@ -78,6 +78,25 @@ public sealed class ImageFittingTests
         await Assert.That(ImageFitting.Place(WideContent, Box, ImageFit.Stretch, ImageAnchor.Center))
             .IsEqualTo(new(ImageRectangle.Cover(WideContent), ImageRectangle.Cover(Box)));
 
+    /// <summary>Checks that an unknown fit is refused rather than silently stretching or clipping.</summary>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    public async Task Place_UnknownFit_Throws() =>
+        await Assert.That(static () => ImageFitting.Place(WideContent, Box, (ImageFit)(-1), ImageAnchor.Center))
+            .Throws<ArgumentOutOfRangeException>();
+
+    /// <summary>Checks failed resampling does not return a fitted frame.</summary>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    public async Task ToFrame_UnknownKernel_Throws(CancellationToken cancellationToken)
+    {
+        const ImageResampleKernel UnknownKernel = (ImageResampleKernel)(-1);
+        using var source = ImageFrame.Create(WideContent);
+        await Assert.That(() => ImageFitting.ToFrame(source, Box, ImageFit.Contain, ImageAnchor.Center, UnknownKernel, default, cancellationToken))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
     /// <summary>Checks every generated placement stays inside its content and box and keeps the content's proportions.</summary>
     [Test]
     public void Place_GeneratedSizes_StayInsideAndKeepTheShape() =>

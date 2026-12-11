@@ -46,9 +46,9 @@ public class H263AdvancedIntraBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        FillPlane(_source.Y, Width);
-        FillPlane(_source.U, _source.ChromaWidth);
-        FillPlane(_source.V, _source.ChromaWidth);
+        H263BenchmarkPictures.FillPlane(_source.Y, Width, 0);
+        H263BenchmarkPictures.FillPlane(_source.U, _source.ChromaWidth, 0);
+        H263BenchmarkPictures.FillPlane(_source.V, _source.ChromaWidth, 0);
         _encoder = H263Encoder.Create(Width, Height, PictureQuantizer, new(H263MotionMode.ExtendedBounded, default, default, false, PredictionMode));
         _ = EncodeIntraPicture();
         _encoded.WrittenSpan.CopyTo(_packet.Begin(0, _encoded.WrittenCount, 0, 1, true));
@@ -63,37 +63,9 @@ public class H263AdvancedIntraBenchmarks
     /// <summary>Encodes one independent Annex I picture.</summary>
     /// <returns>The encoded size in bytes.</returns>
     [Benchmark]
-    public int EncodeIntraPicture()
-    {
-        _encoded.ResetWrittenCount();
-        _ = Required.Value(_encoder).Encode(_source, true, _encoded, CancellationToken.None);
-        return _encoded.WrittenCount;
-    }
+    public int EncodeIntraPicture() => H263BenchmarkPictures.Encode(Required.Value(_encoder), _source, true, _encoded, CancellationToken.None);
 
     /// <summary>Decodes and recycles one independent Annex I picture.</summary>
     [Benchmark]
-    public void DecodeIntraPicture()
-    {
-        var decoder = Required.Value(_decoder);
-        decoder.Decode(_packet, _decoded);
-        decoder.Recycle(_decoded[0]);
-        _decoded.Clear();
-    }
-
-    /// <summary>Adds edges and gradients at different offsets in neighbouring blocks.</summary>
-    /// <param name="samples">The plane to fill.</param>
-    /// <param name="stride">The number of samples per row.</param>
-    private static void FillPlane(Span<byte> samples, int stride)
-    {
-        const int RowVariation = 7;
-        const int ColumnVariation = 13;
-        const int StripeWidth = 17;
-        for (var row = 0; row < samples.Length / stride; row++)
-        {
-            for (var column = 0; column < stride; column++)
-            {
-                samples[(row * stride) + column] = unchecked((byte)((row * RowVariation) + ((column % StripeWidth) * ColumnVariation)));
-            }
-        }
-    }
+    public void DecodeIntraPicture() => VideoBenchmarkRuns.DecodeSingle(Required.Value(_decoder), _packet, _decoded);
 }
