@@ -17,9 +17,6 @@ public sealed partial class Ffv1DecoderFuzzTests
     /// <summary>The number of examples per property.</summary>
     private const int Cases = 256;
 
-    /// <summary>The number of bits in a byte.</summary>
-    private const int ByteBits = 8;
-
     /// <summary>The number of picture layouts: gray, colour, wide gray and wide colour.</summary>
     private const int Layouts = 4;
 
@@ -104,7 +101,7 @@ public sealed partial class Ffv1DecoderFuzzTests
             {
                 var clip = Encode(mutation.Seed);
                 using var decoder = Required.Value(VideoDecoders.Create(clip.Track));
-                var outcome = DecodePacket(decoder, Damage(clip.Packet.Data.ToArray(), mutation));
+                var outcome = DecodePacket(decoder, FixtureByteCopies.TruncateAndFlip(clip.Packet.Data.ToArray(), mutation.Length, mutation.Bit));
                 rejected += outcome == Outcome.Rejected ? 1 : 0;
                 return outcome != Outcome.Broken;
             },
@@ -125,7 +122,7 @@ public sealed partial class Ffv1DecoderFuzzTests
             mutation =>
             {
                 var clip = Encode(mutation.Seed);
-                var track = clip.Track with { Configuration = Damage(clip.Track.Configuration.ToArray(), mutation) };
+                var track = clip.Track with { Configuration = FixtureByteCopies.TruncateAndFlip(clip.Track.Configuration.ToArray(), mutation.Length, mutation.Bit) };
                 var outcome = DecodeWith(track, clip.Packet.Data.ToArray());
                 rejected += outcome == Outcome.Rejected ? 1 : 0;
                 return outcome != Outcome.Broken;
@@ -269,22 +266,6 @@ public sealed partial class Ffv1DecoderFuzzTests
         {
             return frames.Count == 0 ? Outcome.Rejected : Outcome.Broken;
         }
-    }
-
-    /// <summary>Truncates data and flips one bit.</summary>
-    /// <param name="data">The data.</param>
-    /// <param name="mutation">The new length and the bit to flip.</param>
-    /// <returns>The damaged copy.</returns>
-    private static byte[] Damage(byte[] data, Mutation mutation)
-    {
-        var copy = data.AsSpan(0, mutation.Length % (data.Length + 1)).ToArray();
-        if (copy.Length > 0)
-        {
-            var bit = mutation.Bit % (copy.Length * ByteBits);
-            copy[bit / ByteBits] ^= (byte)(1 << (bit % ByteBits));
-        }
-
-        return copy;
     }
 
     /// <summary>One damaged clip.</summary>

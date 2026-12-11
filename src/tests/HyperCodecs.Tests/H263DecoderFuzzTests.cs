@@ -11,14 +11,14 @@ namespace HyperCodecs.Tests;
 /// <summary>Round-trips pictures made with random encoder options, then damages them and checks that only whole frames or a format error come back.</summary>
 public sealed partial class H263DecoderFuzzTests
 {
+    /// <summary>The number of bits in a byte.</summary>
+    private const int ByteBits = 8;
+
     /// <summary>The deterministic CsCheck seed.</summary>
     private const string Seed = "0N0XIzNsQ0O2";
 
     /// <summary>The number of examples per property.</summary>
     private const int Cases = 192;
-
-    /// <summary>The number of bits in a byte.</summary>
-    private const int ByteBits = 8;
 
     /// <summary>The pictures encoded for each case.</summary>
     private const int Pictures = 3;
@@ -135,7 +135,7 @@ public sealed partial class H263DecoderFuzzTests
 
                     checkedCases++;
                     var packets = clip.Packets.ToList();
-                    packets[mutation.Picture] = Damage(packets[mutation.Picture], mutation);
+                    packets[mutation.Picture] = FixtureByteCopies.TruncateAndFlip(packets[mutation.Picture], mutation.Length, mutation.Bit);
                     return DecodeAll(clip, packets) != Outcome.Broken;
                 },
                 seed: Seed,
@@ -315,22 +315,6 @@ public sealed partial class H263DecoderFuzzTests
         {
             return frames.Count == 0 ? Outcome.Rejected : Outcome.Broken;
         }
-    }
-
-    /// <summary>Truncates a picture and flips one bit.</summary>
-    /// <param name="data">The picture.</param>
-    /// <param name="mutation">The new length and the bit to flip.</param>
-    /// <returns>The damaged copy.</returns>
-    private static byte[] Damage(byte[] data, Mutation mutation)
-    {
-        var copy = data.AsSpan(0, mutation.Length % (data.Length + 1)).ToArray();
-        if (copy.Length > 0)
-        {
-            var bit = mutation.Bit % (copy.Length * ByteBits);
-            copy[bit / ByteBits] ^= (byte)(1 << (bit % ByteBits));
-        }
-
-        return copy;
     }
 
     /// <summary>A picture size.</summary>

@@ -9,6 +9,9 @@ namespace HyperCodecs.Tests;
 /// <summary>Copies fixture bytes without modifying the retained test input.</summary>
 internal static class FixtureByteCopies
 {
+    /// <summary>The bits in one byte.</summary>
+    private const int ByteBits = 8;
+
     /// <summary>Generates the byte replacements and retained prefix for each fixture case.</summary>
     /// <param name="file">The unchanged fixture bytes.</param>
     /// <param name="maximumChanges">The most bytes that can be replaced.</param>
@@ -38,4 +41,21 @@ internal static class FixtureByteCopies
     /// <returns>The edited copy.</returns>
     internal static byte[] ReplaceByteWrapped(ReadOnlySpan<byte> source, int offset, byte value) =>
         ReplaceByte(source, offset % source.Length, value);
+
+    /// <summary>Copies a possibly empty prefix of a fixture and flips one bit of the copy.</summary>
+    /// <param name="source">The unchanged fixture bytes.</param>
+    /// <param name="length">The prefix length, wrapped to the possible lengths.</param>
+    /// <param name="bitIndex">The bit to flip, wrapped to the retained bits.</param>
+    /// <returns>The edited copy.</returns>
+    internal static byte[] TruncateAndFlip(ReadOnlySpan<byte> source, int length, int bitIndex)
+    {
+        var copy = source[..(length % (source.Length + 1))].ToArray();
+        if (copy.Length > 0)
+        {
+            var bit = bitIndex % (copy.Length * ByteBits);
+            copy[bit / ByteBits] ^= (byte)(1 << (bit % ByteBits));
+        }
+
+        return copy;
+    }
 }
