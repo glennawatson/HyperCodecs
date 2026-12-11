@@ -20,6 +20,15 @@ public class PdfFilterBenchmarks
     /// <summary>The bits of a wide sample.</summary>
     private const int WideBits = 16;
 
+    /// <summary>The bits of a byte sample.</summary>
+    private const int ByteBits = 8;
+
+    /// <summary>The cap for prefix decoding, one byte past half the output.</summary>
+    private const int PrefixBytes = (DataBytes / 2) + 1;
+
+    /// <summary>The samples in one colour-keyed row.</summary>
+    private const int KeyedSamples = DataBytes / sizeof(ushort);
+
     /// <summary>The length of a run of equal bytes, as flat image areas give.</summary>
     private const int RunLength = 24;
 
@@ -28,6 +37,9 @@ public class PdfFilterBenchmarks
 
     /// <summary>The reused destination for every operation.</summary>
     private readonly byte[] _output = new byte[DataBytes * 3];
+
+    /// <summary>The table used when unpacking one component.</summary>
+    private readonly byte[] _sampleTable = new byte[byte.MaxValue + 1];
 
     /// <summary>The ASCII85 text.</summary>
     private byte[] _ascii85 = [];
@@ -58,6 +70,10 @@ public class PdfFilterBenchmarks
         _hex = _output.AsSpan(0, PdfAsciiHex.Encode(_data, _output, token)).ToArray();
         _runs = _output.AsSpan(0, PdfRunLength.Encode(_data, _output, token)).ToArray();
         _packBits = _output.AsSpan(0, PackBits.Encode(_data, RowBytes, _output, token)).ToArray();
+        for (var index = 0; index < _sampleTable.Length; index++)
+        {
+            _sampleTable[index] = (byte)(byte.MaxValue - index);
+        }
     }
 
     /// <summary>Encodes the data as ASCII85.</summary>
@@ -70,6 +86,11 @@ public class PdfFilterBenchmarks
     [Benchmark]
     public int Ascii85Decode() => PdfAscii85.Decode(_ascii85, _output, CancellationToken.None).Written;
 
+    /// <summary>Decodes the ASCII85 prefix that fits a capped destination.</summary>
+    /// <returns>The bytes written.</returns>
+    [Benchmark]
+    public int Ascii85DecodePrefix() => PdfAscii85.DecodePrefix(_ascii85, _output.AsSpan(0, PrefixBytes), out _, CancellationToken.None).Written;
+
     /// <summary>Encodes the data as ASCIIHex.</summary>
     /// <returns>The bytes written.</returns>
     [Benchmark]
@@ -80,6 +101,11 @@ public class PdfFilterBenchmarks
     [Benchmark]
     public int AsciiHexDecode() => PdfAsciiHex.Decode(_hex, _output, CancellationToken.None).Written;
 
+    /// <summary>Decodes the ASCIIHex prefix that fits a capped destination.</summary>
+    /// <returns>The bytes written.</returns>
+    [Benchmark]
+    public int AsciiHexDecodePrefix() => PdfAsciiHex.DecodePrefix(_hex, _output.AsSpan(0, PrefixBytes), out _, CancellationToken.None).Written;
+
     /// <summary>Encodes the data as RunLength runs.</summary>
     /// <returns>The bytes written.</returns>
     [Benchmark]
@@ -89,6 +115,11 @@ public class PdfFilterBenchmarks
     /// <returns>The bytes written.</returns>
     [Benchmark]
     public int RunLengthDecode() => PdfRunLength.Decode(_runs, _output, CancellationToken.None);
+
+    /// <summary>Decodes the RunLength prefix that fits a capped destination.</summary>
+    /// <returns>The bytes written.</returns>
+    [Benchmark]
+    public int RunLengthDecodePrefix() => PdfRunLength.DecodePrefix(_runs, _output.AsSpan(0, PrefixBytes), out _, CancellationToken.None);
 
     /// <summary>Encodes the data as PackBits rows.</summary>
     /// <returns>The bytes written.</returns>
@@ -106,4 +137,19 @@ public class PdfFilterBenchmarks
     /// <summary>Unpacks the data as 16-bit samples, rounding each to 8 bits.</summary>
     [Benchmark]
     public void UnpackSixteenBit() => PackedSamples.Unpack(_data, WideBits, _output.AsSpan(0, DataBytes / sizeof(ushort)));
+
+    /// <summary>Unpacks 16-bit samples and builds an alpha mask from their raw values.</summary>
+    [Benchmark]
+    public void UnpackKeyedSixteenBit() =>
+        PackedSamples.Unpack(_data, WideBits, _sampleTable, [0, ushort.MaxValue / 2], _output.AsSpan(0, KeyedSamples), _output.AsSpan(KeyedSamples, KeyedSamples));
+
+    /// <summary>Unpacks byte samples and builds an alpha mask.</summary>
+    [Benchmark]
+    public void UnpackKeyedEightBit() =>
+        PackedSamples.Unpack(_data, ByteBits, _sampleTable, [0, byte.MaxValue / 2], _output.AsSpan(0, KeyedSamples), _output.AsSpan(KeyedSamples, KeyedSamples));
+
+    /// <summary>Unpacks single-bit samples and builds an alpha mask.</summary>
+    [Benchmark]
+    public void UnpackKeyedOneBit() =>
+        PackedSamples.Unpack(_data, 1, _sampleTable, [0, 0], _output.AsSpan(0, KeyedSamples), _output.AsSpan(KeyedSamples, KeyedSamples));
 }

@@ -116,10 +116,35 @@ public static class PdfAscii85
     public static PdfTextDecodeResult Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         PdfFilterChecks.CheckDestination(source, destination, GetMaximumDecodedLength(source));
+        return DecodeText(source, destination, out _, cancellationToken);
+    }
+
+    /// <summary>Decodes the available ASCII85 bytes up to the destination limit.</summary>
+    /// <param name="source">The encoded text.</param>
+    /// <param name="destination">The output limit. It must not overlap the source.</param>
+    /// <param name="truncated">Whether another decoded byte would exceed the output limit.</param>
+    /// <param name="cancellationToken">Cancels between groups.</param>
+    /// <returns>The bytes written and whether the inspected text conformed to the filter.</returns>
+    /// <exception cref="ArgumentException">The source overlaps the destination.</exception>
+    public static PdfTextDecodeResult DecodePrefix(ReadOnlySpan<byte> source, Span<byte> destination, out bool truncated, CancellationToken cancellationToken)
+    {
+        PdfFilterChecks.CheckDestination(source, destination, 0);
+        cancellationToken.ThrowIfCancellationRequested();
+        return DecodeText(source, destination, out truncated, cancellationToken);
+    }
+
+    /// <summary>Reads groups until the data ends or another decoded byte exceeds the limit.</summary>
+    /// <param name="source">The encoded text.</param>
+    /// <param name="destination">The decoded bytes.</param>
+    /// <param name="truncated">Whether the output limit was exceeded.</param>
+    /// <param name="cancellationToken">Cancels between groups.</param>
+    /// <returns>The bytes written and conformance of the inspected text.</returns>
+    private static PdfTextDecodeResult DecodeText(ReadOnlySpan<byte> source, Span<byte> destination, out bool truncated, CancellationToken cancellationToken)
+    {
         source = SkipPrefix(source);
-        var state = new Ascii85State(0, 0, 0, true);
+        var state = new Ascii85State(0, 0, 0, true, false);
         var index = 0;
-        for (; index < source.Length; index++)
+        for (; index < source.Length && !state.Truncated; index++)
         {
             PdfFilterChecks.CheckCancellation(index, CancellationMask, cancellationToken);
             if (TryRead(source[index], ref state, destination))
@@ -131,7 +156,9 @@ public static class PdfAscii85
             break;
         }
 
-        var written = state.Written + WritePartial(unchecked((uint)state.Value), state.Count, destination[state.Written..]);
+        var room = destination[state.Written..];
+        truncated = state.Truncated || state.Count - 1 > room.Length;
+        var written = state.Written + WritePartial(unchecked((uint)state.Value), state.Count, room);
         return new(written, state.Conforming && state.Count != 1);
     }
 
@@ -152,20 +179,37 @@ public static class PdfAscii85
                 return true;
             }
 
-            BinaryPrimitives.WriteUInt32BigEndian(destination[state.Written..], unchecked((uint)value));
-            state = new(0, 0, state.Written + GroupBytes, state.Conforming && value <= uint.MaxValue);
+            state = FinishGroup(destination, state, unchecked((uint)value), value <= uint.MaxValue);
             return true;
         }
 
         if (character == ZeroGroup)
         {
             // A 'z' is a whole group, so it drops any partial group before it.
-            destination.Slice(state.Written, GroupBytes).Clear();
-            state = new(0, 0, state.Written + GroupBytes, state.Conforming && state.Count == 0);
+            state = FinishGroup(destination, state, 0, state.Count == 0);
             return true;
         }
 
         return PdfWhitespace.Contains(character);
+    }
+
+    /// <summary>Writes the most significant bytes of one group, up to the available output.</summary>
+    /// <param name="destination">The decoded bytes.</param>
+    /// <param name="state">The current group and output position.</param>
+    /// <param name="value">The group value.</param>
+    /// <param name="conforming">Whether the group is valid.</param>
+    /// <returns>The state after writing the group.</returns>
+    private static Ascii85State FinishGroup(Span<byte> destination, Ascii85State state, uint value, bool conforming)
+    {
+        var target = destination[state.Written..];
+        if (target.Length >= GroupBytes)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(target, value);
+            return new(0, 0, state.Written + GroupBytes, state.Conforming && conforming, false);
+        }
+
+        WriteLeadingBytes(value, target);
+        return new(0, 0, destination.Length, state.Conforming && conforming, true);
     }
 
     /// <summary>Determines whether a character starts the '~&gt;' end marker; a '~' that ends the text counts.</summary>
@@ -202,12 +246,20 @@ public static class PdfAscii85
             value = unchecked((value * Base) + (LastDigit - FirstDigit));
         }
 
-        for (var index = 0; index < count - 1; index++)
+        var written = Math.Min(count - 1, destination.Length);
+        WriteLeadingBytes(value, destination[..written]);
+        return written;
+    }
+
+    /// <summary>Writes the leading bytes of a big-endian group.</summary>
+    /// <param name="value">The group value.</param>
+    /// <param name="destination">The bytes that fit.</param>
+    private static void WriteLeadingBytes(uint value, Span<byte> destination)
+    {
+        for (var index = 0; index < destination.Length; index++)
         {
             destination[index] = (byte)(value >> ((GroupBytes - 1 - index) * ByteBits));
         }
-
-        return count - 1;
     }
 
     /// <summary>Writes the 'z' that stands for four zero bytes.</summary>
@@ -272,5 +324,6 @@ public static class PdfAscii85
     /// <param name="Count">The digits read in the group.</param>
     /// <param name="Written">The bytes decoded before the group.</param>
     /// <param name="Conforming">Whether the text has followed the filter's rules so far.</param>
-    private readonly record struct Ascii85State(ulong Value, int Count, int Written, bool Conforming);
+    /// <param name="Truncated">Whether a complete group did not fit.</param>
+    private readonly record struct Ascii85State(ulong Value, int Count, int Written, bool Conforming, bool Truncated);
 }
