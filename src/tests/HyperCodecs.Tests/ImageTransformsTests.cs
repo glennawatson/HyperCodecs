@@ -154,6 +154,16 @@ public sealed class ImageTransformsTests
     public void ToFrame_GeneratedTransforms_MatchTheReference() =>
         Transforms.Sample(Matches, seed: "4qXr8Tn2wVc6", iter: Cases, threads: 1);
 
+    /// <summary>Checks the nearest sampler with a nearly flat skew at a half-pixel boundary.</summary>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    public async Task Copy_NearHalfPixel_MatchesTheReference()
+    {
+        const float AlmostFlat = 7.2219994E-17F;
+        const int Seed = 24_949;
+        await Assert.That(Matches(new(0, 1, AlmostFlat, ImageSampler.Nearest, Seed))).IsTrue();
+    }
+
     /// <summary>Transforms one pixel by a scale that squashes it to a line.</summary>
     private static void Squash()
     {
@@ -181,11 +191,13 @@ public sealed class ImageTransformsTests
         _ = Matrix3x2.Invert(shifted, out var inverse);
         for (var y = 0; y < target.Height; y++)
         {
+            // Start at the first pixel centre before stepping across the row. Reordering these terms can round
+            // a coordinate to the opposite side of a nearest-neighbour boundary.
+            var rowX = (Half * inverse.M11) + ((y + Half) * inverse.M21) + inverse.M31 - Half;
+            var rowY = (Half * inverse.M12) + ((y + Half) * inverse.M22) + inverse.M32 - Half;
             for (var x = 0; x < target.Width; x++)
             {
-                var sourceX = ((x + Half) * inverse.M11) + ((y + Half) * inverse.M21) + inverse.M31 - Half;
-                var sourceY = ((x + Half) * inverse.M12) + ((y + Half) * inverse.M22) + inverse.M32 - Half;
-                var expected = Reference(pixels, size, transform.Sampler, sourceX, sourceY);
+                var expected = Reference(pixels, size, transform.Sampler, rowX + (x * (double)inverse.M11), rowY + (x * (double)inverse.M12));
                 if (!Near(result.AsSpan(((y * target.Width) + x) * PixelBytes, PixelBytes), expected))
                 {
                     return false;
