@@ -410,10 +410,32 @@ internal static class H264SliceHeaderReader
         }
 
         var switching = sliceType == H264SliceHeader.SwitchingPredicted && reader.ReadBit();
-        var switchingDelta = sliceType is H264SliceHeader.SwitchingPredicted or H264SliceHeader.SwitchingIntra ? ExponentialGolomb.ReadSigned(ref reader) : 0;
+        var switchingDelta = ReadSwitchingQuantiserDelta(ref reader, sliceType, pictureParameterSet.PictureInitialisationSwitchingQuantiser);
         var deblocking = pictureParameterSet.DeblockingControlPresent ? ReadDeblocking(ref reader) : default;
         var cycle = ReadChangeCycle(ref reader, sequenceParameterSet, pictureParameterSet);
         return new(contextAdaptiveBinaryArithmeticCodingInitialisation, quantiserDelta, deblocking.Disable, deblocking.AlphaDividedBy2, deblocking.BetaDividedBy2, switching, switchingDelta, cycle);
+    }
+
+    /// <summary>Reads the quantiser change for an SP or SI slice.</summary>
+    /// <param name="reader">The bits.</param>
+    /// <param name="sliceType">The slice type.</param>
+    /// <param name="initialQuantiser">The initial switching quantiser from the picture parameter set.</param>
+    /// <returns>The quantiser change, or 0 for other slice types.</returns>
+    /// <exception cref="InvalidDataException">The resulting switching quantiser is invalid.</exception>
+    private static int ReadSwitchingQuantiserDelta(ref MostSignificantBitReader reader, int sliceType, int initialQuantiser)
+    {
+        if (sliceType is not (H264SliceHeader.SwitchingPredicted or H264SliceHeader.SwitchingIntra))
+        {
+            return 0;
+        }
+
+        var delta = ExponentialGolomb.ReadSigned(ref reader);
+        if ((long)initialQuantiser + delta is < 0 or >= H264Layout.QuantiserRange)
+        {
+            throw new InvalidDataException(Damaged);
+        }
+
+        return delta;
     }
 
     /// <summary>Reads the deblocking filter control of a slice header.</summary>

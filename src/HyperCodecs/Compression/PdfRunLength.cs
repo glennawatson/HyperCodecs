@@ -105,11 +105,35 @@ public static class PdfRunLength
     /// <exception cref="ArgumentException">The destination is too short or overlaps the source.</exception>
     public static int Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
-        if (source.Overlaps(destination))
-        {
-            throw new ArgumentException("The destination must not overlap the source.", nameof(destination));
-        }
+        PdfFilterChecks.CheckDestination(source, destination, 0);
+        return DecodeRuns(source, destination, false, out _, cancellationToken);
+    }
 
+    /// <summary>Decodes as many bytes as fit, including the start of a run that crosses the output limit.</summary>
+    /// <param name="source">The encoded runs.</param>
+    /// <param name="destination">The output limit. It must not overlap the source.</param>
+    /// <param name="truncated">Whether another decoded byte would exceed the output limit.</param>
+    /// <param name="cancellationToken">Cancels between runs.</param>
+    /// <returns>The number of bytes written.</returns>
+    /// <exception cref="ArgumentException">The source overlaps the destination.</exception>
+    public static int DecodePrefix(ReadOnlySpan<byte> source, Span<byte> destination, out bool truncated, CancellationToken cancellationToken)
+    {
+        PdfFilterChecks.CheckDestination(source, destination, 0);
+        cancellationToken.ThrowIfCancellationRequested();
+        return DecodeRuns(source, destination, true, out truncated, cancellationToken);
+    }
+
+    /// <summary>Expands runs using the caller's destination policy.</summary>
+    /// <param name="source">The encoded runs.</param>
+    /// <param name="destination">The output buffer.</param>
+    /// <param name="allowPartial">Whether a run can be cut short at the output limit.</param>
+    /// <param name="truncated">Whether the output limit was exceeded.</param>
+    /// <param name="cancellationToken">Cancels between runs.</param>
+    /// <returns>The number of bytes written.</returns>
+    /// <exception cref="ArgumentException">The next run exceeds the destination and partial runs are not allowed.</exception>
+    private static int DecodeRuns(ReadOnlySpan<byte> source, Span<byte> destination, bool allowPartial, out bool truncated, CancellationToken cancellationToken)
+    {
+        truncated = false;
         var written = 0;
         var runs = 0;
         var index = 0;
@@ -120,23 +144,40 @@ public static class PdfRunLength
             var run = Run(source, index);
             if (run.Count > destination.Length - written)
             {
-                throw new ArgumentException("The destination is shorter than the decoded runs.", nameof(destination));
+                if (!allowPartial)
+                {
+                    throw new ArgumentException("The destination is shorter than the decoded runs.", nameof(destination));
+                }
+
+                WriteRun(source, index, run.Repeated, destination[written..]);
+                truncated = true;
+                return destination.Length;
             }
 
-            if (run.Repeated)
-            {
-                destination.Slice(written, run.Count).Fill(source[index + 1]);
-            }
-            else
-            {
-                source.Slice(index + 1, run.Count).CopyTo(destination[written..]);
-            }
+            WriteRun(source, index, run.Repeated, destination.Slice(written, run.Count));
 
             written += run.Count;
             index = run.Next;
         }
 
         return written;
+    }
+
+    /// <summary>Writes the part of a run that fits in its output span.</summary>
+    /// <param name="source">The encoded runs.</param>
+    /// <param name="index">The index of the run header.</param>
+    /// <param name="repeated">Whether the payload byte is repeated.</param>
+    /// <param name="destination">Exactly the bytes to write.</param>
+    private static void WriteRun(ReadOnlySpan<byte> source, int index, bool repeated, Span<byte> destination)
+    {
+        if (repeated)
+        {
+            destination.Fill(source[index + 1]);
+        }
+        else
+        {
+            source.Slice(index + 1, destination.Length).CopyTo(destination);
+        }
     }
 
     /// <summary>Reads the run that starts at a length byte.</summary>

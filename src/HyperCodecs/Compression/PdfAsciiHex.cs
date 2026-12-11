@@ -96,15 +96,40 @@ public static class PdfAsciiHex
     public static PdfTextDecodeResult Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken cancellationToken)
     {
         PdfFilterChecks.CheckDestination(source, destination, GetMaximumDecodedLength(source.Length));
+        return DecodeText(source, destination, out _, cancellationToken);
+    }
+
+    /// <summary>Decodes the available hexadecimal bytes up to the destination limit.</summary>
+    /// <param name="source">The encoded text.</param>
+    /// <param name="destination">The output limit. It must not overlap the source.</param>
+    /// <param name="truncated">Whether another decoded byte would exceed the output limit.</param>
+    /// <param name="cancellationToken">Cancels between chunks of text.</param>
+    /// <returns>The bytes written and whether the inspected text conformed to the filter.</returns>
+    /// <exception cref="ArgumentException">The source overlaps the destination.</exception>
+    public static PdfTextDecodeResult DecodePrefix(ReadOnlySpan<byte> source, Span<byte> destination, out bool truncated, CancellationToken cancellationToken)
+    {
+        PdfFilterChecks.CheckDestination(source, destination, 0);
+        cancellationToken.ThrowIfCancellationRequested();
+        return DecodeText(source, destination, out truncated, cancellationToken);
+    }
+
+    /// <summary>Decodes text into the space available, stopping if the output cannot fit.</summary>
+    /// <param name="source">The encoded text.</param>
+    /// <param name="destination">The decoded bytes.</param>
+    /// <param name="truncated">Whether another decoded byte was available.</param>
+    /// <param name="cancellationToken">Cancels between chunks of text.</param>
+    /// <returns>The bytes written and conformance of the inspected text.</returns>
+    private static PdfTextDecodeResult DecodeText(ReadOnlySpan<byte> source, Span<byte> destination, out bool truncated, CancellationToken cancellationToken)
+    {
         var end = source.IndexOf(EndMarker);
         if (end >= 0)
         {
             source = source[..end];
         }
 
-        var state = new HexState(NoDigit, 0, true);
+        var state = new HexState(NoDigit, 0, true, false);
         var checkedAt = source.Length;
-        while (!source.IsEmpty)
+        while (!source.IsEmpty && !state.Truncated)
         {
             if (checkedAt - source.Length >= ChunkLength)
             {
@@ -115,7 +140,8 @@ public static class PdfAsciiHex
             source = DecodeRun(source, destination, ref state);
         }
 
-        if (state.High == NoDigit)
+        truncated = state.Truncated || (state.High != NoDigit && state.Written == destination.Length);
+        if (state.High == NoDigit || truncated)
         {
             return new(state.Written, state.Conforming);
         }
@@ -143,6 +169,12 @@ public static class PdfAsciiHex
 
         if (state.High != NoDigit)
         {
+            if (state.Written == destination.Length)
+            {
+                state = state with { Truncated = true };
+                return [];
+            }
+
             // A digit left over from the last run pairs with the first digit of this one.
             destination[state.Written] = (byte)((state.High << DigitBits) | digit);
             state = state with { High = NoDigit, Written = state.Written + 1 };
@@ -152,8 +184,11 @@ public static class PdfAsciiHex
         var run = source.IndexOfAnyExcept(HexDigits);
         run = run < 0 ? source.Length : run;
         var pairs = run & ~1;
-        _ = Convert.FromHexString(source[..pairs], destination[state.Written..], out _, out var written);
-        state = state with { Written = state.Written + written, High = pairs == run ? NoDigit : Digit(source[pairs]) };
+        var target = destination[state.Written..];
+        var truncated = pairs / DigitsPerByte > target.Length;
+        var digits = truncated ? target.Length * DigitsPerByte : pairs;
+        _ = Convert.FromHexString(source[..digits], target, out _, out var written);
+        state = new(pairs == run ? NoDigit : Digit(source[pairs]), state.Written + written, state.Conforming, truncated);
         return source[run..];
     }
 
@@ -172,5 +207,6 @@ public static class PdfAsciiHex
     /// <param name="High">The digit waiting for its pair, or -1.</param>
     /// <param name="Written">The bytes decoded so far.</param>
     /// <param name="Conforming">Whether the text has held only digits and white space so far.</param>
-    private readonly record struct HexState(int High, int Written, bool Conforming);
+    /// <param name="Truncated">Whether a complete decoded byte did not fit.</param>
+    private readonly record struct HexState(int High, int Written, bool Conforming, bool Truncated);
 }

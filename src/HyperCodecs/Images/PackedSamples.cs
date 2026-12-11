@@ -3,6 +3,8 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace HyperCodecs.Images;
 
@@ -20,6 +22,9 @@ public static class PackedSamples
 
     /// <summary>The entries in each component's lookup table.</summary>
     private const int TableSize = 256;
+
+    /// <summary>The lower and upper bounds in one colour-key range.</summary>
+    private const int KeyBounds = 2;
 
     /// <summary>Half of the largest 16-bit sample, for rounding.</summary>
     private const int HalfWide = ushort.MaxValue / 2;
@@ -83,6 +88,67 @@ public static class PackedSamples
     /// <exception cref="ArgumentException">The tables are not whole, or the row does not hold whole pixels.</exception>
     public static void Unpack(ReadOnlySpan<byte> packed, int bitsPerSample, ReadOnlySpan<byte> tables, Span<byte> samples)
     {
+        var components = CheckTables(tables, samples);
+        Unpack(packed, bitsPerSample, samples);
+        for (var component = 0; component < components; component++)
+        {
+            var table = tables.Slice(component * TableSize, TableSize);
+            for (var index = component; index < samples.Length; index += components)
+            {
+                samples[index] = table[samples[index]];
+            }
+        }
+    }
+
+    /// <summary>Maps packed samples and writes zero alpha for pixels whose raw samples all fall within the colour key.</summary>
+    /// <param name="packed">The packed row.</param>
+    /// <param name="bitsPerSample">1, 2, 4, 8 or 16.</param>
+    /// <param name="tables">One 256-entry table per component. Wide samples are rounded only for this lookup.</param>
+    /// <param name="colorKey">Inclusive lower and upper raw sample values for each component.</param>
+    /// <param name="samples">One byte per sample, with no overlap with the inputs or alpha.</param>
+    /// <param name="alpha">One byte per pixel, either 0 or 255, with no overlap with the inputs.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The depth is not supported.</exception>
+    /// <exception cref="ArgumentException">The row, tables or outputs have inconsistent lengths, or the outputs overlap another span.</exception>
+    public static void Unpack(ReadOnlySpan<byte> packed, int bitsPerSample, ReadOnlySpan<byte> tables, ReadOnlySpan<int> colorKey, Span<byte> samples, Span<byte> alpha)
+    {
+        var components = CheckTables(tables, samples);
+        if (colorKey.Length != components * KeyBounds)
+        {
+            throw new ArgumentException("The colour key must hold two bounds per component.", nameof(colorKey));
+        }
+
+        if (alpha.Length != samples.Length / components)
+        {
+            throw new ArgumentException("The alpha must hold one byte per pixel.", nameof(alpha));
+        }
+
+        CheckRow(packed, bitsPerSample, samples.Length);
+        CheckSeparateOutputs(packed, tables, MemoryMarshal.AsBytes(colorKey), samples, alpha);
+
+        var index = 0;
+        for (var pixel = 0; pixel < alpha.Length; pixel++)
+        {
+            var transparent = true;
+            for (var component = 0; component < components; component++)
+            {
+                var raw = ReadRaw(packed, bitsPerSample, index);
+                var key = component * KeyBounds;
+                transparent &= raw >= colorKey[key] && raw <= colorKey[key + 1];
+                samples[index] = tables[(component * TableSize) + (bitsPerSample == WideBits ? Narrow(raw) : raw)];
+                index++;
+            }
+
+            alpha[pixel] = transparent ? (byte)0 : byte.MaxValue;
+        }
+    }
+
+    /// <summary>Gets the component count and checks that the row holds complete pixels.</summary>
+    /// <param name="tables">The lookup tables.</param>
+    /// <param name="samples">The output samples.</param>
+    /// <returns>The component count.</returns>
+    /// <exception cref="ArgumentException">The tables are incomplete or the sample count is not a whole number of pixels.</exception>
+    private static int CheckTables(ReadOnlySpan<byte> tables, Span<byte> samples)
+    {
         var components = tables.Length / TableSize;
         if (components == 0 || tables.Length % TableSize != 0)
         {
@@ -94,16 +160,41 @@ public static class PackedSamples
             throw new ArgumentException("The row must hold whole pixels.", nameof(samples));
         }
 
-        Unpack(packed, bitsPerSample, samples);
-        for (var component = 0; component < components; component++)
+        return components;
+    }
+
+    /// <summary>Prevents writing output over another destination or an input that has not been read.</summary>
+    /// <param name="packed">The packed row.</param>
+    /// <param name="tables">The lookup tables.</param>
+    /// <param name="key">The bytes of the colour-key bounds.</param>
+    /// <param name="samples">The unpacked output.</param>
+    /// <param name="alpha">The alpha output.</param>
+    /// <exception cref="ArgumentException">An output span overlaps another span.</exception>
+    private static void CheckSeparateOutputs(ReadOnlySpan<byte> packed, ReadOnlySpan<byte> tables, ReadOnlySpan<byte> key, Span<byte> samples, Span<byte> alpha)
+    {
+        if (packed.Overlaps(samples) || tables.Overlaps(samples) || key.Overlaps(samples) || samples.Overlaps(alpha))
         {
-            var table = tables.Slice(component * TableSize, TableSize);
-            for (var index = component; index < samples.Length; index += components)
-            {
-                samples[index] = table[samples[index]];
-            }
+            throw new ArgumentException("The samples must not overlap another span.", nameof(samples));
+        }
+
+        if (packed.Overlaps(alpha) || tables.Overlaps(alpha) || key.Overlaps(alpha))
+        {
+            throw new ArgumentException("The alpha must not overlap an input.", nameof(alpha));
         }
     }
+
+    /// <summary>Reads a sample before any rounding or component mapping.</summary>
+    /// <param name="packed">The packed row.</param>
+    /// <param name="bits">The sample depth.</param>
+    /// <param name="index">The sample index.</param>
+    /// <returns>The raw sample value.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int ReadRaw(ReadOnlySpan<byte> packed, int bits, int index) => bits switch
+    {
+        ByteBits => packed[index],
+        WideBits => BinaryPrimitives.ReadUInt16BigEndian(packed[(index * sizeof(ushort))..]),
+        _ => ReadBits(packed, bits, index, ByteBits / bits, (1 << bits) - 1),
+    };
 
     /// <summary>Unpacks 1, 2 or 4-bit samples, a whole source byte at a time.</summary>
     /// <param name="packed">The packed row.</param>
@@ -126,10 +217,20 @@ public static class PackedSamples
 
         for (var index = whole * perByte; index < samples.Length; index++)
         {
-            var bit = index * bits;
-            samples[index] = (byte)((packed[bit / ByteBits] >> (ByteBits - bits - (bit % ByteBits))) & mask);
+            samples[index] = ReadBits(packed, bits, index, perByte, mask);
         }
     }
+
+    /// <summary>Reads one byte-aligned group slot without multiplying a row-wide sample index by its bit depth.</summary>
+    /// <param name="packed">The packed row.</param>
+    /// <param name="bits">The sample depth.</param>
+    /// <param name="index">The sample index.</param>
+    /// <param name="perByte">The samples in one byte.</param>
+    /// <param name="mask">The mask for one sample.</param>
+    /// <returns>The raw value.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static byte ReadBits(ReadOnlySpan<byte> packed, int bits, int index, int perByte, int mask) =>
+        (byte)((packed[index / perByte] >> (ByteBits - (bits * ((index % perByte) + 1)))) & mask);
 
     /// <summary>Rounds a 16-bit sample to 8 bits.</summary>
     /// <param name="value">The sample.</param>
