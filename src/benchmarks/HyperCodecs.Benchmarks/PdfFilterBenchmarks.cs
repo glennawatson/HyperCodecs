@@ -29,6 +29,12 @@ public class PdfFilterBenchmarks
     /// <summary>The samples in one colour-keyed row.</summary>
     private const int KeyedSamples = DataBytes / sizeof(ushort);
 
+    /// <summary>The last keyed value at each sample depth.</summary>
+    private const int WideKeyEnd = ushort.MaxValue / 2;
+
+    /// <summary>The last keyed byte value.</summary>
+    private const int ByteKeyEnd = byte.MaxValue / 2;
+
     /// <summary>The length of a run of equal bytes, as flat image areas give.</summary>
     private const int RunLength = 24;
 
@@ -141,12 +147,12 @@ public class PdfFilterBenchmarks
     /// <summary>Unpacks 16-bit samples and builds an alpha mask from their raw values.</summary>
     [Benchmark]
     public void UnpackKeyedSixteenBit() =>
-        PackedSamples.Unpack(_data, WideBits, _sampleTable, [0, ushort.MaxValue / 2], _output.AsSpan(0, KeyedSamples), _output.AsSpan(KeyedSamples, KeyedSamples));
+        PackedSamples.Unpack(_data, WideBits, _sampleTable, [0, WideKeyEnd], _output.AsSpan(0, KeyedSamples), _output.AsSpan(KeyedSamples, KeyedSamples));
 
     /// <summary>Unpacks byte samples and builds an alpha mask.</summary>
     [Benchmark]
     public void UnpackKeyedEightBit() =>
-        PackedSamples.Unpack(_data, ByteBits, _sampleTable, [0, byte.MaxValue / 2], _output.AsSpan(0, KeyedSamples), _output.AsSpan(KeyedSamples, KeyedSamples));
+        PackedSamples.Unpack(_data, ByteBits, _sampleTable, [0, ByteKeyEnd], _output.AsSpan(0, KeyedSamples), _output.AsSpan(KeyedSamples, KeyedSamples));
 
     /// <summary>Unpacks single-bit samples and builds an alpha mask.</summary>
     [Benchmark]
