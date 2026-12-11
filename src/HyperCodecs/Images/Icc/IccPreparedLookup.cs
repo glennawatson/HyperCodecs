@@ -150,9 +150,10 @@ public sealed class IccPreparedLookup : IDisposable
     /// <summary>Interpolates one pixel through the prepared grid.</summary>
     /// <param name="pixel">The pixel's device bytes.</param>
     /// <returns>The sRGB colour with blue in the low byte, then green, then red.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     internal uint Sample(ReadOnlySpan<byte> pixel)
     {
+        // Not inlined, so the row loops, which skip this for repeated pixels, stay small enough to keep their state in registers.
         ref var nodes = ref MemoryMarshal.GetArrayDataReference(_nodes);
         ref var cells = ref MemoryMarshal.GetArrayDataReference(_cells);
         var value = ChannelCount switch
@@ -164,9 +165,7 @@ public sealed class IccPreparedLookup : IDisposable
         };
 
         // The grid holds linear light, so quantizing with the exact transfer table rounds the same way as the per-pixel transform.
-        return IccSrgbTransfer.Encode(value.GetElement(RedGreenBlueBytes - 1))
-            | ((uint)IccSrgbTransfer.Encode(value.GetElement(1)) << GreenShift)
-            | ((uint)IccSrgbTransfer.Encode(value.GetElement(0)) << ThirdShift);
+        return IccSrgbTransfer.EncodeBlueGreenRed(value);
     }
 
     /// <summary>Reads one channel's cell for a pixel.</summary>
