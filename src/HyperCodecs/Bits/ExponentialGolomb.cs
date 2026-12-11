@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 namespace HyperCodecs.Bits;
 
 /// <summary>Reads the Exp-Golomb numbers and the trailing bits that H.264 syntax is written with.</summary>
-internal static class ExponentialGolomb
+public static class ExponentialGolomb
 {
     /// <summary>The most zero bits an Exp-Golomb number may start with: more would not fit in 32 bits.</summary>
     private const int MaximumLeadingZeros = 31;
@@ -19,7 +19,7 @@ internal static class ExponentialGolomb
     /// <param name="reader">The bits.</param>
     /// <returns>The number, or 0 when the bits are damaged, which the reader's overrun flag or the caller's range checks then show.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static uint ReadUnsigned(ref MostSignificantBitReader reader)
+    public static uint ReadUnsigned(ref MostSignificantBitReader reader)
     {
         var zeros = reader.ReadUnary();
         return zeros > MaximumLeadingZeros ? 0 : (uint)((1UL << zeros) - 1) + reader.Read(zeros);
@@ -29,7 +29,7 @@ internal static class ExponentialGolomb
     /// <param name="reader">The bits.</param>
     /// <returns>The number.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int ReadSigned(ref MostSignificantBitReader reader)
+    public static int ReadSigned(ref MostSignificantBitReader reader)
     {
         var code = ReadUnsigned(ref reader);
         var magnitude = (int)((code + 1) >> 1);
@@ -41,7 +41,7 @@ internal static class ExponentialGolomb
     /// <param name="maximum">The largest value, which decides whether one inverted bit or an Exp-Golomb number is read.</param>
     /// <returns>The number.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int ReadTruncated(ref MostSignificantBitReader reader, int maximum)
+    public static int ReadTruncated(ref MostSignificantBitReader reader, int maximum)
     {
         if (maximum > 1)
         {
@@ -54,7 +54,7 @@ internal static class ExponentialGolomb
     /// <summary>Finds the position of the stop bit that ends the data of a raw byte sequence payload.</summary>
     /// <param name="rawByteSequencePayload">The payload.</param>
     /// <returns>The bit index of the stop bit, or -1 when the payload has no set bit.</returns>
-    internal static long StopBit(ReadOnlySpan<byte> rawByteSequencePayload)
+    public static long StopBit(ReadOnlySpan<byte> rawByteSequencePayload)
     {
         for (var index = rawByteSequencePayload.Length - 1; index >= 0; index--)
         {
@@ -72,5 +72,5 @@ internal static class ExponentialGolomb
     /// <param name="stopBit">The bit index of the stop bit, from <see cref="StopBit"/>.</param>
     /// <returns><see langword="true"/> when the reader has not reached the stop bit.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool MoreData(long bitPosition, long stopBit) => bitPosition < stopBit;
+    public static bool MoreData(long bitPosition, long stopBit) => bitPosition < stopBit;
 }

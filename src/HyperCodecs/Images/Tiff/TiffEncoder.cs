@@ -202,7 +202,7 @@ internal static class TiffEncoder
     /// <returns>The compressed length of the strip.</returns>
     private static int CompressStrip(ReadOnlySpan<byte> data, StripLayout strips, Span<byte> target, CancellationToken cancellationToken) =>
         strips.Compression == TiffEncodingCompression.PackBits
-            ? TiffPackBitsEncoder.Encode(data, strips.RowBytes, target, cancellationToken)
+            ? HyperCodecs.Compression.PackBits.Encode(data, strips.RowBytes, target, cancellationToken)
             : TiffLzwEncoder.Encode(data, strips.RowBytes, target, cancellationToken);
 
     /// <summary>Appends the fixed metadata and any out-of-line strip arrays.</summary>

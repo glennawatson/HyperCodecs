@@ -10,7 +10,7 @@ using HyperCodecs.Compression.Deflate;
 namespace HyperCodecs.Compression;
 
 /// <summary>Reads one RFC 1952 member without buffering the input in a stream.</summary>
-internal static class GzipMember
+public static class GzipMember
 {
     /// <summary>The gzip header without any optional fields.</summary>
     private const int HeaderBytes = 10;
@@ -26,7 +26,7 @@ internal static class GzipMember
     /// <param name="destination">The exact expanded data length.</param>
     /// <param name="token">Cancels decompression and checksum validation.</param>
     /// <exception cref="InvalidDataException">The member size or checksum is invalid.</exception>
-    internal static void Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken token)
+    public static void Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken token)
     {
         const int TrailerBytes = sizeof(uint) + sizeof(uint);
         const int WindowBytes = 32_768;

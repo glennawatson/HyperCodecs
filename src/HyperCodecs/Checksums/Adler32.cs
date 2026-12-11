@@ -8,7 +8,7 @@ using System.Runtime.Intrinsics;
 namespace HyperCodecs.Checksums;
 
 /// <summary>Computes the Adler-32 checksum specified in RFC 1950 §2.2.</summary>
-internal static class Adler32
+public static class Adler32
 {
     /// <summary>The largest prime below 2^16.</summary>
     private const uint Prime = 65_521;
@@ -38,7 +38,7 @@ internal static class Adler32
     /// <param name="source">The bytes to check.</param>
     /// <param name="token">Cancels between bounded groups.</param>
     /// <returns>The two reduced sums packed in wire order.</returns>
-    internal static uint Compute(ReadOnlySpan<byte> source, CancellationToken token)
+    public static uint Compute(ReadOnlySpan<byte> source, CancellationToken token)
     {
         var first = 1U;
         var second = 0U;

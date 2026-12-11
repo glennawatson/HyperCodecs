@@ -8,7 +8,7 @@ using System.Runtime.Intrinsics;
 namespace HyperCodecs.Images.Icc;
 
 /// <summary>Clips and quantizes linear red-green-blue using the IEC sRGB transfer curve (T.800 J.9.3 equation J-8).</summary>
-internal static class IccSrgbTransfer
+public static class IccSrgbTransfer
 {
     /// <summary>The inverse transfer breakpoint in encoded sRGB.</summary>
     private const double EncodedBreakpoint = 0.04045;
@@ -48,7 +48,7 @@ internal static class IccSrgbTransfer
     /// <param name="linear">The channel in linear sRGB.</param>
     /// <returns>The nearest sRGB byte, clipping outside the destination gamut.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static byte Encode(double linear)
+    public static byte Encode(double linear)
     {
         if (linear <= 0)
         {
@@ -77,7 +77,7 @@ internal static class IccSrgbTransfer
     /// <param name="linear">The channel in linear sRGB.</param>
     /// <returns>The nearest sRGB byte, clipping outside the destination gamut.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static byte Encode(float linear)
+    public static byte Encode(float linear)
     {
         // One converts to the bin past the end, so the index is capped; NaN passes the clamp, converts to bin zero and fails
         // the comparison.
@@ -93,7 +93,7 @@ internal static class IccSrgbTransfer
     /// <param name="linear">Linear red, green and blue in the first three lanes.</param>
     /// <returns>Blue in the low byte, then green, then red.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static uint EncodeBlueGreenRed(Vector128<float> linear)
+    public static uint EncodeBlueGreenRed(Vector128<float> linear)
     {
         const int Blue = 2;
         const int GreenShift = 8;
@@ -111,7 +111,7 @@ internal static class IccSrgbTransfer
     /// <summary>Converts normalized sRGB to linear light.</summary>
     /// <param name="encoded">A channel in the range from zero to one.</param>
     /// <returns>The linear channel.</returns>
-    internal static double Decode(double encoded) => encoded <= EncodedBreakpoint
+    public static double Decode(double encoded) => encoded <= EncodedBreakpoint
         ? encoded / LinearScale
         : Math.Pow((encoded + PowerOffset) / PowerScale, InverseGamma);
 

@@ -189,7 +189,7 @@ internal static class TiffCompression
         }
         else if (compression == PackBits)
         {
-            TiffPackBits.Decode(source, destination, format.Rows, cancellationToken);
+            HyperCodecs.Compression.PackBits.Decode(source, destination, format.Rows, cancellationToken);
         }
         else if (compression is Deflate or AdobeDeflate)
         {

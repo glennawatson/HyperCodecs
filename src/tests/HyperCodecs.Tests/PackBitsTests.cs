@@ -2,15 +2,22 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images.Tiff;
+using CsCheck;
+using HyperCodecs.Compression;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Checks the PackBits decoder on runs, literals, padding and damaged input.</summary>
-public sealed class TiffPackBitsTests
+/// <summary>Checks the PackBits codec on runs, literals, padding, damaged input and round trips.</summary>
+public sealed class PackBitsTests
 {
     /// <summary>The number of bytes in the rows that the tests decode.</summary>
     private const int RowBytes = 4;
+
+    /// <summary>The longest generated row.</summary>
+    private const int LongestRow = 300;
+
+    /// <summary>The most generated rows.</summary>
+    private const int MostRows = 6;
 
     /// <summary>Checks that repeated runs, literal runs and no-op codes fill the rows.</summary>
     /// <param name="encoded">The encoded segment in hexadecimal.</param>
@@ -28,7 +35,7 @@ public sealed class TiffPackBitsTests
     public async Task Decode_ValidRuns_FillTheRows(string encoded, int rows, string expected, CancellationToken cancellationToken)
     {
         var output = new byte[RowBytes];
-        TiffPackBits.Decode(Convert.FromHexString(encoded), output, rows, cancellationToken);
+        PackBits.Decode(Convert.FromHexString(encoded), output, rows, cancellationToken);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo(expected);
     }
 
@@ -47,6 +54,24 @@ public sealed class TiffPackBitsTests
     public async Task Decode_DamagedRuns_ThrowsInvalidData(string encoded, int rows, CancellationToken cancellationToken)
     {
         var source = Convert.FromHexString(encoded);
-        await Assert.That(() => TiffPackBits.Decode(source, new byte[RowBytes], rows, cancellationToken)).Throws<InvalidDataException>();
+        await Assert.That(() => PackBits.Decode(source, new byte[RowBytes], rows, cancellationToken)).Throws<InvalidDataException>();
     }
+
+    /// <summary>Checks that rows with runs and literals survive encoding, fit the stated bound, and match the counting pass.</summary>
+    [Test]
+    public void Encode_GeneratedRows_RoundTripWithinTheBound() =>
+        Gen.Int[1, LongestRow]
+            .SelectMany(static rowBytes => Gen.Int[1, MostRows]
+                .SelectMany(rows => Gen.Byte[0, 3].Array[rowBytes * rows].Select(data => new PackBitsRows(data, rowBytes))))
+            .Sample(
+                static rows =>
+                {
+                    var token = CancellationToken.None;
+                    var encoded = new byte[PackBits.GetMaximumEncodedLength(rows.Data.Length, rows.RowBytes)];
+                    var written = PackBits.Encode(rows.Data, rows.RowBytes, encoded, token);
+                    var decoded = new byte[rows.Data.Length];
+                    PackBits.Decode(encoded.AsSpan(0, written), decoded, rows.Data.Length / rows.RowBytes, token);
+                    return written == PackBits.Encode(rows.Data, rows.RowBytes, [], token) && decoded.AsSpan().SequenceEqual(rows.Data);
+                },
+                seed: "6Pt2Hw9Lk4Qz");
 }

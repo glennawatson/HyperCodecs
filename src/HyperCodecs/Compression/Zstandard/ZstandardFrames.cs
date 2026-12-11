@@ -7,7 +7,7 @@ using System.Buffers.Binary;
 namespace HyperCodecs.Compression.Zstandard;
 
 /// <summary>Inflates sequences of independent Zstandard and skippable frames.</summary>
-internal static class ZstandardFrames
+public static class ZstandardFrames
 {
     /// <summary>The Zstandard frame identifier.</summary>
     private const uint Magic = 0xFD2FB528;
@@ -26,7 +26,7 @@ internal static class ZstandardFrames
     /// <param name="destination">The exact expanded output storage.</param>
     /// <param name="token">Cancels decoding between frames.</param>
     /// <exception cref="InvalidDataException">A frame is invalid or the frames do not fill the destination.</exception>
-    internal static void Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken token)
+    public static void Decode(ReadOnlySpan<byte> source, Span<byte> destination, CancellationToken token)
     {
         while (!source.IsEmpty)
         {
