@@ -5,7 +5,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 
-namespace HyperCodecs.Imaging;
+namespace HyperCodecs;
 
 /// <summary>Multiplies channel bytes by factors out of 255, rounding to nearest, the same way on every path.</summary>
 internal static class ByteScale

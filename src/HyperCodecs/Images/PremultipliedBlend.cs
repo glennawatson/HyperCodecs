@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -13,9 +12,6 @@ internal static class PremultipliedBlend
 {
     /// <summary>The largest channel value.</summary>
     private const int ChannelMax = byte.MaxValue;
-
-    /// <summary>Half of 256, added before the divide by 255 so it rounds to nearest.</summary>
-    private const int RoundingBias = 128;
 
     /// <summary>The bits in a byte.</summary>
     private const int ByteShift = 8;
@@ -88,7 +84,7 @@ internal static class PremultipliedBlend
                 alpha |= alpha << ByteShift;
                 alpha |= alpha << HalfShift;
                 var under = Vector128.LoadUnsafe(ref to, (nuint)index).AsByte();
-                Vector128.AddSaturate(pixels.AsByte(), Multiply(under, ~alpha.AsByte())).AsUInt32().StoreUnsafe(ref to, (nuint)index);
+                Vector128.AddSaturate(pixels.AsByte(), ByteScale.Multiply(under, ~alpha.AsByte())).AsUInt32().StoreUnsafe(ref to, (nuint)index);
             }
         }
 
@@ -133,7 +129,7 @@ internal static class PremultipliedBlend
             var factor = Vector128.Create(opacity);
             for (; index <= pixels.Length - Vector128<uint>.Count; index += Vector128<uint>.Count)
             {
-                Multiply(Vector128.LoadUnsafe(ref first, (nuint)index).AsByte(), factor).AsUInt32().StoreUnsafe(ref first, (nuint)index);
+                ByteScale.Multiply(Vector128.LoadUnsafe(ref first, (nuint)index).AsByte(), factor).AsUInt32().StoreUnsafe(ref first, (nuint)index);
             }
         }
 
@@ -153,7 +149,7 @@ internal static class PremultipliedBlend
         var result = 0U;
         for (var shift = 0; shift <= AlphaShift; shift += ByteShift)
         {
-            var channel = (int)((source >> shift) & ChannelMax) + DivideBy255((int)((destination >> shift) & ChannelMax) * inverse);
+            var channel = (int)((source >> shift) & ChannelMax) + ByteScale.DivideBy255((int)((destination >> shift) & ChannelMax) * inverse);
             result |= (uint)Math.Min(ChannelMax, channel) << shift;
         }
 
@@ -185,41 +181,9 @@ internal static class PremultipliedBlend
         var result = 0U;
         for (var shift = 0; shift <= AlphaShift; shift += ByteShift)
         {
-            result |= (uint)DivideBy255((int)((pixel >> shift) & ChannelMax) * opacity) << shift;
+            result |= (uint)ByteScale.DivideBy255((int)((pixel >> shift) & ChannelMax) * opacity) << shift;
         }
 
         return result;
-    }
-
-    /// <summary>Divides a product of two channel values by 255, rounding to nearest.</summary>
-    /// <param name="product">The product, at most 255 times 255.</param>
-    /// <returns>The rounded quotient.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int DivideBy255(int product)
-    {
-        var biased = product + RoundingBias;
-        return (biased + (biased >> ByteShift)) >> ByteShift;
-    }
-
-    /// <summary>Multiplies sixteen channel values by sixteen factors out of 255, rounding to nearest.</summary>
-    /// <param name="values">The channel values.</param>
-    /// <param name="factors">The factors.</param>
-    /// <returns>The scaled channel values.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<byte> Multiply(Vector128<byte> values, Vector128<byte> factors)
-    {
-        var low = DivideBy255(Vector128.WidenLower(values) * Vector128.WidenLower(factors));
-        var high = DivideBy255(Vector128.WidenUpper(values) * Vector128.WidenUpper(factors));
-        return Vector128.Narrow(low, high);
-    }
-
-    /// <summary>Divides eight products of two channel values by 255, rounding to nearest.</summary>
-    /// <param name="product">The products.</param>
-    /// <returns>The rounded quotients.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<ushort> DivideBy255(Vector128<ushort> product)
-    {
-        var biased = product + Vector128.Create((ushort)RoundingBias);
-        return (biased + (biased >>> ByteShift)) >>> ByteShift;
     }
 }

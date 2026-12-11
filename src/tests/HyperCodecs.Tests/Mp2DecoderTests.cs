@@ -51,11 +51,11 @@ public sealed class Mp2DecoderTests
     [Arguments("mp1-padded-44100-192k", ".mp1")]
     public async Task DecodedSound_AgreesWithTheReference(string name, string extension)
     {
-        var decoded = MpegAudioTestFiles.Decode(name + extension);
-        var reference = MpegAudioTestFiles.Decode($"{name}.reference.flac");
+        var decoded = AudioTestFiles.Decode(name + extension, CancellationToken.None);
+        var reference = AudioTestFiles.Decode($"{name}.reference.flac", CancellationToken.None);
 
         await Assert.That(decoded.Count).IsEqualTo(reference.Count);
-        await Assert.That(MpegAudioTestFiles.LargestDifference(decoded.Samples, reference.Samples)).IsLessThanOrEqualTo(MpegAudioTestFiles.Tolerance);
+        await Assert.That(AudioTestFiles.LargestDifference(decoded.Samples, reference.Samples)).IsLessThanOrEqualTo(AudioTestFiles.Tolerance);
     }
 
     /// <summary>Checks that the reference decodes to the SHA-256 of FFmpeg's 16 bit output kept beside each file.</summary>
@@ -67,9 +67,9 @@ public sealed class Mp2DecoderTests
     [Arguments("mp1-stereo-44100-384k")]
     public async Task Reference_MatchesTheKeptHash(string name)
     {
-        var reference = MpegAudioTestFiles.Decode($"{name}.reference.flac");
-        var expected = (await File.ReadAllTextAsync(MpegAudioTestFiles.PathOf($"{name}.sha256"))).Trim();
+        var reference = AudioTestFiles.Decode($"{name}.reference.flac", CancellationToken.None);
+        var expected = (await File.ReadAllTextAsync(AudioTestFiles.PathOf($"{name}.sha256"))).Trim();
 
-        await Assert.That(MpegAudioTestFiles.HashAsSixteenBit(reference.Samples)).IsEqualTo(expected);
+        await Assert.That(AudioTestFiles.HashAsSixteenBit(reference.Samples)).IsEqualTo(expected);
     }
 }

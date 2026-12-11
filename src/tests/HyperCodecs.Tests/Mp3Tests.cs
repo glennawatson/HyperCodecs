@@ -19,9 +19,6 @@ public sealed class Mp3Tests
     /// <summary>The bytes of random data the not-an-MP3 test uses.</summary>
     private const int RandomLength = 70_000;
 
-    /// <summary>The largest value a 16 bit sample holds, as a fraction of full scale.</summary>
-    private const float LargestSixteenBit = 32_767F / 32_768F;
-
     /// <summary>The seconds into the file the seek test goes to.</summary>
     private const double SeekSeconds = 0.25;
 
@@ -41,11 +38,11 @@ public sealed class Mp3Tests
     [Arguments("mono-8000-16k")]
     public async Task DecodedSound_AgreesWithTheReference(string name)
     {
-        var decoded = Decode($"{name}.mp3");
-        var reference = Decode($"{name}.reference.flac");
+        var decoded = AudioTestFiles.Decode($"{name}.mp3", CancellationToken.None);
+        var reference = AudioTestFiles.Decode($"{name}.reference.flac", CancellationToken.None);
 
         await Assert.That(decoded.Count).IsEqualTo(reference.Count);
-        await Assert.That(LargestDifference(decoded.Samples, reference.Samples)).IsLessThanOrEqualTo(Tolerance);
+        await Assert.That(AudioTestFiles.LargestDifference(decoded.Samples, reference.Samples)).IsLessThanOrEqualTo(Tolerance);
     }
 
     /// <summary>Checks the duration the container reports against the sound the file holds.</summary>
@@ -57,9 +54,9 @@ public sealed class Mp3Tests
     [Arguments("mono-8000-16k")]
     public async Task Duration_MatchesTheDecodedLength(string name)
     {
-        using var container = Open($"{name}.mp3");
+        using var container = AudioTestFiles.Open($"{name}.mp3");
         var track = container.Tracks[0];
-        var decoded = Decode($"{name}.mp3");
+        var decoded = AudioTestFiles.Decode($"{name}.mp3", CancellationToken.None);
 
         var seconds = (double)decoded.Count / track.Channels / track.SampleRate;
         await Assert.That(container.Duration.TotalSeconds).IsEqualTo(seconds).Within(1D / track.SampleRate);
@@ -71,9 +68,9 @@ public sealed class Mp3Tests
     public async Task Seek_ReachesTheSameSound()
     {
         const string name = "stereo-44100-128k.mp3";
-        var whole = Decode(name);
+        var whole = AudioTestFiles.Decode(name, CancellationToken.None);
 
-        using var container = Open(name);
+        using var container = AudioTestFiles.Open(name);
         using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
         await Assert.That(container.Seek(TimeSpan.FromSeconds(SeekSeconds))).IsTrue();
         var pcm = new PcmBuffer();
@@ -94,53 +91,5 @@ public sealed class Mp3Tests
     {
         await using var stream = new MemoryStream(RandomData.Bytes(Seed, RandomLength));
         await Assert.That(MediaContainers.Open(stream)).IsNull();
-    }
-
-    /// <summary>Gets the path of a test file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>The full path.</returns>
-    private static string PathOf(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
-
-    /// <summary>Opens a test file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>The container.</returns>
-    /// <exception cref="InvalidDataException">The file did not open.</exception>
-    private static MediaContainer Open(string name) =>
-        MediaContainers.Open(PathOf(name)) ?? throw new InvalidDataException($"{name} did not open.");
-
-    /// <summary>Decodes a whole file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>All the sound.</returns>
-    private static PcmBuffer Decode(string name)
-    {
-        using var container = Open(name);
-        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
-        var packet = new MediaPacket();
-        var pcm = new PcmBuffer();
-        while (container.ReadPacket(packet))
-        {
-            decoder.Decode(packet, pcm);
-        }
-
-        return pcm;
-    }
-
-    /// <summary>
-    /// Finds the largest difference between a decoded sound and a 16 bit reference of the same length. The reference cannot hold
-    /// more than full scale, which the loud clicks in the test files pass.
-    /// </summary>
-    /// <param name="decoded">The decoded sound.</param>
-    /// <param name="reference">The reference.</param>
-    /// <returns>The largest difference once the decoded sound is cut to what 16 bits hold.</returns>
-    private static float LargestDifference(ReadOnlySpan<float> decoded, ReadOnlySpan<float> reference)
-    {
-        var largest = 0F;
-        for (var index = 0; index < decoded.Length && index < reference.Length; index++)
-        {
-            var clipped = Math.Clamp(decoded[index], -1F, LargestSixteenBit);
-            largest = Math.Max(largest, Math.Abs(clipped - reference[index]));
-        }
-
-        return largest;
     }
 }

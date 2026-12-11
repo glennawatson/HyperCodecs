@@ -85,8 +85,8 @@ public sealed class Mp2ElementaryContainerTests
         using var freeContainer = MediaContainers.Open(new MemoryStream([.. free.SelectMany(static frame => frame)]));
         using var ratedContainer = MediaContainers.Open(new MemoryStream([.. rated.SelectMany(static frame => frame)]));
 
-        var decodedFree = MpegAudioTestFiles.Decode(Required.Value(freeContainer));
-        var decodedRated = MpegAudioTestFiles.Decode(Required.Value(ratedContainer));
+        var decodedFree = AudioTestFiles.Decode(Required.Value(freeContainer), CancellationToken.None);
+        var decodedRated = AudioTestFiles.Decode(Required.Value(ratedContainer), CancellationToken.None);
 
         await Assert.That(decodedFree.Samples.SequenceEqual(decodedRated.Samples)).IsTrue();
         await Assert.That(decodedFree.Count).IsGreaterThan(0);
@@ -159,7 +159,7 @@ public sealed class Mp2ElementaryContainerTests
     [Test]
     public async Task Open_InformationFrameWithNoSoundAfterIt_IsNotOpened()
     {
-        var file = await File.ReadAllBytesAsync(MpegAudioTestFiles.PathOf("vbr-44100.mp3"));
+        var file = await File.ReadAllBytesAsync(AudioTestFiles.PathOf("vbr-44100.mp3"));
         var start = 0;
         while (!(file[start] == 0xFF && Mp3FrameHeader.TryParse(file.AsSpan(start), out _)))
         {

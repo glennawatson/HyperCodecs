@@ -49,8 +49,8 @@ public sealed class OpusDecodeTests
     [Arguments("celt-mono-10ms-narrow")]
     public async Task File_AgreesWithTheReference(string name)
     {
-        var decoded = Decode($"{name}.opus");
-        var reference = Decode($"{name}.reference.flac");
+        var decoded = AudioTestFiles.Decode($"{name}.opus", CancellationToken.None);
+        var reference = AudioTestFiles.Decode($"{name}.reference.flac", CancellationToken.None);
 
         await Assert.That(Math.Abs(decoded.Count - reference.Count)).IsLessThanOrEqualTo(EndSlack);
         await Assert.That(AudioTestMetrics.RootMeanSquare(reference.Samples)).IsGreaterThan(MinimumLevel);
@@ -85,8 +85,8 @@ public sealed class OpusDecodeTests
     [Arguments("celt-stereo-superwide")]
     public async Task File_AgreesWithLibopus(string name)
     {
-        var decoded = Decode($"{name}.opus");
-        var reference = Decode($"{name}.reference.flac");
+        var decoded = AudioTestFiles.Decode($"{name}.opus", CancellationToken.None);
+        var reference = AudioTestFiles.Decode($"{name}.reference.flac", CancellationToken.None);
 
         await Assert.That(Math.Abs(decoded.Count - reference.Count)).IsLessThanOrEqualTo(StereoEndSlack);
         await Assert.That(AudioTestMetrics.RootMeanSquare(reference.Samples)).IsGreaterThan(QuietLevel);
@@ -138,34 +138,5 @@ public sealed class OpusDecodeTests
         }
 
         return Math.Sqrt(error / count);
-    }
-
-    /// <summary>Gets the path of a test file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>The full path.</returns>
-    private static string PathOf(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
-
-    /// <summary>Opens a test file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>The container.</returns>
-    /// <exception cref="InvalidDataException">The file did not open.</exception>
-    private static MediaContainer Open(string name) =>
-        MediaContainers.Open(PathOf(name)) ?? throw new InvalidDataException($"{name} did not open.");
-
-    /// <summary>Decodes a whole file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>All the sound.</returns>
-    private static PcmBuffer Decode(string name)
-    {
-        using var container = Open(name);
-        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
-        var packet = new MediaPacket();
-        var pcm = new PcmBuffer();
-        while (container.ReadPacket(packet))
-        {
-            decoder.Decode(packet, pcm);
-        }
-
-        return pcm;
     }
 }

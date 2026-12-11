@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using BenchmarkDotNet.Attributes;
-using HyperCodecs;
 
 namespace HyperCodecs.Benchmarks;
 
@@ -16,52 +15,30 @@ public class HyperCodecsMatroskaBenchmarks
     /// <summary>The seconds to seek to.</summary>
     private const double SeekTarget = 1.0;
 
-    /// <summary>The container, opened once for the read and seek benchmarks.</summary>
-    private MediaContainer? _container;
-
-    /// <summary>The packet the read and seek benchmarks fill.</summary>
-    private MediaPacket? _packet;
+    /// <summary>The open fixture and the packet used to read it.</summary>
+    private ContainerBenchmarkInput? _input;
 
     /// <summary>Opens the file for the read and seek benchmarks.</summary>
     [GlobalSetup]
-    public void Setup()
-    {
-        _container = MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", MixedFile));
-        _packet = new();
-    }
+    public void Setup() => _input = ContainerBenchmarkRuns.Prepare(MixedFile);
 
     /// <summary>Lets go of the file.</summary>
     [GlobalCleanup]
-    public void Cleanup() => _container?.Dispose();
+    public void Cleanup() => _input?.Container.Dispose();
 
     /// <summary>Opens the file and counts its tracks.</summary>
     /// <returns>The number of tracks.</returns>
     /// <exception cref="InvalidDataException">The file did not open.</exception>
     [Benchmark]
-    public int Open()
-    {
-        using var container = MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", MixedFile))
-            ?? throw new InvalidDataException($"{MixedFile} did not open.");
-        return container.Tracks.Count;
-    }
+    public int Open() => ContainerBenchmarkRuns.CountTracks(ContainerBenchmarkRuns.FixturePath(MixedFile), MixedFile);
 
     /// <summary>Reads every packet from the start.</summary>
     /// <returns>The bytes read.</returns>
     [Benchmark]
-    public long ReadAll()
-    {
-        _ = Required.Value(_container).Seek(TimeSpan.Zero);
-        var bytes = 0L;
-        while (_container.ReadPacket(Required.Value(_packet)))
-        {
-            bytes += Required.Value(_packet).Length;
-        }
-
-        return bytes;
-    }
+    public long ReadAll() => ContainerBenchmarkRuns.ReadAll(Required.Value(_input));
 
     /// <summary>Seeks into the file.</summary>
     /// <returns>Whether the file moved.</returns>
     [Benchmark]
-    public bool SeekInside() => Required.Value(_container).Seek(TimeSpan.FromSeconds(SeekTarget));
+    public bool SeekInside() => Required.Value(_input).Container.Seek(TimeSpan.FromSeconds(SeekTarget));
 }

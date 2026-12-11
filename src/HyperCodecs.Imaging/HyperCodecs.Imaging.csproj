@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <CoreCompileCache Include="$(Features)" />
+    <Compile Include="../Shared/ByteScale.cs" Link="Shared/ByteScale.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -32,31 +32,11 @@ public sealed class AacDecodeTests
     [Arguments("aac-lc-stereo-44100.aac", "aac-lc-adts.reference.flac")]
     public async Task File_AgreesWithTheReference(string name, string reference)
     {
-        var decoded = Decode(name);
-        var expected = Decode(reference);
+        var decoded = AudioTestFiles.DecodeAudioTrack(name, CancellationToken.None);
+        var expected = AudioTestFiles.DecodeAudioTrack(reference, CancellationToken.None);
 
         await Assert.That(Math.Abs(decoded.Count - expected.Count)).IsLessThanOrEqualTo(EndSlack);
         await Assert.That(AudioTestMetrics.RootMeanSquare(expected.Samples)).IsGreaterThan(MinimumLevel);
         await Assert.That(AudioTestMetrics.SignalToError(decoded.Samples, expected.Samples)).IsGreaterThanOrEqualTo(MinimumSignalToError);
-    }
-
-    /// <summary>Decodes a whole file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>All the sound.</returns>
-    /// <exception cref="InvalidDataException">The file did not open.</exception>
-    private static PcmBuffer Decode(string name)
-    {
-        using var container = MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", name))
-            ?? throw new InvalidDataException($"{name} did not open.");
-        var index = container.FindTrack(MediaTrackKind.Audio);
-        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[index]));
-        var packet = new MediaPacket();
-        var pcm = new PcmBuffer();
-        while (container.ReadPacket(packet))
-        {
-            decoder.Decode(packet, pcm);
-        }
-
-        return pcm;
     }
 }

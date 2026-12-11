@@ -71,7 +71,7 @@ public sealed partial class MatroskaContainerTests
     [Test]
     public async Task MixedFile_HasTheThreeTracks()
     {
-        using var container = Open(MixedFile);
+        using var container = AudioTestFiles.Open(MixedFile);
 
         await Assert.That(container.Tracks.Count).IsEqualTo(TrackCount);
         await Assert.That(container.Tracks[VideoTrack].Codec).IsEqualTo(MediaCodec.H264);
@@ -123,7 +123,7 @@ public sealed partial class MatroskaContainerTests
     [Test]
     public async Task MixedFile_GivesEveryPicture()
     {
-        using var container = Open(MixedFile);
+        using var container = AudioTestFiles.Open(MixedFile);
         var counts = new int[container.Tracks.Count];
         var packet = new MediaPacket();
         while (container.ReadPacket(packet))
@@ -141,7 +141,7 @@ public sealed partial class MatroskaContainerTests
     [Test]
     public async Task MixedFile_SeekMovesForward()
     {
-        using var container = Open(MixedFile);
+        using var container = AudioTestFiles.Open(MixedFile);
         var packet = new MediaPacket();
         _ = container.ReadPacket(packet);
         var first = packet.Time;
@@ -164,8 +164,8 @@ public sealed partial class MatroskaContainerTests
     [Arguments("mp3-stereo-44100.mkv", "mp3-stereo-44100.mkv.reference.flac")]
     public async Task Sound_DecodesToTheReference(string name, string reference)
     {
-        var decoded = Decode(name);
-        var expected = Decode(reference);
+        var decoded = AudioTestFiles.DecodeAudioTrack(name, CancellationToken.None);
+        var expected = AudioTestFiles.DecodeAudioTrack(reference, CancellationToken.None);
 
         await Assert.That(Math.Abs(decoded.Count - expected.Count)).IsLessThanOrEqualTo(EndSlack);
         await Assert.That(AudioTestMetrics.SignalToError(decoded.Samples, expected.Samples)).IsGreaterThanOrEqualTo(MinimumSignalToError);
@@ -275,33 +275,5 @@ public sealed partial class MatroskaContainerTests
         var timing = new MatroskaBlockTiming(0, Millisecond, blockDuration, true);
         _ = MatroskaBlocks.Split(block, 0, length, in timing, tracks, frames, true);
         return frames;
-    }
-
-    /// <summary>Opens a test file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>The container.</returns>
-    /// <exception cref="InvalidDataException">The file did not open.</exception>
-    private static MediaContainer Open(string name) =>
-        MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", name)) ?? throw new InvalidDataException($"{name} did not open.");
-
-    /// <summary>Decodes the first sound track of a file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>All the sound.</returns>
-    private static PcmBuffer Decode(string name)
-    {
-        using var container = Open(name);
-        var index = container.FindTrack(MediaTrackKind.Audio);
-        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[index]));
-        var packet = new MediaPacket();
-        var pcm = new PcmBuffer();
-        while (container.ReadPacket(packet))
-        {
-            if (packet.Track == index)
-            {
-                decoder.Decode(packet, pcm);
-            }
-        }
-
-        return pcm;
     }
 }

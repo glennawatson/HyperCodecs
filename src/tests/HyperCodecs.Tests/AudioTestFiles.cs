@@ -7,8 +7,8 @@ using System.Security.Cryptography;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Opens, decodes and compares the MPEG audio test files and their FFmpeg references.</summary>
-internal static class MpegAudioTestFiles
+/// <summary>Opens, decodes and compares audio fixtures and their independent references.</summary>
+internal static class AudioTestFiles
 {
     /// <summary>The largest difference allowed between a decoded sample and the reference: two steps of 16 bit sound.</summary>
     internal const float Tolerance = 2F / 32_768F;
@@ -33,27 +33,29 @@ internal static class MpegAudioTestFiles
 
     /// <summary>Decodes a whole file.</summary>
     /// <param name="name">The file name.</param>
+    /// <param name="cancellationToken">Cancels between packets.</param>
     /// <returns>All the sound.</returns>
-    internal static PcmBuffer Decode(string name)
+    internal static PcmBuffer Decode(string name, CancellationToken cancellationToken)
     {
         using var container = Open(name);
-        return Decode(container);
+        return Decode(container, cancellationToken);
     }
 
     /// <summary>Decodes everything left in a container.</summary>
     /// <param name="container">The container.</param>
+    /// <param name="cancellationToken">Cancels between packets.</param>
     /// <returns>All the sound.</returns>
-    internal static PcmBuffer Decode(MediaContainer container)
-    {
-        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[0]));
-        var packet = new MediaPacket();
-        var pcm = new PcmBuffer();
-        while (container.ReadPacket(packet))
-        {
-            decoder.Decode(packet, pcm);
-        }
+    internal static PcmBuffer Decode(MediaContainer container, CancellationToken cancellationToken) =>
+        DecodePackets(container, 0, filterTrack: false, cancellationToken);
 
-        return pcm;
+    /// <summary>Decodes only the audio packets of a mixed container.</summary>
+    /// <param name="name">The file name.</param>
+    /// <param name="cancellationToken">Cancels between packets.</param>
+    /// <returns>The first audio track's samples.</returns>
+    internal static PcmBuffer DecodeAudioTrack(string name, CancellationToken cancellationToken)
+    {
+        using var container = Open(name);
+        return DecodePackets(container, container.FindTrack(MediaTrackKind.Audio), filterTrack: true, cancellationToken);
     }
 
     /// <summary>Finds the largest difference between a decoded sound and a 16 bit reference of the same length.</summary>
@@ -85,5 +87,28 @@ internal static class MpegAudioTestFiles
         }
 
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
+
+    /// <summary>Feeds container packets to the decoder of the selected track.</summary>
+    /// <param name="container">The open fixture at its current position.</param>
+    /// <param name="index">The track that supplies the decoder configuration.</param>
+    /// <param name="filterTrack">Whether the fixture also contains packets from other tracks.</param>
+    /// <param name="cancellationToken">Cancels between packets.</param>
+    /// <returns>The decoded samples.</returns>
+    private static PcmBuffer DecodePackets(MediaContainer container, int index, bool filterTrack, CancellationToken cancellationToken)
+    {
+        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[index]));
+        var packet = new MediaPacket();
+        var pcm = new PcmBuffer();
+        while (container.ReadPacket(packet))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!filterTrack || packet.Track == index)
+            {
+                decoder.Decode(packet, pcm);
+            }
+        }
+
+        return pcm;
     }
 }

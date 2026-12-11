@@ -57,7 +57,7 @@ public sealed partial class Mp4ContainerTests
     [Test]
     public async Task MixedFile_HasTheThreeTracks()
     {
-        using var container = Open(MixedFile);
+        using var container = AudioTestFiles.Open(MixedFile);
 
         await Assert.That(container.Tracks.Count).IsEqualTo(TrackCount);
         await Assert.That(container.Tracks[VideoTrack].Kind).IsEqualTo(MediaTrackKind.Video);
@@ -76,7 +76,7 @@ public sealed partial class Mp4ContainerTests
     [Test]
     public async Task MixedFile_GivesEveryPacketOnce()
     {
-        using var container = Open(MixedFile);
+        using var container = AudioTestFiles.Open(MixedFile);
         var counts = new int[container.Tracks.Count];
         var lastSound = -1D;
         var packet = new MediaPacket();
@@ -102,7 +102,7 @@ public sealed partial class Mp4ContainerTests
     [Test]
     public async Task MixedFile_TextPacketsHoldTheCueText()
     {
-        using var container = Open(MixedFile);
+        using var container = AudioTestFiles.Open(MixedFile);
         var packet = new MediaPacket();
         var text = new List<string>();
         while (container.ReadPacket(packet))
@@ -122,7 +122,7 @@ public sealed partial class Mp4ContainerTests
     [Test]
     public async Task MixedFile_SeekLandsOnAKeyPicture()
     {
-        using var container = Open(MixedFile);
+        using var container = AudioTestFiles.Open(MixedFile);
         await Assert.That(container.Seek(TimeSpan.FromSeconds(SeekTarget))).IsTrue();
         var packet = new MediaPacket();
         var found = false;
@@ -147,8 +147,8 @@ public sealed partial class Mp4ContainerTests
     [Arguments("opus-stereo-music.mp4", "opus-stereo-music.reference.flac")]
     public async Task Sound_DecodesToTheReference(string name, string reference)
     {
-        var decoded = Decode(name);
-        var expected = Decode(reference);
+        var decoded = AudioTestFiles.DecodeAudioTrack(name, CancellationToken.None);
+        var expected = AudioTestFiles.DecodeAudioTrack(reference, CancellationToken.None);
 
         await Assert.That(Math.Abs(decoded.Count - expected.Count)).IsLessThanOrEqualTo(EndSlack);
         await Assert.That(AudioTestMetrics.SignalToError(decoded.Samples, expected.Samples)).IsGreaterThanOrEqualTo(MinimumSignalToError);
@@ -163,33 +163,5 @@ public sealed partial class Mp4ContainerTests
 
         await Assert.That(MediaContainers.Open(stream)).IsNull();
         await Assert.That(stream.Position).IsEqualTo(0);
-    }
-
-    /// <summary>Opens a test file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>The container.</returns>
-    /// <exception cref="InvalidDataException">The file did not open.</exception>
-    private static MediaContainer Open(string name) =>
-        MediaContainers.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", name)) ?? throw new InvalidDataException($"{name} did not open.");
-
-    /// <summary>Decodes the first sound track of a file.</summary>
-    /// <param name="name">The file name.</param>
-    /// <returns>All the sound.</returns>
-    private static PcmBuffer Decode(string name)
-    {
-        using var container = Open(name);
-        var index = container.FindTrack(MediaTrackKind.Audio);
-        using var decoder = Required.Value(AudioDecoders.Create(container.Tracks[index]));
-        var packet = new MediaPacket();
-        var pcm = new PcmBuffer();
-        while (container.ReadPacket(packet))
-        {
-            if (packet.Track == index)
-            {
-                decoder.Decode(packet, pcm);
-            }
-        }
-
-        return pcm;
     }
 }

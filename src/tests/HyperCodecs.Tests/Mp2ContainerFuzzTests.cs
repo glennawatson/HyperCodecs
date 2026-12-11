@@ -34,7 +34,7 @@ public sealed class Mp2ContainerFuzzTests
     [Arguments("mp1-padded-44100-192k.mp1")]
     public async Task Open_DamagedFile_OpensOrNotWithoutThrowing(string name)
     {
-        var file = await File.ReadAllBytesAsync(MpegAudioTestFiles.PathOf(name));
+        var file = await File.ReadAllBytesAsync(AudioTestFiles.PathOf(name));
         var changes = Gen.Select(Gen.Int[0, file.Length - 1], Gen.Byte, static (position, value) => new Mp2ContainerFuzzChange(position, value)).Array[1, MostChanges];
         Gen.Select(changes, Gen.Int[1, file.Length], static (edits, length) => new Mp2ContainerFuzzDamage(edits, length))
             .Sample(damage => ReadAll(Damage(file, damage)), seed: Seed, iter: Cases, threads: 1);

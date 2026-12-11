@@ -30,7 +30,7 @@ public sealed class Mp4MpegAudioLayersTests
     [Arguments("mp4-mp2-stereo.mp4", MediaCodec.Mp2)]
     public async Task Open_NamesTheCodecByTheLayerOfTheFirstSample(string name, MediaCodec codec)
     {
-        using var container = MpegAudioTestFiles.Open(name);
+        using var container = AudioTestFiles.Open(name);
 
         await Assert.That(container.Tracks[0].Codec).IsEqualTo(codec);
     }
@@ -40,7 +40,7 @@ public sealed class Mp4MpegAudioLayersTests
     [Test]
     public async Task Open_SamplesPastTheEndOfTheFile_KeepTheEntrysCodec()
     {
-        var file = await File.ReadAllBytesAsync(MpegAudioTestFiles.PathOf("mp3-stereo-44100.mp4"));
+        var file = await File.ReadAllBytesAsync(AudioTestFiles.PathOf("mp3-stereo-44100.mp4"));
         var table = file.AsSpan().IndexOf("stco"u8);
         BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(table + ChunkOffsetEntryDistance), (uint)(file.Length - ShortRead));
         using var container = MediaContainers.Open(new MemoryStream(file));
@@ -54,7 +54,7 @@ public sealed class Mp4MpegAudioLayersTests
     [Test]
     public async Task Open_FirstSampleWithoutAHeader_KeepsTheEntrysCodec()
     {
-        var file = await File.ReadAllBytesAsync(MpegAudioTestFiles.PathOf("mp3-stereo-44100.mp4"));
+        var file = await File.ReadAllBytesAsync(AudioTestFiles.PathOf("mp3-stereo-44100.mp4"));
         var first = Array.IndexOf(file, SyncByte);
         while (first >= 0 && !HyperCodecs.Mp3.Mp3FrameHeader.TryParse(file.AsSpan(first), out _))
         {

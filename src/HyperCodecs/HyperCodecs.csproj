@@ -26,6 +26,7 @@
   <!-- Recompile when the runtime-async setting changes between a development build and a pack in the same folder. -->
   <ItemGroup>
     <CoreCompileCache Include="$(Features)" />
+    <Compile Include="../Shared/ByteScale.cs" Link="Shared/ByteScale.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -114,9 +114,8 @@ internal static class MpegTsIndexReader
             var input = new MpegTsTrackInput(data, window, number);
             return codec switch
             {
-                MediaCodec.H264 => MpegTsH264Track.Build(input, ref packets, cancellationToken),
+                MediaCodec.H264 or MediaCodec.Mpeg4Visual => MpegTsPesVideoTrack.Build(input, codec, ref packets, cancellationToken),
                 MediaCodec.Pcm => MpegProgramLinearPcmTrack.Build(input, ref packets, cancellationToken),
-                MediaCodec.Mpeg4Visual => MpegTsMpeg4VisualTrack.Build(input, ref packets, cancellationToken),
                 MediaCodec.Mpeg1Video or MediaCodec.Mpeg2Video => MpegTsMpegVideoTrack.Build(input, ref packets, cancellationToken),
                 _ => MpegTsAudioTrack.Build(input, codec, ref packets, cancellationToken),
             };

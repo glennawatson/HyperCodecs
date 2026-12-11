@@ -22,7 +22,7 @@ internal static class SharedSymbolDictionaryWriter
         scoped ref Jbig2HuffmanWriter writer,
         CancellationToken cancellationToken)
     {
-        DictionaryScratch<SymbolOrder> order = default;
+        DictionaryScratch<Jbig2SymbolOrder> order = default;
         var collective = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
         var compressed = new FaxPayloadStorage(Jbig2HuffmanWriter.ScratchLength);
         try
@@ -47,7 +47,7 @@ internal static class SharedSymbolDictionaryWriter
     /// <param name="order">The scratch to hold the transmission order.</param>
     /// <param name="identifiers">Receives a mapping from discovery to transmission.</param>
     /// <param name="cancellationToken">Cancels reordering.</param>
-    private static void Sort(scoped ReadOnlySpan<SharedSymbol> symbols, scoped ref DictionaryScratch<SymbolOrder> order, scoped Span<int> identifiers, CancellationToken cancellationToken)
+    private static void Sort(scoped ReadOnlySpan<SharedSymbol> symbols, scoped ref DictionaryScratch<Jbig2SymbolOrder> order, scoped Span<int> identifiers, CancellationToken cancellationToken)
     {
         for (var index = 0; index < symbols.Length; index++)
         {
@@ -55,28 +55,12 @@ internal static class SharedSymbolDictionaryWriter
             order.Add(new(symbols[index].Size, index));
         }
 
-        order.Written.Sort(Compare);
+        order.Written.Sort();
         for (var index = 0; index < identifiers.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             identifiers[order.Values[index].Identifier] = index;
         }
-    }
-
-    /// <summary>Compares two symbols in height-class transmission order.</summary>
-    /// <param name="left">The first symbol.</param>
-    /// <param name="right">The second symbol.</param>
-    /// <returns>The relative order of the symbols.</returns>
-    private static int Compare(SymbolOrder left, SymbolOrder right)
-    {
-        var height = left.Size.Height.CompareTo(right.Size.Height);
-        if (height != 0)
-        {
-            return height;
-        }
-
-        var width = left.Size.Width.CompareTo(right.Size.Width);
-        return width != 0 ? width : left.Identifier.CompareTo(right.Identifier);
     }
 
     /// <summary>Writes flags and counts for one dictionary exporting all its new symbols.</summary>
@@ -103,7 +87,7 @@ internal static class SharedSymbolDictionaryWriter
     private static void WriteClasses(
         scoped ReadOnlySpan<byte> bitmaps,
         scoped ReadOnlySpan<SharedSymbol> symbols,
-        scoped ReadOnlySpan<SymbolOrder> order,
+        scoped ReadOnlySpan<Jbig2SymbolOrder> order,
         ref FaxPayloadStorage collective,
         ref FaxPayloadStorage compressed,
         scoped ref Jbig2HuffmanWriter writer,
@@ -129,7 +113,7 @@ internal static class SharedSymbolDictionaryWriter
     /// <param name="writer">The writer after the delta height.</param>
     /// <param name="cancellationToken">Cancels width coding.</param>
     /// <returns>The count and size of the collective bitmap.</returns>
-    private static HeightClass WriteWidths(scoped ReadOnlySpan<SymbolOrder> order, int height, scoped ref Jbig2HuffmanWriter writer, CancellationToken cancellationToken)
+    private static HeightClass WriteWidths(scoped ReadOnlySpan<Jbig2SymbolOrder> order, int height, scoped ref Jbig2HuffmanWriter writer, CancellationToken cancellationToken)
     {
         var maximum = int.MaxValue / ImageSize.PixelBytes / height;
         var count = 0;
@@ -164,7 +148,7 @@ internal static class SharedSymbolDictionaryWriter
     private static ReadOnlySpan<byte> Draw(
         scoped ReadOnlySpan<byte> bitmaps,
         scoped ReadOnlySpan<SharedSymbol> symbols,
-        scoped ReadOnlySpan<SymbolOrder> order,
+        scoped ReadOnlySpan<Jbig2SymbolOrder> order,
         ImageSize size,
         ref FaxPayloadStorage scratch,
         CancellationToken cancellationToken)
@@ -204,11 +188,6 @@ internal static class SharedSymbolDictionaryWriter
         StandardHuffmanTables.TableB1.WriteStandard(ref writer, useModifiedModifiedRead ? modifiedModifiedRead.Length : 0);
         writer.WriteAligned(useModifiedModifiedRead ? modifiedModifiedRead : pixels);
     }
-
-    /// <summary>A glyph's sort key and original identifier.</summary>
-    /// <param name="Size">The trimmed dimensions.</param>
-    /// <param name="Identifier">The discovery order identifier.</param>
-    private readonly record struct SymbolOrder(ImageSize Size, int Identifier);
 
     /// <summary>The collective bitmap and number of glyphs in the class.</summary>
     /// <param name="Size">The combined dimensions.</param>
