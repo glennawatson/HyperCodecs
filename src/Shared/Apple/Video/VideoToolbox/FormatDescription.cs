@@ -27,14 +27,14 @@ internal static unsafe class FormatDescription
 
         var units = new List<Range>();
         AnnexB.ListUnits(stream.WrittenSpan, units);
-        var sets = new byte*[units.Count];
+        var sets = new nint[units.Count];
         var sizes = new nint[units.Count];
         fixed (byte* bytes = stream.WrittenSpan)
         {
             for (var unitIndex = 0; unitIndex < units.Count; unitIndex++)
             {
                 var start = units[unitIndex].Start.Value;
-                sets[unitIndex] = bytes + start;
+                sets[unitIndex] = (nint)(bytes + start);
                 sizes[unitIndex] = units[unitIndex].End.Value - start;
             }
 
@@ -49,17 +49,17 @@ internal static unsafe class FormatDescription
     /// <param name="lengthSize">The bytes of each NAL unit's length in the pictures.</param>
     /// <param name="failure">Receives why no description was made, when none was.</param>
     /// <returns>The description, or <see langword="null"/>.</returns>
-    private static CoreFoundationHandle? CreateFrom(MediaCodec codec, byte*[] sets, nint[] sizes, int lengthSize, out DecoderFailure failure)
+    private static CoreFoundationHandle? CreateFrom(MediaCodec codec, nint[] sets, nint[] sizes, int lengthSize, out DecoderFailure failure)
     {
         void* description;
         int status;
-        fixed (byte** setPointers = sets)
+        fixed (nint* setPointers = sets.AsSpan())
         {
-            fixed (nint* sizePointers = sizes)
+            fixed (nint* sizePointers = sizes.AsSpan())
             {
                 status = codec == MediaCodec.H265
-                    ? NativeMethods.CoreMediaVideoFormatDescriptionCreateFromHEVCParameterSets(null, sets.Length, setPointers, sizePointers, lengthSize, null, &description)
-                    : NativeMethods.CoreMediaVideoFormatDescriptionCreateFromH264ParameterSets(null, sets.Length, setPointers, sizePointers, lengthSize, &description);
+                    ? NativeMethods.CoreMediaVideoFormatDescriptionCreateFromHEVCParameterSets(null, sets.Length, (byte**)setPointers, sizePointers, lengthSize, null, &description)
+                    : NativeMethods.CoreMediaVideoFormatDescriptionCreateFromH264ParameterSets(null, sets.Length, (byte**)setPointers, sizePointers, lengthSize, &description);
             }
         }
 

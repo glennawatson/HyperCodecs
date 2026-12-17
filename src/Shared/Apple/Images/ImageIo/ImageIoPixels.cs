@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Runtime.InteropServices;
 using HyperCodecs.Images;
 
 namespace HyperCodecs.Platform.Images.ImageIo;
@@ -79,22 +78,7 @@ internal static unsafe class ImageIoPixels
 
     /// <summary>Creates an sRGB color space for the public pixel contract.</summary>
     /// <returns>An owned color space, or zero.</returns>
-    internal static ImageIoObject CreateSrgb()
-    {
-        if (!NativeLibrary.TryLoad(NativeMethods.CoreGraphics, out var framework))
-        {
-            return default;
-        }
-
-        try
-        {
-            return NativeLibrary.TryGetExport(framework, "kCGColorSpaceSRGB", out var symbol)
-                ? new(NativeMethods.CoreGraphicsColorSpaceCreateWithName(*(nint*)symbol))
-                : default;
-        }
-        finally
-        {
-            NativeLibrary.Free(framework);
-        }
-    }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    internal static ImageIoObject CreateSrgb() =>
+        new(NativeMethods.CoreGraphicsColorSpaceCreateWithName(AppleSymbols.Value(NativeMethods.CoreGraphics, "kCGColorSpaceSRGB")));
 }

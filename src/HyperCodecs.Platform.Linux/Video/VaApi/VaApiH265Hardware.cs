@@ -71,7 +71,7 @@ internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
     public void Decode(H265HardwarePicture picture, VideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        CollectReferences(picture);
+        CollectReferences(picture.Buffer, _references);
         WritePictureParameters(picture);
         while (_sliceBlocks.Count < picture.Slices.Count)
         {
@@ -112,20 +112,21 @@ internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
     }
 
     /// <summary>Picks the pictures the current one may refer to from the decoded picture buffer.</summary>
-    /// <param name="picture">The picture being decoded.</param>
+    /// <param name="buffer">The decoded picture buffer.</param>
+    /// <param name="references">Receives the pictures that are still references.</param>
     /// <exception cref="InvalidDataException">The buffer holds more pictures than VA-API takes.</exception>
-    private void CollectReferences(in H265HardwarePicture picture)
+    internal static void CollectReferences(List<H265Picture> buffer, List<H265Picture> references)
     {
-        _references.Clear();
-        foreach (var candidate in picture.Buffer)
+        references.Clear();
+        foreach (var candidate in buffer)
         {
             if (candidate.ReferenceState != UnusedForReference)
             {
-                _references.Add(candidate);
+                references.Add(candidate);
             }
         }
 
-        if (_references.Count > VaH265Layout.ReferenceFrameCount)
+        if (references.Count > VaH265Layout.ReferenceFrameCount)
         {
             throw new InvalidDataException("The stream keeps more reference pictures than the graphics driver takes.");
         }

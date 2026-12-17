@@ -44,10 +44,4 @@ internal readonly record struct StreamDescription(
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal static StreamDescription Float(int rate, int channels) =>
         new(rate, LinearPcm, PackedFloat, (uint)(sizeof(float) * channels), 1, (uint)(sizeof(float) * channels), (uint)channels, FloatBits, 0);
-
-    /// <summary>Describes mono 32 bit float samples.</summary>
-    /// <param name="rate">The sample rate.</param>
-    /// <returns>The description.</returns>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    internal static StreamDescription MonoFloat(int rate) => new(rate, LinearPcm, PackedFloat, sizeof(float), 1, sizeof(float), 1, FloatBits, 0);
 }

@@ -11,12 +11,6 @@ namespace HyperCodecs.Platform.Video.VideoToolbox;
 [DebuggerDisplay("CoreFoundationHandle: {handle}")]
 internal sealed unsafe class CoreFoundationHandle : SafeHandleZeroOrMinusOneIsInvalid
 {
-    /// <summary>Initializes a new instance of the <see cref="CoreFoundationHandle"/> class that owns nothing.</summary>
-    internal CoreFoundationHandle()
-        : base(true)
-    {
-    }
-
     /// <summary>Initializes a new instance of the <see cref="CoreFoundationHandle"/> class that owns a reference.</summary>
     /// <param name="instance">The object, whose reference the handle takes over.</param>
     internal CoreFoundationHandle(void* instance)

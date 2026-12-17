@@ -54,6 +54,17 @@ public sealed class MacMediaTypesTests
                     && description.BytesPerFrame == sizeof(float) * channels && description.BytesPerPacket == description.BytesPerFrame;
             });
 
+    /// <summary>A time without the valid flag, or without a scale, holds no value.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task CoreMediaTime_Unusable_HoldsNothing()
+    {
+        await Assert.That(CoreMediaTime.Invalid.IsValid).IsFalse();
+        await Assert.That(CoreMediaTime.Invalid.Seconds).IsEqualTo(0);
+        await Assert.That(new CoreMediaTime(1, 0, 1, 0).IsValid).IsFalse();
+        await Assert.That(new CoreMediaTime(1, 1, 0, 0).IsValid).IsFalse();
+    }
+
     /// <summary>Any time the decoder writes reads back as the same seconds.</summary>
     [Test]
     public void CoreMediaTime_AnyMicrosecond_ReadsBack() =>

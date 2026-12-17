@@ -15,14 +15,14 @@ internal static unsafe class ImageIoWrite
     /// <summary>The Core Foundation UTF-8 encoding identifier.</summary>
     private const uint Utf8Encoding = 0x08000100;
 
-    /// <summary>The full range of the alpha byte in a little-endian pixel word.</summary>
-    private const uint AlphaLittleEndian = 0xFF000000;
-
-    /// <summary>The full range of the alpha byte in a big-endian pixel word.</summary>
-    private const uint AlphaBigEndian = 0x000000FF;
-
     /// <summary>How many pixels the opacity scan visits between cancellation checks.</summary>
     private const int OpacityBlock = 4_096;
+
+    /// <summary>The explanation returned when Image I/O gives no file.</summary>
+    private const string NotEncoded = "Apple Image I/O could not encode this raster.";
+
+    /// <summary>Gets the bytes of a pixel whose only set bits are its alpha.</summary>
+    private static ReadOnlySpan<byte> AlphaBytes => [0, 0, 0, byte.MaxValue];
 
     /// <summary>Encodes the raster completely before touching the caller's buffer writer.</summary>
     /// <param name="format">The output file format.</param>
@@ -52,10 +52,51 @@ internal static unsafe class ImageIoWrite
         {
             using var provider = ImageIoPixels.WrapPinned(source, pixels.Length);
             using var image = CreateImage(provider, size);
-            var written = image.Handle != 0 && TryWriteImage(image.Handle, type, destination, cancellationToken);
-            reason = written ? null : "Apple Image I/O could not encode this raster.";
-            return written;
+            reason = WriteImage(image.Handle, type, destination, cancellationToken);
+            return reason is null;
         }
+    }
+
+    /// <summary>Writes a native image to a Core Foundation data object and commits the completed file.</summary>
+    /// <param name="image">The native RGB image, or zero.</param>
+    /// <param name="type">The UTF-8 image file identifier with its terminator.</param>
+    /// <param name="destination">The caller's destination.</param>
+    /// <param name="cancellationToken">Cancels before writing the completed file.</param>
+    /// <returns>Why no file was written, or <see langword="null"/>.</returns>
+    internal static string? WriteImage(nint image, ReadOnlySpan<byte> type, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var data = new ImageIoObject(NativeMethods.CoreFoundationDataCreateMutable(0, 0));
+        using var identifier = CreateIdentifier(type);
+        using var encoder = new ImageIoObject(NativeMethods.CoreGraphicsImageDestinationCreateWithData(data.Handle, identifier.Handle, 1, 0));
+        if (image == 0 || encoder.Handle == 0)
+        {
+            return NotEncoded;
+        }
+
+        NativeMethods.CoreGraphicsImageDestinationAddImage(encoder.Handle, image, 0);
+
+        // Finalize answers 0 or 1, so a file it could not finish counts as no bytes.
+        var length = NativeMethods.CoreGraphicsImageDestinationFinalize(encoder.Handle) * NativeMethods.CoreFoundationDataGetLength(data.Handle);
+        return TryCommitFile(NativeMethods.CoreFoundationDataGetBytePointer(data.Handle), length, destination, cancellationToken) ? null : NotEncoded;
+    }
+
+    /// <summary>Copies completed native data and advances the writer once.</summary>
+    /// <param name="bytes">The start of the file.</param>
+    /// <param name="count">The bytes in the file.</param>
+    /// <param name="destination">The caller's destination.</param>
+    /// <param name="cancellationToken">Cancels before requesting writable storage.</param>
+    /// <returns>Whether there is a file whose length fits in one span.</returns>
+    internal static bool TryCommitFile(byte* bytes, nint count, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    {
+        if ((nuint)(count - 1) >= int.MaxValue)
+        {
+            return false;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        destination.Write(new(bytes, (int)count));
+        return true;
     }
 
     /// <summary>Maps the output format to its public Apple Uniform Type Identifier.</summary>
@@ -76,52 +117,19 @@ internal static unsafe class ImageIoWrite
     /// <returns>An owned native image, or zero.</returns>
     private static ImageIoObject CreateImage(ImageIoObject provider, ImageSize size)
     {
-        if (provider.Handle == 0)
-        {
-            return default;
-        }
-
         using var colorSpace = ImageIoPixels.CreateSrgb();
-        return colorSpace.Handle == 0
-            ? default
-            : new(NativeMethods.CoreGraphicsImageCreate(
-                (nuint)size.Width,
-                (nuint)size.Height,
-                ImageIoPixels.ComponentBits,
-                ImageIoPixels.BitsPerPixel,
-                (nuint)size.Width * ImageIoPixels.BytesPerPixel,
-                colorSpace.Handle,
-                ImageIoPixels.ByteOrderBig | ImageIoPixels.SkipLast,
-                provider.Handle,
-                0,
-                0,
-                0));
-    }
-
-    /// <summary>Writes the native image to a Core Foundation data object and commits the completed file.</summary>
-    /// <param name="image">The native RGB image.</param>
-    /// <param name="type">The UTF-8 image file identifier.</param>
-    /// <param name="destination">The caller's destination.</param>
-    /// <param name="cancellationToken">Cancels before writing the completed file.</param>
-    /// <returns>Whether Image I/O produced a complete file.</returns>
-    private static bool TryWriteImage(nint image, ReadOnlySpan<byte> type, IBufferWriter<byte> destination, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var data = new ImageIoObject(NativeMethods.CoreFoundationDataCreateMutable(0, 0));
-        using var identifier = CreateIdentifier(type);
-        if (data.Handle == 0 || identifier.Handle == 0)
-        {
-            return false;
-        }
-
-        using var encoder = new ImageIoObject(NativeMethods.CoreGraphicsImageDestinationCreateWithData(data.Handle, identifier.Handle, 1, 0));
-        if (encoder.Handle == 0)
-        {
-            return false;
-        }
-
-        NativeMethods.CoreGraphicsImageDestinationAddImage(encoder.Handle, image, 0);
-        return NativeMethods.CoreGraphicsImageDestinationFinalize(encoder.Handle) != 0 && TryCommitFile(data.Handle, destination, cancellationToken);
+        return new(NativeMethods.CoreGraphicsImageCreate(
+            (nuint)size.Width,
+            (nuint)size.Height,
+            ImageIoPixels.ComponentBits,
+            ImageIoPixels.BitsPerPixel,
+            (nuint)size.Width * ImageIoPixels.BytesPerPixel,
+            colorSpace.Handle,
+            ImageIoPixels.ByteOrderBig | ImageIoPixels.SkipLast,
+            provider.Handle,
+            0,
+            0,
+            0));
     }
 
     /// <summary>Creates the Core Foundation string used to select the encoder.</summary>
@@ -135,26 +143,6 @@ internal static unsafe class ImageIoWrite
         }
     }
 
-    /// <summary>Copies completed native data and advances the writer once.</summary>
-    /// <param name="data">The finalized native data object.</param>
-    /// <param name="destination">The caller's destination.</param>
-    /// <param name="cancellationToken">Cancels before requesting writable storage.</param>
-    /// <returns>Whether the file length fits in one span.</returns>
-    private static bool TryCommitFile(nint data, IBufferWriter<byte> destination, CancellationToken cancellationToken)
-    {
-        var count = NativeMethods.CoreFoundationDataGetLength(data);
-        var bytes = NativeMethods.CoreFoundationDataGetBytePointer(data);
-        if (count <= 0 || count > int.MaxValue || bytes is null)
-        {
-            return false;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        ReadOnlySpan<byte> encoded = new(bytes, (int)count);
-        destination.Write(encoded);
-        return true;
-    }
-
     /// <summary>Finds transparency without allocating a channel plane or visiting the RGB bytes individually.</summary>
     /// <param name="pixels">The packed RGBA8 source.</param>
     /// <param name="cancellationToken">Cancels between opacity scan blocks.</param>
@@ -162,7 +150,7 @@ internal static unsafe class ImageIoWrite
     private static bool IsOpaque(ReadOnlySpan<byte> pixels, CancellationToken cancellationToken)
     {
         var words = MemoryMarshal.Cast<byte, uint>(pixels);
-        var alpha = BitConverter.IsLittleEndian ? AlphaLittleEndian : AlphaBigEndian;
+        var alpha = MemoryMarshal.Read<uint>(AlphaBytes);
         var mask = Vector128.Create(alpha);
         while (!words.IsEmpty)
         {

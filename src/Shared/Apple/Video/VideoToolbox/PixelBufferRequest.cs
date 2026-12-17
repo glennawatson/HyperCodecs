@@ -2,8 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using System.Runtime.InteropServices;
-
 namespace HyperCodecs.Platform.Video.VideoToolbox;
 
 /// <summary>Builds the CoreFoundation dictionary that asks VideoToolbox for pictures in the NV12 layout, with a luma plane and one plane of interleaved colour.</summary>
@@ -31,29 +29,24 @@ internal static unsafe class PixelBufferRequest
     private const string ValueCallbacksName = "kCFTypeDictionaryValueCallBacks";
 
     /// <summary>Makes the request.</summary>
-    /// <returns>The dictionary, or <see langword="null"/> when CoreFoundation or CoreVideo do not export what the request needs.</returns>
-    internal static CoreFoundationHandle? Create()
+    /// <returns>The dictionary.</returns>
+    internal static CoreFoundationHandle Create()
     {
-        if (!NativeLibrary.TryLoad(NativeMethods.CoreVideo, out var video)
-            || !NativeLibrary.TryLoad(NativeMethods.CoreFoundation, out var foundation)
-            || !NativeLibrary.TryGetExport(video, PixelFormatKeyName, out var keyAddress)
-            || !NativeLibrary.TryGetExport(foundation, KeyCallbacksName, out var keyCallbacks)
-            || !NativeLibrary.TryGetExport(foundation, ValueCallbacksName, out var valueCallbacks))
-        {
-            return null;
-        }
-
         var format = stackalloc int[1];
         format[0] = (int)VideoRangeNv12;
-        var number = NativeMethods.CoreFoundationNumberCreate(null, SignedInt32, format);
-        if (number is null)
-        {
-            return null;
-        }
 
-        using CoreFoundationHandle numberHandle = new(number);
-        var key = *(void**)keyAddress;
-        var dictionary = NativeMethods.CoreFoundationDictionaryCreate(null, &key, &number, PairCount, (void*)keyCallbacks, (void*)valueCallbacks);
-        return dictionary is null ? null : new CoreFoundationHandle(dictionary);
+        // A 32 bit number is a tagged pointer on Apple's 64 bit systems, so making it cannot fail.
+        using CoreFoundationHandle number = new(NativeMethods.CoreFoundationNumberCreate(null, SignedInt32, format));
+        var keys = stackalloc void*[PairCount];
+        keys[0] = (void*)AppleSymbols.Value(NativeMethods.CoreVideo, PixelFormatKeyName);
+        var values = stackalloc void*[PairCount];
+        values[0] = number.Pointer;
+        return new(NativeMethods.CoreFoundationDictionaryCreate(
+            null,
+            keys,
+            values,
+            PairCount,
+            (void*)AppleSymbols.Address(NativeMethods.CoreFoundation, KeyCallbacksName),
+            (void*)AppleSymbols.Address(NativeMethods.CoreFoundation, ValueCallbacksName)));
     }
 }

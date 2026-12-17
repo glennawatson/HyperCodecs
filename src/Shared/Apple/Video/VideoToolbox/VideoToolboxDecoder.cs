@@ -64,7 +64,9 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
     {
         _description = description;
         var depth = VideoDecoders.ReorderDepth(track);
-        _depth = depth >= 0 ? depth : LargestReorderDepth;
+
+        // An unknown depth is -1, which is the largest number without a sign.
+        _depth = (int)Math.Min((uint)depth, (uint)LargestReorderDepth);
     }
 
     /// <inheritdoc/>
@@ -117,13 +119,75 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
         }
 
         var decoder = new VideoToolboxDecoder(track, description);
-        if (decoder.Start(out failure))
+        return Finish(decoder, decoder.Start(), out failure);
+    }
+
+    /// <summary>Keeps a decoder whose session started, and lets go of one whose session did not.</summary>
+    /// <param name="decoder">The decoder.</param>
+    /// <param name="status">The OSStatus of starting its session.</param>
+    /// <param name="failure">Receives why the session did not start, when it did not.</param>
+    /// <returns>The decoder, or <see langword="null"/>.</returns>
+    internal static VideoToolboxDecoder? Finish(VideoToolboxDecoder decoder, int status, out DecoderFailure failure)
+    {
+        if (status == 0)
         {
+            failure = default;
             return decoder;
         }
 
+        failure = new("VideoToolbox has no decoder for the coding", status);
         decoder.Dispose();
         return null;
+    }
+
+    /// <summary>Copies a decoded picture into a frame.</summary>
+    /// <param name="image">The decoded picture.</param>
+    /// <param name="frame">Receives the picture.</param>
+    /// <returns>Why the picture could not be read, or <see langword="null"/> when it was copied.</returns>
+    internal static string? TryCopy(void* image, VideoFrame frame)
+    {
+        if (NativeMethods.CoreVideoPixelBufferLockBaseAddress(image, ReadOnlyLock) != 0)
+        {
+            return "VideoToolbox gave a picture that cannot be read.";
+        }
+
+        try
+        {
+            var layout = NativeMethods.CoreVideoPixelBufferGetPixelFormatType(image);
+            if (layout is not (PixelBufferRequest.VideoRangeNv12 or PixelBufferRequest.FullRangeNv12))
+            {
+                return $"VideoToolbox gave pictures in a layout that is not read (0x{layout:X8}).";
+            }
+
+            var luma = NativeMethods.CoreVideoPixelBufferGetBaseAddressOfPlane(image, LumaPlane);
+            var colour = NativeMethods.CoreVideoPixelBufferGetBaseAddressOfPlane(image, ColourPlane);
+            var lumaStride = (int)NativeMethods.CoreVideoPixelBufferGetBytesPerRowOfPlane(image, LumaPlane);
+            var colourStride = (int)NativeMethods.CoreVideoPixelBufferGetBytesPerRowOfPlane(image, ColourPlane);
+            var lumaRows = (int)NativeMethods.CoreVideoPixelBufferGetHeightOfPlane(image, LumaPlane);
+            var colourRows = (int)NativeMethods.CoreVideoPixelBufferGetHeightOfPlane(image, ColourPlane);
+            Nv12Planes.Copy(new(luma, lumaStride * lumaRows), lumaStride, new(colour, colourStride * colourRows), colourStride, frame);
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return "VideoToolbox gave a picture smaller than the track says.";
+        }
+        finally
+        {
+            _ = NativeMethods.CoreVideoPixelBufferUnlockBaseAddress(image, ReadOnlyLock);
+        }
+    }
+
+    /// <summary>Throws when a CoreMedia or VideoToolbox call failed.</summary>
+    /// <param name="status">The OSStatus.</param>
+    /// <param name="step">What was being done.</param>
+    /// <exception cref="InvalidDataException">The call failed.</exception>
+    internal static void Require(int status, string step)
+    {
+        if (status != 0)
+        {
+            throw new InvalidDataException($"VideoToolbox could not {step} (0x{status:X8}).");
+        }
     }
 
     /// <inheritdoc/>
@@ -160,83 +224,21 @@ internal sealed unsafe class VideoToolboxDecoder : VideoDecoder
         }
     }
 
-    /// <summary>Copies a decoded picture into a frame.</summary>
-    /// <param name="image">The decoded picture.</param>
-    /// <param name="frame">Receives the picture.</param>
-    /// <returns>Why the picture could not be read, or <see langword="null"/> when it was copied.</returns>
-    private static string? TryCopy(void* image, VideoFrame frame)
-    {
-        var layout = NativeMethods.CoreVideoPixelBufferGetPixelFormatType(image);
-        if (layout is not (PixelBufferRequest.VideoRangeNv12 or PixelBufferRequest.FullRangeNv12))
-        {
-            return $"VideoToolbox gave pictures in a layout that is not read (0x{layout:X8}).";
-        }
-
-        if (NativeMethods.CoreVideoPixelBufferLockBaseAddress(image, ReadOnlyLock) != 0)
-        {
-            return "VideoToolbox gave a picture that cannot be read.";
-        }
-
-        try
-        {
-            var luma = NativeMethods.CoreVideoPixelBufferGetBaseAddressOfPlane(image, LumaPlane);
-            var colour = NativeMethods.CoreVideoPixelBufferGetBaseAddressOfPlane(image, ColourPlane);
-            var lumaStride = (int)NativeMethods.CoreVideoPixelBufferGetBytesPerRowOfPlane(image, LumaPlane);
-            var colourStride = (int)NativeMethods.CoreVideoPixelBufferGetBytesPerRowOfPlane(image, ColourPlane);
-            var lumaRows = (int)NativeMethods.CoreVideoPixelBufferGetHeightOfPlane(image, LumaPlane);
-            var colourRows = (int)NativeMethods.CoreVideoPixelBufferGetHeightOfPlane(image, ColourPlane);
-            Nv12Planes.Copy(new(luma, lumaStride * lumaRows), lumaStride, new(colour, colourStride * colourRows), colourStride, frame);
-            return null;
-        }
-        catch (ArgumentException)
-        {
-            return "VideoToolbox gave a picture smaller than the track says.";
-        }
-        finally
-        {
-            _ = NativeMethods.CoreVideoPixelBufferUnlockBaseAddress(image, ReadOnlyLock);
-        }
-    }
-
-    /// <summary>Throws when a CoreMedia or VideoToolbox call failed.</summary>
-    /// <param name="status">The OSStatus.</param>
-    /// <param name="step">What was being done.</param>
-    /// <exception cref="InvalidDataException">The call failed.</exception>
-    private static void Require(int status, string step)
-    {
-        if (status != 0)
-        {
-            throw new InvalidDataException($"VideoToolbox could not {step} (0x{status:X8}).");
-        }
-    }
-
     /// <summary>Starts the session.</summary>
-    /// <param name="failure">Receives why the session did not start, when it did not.</param>
-    /// <returns><see langword="true"/> when the session started.</returns>
-    private bool Start(out DecoderFailure failure)
+    /// <returns>The OSStatus; 0 when the session started.</returns>
+    private int Start()
     {
-        failure = default;
         using var request = PixelBufferRequest.Create();
-        if (request is null)
-        {
-            failure = new("CoreVideo does not name the picture layout", 0);
-            return false;
-        }
-
         _self = GCHandle.Alloc(this);
         nint* callback = stackalloc nint[CallbackWords];
         callback[0] = (nint)(delegate* unmanaged<void*, void*, int, uint, void*, CoreMediaTime, CoreMediaTime, void>)&OnPicture;
         callback[1] = GCHandle.ToIntPtr(_self);
-        void* session;
+        void* session = null;
         var status = NativeMethods.VideoToolboxDecompressionSessionCreate(null, _description.Pointer, null, request.Pointer, callback, &session);
-        if (status != 0)
-        {
-            failure = new("VideoToolbox has no decoder for the coding", status);
-            return false;
-        }
 
+        // A failed call leaves no session, which the handle does not release.
         _session.Adopt(session);
-        return true;
+        return status;
     }
 
     /// <summary>Gives the decoder one coded picture and waits for it to be decoded.</summary>

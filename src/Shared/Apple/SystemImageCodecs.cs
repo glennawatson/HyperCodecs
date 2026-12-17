@@ -11,9 +11,6 @@ namespace HyperCodecs.Platform;
 /// <summary>Uses Apple Image I/O when it can honor the packed RGBA contract.</summary>
 internal static class SystemImageCodecs
 {
-    /// <summary>The failure reported when the system frameworks cannot be loaded.</summary>
-    private const string Unavailable = "Apple Image I/O is unavailable.";
-
     /// <summary>Reads the stored dimensions of the first frame without applying orientation metadata.</summary>
     /// <param name="source">The entire encoded file.</param>
     /// <param name="size">Receives the dimensions in pixels.</param>
@@ -23,18 +20,7 @@ internal static class SystemImageCodecs
     internal static bool TryGetSize(ReadOnlySpan<byte> source, out ImageSize size, out string? reason, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        try
-        {
-            return ImageIoRead.TryGetSize(source, out size, out reason, cancellationToken);
-        }
-        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
-        {
-            // The caller can use the managed decoder.
-        }
-
-        size = default;
-        reason = Unavailable;
-        return false;
+        return ImageIoRead.TryGetSize(source, out size, out reason, cancellationToken);
     }
 
     /// <summary>Decodes the first frame into top-down straight RGBA8.</summary>
@@ -44,27 +30,10 @@ internal static class SystemImageCodecs
     /// <param name="reason">Receives why Image I/O could not decode the image.</param>
     /// <param name="cancellationToken">Cancels before or after a native operation.</param>
     /// <returns>Whether the destination contains a complete image.</returns>
-    /// <exception cref="ArgumentException">The output buffer overlaps the encoded file.</exception>
     internal static bool TryDecode(ReadOnlySpan<byte> source, Span<byte> destination, out ImageSize size, out string? reason, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (source.Overlaps(destination))
-        {
-            throw new ArgumentException("The output buffer overlaps the encoded image.", nameof(destination));
-        }
-
-        try
-        {
-            return ImageIoRead.TryDecode(source, destination, out size, out reason, cancellationToken);
-        }
-        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
-        {
-            // The caller can use the managed decoder.
-        }
-
-        size = default;
-        reason = Unavailable;
-        return false;
+        return ImageIoRead.TryDecode(source, destination, out size, out reason, cancellationToken);
     }
 
     /// <summary>Appends a completed image from an available native encoder.</summary>
@@ -80,16 +49,6 @@ internal static class SystemImageCodecs
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
-        try
-        {
-            return ImageIoWrite.TryEncode(format, pixels, size, destination, out reason, cancellationToken);
-        }
-        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
-        {
-            // The caller can use a managed encoder without discarding output.
-        }
-
-        reason = Unavailable;
-        return false;
+        return ImageIoWrite.TryEncode(format, pixels, size, destination, out reason, cancellationToken);
     }
 }

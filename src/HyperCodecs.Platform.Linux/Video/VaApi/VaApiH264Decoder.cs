@@ -261,6 +261,30 @@ internal sealed unsafe class VaApiH264Decoder : VideoDecoder
         frame.Picture.PictureOrderCount,
         frame.Picture.PictureOrderCount);
 
+    /// <summary>Writes the scaling lists, which are in zigzag order, in raster order.</summary>
+    /// <param name="block">The scaling list buffer.</param>
+    /// <param name="scaling">The lists.</param>
+    internal static void WriteScaling(VaBlock block, H264ScalingLists scaling)
+    {
+        var zigzag4 = H264Tables.ZigZag4x4;
+        var zigzag8 = H264Tables.ZigZag8x8;
+        for (var list = 0; list < ScalingLists4x4; list++)
+        {
+            for (var k = 0; k < ScalingEntries4x4; k++)
+            {
+                block.Set(VaH264Layout.Lists4x4 + (list * ScalingEntries4x4) + zigzag4[k], scaling.Lists4x4[list][k]);
+            }
+        }
+
+        for (var list = 0; list < Scaling8x8Lists; list++)
+        {
+            for (var k = 0; k < ScalingEntries8x8; k++)
+            {
+                block.Set(VaH264Layout.Lists8x8 + (list * ScalingEntries8x8) + zigzag8[k], scaling.Lists8x8[list][k]);
+            }
+        }
+    }
+
     /// <inheritdoc/>
     protected override void Dispose(bool disposing) => _session.Dispose();
 
@@ -339,30 +363,6 @@ internal sealed unsafe class VaApiH264Decoder : VideoDecoder
     /// <param name="flag">The flag.</param>
     /// <returns>1 or 0.</returns>
     private static int Bit(bool flag) => flag ? 1 : 0;
-
-    /// <summary>Writes the scaling lists, which are in zigzag order, in raster order.</summary>
-    /// <param name="block">The scaling list buffer.</param>
-    /// <param name="scaling">The lists.</param>
-    private static void WriteScaling(VaBlock block, H264ScalingLists scaling)
-    {
-        var zigzag4 = H264Tables.ZigZag4x4;
-        var zigzag8 = H264Tables.ZigZag8x8;
-        for (var list = 0; list < ScalingLists4x4; list++)
-        {
-            for (var k = 0; k < ScalingEntries4x4; k++)
-            {
-                block.Set(VaH264Layout.Lists4x4 + (list * ScalingEntries4x4) + zigzag4[k], scaling.Lists4x4[list][k]);
-            }
-        }
-
-        for (var list = 0; list < Scaling8x8Lists; list++)
-        {
-            for (var k = 0; k < ScalingEntries8x8; k++)
-            {
-                block.Set(VaH264Layout.Lists8x8 + (list * ScalingEntries8x8) + zigzag8[k], scaling.Lists8x8[list][k]);
-            }
-        }
-    }
 
     /// <summary>Writes the prediction weights of a slice.</summary>
     /// <param name="block">The slice parameter buffer.</param>

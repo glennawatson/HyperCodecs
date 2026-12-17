@@ -26,7 +26,7 @@ internal static class SystemVideoDecoders
     {
         DecoderFailure failure;
         VideoDecoder? decoder = track.Codec == MediaCodec.H265 ? VaApiH265Decoder.TryCreate(track, folder, out failure) : VaApiH264Decoder.TryCreate(track, folder, out failure);
-        reason = decoder is null ? failure.ToString() : null;
+        reason = failure.ReasonWhenMissing(decoder);
         return decoder;
     }
 }

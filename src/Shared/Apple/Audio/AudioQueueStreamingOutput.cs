@@ -61,21 +61,7 @@ internal sealed unsafe class AudioQueueStreamingOutput : IStreamingAudioOutput
     private bool _started;
 
     /// <summary>Gets a value indicating whether an output queue can be created.</summary>
-    public bool IsAvailable
-    {
-        get
-        {
-            var format = StreamDescription.Float(ProbeRate, ProbeChannels);
-            nint queue = 0;
-            if (NativeMethods.NewOutputQueue(&format, &OnBufferDone, 0, 0, 0, 0, &queue) != 0)
-            {
-                return false;
-            }
-
-            _ = NativeMethods.DisposeQueue(queue, 1);
-            return true;
-        }
-    }
+    public bool IsAvailable => CanOpen(ProbeRate, ProbeChannels);
 
     /// <inheritdoc/>
     public TimeSpan Latency => _state is { } state ? TimeSpan.FromSeconds(state.Queued * _bufferLength) : TimeSpan.Zero;
@@ -93,13 +79,17 @@ internal sealed unsafe class AudioQueueStreamingOutput : IStreamingAudioOutput
             _bufferLength = (double)_bufferSamples / channels / sampleRate;
             var format = StreamDescription.Float(sampleRate, channels);
             nint queue = 0;
-            if (NativeMethods.NewOutputQueue(&format, &OnBufferDone, GCHandle.ToIntPtr(_handle), 0, 0, 0, &queue) != 0 || !AllocateBuffers(queue, state))
+            var status = NativeMethods.NewOutputQueue(&format, &OnBufferDone, GCHandle.ToIntPtr(_handle), 0, 0, 0, &queue);
+
+            // Held before the buffers are made, so a failure there disposes the queue too.
+            _queue = queue;
+            status = status != 0 ? status : AllocateBuffers(queue, (uint)(_bufferSamples * sizeof(float)), state.Free);
+            if (status != 0)
             {
                 Release();
                 return false;
             }
 
-            _queue = queue;
             return true;
         }
     }
@@ -176,6 +166,50 @@ internal sealed unsafe class AudioQueueStreamingOutput : IStreamingAudioOutput
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Dispose() => Close();
 
+    /// <summary>Tells whether an output queue can be made for a stream.</summary>
+    /// <param name="sampleRate">The samples each second for each channel.</param>
+    /// <param name="channels">The number of channels.</param>
+    /// <returns><see langword="true"/> when CoreAudio makes one.</returns>
+    internal static bool CanOpen(int sampleRate, int channels)
+    {
+        var format = StreamDescription.Float(sampleRate, channels);
+        nint queue = 0;
+        if (NativeMethods.NewOutputQueue(&format, &OnBufferDone, 0, 0, 0, 0, &queue) != 0)
+        {
+            return false;
+        }
+
+        _ = NativeMethods.DisposeQueue(queue, 1);
+        return true;
+    }
+
+    /// <summary>Allocates the ring of buffers.</summary>
+    /// <param name="queue">The queue.</param>
+    /// <param name="size">The bytes of each buffer.</param>
+    /// <param name="free">Receives the buffers.</param>
+    /// <returns>0 when every buffer was allocated, otherwise the OSStatus of the first that was not.</returns>
+    internal static int AllocateBuffers(nint queue, uint size, ConcurrentQueue<nint> free)
+    {
+        for (var bufferIndex = 0; bufferIndex < BufferCount; bufferIndex++)
+        {
+            nint buffer = 0;
+            var status = NativeMethods.AllocateBuffer(queue, size, &buffer);
+            if (status != 0)
+            {
+                return status;
+            }
+
+            free.Enqueue(buffer);
+        }
+
+        return 0;
+    }
+
+    /// <summary>Adds a buffer to the ring of a started stream.</summary>
+    /// <param name="buffer">The buffer.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void Offer(nint buffer) => _state!.Return(buffer);
+
     /// <summary>Called by CoreAudio as each buffer finishes playing; hands the buffer back to the ring.</summary>
     /// <param name="userData">A handle to the queue's state.</param>
     /// <param name="queue">The queue.</param>
@@ -187,26 +221,6 @@ internal sealed unsafe class AudioQueueStreamingOutput : IStreamingAudioOutput
         {
             state.Return(buffer);
         }
-    }
-
-    /// <summary>Allocates the ring of buffers. Callers hold the gate.</summary>
-    /// <param name="queue">The queue.</param>
-    /// <param name="state">The state the buffers are kept in.</param>
-    /// <returns><see langword="true"/> when every buffer was allocated.</returns>
-    private bool AllocateBuffers(nint queue, QueueState state)
-    {
-        for (var bufferIndex = 0; bufferIndex < BufferCount; bufferIndex++)
-        {
-            nint buffer = 0;
-            if (NativeMethods.AllocateBuffer(queue, (uint)(_bufferSamples * sizeof(float)), &buffer) != 0)
-            {
-                return false;
-            }
-
-            state.Free.Enqueue(buffer);
-        }
-
-        return true;
     }
 
     /// <summary>Stops and frees the queue. Callers hold the gate.</summary>
