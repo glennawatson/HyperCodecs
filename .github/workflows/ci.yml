@@ -32,9 +32,9 @@ jobs:
       sonarExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
       sonarCpdExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
       sonarTestExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
-      # The .NET 11 Apple workloads need Xcode 27.2, which only the xcode-27 image has.
+      # The .NET 11 Apple workloads need Xcode 27.3, which only the xcode-27 image has.
       macosRunner: xcode-27
-      xcodeVersion: '27.2'
+      xcodeVersion: '27.3'
       dotnetVersions: |
         11.x
         10.x
@@ -57,7 +57,7 @@ jobs:
           dotnet-versions: 10.x
           solution-file: HyperCodecs.slnx
           install-workloads: true
-          xcode-version: '27.2'
+          xcode-version: '27.3'
           minver-tag-prefix: ''
       - name: Run the HyperCodecs.Mac tests
         working-directory: src
@@ -110,7 +110,7 @@ jobs:
           dotnet-versions: 10.x
           solution-file: HyperCodecs.slnx
           install-workloads: true
-          xcode-version: '27.2'
+          xcode-version: '27.3'
           minver-tag-prefix: ''
       - name: Run the tests on a simulator
         uses: glennawatson/actions-common/.github/actions/apple-simulator-test@88ca583211f2f90e8b1bd879c99bc439e32b213f # main
