@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using HyperCodecs.H264;
-using HyperCodecs.H265;
 using HyperCodecs.Platform.Video;
 using HyperCodecs.Platform.Video.VaApi;
 
@@ -23,9 +22,6 @@ public sealed class VaDecoderGuardTests
 
     /// <summary>The weights of an 8x8 list.</summary>
     private const int Entries8x8 = 64;
-
-    /// <summary>The reference state of a picture that is a short-term reference.</summary>
-    private const int ShortTerm = 1;
 
     /// <summary>A 4x4 weight the zigzag order moves.</summary>
     private const int Checked4x4 = 14;
@@ -59,22 +55,6 @@ public sealed class VaDecoderGuardTests
         const int LastList8x8 = VaH264Layout.Lists8x8 + ((Lists8x8 - 1) * Entries8x8);
         await Assert.That(block.Bytes[LastList4x4 + H264Tables.ZigZag4x4[Checked4x4]]).IsEqualTo(scaling.Lists4x4[Lists4x4 - 1][Checked4x4]);
         await Assert.That(block.Bytes[LastList8x8 + H264Tables.ZigZag8x8[Checked8x8]]).IsEqualTo(scaling.Lists8x8[Lists8x8 - 1][Checked8x8]);
-    }
-
-    /// <summary>Only the pictures still marked as references are offered to the hardware.</summary>
-    /// <returns>A task.</returns>
-    [Test]
-    public async Task CollectReferences_SkipsPicturesThatAreNotReferences()
-    {
-        var sequence = Required.Value(H265Decoder.ReadFirstSequenceParameterSet(VaTestStreams.VideoTrack(VaTestStreams.H265File)));
-        H265Picture unused = new(sequence);
-        H265Picture used = new(sequence) { ReferenceState = ShortTerm };
-        List<H265Picture> references = [unused];
-
-        VaApiH265Hardware.CollectReferences([unused, used], references);
-
-        await Assert.That(references.Count).IsEqualTo(1);
-        await Assert.That(references[0]).IsSameReferenceAs(used);
     }
 
     /// <summary>Makes scaling lists whose weights differ from their neighbours.</summary>

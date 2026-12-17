@@ -32,6 +32,9 @@ public sealed class MacImageIoGuardTests
     /// <summary>The rows and columns of the small test picture.</summary>
     private const int Side = 2;
 
+    /// <summary>A width past the 65,535 pixels a JPEG can record.</summary>
+    private const int WiderThanJpeg = 70_000;
+
     /// <summary>A missing framework or name reads as zero.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -126,6 +129,45 @@ public sealed class MacImageIoGuardTests
     [Test]
     public async Task RenderOpaque_NoColorSpace_GivesAReason() =>
         await Assert.That(ImageIoRead.RenderOpaque(0, new(1, 1), 0, new byte[sizeof(uint)])).IsNotNull();
+
+    /// <summary>A source with no frame gives a reason and no pixels.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task WritePixels_NoFrame_GivesAReason() =>
+        await Assert.That(ImageIoRead.WritePixels(0, new(1, 1), new byte[sizeof(uint)], CancellationToken.None)).IsNotNull();
+
+    /// <summary>A format Image I/O does not write is refused with a reason.</summary>
+    /// <param name="format">The format.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(ImageFileFormat.Unknown)]
+    [Arguments(ImageFileFormat.Pam)]
+    [Arguments(ImageFileFormat.Qoi)]
+    public async Task TryEncode_UnsupportedFormat_GivesAReason(ImageFileFormat format)
+    {
+        var writer = new ArrayBufferWriter<byte>();
+
+        var encoded = ImageIoWrite.TryEncode(format, new byte[sizeof(uint)], new(1, 1), writer, out var reason, CancellationToken.None);
+
+        await Assert.That(encoded).IsFalse();
+        await Assert.That(reason).IsNotNull();
+        await Assert.That(writer.WrittenCount).IsEqualTo(0);
+    }
+
+    /// <summary>A picture too wide for a JPEG gives a reason and writes nothing.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task TryEncode_TooWideForJpeg_GivesAReason()
+    {
+        ImageSize size = new(WiderThanJpeg, 1);
+        var writer = new ArrayBufferWriter<byte>();
+
+        var encoded = ImageIoWrite.TryEncode(ImageFileFormat.Jpeg, new byte[size.RedGreenBlueAlphaByteCount], size, writer, out var reason, CancellationToken.None);
+
+        await Assert.That(encoded).IsFalse();
+        await Assert.That(reason).IsNotNull();
+        await Assert.That(writer.WrittenCount).IsEqualTo(0);
+    }
 
     /// <summary>A missing image or an unknown file type writes nothing.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

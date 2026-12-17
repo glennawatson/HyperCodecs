@@ -185,19 +185,13 @@ internal static unsafe class ImageIoRead
         }
     }
 
-    /// <summary>Opens an encoded image from a provider held by the caller.</summary>
-    /// <param name="provider">The provider wrapping the pinned input.</param>
-    /// <returns>An owned source, or zero if no image format matched.</returns>
-    private static ImageIoObject Open(ImageIoObject provider) =>
-        new(NativeMethods.CoreGraphicsImageSourceCreateWithDataProvider(provider.Handle, 0));
-
     /// <summary>Validates the decoded dimensions and selects a pixel path compatible with straight RGBA8.</summary>
     /// <param name="source">The native image source.</param>
     /// <param name="size">The metadata dimensions checked against the decoded image.</param>
     /// <param name="destination">The caller's pixel buffer.</param>
     /// <param name="cancellationToken">Cancels between decoding and rendering.</param>
     /// <returns>Why no complete frame was written, or <see langword="null"/>.</returns>
-    private static string? WritePixels(nint source, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
+    internal static string? WritePixels(nint source, ImageSize size, Span<byte> destination, CancellationToken cancellationToken)
     {
         var length = size.RedGreenBlueAlphaByteCount;
         ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
@@ -232,4 +226,10 @@ internal static unsafe class ImageIoRead
         var stride = NativeMethods.CoreGraphicsImageGetBytesPerRow(image.Handle);
         return TryCopyRows(DataBytes(data.Handle), stride, size, output, cancellationToken) ? null : CannotPreserve;
     }
+
+    /// <summary>Opens an encoded image from a provider held by the caller.</summary>
+    /// <param name="provider">The provider wrapping the pinned input.</param>
+    /// <returns>An owned source, or zero if no image format matched.</returns>
+    private static ImageIoObject Open(ImageIoObject provider) =>
+        new(NativeMethods.CoreGraphicsImageSourceCreateWithDataProvider(provider.Handle, 0));
 }

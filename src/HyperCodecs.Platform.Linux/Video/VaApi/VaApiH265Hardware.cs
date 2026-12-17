@@ -13,9 +13,6 @@ namespace HyperCodecs.Platform.Video.VaApi;
 [DebuggerDisplay("VaApiH265Hardware")]
 internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
 {
-    /// <summary>The reference state of a picture that nothing refers to.</summary>
-    private const int UnusedForReference = 0;
-
     /// <summary>The VA-API profile for the main profile: 8 bit 4:2:0.</summary>
     private const int MainProfile = 17;
 
@@ -71,7 +68,7 @@ internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
     public void Decode(H265HardwarePicture picture, VideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        CollectReferences(picture.Buffer, _references);
+        CollectReferences(picture);
         WritePictureParameters(picture);
         while (_sliceBlocks.Count < picture.Slices.Count)
         {
@@ -112,21 +109,20 @@ internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
     }
 
     /// <summary>Picks the pictures the current one may refer to from the decoded picture buffer.</summary>
-    /// <param name="buffer">The decoded picture buffer.</param>
-    /// <param name="references">Receives the pictures that are still references.</param>
+    /// <param name="picture">The picture being decoded.</param>
     /// <exception cref="InvalidDataException">The buffer holds more pictures than VA-API takes.</exception>
-    internal static void CollectReferences(List<H265Picture> buffer, List<H265Picture> references)
+    private void CollectReferences(in H265HardwarePicture picture)
     {
-        references.Clear();
-        foreach (var candidate in buffer)
+        _references.Clear();
+        foreach (var candidate in picture.Buffer)
         {
-            if (candidate.ReferenceState != UnusedForReference)
+            if (candidate.ReferenceState != H265Picture.Unused)
             {
-                references.Add(candidate);
+                _references.Add(candidate);
             }
         }
 
-        if (references.Count > VaH265Layout.ReferenceFrameCount)
+        if (_references.Count > VaH265Layout.ReferenceFrameCount)
         {
             throw new InvalidDataException("The stream keeps more reference pictures than the graphics driver takes.");
         }

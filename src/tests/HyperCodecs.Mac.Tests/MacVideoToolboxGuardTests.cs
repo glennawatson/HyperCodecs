@@ -62,6 +62,21 @@ public sealed partial class MacVideoToolboxGuardTests
         await Assert.That(static () => VideoToolboxDecoder.Require(NoDecoder, "work")).Throws<InvalidDataException>();
     }
 
+    /// <summary>A record with a sequence parameter set and no picture parameter set is refused by CoreMedia, with its status.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Create_NoPictureParameterSet_GivesTheStatus()
+    {
+        // An AVC record: version, profile, compatibility, level, 4 byte lengths, one 4 byte sequence set, no picture sets.
+        byte[] record = [1, 66, 0, 30, 0xFF, 0xE1, 0, 4, 0x67, 66, 0, 30, 0];
+        MediaTrack track = new(0, MediaTrackKind.Video, MediaCodec.H264, 0, 0, 0, Side, Side, record);
+
+        using var description = FormatDescription.Create(track, out var failure);
+
+        await Assert.That(description).IsNull();
+        await Assert.That(failure.Result).IsNotEqualTo(0);
+    }
+
     /// <summary>An empty packet is refused.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

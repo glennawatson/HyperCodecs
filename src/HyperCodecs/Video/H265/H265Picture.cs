@@ -11,6 +11,9 @@ namespace HyperCodecs.H265;
 [DebuggerDisplay("H265Picture: picture order count {PictureOrderCount} {Width}x{Height}")]
 public sealed class H265Picture
 {
+    /// <summary>The reference state of a picture that is not used for reference.</summary>
+    public static readonly int Unused;
+
     /// <summary>The side of the grid the block information is kept on.</summary>
     internal const int GridLog2 = 2;
 
@@ -46,9 +49,6 @@ public sealed class H265Picture
 
     /// <summary>The bit of a block's flags that says a prediction block edge lies on its top side.</summary>
     internal const byte PredictionEdgeTop = 64;
-
-    /// <summary>The reference state of a picture that is not used for reference.</summary>
-    internal const int Unused = 0;
 
     /// <summary>The reference state of a picture used for short-term reference.</summary>
     internal const int ShortTerm = 1;
