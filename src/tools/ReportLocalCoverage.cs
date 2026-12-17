@@ -206,7 +206,7 @@ namespace HyperCodecs.Scripts
         /// <summary>Identifies a shipping library rather than a test assembly.</summary>
         /// <param name="package">The package name in the coverage report.</param>
         /// <returns>Whether the code is subject to library coverage requirements.</returns>
-        private static bool IsLibrary(string? package) => package is "HyperCodecs" or "HyperCodecs.Platform" or "HyperCodecs.Platform.Linux";
+        private static bool IsLibrary(string? package) => package is "HyperCodecs" or "HyperCodecs.Platform" or "HyperCodecs.Platform.Linux" or "HyperCodecs.Mac";
 
         /// <summary>Finds lines belonging only to hardware methods that cannot be entered on this host.</summary>
         /// <param name="methods">The reader at the class's methods element.</param>
@@ -280,7 +280,7 @@ namespace HyperCodecs.Scripts
         /// <returns>Whether this host cannot run that backend.</returns>
         private static bool IsForeignPlatform(string path) =>
             (IsUnder(path, "HyperCodecs.Platform/Platforms/windows/") && !OperatingSystem.IsWindows())
-            || (IsUnder(path, "HyperCodecs.Platform/Platforms/apple/") && !IsApple())
+            || (IsUnder(path, "Shared/Apple/") && !IsApple())
             || (IsUnder(path, "HyperCodecs.Platform/Platforms/android/") && !OperatingSystem.IsAndroid())
             || (IsUnder(path, "HyperCodecs.Platform.Linux/") && !OperatingSystem.IsLinux());
 

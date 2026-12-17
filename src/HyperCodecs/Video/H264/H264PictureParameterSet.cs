@@ -26,7 +26,7 @@ namespace HyperCodecs.H264;
 /// <param name="PictureInitialisationSwitchingQuantiser">The quantiser SP and SI slices start their switching quantiser from.</param>
 /// <param name="SliceGroups">How the picture splits into slice groups, or <see langword="null"/> when it is one slice group.</param>
 [DebuggerDisplay("H264PictureParameterSet: identifier {Identifier}, sequence {SequenceParameterSetIdentifier}, arithmetic coding {ContextAdaptiveBinaryArithmeticCoding}")]
-internal sealed record H264PictureParameterSet(
+public sealed record H264PictureParameterSet(
     int Identifier,
     int SequenceParameterSetIdentifier,
     bool ContextAdaptiveBinaryArithmeticCoding,

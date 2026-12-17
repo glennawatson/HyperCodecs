@@ -8,7 +8,7 @@ namespace HyperCodecs.H264;
 
 /// <summary>A slice header. One header is read into again for each slice, so its lists keep their storage and reading a header allocates nothing.</summary>
 [DebuggerDisplay("H264SliceHeader: first {FirstMacroblock}, type {SliceType}, frame {Picture.FrameNumber}")]
-internal sealed class H264SliceHeader
+public sealed class H264SliceHeader
 {
     /// <summary>The slice type of a P slice.</summary>
     internal const int P = 0;
@@ -26,40 +26,40 @@ internal sealed class H264SliceHeader
     internal const int SwitchingIntra = 4;
 
     /// <summary>Gets or sets the nal_ref_idc of the slice's NAL unit.</summary>
-    internal int NetworkAbstractionLayerReferenceIndicator { get; set; }
+    public int NetworkAbstractionLayerReferenceIndicator { get; set; }
 
     /// <summary>Gets or sets a value indicating whether the slice is part of an IDR picture.</summary>
-    internal bool IsInstantaneousDecodingRefresh { get; set; }
+    public bool IsInstantaneousDecodingRefresh { get; set; }
 
     /// <summary>Gets or sets the address of the slice's first macroblock.</summary>
-    internal int FirstMacroblock { get; set; }
+    public int FirstMacroblock { get; set; }
 
     /// <summary>Gets or sets the slice type, 0 to 4.</summary>
-    internal int SliceType { get; set; }
+    public int SliceType { get; set; }
+
+    /// <summary>Gets or sets the part of the header that names the picture.</summary>
+    public H264PictureIdentifier Picture { get; set; }
+
+    /// <summary>Gets the part of the header that says which pictures the slice refers to.</summary>
+    public H264ReferenceSetup References { get; } = new();
+
+    /// <summary>Gets or sets the end of the header.</summary>
+    public H264SliceTail Tail { get; set; }
+
+    /// <summary>Gets a value indicating whether the slice is a P slice.</summary>
+    public bool IsPredicted => SliceType is P or SwitchingPredicted;
+
+    /// <summary>Gets a value indicating whether the slice is a B slice.</summary>
+    public bool IsBidirectional => SliceType == B;
 
     /// <summary>Gets or sets the number of the picture parameter set the slice uses.</summary>
     internal int PictureParameterSetIdentifier { get; set; }
 
-    /// <summary>Gets or sets the part of the header that names the picture.</summary>
-    internal H264PictureIdentifier Picture { get; set; }
-
-    /// <summary>Gets the part of the header that says which pictures the slice refers to.</summary>
-    internal H264ReferenceSetup References { get; } = new();
-
     /// <summary>Gets how the picture marks the reference pictures.</summary>
     internal H264Marking Marking { get; } = new();
 
-    /// <summary>Gets or sets the end of the header.</summary>
-    internal H264SliceTail Tail { get; set; }
-
     /// <summary>Gets a value indicating whether the slice is an intra slice.</summary>
     internal bool IsIntra => SliceType is I or SwitchingIntra;
-
-    /// <summary>Gets a value indicating whether the slice is a P slice.</summary>
-    internal bool IsPredicted => SliceType is P or SwitchingPredicted;
-
-    /// <summary>Gets a value indicating whether the slice is a B slice.</summary>
-    internal bool IsBidirectional => SliceType == B;
 
     /// <summary>Makes the header the same as another.</summary>
     /// <param name="source">The header to copy.</param>

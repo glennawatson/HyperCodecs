@@ -12,7 +12,7 @@ namespace HyperCodecs.H265;
 /// lists keep their storage and reading a header allocates nothing.
 /// </summary>
 [DebuggerDisplay("H265SliceHeader: type {SliceType} at {Segment.Address}")]
-internal sealed class H265SliceHeader
+public sealed class H265SliceHeader
 {
     /// <summary>The short-term set the header owns, which holds the set when the segment wrote it out.</summary>
     private readonly H265ShortTermReferencePictureSet _ownedShortTerm = new();
@@ -27,10 +27,34 @@ internal sealed class H265SliceHeader
     internal H265SliceHeader() => ShortTerm = _ownedShortTerm;
 
     /// <summary>Gets where the segment sits.</summary>
-    internal H265SliceSegment Segment { get; } = new();
+    public H265SliceSegment Segment { get; } = new();
 
     /// <summary>Gets or sets the slice type: 0 for B, 1 for P and 2 for I.</summary>
-    internal int SliceType { get; set; }
+    public int SliceType { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether temporal motion vector prediction may be used.</summary>
+    public bool TemporalMotionVectorPredictor { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether luma sample adaptive offset is on.</summary>
+    public bool SampleAdaptiveOffsetLuma { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether chroma sample adaptive offset is on.</summary>
+    public bool SampleAdaptiveOffsetChroma { get; set; }
+
+    /// <summary>Gets the reference list settings.</summary>
+    public H265ReferenceSettings References { get; } = new();
+
+    /// <summary>Gets or sets the quantiser settings.</summary>
+    public H265SliceQuantization Quantization { get; set; }
+
+    /// <summary>Gets or sets the loop filter settings.</summary>
+    public H265SliceDeblocking Deblocking { get; set; }
+
+    /// <summary>Gets the short-term reference picture set: one of the sequence parameter set's, or the header's own.</summary>
+    public H265ShortTermReferencePictureSet ShortTerm { get; private set; }
+
+    /// <summary>Gets the explicit prediction weights, or <see langword="null"/>.</summary>
+    public H265PredictionWeights? Weights => HasWeights ? _weights : null;
 
     /// <summary>Gets or sets a value indicating whether the picture is output.</summary>
     internal bool PictureOutput { get; set; }
@@ -38,32 +62,8 @@ internal sealed class H265SliceHeader
     /// <summary>Gets or sets the low bits of the picture order count.</summary>
     internal int PictureOrderCountLeastSignificantBits { get; set; }
 
-    /// <summary>Gets the short-term reference picture set: one of the sequence parameter set's, or the header's own.</summary>
-    internal H265ShortTermReferencePictureSet ShortTerm { get; private set; }
-
-    /// <summary>Gets or sets a value indicating whether temporal motion vector prediction may be used.</summary>
-    internal bool TemporalMotionVectorPredictor { get; set; }
-
-    /// <summary>Gets or sets a value indicating whether luma sample adaptive offset is on.</summary>
-    internal bool SampleAdaptiveOffsetLuma { get; set; }
-
-    /// <summary>Gets or sets a value indicating whether chroma sample adaptive offset is on.</summary>
-    internal bool SampleAdaptiveOffsetChroma { get; set; }
-
-    /// <summary>Gets the reference list settings.</summary>
-    internal H265ReferenceSettings References { get; } = new();
-
     /// <summary>Gets or sets a value indicating whether the segment sends explicit prediction weights.</summary>
     internal bool HasWeights { get; set; }
-
-    /// <summary>Gets or sets the quantiser settings.</summary>
-    internal H265SliceQuantization Quantization { get; set; }
-
-    /// <summary>Gets or sets the loop filter settings.</summary>
-    internal H265SliceDeblocking Deblocking { get; set; }
-
-    /// <summary>Gets the explicit prediction weights, or <see langword="null"/>.</summary>
-    internal H265PredictionWeights? Weights => HasWeights ? _weights : null;
 
     /// <summary>Gets the object that holds the weights, which the reader fills after setting <see cref="HasWeights"/>.</summary>
     internal H265PredictionWeights WeightStorage => _weights;

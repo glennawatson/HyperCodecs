@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.H264;
 
 /// <summary>How a sequence works out the picture order count of its pictures.</summary>
@@ -11,7 +13,8 @@ namespace HyperCodecs.H264;
 /// <param name="OffsetForNonReference">For type 1, the offset of a picture nothing refers to.</param>
 /// <param name="OffsetForTopToBottom">For type 1, the offset from the top field to the bottom field.</param>
 /// <param name="OffsetForReferenceFrame">For type 1, the offsets of the cycle of reference frames.</param>
-internal sealed record H264PictureOrderCountSettings(
+[DebuggerDisplay("H264PictureOrderCountSettings: {Type}, {Log2MaxLeastSignificantBits}")]
+public sealed record H264PictureOrderCountSettings(
     int Type,
     int Log2MaxLeastSignificantBits,
     bool DeltaAlwaysZero,

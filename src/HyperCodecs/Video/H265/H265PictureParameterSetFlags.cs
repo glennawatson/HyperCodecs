@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.H265;
 
 /// <summary>The on or off settings of a picture parameter set.</summary>
@@ -19,7 +21,8 @@ namespace HyperCodecs.H265;
 /// <param name="LoopFilterAcrossSlices">Whether the loop filters may cross slice edges.</param>
 /// <param name="ListsModificationPresent">Whether slice headers may reorder the reference lists.</param>
 /// <param name="SliceHeaderExtensionPresent">Whether slice headers carry extension bytes.</param>
-internal readonly record struct H265PictureParameterSetFlags(
+[DebuggerDisplay("H265PictureParameterSetFlags: {DependentSlices}, {OutputFlagPresent}")]
+public readonly record struct H265PictureParameterSetFlags(
     bool DependentSlices,
     bool OutputFlagPresent,
     bool SignDataHiding,

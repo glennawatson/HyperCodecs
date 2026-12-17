@@ -8,7 +8,7 @@ namespace HyperCodecs.H265;
 /// A hardware decoder the H.265 decoder hands the reconstruction of pictures to. The decoder still reads the headers, works out picture order counts,
 /// keeps the reference picture buffer and orders the output; the hardware only turns the slices of one picture into samples.
 /// </summary>
-internal interface IH265Hardware
+public interface IH265Hardware
 {
     /// <summary>Takes a surface for a picture.</summary>
     /// <returns>The surface.</returns>

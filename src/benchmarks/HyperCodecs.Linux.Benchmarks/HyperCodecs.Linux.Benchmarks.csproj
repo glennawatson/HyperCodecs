@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Benchmarks of the PulseAudio and VA-API code of HyperCodecs. Run on Linux.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\SystemBenchmarks.props" />
+  <Import Project="..\PlatformBenchmarks.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\HyperCodecs.Platform.Linux\HyperCodecs.Platform.Linux.csproj" />
+  </ItemGroup>
+</Project>

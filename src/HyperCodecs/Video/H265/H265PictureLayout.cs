@@ -8,13 +8,13 @@ namespace HyperCodecs.H265;
 
 /// <summary>How a picture is cut into coding tree blocks and tiles, with the scan conversions of 6.5.1 and 6.5.2.</summary>
 [DebuggerDisplay("H265PictureLayout: {WidthInCodingTreeBlocks}x{HeightInCodingTreeBlocks} blocks, {TileColumns}x{TileRows} tiles")]
-internal sealed class H265PictureLayout
+public sealed class H265PictureLayout
 {
     /// <summary>Initializes a new instance of the <see cref="H265PictureLayout"/> class.</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <param name="pictureParameterSet">The picture parameter set.</param>
     /// <exception cref="InvalidDataException">The tile layout does not fit the picture.</exception>
-    internal H265PictureLayout(H265SequenceParameterSet sequenceParameterSet, H265PictureParameterSet pictureParameterSet)
+    public H265PictureLayout(H265SequenceParameterSet sequenceParameterSet, H265PictureParameterSet pictureParameterSet)
     {
         CodingTreeBlockLog2 = sequenceParameterSet.Blocks.CodingTreeBlockLog2;
         MinimumTransformBlockLog2 = sequenceParameterSet.Blocks.MinimumTransformBlockLog2;
@@ -34,6 +34,12 @@ internal sealed class H265PictureLayout
         HeightInMinimumTransformBlocks = (sequenceParameterSet.Height + (1 << MinimumTransformBlockLog2) - 1) >> MinimumTransformBlockLog2;
         MinimumTransformBlockAddressZScan = BuildZScan();
     }
+
+    /// <summary>Gets the first coding tree block column of each tile column, then the picture width: one more entry than there are columns.</summary>
+    public int[] ColumnBoundaries { get; }
+
+    /// <summary>Gets the first coding tree block row of each tile row, then the picture height.</summary>
+    public int[] RowBoundaries { get; }
 
     /// <summary>Gets the base 2 logarithm of the coding tree block size.</summary>
     internal int CodingTreeBlockLog2 { get; }
@@ -58,12 +64,6 @@ internal sealed class H265PictureLayout
 
     /// <summary>Gets the tile rows.</summary>
     internal int TileRows { get; }
-
-    /// <summary>Gets the first coding tree block column of each tile column, then the picture width: one more entry than there are columns.</summary>
-    internal int[] ColumnBoundaries { get; }
-
-    /// <summary>Gets the first coding tree block row of each tile row, then the picture height.</summary>
-    internal int[] RowBoundaries { get; }
 
     /// <summary>Gets the tile scan address of each coding tree block, by raster scan address.</summary>
     internal int[] RasterScanToTileScan { get; }

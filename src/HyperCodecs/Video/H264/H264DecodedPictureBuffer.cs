@@ -8,7 +8,7 @@ namespace HyperCodecs.H264;
 
 /// <summary>The reference frames kept for inter prediction: their marking (clause 8.2.5) and the reference lists built from them (clause 8.2.4). Frames only.</summary>
 [DebuggerDisplay("H264DecodedPictureBuffer: {_frames.Count} reference frames")]
-internal sealed class H264DecodedPictureBuffer
+public sealed class H264DecodedPictureBuffer
 {
     /// <summary>The memory management operation that marks every frame unused.</summary>
     internal const int MemoryManagementControlOperationClear = 5;
@@ -68,35 +68,12 @@ internal sealed class H264DecodedPictureBuffer
     private int _maxLongTermFrameIndex = -1;
 
     /// <summary>Gets the frames marked as used for reference, short-term and long-term.</summary>
-    internal IReadOnlyList<H264ReferencePicture> Frames => _frames;
-
-    /// <summary>Gets the array of a length kept from earlier slices, making it the first time that length is asked for.</summary>
-    /// <typeparam name="T">The element type.</typeparam>
-    /// <param name="cache">The arrays kept so far, by length.</param>
-    /// <param name="length">The length.</param>
-    /// <returns>The array.</returns>
-    internal static T[] Cached<T>(T[]?[] cache, int length) => length < cache.Length ? cache[length] ??= new T[length] : new T[length];
-
-    /// <summary>Moves the predicted picture number by a modification command.</summary>
-    /// <param name="predicted">The predicted picture number.</param>
-    /// <param name="command">The command: subtract, or add when it is not a subtract (the header reader allows no other short-term command).</param>
-    /// <param name="maxFrameNumber">The range of picture numbers.</param>
-    /// <returns>The new prediction, wrapped into range.</returns>
-    internal static int StepPictureNumber(int predicted, H264ReferenceModification command, int maxFrameNumber)
-    {
-        var difference = command.Value + 1;
-        if (command.Indicator == SubtractShortTerm)
-        {
-            return predicted < difference ? predicted - difference + maxFrameNumber : predicted - difference;
-        }
-
-        return predicted + difference >= maxFrameNumber ? predicted + difference - maxFrameNumber : predicted + difference;
-    }
+    public IReadOnlyList<H264ReferencePicture> Frames => _frames;
 
     /// <summary>Finds whether a picture is still kept for reference.</summary>
     /// <param name="picture">The picture.</param>
     /// <returns><see langword="true"/> when a later picture may refer to it.</returns>
-    internal bool Holds(H264Picture picture)
+    public bool Holds(H264Picture picture)
     {
         foreach (var frame in _frames)
         {
@@ -110,7 +87,7 @@ internal sealed class H264DecodedPictureBuffer
     }
 
     /// <summary>Forgets every frame.</summary>
-    internal void Clear()
+    public void Clear()
     {
         _frames.Clear();
         _maxLongTermFrameIndex = -1;
@@ -121,7 +98,7 @@ internal sealed class H264DecodedPictureBuffer
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <returns>The list, as long as the slice says; empty places repeat the first frame.</returns>
     /// <exception cref="InvalidDataException">The slice refers to frames that are not there.</exception>
-    internal H264ReferencePicture[] BuildList0(H264SliceHeader header, H264SequenceParameterSet sequenceParameterSet)
+    public H264ReferencePicture[] BuildList0(H264SliceHeader header, H264SequenceParameterSet sequenceParameterSet)
     {
         var maxFrameNumber = 1 << sequenceParameterSet.Log2MaxFrameNumber;
         var currentFrameNumber = header.Picture.FrameNumber;
@@ -161,7 +138,7 @@ internal sealed class H264DecodedPictureBuffer
     /// <param name="currentPictureOrderCount">The picture order count of the picture being decoded.</param>
     /// <returns>The two lists, as long as the slice says.</returns>
     /// <exception cref="InvalidDataException">The slice refers to frames that are not there.</exception>
-    internal H264ReferenceLists BuildListsB(H264SliceHeader header, H264SequenceParameterSet sequenceParameterSet, int currentPictureOrderCount)
+    public H264ReferenceLists BuildListsB(H264SliceHeader header, H264SequenceParameterSet sequenceParameterSet, int currentPictureOrderCount)
     {
         var maxFrameNumber = 1 << sequenceParameterSet.Log2MaxFrameNumber;
         var currentFrameNumber = header.Picture.FrameNumber;
@@ -221,7 +198,7 @@ internal sealed class H264DecodedPictureBuffer
     /// <param name="current">The frame just decoded.</param>
     /// <param name="header">The header of its slices.</param>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
-    internal void Mark(H264ReferencePicture current, H264SliceHeader header, H264SequenceParameterSet sequenceParameterSet)
+    public void Mark(H264ReferencePicture current, H264SliceHeader header, H264SequenceParameterSet sequenceParameterSet)
     {
         if (header.NetworkAbstractionLayerReferenceIndicator == 0)
         {
@@ -253,6 +230,29 @@ internal sealed class H264DecodedPictureBuffer
         }
 
         _frames.Add(current);
+    }
+
+    /// <summary>Gets the array of a length kept from earlier slices, making it the first time that length is asked for.</summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="cache">The arrays kept so far, by length.</param>
+    /// <param name="length">The length.</param>
+    /// <returns>The array.</returns>
+    internal static T[] Cached<T>(T[]?[] cache, int length) => length < cache.Length ? cache[length] ??= new T[length] : new T[length];
+
+    /// <summary>Moves the predicted picture number by a modification command.</summary>
+    /// <param name="predicted">The predicted picture number.</param>
+    /// <param name="command">The command: subtract, or add when it is not a subtract (the header reader allows no other short-term command).</param>
+    /// <param name="maxFrameNumber">The range of picture numbers.</param>
+    /// <returns>The new prediction, wrapped into range.</returns>
+    internal static int StepPictureNumber(int predicted, H264ReferenceModification command, int maxFrameNumber)
+    {
+        var difference = command.Value + 1;
+        if (command.Indicator == SubtractShortTerm)
+        {
+            return predicted < difference ? predicted - difference + maxFrameNumber : predicted - difference;
+        }
+
+        return predicted + difference >= maxFrameNumber ? predicted + difference - maxFrameNumber : predicted + difference;
     }
 
     /// <summary>Copies the start of an initial list into a list one place longer than the slice says.</summary>

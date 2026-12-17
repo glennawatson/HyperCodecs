@@ -9,7 +9,7 @@ namespace HyperCodecs.H264;
 
 /// <summary>The part of a slice header that says which pictures the slice refers to and how it weights them. It is filled again for each slice, so its lists keep their storage.</summary>
 [DebuggerDisplay("H264ReferenceSetup: {NumberReferenceIndexList0} and {NumberReferenceIndexList1} pictures")]
-internal sealed class H264ReferenceSetup
+public sealed class H264ReferenceSetup
 {
     /// <summary>The operations that reorder reference list 0.</summary>
     private readonly List<H264ReferenceModification> _modificationsList0 = [];
@@ -21,13 +21,16 @@ internal sealed class H264ReferenceSetup
     private readonly H264WeightTable _table = new();
 
     /// <summary>Gets or sets a value indicating whether direct prediction in a B slice works from neighbours in space rather than in time.</summary>
-    internal bool DirectSpatialMotionVectorPrediction { get; set; }
+    public bool DirectSpatialMotionVectorPrediction { get; set; }
 
     /// <summary>Gets or sets the number of pictures in reference list 0.</summary>
-    internal int NumberReferenceIndexList0 { get; set; }
+    public int NumberReferenceIndexList0 { get; set; }
 
     /// <summary>Gets or sets the number of pictures in reference list 1.</summary>
-    internal int NumberReferenceIndexList1 { get; set; }
+    public int NumberReferenceIndexList1 { get; set; }
+
+    /// <summary>Gets the explicit weights, or <see langword="null"/> when the slice sends none.</summary>
+    public H264WeightTable? Weights => HasWeights ? _table : null;
 
     /// <summary>Gets or sets a value indicating whether the slice sends explicit weights.</summary>
     internal bool HasWeights { get; set; }
@@ -43,9 +46,6 @@ internal sealed class H264ReferenceSetup
 
     /// <summary>Gets the operations that reorder reference list 1.</summary>
     internal ReadOnlySpan<H264ReferenceModification> ModificationsList1 => CollectionsMarshal.AsSpan(_modificationsList1);
-
-    /// <summary>Gets the explicit weights, or <see langword="null"/> when the slice sends none.</summary>
-    internal H264WeightTable? Weights => HasWeights ? _table : null;
 
     /// <summary>Gets the table that holds the weights, which the caller fills after setting <see cref="HasWeights"/>.</summary>
     internal H264WeightTable WeightStorage => _table;

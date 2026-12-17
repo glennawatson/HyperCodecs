@@ -16,6 +16,21 @@ namespace HyperCodecs.Platform.Video.VaApi;
 [DebuggerDisplay("VaApiH264Decoder: {Width}x{Height}")]
 internal sealed unsafe class VaApiH264Decoder : VideoDecoder
 {
+    /// <summary>The luma samples along one side of a macroblock.</summary>
+    private const int MacroblockSize = 16;
+
+    /// <summary>The bits in a sample of the only depth the hardware path takes.</summary>
+    private const int SampleBits = 8;
+
+    /// <summary>The number of 4x4 scaling lists in a picture parameter set.</summary>
+    private const int ScalingLists4x4 = 6;
+
+    /// <summary>The entries of a 4x4 scaling list.</summary>
+    private const int ScalingEntries4x4 = 16;
+
+    /// <summary>The entries of an 8x8 scaling list.</summary>
+    private const int ScalingEntries8x8 = 64;
+
     /// <summary>The VA-API profile for the constrained baseline profile.</summary>
     private const int ConstrainedBaselineProfile = 13;
 
@@ -211,8 +226,8 @@ internal sealed unsafe class VaApiH264Decoder : VideoDecoder
         }
 
         var shape = new PictureShape(
-            (sps.WidthInMacroblocks * H264Picture.LumaSize) - (CropUnit * (sps.Crop.Left + sps.Crop.Right)),
-            (sps.HeightInMacroblocks * H264Picture.LumaSize) - (CropUnit * (sps.Crop.Top + sps.Crop.Bottom)),
+            (sps.WidthInMacroblocks * MacroblockSize) - (CropUnit * (sps.Crop.Left + sps.Crop.Right)),
+            (sps.HeightInMacroblocks * MacroblockSize) - (CropUnit * (sps.Crop.Top + sps.Crop.Bottom)),
             CropUnit * sps.Crop.Left,
             CropUnit * sps.Crop.Top);
         var session = OpenSession(sps, folder, out failure);
@@ -223,7 +238,7 @@ internal sealed unsafe class VaApiH264Decoder : VideoDecoder
     /// <param name="sps">The sequence parameter set.</param>
     /// <returns><see langword="true"/> when the stream is supported.</returns>
     internal static bool IsSupported(H264SequenceParameterSet sps) =>
-        sps.FrameMacroblocksOnly && sps.ChromaFormat == Chroma420 && sps.BitDepthLuma == H264Layout.SampleBits && sps.BitDepthChroma == H264Layout.SampleBits
+        sps.FrameMacroblocksOnly && sps.ChromaFormat == Chroma420 && sps.BitDepthLuma == SampleBits && sps.BitDepthChroma == SampleBits
         && !sps.SeparateColourPlanes && !sps.TransformBypass;
 
     /// <summary>Lists the VA-API profiles to try for a stream, best fit first, ending with the high profile, which decodes the others too.</summary>
@@ -256,8 +271,8 @@ internal sealed unsafe class VaApiH264Decoder : VideoDecoder
     /// <returns>The session, or <see langword="null"/>.</returns>
     private static VaDecoderSession? OpenSession(H264SequenceParameterSet sps, string folder, out DecoderFailure failure)
     {
-        var width = sps.WidthInMacroblocks * H264Picture.LumaSize;
-        var height = sps.HeightInMacroblocks * H264Picture.LumaSize;
+        var width = sps.WidthInMacroblocks * MacroblockSize;
+        var height = sps.HeightInMacroblocks * MacroblockSize;
         var surfaces = Math.Min(Math.Max(sps.MaxReferenceFrames, 1), VaH264Layout.ReferenceFrameCount) + ExtraSurfaces + 1;
         failure = default;
         foreach (var profile in CandidateProfiles(sps.ProfileIndicator))
@@ -332,19 +347,19 @@ internal sealed unsafe class VaApiH264Decoder : VideoDecoder
     {
         var zigzag4 = H264Tables.ZigZag4x4;
         var zigzag8 = H264Tables.ZigZag8x8;
-        for (var list = 0; list < H264ScalingLists.Count4x4; list++)
+        for (var list = 0; list < ScalingLists4x4; list++)
         {
-            for (var k = 0; k < H264ScalingLists.Size4x4; k++)
+            for (var k = 0; k < ScalingEntries4x4; k++)
             {
-                block.Set(VaH264Layout.Lists4x4 + (list * H264ScalingLists.Size4x4) + zigzag4[k], scaling.Lists4x4[list][k]);
+                block.Set(VaH264Layout.Lists4x4 + (list * ScalingEntries4x4) + zigzag4[k], scaling.Lists4x4[list][k]);
             }
         }
 
         for (var list = 0; list < Scaling8x8Lists; list++)
         {
-            for (var k = 0; k < H264ScalingLists.Size8x8; k++)
+            for (var k = 0; k < ScalingEntries8x8; k++)
             {
-                block.Set(VaH264Layout.Lists8x8 + (list * H264ScalingLists.Size8x8) + zigzag8[k], scaling.Lists8x8[list][k]);
+                block.Set(VaH264Layout.Lists8x8 + (list * ScalingEntries8x8) + zigzag8[k], scaling.Lists8x8[list][k]);
             }
         }
     }

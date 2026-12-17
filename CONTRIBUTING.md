@@ -8,9 +8,14 @@ HyperCodecs implements media formats in managed C# for .NET 10 and .NET 11. You 
 | --- | --- |
 | Managed codecs and container formats | `src/HyperCodecs`, with audio, images, video and container code in their own folders |
 | Windows, Apple and Android backends | `src/HyperCodecs.Platform`, with platform-specific code in `Platforms/` |
+| Types every platform package declares | `src/HyperCodecs.Platform/Platforms/common`, compiled into each package |
 | Linux sound and hardware video | `src/HyperCodecs.Platform.Linux` |
-| TUnit and CsCheck tests | `src/tests/HyperCodecs.Tests` |
+| macOS sound, hardware video and images | `src/HyperCodecs.Mac`, with the Apple framework code shared with iOS and tvOS in `src/Shared/Apple` |
+| TUnit and CsCheck tests every system runs | `src/tests/HyperCodecs.Tests` |
+| Tests of one system | `src/tests/HyperCodecs.Platform.Linux.Tests`, `HyperCodecs.Platform.Windows.Tests` and `HyperCodecs.Mac.Tests` |
+| Tests each of those systems runs against its own package | `src/tests/PlatformShared` and `PlatformImageShared` |
 | BenchmarkDotNet workloads and the allocation harness | `src/benchmarks/HyperCodecs.Benchmarks` and `src/tools` |
+| Benchmarks of one system | `src/benchmarks/HyperCodecs.Linux.Benchmarks`, `HyperCodecs.Mac.Benchmarks` and `HyperCodecs.Windows.Benchmarks`, with shared ones in `PlatformBenchmarks` |
 
 The main package must work without any platform package or native library. Keep the public entry point with the format or media area it serves. For example, a new image writer may be called directly for format-specific options or through `ImageEncoders` for its default profile. The implementation folder should own the wire format, not the shared dispatch code.
 
@@ -31,6 +36,8 @@ dotnet build HyperCodecs.slnx -v q --nologo
 dotnet test --project "$PWD/tests/HyperCodecs.Tests/HyperCodecs.Tests.csproj" -v q --nologo
 ```
 
+The Linux, Windows and macOS test projects run on their own system only; on the others they are only compiled. Run the one for your system the same way. The Windows tests target the `net*-windows` frameworks.
+
 For a focused run, add `-f net11.0` and pass `-- --treenode-filter '/*/*/ClassName/*'` after the test command. The solution uses Microsoft.Testing.Platform. Keep analyzers enabled and fix their findings in code. Optional hardware tests skip when the device or system library is unavailable. Changes that affect a platform-specific build also need verification on that target.
 
 For line and branch coverage, run the tests with `-- --coverage --coverage-output-format cobertura`. Keep the original reports. To summarize coverage for the test environment, pass the individual Cobertura files to `dotnet run --file tools/ReportLocalCoverage.cs -- <report> [<report> ...]` with the same platform and device access as the tests. Only omit paths that need an unavailable platform or device. Managed codecs, shared helpers, platform probes and fallback paths still count.
@@ -47,6 +54,8 @@ Add or update BenchmarkDotNet cases for new codecs and hot paths. Measure the cu
 dotnet run -c Release -f net11.0 --project benchmarks/HyperCodecs.Benchmarks -- --timing-only --filter '*RelevantBenchmark*'
 dotnet run --file tools/AuditAllocations.cs -- '*RelevantBenchmark*'
 ```
+
+For one system's benchmarks, name its project in `dotnet run --project`, and pass `--system Linux`, `--system Mac` or `--system Windows` to `AuditAllocations.cs`.
 
 Report the measurements and what the inputs represent. A warm pooled workload does not describe first-call allocations or peak retained memory.
 

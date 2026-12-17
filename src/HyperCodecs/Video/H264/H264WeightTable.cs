@@ -9,7 +9,7 @@ namespace HyperCodecs.H264;
 
 /// <summary>The explicit prediction weights of a slice. The table is filled again for each slice that sends weights, so the lists keep their storage.</summary>
 [DebuggerDisplay("H264WeightTable: luma denominator {LumaLog2Denominator}")]
-internal sealed class H264WeightTable
+public sealed class H264WeightTable
 {
     /// <summary>The weights of reference list 0.</summary>
     private readonly List<H264Weight> _list0 = [];
@@ -18,22 +18,22 @@ internal sealed class H264WeightTable
     private readonly List<H264Weight> _list1 = [];
 
     /// <summary>Gets or sets the log2 of the denominator of the luma weights.</summary>
-    internal int LumaLog2Denominator { get; set; }
+    public int LumaLog2Denominator { get; set; }
 
     /// <summary>Gets or sets the log2 of the denominator of the chroma weights.</summary>
-    internal int ChromaLog2Denominator { get; set; }
+    public int ChromaLog2Denominator { get; set; }
+
+    /// <summary>Gets the weights of reference list 0.</summary>
+    public ReadOnlySpan<H264Weight> List0Weights => CollectionsMarshal.AsSpan(_list0);
+
+    /// <summary>Gets the weights of reference list 1.</summary>
+    public ReadOnlySpan<H264Weight> List1Weights => CollectionsMarshal.AsSpan(_list1);
 
     /// <summary>Gets the weights of reference list 0, which the caller fills.</summary>
     internal List<H264Weight> List0 => _list0;
 
     /// <summary>Gets the weights of reference list 1, which the caller fills.</summary>
     internal List<H264Weight> List1 => _list1;
-
-    /// <summary>Gets the weights of reference list 0.</summary>
-    internal ReadOnlySpan<H264Weight> List0Weights => CollectionsMarshal.AsSpan(_list0);
-
-    /// <summary>Gets the weights of reference list 1.</summary>
-    internal ReadOnlySpan<H264Weight> List1Weights => CollectionsMarshal.AsSpan(_list1);
 
     /// <summary>Empties the table, ready to be filled.</summary>
     internal void Clear()

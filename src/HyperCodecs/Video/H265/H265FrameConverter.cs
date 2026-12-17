@@ -8,7 +8,7 @@ using System.Runtime.Intrinsics;
 namespace HyperCodecs.H265;
 
 /// <summary>Turns a decoded picture into the 8 bit 4:2:0 frame the video player shows: cropped, reduced to 8 bits and, for other chroma formats, resampled.</summary>
-internal static class H265FrameConverter
+public static class H265FrameConverter
 {
     /// <summary>The value of a chroma sample of a monochrome picture.</summary>
     private const byte NeutralChroma = 128;
@@ -22,7 +22,7 @@ internal static class H265FrameConverter
     /// <summary>Gets the size of the shown picture.</summary>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <returns>The width and height in luma samples.</returns>
-    internal static BlockRect ShownSize(H265SequenceParameterSet sequenceParameterSet) =>
+    public static BlockRect ShownSize(H265SequenceParameterSet sequenceParameterSet) =>
         new(
             sequenceParameterSet.Crop.Left,
             sequenceParameterSet.Crop.Top,

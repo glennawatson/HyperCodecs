@@ -13,6 +13,9 @@ namespace HyperCodecs.Platform.Video.VaApi;
 [DebuggerDisplay("VaApiH265Hardware")]
 internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
 {
+    /// <summary>The reference state of a picture that nothing refers to.</summary>
+    private const int UnusedForReference = 0;
+
     /// <summary>The VA-API profile for the main profile: 8 bit 4:2:0.</summary>
     private const int MainProfile = 17;
 
@@ -116,7 +119,7 @@ internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
         _references.Clear();
         foreach (var candidate in picture.Buffer)
         {
-            if (candidate.ReferenceState != H265Picture.Unused)
+            if (candidate.ReferenceState != UnusedForReference)
             {
                 _references.Add(candidate);
             }

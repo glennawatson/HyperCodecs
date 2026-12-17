@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Benchmarks of the Audio Toolbox, VideoToolbox and Image I/O code of HyperCodecs. Run on macOS.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\SystemBenchmarks.props" />
+  <Import Project="..\PlatformBenchmarks.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\HyperCodecs.Mac\HyperCodecs.Mac.csproj" />
+  </ItemGroup>
+</Project>

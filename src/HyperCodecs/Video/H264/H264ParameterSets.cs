@@ -9,7 +9,7 @@ namespace HyperCodecs.H264;
 
 /// <summary>The parameter sets a stream has sent so far. A picture parameter set is read when a slice first uses it, with the sequence parameter set it names.</summary>
 [DebuggerDisplay("H264ParameterSets")]
-internal sealed class H264ParameterSets
+public sealed class H264ParameterSets
 {
     /// <summary>The number of sequence parameter sets a stream can have.</summary>
     private const int SequenceParameterSetCount = 32;
@@ -33,7 +33,7 @@ internal sealed class H264ParameterSets
     /// <param name="rawByteSequencePayload">The payload of its NAL unit.</param>
     /// <exception cref="InvalidDataException">The set is damaged.</exception>
     /// <exception cref="NotSupportedException">The set uses a feature this decoder does not read.</exception>
-    internal void AddSequenceParameterSet(ReadOnlySpan<byte> rawByteSequencePayload)
+    public void AddSequenceParameterSet(ReadOnlySpan<byte> rawByteSequencePayload)
     {
         // Streams repeat their sets before every key picture; a payload already stored is not read again.
         for (var identifier = 0; identifier < SequenceParameterSetCount; identifier++)
@@ -58,7 +58,7 @@ internal sealed class H264ParameterSets
     /// <summary>Takes in a picture parameter set.</summary>
     /// <param name="rawByteSequencePayload">The payload of its NAL unit.</param>
     /// <exception cref="InvalidDataException">The payload is damaged.</exception>
-    internal void AddPictureParameterSet(ReadOnlySpan<byte> rawByteSequencePayload)
+    public void AddPictureParameterSet(ReadOnlySpan<byte> rawByteSequencePayload)
     {
         var reader = new MostSignificantBitReader(rawByteSequencePayload);
         var identifier = (int)ExponentialGolomb.ReadUnsigned(ref reader);
@@ -78,7 +78,7 @@ internal sealed class H264ParameterSets
 
     /// <summary>Gets the first sequence parameter set that was sent.</summary>
     /// <returns>The set, or <see langword="null"/> when none was sent.</returns>
-    internal H264SequenceParameterSet? FirstSequenceParameterSet()
+    public H264SequenceParameterSet? FirstSequenceParameterSet()
     {
         foreach (var sequenceParameterSet in _sequenceParameterSet)
         {

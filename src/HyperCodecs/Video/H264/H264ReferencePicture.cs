@@ -8,7 +8,7 @@ namespace HyperCodecs.H264;
 
 /// <summary>A decoded frame kept as a reference for later pictures, with how it is marked (clause 8.2.5 of ITU-T H.264).</summary>
 [DebuggerDisplay("H264ReferencePicture: frame {FrameNumber}, long term {IsLongTerm}")]
-internal sealed class H264ReferencePicture
+public sealed class H264ReferencePicture
 {
     /// <summary>Initializes a new instance of the <see cref="H264ReferencePicture"/> class.</summary>
     /// <param name="picture">The decoded frame.</param>
@@ -22,22 +22,22 @@ internal sealed class H264ReferencePicture
     }
 
     /// <summary>Gets the decoded frame.</summary>
-    internal H264Picture Picture { get; private set; }
+    public H264Picture Picture { get; private set; }
 
     /// <summary>Gets or sets the frame_num of the frame.</summary>
-    internal int FrameNumber { get; set; }
+    public int FrameNumber { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the frame is a long-term reference.</summary>
+    public bool IsLongTerm { get; set; }
+
+    /// <summary>Gets or sets the long-term frame index when the frame is a long-term reference.</summary>
+    public int LongTermFrameIndex { get; set; }
 
     /// <summary>Gets or sets the picture order count of the frame as the pictures after it see it, which a memory reset makes 0.</summary>
     internal int PictureOrderCount { get; set; }
 
     /// <summary>Gets or sets the frame number made relative to the frame being decoded, so it counts up through wraps.</summary>
     internal int FrameNumberWrap { get; set; }
-
-    /// <summary>Gets or sets a value indicating whether the frame is a long-term reference.</summary>
-    internal bool IsLongTerm { get; set; }
-
-    /// <summary>Gets or sets the long-term frame index when the frame is a long-term reference.</summary>
-    internal int LongTermFrameIndex { get; set; }
 
     /// <summary>Makes the entry describe a frame that has just been decoded: a short-term reference.</summary>
     /// <param name="frameNumber">The frame_num of the frame.</param>

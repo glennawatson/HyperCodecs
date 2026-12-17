@@ -7,9 +7,9 @@
     <!-- HyperCodecs.Platform builds one assembly for each system, and each build holds only that system's code. Linux has no
          platform target framework, so it is the separate HyperCodecs.Platform.Linux project. Apple targets build on macOS and Windows only. -->
     <HyperCodecsWindowsTargets>net10.0-windows10.0.19041.0;net11.0-windows10.0.19041.0</HyperCodecsWindowsTargets>
-    <HyperCodecsAppleTargets>net10.0-ios;net10.0-tvos;net10.0-macos;net10.0-maccatalyst;net11.0-ios;net11.0-tvos;net11.0-macos;net11.0-maccatalyst</HyperCodecsAppleTargets>
+    <HyperCodecsAppleTargets>net10.0-ios;net10.0-tvos;net10.0-maccatalyst;net11.0-ios;net11.0-tvos;net11.0-maccatalyst</HyperCodecsAppleTargets>
     <HyperCodecsAndroidTargets>net10.0-android36.0;net11.0-android37</HyperCodecsAndroidTargets>
-    <HyperCodecsPlatformTargetFrameworks>$(LibraryTargetFrameworks);$(HyperCodecsWindowsTargets)</HyperCodecsPlatformTargetFrameworks>
+    <HyperCodecsPlatformTargetFrameworks>$(HyperCodecsWindowsTargets)</HyperCodecsPlatformTargetFrameworks>
 
     <!-- The Android SDK is not available on the Linux and Windows arm64 hosts (Linux arm64 cannot run its installer), so the Android targets build on every other host. -->
     <HyperCodecsAndroidHost>true</HyperCodecsAndroidHost>
@@ -60,6 +60,10 @@
     <!-- The Apple tests run only on macOS and the Android tests only compile, because running them needs an emulator; Directory.Build.targets demotes them. -->
     <IsApplePlatformTestProject Condition="'$(IsTestProject)' == 'true' and $(MSBuildProjectName.Contains('.Apple.'))">true</IsApplePlatformTestProject>
     <IsAndroidPlatformTestProject Condition="'$(IsTestProject)' == 'true' and $(MSBuildProjectName.Contains('.Android.'))">true</IsAndroidPlatformTestProject>
+    <!-- The Linux, macOS and Windows tests each run on their own system only; Directory.Build.targets demotes them elsewhere. -->
+    <HyperCodecsDesktopTestSystem Condition="'$(IsTestProject)' == 'true' and $(MSBuildProjectName.Contains('.Linux.'))">Linux</HyperCodecsDesktopTestSystem>
+    <HyperCodecsDesktopTestSystem Condition="'$(IsTestProject)' == 'true' and $(MSBuildProjectName.Contains('.Windows.'))">Windows</HyperCodecsDesktopTestSystem>
+    <HyperCodecsDesktopTestSystem Condition="'$(IsTestProject)' == 'true' and $(MSBuildProjectName.Contains('.Mac.'))">OSX</HyperCodecsDesktopTestSystem>
   </PropertyGroup>
 
   <!-- .NET 11 compiles async methods to runtime async state machines. -->

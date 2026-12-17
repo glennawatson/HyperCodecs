@@ -15,7 +15,7 @@ namespace HyperCodecs.H265;
 /// <param name="Slices">The slice segments of the picture.</param>
 /// <param name="Bytes">The NAL units of the segments, one after the other.</param>
 [DebuggerDisplay("H265HardwarePicture: picture order count {Picture.PictureOrderCount}, {Slices.Count} slices")]
-internal readonly record struct H265HardwarePicture(
+public readonly record struct H265HardwarePicture(
     H265Picture Picture,
     H265SequenceParameterSet SequenceParameterSet,
     H265PictureParameterSet PictureParameterSet,

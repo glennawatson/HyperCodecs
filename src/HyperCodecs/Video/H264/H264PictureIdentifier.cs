@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.H264;
 
 /// <summary>The part of a slice header that names the picture the slice belongs to.</summary>
@@ -15,7 +17,8 @@ namespace HyperCodecs.H264;
 /// <param name="DeltaPictureOrderCount1">The second offset of the picture order count, for type 1.</param>
 /// <param name="RedundantPictureCount">0 for a primary coded picture, more for a redundant copy of it.</param>
 /// <param name="ColourPlaneIdentifier">The colour plane a slice codes when the colour planes are coded separately, otherwise 0.</param>
-internal readonly record struct H264PictureIdentifier(
+[DebuggerDisplay("H264PictureIdentifier: {FrameNumber}, {FieldPicture}")]
+public readonly record struct H264PictureIdentifier(
     int FrameNumber,
     bool FieldPicture,
     bool BottomField,

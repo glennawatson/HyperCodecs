@@ -151,6 +151,42 @@ public sealed class H264Decoder : VideoDecoder
         return decoder;
     }
 
+    /// <summary>Reads the parameter sets of a track's configuration record.</summary>
+    /// <param name="track">The track, whose configuration is the AVC decoder configuration record.</param>
+    /// <param name="lengthSize">Receives the bytes of the length in front of each NAL unit, or 0 when packets carry start codes.</param>
+    /// <returns>The sets, or <see langword="null"/> when the configuration cannot be read.</returns>
+    public static H264ParameterSets? ReadSets(MediaTrack track, out int lengthSize)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        return ReadSets(track.Configuration.Span, out lengthSize);
+    }
+
+    /// <summary>Reads the parameter sets of an AVC decoder configuration record.</summary>
+    /// <param name="data">The record.</param>
+    /// <param name="lengthSize">Receives the bytes of the length in front of each NAL unit, or 0 when packets carry start codes.</param>
+    /// <returns>The sets, or <see langword="null"/> when the record cannot be read.</returns>
+    public static H264ParameterSets? ReadSets(ReadOnlySpan<byte> data, out int lengthSize)
+    {
+        lengthSize = 0;
+        if (!HasSets(data))
+        {
+            return null;
+        }
+
+        var sets = new H264ParameterSets();
+        try
+        {
+            AddConfiguredSets(data, sets);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+
+        lengthSize = LengthSizeOf(data);
+        return sets;
+    }
+
     /// <inheritdoc/>
     public override void Decode(MediaPacket packet, List<VideoFrame> output)
     {
@@ -222,42 +258,6 @@ public sealed class H264Decoder : VideoDecoder
         AbandonJob();
         _hasFirstHeader = false;
         _decodedPictureBuffer.Clear();
-    }
-
-    /// <summary>Reads the parameter sets of a track's configuration record.</summary>
-    /// <param name="track">The track, whose configuration is the AVC decoder configuration record.</param>
-    /// <param name="lengthSize">Receives the bytes of the length in front of each NAL unit, or 0 when packets carry start codes.</param>
-    /// <returns>The sets, or <see langword="null"/> when the configuration cannot be read.</returns>
-    internal static H264ParameterSets? ReadSets(MediaTrack track, out int lengthSize)
-    {
-        ArgumentNullException.ThrowIfNull(track);
-        return ReadSets(track.Configuration.Span, out lengthSize);
-    }
-
-    /// <summary>Reads the parameter sets of an AVC decoder configuration record.</summary>
-    /// <param name="data">The record.</param>
-    /// <param name="lengthSize">Receives the bytes of the length in front of each NAL unit, or 0 when packets carry start codes.</param>
-    /// <returns>The sets, or <see langword="null"/> when the record cannot be read.</returns>
-    internal static H264ParameterSets? ReadSets(ReadOnlySpan<byte> data, out int lengthSize)
-    {
-        lengthSize = 0;
-        if (!HasSets(data))
-        {
-            return null;
-        }
-
-        var sets = new H264ParameterSets();
-        try
-        {
-            AddConfiguredSets(data, sets);
-        }
-        catch (InvalidDataException)
-        {
-            return null;
-        }
-
-        lengthSize = LengthSizeOf(data);
-        return sets;
     }
 
     /// <summary>Finds the visible picture size that a configuration record's first sequence parameter set describes.</summary>

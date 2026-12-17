@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.H264;
 
 /// <summary>The end of a slice header: the CABAC initialisation, the quantiser change and the deblocking control.</summary>
@@ -13,7 +15,8 @@ namespace HyperCodecs.H264;
 /// <param name="SwitchingPredictedForSwitch">Whether an SP slice decodes as a switching picture.</param>
 /// <param name="SwitchingQuantiserDelta">The change of the switching quantiser of an SP or SI slice from the picture's start.</param>
 /// <param name="SliceGroupChangeCycle">How far evolving slice groups have grown, in steps.</param>
-internal readonly record struct H264SliceTail(
+[DebuggerDisplay("H264SliceTail: {ContextAdaptiveBinaryArithmeticCodingInitialisationIndicator}, {QuantiserDelta}")]
+public readonly record struct H264SliceTail(
     int ContextAdaptiveBinaryArithmeticCodingInitialisationIndicator,
     int QuantiserDelta,
     int DisableDeblockingFilterIndicator,

@@ -8,7 +8,7 @@ namespace HyperCodecs.H265;
 
 /// <summary>How a P or B slice builds and uses its reference lists. It is read into again for each segment, so it keeps its arrays.</summary>
 [DebuggerDisplay("H265ReferenceSettings: {NumberReferenceIndexL0} and {NumberReferenceIndexL1} pictures")]
-internal sealed class H265ReferenceSettings
+public sealed class H265ReferenceSettings
 {
     /// <summary>The most pictures in a reference list.</summary>
     internal const int MaximumPictures = 16;
@@ -20,31 +20,31 @@ internal sealed class H265ReferenceSettings
     private readonly int[] _modificationL1 = new int[MaximumPictures];
 
     /// <summary>Gets or sets the pictures in list 0.</summary>
-    internal int NumberReferenceIndexL0 { get; set; }
+    public int NumberReferenceIndexL0 { get; set; }
 
     /// <summary>Gets or sets the pictures in list 1.</summary>
-    internal int NumberReferenceIndexL1 { get; set; }
+    public int NumberReferenceIndexL1 { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the motion vector difference of list 1 prediction is zero and not coded.</summary>
+    public bool MotionVectorDifferenceL1Zero { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the CABAC initialisation tables of P and B slices are swapped.</summary>
+    public bool CabacInitialization { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the co-located picture is picked from list 0.</summary>
+    public bool CollocatedFromL0 { get; set; } = true;
+
+    /// <summary>Gets or sets the index of the co-located picture in its list.</summary>
+    public int CollocatedReferenceIndex { get; set; }
+
+    /// <summary>Gets or sets the most merge candidates.</summary>
+    public int MaximumMergeCandidate { get; set; }
 
     /// <summary>Gets or sets a value indicating whether list 0 is picked entry by entry.</summary>
     internal bool HasModificationL0 { get; set; }
 
     /// <summary>Gets or sets a value indicating whether list 1 is picked entry by entry.</summary>
     internal bool HasModificationL1 { get; set; }
-
-    /// <summary>Gets or sets a value indicating whether the motion vector difference of list 1 prediction is zero and not coded.</summary>
-    internal bool MotionVectorDifferenceL1Zero { get; set; }
-
-    /// <summary>Gets or sets a value indicating whether the CABAC initialisation tables of P and B slices are swapped.</summary>
-    internal bool CabacInitialization { get; set; }
-
-    /// <summary>Gets or sets a value indicating whether the co-located picture is picked from list 0.</summary>
-    internal bool CollocatedFromL0 { get; set; } = true;
-
-    /// <summary>Gets or sets the index of the co-located picture in its list.</summary>
-    internal int CollocatedReferenceIndex { get; set; }
-
-    /// <summary>Gets or sets the most merge candidates.</summary>
-    internal int MaximumMergeCandidate { get; set; }
 
     /// <summary>Gets the entries picked for list 0, or <see langword="null"/> to use the default order; the array may be longer than the list.</summary>
     internal int[]? ModificationL0 => HasModificationL0 ? _modificationL0 : null;
