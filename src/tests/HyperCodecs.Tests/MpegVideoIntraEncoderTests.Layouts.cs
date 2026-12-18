@@ -177,7 +177,7 @@ public sealed partial class MpegVideoIntraEncoderTests
     /// <returns>The picture.</returns>
     private static VideoFrame Noise(int width, int height, int verticalShift, int spread)
     {
-        var frame = new VideoFrame(width, height, 0, 1, verticalShift, VideoFrame.ByteSampleBits);
+        var frame = new VideoFrame(width, height, 0, 1, verticalShift, PixelSizes.ByteSampleBits);
         var random = new SeededRandom(NoiseSeed);
         foreach (var plane in new[] { frame.Y, frame.U, frame.V })
         {

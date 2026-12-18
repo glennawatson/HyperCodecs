@@ -135,13 +135,13 @@ public sealed class IlbmImageTests
     {
         const int Width = 5;
         const int Center = 2;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         byte[] header = [0, Width, 0, Width, 0, 0, 0, 0, 1, 0x03, 0, 0, 0, 0, 1, 1, 0, Width, 0, Width];
         byte[] body = [0x00, 0, 0x70, 0, 0x50, 0, 0x70, 0, 0x00, 0];
         var output = new byte[new ImageSize(Width, Width).RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(CreateIlbm(header, [], [], body), output, CancellationToken.None);
         await Assert.That(output[Alpha]).IsEqualTo((byte)0);
-        await Assert.That(output[(((Center * Width) + Center) * ImageSize.PixelBytes) + Alpha]).IsEqualTo(Opaque);
+        await Assert.That(output[(((Center * Width) + Center) * PixelSizes.RgbaBytes) + Alpha]).IsEqualTo(Opaque);
         await Assert.That(output[^1]).IsEqualTo((byte)0);
     }
 

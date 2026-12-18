@@ -359,10 +359,10 @@ public sealed class JpegXlModularStreamTests
     /// <returns>The samples of the channel.</returns>
     private static byte[] Plane(byte[] pixels, int channel)
     {
-        var plane = new byte[pixels.Length / ImageSize.PixelBytes];
+        var plane = new byte[pixels.Length / PixelSizes.RgbaBytes];
         for (var index = 0; index < plane.Length; index++)
         {
-            plane[index] = pixels[(index * ImageSize.PixelBytes) + channel];
+            plane[index] = pixels[(index * PixelSizes.RgbaBytes) + channel];
         }
 
         return plane;

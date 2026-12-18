@@ -88,7 +88,7 @@ public sealed class EpsEncoderTests
     [Test]
     public async Task Encode_PreCancelled_LeavesWriterUnchanged()
     {
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var destination = new ArrayBufferWriter<byte>();
         var token = new CancellationToken(canceled: true);
 
@@ -102,7 +102,7 @@ public sealed class EpsEncoderTests
     [Test]
     public async Task Encode_HeaderDoesNotFit_ThrowsInvalidOperation(CancellationToken cancellationToken)
     {
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var refused = 0;
         for (var capacity = 0; capacity <= HeaderCapacity; capacity++)
         {
@@ -127,7 +127,7 @@ public sealed class EpsEncoderTests
     [Test]
     public async Task Encode_LineDoesNotFit_ThrowsInvalidOperation(CancellationToken cancellationToken)
     {
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var destination = new LimitedWriter(HeaderCapacity, 0);
 
         await Assert.That(() => EpsEncoder.Encode(pixels, new(1, 1), destination, cancellationToken)).Throws<InvalidOperationException>();
@@ -204,15 +204,15 @@ public sealed class EpsEncoderTests
     /// <returns>Whether the primary channels have the same values and order.</returns>
     private static bool MatchesRedGreenBlue(ReadOnlySpan<byte> redGreenBlueAlpha, ReadOnlySpan<byte> redGreenBlue)
     {
-        const int Channels = ImageSize.PixelBytes - 1;
-        if (redGreenBlue.Length != (redGreenBlueAlpha.Length / ImageSize.PixelBytes) * Channels)
+        const int Channels = PixelSizes.RgbaBytes - 1;
+        if (redGreenBlue.Length != (redGreenBlueAlpha.Length / PixelSizes.RgbaBytes) * Channels)
         {
             return false;
         }
 
         for (var index = 0; index < redGreenBlue.Length; index += Channels)
         {
-            var sourceOffset = (index / Channels) * ImageSize.PixelBytes;
+            var sourceOffset = (index / Channels) * PixelSizes.RgbaBytes;
             if (!redGreenBlueAlpha.Slice(sourceOffset, Channels).SequenceEqual(redGreenBlue.Slice(index, Channels)))
             {
                 return false;

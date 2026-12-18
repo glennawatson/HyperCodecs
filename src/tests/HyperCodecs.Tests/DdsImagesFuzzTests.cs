@@ -110,7 +110,7 @@ public sealed class DdsImagesFuzzTests
 
         ReadOnlySpan<byte> pixel = [red, green, blue, alpha];
         var source = new byte[sample.Size.RedGreenBlueAlphaByteCount];
-        for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
             pixel.CopyTo(source.AsSpan(offset));
         }
@@ -129,9 +129,9 @@ public sealed class DdsImagesFuzzTests
             DdsEncoding.Bc5Unsigned or DdsEncoding.Bc5Signed => [red, green, 0, byte.MaxValue],
             _ => [red, green, blue, alpha],
         };
-        for (var offset = 0; offset < decoded.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < decoded.Length; offset += PixelSizes.RgbaBytes)
         {
-            if (!expected.SequenceEqual(decoded.AsSpan(offset, ImageSize.PixelBytes)))
+            if (!expected.SequenceEqual(decoded.AsSpan(offset, PixelSizes.RgbaBytes)))
             {
                 return false;
             }

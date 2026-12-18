@@ -76,7 +76,7 @@ public class HyperCodecsJp2IccBenchmarks
         var components = Gray ? 1 : PackedRedGreenBlueSamples.PixelBytes;
         var packed = new byte[size.Width * size.Height * components * sizeof(ushort)];
         var output = 0;
-        for (var pixel = 0; pixel < _pixels.Length; pixel += ImageSize.PixelBytes)
+        for (var pixel = 0; pixel < _pixels.Length; pixel += PixelSizes.RgbaBytes)
         {
             for (var component = 0; component < components; component++)
             {

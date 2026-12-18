@@ -17,7 +17,7 @@ jobs:
       contents: read
       actions: write
       pull-requests: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@3a04520511385d0788bf26ae71b4dc27c71ca95d # main
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -29,6 +29,11 @@ jobs:
       testTimeout: '45m'
       uploadCodecov: false
       installWorkloads: true
+      # The iOS, tvOS, Mac Catalyst and Android packages build for device target frameworks, so dotnet test over the whole solution asks for a device.
+      testProjects: 'tests/**/*.csproj'
+      # The audio output tests talk to a PulseAudio server, which the setup app starts with a null output.
+      linuxPackages: pulseaudio pulseaudio-utils
+      setupApp: .github/scripts/StartPulseAudio.cs
       sonarExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
       sonarCpdExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
       sonarTestExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
@@ -38,102 +43,12 @@ jobs:
       dotnetVersions: |
         11.x
         10.x
-  # The shared build picks a macOS runner only for changes it can tell are Apple's from the target frameworks, and HyperCodecs.Mac
-  # targets plain .NET, so its tests also run here on every change.
-  mac-tests:
-    name: macOS tests
-    runs-on: xcode-27
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Setup .NET Environment
-        uses: glennawatson/actions-common/.github/actions/dotnet-environment@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
-        with:
-          dotnet-versions: 10.x
-          solution-file: HyperCodecs.slnx
-          install-workloads: true
-          xcode-version: '27.3'
-          minver-tag-prefix: ''
-      - name: Run the HyperCodecs.Mac tests
-        working-directory: src
-        run: dotnet test --project tests/HyperCodecs.Mac.Tests/HyperCodecs.Mac.Tests.csproj
-
-  # The shared build only compiles the Android tests; this runs them on an emulator.
-  android-tests:
-    name: Android device tests
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Setup .NET Environment
-        uses: glennawatson/actions-common/.github/actions/dotnet-environment@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
-        with:
-          dotnet-versions: 10.x
-          solution-file: HyperCodecs.slnx
-          install-workloads: true
-          minver-tag-prefix: ''
-      - name: Run Android tests on an emulator
-        uses: glennawatson/actions-common/.github/actions/android-emulator-test@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
-        with:
-          project: src/tests/HyperCodecs.Platform.Android.Tests/HyperCodecs.Platform.Android.Tests.csproj
-          framework: net11.0-android37
-
-  # The shared build only compiles the iOS and tvOS tests; this runs them on a simulator.
-  apple-simulator-tests:
-    name: ${{ matrix.framework }} simulator tests
-    runs-on: xcode-27
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        framework: [net11.0-ios, net11.0-tvos]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Setup .NET Environment
-        uses: glennawatson/actions-common/.github/actions/dotnet-environment@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
-        with:
-          dotnet-versions: 10.x
-          solution-file: HyperCodecs.slnx
-          install-workloads: true
-          xcode-version: '27.3'
-          minver-tag-prefix: ''
-      - name: Run the tests on a simulator
-        uses: glennawatson/actions-common/.github/actions/apple-simulator-test@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
-        with:
-          project: src/tests/HyperCodecs.Platform.Apple.Tests/HyperCodecs.Platform.Apple.Tests.csproj
-          framework: ${{ matrix.framework }}
-      # The simulator app can die mid-run and the launcher still passes the tests it saw, so keep the evidence on every run.
-      - name: Upload the simulator crash reports and test logs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: apple-simulator-diagnostics-${{ matrix.framework }}
-          path: |
-            ~/Library/Logs/DiagnosticReports/
-            ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/**/TestResults/
-          if-no-files-found: warn
-
   # The branch ruleset requires only this check. It waits for every other job and fails when any of them
   # failed or was cancelled, so skipped jobs and matrix legs count correctly and a new job needs no ruleset change.
   ci-result:
     name: ci-result
     if: always()
-    needs: [build, mac-tests, android-tests, apple-simulator-tests]
+    needs: [build]
     runs-on: ubuntu-latest
     permissions: {}
     steps:

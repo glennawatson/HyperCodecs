@@ -53,7 +53,7 @@ public sealed class ImageEditsEdgeTests
     {
         var image = CreateImage(Width, Height);
         var resized = ImageEdits.ResizeNearest(image, new(Width, Height * Height), cancellationToken);
-        await Assert.That(resized.Pixels.Span[..(Width * ImageSize.PixelBytes)].SequenceEqual(image.Pixels.Span[..(Width * ImageSize.PixelBytes)])).IsTrue();
+        await Assert.That(resized.Pixels.Span[..(Width * PixelSizes.RgbaBytes)].SequenceEqual(image.Pixels.Span[..(Width * PixelSizes.RgbaBytes)])).IsTrue();
     }
 
     /// <summary>Builds an image of ascending bytes.</summary>

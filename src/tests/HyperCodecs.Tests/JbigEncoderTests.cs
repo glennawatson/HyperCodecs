@@ -140,7 +140,7 @@ public sealed class JbigEncoderTests
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < bits.Length; index++)
         {
-            var pixel = pixels.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = pixels.AsSpan(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             pixel.Fill((bits[index] & 1) == 0 ? byte.MaxValue : (byte)0);
             pixel[^1] = byte.MaxValue;
         }

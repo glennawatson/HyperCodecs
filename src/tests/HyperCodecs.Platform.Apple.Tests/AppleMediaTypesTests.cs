@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-#if IOS || TVOS || MACCATALYST
 using HyperCodecs.Platform.Audio.Apple;
 using HyperCodecs.Platform.Video.VideoToolbox;
 
@@ -78,4 +77,3 @@ public sealed class AppleMediaTypesTests
         await Assert.That(timing.DecodeTime).IsEqualTo(decoded);
     }
 }
-#endif

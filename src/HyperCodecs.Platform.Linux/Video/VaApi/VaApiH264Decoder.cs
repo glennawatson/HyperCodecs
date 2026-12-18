@@ -409,21 +409,21 @@ internal sealed unsafe class VaApiH264Decoder : VideoDecoder
     /// <param name="range">Where the NAL unit is in the packet.</param>
     private void ReadNetworkAbstractionLayer(ReadOnlySpan<byte> nal, NalRange range)
     {
-        var type = H264NetworkAbstractionLayer.TypeOf(nal[0]);
-        if (type is H264NetworkAbstractionLayer.Slice or H264NetworkAbstractionLayer.InstantaneousDecodingRefreshSlice)
+        var type = VaNalUnits.H264TypeOf(nal[0]);
+        if (type is VaNalUnits.H264Slice or VaNalUnits.H264InstantaneousDecodingRefreshSlice)
         {
             ReadSlice(nal, range);
             return;
         }
 
-        if (type is not (H264NetworkAbstractionLayer.SequenceParameterSet or H264NetworkAbstractionLayer.PictureParameterSet))
+        if (type is not (VaNalUnits.H264SequenceParameterSet or VaNalUnits.H264PictureParameterSet))
         {
             return;
         }
 
         var payload = new byte[nal.Length];
         var length = NetworkAbstractionLayerUnits.Unescape(nal, payload, 1);
-        if (type == H264NetworkAbstractionLayer.SequenceParameterSet)
+        if (type == VaNalUnits.H264SequenceParameterSet)
         {
             _sets.AddSequenceParameterSet(payload.AsSpan(0, length));
         }

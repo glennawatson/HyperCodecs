@@ -142,7 +142,7 @@ public sealed class JpegXsImageTests
     public async Task Decode_KnownCoefficients_WritesExpectedPixels(JpegXsSample sample, CancellationToken cancellationToken)
     {
         var source = JpegXsTestStream.Build(sample.Options);
-        var output = new byte[sample.Options.Width * sample.Options.Height * ImageSize.PixelBytes];
+        var output = new byte[sample.Options.Width * sample.Options.Height * PixelSizes.RgbaBytes];
         var size = JpegXsImage.Decode(source, output, cancellationToken);
         await Assert.That(size).IsEqualTo(new(sample.Options.Width, sample.Options.Height));
         await Assert.That(output[0]).IsEqualTo(sample.Expected);

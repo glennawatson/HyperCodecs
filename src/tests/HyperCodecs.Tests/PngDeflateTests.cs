@@ -6,7 +6,6 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using HyperCodecs.Compat;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Png;
 
 namespace HyperCodecs.Tests;
@@ -30,9 +29,9 @@ public sealed class PngDeflateTests
         const uint ExpectedAdler32 = 0x33BD05C8;
         var pixels = Convert.FromHexString("F01080000F20FF8010A070017F0122FF");
         var expected = Convert.FromHexString("01F01080001F107F80042090F0017061237F");
-        Span<byte> block = stackalloc byte[ImageSize.PixelBytes + 1];
+        Span<byte> block = stackalloc byte[PixelSizes.RgbaBytes + 1];
         var destination = new ArrayBufferWriter<byte>();
-        var rows = new PngFilteredRows(pixels, Width * ImageSize.PixelBytes);
+        var rows = new PngFilteredRows(pixels, Width * PixelSizes.RgbaBytes);
 
         if (throughStream)
         {

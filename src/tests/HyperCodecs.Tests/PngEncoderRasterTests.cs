@@ -166,8 +166,8 @@ public sealed class PngEncoderRasterTests
         {
             PngInputLayout.Gray8 => 1,
             PngInputLayout.GrayAlpha8 => sizeof(ushort),
-            PngInputLayout.RedGreenBlue24 => ImageSize.PixelBytes - 1,
-            _ => ImageSize.PixelBytes,
+            PngInputLayout.RedGreenBlue24 => PixelSizes.RgbaBytes - 1,
+            _ => PixelSizes.RgbaBytes,
         };
         var active = size.Width * pixelBytes;
         var stride = active + padding;
@@ -179,8 +179,8 @@ public sealed class PngEncoderRasterTests
             for (var x = 0; x < size.Width; x++)
             {
                 var input = (row * stride) + (x * pixelBytes);
-                var output = ((row * size.Width) + x) * ImageSize.PixelBytes;
-                DecodePixel(pixels.AsSpan(input, pixelBytes), expected.AsSpan(output, ImageSize.PixelBytes), layout);
+                var output = ((row * size.Width) + x) * PixelSizes.RgbaBytes;
+                DecodePixel(pixels.AsSpan(input, pixelBytes), expected.AsSpan(output, PixelSizes.RgbaBytes), layout);
             }
         }
 

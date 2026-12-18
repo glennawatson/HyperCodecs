@@ -71,7 +71,7 @@ public sealed class ImageDrawingFuzzTests
     private static Gen<GeneratedDraw> Generate(ImageSampling sampling)
     {
         var layouts = Gen.Select(Gen.Int[1, WidthLimit], Gen.Int[1, HeightLimit], Gen.Int[0, PaddingLimit], static (width, height, padding) =>
-            new ImageBufferLayout(new(width, height), (width + padding) * ImageSize.PixelBytes));
+            new ImageBufferLayout(new(width, height), (width + padding) * PixelSizes.RgbaBytes));
         var targets = Gen.Select(Gen.Int[-Reach, WidthLimit], Gen.Int[-Reach, HeightLimit], Gen.Int[0, TargetLimit], Gen.Int[0, TargetLimit], static (x, y, width, height) =>
             new ImageRectangle(x, y, width, height));
         var modes = Gen.Select(Gen.Int[0, (int)ImageBlendMode.Plus], Gen.Byte, Gen.Bool, static (blend, opacity, clipped) => new DrawModes((ImageBlendMode)blend, opacity, clipped));
@@ -101,7 +101,7 @@ public sealed class ImageDrawingFuzzTests
         var destination = original.ToArray();
         ImageDrawing.DrawPremultiplied(source, draw.Source, destination, draw.Destination, draw.Options, cancellationToken);
         var visible = Visible(draw);
-        for (var offset = 0; offset < destination.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < destination.Length; offset += PixelSizes.RgbaBytes)
         {
             var expected = ExpectedPixel(draw, visible, source, original, offset);
             if (MemoryMarshal.Read<uint>(destination.AsSpan(offset)) != expected)
@@ -125,7 +125,7 @@ public sealed class ImageDrawingFuzzTests
         ImageDrawing.DrawPremultiplied(source, draw.Source, clipped, draw.Destination, draw.Options, cancellationToken);
         ImageDrawing.DrawPremultiplied(source, draw.Source, whole, draw.Destination, draw.Options with { Clip = null }, cancellationToken);
         var visible = Visible(draw);
-        for (var offset = 0; offset < clipped.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < clipped.Length; offset += PixelSizes.RgbaBytes)
         {
             var inside = Contains(visible, draw.Destination, offset);
             var expected = inside ? MemoryMarshal.Read<uint>(whole.AsSpan(offset)) : MemoryMarshal.Read<uint>(original.AsSpan(offset));
@@ -147,7 +147,7 @@ public sealed class ImageDrawingFuzzTests
         const int Side = 5;
         const byte Marker = 0xA5;
         var layout = ImageBufferLayout.Packed(new(Side, Side));
-        var source = new byte[Side * Side * ImageSize.PixelBytes];
+        var source = new byte[Side * Side * PixelSizes.RgbaBytes];
         var destination = Enumerable.Repeat(Marker, source.Length).ToArray();
         var options = new ImageDrawOptions(draw.From, draw.Target, (ImageSampling)(draw.Mode & 1), (ImageBlendMode)draw.Mode) { Clip = draw.Clip };
         try
@@ -229,7 +229,7 @@ public sealed class ImageDrawingFuzzTests
     private static bool Contains(ImageRectangle visible, ImageBufferLayout layout, int offset)
     {
         var y = offset / layout.Stride;
-        var x = (offset % layout.Stride) / ImageSize.PixelBytes;
+        var x = (offset % layout.Stride) / PixelSizes.RgbaBytes;
         return x >= visible.X && x < visible.X + visible.Width && y >= visible.Y && y < visible.Y + visible.Height;
     }
 
@@ -248,11 +248,11 @@ public sealed class ImageDrawingFuzzTests
             return under;
         }
 
-        var x = (offset % draw.Destination.Stride) / ImageSize.PixelBytes;
+        var x = (offset % draw.Destination.Stride) / PixelSizes.RgbaBytes;
         var y = offset / draw.Destination.Stride;
         var sourceX = draw.From.X + Nearest(x - draw.Target.X, draw.From.Width, draw.Target.Width);
         var sourceY = draw.From.Y + Nearest(y - draw.Target.Y, draw.From.Height, draw.Target.Height);
-        var drawn = MemoryMarshal.Read<uint>(source.AsSpan((sourceY * draw.Source.Stride) + (sourceX * ImageSize.PixelBytes)));
+        var drawn = MemoryMarshal.Read<uint>(source.AsSpan((sourceY * draw.Source.Stride) + (sourceX * PixelSizes.RgbaBytes)));
         return Combine(Scale(drawn, draw.Opacity), under, draw.Blend);
     }
 
@@ -281,7 +281,7 @@ public sealed class ImageDrawingFuzzTests
     /// <returns>The combined pixel.</returns>
     private static uint Combine(uint drawn, uint under, ImageBlendMode blend)
     {
-        var inverse = byte.MaxValue - (int)(drawn >> (ByteShift * (ImageSize.PixelBytes - 1)));
+        var inverse = byte.MaxValue - (int)(drawn >> (ByteShift * (PixelSizes.RgbaBytes - 1)));
         return blend switch
         {
             ImageBlendMode.Source => drawn,
@@ -298,7 +298,7 @@ public sealed class ImageDrawingFuzzTests
     private static uint MapChannels(uint first, uint second, Func<int, int, int> channel)
     {
         var result = 0U;
-        for (var shift = 0; shift < ImageSize.PixelBytes * ByteShift; shift += ByteShift)
+        for (var shift = 0; shift < PixelSizes.RgbaBytes * ByteShift; shift += ByteShift)
         {
             result |= (uint)channel((int)((first >> shift) & byte.MaxValue), (int)((second >> shift) & byte.MaxValue)) << shift;
         }

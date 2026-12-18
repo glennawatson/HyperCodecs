@@ -22,7 +22,7 @@ public class Jpeg2000SampleRowsBenchmarks
     private const int Alpha = 3;
 
     /// <summary>The caller's interleaved destination row.</summary>
-    private readonly byte[] _color = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _color = new byte[Width * PixelSizes.RgbaBytes];
 
     /// <summary>The caller's separate mask row.</summary>
     private readonly byte[] _alpha = new byte[Width];
@@ -54,8 +54,8 @@ public class Jpeg2000SampleRowsBenchmarks
     {
         const int ChromaSpacing = 2;
         _gray = Prepare(1, Jpeg2000SamplePrecision.ByteBits, 1);
-        _byteColor = Prepare(ImageSize.PixelBytes, Jpeg2000SamplePrecision.ByteBits, 1);
-        _wideColor = Prepare(ImageSize.PixelBytes, Jpeg2000SamplePrecision.MaximumNativeBits, 1);
+        _byteColor = Prepare(PixelSizes.RgbaBytes, Jpeg2000SamplePrecision.ByteBits, 1);
+        _wideColor = Prepare(PixelSizes.RgbaBytes, Jpeg2000SamplePrecision.MaximumNativeBits, 1);
         _indexed = _gray with { Source = Jpeg2000MetadataBenchmarks.MakeIndexed(_gray.Source) };
         _subsampled = Prepare(Jpeg2000Header.ColorComponents, Jpeg2000SamplePrecision.ByteBits, ChromaSpacing);
         _keyed = _byteColor with { Source = MakeKeyed(_byteColor.Source) };
@@ -129,7 +129,7 @@ public class Jpeg2000SampleRowsBenchmarks
     private static byte[] MakeKeyed(ReadOnlySpan<byte> raw)
     {
         var layer = new ArrayBufferWriter<byte>();
-        Jpeg2000MetadataBenchmarks.WriteBox(layer, "opct"u8, [0x02, ImageSize.PixelBytes, 0, 0, 0, 0]);
+        Jpeg2000MetadataBenchmarks.WriteBox(layer, "opct"u8, [0x02, PixelSizes.RgbaBytes, 0, 0, 0, 0]);
         var output = new ArrayBufferWriter<byte>();
         output.Write(Jpeg2000Image.Jp2Signature);
         Jpeg2000MetadataBenchmarks.WriteBox(output, "ftyp"u8, [.. "jpx "u8, 0, 0, 0, 0, .. "jpx "u8]);

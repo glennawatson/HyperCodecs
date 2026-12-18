@@ -81,7 +81,7 @@ public sealed class Jbig2RefinementRegionTests
     public async Task DecodeColor_Refinement_ReproducesOriginal(bool compact, bool typical, Jbig2RefinementReference mode, CancellationToken cancellationToken)
     {
         var source = Build(compact, typical, mode, SegmentPayloads.ImmediateRefinement);
-        var destination = new byte[Width * Height * ImageSize.PixelBytes];
+        var destination = new byte[Width * Height * PixelSizes.RgbaBytes];
         _ = Jbig2Images.DecodeEmbedded(source, Jbig2TestStream.FirstPage, destination, cancellationToken);
         await Assert.That(destination).IsEquivalentTo(ToColor(Jbig2RefinementEncoder.Parse(OriginalRows)));
     }
@@ -108,7 +108,7 @@ public sealed class Jbig2RefinementRegionTests
                 [.. Jbig2TestStream.Region(Width, Height, x, y, GenericRegions.Replace), CompactFlag, .. payload]));
         var packed = new byte[Height * Stride];
         _ = Jbig2Images.DecodeEmbeddedBilevel(source, [], Jbig2TestStream.FirstPage, packed, cancellationToken);
-        var color = new byte[Width * Height * ImageSize.PixelBytes];
+        var color = new byte[Width * Height * PixelSizes.RgbaBytes];
         _ = Jbig2Images.DecodeEmbedded(source, Jbig2TestStream.FirstPage, color, cancellationToken);
         var reference = Jbig2RefinementEncoder.Parse(ReferenceRows);
         await Assert.That(packed).IsEquivalentTo(Jbig2RefinementEncoder.ToWhiteOne(reference, Width));

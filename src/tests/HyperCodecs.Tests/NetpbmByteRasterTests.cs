@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.Netpbm;
 
 namespace HyperCodecs.Tests;
@@ -32,7 +31,7 @@ public sealed class NetpbmByteRasterTests
     {
         NetpbmLayout layout = new(new(Width, 1), depth, byte.MaxValue, NetpbmRasterKind.RawSamples, (NetpbmTuple)tuple);
         var source = new byte[Width * depth];
-        var destination = new byte[Width * ImageSize.PixelBytes];
+        var destination = new byte[Width * PixelSizes.RgbaBytes];
         await Assert.That(NetpbmByteRaster.TryDecode(source, destination, layout, token)).IsEqualTo(accepted);
     }
 }

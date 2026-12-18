@@ -49,7 +49,7 @@ public sealed class Jbig2GenericRegionErrorTests
     public async Task Decode_InvalidRegion_ThrowsInvalidData(Jbig2GenericScenario scenario, CancellationToken cancellationToken)
     {
         var source = Build(scenario);
-        var destination = new byte[Side * Side * ImageSize.PixelBytes];
+        var destination = new byte[Side * Side * PixelSizes.RgbaBytes];
         await Assert.That(() => Jbig2Images.DecodeEmbedded(source, Jbig2TestStream.FirstPage, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -60,7 +60,7 @@ public sealed class Jbig2GenericRegionErrorTests
     public async Task Decode_ReservedFlags_ThrowsNotSupported(CancellationToken cancellationToken)
     {
         var source = Build(Jbig2GenericScenario.ReservedFlags);
-        var destination = new byte[Side * Side * ImageSize.PixelBytes];
+        var destination = new byte[Side * Side * PixelSizes.RgbaBytes];
         await Assert.That(() => Jbig2Images.DecodeEmbedded(source, Jbig2TestStream.FirstPage, destination, cancellationToken)).Throws<NotSupportedException>();
     }
 

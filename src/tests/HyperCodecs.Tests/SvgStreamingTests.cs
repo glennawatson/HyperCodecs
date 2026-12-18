@@ -53,7 +53,7 @@ public sealed class SvgStreamingTests
     public async Task Render_MalformedTail_ThrowsInvalidData(string suffix, CancellationToken cancellationToken)
     {
         var input = Encoding.UTF8.GetBytes($"""<svg xmlns="http://www.w3.org/2000/svg" display="none"><g/>{suffix}""");
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => SvgRenderer.Render(input, new(1, 1), pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -68,7 +68,7 @@ public sealed class SvgStreamingTests
     public async Task Render_MissingSvgRoot_ThrowsInvalidData(string document, CancellationToken cancellationToken)
     {
         var input = Encoding.UTF8.GetBytes(document);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => SvgRenderer.Render(input, new(1, 1), pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -81,7 +81,7 @@ public sealed class SvgStreamingTests
         const int DescriptionLength = 96 * 1024;
         var description = new string('x', DescriptionLength);
         var input = Encoding.UTF8.GetBytes($"""<svg xmlns="http://www.w3.org/2000/svg"><desc>{description}</desc><rect width="1" height="1" fill="red"/></svg>""");
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         SvgRenderer.Render(input, new(1, 1), pixels, cancellationToken);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo("FF0000FF");
     }
@@ -106,7 +106,7 @@ public sealed class SvgStreamingTests
 
         _ = document.Append("</svg>");
         var input = Encoding.UTF8.GetBytes(document.ToString());
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => SvgRenderer.Render(input, new(1, 1), pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 

@@ -145,7 +145,7 @@ public class WebpImageTests
 
         var withAlpha = WithSeparateAlpha(source, payload);
         var frame = ImageDecoders.Load(withAlpha, cancellationToken);
-        for (var offset = ImageSize.PixelBytes - 1; offset < redGreenBlueAlpha.Length; offset += ImageSize.PixelBytes)
+        for (var offset = PixelSizes.RgbaBytes - 1; offset < redGreenBlueAlpha.Length; offset += PixelSizes.RgbaBytes)
         {
             redGreenBlueAlpha[offset] = Opacity;
         }
@@ -168,7 +168,7 @@ public class WebpImageTests
         var alpha = new byte[layout.Size.Width * layout.Size.Height];
         for (var index = 0; index < alpha.Length; index++)
         {
-            alpha[index] = output[((index + 1) * ImageSize.PixelBytes) - 1];
+            alpha[index] = output[((index + 1) * PixelSizes.RgbaBytes) - 1];
         }
 
         await Assert.That(Convert.ToHexString(SHA256.HashData(alpha))).IsEqualTo(ExpectedSha256);

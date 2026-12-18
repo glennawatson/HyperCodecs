@@ -59,11 +59,11 @@ public class RadianceEncoderBenchmarks
         _linear = new float[RadianceImages.GetSampleCount(_size)];
         new SeededRandom(Seed).NextBytes(_redGreenBlueAlpha);
         _output = new((_redGreenBlueAlpha.Length * MaximumExpansion) + MetadataCapacity);
-        for (var pixel = 0; pixel < _redGreenBlueAlpha.Length / ImageSize.PixelBytes; pixel++)
+        for (var pixel = 0; pixel < _redGreenBlueAlpha.Length / PixelSizes.RgbaBytes; pixel++)
         {
             for (var component = 0; component < Channels; component++)
             {
-                _linear[(pixel * Channels) + component] = _redGreenBlueAlpha[(pixel * ImageSize.PixelBytes) + component];
+                _linear[(pixel * Channels) + component] = _redGreenBlueAlpha[(pixel * PixelSizes.RgbaBytes) + component];
             }
         }
     }

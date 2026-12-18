@@ -134,7 +134,7 @@ public sealed class JpegEdgeCaseTests
     public async Task Decode_ZeroLinesInDnl_ThrowsInvalidData(CancellationToken cancellationToken)
     {
         var source = ZeroHeightStream(JpegTestStream.Entropy("00"), JpegTestStream.Segment(JpegMarker.DefineNumberOfLines, 0, 0));
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -145,7 +145,7 @@ public sealed class JpegEdgeCaseTests
     public async Task Decode_ZeroLinesWithoutDnl_ThrowsInvalidData(CancellationToken cancellationToken)
     {
         var source = ZeroHeightStream(JpegTestStream.Entropy("00"), JpegTestStream.Huffman(JpegTestStream.FirstTable, JpegTestStream.ShortestCode, 0));
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>().WithMessageContaining("requires DNL");
     }
 
@@ -159,7 +159,7 @@ public sealed class JpegEdgeCaseTests
             JpegTestStream.Join(JpegTestStream.Entropy("00"), JpegTestStream.Restart(0), JpegTestStream.Entropy("00")),
             JpegTestStream.Segment(JpegMarker.DefineNumberOfLines, 0, TwoBlocks),
             JpegTestStream.RestartInterval(1));
-        var destination = new byte[Block * TwoBlocks * ImageSize.PixelBytes];
+        var destination = new byte[Block * TwoBlocks * PixelSizes.RgbaBytes];
         var size = ImageDecoders.Decode(source, destination, cancellationToken);
         await Assert.That(size).IsEqualTo(new(Block, TwoBlocks));
     }
@@ -180,7 +180,7 @@ public sealed class JpegEdgeCaseTests
             JpegTestStream.SequentialScan(JpegTestStream.Selector(JpegTestStream.FirstComponent, 0)),
             JpegTestStream.Entropy("00"),
             JpegTestStream.End());
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(ImageDecoders.Decode(source, destination, cancellationToken)).IsEqualTo(new(Block, Block));
     }
 
@@ -205,7 +205,7 @@ public sealed class JpegEdgeCaseTests
             JpegTestStream.Scan(1, LastCoefficient, RefinementApproximation, selector),
             JpegTestStream.Entropy("0"),
             JpegTestStream.End());
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>().WithMessageContaining("refinement category");
     }
 
@@ -238,7 +238,7 @@ public sealed class JpegEdgeCaseTests
             source[marker + AdobeTransformOffset] = (byte)transform;
         }
 
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(ImageDecoders.Decode(source, destination, cancellationToken)).IsEqualTo(new(Block, Block));
     }
 
@@ -335,7 +335,7 @@ public sealed class JpegEdgeCaseTests
     private static byte[] ConvertPixel(JpegColor color, CancellationToken cancellationToken)
     {
         JpegHeader header = new(new(1, 1), Block, InkComponents, color, JpegMarker.StartOfFrame0, false, 0, 0, NoMarker);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         JpegPixels.Convert([Luma, Chroma, Chroma, byte.MaxValue], output, header, cancellationToken);
         return output;
     }

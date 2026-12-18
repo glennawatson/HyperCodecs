@@ -208,10 +208,10 @@ public sealed class Jp2IccTests
     {
         var red = swapped ? BlueOffset : 0;
         var blue = swapped ? 0 : BlueOffset;
-        for (var offset = 0; offset < reference.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < reference.Length; offset += PixelSizes.RgbaBytes)
         {
             if (Math.Abs(reference[offset + red] - result[offset]) > 1 || Math.Abs(reference[offset + 1] - result[offset + 1]) > 1
-                || Math.Abs(reference[offset + blue] - result[offset + BlueOffset]) > 1 || reference[offset + ImageSize.PixelBytes - 1] != result[offset + ImageSize.PixelBytes - 1])
+                || Math.Abs(reference[offset + blue] - result[offset + BlueOffset]) > 1 || reference[offset + PixelSizes.RgbaBytes - 1] != result[offset + PixelSizes.RgbaBytes - 1])
             {
                 return false;
             }
@@ -227,10 +227,10 @@ public sealed class Jp2IccTests
     /// <returns>Whether every pixel matches the independent arithmetic.</returns>
     private static bool MatchesGray(ReadOnlySpan<byte> reference, ReadOnlySpan<byte> result, byte alpha)
     {
-        for (var offset = 0; offset < reference.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < reference.Length; offset += PixelSizes.RgbaBytes)
         {
             var gray = AnalyticSrgb((double)reference[offset] / alpha);
-            if (!result.Slice(offset, ImageSize.PixelBytes).SequenceEqual([gray, gray, gray, alpha]))
+            if (!result.Slice(offset, PixelSizes.RgbaBytes).SequenceEqual([gray, gray, gray, alpha]))
             {
                 return false;
             }

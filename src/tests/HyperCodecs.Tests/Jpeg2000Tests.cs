@@ -257,15 +257,15 @@ public sealed class Jpeg2000Tests
     private static bool MatchesTile(ReadOnlySpan<byte> pixels, Jpeg2000MultiBlockInputSample encoded, RedGreenBlueAlphaImage block, CancellationToken cancellationToken)
     {
         const uint MidGray = 0xFF808080U;
-        var stride = encoded.Size.Width * ImageSize.PixelBytes;
-        var blockStride = block.Size.Width * ImageSize.PixelBytes;
-        var blockStart = encoded.X * ImageSize.PixelBytes;
+        var stride = encoded.Size.Width * PixelSizes.RgbaBytes;
+        var blockStride = block.Size.Width * PixelSizes.RgbaBytes;
+        var blockStart = encoded.X * PixelSizes.RgbaBytes;
         for (var y = 0; y < encoded.Size.Height; y++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var row = pixels.Slice(y * stride, stride);
             var gray = y < encoded.Y ? row : row[..blockStart];
-            for (var offset = 0; offset < gray.Length; offset += ImageSize.PixelBytes)
+            for (var offset = 0; offset < gray.Length; offset += PixelSizes.RgbaBytes)
             {
                 if (BinaryPrimitives.ReadUInt32LittleEndian(gray[offset..]) != MidGray)
                 {

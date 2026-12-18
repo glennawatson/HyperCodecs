@@ -98,10 +98,10 @@ public sealed class GifEncoderTests
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < Width; index++)
         {
-            var offset = index * ImageSize.PixelBytes;
+            var offset = index * PixelSizes.RgbaBytes;
             pixels[offset] = (byte)index;
             pixels[offset + 1] = (byte)(index / GifColours.MaximumColours);
-            pixels[offset + ImageSize.PixelBytes - 1] = byte.MaxValue;
+            pixels[offset + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
         }
 
         var output = new ArrayBufferWriter<byte>();
@@ -130,7 +130,7 @@ public sealed class GifEncoderTests
         for (var index = 0; index < indices.Length; index++)
         {
             var expected = 0xFF000000U | indices[index];
-            if (System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(decoded[(index * ImageSize.PixelBytes)..]) != expected)
+            if (System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(decoded[(index * PixelSizes.RgbaBytes)..]) != expected)
             {
                 return false;
             }

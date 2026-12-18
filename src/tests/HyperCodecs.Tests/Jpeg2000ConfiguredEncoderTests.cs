@@ -71,7 +71,7 @@ public sealed class Jpeg2000ConfiguredEncoderTests
         const int Height = 9;
         const int TileHeight = 5;
         const ushort Layers = 4;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var size = new ImageSize(Width, Height);
         var pixels = CreateRaster(size);
         pixels[Alpha] = 0;
@@ -183,7 +183,7 @@ public sealed class Jpeg2000ConfiguredEncoderTests
     public async Task EncodeCodestream_Cancelled_WritesNothing()
     {
         const ushort Layers = 3;
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var output = new ArrayBufferWriter<byte>();
         var options = Jpeg2000EncodingOptions.Default with { QualityLayers = Layers };
         var cancelled = new CancellationToken(canceled: true);
@@ -209,7 +209,7 @@ public sealed class Jpeg2000ConfiguredEncoderTests
     {
         var options = new Jpeg2000EncodingOptions(1, new(tileSide, tileSide), new(precinctSide, precinctSide), (ushort)layers, step);
         var output = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => Jpeg2000Encoder.EncodeJp2(pixels, new(1, 1), options, output, token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
@@ -302,7 +302,7 @@ public sealed class Jpeg2000ConfiguredEncoderTests
     private static byte[] CreateRaster(ImageSize size)
     {
         const int Blue = 2;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         const int Ramp = 3;
         const int Bias = 11;
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
@@ -310,7 +310,7 @@ public sealed class Jpeg2000ConfiguredEncoderTests
         {
             for (var column = 0; column < size.Width; column++)
             {
-                var offset = ((row * size.Width) + column) * ImageSize.PixelBytes;
+                var offset = ((row * size.Width) + column) * PixelSizes.RgbaBytes;
                 pixels[offset] = (byte)(Bias + (column * Ramp));
                 pixels[offset + 1] = (byte)(Bias + (row * Ramp));
                 pixels[offset + Blue] = (byte)(Bias + row + column);

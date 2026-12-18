@@ -51,7 +51,7 @@ public class WebpEncoderBenchmarks
         {
             for (var x = 0; x < Width; x++)
             {
-                var index = ((y * Width) + x) * ImageSize.PixelBytes;
+                var index = ((y * Width) + x) * PixelSizes.RgbaBytes;
                 _gradient[index] = (byte)x;
                 _gradient[index + 1] = (byte)y;
                 _gradient[index + Blue] = (byte)(x + y);

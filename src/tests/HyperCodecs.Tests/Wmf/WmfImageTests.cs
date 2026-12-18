@@ -117,7 +117,7 @@ public sealed class WmfImageTests
         {
             for (var x = 1; x < Width - 1; x++)
             {
-                BrushColor.CopyTo(expected.AsSpan(((y * Width) + x) * ImageSize.PixelBytes));
+                BrushColor.CopyTo(expected.AsSpan(((y * Width) + x) * PixelSizes.RgbaBytes));
             }
         }
 
@@ -149,9 +149,9 @@ public sealed class WmfImageTests
         var pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
         WmfImage.RenderRedGreenBlueAlpha32(Clipped, Width, Height, pixels, cancellationToken);
 
-        await Assert.That(pixels.AsSpan(0, ImageSize.PixelBytes).SequenceEqual(BrushColor)).IsTrue();
-        await Assert.That(pixels[ImageSize.PixelBytes]).IsEqualTo((byte)0);
-        await Assert.That(pixels[((ClipStart * Width) + ClipStart) * ImageSize.PixelBytes]).IsEqualTo(byte.MaxValue);
+        await Assert.That(pixels.AsSpan(0, PixelSizes.RgbaBytes).SequenceEqual(BrushColor)).IsTrue();
+        await Assert.That(pixels[PixelSizes.RgbaBytes]).IsEqualTo((byte)0);
+        await Assert.That(pixels[((ClipStart * Width) + ClipStart) * PixelSizes.RgbaBytes]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Verifies that polygon fill paints the interior but not the enclosing rectangle.</summary>
@@ -163,8 +163,8 @@ public sealed class WmfImageTests
         var pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
         WmfImage.RenderRedGreenBlueAlpha32(Triangle, Width, Height, pixels, cancellationToken);
 
-        await Assert.That(pixels[(Width + 1) * ImageSize.PixelBytes]).IsEqualTo(byte.MaxValue);
-        await Assert.That(pixels[(Width * ImageSize.PixelBytes) - 1]).IsEqualTo((byte)0);
+        await Assert.That(pixels[(Width + 1) * PixelSizes.RgbaBytes]).IsEqualTo(byte.MaxValue);
+        await Assert.That(pixels[(Width * PixelSizes.RgbaBytes) - 1]).IsEqualTo((byte)0);
     }
 
     /// <summary>Verifies that clipping a stroke preserves its visible start and excluded endpoint.</summary>
@@ -176,10 +176,10 @@ public sealed class WmfImageTests
         var pixels = new byte[new ImageSize(Width, Height).RedGreenBlueAlphaByteCount];
         WmfImage.RenderRedGreenBlueAlpha32(ClippedLine, Width, Height, pixels, cancellationToken);
 
-        const int Row = LineRow * Width * ImageSize.PixelBytes;
-        await Assert.That(pixels[Row + ImageSize.PixelBytes - 1]).IsEqualTo(byte.MaxValue);
-        await Assert.That(pixels[Row + (LineEnd * ImageSize.PixelBytes) - 1]).IsEqualTo(byte.MaxValue);
-        await Assert.That(pixels[Row + ((LineEnd + 1) * ImageSize.PixelBytes) - 1]).IsEqualTo((byte)0);
+        const int Row = LineRow * Width * PixelSizes.RgbaBytes;
+        await Assert.That(pixels[Row + PixelSizes.RgbaBytes - 1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(pixels[Row + (LineEnd * PixelSizes.RgbaBytes) - 1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(pixels[Row + ((LineEnd + 1) * PixelSizes.RgbaBytes) - 1]).IsEqualTo((byte)0);
     }
 
     /// <summary>Verifies that unsupported drawing commands do not silently render as an empty preview.</summary>

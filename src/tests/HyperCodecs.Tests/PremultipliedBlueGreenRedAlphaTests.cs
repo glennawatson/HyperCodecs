@@ -31,7 +31,7 @@ public sealed class PremultipliedBlueGreenRedAlphaTests
     public async Task CopyFromPremultipliedBlueGreenRedAlpha_RejectsShortRowsOrBuffer(CancellationToken cancellationToken)
     {
         await Assert.That(() => RedGreenBlueAlphaImage.CopyFromPremultipliedBlueGreenRedAlpha(new(1, 1), [0, 0, 0, 0], 1, cancellationToken)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => RedGreenBlueAlphaImage.CopyFromPremultipliedBlueGreenRedAlpha(new(1, 1), [], ImageSize.PixelBytes, cancellationToken)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => RedGreenBlueAlphaImage.CopyFromPremultipliedBlueGreenRedAlpha(new(1, 1), [], PixelSizes.RgbaBytes, cancellationToken)).Throws<ArgumentOutOfRangeException>();
     }
 
     /// <summary>Compares vector and scalar paths over varying widths, including entirely opaque blocks.</summary>
@@ -43,12 +43,12 @@ public sealed class PremultipliedBlueGreenRedAlphaTests
         const int Samples = 96;
         const int FirstOpaqueBlock = 4;
         Gen.Int[1, MaximumWidth]
-            .SelectMany(static width => Gen.Byte.Array[width * ImageSize.PixelBytes])
+            .SelectMany(static width => Gen.Byte.Array[width * PixelSizes.RgbaBytes])
             .Sample(
                 pixels =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    for (var offset = ImageSize.PixelBytes - 1; offset < Math.Min(pixels.Length, FirstOpaqueBlock * ImageSize.PixelBytes); offset += ImageSize.PixelBytes)
+                    for (var offset = PixelSizes.RgbaBytes - 1; offset < Math.Min(pixels.Length, FirstOpaqueBlock * PixelSizes.RgbaBytes); offset += PixelSizes.RgbaBytes)
                     {
                         pixels[offset] = byte.MaxValue;
                     }
@@ -72,13 +72,13 @@ public sealed class PremultipliedBlueGreenRedAlphaTests
         const int ChannelValues = byte.MaxValue + 1;
         const int Blue = 2;
         const int Alpha = 3;
-        var source = new byte[ChannelValues * ChannelValues * ImageSize.PixelBytes];
+        var source = new byte[ChannelValues * ChannelValues * PixelSizes.RgbaBytes];
         for (var alpha = 0; alpha < ChannelValues; alpha++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             for (var sample = 0; sample < ChannelValues; sample++)
             {
-                var pixel = ((alpha * ChannelValues) + sample) * ImageSize.PixelBytes;
+                var pixel = ((alpha * ChannelValues) + sample) * PixelSizes.RgbaBytes;
                 source[pixel] = (byte)sample;
                 source[pixel + 1] = (byte)(sample ^ alpha);
                 source[pixel + Blue] = (byte)(byte.MaxValue - sample);

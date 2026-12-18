@@ -37,7 +37,7 @@ public class ImageAreaBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        var stride = Layout is ImageAreaLayout.RedGreenBlueAlpha8 or ImageAreaLayout.PremultipliedBlueGreenRedAlpha8 ? ImageSize.PixelBytes : 1;
+        var stride = Layout is ImageAreaLayout.RedGreenBlueAlpha8 or ImageAreaLayout.PremultipliedBlueGreenRedAlpha8 ? PixelSizes.RgbaBytes : 1;
         var reduced = ImageEdits.GetAreaReducedSize(SourceSize, Levels, Layout);
         _pixels = new byte[Width * Height * stride];
         new SeededRandom(0).NextBytes(_pixels);

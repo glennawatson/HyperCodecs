@@ -71,7 +71,7 @@ public sealed class WebpStructureTests
             position += sizeof(uint);
         }
 
-        var output = new byte[file.Width * file.Height * ImageSize.PixelBytes];
+        var output = new byte[file.Width * file.Height * PixelSizes.RgbaBytes];
         await Assert.That(ImageFrames.Decode(bytes, 0, output, token)).IsEqualTo(new(file.Width, file.Height));
         await Assert.That(ImageFrames.Decode(bytes, 1, output, token)).IsEqualTo(new(file.Width, file.Height));
     }
@@ -100,7 +100,7 @@ public sealed class WebpStructureTests
         truncated[first + HeaderBytes + FrameFlags] = blend ? (byte)0 : NoBlend;
         var width = (frame[6] | (frame[7] << 8)) + 1;
         var height = (frame[9] | (frame[10] << 8)) + 1;
-        var output = new byte[width * height * ImageSize.PixelBytes];
+        var output = new byte[width * height * PixelSizes.RgbaBytes];
         await Assert.That(ImageDecoders.Decode(truncated, output, token)).IsEqualTo(new(width, height));
         await Assert.That(ImageFrames.Decode(truncated, 0, output, token)).IsEqualTo(new(width, height));
         await Assert.That(ImageDecoders.GetSize(truncated, token)).IsEqualTo(new(width, height));
@@ -125,7 +125,7 @@ public sealed class WebpStructureTests
     public async Task GetCount_StillImage_IsOne(CancellationToken token)
     {
         var writer = new ArrayBufferWriter<byte>();
-        ImageEncoders.Encode("webp", new byte[ImageSize.PixelBytes], new(1, 1), writer, token);
+        ImageEncoders.Encode("webp", new byte[PixelSizes.RgbaBytes], new(1, 1), writer, token);
         await Assert.That(ImageFrames.GetCount(writer.WrittenSpan, token)).IsEqualTo(1);
     }
 
@@ -179,7 +179,7 @@ public sealed class WebpStructureTests
     public async Task Decode_AnimationWithoutFrames_Throws(CancellationToken token)
     {
         var source = Riff(Extended(AnimatedFlag), Chunk("ANIM", new byte[ControlBytes]));
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, output, token)).Throws<InvalidDataException>();
     }
 
@@ -191,7 +191,7 @@ public sealed class WebpStructureTests
     {
         var encoded = new MemoryStream();
         var size = new ImageSize(1, 1);
-        WebpAnimationEncoder.Encode([new(new byte[ImageSize.PixelBytes], size, TimeSpan.Zero)], size, 0, 0, encoded, token);
+        WebpAnimationEncoder.Encode([new(new byte[PixelSizes.RgbaBytes], size, TimeSpan.Zero)], size, 0, 0, encoded, token);
         var bytes = encoded.ToArray();
         var control = bytes.AsSpan().IndexOf("ANIM"u8);
         var inserted = Chunk("EXIF", [1, 0x02]);
@@ -208,7 +208,7 @@ public sealed class WebpStructureTests
     {
         await using var stream = new ForwardOnlyStream();
         var size = new ImageSize(1, 1);
-        await Assert.That(() => WebpAnimationEncoder.Encode([new(new byte[ImageSize.PixelBytes], size, TimeSpan.Zero)], size, 0, 0, stream, token))
+        await Assert.That(() => WebpAnimationEncoder.Encode([new(new byte[PixelSizes.RgbaBytes], size, TimeSpan.Zero)], size, 0, 0, stream, token))
             .Throws<ArgumentOutOfRangeException>();
     }
 

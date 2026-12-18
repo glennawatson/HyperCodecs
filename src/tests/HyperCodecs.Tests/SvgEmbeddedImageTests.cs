@@ -60,8 +60,8 @@ public sealed class SvgEmbeddedImageTests
         var source = Svg($"""<image width="4" height="4" preserveAspectRatio="{alignment}" href="{uri}"/>""");
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         SvgRenderer.Render(source, size, pixels, cancellationToken);
-        await Assert.That((int)pixels[ImageSize.PixelBytes - 1]).IsEqualTo(expectedCornerAlpha);
-        await Assert.That((int)pixels[(MiddleRow * ViewportSide * ImageSize.PixelBytes) + ImageSize.PixelBytes - 1]).IsEqualTo(expectedMiddleAlpha);
+        await Assert.That((int)pixels[PixelSizes.RgbaBytes - 1]).IsEqualTo(expectedCornerAlpha);
+        await Assert.That((int)pixels[(MiddleRow * ViewportSide * PixelSizes.RgbaBytes) + PixelSizes.RgbaBytes - 1]).IsEqualTo(expectedMiddleAlpha);
     }
 
     /// <summary>Checks auto width, transforms, local clipping and alpha for a JPEG data reference.</summary>
@@ -113,7 +113,7 @@ public sealed class SvgEmbeddedImageTests
         header.Write(Encoding.UTF8.GetBytes(uri[(uri.IndexOf(',') + 1)..]));
         header.Write(SvgRasterEnvelope.Close);
 
-        var pixel = new byte[ImageSize.PixelBytes];
+        var pixel = new byte[PixelSizes.RgbaBytes];
         SvgRenderer.Render(header.WrittenMemory, new(1, 1), pixel, cancellationToken);
         await Assert.That(Convert.ToHexString(pixel)).IsEqualTo("FFFFFFFF");
     }
@@ -130,7 +130,7 @@ public sealed class SvgEmbeddedImageTests
     {
         var uri = EncodeData(ImageFileFormat.Png, new(1, 1), cancellationToken);
         var source = Svg($"""<image href="{reference}" xlink:href="{uri}" width="1" height="1"/>""");
-        var pixel = new byte[ImageSize.PixelBytes];
+        var pixel = new byte[PixelSizes.RgbaBytes];
         SvgRenderer.Render(source, new(1, 1), pixel, cancellationToken);
         await Assert.That(Convert.ToHexString(pixel)).IsEqualTo("00000000");
     }
@@ -145,7 +145,7 @@ public sealed class SvgEmbeddedImageTests
     public async Task Render_MalformedInlinePng_ThrowsInvalidData(string payload, CancellationToken cancellationToken)
     {
         var source = Svg($"""<image href="data:image/png;base64,{payload}"/>""");
-        var pixel = new byte[ImageSize.PixelBytes];
+        var pixel = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => SvgRenderer.Render(source, new(1, 1), pixel, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -157,7 +157,7 @@ public sealed class SvgEmbeddedImageTests
     {
         var uri = EncodeData(ImageFileFormat.Png, new(1, 1), cancellationToken);
         var source = Svg($"""<image visibility="hidden" href="{uri}" width="1" height="1"/>""");
-        var pixel = new byte[ImageSize.PixelBytes];
+        var pixel = new byte[PixelSizes.RgbaBytes];
 
         SvgRenderer.Render(source, new(1, 1), pixel, cancellationToken);
 
@@ -176,7 +176,7 @@ public sealed class SvgEmbeddedImageTests
         var header = new byte[SvgRasterEnvelope.MaximumHeaderBytes];
         var length = SvgRasterEnvelope.WriteHeader(header, new(1, 1));
         var source = header.AsSpan(0, length).ToArray().Concat(Encoding.UTF8.GetBytes(payload)).Concat(SvgRasterEnvelope.Close.ToArray()).ToArray();
-        var pixel = new byte[ImageSize.PixelBytes];
+        var pixel = new byte[PixelSizes.RgbaBytes];
 
         await Assert.That(() => SvgRenderer.Render(source, new(1, 1), pixel, cancellationToken)).Throws<InvalidDataException>();
     }
@@ -235,11 +235,11 @@ public sealed class SvgEmbeddedImageTests
     {
         var output = new ArrayBufferWriter<byte>();
         var (size, original) = sample;
-        for (var alpha = ImageSize.PixelBytes - 1; alpha < original.Length; alpha += ImageSize.PixelBytes)
+        for (var alpha = PixelSizes.RgbaBytes - 1; alpha < original.Length; alpha += PixelSizes.RgbaBytes)
         {
             if (original[alpha] == 0)
             {
-                original.AsSpan(alpha + 1 - ImageSize.PixelBytes, ImageSize.PixelBytes).Clear();
+                original.AsSpan(alpha + 1 - PixelSizes.RgbaBytes, PixelSizes.RgbaBytes).Clear();
             }
         }
 

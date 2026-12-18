@@ -66,7 +66,7 @@ public sealed class TiffEncoderStripsTests
     {
         var size = new ImageSize(1, ManyStripsHeight);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-        for (var offset = ImageSize.PixelBytes - 1; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = PixelSizes.RgbaBytes - 1; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             pixels[offset] = byte.MaxValue;
         }

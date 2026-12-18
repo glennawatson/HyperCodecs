@@ -45,9 +45,9 @@ public class TiffRasterBenchmarks
     public void Setup()
     {
         _gray16 = CreateStrip(new(GrayWidth, GrayHeight), TiffPhotometric.BlackIsZero, sizeof(ushort), 1);
-        _cyanMagentaYellowBlack8 = CreateStrip(new(ColourWidth, ColourHeight), TiffPhotometric.Separated, sizeof(byte), ImageSize.PixelBytes);
+        _cyanMagentaYellowBlack8 = CreateStrip(new(ColourWidth, ColourHeight), TiffPhotometric.Separated, sizeof(byte), PixelSizes.RgbaBytes);
         _redGreenBlue = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "image-lzw-le.tif"));
-        var pixels = new byte[ColourWidth * ColourHeight * ImageSize.PixelBytes];
+        var pixels = new byte[ColourWidth * ColourHeight * PixelSizes.RgbaBytes];
         for (var index = 0; index < pixels.Length; index++)
         {
             pixels[index] = unchecked((byte)(index + (index / ColourWidth)));

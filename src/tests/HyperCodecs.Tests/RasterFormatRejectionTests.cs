@@ -47,7 +47,7 @@ public sealed class RasterFormatRejectionTests
     /// <returns>The pending assertion.</returns>
     [Test]
     public async Task Decode_Ktx_MissingIdentifier_Throws(CancellationToken token) =>
-        await Assert.That(() => KtxImages.Decode(new byte[KtxProbeBytes], new byte[ImageSize.PixelBytes], token)).Throws<InvalidDataException>();
+        await Assert.That(() => KtxImages.Decode(new byte[KtxProbeBytes], new byte[PixelSizes.RgbaBytes], token)).Throws<InvalidDataException>();
 
     /// <summary>Declines the byte expansion path for layouts it does not handle.</summary>
     /// <param name="token">Cancels the check.</param>
@@ -56,6 +56,6 @@ public sealed class RasterFormatRejectionTests
     public async Task TryDecode_GrayAlpha_IsDeclined(CancellationToken token)
     {
         NetpbmLayout layout = new(new(1, 1), GrayAlphaDepth, byte.MaxValue, NetpbmRasterKind.RawSamples, NetpbmTuple.GrayAlpha);
-        await Assert.That(NetpbmByteRaster.TryDecode(new byte[GrayAlphaDepth], new byte[ImageSize.PixelBytes], layout, token)).IsFalse();
+        await Assert.That(NetpbmByteRaster.TryDecode(new byte[GrayAlphaDepth], new byte[PixelSizes.RgbaBytes], layout, token)).IsFalse();
     }
 }

@@ -271,5 +271,5 @@ public sealed class JpegMalformedStreamTests
     /// <param name="source">The stream.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
     private static void Decode(byte[] source, CancellationToken cancellationToken) =>
-        ImageDecoders.Decode(source, new byte[Side * Side * ImageSize.PixelBytes], cancellationToken);
+        ImageDecoders.Decode(source, new byte[Side * Side * PixelSizes.RgbaBytes], cancellationToken);
 }

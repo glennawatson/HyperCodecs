@@ -78,7 +78,7 @@ public sealed class IcoEncoderTests
         const int WidthOffset = 6;
         var size = new ImageSize(MaximumDimension, MaximumDimension);
         var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
-        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += PixelSizes.RgbaBytes)
         {
             redGreenBlueAlpha[offset] = byte.MaxValue;
         }
@@ -114,7 +114,7 @@ public sealed class IcoEncoderTests
     [Test]
     public async Task Encode_Cancelled_LeavesWriterUnchanged()
     {
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var output = new ArrayBufferWriter<byte>();
         var cancellationToken = new CancellationToken(canceled: true);
 
@@ -145,9 +145,9 @@ public sealed class IcoEncoderTests
     {
         var (size, pixels) = sample;
         var expected = pixels.AsSpan().ToArray();
-        for (var offset = 0; offset < expected.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < expected.Length; offset += PixelSizes.RgbaBytes)
         {
-            var pixel = expected.AsSpan(offset, ImageSize.PixelBytes);
+            var pixel = expected.AsSpan(offset, PixelSizes.RgbaBytes);
             if (pixel[^1] != 0)
             {
                 continue;

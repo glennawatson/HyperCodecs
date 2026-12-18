@@ -46,11 +46,11 @@ public class JpegXrEncoderBenchmarks
         {
             for (var column = 0; column < Size.Width; column++)
             {
-                var offset = ((row * Size.Width) + column) * ImageSize.PixelBytes;
+                var offset = ((row * Size.Width) + column) * PixelSizes.RgbaBytes;
                 _pixels[offset] = (byte)(column + row);
                 _pixels[offset + 1] = (byte)((column * GreenStep) - row);
                 _pixels[offset + BlueOffset] = (byte)((row * BlueStep) - column);
-                _pixels[offset + ImageSize.PixelBytes - 1] = byte.MaxValue;
+                _pixels[offset + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
             }
         }
     }

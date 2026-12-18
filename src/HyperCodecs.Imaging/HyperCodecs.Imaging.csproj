@@ -23,7 +23,6 @@
 
   <ItemGroup>
     <CoreCompileCache Include="$(Features)" />
-    <Compile Include="../Shared/ByteScale.cs" Link="Shared/ByteScale.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,6 +31,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HyperCodecs\HyperCodecs.csproj" />
+    <ProjectReference Include="..\HyperCodecs.Managed\HyperCodecs.Managed.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -18,10 +18,10 @@ public class DdsBenchmarks
     private const int Height = 193;
 
     /// <summary>The packed source pixels.</summary>
-    private readonly byte[] _pixels = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _pixels = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The reusable RGBA decode destination.</summary>
-    private readonly byte[] _decoded = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _decoded = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The reusable output writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();

@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using CsCheck;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Webp;
 
 namespace HyperCodecs.Tests;
@@ -21,7 +20,7 @@ public sealed class WebpAlphaTests
     private const int Samples = Width * Height;
 
     /// <summary>The byte offset of alpha in an RGBA pixel.</summary>
-    private const int Alpha = ImageSize.PixelBytes - 1;
+    private const int Alpha = PixelSizes.RgbaBytes - 1;
 
     /// <summary>The offset of the ALPH filter field.</summary>
     private const int FilterShift = 2;
@@ -65,7 +64,7 @@ public sealed class WebpAlphaTests
     public async Task InvalidAlphaPayload_RejectsMalformedData(string payloadHexadecimal, CancellationToken cancellationToken)
     {
         var payload = Convert.FromHexString(payloadHexadecimal);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => WebpAlpha.Decode(payload, new(1, 1), output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -79,7 +78,7 @@ public sealed class WebpAlphaTests
         const byte OriginalColour = 0x3A;
         const int IgnoredFlags = 0xD0;
         Span<byte> payload = stackalloc byte[Samples + 1];
-        Span<byte> output = stackalloc byte[Samples * ImageSize.PixelBytes];
+        Span<byte> output = stackalloc byte[Samples * PixelSizes.RgbaBytes];
         output.Fill(OriginalColour);
         payload[0] = (byte)(IgnoredFlags | (mode << FilterShift));
         for (var index = 0; index < samples.Length; index++)
@@ -90,7 +89,7 @@ public sealed class WebpAlphaTests
         WebpAlpha.Decode(payload, new(Width, Height), output, cancellationToken);
         for (var index = 0; index < samples.Length; index++)
         {
-            var pixel = output.Slice(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = output.Slice(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             if (pixel[Alpha] != samples[index] || pixel[..Alpha].ContainsAnyExcept(OriginalColour))
             {
                 return false;

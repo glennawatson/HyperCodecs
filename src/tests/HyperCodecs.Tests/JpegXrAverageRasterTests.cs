@@ -38,8 +38,8 @@ public sealed class JpegXrAverageRasterTests
         var size = new ImageSize(WideWidth, WideHeight);
         var file = JpegXrTestImages.Encode(size, WideColours);
         var decoded = JpegXrTestImages.Decode(file, size);
-        var firstColumn = decoded.AsSpan(0, ImageSize.PixelBytes);
-        var fourthColumn = decoded.AsSpan(ColourPeriod * Edge * ImageSize.PixelBytes, ImageSize.PixelBytes);
+        var firstColumn = decoded.AsSpan(0, PixelSizes.RgbaBytes);
+        var fourthColumn = decoded.AsSpan(ColourPeriod * Edge * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
         await Assert.That(firstColumn.SequenceEqual(fourthColumn)).IsTrue();
         await Assert.That(decoded[^1]).IsEqualTo(byte.MaxValue);
     }

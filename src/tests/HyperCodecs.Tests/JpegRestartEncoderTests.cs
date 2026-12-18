@@ -139,7 +139,7 @@ public sealed class JpegRestartEncoderTests
     /// <returns>The packed source pixels.</returns>
     internal static byte[] RandomPixels(ImageSize size, string profile)
     {
-        var stride = profile switch { "gray" => 1, "rgb24" => RedGreenBlueBytes, _ => ImageSize.PixelBytes };
+        var stride = profile switch { "gray" => 1, "rgb24" => RedGreenBlueBytes, _ => PixelSizes.RgbaBytes };
         var bytes = new byte[size.Width * size.Height * stride];
         new SeededRandom(PixelSeed).NextBytes(bytes);
         return bytes;

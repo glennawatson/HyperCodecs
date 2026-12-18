@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using CsCheck;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Tiff;
 
 namespace HyperCodecs.Tests;
@@ -35,7 +34,7 @@ public sealed class TiffPredictorTests
         const int MaximumLength = 263;
         const int Iterations = 256;
         Gen.SelectMany(Gen.Int[1, MaximumLength], static length => Gen.Byte.Array[length]).Sample(
-            row => RoundTrip(row, TiffRedGreenBlue8.Components, cancellationToken) && RoundTrip(row, ImageSize.PixelBytes, cancellationToken),
+            row => RoundTrip(row, TiffRedGreenBlue8.Components, cancellationToken) && RoundTrip(row, PixelSizes.RgbaBytes, cancellationToken),
             iter: Iterations,
             threads: 1);
     }

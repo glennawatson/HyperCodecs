@@ -136,7 +136,7 @@ public sealed class GifEncoderFuzzTests
                 return false;
             }
 
-            blueGreenRedAlpha = blueGreenRedAlpha[ImageSize.PixelBytes..];
+            blueGreenRedAlpha = blueGreenRedAlpha[PixelSizes.RgbaBytes..];
         }
 
         return true;
@@ -166,9 +166,9 @@ public sealed class GifEncoderFuzzTests
                 continue;
             }
 
-            var offset = pixel * ImageSize.PixelBytes;
+            var offset = pixel * PixelSizes.RgbaBytes;
             palette.Slice(index * GifColours.EntryBytes, GifColours.EntryBytes).CopyTo(pixels[offset..]);
-            pixels[offset + ImageSize.PixelBytes - 1] = byte.MaxValue;
+            pixels[offset + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
         }
     }
 

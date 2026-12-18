@@ -46,7 +46,7 @@ public sealed class JpegLosslessEncoderTests
         await Assert.That(header.Process).IsEqualTo(JpegMarker.StartOfFrame3);
         await Assert.That(header.Color).IsEqualTo(JpegColor.RedGreenBlue);
         await Assert.That(ImageDecoders.Decode(destination.WrittenMemory, output, cancellationToken)).IsEqualTo(OddRedGreenBlue);
-        for (var index = ImageSize.PixelBytes - 1; index < pixels.Length; index += ImageSize.PixelBytes)
+        for (var index = PixelSizes.RgbaBytes - 1; index < pixels.Length; index += PixelSizes.RgbaBytes)
         {
             pixels[index] = byte.MaxValue;
         }

@@ -25,7 +25,7 @@ public class QoiEncoderBenchmarks
     private const int BlueOffset = 2;
 
     /// <summary>The alpha channel offset in each pixel.</summary>
-    private const int AlphaOffset = ImageSize.PixelBytes - 1;
+    private const int AlphaOffset = PixelSizes.RgbaBytes - 1;
 
     /// <summary>The size of each benchmark image.</summary>
     private static readonly ImageSize Size = new(Width, Height);
@@ -46,12 +46,12 @@ public class QoiEncoderBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        const int MaximumChunkLength = ImageSize.PixelBytes + 1;
+        const int MaximumChunkLength = PixelSizes.RgbaBytes + 1;
         const int GreenStep = 3;
         const int BlueStep = 5;
-        for (var offset = 0; offset < _redGreenBlue.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < _redGreenBlue.Length; offset += PixelSizes.RgbaBytes)
         {
-            var pixel = offset / ImageSize.PixelBytes;
+            var pixel = offset / PixelSizes.RgbaBytes;
             var line = pixel / Width;
             var column = pixel % Width;
             _flat[offset + AlphaOffset] = byte.MaxValue;

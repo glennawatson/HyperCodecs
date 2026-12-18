@@ -1,14 +1,24 @@
 # HyperCodecs
 
-Managed C# codecs for .NET 10 and .NET 11. Read, edit and write images, or decode and encode selected audio and video formats. The `HyperCodecs` package requires no native libraries and supports trimming and Native AOT on Linux, Windows and macOS.
+Managed C# codecs for .NET 10 and .NET 11. Read, edit and write images, or decode and encode selected audio and video formats. The `HyperCodecs.Managed` package requires no native libraries and supports trimming and Native AOT on Linux, Windows and macOS.
 
 [![Build](https://github.com/glennawatson/HyperCodecs/actions/workflows/ci.yml/badge.svg)](https://github.com/glennawatson/HyperCodecs/actions/workflows/ci.yml)
 
 ## Install
 
 ```console
-dotnet add package HyperCodecs
+dotnet add package HyperCodecs.Managed
 ```
+
+The packages are:
+
+| Package | What it holds |
+|---|---|
+| `HyperCodecs` | The common types every package shares: media tracks and packets, `VideoDecoder`, `VideoFrame`, `IStreamingAudioOutput`, image sizes and formats, and the helpers the managed and system codecs have in common. `HyperCodecs.Managed` and every platform package use it. |
+| `HyperCodecs.Managed` | The codecs written in C#. |
+| `HyperCodecs.Imaging` | Image editing. |
+| `HyperCodecs.Platform.Windows`, `.Android`, `.Linux`, `.Mac`, `.iOS`, `.tvOS`, `.MacCatalyst` | Sound output, hardware video decoding and system image codecs for one system. |
+| `HyperCodecs.Platform.Apple` | The Apple frameworks code the Mac, iOS, tvOS and Mac Catalyst packages share. Reference one of those instead. |
 
 ## Supported formats
 
@@ -357,17 +367,17 @@ Every operation also takes a span and an `ImageBufferLayout`, so you can work on
 
 ## Sound output and hardware video
 
-Install [HyperCodecs.Platform](https://www.nuget.org/packages/HyperCodecs.Platform) for Windows, iOS, tvOS, Mac Catalyst or Android, [HyperCodecs.Mac](https://www.nuget.org/packages/HyperCodecs.Mac) for macOS, or [HyperCodecs.Platform.Linux](https://www.nuget.org/packages/HyperCodecs.Platform.Linux) for Linux. The core package stays fully managed.
+Install the package for your system: [HyperCodecs.Platform.Windows](https://www.nuget.org/packages/HyperCodecs.Platform.Windows), [HyperCodecs.Platform.Android](https://www.nuget.org/packages/HyperCodecs.Platform.Android), [HyperCodecs.Platform.Linux](https://www.nuget.org/packages/HyperCodecs.Platform.Linux), [HyperCodecs.Platform.Mac](https://www.nuget.org/packages/HyperCodecs.Platform.Mac), [HyperCodecs.Platform.iOS](https://www.nuget.org/packages/HyperCodecs.Platform.iOS), [HyperCodecs.Platform.tvOS](https://www.nuget.org/packages/HyperCodecs.Platform.tvOS) or [HyperCodecs.Platform.MacCatalyst](https://www.nuget.org/packages/HyperCodecs.Platform.MacCatalyst). The managed codecs stay in `HyperCodecs.Managed`, which the platform packages fall back to.
 
-The package a project references decides the platform. They declare the same types with the same names, so reference one of them for each target: an app for several systems has a project, or a target framework, for each. `HyperCodecs.Platform` has no plain `net10.0` or `net11.0` build. `IStreamingAudioOutput` is in the core package.
+The package a project references decides the platform. They declare the same types with the same names, so reference one of them for each target: an app for several systems has a project, or a target framework, for each. `IStreamingAudioOutput` is in the `HyperCodecs` package.
 
-| Package and target framework | Sound output (`IStreamingAudioOutput`) | Hardware video |
-|---|---|---|
-| `HyperCodecs.Platform` `net10.0-windows10.0.19041.0`, `net11.0-windows10.0.19041.0` | WASAPI | Media Foundation |
-| `HyperCodecs.Platform` `-ios`, `-tvos`, `-maccatalyst` | Audio Toolbox | VideoToolbox |
-| `HyperCodecs.Mac` `net10.0`, `net11.0` | Audio Toolbox | VideoToolbox |
-| `HyperCodecs.Platform` `net10.0-android36.0`, `net11.0-android37.0` | AudioTrack | MediaCodec |
-| `HyperCodecs.Platform.Linux` `net10.0`, `net11.0` | PulseAudio or PipeWire | VA-API |
+| Package | Target framework | Sound output (`IStreamingAudioOutput`) | Hardware video |
+|---|---|---|---|
+| `HyperCodecs.Platform.Windows` | `net10.0-windows10.0.19041.0`, `net11.0-windows10.0.19041.0` | WASAPI | Media Foundation |
+| `HyperCodecs.Platform.iOS`, `.tvOS`, `.MacCatalyst` | `-ios`, `-tvos`, `-maccatalyst` | Audio Toolbox | VideoToolbox |
+| `HyperCodecs.Platform.Mac` | `net10.0`, `net11.0` | Audio Toolbox | VideoToolbox |
+| `HyperCodecs.Platform.Android` | `net10.0-android36.0`, `net11.0-android37.0` | AudioTrack | MediaCodec |
+| `HyperCodecs.Platform.Linux` | `net10.0`, `net11.0` | PulseAudio or PipeWire | VA-API |
 
 Hardware decoders cover H.264 and H.265. `PlatformVideoDecoders.Create` uses the hardware first for large pictures and the managed decoder first for small ones.
 

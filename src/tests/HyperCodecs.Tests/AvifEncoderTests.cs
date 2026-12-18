@@ -169,7 +169,7 @@ public sealed class AvifEncoderTests
         var decoded = new byte[size.RedGreenBlueAlphaByteCount];
         _ = ImageDecoders.Decode(encoded, decoded, cancellationToken);
 
-        const int TileRowBytes = Side * ImageSize.PixelBytes;
+        const int TileRowBytes = Side * PixelSizes.RgbaBytes;
         for (var row = 0; row < size.Height; row++)
         {
             var offset = row * (TileRowBytes + TileRowBytes);
@@ -206,7 +206,7 @@ public sealed class AvifEncoderTests
         var packed = MakePixels(0, byte.MaxValue, choices);
         var pixels = MemoryMarshal.Cast<byte, uint>(packed.AsSpan());
         var fallback = new byte[pixels.Length];
-        var accelerated = new byte[packed.Length / ImageSize.PixelBytes];
+        var accelerated = new byte[packed.Length / PixelSizes.RgbaBytes];
         Av1PaletteInput.MapRow(pixels, pixels[0], fallback, vectorize: false);
         Av1PaletteInput.MapRow(pixels, pixels[0], accelerated, vectorize: Vector128.IsHardwareAccelerated);
         await Assert.That(accelerated.AsSpan().SequenceEqual(fallback)).IsTrue();
@@ -227,7 +227,7 @@ public sealed class AvifEncoderTests
     /// <returns>The packed opaque pixels.</returns>
     private static byte[] MakeGridPixels(ImageSize size)
     {
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         const int LocalColors = Av1Palette.MaximumColors;
         const int TileSide = AvifGridLayout.TileSide;
         var layout = AvifGridLayout.Create(size);
@@ -238,7 +238,7 @@ public sealed class AvifEncoderTests
             {
                 var tile = ((row / TileSide) * layout.Columns) + (column / TileSide);
                 var luma = (byte)((tile * LocalColors) + ((row + column) & (LocalColors - 1)));
-                var offset = ((row * size.Width) + column) * ImageSize.PixelBytes;
+                var offset = ((row * size.Width) + column) * PixelSizes.RgbaBytes;
                 pixels.AsSpan(offset, Alpha).Fill(luma);
                 pixels[offset + Alpha] = byte.MaxValue;
             }
@@ -286,11 +286,11 @@ public sealed class AvifEncoderTests
     /// <returns>The tightly packed RGBA pixels.</returns>
     private static byte[] MakePixels(byte first, byte second, bool[] indices)
     {
-        var pixels = new byte[indices.Length * ImageSize.PixelBytes];
-        const int Channels = ImageSize.PixelBytes - 1;
+        var pixels = new byte[indices.Length * PixelSizes.RgbaBytes];
+        const int Channels = PixelSizes.RgbaBytes - 1;
         for (var index = 0; index < indices.Length; index++)
         {
-            var offset = index * ImageSize.PixelBytes;
+            var offset = index * PixelSizes.RgbaBytes;
             pixels.AsSpan(offset, Channels).Fill(indices[index] ? second : first);
             pixels[offset + Channels] = byte.MaxValue;
         }
@@ -305,13 +305,13 @@ public sealed class AvifEncoderTests
     /// <returns>The packed opaque RGBA samples.</returns>
     private static byte[] MakePalettePixels(int colors, int delta, ReadOnlySpan<byte> indices)
     {
-        const int Alpha = ImageSize.PixelBytes - 1;
-        var pixels = new byte[indices.Length * ImageSize.PixelBytes];
+        const int Alpha = PixelSizes.RgbaBytes - 1;
+        var pixels = new byte[indices.Length * PixelSizes.RgbaBytes];
         for (var index = 0; index < indices.Length; index++)
         {
             var selected = index < colors ? index : indices[index] % colors;
             var luma = (byte)(byte.MaxValue - (selected * delta));
-            var pixel = pixels.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = pixels.AsSpan(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             pixel[..Alpha].Fill(luma);
             pixel[Alpha] = byte.MaxValue;
         }
@@ -341,7 +341,7 @@ public sealed class AvifEncoderTests
     {
         var writer = new ArrayBufferWriter<byte>();
         const int Side = Av1StillHeaderWriter.MinimumLevelDimension;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var size = new ImageSize(Side, Side);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         pixels.AsSpan(0, Alpha).Fill(sample.Luma);

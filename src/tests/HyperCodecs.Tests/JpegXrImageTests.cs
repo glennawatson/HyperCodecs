@@ -287,7 +287,7 @@ public sealed class JpegXrImageTests
     /// <returns>Whether every alpha value is fully opaque.</returns>
     private static bool HasOpaquePixels(ReadOnlySpan<byte> data)
     {
-        for (var offset = AlphaOffset; offset < data.Length; offset += ImageSize.PixelBytes)
+        for (var offset = AlphaOffset; offset < data.Length; offset += PixelSizes.RgbaBytes)
         {
             if (data[offset] != byte.MaxValue)
             {
@@ -306,11 +306,11 @@ public sealed class JpegXrImageTests
     private static bool IsClockwiseRotation(ReadOnlySpan<byte> original, ReadOnlySpan<byte> rotated, ImageSize size)
     {
         var (width, height) = size;
-        for (var offset = 0; offset < original.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < original.Length; offset += PixelSizes.RgbaBytes)
         {
-            var pixel = offset / ImageSize.PixelBytes;
-            var rotatedOffset = (((pixel % width) * height) + height - 1 - (pixel / width)) * ImageSize.PixelBytes;
-            if (!original.Slice(offset, ImageSize.PixelBytes).SequenceEqual(rotated.Slice(rotatedOffset, ImageSize.PixelBytes)))
+            var pixel = offset / PixelSizes.RgbaBytes;
+            var rotatedOffset = (((pixel % width) * height) + height - 1 - (pixel / width)) * PixelSizes.RgbaBytes;
+            if (!original.Slice(offset, PixelSizes.RgbaBytes).SequenceEqual(rotated.Slice(rotatedOffset, PixelSizes.RgbaBytes)))
             {
                 return false;
             }

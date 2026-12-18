@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using BenchmarkDotNet.Attributes;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Icc;
 using HyperCodecs.Tests;
 
@@ -25,7 +24,7 @@ public class IccPackedRowBenchmarks
     private const int WordDepth = 16;
 
     /// <summary>The caller-owned opaque or straight-alpha blue-green-red-alpha output.</summary>
-    private readonly byte[] _destination = new byte[Pixels * ImageSize.PixelBytes];
+    private readonly byte[] _destination = new byte[Pixels * PixelSizes.RgbaBytes];
 
     /// <summary>The packed one-bit monochrome samples.</summary>
     private readonly byte[] _grayBits = new byte[Pixels / ByteDepth];

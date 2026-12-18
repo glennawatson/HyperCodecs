@@ -53,7 +53,7 @@ public sealed class BmpLayoutTests
             ? CreateFile(colorSpace, V5Length, RowBytes, BluePixel, [0xAA, 0xBB, 0xCC, 0xDD], pixelsFirst: false)
             : CreateFile(colorSpace, V5Length + RowBytes, RowBytes, BluePixel, [0xAA, 0xBB, 0xCC, 0xDD], pixelsFirst: true);
 
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(BmpImages.Decode(file, output, cancellationToken)).IsEqualTo(new(1, 1));
         await Assert.That(Convert.ToHexString(output)).IsEqualTo("0000FFFF");
     }
@@ -72,7 +72,7 @@ public sealed class BmpLayoutTests
     public async Task Decode_ProfileOutsideItsRegion_Throws(uint start, uint length, CancellationToken cancellationToken)
     {
         var file = CreateFile(LinkedProfile, start, length, BluePixel, [0xAA, 0xBB, 0xCC, 0xDD], pixelsFirst: true);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => BmpImages.Decode(file, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -83,7 +83,7 @@ public sealed class BmpLayoutTests
     public async Task DecodeDib_JpegWithoutImageLength_Throws(CancellationToken cancellationToken)
     {
         var dib = CreateDib(InformationLength, 1, 1, 0, JpegCompression, 0, 0x10);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => BmpImages.DecodeDib(dib, output, cancellationToken)).Throws<InvalidDataException>();
     }
 

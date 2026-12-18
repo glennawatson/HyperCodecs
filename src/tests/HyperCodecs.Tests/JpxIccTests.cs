@@ -125,7 +125,7 @@ public sealed class JpxIccTests
     {
         Span<byte> pixel = stackalloc byte[FileChannels];
         Span<float> values = stackalloc float[IccDeviceSpace.InkChannels];
-        for (var column = 0; column < expected.Length / ImageSize.PixelBytes; column++)
+        for (var column = 0; column < expected.Length / PixelSizes.RgbaBytes; column++)
         {
             DevicePixel(column, pixel);
             var opacity = pixel[^1];
@@ -140,7 +140,7 @@ public sealed class JpxIccTests
                 values[channel] = Math.Min(1, pixel[channel] / (float)divisor);
             }
 
-            var destination = expected.Slice(column * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var destination = expected.Slice(column * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             IccSrgb.WriteRedGreenBlue(lookup.ToXyz(values, token), destination);
             destination[^1] = opacity;
         }

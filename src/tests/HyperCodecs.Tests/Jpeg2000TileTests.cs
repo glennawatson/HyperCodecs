@@ -136,7 +136,7 @@ public sealed class Jpeg2000TileTests
             for (var x = 0; x < sample.Size.Width; x++)
             {
                 var sampleValue = x < sample.TileSize.Width && y < sample.TileSize.Height ? ExpectedGray(original, x, y, wavelet) : Midpoint;
-                var pixel = pixels.Slice(((y * sample.Size.Width) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes);
+                var pixel = pixels.Slice(((y * sample.Size.Width) + x) * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
                 if (!pixel.SequenceEqual([sampleValue, sampleValue, sampleValue, byte.MaxValue]))
                 {
                     return false;
@@ -172,7 +172,7 @@ public sealed class Jpeg2000TileTests
     /// <param name="x">The column.</param>
     /// <param name="y">The row.</param>
     /// <returns>The sample value.</returns>
-    private static byte Gray(RedGreenBlueAlphaImage image, int x, int y) => image.Pixels.Span[((y * image.Size.Width) + x) * ImageSize.PixelBytes];
+    private static byte Gray(RedGreenBlueAlphaImage image, int x, int y) => image.Pixels.Span[((y * image.Size.Width) + x) * PixelSizes.RgbaBytes];
 
     /// <summary>Reads the released zero-decomposition source fixture.</summary>
     /// <param name="token">Cancels reading.</param>

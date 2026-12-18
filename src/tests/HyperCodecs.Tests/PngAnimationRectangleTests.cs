@@ -177,11 +177,11 @@ public sealed class PngAnimationRectangleTests
         var (size, bytes, x, y) = input;
         var canvas = new ImageSize(size.Width + x, size.Height + y);
         var output = new byte[canvas.RedGreenBlueAlphaByteCount];
-        var stride = canvas.Width * ImageSize.PixelBytes;
-        var rowLength = size.Width * ImageSize.PixelBytes;
+        var stride = canvas.Width * PixelSizes.RgbaBytes;
+        var rowLength = size.Width * PixelSizes.RgbaBytes;
         for (var row = 0; row < size.Height; row++)
         {
-            bytes.AsSpan(row * rowLength, rowLength).CopyTo(output.AsSpan(((row + y) * stride) + (x * ImageSize.PixelBytes)));
+            bytes.AsSpan(row * rowLength, rowLength).CopyTo(output.AsSpan(((row + y) * stride) + (x * PixelSizes.RgbaBytes)));
         }
 
         var still = new byte[canvas.RedGreenBlueAlphaByteCount];

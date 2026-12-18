@@ -5,8 +5,16 @@
 Only the latest released version of each package on NuGet is supported:
 
 - [HyperCodecs](https://www.nuget.org/packages/HyperCodecs/)
-- [HyperCodecs.Platform](https://www.nuget.org/packages/HyperCodecs.Platform/)
+- [HyperCodecs.Managed](https://www.nuget.org/packages/HyperCodecs.Managed/)
+- [HyperCodecs.Imaging](https://www.nuget.org/packages/HyperCodecs.Imaging/)
+- [HyperCodecs.Platform.Apple](https://www.nuget.org/packages/HyperCodecs.Platform.Apple/)
+- [HyperCodecs.Platform.Windows](https://www.nuget.org/packages/HyperCodecs.Platform.Windows/)
+- [HyperCodecs.Platform.Android](https://www.nuget.org/packages/HyperCodecs.Platform.Android/)
 - [HyperCodecs.Platform.Linux](https://www.nuget.org/packages/HyperCodecs.Platform.Linux/)
+- [HyperCodecs.Platform.Mac](https://www.nuget.org/packages/HyperCodecs.Platform.Mac/)
+- [HyperCodecs.Platform.iOS](https://www.nuget.org/packages/HyperCodecs.Platform.iOS/)
+- [HyperCodecs.Platform.tvOS](https://www.nuget.org/packages/HyperCodecs.Platform.tvOS/)
+- [HyperCodecs.Platform.MacCatalyst](https://www.nuget.org/packages/HyperCodecs.Platform.MacCatalyst/)
 
 Fixes ship in a new release; no patches are issued for earlier versions. Upgrade to the latest
 version before reporting an issue.

@@ -5,7 +5,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Jpeg;
 
 namespace HyperCodecs.Tests;
@@ -41,7 +40,7 @@ public sealed class JpegBlueGreenRedAlphaMatteTests
     private static bool MatchesEveryPair(CancellationToken cancellationToken)
     {
         const int Lanes = JpegDiscreteCosineTransformOrder.Side;
-        Span<byte> source = stackalloc byte[Lanes * ImageSize.PixelBytes];
+        Span<byte> source = stackalloc byte[Lanes * PixelSizes.RgbaBytes];
         for (var alpha = 0; alpha <= Maximum; alpha++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -88,9 +87,9 @@ public sealed class JpegBlueGreenRedAlphaMatteTests
     /// <param name="alpha">The common opacity of the four pixels.</param>
     private static void LoadSamples(Span<byte> source, int first, int alpha)
     {
-        for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
-            var value = first + (offset / ImageSize.PixelBytes);
+            var value = first + (offset / PixelSizes.RgbaBytes);
             source[offset] = (byte)value;
             source[offset + 1] = (byte)(value ^ alpha);
             source[offset + RedChannel] = (byte)(Maximum - value);
@@ -105,7 +104,7 @@ public sealed class JpegBlueGreenRedAlphaMatteTests
     /// <returns>Whether every colour channel matches the reference.</returns>
     private static bool MatchesVector(ReadOnlySpan<byte> source, Vector128<byte> result, int alpha)
     {
-        for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
             for (var channel = 0; channel <= RedChannel; channel++)
             {

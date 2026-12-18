@@ -73,7 +73,7 @@ public sealed class OpenExrTests
         var decoded = ImageDecoders.Decode(source, pixels, token);
 
         await Assert.That(decoded).IsEqualTo(new(Width, Height));
-        var matches = pixels.AsSpan(0, ImageSize.PixelBytes).SequenceEqual<byte>([byte.MaxValue, Quarter, 0, Half]);
+        var matches = pixels.AsSpan(0, PixelSizes.RgbaBytes).SequenceEqual<byte>([byte.MaxValue, Quarter, 0, Half]);
         await Assert.That(matches).IsTrue();
     }
 

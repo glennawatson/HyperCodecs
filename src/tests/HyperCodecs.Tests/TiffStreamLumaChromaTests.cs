@@ -239,12 +239,12 @@ public sealed class TiffStreamLumaChromaTests
     {
         while (!pixels.IsEmpty)
         {
-            if (!pixels[..ImageSize.PixelBytes].SequenceEqual(pixel))
+            if (!pixels[..PixelSizes.RgbaBytes].SequenceEqual(pixel))
             {
                 return false;
             }
 
-            pixels = pixels[ImageSize.PixelBytes..];
+            pixels = pixels[PixelSizes.RgbaBytes..];
         }
 
         return true;

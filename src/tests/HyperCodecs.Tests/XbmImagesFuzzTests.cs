@@ -72,9 +72,9 @@ public sealed class XbmImagesFuzzTests
         {
             for (var x = 0; x < size.Width; x += unitBits)
             {
-                var offset = ((y * size.Width) + x) * ImageSize.PixelBytes;
+                var offset = ((y * size.Width) + x) * PixelSizes.RgbaBytes;
                 var count = Math.Min(unitBits, size.Width - x);
-                var bits = CreateUnit(unitBits, random, expected.Slice(offset, count * ImageSize.PixelBytes));
+                var bits = CreateUnit(unitBits, random, expected.Slice(offset, count * PixelSizes.RgbaBytes));
                 _ = builder.Append(CultureInfo.InvariantCulture, $"0x{bits:x},");
             }
         }
@@ -90,14 +90,14 @@ public sealed class XbmImagesFuzzTests
     /// <returns>The corresponding XBM literal.</returns>
     private static int CreateUnit(int unitBits, SeededRandom random, Span<byte> expected)
     {
-        var width = expected.Length / ImageSize.PixelBytes;
+        var width = expected.Length / PixelSizes.RgbaBytes;
         var padding = random.Next(1 << (unitBits - width)) << width;
         var bits = padding;
         for (var bit = 0; bit < width; bit++)
         {
             var black = random.Next(ColorCount) == 0;
             bits |= (black ? 1 : 0) << bit;
-            var pixel = expected.Slice(bit * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = expected.Slice(bit * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             pixel[..^1].Fill(black ? (byte)0 : byte.MaxValue);
             pixel[^1] = byte.MaxValue;
         }

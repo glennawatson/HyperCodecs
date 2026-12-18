@@ -74,7 +74,7 @@ public class HyperCodecsJpegEncoderBenchmarks
         {
             for (var x = 0; x < Side; x++)
             {
-                var offset = ((y * Side) + x) * ImageSize.PixelBytes;
+                var offset = ((y * Side) + x) * PixelSizes.RgbaBytes;
                 _pixels[offset] = (byte)((x * byte.MaxValue) / Math.Max(1, Side - 1));
                 _pixels[offset + 1] = (byte)((y * byte.MaxValue) / Math.Max(1, Side - 1));
                 _gray[(y * Side) + x] = _pixels[offset + 1];
@@ -329,9 +329,9 @@ public class HyperCodecsJpegEncoderBenchmarks
         _threeBytePixels = new byte[Side * Side * RedGreenBlueBytes];
         _mattePixels = new byte[_pixels.Length];
         _opaquePixels = new byte[_pixels.Length];
-        for (var offset = 0; offset < _pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < _pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            _pixels.AsSpan(offset, RedGreenBlueBytes).CopyTo(_threeBytePixels.AsSpan(offset / ImageSize.PixelBytes * RedGreenBlueBytes));
+            _pixels.AsSpan(offset, RedGreenBlueBytes).CopyTo(_threeBytePixels.AsSpan(offset / PixelSizes.RgbaBytes * RedGreenBlueBytes));
             _mattePixels[offset] = _pixels[offset + LastColour];
             _mattePixels[offset + 1] = _pixels[offset + 1];
             _mattePixels[offset + LastColour] = _pixels[offset];

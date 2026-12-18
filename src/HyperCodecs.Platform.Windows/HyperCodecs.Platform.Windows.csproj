@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(HyperCodecsWindowsTargets)</TargetFrameworks>
+    <Description>WASAPI sound output, Media Foundation hardware video decoding and Windows Imaging Component image codecs for HyperCodecs on Windows.</Description>
+    <RootNamespace>HyperCodecs.Platform</RootNamespace>
+  </PropertyGroup>
+
+  <!-- NuGet package. Authors, licence and repository come from Directory.Build.props; MinVer sets the version. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>HyperCodecs.Platform.Windows</PackageId>
+    <Title>HyperCodecs.Platform.Windows</Title>
+    <PackageTags>audio;video;hardware;wasapi;mediafoundation;wic;h264;h265;windows</PackageTags>
+    <!-- The PDB is embedded in the assembly (DebugType embedded), so there is no separate symbol package. -->
+    <IncludeSymbols>false</IncludeSymbols>
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <!-- Packing keeps compiler state machines so Mono hosts can load the package; see HyperCodecs.csproj. -->
+  <PropertyGroup Condition="'$(_IsPacking)' == 'true' or '$(HyperCodecsPackageBuild)' == 'true' or $(GITHUB_WORKFLOW_REF.Contains('/release.yml'))">
+    <Features>$(Features.Replace('runtime-async=on', 'runtime-async=off'))</Features>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <CoreCompileCache Include="$(Features)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="README.md" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HyperCodecs\HyperCodecs.csproj" />
+    <ProjectReference Include="..\HyperCodecs.Managed\HyperCodecs.Managed.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HyperCodecs.Platform.Windows.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Benchmarks" />
+  </ItemGroup>
+</Project>

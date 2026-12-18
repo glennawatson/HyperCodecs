@@ -4,7 +4,6 @@
 
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Icc;
 
 namespace HyperCodecs.Tests;
@@ -64,7 +63,7 @@ public sealed class IccProfileValidationTests
     private const int LongRow = 300;
 
     /// <summary>The bytes of one blue-green-red-alpha pixel.</summary>
-    private const int Pixel = ImageSize.PixelBytes;
+    private const int Pixel = PixelSizes.RgbaBytes;
 
     /// <summary>The device gray code used by the packed gray tests.</summary>
     private const byte GrayCode = 0x40;

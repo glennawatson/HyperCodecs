@@ -66,7 +66,7 @@ internal static class JpegXrTestImages
             for (var x = 0; x < size.Width; x++)
             {
                 var colour = ((x / JpegXrWindow.MacroblockEdge) % columns) * ChannelCount;
-                var offset = ((y * size.Width) + x) * ImageSize.PixelBytes;
+                var offset = ((y * size.Width) + x) * PixelSizes.RgbaBytes;
                 pixels[offset + RedOffset] = colours[colour];
                 pixels[offset + GreenOffset] = colours[colour + 1];
                 pixels[offset + BlueOffset] = colours[colour + BlueOffset];

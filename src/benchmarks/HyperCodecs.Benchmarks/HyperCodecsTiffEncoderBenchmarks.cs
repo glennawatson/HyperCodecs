@@ -118,7 +118,7 @@ public class HyperCodecsTiffEncoderBenchmarks
     {
         const byte FlatSample = 0x7F;
         const int Blue = 2;
-        var stride = size.Width * ImageSize.PixelBytes;
+        var stride = size.Width * PixelSizes.RgbaBytes;
         for (var y = 0; y < size.Height; y++)
         {
             var row = pixels.Slice(y * stride, stride);
@@ -130,7 +130,7 @@ public class HyperCodecsTiffEncoderBenchmarks
 
             for (var x = 0; x < size.Width; x++)
             {
-                var pixel = row.Slice(x * ImageSize.PixelBytes, ImageSize.PixelBytes);
+                var pixel = row.Slice(x * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
                 pixel[0] = (byte)x;
                 pixel[1] = (byte)y;
                 pixel[Blue] = (byte)(x ^ y);

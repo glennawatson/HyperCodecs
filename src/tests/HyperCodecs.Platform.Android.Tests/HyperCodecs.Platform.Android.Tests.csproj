@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Runs on the device named by ANDROID_SERIAL; otherwise compile-only (see Directory.Build.targets). -->
+  <!-- Runs on the device named by ANDROID_SERIAL, so it is not in HyperCodecs.slnx. -->
   <PropertyGroup>
     <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
     <TargetFrameworks Condition="'$(HyperCodecsAndroidHost)' == 'true'">$(HyperCodecsAndroidTargets)</TargetFrameworks>
@@ -42,7 +42,8 @@
     <PackageReference Update="Microsoft.Testing.Extensions.CrashDump" ExcludeAssets="all" />
     <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
     <!-- The package has no plain .NET build, and every test source here is compiled for Android only. -->
-    <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != ''" />
+    <ProjectReference Include="..\..\HyperCodecs.Managed\HyperCodecs.Managed.csproj" />
+    <ProjectReference Include="..\..\HyperCodecs.Platform.Android\HyperCodecs.Platform.Android.csproj" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != ''" />
   </ItemGroup>
 
   <ItemGroup>

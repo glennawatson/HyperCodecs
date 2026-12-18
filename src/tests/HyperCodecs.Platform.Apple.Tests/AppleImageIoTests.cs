@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-#if IOS || TVOS || MACCATALYST
 using System.Buffers;
 using CsCheck;
 using HyperCodecs.Images;
@@ -98,4 +97,3 @@ public sealed class AppleImageIoTests
         return output[^1] == Guard && (!decoded || size == SampleSize);
     }
 }
-#endif

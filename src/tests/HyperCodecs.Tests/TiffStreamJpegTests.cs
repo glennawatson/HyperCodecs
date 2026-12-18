@@ -156,7 +156,7 @@ public sealed class TiffStreamJpegTests
         var strip = new ImageSize(Side, Side);
         var original = new byte[strip.RedGreenBlueAlphaByteCount];
         new SeededRandom(Seed).NextBytes(original);
-        for (var alpha = ImageSize.PixelBytes - 1; alpha < original.Length; alpha += ImageSize.PixelBytes)
+        for (var alpha = PixelSizes.RgbaBytes - 1; alpha < original.Length; alpha += PixelSizes.RgbaBytes)
         {
             original[alpha] = byte.MaxValue;
         }

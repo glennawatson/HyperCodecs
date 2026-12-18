@@ -185,7 +185,7 @@ internal sealed unsafe class VaApiH265Hardware : IH265Hardware, IDisposable
         var slice = picture.Slices[index];
         var header = slice.Header;
         var networkAbstractionLayer = picture.Bytes.Span.Slice(slice.Offset, slice.Length);
-        var dataStart = H265NetworkAbstractionLayer.HeaderBytes + header.Segment.DataOffset;
+        var dataStart = VaNalUnits.H265HeaderBytes + header.Segment.DataOffset;
         block.Clear();
         block.Set(VaH265Layout.SliceDataSize, (uint)slice.Length);
         block.Set(VaH265Layout.SliceDataByteOffset, (uint)dataStart);

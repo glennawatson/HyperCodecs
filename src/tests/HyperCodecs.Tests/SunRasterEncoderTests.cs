@@ -69,7 +69,7 @@ public sealed class SunRasterEncoderTests
     [Test]
     public async Task Encode_PreCancelled_DoesNotWriteHeader()
     {
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var output = new ArrayBufferWriter<byte>();
         var cancelled = new CancellationToken(canceled: true);
         await Assert.That(() => ImageEncoders.Encode(ImageFileFormat.SunRaster, pixels, new(1, 1), output, cancelled)).Throws<OperationCanceledException>();
@@ -87,7 +87,7 @@ public sealed class SunRasterEncoderTests
         var decoded = new byte[image.Pixels.Length];
         var size = ImageDecoders.Decode(output.WrittenMemory, decoded, cancellationToken);
         var expected = image.Pixels.ToArray();
-        for (var index = ImageSize.PixelBytes - 1; index < expected.Length; index += ImageSize.PixelBytes)
+        for (var index = PixelSizes.RgbaBytes - 1; index < expected.Length; index += PixelSizes.RgbaBytes)
         {
             expected[index] = byte.MaxValue;
         }
@@ -102,7 +102,7 @@ public sealed class SunRasterEncoderTests
     /// <returns>Whether both packing paths agree.</returns>
     private static bool PackedRowsAgree(Raster image)
     {
-        var row = image.Pixels.AsSpan(0, image.Size.Width * ImageSize.PixelBytes);
+        var row = image.Pixels.AsSpan(0, image.Size.Width * PixelSizes.RgbaBytes);
         var colorBytes = image.Size.Width * SunRasterHeader.ColorPlanes;
         var scalar = new byte[colorBytes];
         var vector = new byte[colorBytes];

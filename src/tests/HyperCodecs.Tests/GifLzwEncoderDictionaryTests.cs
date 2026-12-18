@@ -43,7 +43,7 @@ public sealed class GifLzwEncoderDictionaryTests
         await Assert.That(GifImage.Decode(output.WrittenMemory, decoded, cancellationToken)).IsEqualTo(size);
         for (var index = 0; index < indices.Length; index++)
         {
-            await Assert.That(decoded[index * ImageSize.PixelBytes]).IsEqualTo(indices[index]);
+            await Assert.That(decoded[index * PixelSizes.RgbaBytes]).IsEqualTo(indices[index]);
         }
     }
 

@@ -75,7 +75,7 @@ public sealed class EmfEncoderTests
     public async Task Encode_WrongPixelCount_LeavesDestinationUnchanged(int extraBytes, CancellationToken cancellationToken)
     {
         var output = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes + extraBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes + extraBytes];
         await Assert.That(() => EmfEncoder.Encode(pixels, new(1, 1), output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
@@ -98,7 +98,7 @@ public sealed class EmfEncoderTests
     public async Task Encode_PreCancelled_LeavesDestinationUnchanged()
     {
         var output = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var token = new CancellationToken(canceled: true);
         await Assert.That(() => EmfEncoder.Encode(pixels, new(1, 1), output, token)).Throws<OperationCanceledException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
@@ -148,8 +148,8 @@ public sealed class EmfEncoderTests
     /// <returns>Whether replay matches the specified alpha treatment.</returns>
     private static bool MatchesOpaque(ReadOnlySpan<byte> source, ReadOnlySpan<byte> decoded)
     {
-        const int ColorBytes = ImageSize.PixelBytes - 1;
-        for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
+        const int ColorBytes = PixelSizes.RgbaBytes - 1;
+        for (var offset = 0; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
             if (!source.Slice(offset, ColorBytes).SequenceEqual(decoded.Slice(offset, ColorBytes)) || decoded[offset + ColorBytes] != byte.MaxValue)
             {

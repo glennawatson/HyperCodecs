@@ -147,10 +147,10 @@ public sealed class PsdEncoderTests
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < Width; index++)
         {
-            var offset = index * ImageSize.PixelBytes;
+            var offset = index * PixelSizes.RgbaBytes;
             pixels[offset] = (byte)index;
             pixels[offset + 1] = (byte)(byte.MaxValue - index);
-            pixels[offset + ImageSize.PixelBytes - 1] = 1;
+            pixels[offset + PixelSizes.RgbaBytes - 1] = 1;
         }
 
         await AssertRoundTripAsync(new(size, pixels, false), large: false, cancellationToken);
@@ -166,7 +166,7 @@ public sealed class PsdEncoderTests
         var (size, pixels, opaque) = sample;
         if (opaque)
         {
-            for (var offset = ImageSize.PixelBytes - 1; offset < pixels.Length; offset += ImageSize.PixelBytes)
+            for (var offset = PixelSizes.RgbaBytes - 1; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
             {
                 pixels[offset] = byte.MaxValue;
             }

@@ -28,15 +28,15 @@ public class PremultipliedBlueGreenRedAlphaBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         const int Period = 16;
         const byte HalfAlpha = 128;
-        _source = new byte[Width * ImageSize.PixelBytes];
+        _source = new byte[Width * PixelSizes.RgbaBytes];
         _destination = new byte[_source.Length];
         _source.AsSpan().Fill(0x40);
         for (var index = 0; index < Width; index++)
         {
-            _source[(index * ImageSize.PixelBytes) + Alpha] = !Opaque && index % Period == 0 ? HalfAlpha : byte.MaxValue;
+            _source[(index * PixelSizes.RgbaBytes) + Alpha] = !Opaque && index % Period == 0 ? HalfAlpha : byte.MaxValue;
         }
     }
 

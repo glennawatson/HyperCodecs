@@ -254,11 +254,11 @@ public sealed class TiffFaxImagesTests
         for (var y = 0; y < size.Height; y++)
         {
             var row = packed.Slice(y * stride, stride);
-            var pixels = redGreenBlueAlpha[(y * size.Width * ImageSize.PixelBytes)..];
+            var pixels = redGreenBlueAlpha[(y * size.Width * PixelSizes.RgbaBytes)..];
             for (var x = 0; x < size.Width; x++)
             {
                 var white = (row[x / Bits] & (1 << (Bits - 1 - (x % Bits)))) != 0;
-                if (white != (pixels[x * ImageSize.PixelBytes] == byte.MaxValue))
+                if (white != (pixels[x * PixelSizes.RgbaBytes] == byte.MaxValue))
                 {
                     return false;
                 }

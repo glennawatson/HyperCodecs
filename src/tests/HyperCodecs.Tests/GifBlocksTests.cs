@@ -28,7 +28,7 @@ public sealed class GifBlocksTests
     {
         var source = Convert.FromHexString($"{Screen}{extension}{Image}");
         var raster = GifImages.OpenFirstImage(source, GifFirstImageReadMode.PdfCompatible, cancellationToken);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         raster.DecodeBlueGreenRedAlpha32(output, cancellationToken);
         await Assert.That(Convert.ToHexString(output)).IsEqualTo("3C2B1AFF");
     }
@@ -53,7 +53,7 @@ public sealed class GifBlocksTests
     public async Task AnimationLookups_StreamWithoutImages_Throw(CancellationToken cancellationToken)
     {
         var source = Convert.FromHexString($"{Screen}3B");
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => GifAnimation.GetFrameDelayCentiseconds(source, 0, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => GifAnimation.DecodeFrame(source, 0, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
     }

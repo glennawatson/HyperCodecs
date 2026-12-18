@@ -6,18 +6,18 @@ HyperCodecs implements media formats in managed C# for .NET 10 and .NET 11. You 
 
 | Area | Where to work |
 | --- | --- |
-| Managed codecs and container formats | `src/HyperCodecs`, with audio, images, video and container code in their own folders |
-| Windows, Apple and Android backends | `src/HyperCodecs.Platform`, with platform-specific code in `Platforms/` |
-| Types every platform package declares | `src/HyperCodecs.Platform/Platforms/common`, compiled into each package |
+| Shared contracts and helpers | `src/HyperCodecs` |
+| Managed codecs and container formats | `src/HyperCodecs.Managed`, with audio, images, video and container code in their own folders |
+| Windows and Android backends | `src/HyperCodecs.Platform.Windows` and `src/HyperCodecs.Platform.Android` |
 | Linux sound and hardware video | `src/HyperCodecs.Platform.Linux` |
-| macOS sound, hardware video and images | `src/HyperCodecs.Mac`, with the Apple framework code shared with iOS and tvOS in `src/Shared/Apple` |
+| Apple sound, hardware video and images | `src/HyperCodecs.Platform.Apple`, used by `HyperCodecs.Platform.Mac`, `.iOS`, `.tvOS` and `.MacCatalyst` |
 | TUnit and CsCheck tests every system runs | `src/tests/HyperCodecs.Tests` |
-| Tests of one system | `src/tests/HyperCodecs.Platform.Linux.Tests`, `HyperCodecs.Platform.Windows.Tests` and `HyperCodecs.Mac.Tests` |
+| Tests of one system | `src/tests/HyperCodecs.Platform.Linux.Tests`, `.Windows.Tests`, `.Mac.Tests`, `.Apple.Tests` and `.Android.Tests` |
 | Tests each of those systems runs against its own package | `src/tests/PlatformShared` and `PlatformImageShared` |
 | BenchmarkDotNet workloads and the allocation harness | `src/benchmarks/HyperCodecs.Benchmarks` and `src/tools` |
 | Benchmarks of one system | `src/benchmarks/HyperCodecs.Linux.Benchmarks`, `HyperCodecs.Mac.Benchmarks` and `HyperCodecs.Windows.Benchmarks`, with shared ones in `PlatformBenchmarks` |
 
-The main package must work without any platform package or native library. Keep the public entry point with the format or media area it serves. For example, a new image writer may be called directly for format-specific options or through `ImageEncoders` for its default profile. The implementation folder should own the wire format, not the shared dispatch code.
+`HyperCodecs.Managed` must work without any platform package or native library. Keep the public entry point with the format or media area it serves. For example, a new image writer may be called directly for format-specific options or through `ImageEncoders` for its default profile. The implementation folder should own the wire format, not the shared dispatch code.
 
 ## Work from the format specification
 

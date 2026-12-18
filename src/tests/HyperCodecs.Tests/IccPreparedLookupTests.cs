@@ -4,7 +4,6 @@
 
 using System.Text;
 using CsCheck;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Icc;
 
 namespace HyperCodecs.Tests;
@@ -19,7 +18,7 @@ public sealed class IccPreparedLookupTests
     private const int ByteBits = 8;
 
     /// <summary>The bytes in one blue-green-red-alpha pixel.</summary>
-    private const int BlueGreenRedAlpha = ImageSize.PixelBytes;
+    private const int BlueGreenRedAlpha = PixelSizes.RgbaBytes;
 
     /// <summary>The bytes in one red-green-blue pixel.</summary>
     private const int RedGreenBlue = IccLookupTestInput.Outputs;

@@ -197,11 +197,11 @@ public sealed class Jp2OpacityTests
     /// <returns>Whether each pixel is correct.</returns>
     private static bool MatchesGray(ReadOnlySpan<byte> result, ReadOnlySpan<byte> reference, bool empty, bool premultiplied)
     {
-        for (var offset = 0; offset < result.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < result.Length; offset += PixelSizes.RgbaBytes)
         {
             var colour = empty ? Midpoint : reference[offset];
             var sample = premultiplied ? Math.Min(byte.MaxValue, ((colour * byte.MaxValue) + (Midpoint / sizeof(ushort))) / Midpoint) : colour;
-            if (!result.Slice(offset, ImageSize.PixelBytes).SequenceEqual([(byte)sample, (byte)sample, (byte)sample, Midpoint]))
+            if (!result.Slice(offset, PixelSizes.RgbaBytes).SequenceEqual([(byte)sample, (byte)sample, (byte)sample, Midpoint]))
             {
                 return false;
             }
@@ -216,9 +216,9 @@ public sealed class Jp2OpacityTests
     /// <returns>Whether all four bytes of each pixel agree.</returns>
     private static bool MatchesSwap(ReadOnlySpan<byte> source, ReadOnlySpan<byte> result)
     {
-        for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
-            if (!result.Slice(offset, ImageSize.PixelBytes).SequenceEqual([source[offset + BlueOffset], source[offset + 1], source[offset], source[offset + AlphaOffset]]))
+            if (!result.Slice(offset, PixelSizes.RgbaBytes).SequenceEqual([source[offset + BlueOffset], source[offset + 1], source[offset], source[offset + AlphaOffset]]))
             {
                 return false;
             }

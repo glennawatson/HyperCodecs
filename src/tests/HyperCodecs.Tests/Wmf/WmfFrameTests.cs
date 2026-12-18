@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.Wmf;
 using static HyperCodecs.Tests.Wmf.WmfTestFile;
 
@@ -59,7 +58,7 @@ public sealed class WmfFrameTests
     [Test]
     public async Task ReadSize_BitmapWithoutWindow_UsesTheDestination(CancellationToken cancellationToken)
     {
-        var bitmap = Bitmap(BitmapSide, -BitmapSide, 0x20, new byte[BitmapSide * BitmapSide * ImageSize.PixelBytes]);
+        var bitmap = Bitmap(BitmapSide, -BitmapSide, 0x20, new byte[BitmapSide * BitmapSide * PixelSizes.RgbaBytes]);
         var file = Create(0, Stretch(SourceCopy, [BitmapSide, BitmapSide, 0, 0], [FirstColumn, FirstRow, BitmapSide, BitmapSide], bitmap));
 
         await Assert.That(WmfImage.ReadSize(file, cancellationToken)).IsEqualTo(new(BitmapSide, BitmapSide));

@@ -46,7 +46,7 @@ public class HyperCodecsPngEncodeBenchmarks
         {
             for (var x = 0; x < Size; x++)
             {
-                var offset = ((y * Size) + x) * ImageSize.PixelBytes;
+                var offset = ((y * Size) + x) * PixelSizes.RgbaBytes;
                 _pixels[offset] = (byte)x;
                 _pixels[offset + 1] = (byte)y;
                 _pixels[offset + Blue] = (byte)(x + y);

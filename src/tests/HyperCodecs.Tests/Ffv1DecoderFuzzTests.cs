@@ -146,7 +146,7 @@ public sealed partial class Ffv1DecoderFuzzTests
         var format = new Ffv1Format(random.Next(1, side), random.Next(1, side), PixelFormatOf(layout))
         {
             Coding = !wide && random.Next(Either) == 0 ? Ffv1Coding.GolombRice : Ffv1Coding.Range,
-            BitsPerSample = wide ? random.Next(FewestWideBits, MostWideBits + 1) : VideoFrame.ByteSampleBits,
+            BitsPerSample = wide ? random.Next(FewestWideBits, MostWideBits + 1) : PixelSizes.ByteSampleBits,
         };
         var configuration = new ArrayBufferWriter<byte>();
         Ffv1Encoder.WriteConfiguration(format, configuration, CancellationToken.None);
@@ -198,7 +198,7 @@ public sealed partial class Ffv1DecoderFuzzTests
     private static void WriteFrame(Ffv1Format format, ushort[][] planes, ArrayBufferWriter<byte> destination)
     {
         var chroma = planes.Length > 1;
-        if (format.BitsPerSample > VideoFrame.ByteSampleBits)
+        if (format.BitsPerSample > PixelSizes.ByteSampleBits)
         {
             if (chroma)
             {
@@ -286,7 +286,7 @@ public sealed partial class Ffv1DecoderFuzzTests
         /// <returns>Whether the frame matches.</returns>
         internal bool Matches(VideoFrame frame)
         {
-            var wide = Format.BitsPerSample > VideoFrame.ByteSampleBits;
+            var wide = Format.BitsPerSample > PixelSizes.ByteSampleBits;
             return Planes[0].AsSpan().SequenceEqual(wide ? frame.Y16 : [.. frame.Y.Select(static sample => (ushort)sample)]);
         }
     }

@@ -96,6 +96,6 @@ public class HyperCodecsImageBenchmarks
     public byte RenderSvg()
     {
         SvgRenderer.Render(Artwork, Size, _pixels, CancellationToken.None);
-        return _pixels[(_pixels.Length / ImageSize.PixelBytes) * sizeof(ushort)];
+        return _pixels[(_pixels.Length / PixelSizes.RgbaBytes) * sizeof(ushort)];
     }
 }

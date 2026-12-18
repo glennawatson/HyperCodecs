@@ -33,13 +33,13 @@ public sealed class Jpeg2000SampleRowsTests
         var encoded = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePackedJpx(
             packed,
-            new(size, ImageSize.PixelBytes, Jpeg2000SamplePrecision.ByteBits),
+            new(size, PixelSizes.RgbaBytes, Jpeg2000SamplePrecision.ByteBits),
             Jpeg2000EncodingOptions.Default,
             new(Jpeg2000ColorSpace.Srgb, Jpeg2000AlphaAssociation.Straight, default),
             encoded,
             token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(encoded.WrittenSpan, token);
-        var planes = new Jpeg2000ComponentPlane[ImageSize.PixelBytes];
+        var planes = new Jpeg2000ComponentPlane[PixelSizes.RgbaBytes];
         var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         var samples = new int[layout.SampleCount];
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
@@ -228,7 +228,7 @@ public sealed class Jpeg2000SampleRowsTests
         const int Alpha = 3;
         const byte Extra = 0xF3;
         var width = rows.Size.Width;
-        var count = width * ImageSize.PixelBytes;
+        var count = width * PixelSizes.RgbaBytes;
         var original = packed.Slice(count, count);
         var color = new byte[count + 1];
         var alpha = new byte[width + 1];
@@ -238,7 +238,7 @@ public sealed class Jpeg2000SampleRowsTests
         var matches = MatchesPixels(original, color, [Blue, 1, 0]) && alpha[^1] == Extra;
         for (var x = 0; x < width; x++)
         {
-            matches &= alpha[x] == original[(x * ImageSize.PixelBytes) + Alpha];
+            matches &= alpha[x] == original[(x * PixelSizes.RgbaBytes) + Alpha];
         }
 
         rows.CopyRow(1, [Alpha, Blue, 1, 0], color, token);
@@ -253,11 +253,11 @@ public sealed class Jpeg2000SampleRowsTests
     private static bool MatchesPixels(ReadOnlySpan<byte> source, ReadOnlySpan<byte> destination, ReadOnlySpan<int> channels)
     {
         var matches = true;
-        for (var x = 0; x < source.Length / ImageSize.PixelBytes; x++)
+        for (var x = 0; x < source.Length / PixelSizes.RgbaBytes; x++)
         {
             for (var index = 0; index < channels.Length; index++)
             {
-                matches &= destination[(x * channels.Length) + index] == source[(x * ImageSize.PixelBytes) + channels[index]];
+                matches &= destination[(x * channels.Length) + index] == source[(x * PixelSizes.RgbaBytes) + channels[index]];
             }
         }
 

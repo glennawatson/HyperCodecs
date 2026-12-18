@@ -36,7 +36,7 @@ public class FitsQuantizedImageBenchmarks
     private readonly float[] _native = new float[Width * Height];
 
     /// <summary>The caller-owned grayscale output.</summary>
-    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The compressed source produced before measurement.</summary>
     private byte[] _file = [];

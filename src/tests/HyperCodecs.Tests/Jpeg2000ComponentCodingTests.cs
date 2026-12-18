@@ -98,7 +98,7 @@ public sealed class Jpeg2000ComponentCodingTests
     {
         const float QuantizationStep = 0.5F;
         const int Tolerance = 1;
-        const int Pixels = ImageSize.PixelBytes;
+        const int Pixels = PixelSizes.RgbaBytes;
         var options = Shape(Jpeg2000Progression.ResolutionLayerComponentPosition) with { Patterned = false };
         var encoded = Jpeg2000SubsampledInput.Build(options, [new(1, 1), new(1, 1), new(1, 1)], new(Alternate, 1, SmallPrecinct, QuantizationStep), token);
         var redGreenBlueAlpha = new byte[options.Size.RedGreenBlueAlphaByteCount];
@@ -163,7 +163,7 @@ public sealed class Jpeg2000ComponentCodingTests
         var matches = true;
         for (var index = 0; index < area; index++)
         {
-            var pixel = pixels.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = pixels.AsSpan(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             matches &= pixel[0] == samples[index] && pixel[1] == samples[area + index] && pixel[Jpeg2000Header.ColorComponents - 1] == samples[samples.Length - area + index];
         }
 

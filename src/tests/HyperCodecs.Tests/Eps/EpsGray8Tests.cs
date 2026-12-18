@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Text;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Eps;
 
 namespace HyperCodecs.Tests.Eps;
@@ -12,7 +11,7 @@ namespace HyperCodecs.Tests.Eps;
 public sealed class EpsGray8Tests
 {
     /// <summary>The number of output bytes for one block.</summary>
-    private const int BlockBytes = EpsGray8.PixelsPerBlock * ImageSize.PixelBytes;
+    private const int BlockBytes = EpsGray8.PixelsPerBlock * PixelSizes.RgbaBytes;
 
     /// <summary>Gets sixteen valid digits.</summary>
     private static ReadOnlySpan<byte> Digits => "00FF10ef7A80c3D9"u8;

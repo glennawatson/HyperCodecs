@@ -138,7 +138,7 @@ public sealed class BigTiffTests
     public async Task DecodeAsync_SparseLumaChromaUsesDefaultSubsampling(CancellationToken cancellationToken)
     {
         await using var source = new SparseBigTiffStream(subsampled: true);
-        var redGreenBlueAlpha = new byte[ImageSize.PixelBytes];
+        var redGreenBlueAlpha = new byte[PixelSizes.RgbaBytes];
         await Assert.That(await TiffStreams.DecodeAsync(source, redGreenBlueAlpha, cancellationToken)).IsEqualTo(new(1, 1));
         await Assert.That(Convert.ToHexString(redGreenBlueAlpha)).IsEqualTo("646464FF");
     }

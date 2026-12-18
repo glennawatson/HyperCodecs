@@ -15,7 +15,7 @@ public class HyperCodecsJpegXtBenchmarks
     private const ushort Side = 257;
 
     /// <summary>The number of interleaved output components.</summary>
-    private const int SampleCount = Side * Side * ImageSize.PixelBytes;
+    private const int SampleCount = Side * Side * PixelSizes.RgbaBytes;
 
     /// <summary>The caller-owned RGBA8 destination.</summary>
     private readonly byte[] _pixels = new byte[SampleCount];

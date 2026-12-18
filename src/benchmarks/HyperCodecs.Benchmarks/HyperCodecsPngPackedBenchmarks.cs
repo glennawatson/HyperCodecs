@@ -56,12 +56,12 @@ public class HyperCodecsPngPackedBenchmarks
             }
         }
 
-        const int Blue = ImageSize.PixelBytes - sizeof(ushort);
-        const int Alpha = ImageSize.PixelBytes - 1;
-        _palette = new byte[entries * ImageSize.PixelBytes];
+        const int Blue = PixelSizes.RgbaBytes - sizeof(ushort);
+        const int Alpha = PixelSizes.RgbaBytes - 1;
+        _palette = new byte[entries * PixelSizes.RgbaBytes];
         for (var index = 0; index < entries; index++)
         {
-            var start = index * ImageSize.PixelBytes;
+            var start = index * PixelSizes.RgbaBytes;
             _palette[start] = (byte)index;
             _palette[start + 1] = (byte)(byte.MaxValue - index);
             _palette[start + Blue] = (byte)(index ^ 0x55);

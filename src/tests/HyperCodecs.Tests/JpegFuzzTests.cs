@@ -132,11 +132,11 @@ public sealed class JpegFuzzTests
     /// <returns>The opaque RGBA8 pixels.</returns>
     private static byte[] Pixels()
     {
-        var pixels = new byte[Width * Height * ImageSize.PixelBytes];
+        var pixels = new byte[Width * Height * PixelSizes.RgbaBytes];
         for (var index = 0; index < Width * Height; index++)
         {
             var value = ((index % Width * Spread) + (index / Width * Spread)) % (byte.MaxValue + 1);
-            var offset = index * ImageSize.PixelBytes;
+            var offset = index * PixelSizes.RgbaBytes;
             pixels[offset] = (byte)value;
             pixels[offset + GreenOffset] = (byte)((value + ChannelOffset) % (byte.MaxValue + 1));
             pixels[offset + BlueOffset] = (byte)(byte.MaxValue - value);
@@ -154,7 +154,7 @@ public sealed class JpegFuzzTests
         var gray = new byte[Width * Height];
         for (var index = 0; index < gray.Length; index++)
         {
-            gray[index] = pixels[index * ImageSize.PixelBytes];
+            gray[index] = pixels[index * PixelSizes.RgbaBytes];
         }
 
         return gray;

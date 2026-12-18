@@ -369,8 +369,8 @@ public sealed class ScreenVideoVersionOneTests
         var first = ScreenVideoDecoding.Decode(decoder, packet, true);
         decoder.Recycle(first);
         decoder.Recycle(new(Side, Side, 0));
-        decoder.Recycle(new(Side, Side, 0, 1, 0, VideoFrame.ByteSampleBits));
-        decoder.Recycle(new(Side, Side, 0, 0, 1, VideoFrame.ByteSampleBits));
+        decoder.Recycle(new(Side, Side, 0, 1, 0, PixelSizes.ByteSampleBits));
+        decoder.Recycle(new(Side, Side, 0, 0, 1, PixelSizes.ByteSampleBits));
         decoder.Recycle(new(Side, Side, 0, 0, 0, WideSampleBits));
         var second = ScreenVideoDecoding.Decode(decoder, packet, true);
         await Assert.That(second).IsSameReferenceAs(first);

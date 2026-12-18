@@ -38,7 +38,7 @@ public sealed class FitsIntegerPreviewBoundsTests
         samples[^1] = maximum;
         var writer = new ArrayBufferWriter<byte>();
         FitsImages.EncodeSamples(samples, [Count], FitsScaling.Identity, writer, token);
-        var automatic = new byte[Count * ImageSize.PixelBytes];
+        var automatic = new byte[Count * PixelSizes.RgbaBytes];
         var explicitWindow = new byte[automatic.Length];
         _ = FitsImages.Decode(writer.WrittenSpan, automatic, token);
         _ = FitsImages.Decode(writer.WrittenSpan, explicitWindow, new(0, 0), new(double.CreateChecked(minimum), double.CreateChecked(maximum)), token);

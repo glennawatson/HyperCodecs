@@ -85,11 +85,11 @@ public class WebpAnimationBenchmarks
     {
         const int Green = 1;
         const int Blue = 2;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            var index = offset / ImageSize.PixelBytes;
+            var index = offset / PixelSizes.RgbaBytes;
             pixels[offset] = (byte)(index + phase);
             pixels[offset + Green] = (byte)(index >> 1);
             pixels[offset + Blue] = (byte)(index * phase);

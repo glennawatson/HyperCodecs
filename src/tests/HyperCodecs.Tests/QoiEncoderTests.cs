@@ -68,7 +68,7 @@ public sealed class QoiEncoderTests
         const int Height = 43;
         var size = new ImageSize(Width, Height);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-        for (var alpha = ImageSize.PixelBytes - 1; alpha < pixels.Length; alpha += ImageSize.PixelBytes)
+        for (var alpha = PixelSizes.RgbaBytes - 1; alpha < pixels.Length; alpha += PixelSizes.RgbaBytes)
         {
             pixels[alpha] = byte.MaxValue;
         }
@@ -93,7 +93,7 @@ public sealed class QoiEncoderTests
         using var canceled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         await canceled.CancelAsync();
         var writer = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => QoiEncoder.Encode(pixels, new(1, 1), writer, canceled.Token)).Throws<OperationCanceledException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }
@@ -149,13 +149,13 @@ public sealed class QoiEncoderTests
     /// <param name="cancellationToken">Cancels sample generation.</param>
     private static void RepeatPixels(Span<byte> pixels, int repeat, CancellationToken cancellationToken)
     {
-        var groupLength = repeat * ImageSize.PixelBytes;
+        var groupLength = repeat * PixelSizes.RgbaBytes;
         while (!pixels.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var length = Math.Min(pixels.Length, groupLength);
-            var pixel = pixels[..ImageSize.PixelBytes];
-            for (var offset = ImageSize.PixelBytes; offset < length; offset += ImageSize.PixelBytes)
+            var pixel = pixels[..PixelSizes.RgbaBytes];
+            for (var offset = PixelSizes.RgbaBytes; offset < length; offset += PixelSizes.RgbaBytes)
             {
                 pixel.CopyTo(pixels[offset..]);
             }

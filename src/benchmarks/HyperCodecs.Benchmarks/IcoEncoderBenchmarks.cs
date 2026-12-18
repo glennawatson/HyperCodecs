@@ -41,8 +41,8 @@ public class IcoEncoderBenchmarks
         _size = new(Side, Side);
         _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         new SeededRandom(PixelSeed).NextBytes(_pixels);
-        const int alpha = ImageSize.PixelBytes - 1;
-        for (var offset = alpha; offset < _pixels.Length; offset += AlphaPeriod * ImageSize.PixelBytes)
+        const int alpha = PixelSizes.RgbaBytes - 1;
+        for (var offset = alpha; offset < _pixels.Length; offset += AlphaPeriod * PixelSizes.RgbaBytes)
         {
             _pixels[offset] = 0;
         }

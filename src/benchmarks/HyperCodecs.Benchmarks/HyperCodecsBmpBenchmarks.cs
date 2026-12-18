@@ -41,7 +41,7 @@ public class HyperCodecsBmpBenchmarks
     private readonly byte[] _source = new byte[PixelOffset + (RowStride * Height)];
 
     /// <summary>The reused packed output.</summary>
-    private readonly byte[] _pixels = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _pixels = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The 32-bit bitmap with masks that require a byte permutation.</summary>
     private byte[] _masked = [];
@@ -99,7 +99,7 @@ public class HyperCodecsBmpBenchmarks
     [Benchmark]
     public byte DecodeBmpRowScalar()
     {
-        BmpBlueGreenRedRows.Decode(_source.AsSpan(PixelOffset, RowStride), _pixels.AsSpan(0, Width * ImageSize.PixelBytes), BmpBlueGreenRedRows.BlueGreenRedBytes, vectorize: false);
+        BmpBlueGreenRedRows.Decode(_source.AsSpan(PixelOffset, RowStride), _pixels.AsSpan(0, Width * PixelSizes.RgbaBytes), BmpBlueGreenRedRows.BlueGreenRedBytes, vectorize: false);
         return _pixels[0];
     }
 
@@ -110,7 +110,7 @@ public class HyperCodecsBmpBenchmarks
     {
         BmpBlueGreenRedRows.Decode(
             _source.AsSpan(PixelOffset, RowStride),
-            _pixels.AsSpan(0, Width * ImageSize.PixelBytes),
+            _pixels.AsSpan(0, Width * PixelSizes.RgbaBytes),
             BmpBlueGreenRedRows.BlueGreenRedBytes,
             BmpBlueGreenRedRows.IsShuffleAccelerated);
         return _pixels[0];

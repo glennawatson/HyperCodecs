@@ -68,7 +68,7 @@ public sealed class Jpeg2000LabRowsTests
         Convert(file, default, result, [], premultiplied: false, token);
         await Assert.That(result.AsSpan().SequenceEqual<byte>([0, 0, 0, byte.MaxValue, byte.MaxValue, byte.MaxValue, Grey, Grey, Grey])).IsTrue();
 
-        var redGreenBlueAlpha = new byte[PackedRedGreenBlueSamples.PixelBytes * ImageSize.PixelBytes];
+        var redGreenBlueAlpha = new byte[PackedRedGreenBlueSamples.PixelBytes * PixelSizes.RgbaBytes];
         var size = ImageDecoders.Decode(file, redGreenBlueAlpha, token);
         await Assert.That(size).IsEqualTo(new(PackedRedGreenBlueSamples.PixelBytes, 1));
         byte[] expected = [0, 0, 0, byte.MaxValue, byte.MaxValue, byte.MaxValue, byte.MaxValue, byte.MaxValue, Grey, Grey, Grey, byte.MaxValue];
@@ -126,11 +126,11 @@ public sealed class Jpeg2000LabRowsTests
         const int RedGreenOffset = 120;
         const int InverseAlpha = 3;
         var parameters = StandardParameters(D50) with { A = new(GreenRedRange, RedGreenOffset) };
-        var packed = new byte[width * ImageSize.PixelBytes];
+        var packed = new byte[width * PixelSizes.RgbaBytes];
         ReadOnlySpan<byte> associated = [Partial, RedGreenOffset / InverseAlpha, NeutralBlueYellow / InverseAlpha, Partial];
         associated.CopyTo(packed);
-        associated.CopyTo(packed.AsSpan(packed.Length - ImageSize.PixelBytes));
-        var file = Encode(packed, ImageSize.PixelBytes, parameters, token);
+        associated.CopyTo(packed.AsSpan(packed.Length - PixelSizes.RgbaBytes));
+        var file = Encode(packed, PixelSizes.RgbaBytes, parameters, token);
         var result = new byte[PackedRedGreenBlueSamples.PixelBytes * width];
         var expected = new byte[result.Length];
         expected.AsSpan(0, PackedRedGreenBlueSamples.PixelBytes).Fill(byte.MaxValue);
@@ -149,7 +149,7 @@ public sealed class Jpeg2000LabRowsTests
         _ = ImageDecoders.Decode(file, redGreenBlueAlpha, token);
         for (var x = 0; x < width; x++)
         {
-            var index = x * ImageSize.PixelBytes;
+            var index = x * PixelSizes.RgbaBytes;
             await Assert.That(redGreenBlueAlpha.AsSpan(
                 index,
                 PackedRedGreenBlueSamples.PixelBytes).SequenceEqual(expected.AsSpan(x * PackedRedGreenBlueSamples.PixelBytes, PackedRedGreenBlueSamples.PixelBytes))).IsTrue();
@@ -267,13 +267,13 @@ public sealed class Jpeg2000LabRowsTests
             new(new(1, 1), 0, 0, 0, 1, 1, new(Jpeg2000SamplePrecision.ByteBits, false)),
             new(new(1, 1), 1, 0, 0, 1, 1, new(Jpeg2000SamplePrecision.ByteBits, false)),
             new(new(1, 1), BlueOffset, 0, 0, 1, 1, new(Jpeg2000SamplePrecision.ByteBits, false)),
-            new(new(1, 1), ImageSize.PixelBytes - 1, 0, 0, 1, 1, new(Jpeg2000SamplePrecision.ByteBits, false)),
+            new(new(1, 1), PixelSizes.RgbaBytes - 1, 0, 0, 1, 1, new(Jpeg2000SamplePrecision.ByteBits, false)),
         };
         var writer = new ArrayBufferWriter<byte>();
         var options = new Jpeg2000FileOptions(Jpeg2000ColorSpace.CieLab, Jpeg2000AlphaAssociation.Premultiplied, default);
         Jpeg2000Encoder.EncodePlanarJpx([MidLightness, NeutralGreenRed, NeutralBlueYellow, 1], new(1, 1), planes, Jpeg2000EncodingOptions.Default, options, writer, token);
         var file = writer.WrittenSpan.ToArray();
-        file[file.AsSpan().IndexOf<byte>([0xFF, 0x51]) + SizeComponentsOffset + ((ImageSize.PixelBytes - 1) * SizeComponentBytes)] = SignedByte;
+        file[file.AsSpan().IndexOf<byte>([0xFF, 0x51]) + SizeComponentsOffset + ((PixelSizes.RgbaBytes - 1) * SizeComponentBytes)] = SignedByte;
         var result = new byte[PackedRedGreenBlueSamples.PixelBytes];
 
         await Assert.That(() => Convert(file, default, result, new byte[1], premultiplied: true, token)).Throws<InvalidDataException>().WithMessageContaining("opacity");
@@ -286,7 +286,7 @@ public sealed class Jpeg2000LabRowsTests
     public async Task CopyLabRowAsRedGreenBlue_TransparentAssociatedPixels_AreBlack(CancellationToken token)
     {
         const int Width = 7;
-        var file = Encode(new byte[Width * ImageSize.PixelBytes], ImageSize.PixelBytes, null, token);
+        var file = Encode(new byte[Width * PixelSizes.RgbaBytes], PixelSizes.RgbaBytes, null, token);
         var result = new byte[PackedRedGreenBlueSamples.PixelBytes * Width];
         result.AsSpan().Fill(byte.MaxValue);
 
@@ -304,7 +304,7 @@ public sealed class Jpeg2000LabRowsTests
     private static byte[] Encode(ReadOnlySpan<byte> source, int channels, Jpeg2000CieLabParameters? parameters, CancellationToken token)
     {
         var writer = new ArrayBufferWriter<byte>();
-        var association = channels == ImageSize.PixelBytes ? Jpeg2000AlphaAssociation.Premultiplied : default;
+        var association = channels == PixelSizes.RgbaBytes ? Jpeg2000AlphaAssociation.Premultiplied : default;
         var file = new Jpeg2000FileOptions(Jpeg2000ColorSpace.CieLab, association, default) { CieLabParameters = parameters };
         Jpeg2000Encoder.EncodePackedJpx(source, new(new(source.Length / channels, 1), channels, Jpeg2000SamplePrecision.ByteBits), Jpeg2000EncodingOptions.Default, file, writer, token);
         return writer.WrittenSpan.ToArray();
@@ -320,7 +320,7 @@ public sealed class Jpeg2000LabRowsTests
     private static void Convert(ReadOnlySpan<byte> file, IccXyz? white, Span<byte> output, Span<byte> opacity, bool premultiplied, CancellationToken token)
     {
         var metadata = Jpeg2000Decoder.GetFileMetadata(file, token);
-        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[ImageSize.PixelBytes];
+        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[PixelSizes.RgbaBytes];
         var information = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         var samples = new int[information.SampleCount];
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
@@ -334,7 +334,7 @@ public sealed class Jpeg2000LabRowsTests
             return;
         }
 
-        rows.CopyLabRowAsRedGreenBlue(0, layout, output, ImageSize.PixelBytes - 1, premultiplied, opacity, token);
+        rows.CopyLabRowAsRedGreenBlue(0, layout, output, PixelSizes.RgbaBytes - 1, premultiplied, opacity, token);
     }
 
     /// <summary>Returns the usual eight-bit range/offset values with an explicit white.</summary>

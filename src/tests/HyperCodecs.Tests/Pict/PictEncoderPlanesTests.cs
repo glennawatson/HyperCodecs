@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.Pict;
 
 namespace HyperCodecs.Tests.Pict;
@@ -29,9 +28,9 @@ public sealed class PictEncoderPlanesTests
 
         for (var index = 0; index < Samples; index++)
         {
-            await Assert.That(red[index]).IsEqualTo(source[index * ImageSize.PixelBytes]);
-            await Assert.That(green[index]).IsEqualTo(source[(index * ImageSize.PixelBytes) + 1]);
-            await Assert.That(blue[index]).IsEqualTo(source[(index * ImageSize.PixelBytes) + 0x02]);
+            await Assert.That(red[index]).IsEqualTo(source[index * PixelSizes.RgbaBytes]);
+            await Assert.That(green[index]).IsEqualTo(source[(index * PixelSizes.RgbaBytes) + 1]);
+            await Assert.That(blue[index]).IsEqualTo(source[(index * PixelSizes.RgbaBytes) + 0x02]);
         }
     }
 
@@ -53,7 +52,7 @@ public sealed class PictEncoderPlanesTests
     /// <returns>The pixels.</returns>
     private static byte[] Pixels()
     {
-        var bytes = new byte[Samples * ImageSize.PixelBytes];
+        var bytes = new byte[Samples * PixelSizes.RgbaBytes];
         for (var index = 0; index < bytes.Length; index++)
         {
             bytes[index] = (byte)((index * 0x0D) + 0x05);

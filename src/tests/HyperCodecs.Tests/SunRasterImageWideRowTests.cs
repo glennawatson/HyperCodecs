@@ -36,8 +36,8 @@ public sealed class SunRasterImageWideRowTests
 
         await Assert.That(ImageDecoders.Decode(source, pixels, cancellationToken)).IsEqualTo(new(Width, 1));
         await Assert.That(pixels[0]).IsEqualTo((byte)0x11);
-        await Assert.That(pixels[((LongRunPixels - 1) * ImageSize.PixelBytes) + 0x02]).IsEqualTo((byte)0x11);
-        await Assert.That(pixels[LongRunPixels * ImageSize.PixelBytes]).IsEqualTo((byte)0x22);
+        await Assert.That(pixels[((LongRunPixels - 1) * PixelSizes.RgbaBytes) + 0x02]).IsEqualTo((byte)0x11);
+        await Assert.That(pixels[LongRunPixels * PixelSizes.RgbaBytes]).IsEqualTo((byte)0x22);
         await Assert.That(pixels[^1]).IsEqualTo(byte.MaxValue);
     }
 }

@@ -20,7 +20,7 @@ public sealed class XbmDecodeLimitTests
     public async Task Decode_ValueOutsideUnit_Throws(string value, CancellationToken cancellationToken)
     {
         var source = Encoding.ASCII.GetBytes($"#define a_width 1\n#define a_height 1\nstatic char a_bits[] = {{ {value} }};");
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => XbmImages.Decode(source, output, cancellationToken)).Throws<InvalidDataException>();
     }
 

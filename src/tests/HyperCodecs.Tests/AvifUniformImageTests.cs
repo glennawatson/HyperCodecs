@@ -26,10 +26,10 @@ public sealed class AvifUniformImageTests
     {
         ImageSize size = new(Side, Side);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            pixels.AsSpan(offset, ImageSize.PixelBytes).Fill(gray);
-            pixels[offset + ImageSize.PixelBytes - 1] = byte.MaxValue;
+            pixels.AsSpan(offset, PixelSizes.RgbaBytes).Fill(gray);
+            pixels[offset + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
         }
 
         var writer = new ArrayBufferWriter<byte>();

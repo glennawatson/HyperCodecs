@@ -89,9 +89,9 @@ public class KtxImageBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        for (var offset = 0; offset < _pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < _pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            var pixel = offset / ImageSize.PixelBytes;
+            var pixel = offset / PixelSizes.RgbaBytes;
             var row = pixel / RasterWidth;
             var column = pixel % RasterWidth;
             _pixels[offset] = unchecked((byte)column);
@@ -181,7 +181,7 @@ public class KtxImageBenchmarks
     {
         byte[] result = [.. version1];
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(Ktx1FormatOffset), BlueGreenRedAlphaFormat);
-        for (var offset = Ktx1HeaderBytes; offset < result.Length; offset += ImageSize.PixelBytes)
+        for (var offset = Ktx1HeaderBytes; offset < result.Length; offset += PixelSizes.RgbaBytes)
         {
             result[offset] = version1[offset + BlueOffset];
             result[offset + BlueOffset] = version1[offset];

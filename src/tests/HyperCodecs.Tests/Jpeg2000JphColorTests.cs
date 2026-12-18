@@ -42,7 +42,7 @@ public sealed class Jpeg2000JphColorTests
     public async Task Decode_JphGrayIccProfile_Renders(CancellationToken token)
     {
         var file = Wrap([AnyIcc, 0, 0, .. IccRenderingTestProfile.CreateGray(lab: false)], token);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
 
         var size = ImageDecoders.Decode(file, pixels, token);
 
@@ -57,7 +57,7 @@ public sealed class Jpeg2000JphColorTests
     {
         var file = Wrap([AnyIcc, 0, 0, .. IccRenderingTestProfile.CreateGray(lab: true)], token);
 
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
 
         await Assert.That(() => ImageDecoders.Decode(file, pixels, token)).Throws<NotSupportedException>();
     }
@@ -69,7 +69,7 @@ public sealed class Jpeg2000JphColorTests
     public async Task Decode_JphParameterizedUnknownMatrix_IsNotSupported(CancellationToken token)
     {
         var file = Wrap([Parameterized, 0, 0, 0, Primaries, 0, Transfer, 0, UnknownMatrix, FullRange], token);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
 
         await Assert.That(() => ImageDecoders.Decode(file, pixels, token)).Throws<NotSupportedException>();
     }
@@ -81,7 +81,7 @@ public sealed class Jpeg2000JphColorTests
     public async Task Decode_JphParameterizedWrongLength_RejectsData(CancellationToken token)
     {
         var file = Wrap([Parameterized, 0, 0, 0, Primaries, 0, Transfer], token);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
 
         await Assert.That(() => ImageDecoders.Decode(file, pixels, token)).Throws<InvalidDataException>();
     }

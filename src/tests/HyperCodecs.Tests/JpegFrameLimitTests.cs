@@ -49,7 +49,7 @@ public sealed class JpegFrameLimitTests
             JpegTestStream.SequentialScan(JpegTestStream.Selector(JpegTestStream.FirstComponent, 0)),
             JpegTestStream.Entropy(EmptyBlock),
             JpegTestStream.End());
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<NotSupportedException>();
     }
 
@@ -72,7 +72,7 @@ public sealed class JpegFrameLimitTests
             JpegTestStream.SequentialScan(JpegTestStream.Selector(JpegTestStream.FirstComponent, 0)),
             JpegTestStream.Entropy(EmptyBlock),
             JpegTestStream.End());
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -145,7 +145,7 @@ public sealed class JpegFrameLimitTests
             JpegTestStream.Entropy(EmptyBlock),
             JpegTestStream.Segment((JpegMarker)DefineLinesMarker, lines),
             JpegTestStream.End());
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 

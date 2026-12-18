@@ -85,12 +85,12 @@ public sealed class FitsImagesFuzzTests
     private static async Task AssertGrayRoundTripAsync(GraySamples generated, CancellationToken cancellationToken)
     {
         const int Blue = 2;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var (size, samples) = generated;
         var expected = new byte[size.RedGreenBlueAlphaByteCount];
         for (var pixel = 0; pixel < samples.Length; pixel++)
         {
-            var index = pixel * ImageSize.PixelBytes;
+            var index = pixel * PixelSizes.RgbaBytes;
             expected[index] = samples[pixel];
             expected[index + 1] = samples[pixel];
             expected[index + Blue] = samples[pixel];

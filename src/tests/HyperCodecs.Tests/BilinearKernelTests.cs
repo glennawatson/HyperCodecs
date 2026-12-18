@@ -35,13 +35,13 @@ public sealed class BilinearKernelTests
     public async Task Write_ColorRows_ScalarMatchesVector(bool straightAlpha, bool transparent)
     {
         var random = new SeededRandom(Seed);
-        var top = new byte[InputWidth * ImageSize.PixelBytes];
-        var bottom = new byte[InputWidth * ImageSize.PixelBytes];
+        var top = new byte[InputWidth * PixelSizes.RgbaBytes];
+        var bottom = new byte[InputWidth * PixelSizes.RgbaBytes];
         random.NextBytes(top);
         random.NextBytes(bottom);
         if (transparent)
         {
-            for (var alpha = ImageSize.PixelBytes - 1; alpha < top.Length; alpha += ImageSize.PixelBytes)
+            for (var alpha = PixelSizes.RgbaBytes - 1; alpha < top.Length; alpha += PixelSizes.RgbaBytes)
             {
                 top[alpha] = 0;
                 bottom[alpha] = 0;
@@ -49,7 +49,7 @@ public sealed class BilinearKernelTests
         }
 
         var columns = Columns();
-        var scalar = new byte[OutputWidth * ImageSize.PixelBytes];
+        var scalar = new byte[OutputWidth * PixelSizes.RgbaBytes];
         var vector = new byte[scalar.Length];
         BilinearColor.Write(top, bottom, columns, scalar, Vertical, straightAlpha, vectorize: false);
         BilinearColor.Write(top, bottom, columns, vector, Vertical, straightAlpha, vectorize: true);

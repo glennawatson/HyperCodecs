@@ -74,6 +74,6 @@ public class HyperCodecsEpsBenchmarks
     {
         EpsImages.Render(Artwork, Size, _pixels, CancellationToken.None);
         const int Middle = Side / sizeof(ushort);
-        return _pixels[((Middle * Side) + Middle) * ImageSize.PixelBytes];
+        return _pixels[((Middle * Side) + Middle) * PixelSizes.RgbaBytes];
     }
 }

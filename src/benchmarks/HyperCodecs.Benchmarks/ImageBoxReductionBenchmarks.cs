@@ -44,7 +44,7 @@ public class ImageBoxReductionBenchmarks
     public void Setup()
     {
         const int Seed = 103;
-        var channels = Layout == ImageResampleLayout.Gray8 ? 1 : ImageSize.PixelBytes;
+        var channels = Layout == ImageResampleLayout.Gray8 ? 1 : PixelSizes.RgbaBytes;
         var reduced = ImageEdits.GetBoxReducedSize(Source, Factor, Layout);
         _size = new(Width / Factor, Height / Factor);
         _pixels = new byte[Width * Height * channels];

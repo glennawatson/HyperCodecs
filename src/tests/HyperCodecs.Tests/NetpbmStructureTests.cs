@@ -37,7 +37,7 @@ public sealed class NetpbmStructureTests
     public async Task Decode_MalformedStream_Throws(string text, CancellationToken cancellationToken)
     {
         var source = Encoding.Latin1.GetBytes(text);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -51,7 +51,7 @@ public sealed class NetpbmStructureTests
     public async Task Decode_UnknownTuple_Throws(string text, CancellationToken cancellationToken)
     {
         var source = Encoding.Latin1.GetBytes(text);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, output, cancellationToken)).Throws<NotSupportedException>();
     }
 
@@ -81,7 +81,7 @@ public sealed class NetpbmStructureTests
         var tupleLine = tuple.Length == 0 ? string.Empty : $"TUPLTYPE {tuple}\n";
         var header = $"P7\n# comment\n\nWIDTH 1\nHEIGHT 1\nDEPTH {depth}\nMAXVAL {maximum}\n{tupleLine}ENDHDR\n";
         byte[] source = [.. Encoding.Latin1.GetBytes(header), .. new byte[depth]];
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(ImageDecoders.Decode(source, output, cancellationToken)).IsEqualTo(new(1, 1));
     }
 

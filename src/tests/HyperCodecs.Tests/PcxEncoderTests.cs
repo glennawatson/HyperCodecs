@@ -89,7 +89,7 @@ public sealed class PcxEncoderTests
         const byte Padding = 0xD2;
         cancellationToken.ThrowIfCancellationRequested();
         var stride = width + (width & 1);
-        var pixels = RandomData.Bytes(width, width * ImageSize.PixelBytes);
+        var pixels = RandomData.Bytes(width, width * PixelSizes.RgbaBytes);
         var expected = new byte[stride * PcxHeader.RedGreenBluePlanes];
         expected.AsSpan().Fill(Padding);
         var actual = expected.AsSpan().ToArray();
@@ -109,10 +109,10 @@ public sealed class PcxEncoderTests
         const byte Second = 0xFF;
         var size = new ImageSize(Width, 1);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            var pixel = pixels.AsSpan(offset, ImageSize.PixelBytes);
-            var even = ((offset / ImageSize.PixelBytes) & 1) == 0;
+            var pixel = pixels.AsSpan(offset, PixelSizes.RgbaBytes);
+            var even = ((offset / PixelSizes.RgbaBytes) & 1) == 0;
             pixel.Fill(even ? First : Second);
             pixel[^1] = 0;
         }
@@ -146,7 +146,7 @@ public sealed class PcxEncoderTests
         using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         await cancelled.CancelAsync();
         var writer = new ArrayBufferWriter<byte>();
-        await Assert.That(() => PcxEncoder.Encode(new byte[ImageSize.PixelBytes], new(1, 1), writer, cancelled.Token)).Throws<OperationCanceledException>();
+        await Assert.That(() => PcxEncoder.Encode(new byte[PixelSizes.RgbaBytes], new(1, 1), writer, cancelled.Token)).Throws<OperationCanceledException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }
 
@@ -173,7 +173,7 @@ public sealed class PcxEncoderTests
         var decoded = new byte[pixels.Length];
         var decodedSize = ImageDecoders.Decode(writer.WrittenMemory, decoded, cancellationToken);
         var expected = pixels.AsSpan().ToArray();
-        for (var index = ImageSize.PixelBytes - 1; index < expected.Length; index += ImageSize.PixelBytes)
+        for (var index = PixelSizes.RgbaBytes - 1; index < expected.Length; index += PixelSizes.RgbaBytes)
         {
             expected[index] = byte.MaxValue;
         }

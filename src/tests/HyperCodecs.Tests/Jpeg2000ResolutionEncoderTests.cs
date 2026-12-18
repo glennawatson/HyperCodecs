@@ -285,7 +285,7 @@ public sealed class Jpeg2000ResolutionEncoderTests
     public async Task EncodeJp2_InvalidLevels_LeavesOutputUntouched(int levels, CancellationToken token)
     {
         var writer = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => Jpeg2000Encoder.EncodeJp2(pixels, new(1, 1), levels, writer, token)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }
@@ -306,7 +306,7 @@ public sealed class Jpeg2000ResolutionEncoderTests
         else
         {
             Jpeg2000Encoder.EncodeCodestream(pixels, layout.Size, layout.Levels, writer, token);
-            for (var index = ImageSize.PixelBytes - 1; index < pixels.Length; index += ImageSize.PixelBytes)
+            for (var index = PixelSizes.RgbaBytes - 1; index < pixels.Length; index += PixelSizes.RgbaBytes)
             {
                 pixels[index] = byte.MaxValue;
             }

@@ -67,7 +67,7 @@ public sealed class JpegLosslessStreamTests
     public async Task Decode_InvalidLossless_ThrowsInvalidData(JpegLosslessScenario scenario, CancellationToken cancellationToken)
     {
         var source = Build(scenario);
-        var destination = new byte[Row * Row * ImageSize.PixelBytes];
+        var destination = new byte[Row * Row * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 

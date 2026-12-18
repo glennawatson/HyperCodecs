@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.JpegLs;
 using static HyperCodecs.Tests.JpegLsTestStream;
 
@@ -126,7 +125,7 @@ public sealed class JpegLsMarkersTests
         ];
         foreach (var stream in streams)
         {
-            await Assert.That(() => JpegLsImage.Decode(stream, new byte[ImageSize.PixelBytes], cancellationToken)).Throws<InvalidDataException>();
+            await Assert.That(() => JpegLsImage.Decode(stream, new byte[PixelSizes.RgbaBytes], cancellationToken)).Throws<InvalidDataException>();
         }
     }
 }

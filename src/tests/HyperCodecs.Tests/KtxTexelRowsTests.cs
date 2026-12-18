@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.Ktx;
 
 namespace HyperCodecs.Tests;
@@ -34,16 +33,16 @@ public sealed class KtxTexelRowsTests
         var texel = Convert.FromHexString(texelHexadecimal);
         var redGreenBlueAlpha = Convert.FromHexString(redGreenBlueAlphaHexadecimal);
         var source = new byte[TexelCount * texel.Length];
-        var output = new byte[TexelCount * ImageSize.PixelBytes];
+        var output = new byte[TexelCount * PixelSizes.RgbaBytes];
         for (var offset = 0; offset < source.Length; offset += texel.Length)
         {
             texel.AsSpan().CopyTo(source.AsSpan(offset));
         }
 
         KtxTexelRows.Convert(source, output, format, bigEndian: false);
-        for (var offset = 0; offset < output.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < output.Length; offset += PixelSizes.RgbaBytes)
         {
-            await Assert.That(output.AsSpan(offset, ImageSize.PixelBytes).SequenceEqual(redGreenBlueAlpha)).IsTrue();
+            await Assert.That(output.AsSpan(offset, PixelSizes.RgbaBytes).SequenceEqual(redGreenBlueAlpha)).IsTrue();
         }
     }
 

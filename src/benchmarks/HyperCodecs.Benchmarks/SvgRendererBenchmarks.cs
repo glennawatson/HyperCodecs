@@ -63,7 +63,7 @@ public class SvgRendererBenchmarks
     public byte RenderSvgSymbolInstances()
     {
         SvgRenderer.Render(Artwork, Size, _pixels, CancellationToken.None);
-        return _pixels[((SampleCoordinate * Width) + SampleCoordinate) * ImageSize.PixelBytes];
+        return _pixels[((SampleCoordinate * Width) + SampleCoordinate) * PixelSizes.RgbaBytes];
     }
 
     /// <summary>Renders a clipped graphic with a silhouette union, a hole and an intersecting clip.</summary>
@@ -72,7 +72,7 @@ public class SvgRendererBenchmarks
     public byte RenderSvgClipPaths()
     {
         SvgRenderer.Render(ClippedArtwork, Size, _pixels, CancellationToken.None);
-        return _pixels[((SampleCoordinate * Width) + SampleCoordinate) * ImageSize.PixelBytes];
+        return _pixels[((SampleCoordinate * Width) + SampleCoordinate) * PixelSizes.RgbaBytes];
     }
 
     /// <summary>Renders an embedded PNG through the normal SVG render entry point.</summary>
@@ -81,7 +81,7 @@ public class SvgRendererBenchmarks
     public byte RenderEmbeddedPng()
     {
         SvgRenderer.Render(RasterArtwork, Size, _pixels, CancellationToken.None);
-        return _pixels[((SampleCoordinate * Width) + SampleCoordinate) * ImageSize.PixelBytes];
+        return _pixels[((SampleCoordinate * Width) + SampleCoordinate) * PixelSizes.RgbaBytes];
     }
 
     /// <summary>Encodes the source before benchmark measurements begin.</summary>
@@ -89,11 +89,11 @@ public class SvgRendererBenchmarks
     private static byte[] CreateRasterArtwork()
     {
         var pixels = new byte[Size.RedGreenBlueAlphaByteCount];
-        for (var position = 0; position < pixels.Length; position += ImageSize.PixelBytes)
+        for (var position = 0; position < pixels.Length; position += PixelSizes.RgbaBytes)
         {
             pixels[position] = (byte)position;
             pixels[position + 1] = (byte)(position / Width);
-            pixels[position + ImageSize.PixelBytes - 1] = byte.MaxValue;
+            pixels[position + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
         }
 
         var encoded = new ArrayBufferWriter<byte>();

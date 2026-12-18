@@ -160,14 +160,14 @@ public sealed class JpegLsEncoderTests
             for (var interleave = 0; interleave <= (int)JpegLsInterleave.Sample; interleave++)
             {
                 var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-                for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+                for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
                 {
                     pixels[offset] = 1;
                     pixels[offset + 1] = GreenSample;
                     pixels[offset + BlueIndex] = BlueSample;
                 }
 
-                pixels[(width + (width / InterruptionDivisor)) * ImageSize.PixelBytes] = 0;
+                pixels[(width + (width / InterruptionDivisor)) * PixelSizes.RgbaBytes] = 0;
                 await CheckRoundTripAsync(new(size, (JpegLsInterleave)interleave, pixels, false), cancellationToken);
             }
         }
@@ -209,7 +209,7 @@ public sealed class JpegLsEncoderTests
     {
         const int Blue = 2;
         const int Alpha = 3;
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             pixels[offset + Alpha] = byte.MaxValue;
             if (!gray)

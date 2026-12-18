@@ -258,7 +258,7 @@ public sealed class Av1StillUnitTests
     [Test]
     public async Task Encode_UniformWhite_RoundTrips(CancellationToken cancellationToken)
     {
-        var pixels = new byte[SmallBlock * SmallBlock * ImageSize.PixelBytes];
+        var pixels = new byte[SmallBlock * SmallBlock * PixelSizes.RgbaBytes];
         pixels.AsSpan().Fill(byte.MaxValue);
         var writer = new System.Buffers.ArrayBufferWriter<byte>();
         AvifEncoder.Encode(pixels, new(SmallBlock, SmallBlock), writer, cancellationToken);

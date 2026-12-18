@@ -121,7 +121,7 @@ public sealed class ImageBoxReductionTests
         var expected = new byte[size.RedGreenBlueAlphaByteCount];
         var actual = new byte[size.RedGreenBlueAlphaByteCount];
         var box = new ImageSize(((side - 1) / factor) + 1, ((side - 1) / factor) + 1);
-        var reduced = Reference(samples, source, factor, ImageSize.PixelBytes, alphaWeighted: false);
+        var reduced = Reference(samples, source, factor, PixelSizes.RgbaBytes, alphaWeighted: false);
         ImageEdits.ResizeBilinear(reduced, box, size, ImageResampleLayout.RedGreenBlueUnused8, expected, cancellationToken);
 
         ImageEdits.Downsample(samples, source, size, ImageResampleLayout.RedGreenBlueUnused8, actual, cancellationToken);
@@ -188,7 +188,7 @@ public sealed class ImageBoxReductionTests
     /// <returns>Whether each output sample agrees.</returns>
     private static bool CheckLayout(BoxCase sample, ImageResampleLayout layout, CancellationToken cancellationToken)
     {
-        var channels = layout == ImageResampleLayout.Gray8 ? 1 : ImageSize.PixelBytes;
+        var channels = layout == ImageResampleLayout.Gray8 ? 1 : PixelSizes.RgbaBytes;
         var pixels = new byte[sample.Size.Width * sample.Size.Height * channels];
         new SeededRandom(sample.Seed).NextBytes(pixels);
         var expected = Reference(pixels, sample.Size, sample.Factor, channels, layout == ImageResampleLayout.RedGreenBlueAlpha8);

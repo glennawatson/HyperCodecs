@@ -85,7 +85,7 @@ public sealed class OpenExrEncoderTests
     [Test]
     public async Task Encode_SpecialFloatSamples_PreservesExactBits(CancellationToken cancellationToken)
     {
-        var size = new ImageSize(SpecialBits.Length / ImageSize.PixelBytes, 1);
+        var size = new ImageSize(SpecialBits.Length / PixelSizes.RgbaBytes, 1);
         var destination = new ArrayBufferWriter<byte>();
         OpenExrImages.Encode(MemoryMarshal.Cast<uint, float>(SpecialBits), size, destination, cancellationToken);
         var output = new float[SpecialBits.Length];
@@ -139,11 +139,11 @@ public sealed class OpenExrEncoderTests
         var output = new byte[pixels.Length];
         var actual = ImageDecoders.Decode(destination.WrittenMemory, output, cancellationToken);
         var expected = pixels.ToArray();
-        for (var index = 0; index < expected.Length; index += ImageSize.PixelBytes)
+        for (var index = 0; index < expected.Length; index += PixelSizes.RgbaBytes)
         {
-            if (expected[index + ImageSize.PixelBytes - 1] == 0)
+            if (expected[index + PixelSizes.RgbaBytes - 1] == 0)
             {
-                expected.AsSpan(index, ImageSize.PixelBytes).Clear();
+                expected.AsSpan(index, PixelSizes.RgbaBytes).Clear();
             }
         }
 

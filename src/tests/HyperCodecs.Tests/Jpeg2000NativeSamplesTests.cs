@@ -68,7 +68,7 @@ public sealed class Jpeg2000NativeSamplesTests
         _ = Jpeg2000Decoder.DecodeComponents(encoded, output, token);
         for (var index = 0; index < output.Length; index++)
         {
-            await Assert.That(output[index]).IsEqualTo(reference[index * ImageSize.PixelBytes] - Midpoint + sampleBias);
+            await Assert.That(output[index]).IsEqualTo(reference[index * PixelSizes.RgbaBytes] - Midpoint + sampleBias);
         }
     }
 
@@ -194,7 +194,7 @@ public sealed class Jpeg2000NativeSamplesTests
         const int Layers = 2;
         const int Levels = 2;
         const int Tile = 16;
-        const int Channels = ImageSize.PixelBytes;
+        const int Channels = PixelSizes.RgbaBytes;
         var (size, lossy, seed) = sample;
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         new SeededRandom(seed).NextBytes(pixels);
@@ -215,13 +215,13 @@ public sealed class Jpeg2000NativeSamplesTests
     private static bool MatchesPacked(ReadOnlySpan<int> planes, ReadOnlySpan<byte> packed, int components)
     {
         const int GrayAndAlpha = 2;
-        var area = packed.Length / ImageSize.PixelBytes;
+        var area = packed.Length / PixelSizes.RgbaBytes;
         for (var component = 0; component < components; component++)
         {
-            var channel = components == GrayAndAlpha && component == 1 ? ImageSize.PixelBytes - 1 : component;
+            var channel = components == GrayAndAlpha && component == 1 ? PixelSizes.RgbaBytes - 1 : component;
             for (var index = 0; index < area; index++)
             {
-                if (planes[(component * area) + index] != packed[(index * ImageSize.PixelBytes) + channel])
+                if (planes[(component * area) + index] != packed[(index * PixelSizes.RgbaBytes) + channel])
                 {
                     return false;
                 }

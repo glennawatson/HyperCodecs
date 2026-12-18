@@ -102,7 +102,7 @@ public class HyperCodecsMpegVideoDecodeBenchmarks
             0x00, 0x00, 0x01, 0xB5, 0x14, 0x8A, 0x00, 0x01, 0x00, 0x80,
         ];
         configuration[FirstDimensionByte] = (byte)(width >> DimensionNibbleBits);
-        configuration[SecondDimensionByte] = (byte)(((width & LowNibbleMask) << DimensionNibbleBits) | (height >> VideoFrame.ByteSampleBits));
+        configuration[SecondDimensionByte] = (byte)(((width & LowNibbleMask) << DimensionNibbleBits) | (height >> PixelSizes.ByteSampleBits));
         configuration[ThirdDimensionByte] = (byte)height;
         return configuration;
     }
@@ -116,7 +116,7 @@ public class HyperCodecsMpegVideoDecodeBenchmarks
     private static void FillPicture(MediaPacket packet, int columns, int rows, bool predicted, bool negative)
     {
         const int StartCodeBytes = sizeof(uint);
-        const int ByteBits = VideoFrame.ByteSampleBits;
+        const int ByteBits = PixelSizes.ByteSampleBits;
         var header = GetHeader(predicted);
         var macroblockBits = predicted ? PredictedMacroblockBits : IntraMacroblockBits;
         var sliceBytes = (SliceHeaderBits + (columns * macroblockBits) + ByteBits - 1) / ByteBits;
@@ -166,7 +166,7 @@ public class HyperCodecsMpegVideoDecodeBenchmarks
 
             bits.Write(AddressAndType, AddressAndTypeBits);
             bits.Write(LumaBlocks, LumaBits);
-            bits.Write(ChromaBlocks, VideoFrame.ByteSampleBits);
+            bits.Write(ChromaBlocks, PixelSizes.ByteSampleBits);
         }
 
         _ = bits.Complete();

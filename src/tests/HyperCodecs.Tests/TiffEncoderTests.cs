@@ -65,7 +65,7 @@ public sealed class TiffEncoderTests
         const int StripTablesOffset = 206;
         var size = new ImageSize(width, height);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-        var rowBytes = width * ImageSize.PixelBytes;
+        var rowBytes = width * PixelSizes.RgbaBytes;
         for (var row = 0; row < height; row++)
         {
             pixels.AsSpan(row * rowBytes, rowBytes).Fill((byte)(row + 1));
@@ -92,7 +92,7 @@ public sealed class TiffEncoderTests
     {
         const int Width = 513;
         const int Height = 37;
-        const int RowLength = Width * ImageSize.PixelBytes;
+        const int RowLength = Width * PixelSizes.RgbaBytes;
         var size = new ImageSize(Width, Height);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var row = 0; row < Height; row++)
@@ -176,7 +176,7 @@ public sealed class TiffEncoderTests
         for (var index = 0; index < pixels.Length; index++)
         {
             var residual = index < LiteralCount ? index : index - LiteralCount;
-            var predecessor = index < ImageSize.PixelBytes ? 0 : pixels[index - ImageSize.PixelBytes];
+            var predecessor = index < PixelSizes.RgbaBytes ? 0 : pixels[index - PixelSizes.RgbaBytes];
             pixels[index] = unchecked((byte)(residual + predecessor));
         }
 

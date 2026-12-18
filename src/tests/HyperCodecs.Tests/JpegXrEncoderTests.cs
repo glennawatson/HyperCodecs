@@ -61,7 +61,7 @@ public sealed class JpegXrEncoderTests
         const string Seed = "0N0XIzNsQ0O2";
         var sizes = Gen.Select(Gen.Int[1, MaximumWidth], Gen.Int[1, MaximumHeight], static (width, height) => new ImageSize(width, height));
         var images = sizes.SelectMany(static size =>
-            Gen.Byte.Array[BlockCount(size) * ImageSize.PixelBytes].Select(palette => new BlockImage(size, palette)));
+            Gen.Byte.Array[BlockCount(size) * PixelSizes.RgbaBytes].Select(palette => new BlockImage(size, palette)));
         await images.SampleAsync(image => CheckRoundtripAsync(image, cancellationToken), seed: Seed, iter: Trials, threads: 1);
     }
 
@@ -84,7 +84,7 @@ public sealed class JpegXrEncoderTests
     public async Task Encode_PreCancelled_LeavesDestinationUnchanged()
     {
         var writer = new ArrayBufferWriter<byte>();
-        var input = new byte[ImageSize.PixelBytes];
+        var input = new byte[PixelSizes.RgbaBytes];
         var cancellationToken = new CancellationToken(canceled: true);
         await Assert.That(() => JpegXrEncoder.Encode(input, new(1, 1), writer, cancellationToken)).Throws<OperationCanceledException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
@@ -132,11 +132,11 @@ public sealed class JpegXrEncoderTests
             var rowBlock = (row / BlockEdge) * columns;
             for (var column = 0; column < size.Width; column++)
             {
-                var offset = ((row * size.Width) + column) * ImageSize.PixelBytes;
-                var sample = (rowBlock + (column / BlockEdge)) * ImageSize.PixelBytes;
-                palette.Slice(sample, ImageSize.PixelBytes).CopyTo(input[offset..]);
-                palette.Slice(sample, ImageSize.PixelBytes - 1).CopyTo(expected[offset..]);
-                expected[offset + ImageSize.PixelBytes - 1] = byte.MaxValue;
+                var offset = ((row * size.Width) + column) * PixelSizes.RgbaBytes;
+                var sample = (rowBlock + (column / BlockEdge)) * PixelSizes.RgbaBytes;
+                palette.Slice(sample, PixelSizes.RgbaBytes).CopyTo(input[offset..]);
+                palette.Slice(sample, PixelSizes.RgbaBytes - 1).CopyTo(expected[offset..]);
+                expected[offset + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
             }
         }
     }

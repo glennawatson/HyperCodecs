@@ -56,7 +56,7 @@ public sealed class NetpbmEncoderTests
         const int PackedLength = 513;
         var size = new ImageSize(Width, 1);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-        pixels.AsSpan(0, pixels.Length - ImageSize.PixelBytes).Fill(byte.MaxValue);
+        pixels.AsSpan(0, pixels.Length - PixelSizes.RgbaBytes).Fill(byte.MaxValue);
         var writer = new ArrayBufferWriter<byte>();
         NetpbmEncoder.EncodePbm(pixels, size, writer, cancellationToken);
         var header = "P4\n4097 1\n"u8;
@@ -154,7 +154,7 @@ public sealed class NetpbmEncoderTests
     {
         const int BitsPerByte = NetpbmGrayRaster.BitsPerByte;
         cancellationToken.ThrowIfCancellationRequested();
-        var pixels = RandomData.Bytes(width, width * ImageSize.PixelBytes);
+        var pixels = RandomData.Bytes(width, width * PixelSizes.RgbaBytes);
         var gray = new byte[width];
         var grayScalar = new byte[width];
         var bitmap = new byte[(width + BitsPerByte - 1) / BitsPerByte];
@@ -177,9 +177,9 @@ public sealed class NetpbmEncoderTests
     [Arguments(17)]
     public async Task PackRedGreenBlue_VectorAndScalarKernels_ProduceIdenticalBytes(int width, CancellationToken cancellationToken)
     {
-        const int RedGreenBlueBytes = ImageSize.PixelBytes - 1;
+        const int RedGreenBlueBytes = PixelSizes.RgbaBytes - 1;
         cancellationToken.ThrowIfCancellationRequested();
-        var sample = RandomData.Bytes(width, width * ImageSize.PixelBytes);
+        var sample = RandomData.Bytes(width, width * PixelSizes.RgbaBytes);
         var fallback = new byte[width * RedGreenBlueBytes];
         var accelerated = new byte[fallback.Length];
         PackedRedGreenBlueSamples.Copy(sample, fallback, blueGreenRed: false, vectorize: false);
@@ -255,13 +255,13 @@ public sealed class NetpbmEncoderTests
         const double BlueWeight = 4_732 / Scale;
         const double Half = 0.5;
         const byte WhiteThreshold = 128;
-        var gray = new byte[pixels.Length / ImageSize.PixelBytes];
+        var gray = new byte[pixels.Length / PixelSizes.RgbaBytes];
         for (var index = 0; index < gray.Length; index++)
         {
             var luma = (pixels[0] * RedWeight) + (pixels[1] * GreenWeight) + (pixels[sizeof(ushort)] * BlueWeight);
             var rounded = (byte)(luma + Half);
             gray[index] = bitmap ? Threshold(rounded, WhiteThreshold) : rounded;
-            pixels = pixels[ImageSize.PixelBytes..];
+            pixels = pixels[PixelSizes.RgbaBytes..];
         }
 
         return gray;
@@ -278,10 +278,10 @@ public sealed class NetpbmEncoderTests
     /// <returns>Packed RGBA8 pixels with matching colour channels.</returns>
     private static byte[] ExpandGrays(ReadOnlySpan<byte> gray)
     {
-        var pixels = new byte[gray.Length * ImageSize.PixelBytes];
+        var pixels = new byte[gray.Length * PixelSizes.RgbaBytes];
         for (var index = 0; index < gray.Length; index++)
         {
-            var pixel = pixels.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = pixels.AsSpan(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             pixel[..^1].Fill(gray[index]);
             pixel[^1] = byte.MaxValue;
         }
@@ -295,7 +295,7 @@ public sealed class NetpbmEncoderTests
     private static byte[] WithOpaqueAlpha(ReadOnlySpan<byte> pixels)
     {
         var expected = pixels.ToArray();
-        for (var index = ImageSize.PixelBytes - 1; index < expected.Length; index += ImageSize.PixelBytes)
+        for (var index = PixelSizes.RgbaBytes - 1; index < expected.Length; index += PixelSizes.RgbaBytes)
         {
             expected[index] = byte.MaxValue;
         }

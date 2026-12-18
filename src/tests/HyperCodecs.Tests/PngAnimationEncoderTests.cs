@@ -107,7 +107,7 @@ public sealed class PngAnimationEncoderTests
     {
         const int MinimumDecodedDelayTicks = 153;
         var size = new ImageSize(1, 1);
-        ImageAnimationFrame[] frames = [new(new byte[ImageSize.PixelBytes], TimeSpan.FromTicks(1))];
+        ImageAnimationFrame[] frames = [new(new byte[PixelSizes.RgbaBytes], TimeSpan.FromTicks(1))];
         var image = Encode(frames, size, 0, cancellationToken);
         var delay = PngAnimation.GetFrameDelay(image.Span, 0, cancellationToken);
         await Assert.That(delay).IsEqualTo(TimeSpan.FromTicks(MinimumDecodedDelayTicks));

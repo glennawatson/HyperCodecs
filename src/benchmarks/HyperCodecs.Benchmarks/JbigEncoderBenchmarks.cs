@@ -50,8 +50,8 @@ public class JbigEncoderBenchmarks
             var shift = RepeatLines ? row / BandHeight : row;
             for (var x = 0; x < Width; x++)
             {
-                var offset = ((row * Width) + x) * ImageSize.PixelBytes;
-                var pixel = _pixels.AsSpan(offset, ImageSize.PixelBytes);
+                var offset = ((row * Width) + x) * PixelSizes.RgbaBytes;
+                var pixel = _pixels.AsSpan(offset, PixelSizes.RgbaBytes);
                 pixel.Fill((x + shift) % Period < Run ? (byte)0 : byte.MaxValue);
                 pixel[^1] = byte.MaxValue;
             }

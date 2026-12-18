@@ -40,11 +40,11 @@ public class TiffLumaChromaEncoderBenchmarks
         {
             for (var x = 0; x < Size.Width; x++)
             {
-                var pixel = _pixels.AsSpan(((y * Size.Width) + x) * ImageSize.PixelBytes);
+                var pixel = _pixels.AsSpan(((y * Size.Width) + x) * PixelSizes.RgbaBytes);
                 pixel[0] = (byte)(x + y);
                 pixel[1] = (byte)((x / StripeWidth) * y);
                 pixel[BlueChannel] = (byte)((y / StripeHeight) * x);
-                pixel[ImageSize.PixelBytes - 1] = byte.MaxValue;
+                pixel[PixelSizes.RgbaBytes - 1] = byte.MaxValue;
             }
         }
 

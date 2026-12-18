@@ -39,14 +39,14 @@ public sealed class PlatformVideoDecodersTests
     /// <summary>A picture is large enough from 640 by 360 pixels, which is counted in pixels and not by either side.</summary>
     /// <returns>A task.</returns>
     [Test]
-    public async Task IsLargeEnough_AroundTheBoundary_CountsPixels()
+    public async Task PrefersSystem_AroundTheBoundary_CountsPixels()
     {
         var track = VaTestStreams.VideoTrack(VaTestStreams.H264File);
 
-        await Assert.That(PlatformVideoDecoders.IsLargeEnough(track with { Width = MinimumWidth, Height = MinimumHeight })).IsTrue();
-        await Assert.That(PlatformVideoDecoders.IsLargeEnough(track with { Width = MinimumWidth - 1, Height = MinimumHeight })).IsFalse();
-        await Assert.That(PlatformVideoDecoders.IsLargeEnough(track with { Width = MinimumHeight, Height = MinimumWidth })).IsTrue();
-        await Assert.That(PlatformVideoDecoders.IsLargeEnough(track with { Width = int.MaxValue, Height = int.MaxValue })).IsTrue();
+        await Assert.That(SystemDecoderPreference.PrefersSystem(track with { Width = MinimumWidth, Height = MinimumHeight })).IsTrue();
+        await Assert.That(SystemDecoderPreference.PrefersSystem(track with { Width = MinimumWidth - 1, Height = MinimumHeight })).IsFalse();
+        await Assert.That(SystemDecoderPreference.PrefersSystem(track with { Width = MinimumHeight, Height = MinimumWidth })).IsTrue();
+        await Assert.That(SystemDecoderPreference.PrefersSystem(track with { Width = int.MaxValue, Height = int.MaxValue })).IsTrue();
     }
 
     /// <summary>A track the operating system cannot decode gives no decoder and a reason.</summary>

@@ -31,7 +31,7 @@ public class PsdEncoderBenchmarks
     private const int CapacityFactor = 3;
 
     /// <summary>The alpha byte offset in the input pixels.</summary>
-    private const int AlphaOffset = ImageSize.PixelBytes - 1;
+    private const int AlphaOffset = PixelSizes.RgbaBytes - 1;
 
     /// <summary>The reused output writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();
@@ -56,9 +56,9 @@ public class PsdEncoderBenchmarks
     {
         _size = new(Width, Width / AspectRatio);
         _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
-        for (var offset = 0; offset < _pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < _pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            var sample = unchecked((byte)(offset / ImageSize.PixelBytes));
+            var sample = unchecked((byte)(offset / PixelSizes.RgbaBytes));
             _pixels[offset] = sample;
             _pixels[offset + 1] = (byte)(byte.MaxValue - sample);
             _pixels[offset + AlphaOffset] = Transparency ? sample : byte.MaxValue;

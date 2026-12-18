@@ -30,7 +30,7 @@ public class FitsPlioImageBenchmarks
     private readonly int[] _decoded = new int[Width * Height];
 
     /// <summary>The reusable grayscale preview output.</summary>
-    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The reusable FITS file writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();

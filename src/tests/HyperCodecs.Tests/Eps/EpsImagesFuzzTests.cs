@@ -71,10 +71,10 @@ public sealed class EpsImagesFuzzTests
     /// <exception cref="InvalidOperationException">The decoder wrote past the output.</exception>
     private static void DecodesSafely(byte[] source, CancellationToken cancellationToken)
     {
-        var output = new byte[(OutputPixels * ImageSize.PixelBytes) + Guard];
-        Array.Fill(output, Canary, OutputPixels * ImageSize.PixelBytes, Guard);
+        var output = new byte[(OutputPixels * PixelSizes.RgbaBytes) + Guard];
+        Array.Fill(output, Canary, OutputPixels * PixelSizes.RgbaBytes, Guard);
         DecodeAndIgnoreDocumentedFailures(source, output, cancellationToken);
-        if (output.AsSpan(OutputPixels * ImageSize.PixelBytes).ContainsAnyExcept(Canary))
+        if (output.AsSpan(OutputPixels * PixelSizes.RgbaBytes).ContainsAnyExcept(Canary))
         {
             throw new InvalidOperationException("The decoder wrote past the output.");
         }
@@ -90,7 +90,7 @@ public sealed class EpsImagesFuzzTests
         {
             _ = EpsImages.GetBoundingBox(source, cancellationToken);
             _ = EpsImages.GetSize(source, cancellationToken);
-            _ = EpsImages.Decode(source, output.AsSpan(0, OutputPixels * ImageSize.PixelBytes), cancellationToken);
+            _ = EpsImages.Decode(source, output.AsSpan(0, OutputPixels * PixelSizes.RgbaBytes), cancellationToken);
         }
         catch (Exception exception) when (exception is InvalidDataException or NotSupportedException or ArgumentOutOfRangeException)
         {

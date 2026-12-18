@@ -59,7 +59,7 @@ public sealed class JpegScanErrorTests
     public async Task Decode_InvalidScan_ThrowsInvalidData(JpegScanErrorScenario scenario, CancellationToken cancellationToken)
     {
         var source = Build(scenario);
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 

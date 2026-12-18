@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.JpegLs;
 using static HyperCodecs.Tests.JpegLsTestStream;
 
@@ -89,7 +88,7 @@ public sealed class JpegLsPresetTests
     public async Task Decode_ExplicitThresholds_ProducesTheImage(CancellationToken cancellationToken)
     {
         var stream = Grey(1, 1, Preset(Maximum, FirstThreshold, SecondThreshold, ThirdThreshold, Reset));
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(JpegLsImage.Decode(stream, output, cancellationToken)).IsEqualTo(new(1, 1));
         await Assert.That(output).IsEquivalentTo(GreySample);
     }

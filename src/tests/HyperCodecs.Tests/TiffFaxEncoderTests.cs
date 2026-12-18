@@ -216,11 +216,11 @@ public sealed class TiffFaxEncoderTests
         const int Blue = 2;
         const int Alpha = 3;
         const int HighBit = 0x80;
-        for (var pixel = 0; pixel < redGreenBlueAlpha.Length / ImageSize.PixelBytes; pixel++)
+        for (var pixel = 0; pixel < redGreenBlueAlpha.Length / PixelSizes.RgbaBytes; pixel++)
         {
             var packedByte = packed[pixel / FaxBits.BitsPerByte];
             var luminance = (packedByte & (HighBit >> (pixel & FaxBits.ByteMask))) == 0 ? byte.MaxValue : (byte)0;
-            var sample = redGreenBlueAlpha[(pixel * ImageSize.PixelBytes)..];
+            var sample = redGreenBlueAlpha[(pixel * PixelSizes.RgbaBytes)..];
             if (sample[0] != luminance || sample[1] != luminance || sample[Blue] != luminance || sample[Alpha] != byte.MaxValue)
             {
                 return false;

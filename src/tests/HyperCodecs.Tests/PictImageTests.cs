@@ -128,7 +128,7 @@ public class PictImageTests
         await Assert.That(PictImage.Decode(picture, pixels, cancellationToken)).IsEqualTo(size);
         for (var x = 0; x < AlphaWidth; x++)
         {
-            var pixel = BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(x * ImageSize.PixelBytes));
+            var pixel = BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(x * PixelSizes.RgbaBytes));
             await Assert.That(pixel).IsEqualTo(expectedWithoutRed | (uint)x);
         }
     }
@@ -242,7 +242,7 @@ public class PictImageTests
     public async Task Decode_VersionOneAfterPreamble_DrawsThePicture(CancellationToken cancellationToken)
     {
         byte[] file = [.. new byte[FileHeaderSize], .. PictTestFile.PictureOne(PictTestFile.Square(1), PictTestFile.OperationOne(PictTestFile.PaintRectangle, PictTestFile.Words(0, 0, 1, 1)))];
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
 
         await Assert.That(PictImage.Matches(file)).IsTrue();
         await Assert.That(PictImage.Decode(file, pixels, cancellationToken)).IsEqualTo(new(1, 1));

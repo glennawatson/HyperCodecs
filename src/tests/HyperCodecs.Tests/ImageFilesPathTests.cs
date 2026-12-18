@@ -38,7 +38,7 @@ public sealed class ImageFilesPathTests
     [Test]
     public async Task SaveAsync_UnknownExtension_Throws(CancellationToken cancellationToken)
     {
-        var image = new RedGreenBlueAlphaImage(new(1, 1), new byte[ImageSize.PixelBytes]);
+        var image = new RedGreenBlueAlphaImage(new(1, 1), new byte[PixelSizes.RgbaBytes]);
         var path = Path.Combine(Path.GetTempPath(), $"{Path.GetRandomFileName()}.unknownformat");
         await Assert.That(async () => await ImageFiles.SaveAsync(path, image, cancellationToken)).Throws<NotSupportedException>();
     }

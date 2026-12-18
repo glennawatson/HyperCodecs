@@ -200,10 +200,10 @@ public sealed class XbmEncoderTests
         {
             for (var x = 0; x < width; x++)
             {
-                var offset = ((y * width) + x) * ImageSize.PixelBytes;
-                var input = raster.Pixels.AsSpan(offset, ImageSize.PixelBytes);
+                var offset = ((y * width) + x) * PixelSizes.RgbaBytes;
+                var input = raster.Pixels.AsSpan(offset, PixelSizes.RgbaBytes);
                 var white = input[0] + input[1] + input[Blue] >= MinimumWhiteSum;
-                var output = expected.Slice(offset, ImageSize.PixelBytes);
+                var output = expected.Slice(offset, PixelSizes.RgbaBytes);
                 output[..Alpha].Fill(white ? byte.MaxValue : (byte)0);
                 output[Alpha] = byte.MaxValue;
                 if (!white)

@@ -63,7 +63,7 @@ public sealed class Jbig2CompositionTests
     [Arguments(GenericRegions.Replace)]
     public async Task Decode_CombinedRegions_ColorMatchesOperator(byte combination, CancellationToken cancellationToken)
     {
-        var destination = new byte[Width * Height * ImageSize.PixelBytes];
+        var destination = new byte[Width * Height * PixelSizes.RgbaBytes];
         _ = Jbig2Images.DecodeEmbedded(Build(combination, (0, 0)), Jbig2TestStream.FirstPage, destination, cancellationToken);
         await Assert.That(destination).IsEquivalentTo(ToColor(Expected(combination)));
     }
@@ -80,7 +80,7 @@ public sealed class Jbig2CompositionTests
     {
         var packed = new byte[Height * Stride];
         _ = Jbig2Images.DecodeEmbeddedBilevel(Build(GenericRegions.Replace, (x, y)), [], Jbig2TestStream.FirstPage, packed, cancellationToken);
-        var color = new byte[Width * Height * ImageSize.PixelBytes];
+        var color = new byte[Width * Height * PixelSizes.RgbaBytes];
         _ = Jbig2Images.DecodeEmbedded(Build(GenericRegions.Replace, (x, y)), Jbig2TestStream.FirstPage, color, cancellationToken);
         var first = Jbig2RefinementEncoder.Parse(FirstRows);
         await Assert.That(packed).IsEquivalentTo(Jbig2RefinementEncoder.ToWhiteOne(first, Width));

@@ -29,22 +29,9 @@
     <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="README.md" Visible="false" />
   </ItemGroup>
 
-  <!-- Tables of specification constants, which switch patterns need as constants, so they are compiled here rather than made public. -->
-  <ItemGroup>
-    <Compile Include="..\HyperCodecs\Video\H264\H264NetworkAbstractionLayer.cs" LinkBase="Shared" />
-    <Compile Include="..\HyperCodecs\Video\H265\H265NetworkAbstractionLayer.cs" LinkBase="Shared" />
-    <Compile Include="..\HyperCodecs\Video\H265\H265SliceType.cs" LinkBase="Shared" />
-  </ItemGroup>
-
-  <!-- The types every platform package declares, so the package a project references decides the platform. -->
-  <ItemGroup>
-    <Compile Include="..\HyperCodecs.Platform\Platforms\common\Audio\PlatformAudioOutputs.cs" LinkBase="Shared" />
-    <Compile Include="..\HyperCodecs.Platform\Platforms\common\Video\PlatformVideoDecoders.cs" LinkBase="Shared" />
-    <Compile Include="..\HyperCodecs.Platform\Platforms\common\Video\DecoderFailure.cs" LinkBase="Shared" />
-  </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\HyperCodecs\HyperCodecs.csproj" />
+    <ProjectReference Include="..\HyperCodecs.Managed\HyperCodecs.Managed.csproj" />
   </ItemGroup>
 
   <ItemGroup>

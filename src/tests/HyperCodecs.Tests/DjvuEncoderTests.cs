@@ -131,7 +131,7 @@ public sealed class DjvuEncoderTests
         for (var index = 0; index < values.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var pixel = pixels.Slice(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = pixels.Slice(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             pixel.Fill((values[index] & 1) != 0 ? byte.MaxValue : (byte)0);
             pixel[^1] = byte.MaxValue;
         }

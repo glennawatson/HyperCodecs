@@ -18,10 +18,10 @@ public class Bc7TextureBenchmarks
     private const int Height = 193;
 
     /// <summary>The reusable source texture.</summary>
-    private readonly byte[] _pixels = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _pixels = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The reusable decode destination.</summary>
-    private readonly byte[] _decoded = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _decoded = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The pre-grown encoded file writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();

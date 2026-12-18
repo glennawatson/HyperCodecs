@@ -123,7 +123,7 @@ public sealed class JpegPackedPixelsTests
         var expanded = new byte[size.RedGreenBlueAlphaByteCount];
         for (var source = 0; source < redGreenBlue24.Length; source += RedGreenBlueBytes)
         {
-            redGreenBlue24.Slice(source, RedGreenBlueBytes).CopyTo(expanded.AsSpan(source / RedGreenBlueBytes * ImageSize.PixelBytes));
+            redGreenBlue24.Slice(source, RedGreenBlueBytes).CopyTo(expanded.AsSpan(source / RedGreenBlueBytes * PixelSizes.RgbaBytes));
         }
 
         expected.ResetWrittenCount();
@@ -141,7 +141,7 @@ public sealed class JpegPackedPixelsTests
     private static void MakeReference(Span<byte> blueGreenRedAlpha, Span<byte> redGreenBlue24, Span<byte> flattened, bool opaque)
     {
         const int RedIndex = RedGreenBlueBytes - 1;
-        for (var index = 0; index < blueGreenRedAlpha.Length; index += ImageSize.PixelBytes)
+        for (var index = 0; index < blueGreenRedAlpha.Length; index += PixelSizes.RgbaBytes)
         {
             if (opaque)
             {
@@ -149,7 +149,7 @@ public sealed class JpegPackedPixelsTests
             }
 
             var alpha = blueGreenRedAlpha[index + RedGreenBlueBytes];
-            var offset = index / ImageSize.PixelBytes * RedGreenBlueBytes;
+            var offset = index / PixelSizes.RgbaBytes * RedGreenBlueBytes;
             for (var channel = 0; channel < RedGreenBlueBytes; channel++)
             {
                 var sample = blueGreenRedAlpha[index + RedIndex - channel];

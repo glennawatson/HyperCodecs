@@ -45,7 +45,7 @@ public class HyperCodecsJpegLsEncodeBenchmarks
     public void Setup()
     {
         new SeededRandom(0).NextBytes(_pixels);
-        for (var offset = 0; offset < _pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < _pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             _pixels[offset + Alpha] = byte.MaxValue;
             if (!Gray)

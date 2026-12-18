@@ -75,7 +75,7 @@ public sealed class WmfImagesFuzzTests
             Pixel(GreenColor, 0x04, 0x04),
             Record(SetFillMode, 0x02),
             Record(Restore, -1),
-            Stretch(SourceCopy, [BitmapSide, BitmapSide, 0, 0], [0x02, 0x02, BitmapSide, BitmapSide], Bitmap(BitmapSide, -BitmapSide, 0x20, new byte[BitmapSide * BitmapSide * ImageSize.PixelBytes])),
+            Stretch(SourceCopy, [BitmapSide, BitmapSide, 0, 0], [0x02, 0x02, BitmapSide, BitmapSide], Bitmap(BitmapSide, -BitmapSide, 0x20, new byte[BitmapSide * BitmapSide * PixelSizes.RgbaBytes])),
             Record(DeleteObject, 0));
 
     /// <summary>Renders into a guarded buffer, accepting only the documented failures.</summary>

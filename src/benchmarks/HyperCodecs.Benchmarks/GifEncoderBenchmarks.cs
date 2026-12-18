@@ -61,9 +61,9 @@ public class GifEncoderBenchmarks
         {
             var colour = (byte)(_indices[index] & (Colours - 1));
             _indices[index] = colour;
-            var offset = index * ImageSize.PixelBytes;
+            var offset = index * PixelSizes.RgbaBytes;
             _pixels[offset] = colour;
-            _pixels[offset + ImageSize.PixelBytes - 1] = colour == 0 ? (byte)0 : byte.MaxValue;
+            _pixels[offset + PixelSizes.RgbaBytes - 1] = colour == 0 ? (byte)0 : byte.MaxValue;
         }
 
         _output = new(_pixels.Length + ExtraCapacity);

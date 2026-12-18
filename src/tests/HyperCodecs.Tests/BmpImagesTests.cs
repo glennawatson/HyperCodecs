@@ -217,7 +217,7 @@ public sealed class BmpImagesTests
         const int MaximumWidth = 97;
         const int Height = 3;
         const int Iterations = 64;
-        Gen.SelectMany(Gen.Int[1, MaximumWidth], static width => Gen.Byte.Array[width * Height * ImageSize.PixelBytes]).Sample(
+        Gen.SelectMany(Gen.Int[1, MaximumWidth], static width => Gen.Byte.Array[width * Height * PixelSizes.RgbaBytes]).Sample(
             pixels => MatchesMaskedRaster(pixels, Height, topDown, cancellationToken),
             iter: Iterations,
             threads: 1);
@@ -409,7 +409,7 @@ public sealed class BmpImagesTests
     {
         const int Width = 17;
         var source = new byte[(Width * stride) + 1];
-        var expected = new byte[Width * ImageSize.PixelBytes];
+        var expected = new byte[Width * PixelSizes.RgbaBytes];
         var scalar = new byte[expected.Length];
         var vector = new byte[expected.Length];
         new SeededRandom(0).NextBytes(source);
@@ -440,7 +440,7 @@ public sealed class BmpImagesTests
             source = WrapRedGreenBlue24(source, sizeof(uint));
         }
 
-        var buffer = new byte[(FuzzDimension * FuzzDimension * ImageSize.PixelBytes) + sizeof(ulong)];
+        var buffer = new byte[(FuzzDimension * FuzzDimension * PixelSizes.RgbaBytes) + sizeof(ulong)];
         await Assert.That(FindMutationWithOutOfBoundsWrite(source, buffer, asFile, CancellationToken.None)).IsEqualTo(-1);
     }
 
@@ -496,7 +496,7 @@ public sealed class BmpImagesTests
         const uint RedMask = 0x000000FF;
         const uint BlueMask = 0x00FF0000;
         var rowBytes = pixels.Length / height;
-        var width = rowBytes / ImageSize.PixelBytes;
+        var width = rowBytes / PixelSizes.RgbaBytes;
         var dib = new byte[BmpHeader.V3Length + pixels.Length];
         Convert.FromHexString(Alpha).AsSpan(0, BmpHeader.V3Length).CopyTo(dib);
         BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(sizeof(uint)), width);
@@ -526,10 +526,10 @@ public sealed class BmpImagesTests
         {
             var row = source.Slice((topDown ? y : height - 1 - y) * rowBytes, rowBytes);
             var target = output.Slice(y * rowBytes, rowBytes);
-            for (var x = 0; x < rowBytes; x += ImageSize.PixelBytes)
+            for (var x = 0; x < rowBytes; x += PixelSizes.RgbaBytes)
             {
-                const int Blue = ImageSize.PixelBytes - 2;
-                const int AlphaIndex = ImageSize.PixelBytes - 1;
+                const int Blue = PixelSizes.RgbaBytes - 2;
+                const int AlphaIndex = PixelSizes.RgbaBytes - 1;
                 if (target[x] != row[x + Blue] || target[x + 1] != row[x + 1] || target[x + Blue] != row[x] || target[x + AlphaIndex] != row[x + AlphaIndex])
                 {
                     return false;
@@ -555,7 +555,7 @@ public sealed class BmpImagesTests
             destination[Red] = source[0];
             destination[AlphaIndex] = byte.MaxValue;
             source = source[stride..];
-            destination = destination[ImageSize.PixelBytes..];
+            destination = destination[PixelSizes.RgbaBytes..];
         }
     }
 

@@ -92,9 +92,9 @@ public sealed class Jpeg2000RowBoundsTests
         var raw = JpxMetadataInput.Codestream(precisions, token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(raw, token);
         var samples = new int[size.RedGreenBlueAlphaSampleCount];
-        var planes = new Jpeg2000ComponentPlane[ImageSize.PixelBytes];
+        var planes = new Jpeg2000ComponentPlane[PixelSizes.RgbaBytes];
         PreparePlanes(precisions, planes, samples, Middle, MiddleWide);
-        var rows = Jpeg2000SampleRows.Create(metadata, new(size, ImageSize.PixelBytes, samples.Length, 0, 0), planes, samples, [], token);
+        var rows = Jpeg2000SampleRows.Create(metadata, new(size, PixelSizes.RgbaBytes, samples.Length, 0, 0), planes, samples, [], token);
         var color = new byte[size.RedGreenBlueAlphaSampleCount];
         var mask = new byte[Width];
         rows.CopyRow(0, [0, 1, 0x02, 0x03], color, token);

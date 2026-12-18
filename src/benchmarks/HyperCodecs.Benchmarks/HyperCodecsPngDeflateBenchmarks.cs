@@ -5,7 +5,6 @@
 using System.Buffers;
 using BenchmarkDotNet.Attributes;
 using HyperCodecs.Compat;
-using HyperCodecs.Images;
 
 namespace HyperCodecs.Benchmarks;
 
@@ -45,7 +44,7 @@ public class HyperCodecsPngDeflateBenchmarks
     public void Setup()
     {
         const int Seed = 27_911;
-        _rowBytes = Size * ImageSize.PixelBytes;
+        _rowBytes = Size * PixelSizes.RgbaBytes;
         _pixels = new byte[_rowBytes * Size];
         _scratch = new byte[_rowBytes + 1];
         new SeededRandom(Seed).NextBytes(_pixels);

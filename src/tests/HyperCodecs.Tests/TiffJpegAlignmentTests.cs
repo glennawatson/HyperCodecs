@@ -86,7 +86,7 @@ public sealed class TiffJpegAlignmentTests
                 entries[TileByteCounts] = TiffTestEntry.Long(TileByteCounts, (ulong)jpeg.Length);
             },
             jpeg);
-        var destination = new byte[width * height * ImageSize.PixelBytes];
+        var destination = new byte[width * height * PixelSizes.RgbaBytes];
         await Assert.That(() => TiffImages.Decode(file, 0, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -134,7 +134,7 @@ public sealed class TiffJpegAlignmentTests
                 entries[TileByteCounts] = TiffTestEntry.Long(TileByteCounts, (ulong)jpeg.Length);
             },
             jpeg);
-        var destination = new byte[Aligned * Aligned * ImageSize.PixelBytes];
+        var destination = new byte[Aligned * Aligned * PixelSizes.RgbaBytes];
         await Assert.That(() => TiffImages.Decode(file, 0, destination, cancellationToken)).Throws<InvalidDataException>().WithMessageContaining("MCU-aligned");
     }
 
@@ -160,7 +160,7 @@ public sealed class TiffJpegAlignmentTests
                 entries[TiffTestPage.StripByteCounts] = TiffTestEntry.Long(TiffTestPage.StripByteCounts, (ulong)jpeg.Length, (ulong)jpeg.Length);
             },
             strips);
-        var destination = new byte[Aligned * TwoStripRows * ImageSize.PixelBytes];
+        var destination = new byte[Aligned * TwoStripRows * PixelSizes.RgbaBytes];
         await Assert.That(() => TiffImages.Decode(file, 0, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 

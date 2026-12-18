@@ -79,7 +79,7 @@ public sealed class SgiEncoderTests
     {
         var token = new CancellationToken(canceled: true);
         var output = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => SgiEncoder.Encode(pixels, new(1, 1), output, token)).Throws<OperationCanceledException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }

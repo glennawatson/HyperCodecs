@@ -123,7 +123,7 @@ public sealed class Jpeg2000ComponentTests
     {
         const int Blue = 2;
         const int Alpha = 3;
-        for (var offset = 0; offset < color.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < color.Length; offset += PixelSizes.RgbaBytes)
         {
             if (color[offset] != red[offset] || color[offset + 1] != green[offset] || color[offset + Blue] != blue[offset] || color[offset + Alpha] != byte.MaxValue)
             {

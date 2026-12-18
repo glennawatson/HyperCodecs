@@ -16,7 +16,7 @@ public sealed class Jpeg2000LumaChromaRowsTests
     private const int RedChroma = Jpeg2000Header.ColorComponents - 1;
 
     /// <summary>The fourth component carrying opacity in generated fixtures.</summary>
-    private const int Alpha = ImageSize.PixelBytes - 1;
+    private const int Alpha = PixelSizes.RgbaBytes - 1;
 
     /// <summary>The neutral unsigned eight-bit chroma code.</summary>
     private const int Neutral = 128;
@@ -63,7 +63,7 @@ public sealed class Jpeg2000LumaChromaRowsTests
         var file = new ArrayBufferWriter<byte>();
         Jpeg2000Encoder.EncodePackedJpx(
             [0x64, 0x8C, 0xA0, 0x7E],
-            new(new(1, 1), ImageSize.PixelBytes, Jpeg2000SamplePrecision.ByteBits),
+            new(new(1, 1), PixelSizes.RgbaBytes, Jpeg2000SamplePrecision.ByteBits),
             Jpeg2000EncodingOptions.Default,
             new(Jpeg2000ColorSpace.Srgb, Jpeg2000AlphaAssociation.Straight, default),
             file,
@@ -98,7 +98,7 @@ public sealed class Jpeg2000LumaChromaRowsTests
         const int Luma = 16;
         const byte NonOpaque = 70;
         var size = new ImageSize(Width, 1);
-        var components = masked ? ImageSize.PixelBytes : Jpeg2000Header.ColorComponents;
+        var components = masked ? PixelSizes.RgbaBytes : Jpeg2000Header.ColorComponents;
         var input = new byte[Width * components];
         FillPixels(input, components, Luma, Neutral, Neutral, NonOpaque);
         var association = masked ? Jpeg2000AlphaAssociation.Straight : Jpeg2000AlphaAssociation.None;
@@ -131,16 +131,16 @@ public sealed class Jpeg2000LumaChromaRowsTests
         var packed = new byte[size.RedGreenBlueAlphaByteCount];
         ReadOnlySpan<byte> sample = [0x22, 0x2B, 0x2B, 0x55];
         sample.CopyTo(packed);
-        sample.CopyTo(packed.AsSpan(packed.Length - ImageSize.PixelBytes));
+        sample.CopyTo(packed.AsSpan(packed.Length - PixelSizes.RgbaBytes));
         Jpeg2000Encoder.EncodePackedJpx(
             packed,
-            new(size, ImageSize.PixelBytes, Jpeg2000SamplePrecision.ByteBits),
+            new(size, PixelSizes.RgbaBytes, Jpeg2000SamplePrecision.ByteBits),
             Jpeg2000EncodingOptions.Default,
             new(Jpeg2000ColorSpace.ExtendedSycc, Jpeg2000AlphaAssociation.Premultiplied, default),
             input,
             token);
         var metadata = Jpeg2000Decoder.GetFileMetadata(input.WrittenSpan, token);
-        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[ImageSize.PixelBytes];
+        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[PixelSizes.RgbaBytes];
         var layout = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, planes, token);
         var native = new int[size.RedGreenBlueAlphaSampleCount];
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, native, token);
@@ -246,7 +246,7 @@ public sealed class Jpeg2000LumaChromaRowsTests
             input[0] = luma;
             input[1] = chromaBlue;
             input[RedChroma] = chromaRed;
-            if (stride == ImageSize.PixelBytes)
+            if (stride == PixelSizes.RgbaBytes)
             {
                 input[Alpha] = opacity;
             }

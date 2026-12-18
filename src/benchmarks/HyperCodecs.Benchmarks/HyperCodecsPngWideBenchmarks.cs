@@ -48,7 +48,7 @@ public class HyperCodecsPngWideBenchmarks
             Png16BitLayout.Gray => 1,
             Png16BitLayout.GrayAlpha => sizeof(ushort),
             Png16BitLayout.RedGreenBlue => PackedRedGreenBlueSamples.PixelBytes,
-            _ => ImageSize.PixelBytes,
+            _ => PixelSizes.RgbaBytes,
         };
         _stride = (Width * channels) + Padding;
         _samples = new ushort[_stride * Height];

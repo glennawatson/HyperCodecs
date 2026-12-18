@@ -49,7 +49,7 @@ public sealed class WebpReferenceTests
         var file = WebpReferenceFiles.Get(name);
         var bytes = file.Bytes;
         await Assert.That(ImageFrames.GetCount(bytes, cancellationToken)).IsEqualTo(file.FrameHashes.Length);
-        var pixels = new byte[file.Width * file.Height * ImageSize.PixelBytes];
+        var pixels = new byte[file.Width * file.Height * PixelSizes.RgbaBytes];
         for (var frame = 0; frame < file.FrameHashes.Length; frame++)
         {
             _ = ImageFrames.Decode(bytes, frame, pixels, cancellationToken);
@@ -67,21 +67,21 @@ public sealed class WebpReferenceTests
         {
             // The colour of a fully transparent pixel is not visible, and decoders differ in what they keep.
             var visible = pixels.ToArray();
-            for (var index = 0; index < visible.Length; index += ImageSize.PixelBytes)
+            for (var index = 0; index < visible.Length; index += PixelSizes.RgbaBytes)
             {
-                if (visible[index + ImageSize.PixelBytes - 1] == 0)
+                if (visible[index + PixelSizes.RgbaBytes - 1] == 0)
                 {
-                    visible.AsSpan(index, ImageSize.PixelBytes - 1).Clear();
+                    visible.AsSpan(index, PixelSizes.RgbaBytes - 1).Clear();
                 }
             }
 
             return Convert.ToHexString(SHA256.HashData(visible));
         }
 
-        var alpha = new byte[pixels.Length / ImageSize.PixelBytes];
+        var alpha = new byte[pixels.Length / PixelSizes.RgbaBytes];
         for (var index = 0; index < alpha.Length; index++)
         {
-            alpha[index] = pixels[(index * ImageSize.PixelBytes) + ImageSize.PixelBytes - 1];
+            alpha[index] = pixels[(index * PixelSizes.RgbaBytes) + PixelSizes.RgbaBytes - 1];
         }
 
         return Convert.ToHexString(SHA256.HashData(alpha));

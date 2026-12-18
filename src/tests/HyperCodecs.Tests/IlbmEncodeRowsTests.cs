@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.IffIlbm;
 
 namespace HyperCodecs.Tests;
@@ -22,7 +21,7 @@ public sealed class IlbmEncodeRowsTests
     [Test]
     public async Task Write_OpaqueRow_VectorMatchesScalar(CancellationToken cancellationToken)
     {
-        var pixels = new byte[Width * ImageSize.PixelBytes];
+        var pixels = new byte[Width * PixelSizes.RgbaBytes];
         new SeededRandom(Seed).NextBytes(pixels);
         var header = new IlbmHeader(new(Width, 1), IlbmEncoder.ColorPlanes, IlbmMask.None, IlbmHeader.Uncompressed, 0);
         var length = header.PlaneBytes * header.StoredPlanes;

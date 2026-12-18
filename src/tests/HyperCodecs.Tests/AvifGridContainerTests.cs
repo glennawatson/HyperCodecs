@@ -120,7 +120,7 @@ public sealed class AvifGridContainerTests
     [Test]
     public async Task Decode_ComposedGrid_PlacesTheTilesSideBySide(CancellationToken cancellationToken)
     {
-        var decoded = new byte[Tile * Tile * Columns * ImageSize.PixelBytes];
+        var decoded = new byte[Tile * Tile * Columns * PixelSizes.RgbaBytes];
         var size = AvifImages.Decode(Compose().Build(), decoded, cancellationToken);
         await Assert.That(size).IsEqualTo(new(Tile * Columns, Tile));
         await Assert.That(decoded.AsSpan().SequenceEqual(ExpectedGrid(Columns))).IsTrue();
@@ -137,7 +137,7 @@ public sealed class AvifGridContainerTests
         var composer = Compose();
         InvalidEdits[name](composer);
         var file = composer.Build();
-        var decoded = new byte[Tile * Tile * Columns * ImageSize.PixelBytes];
+        var decoded = new byte[Tile * Tile * Columns * PixelSizes.RgbaBytes];
         await Assert.That(() => AvifImages.Decode(file, decoded, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -152,7 +152,7 @@ public sealed class AvifGridContainerTests
         var composer = Compose();
         UnsupportedEdits[name](composer);
         var file = composer.Build();
-        var decoded = new byte[Tile * Tile * Columns * ImageSize.PixelBytes];
+        var decoded = new byte[Tile * Tile * Columns * PixelSizes.RgbaBytes];
         await Assert.That(() => AvifImages.Decode(file, decoded, cancellationToken)).Throws<NotSupportedException>();
     }
 
@@ -166,7 +166,7 @@ public sealed class AvifGridContainerTests
     {
         var composer = Compose();
         AcceptedEdits[name](composer);
-        var decoded = new byte[Tile * Tile * Columns * ImageSize.PixelBytes];
+        var decoded = new byte[Tile * Tile * Columns * PixelSizes.RgbaBytes];
         _ = AvifImages.Decode(composer.Build(), decoded, cancellationToken);
         await Assert.That(decoded.AsSpan().SequenceEqual(ExpectedGrid(Columns))).IsTrue();
     }
@@ -191,7 +191,7 @@ public sealed class AvifGridContainerTests
     public async Task Decode_ManyReferences_UsesRentedStorage(CancellationToken cancellationToken)
     {
         var composer = Compose(ManyColumns);
-        var decoded = new byte[Tile * Tile * ManyColumns * ImageSize.PixelBytes];
+        var decoded = new byte[Tile * Tile * ManyColumns * PixelSizes.RgbaBytes];
         _ = AvifImages.Decode(composer.Build(), decoded, cancellationToken);
         await Assert.That(decoded.AsSpan().SequenceEqual(ExpectedGrid(ManyColumns))).IsTrue();
     }
@@ -203,11 +203,11 @@ public sealed class AvifGridContainerTests
     public async Task Encode_ManyTiles_RoundTrips(CancellationToken cancellationToken)
     {
         const int Width = Tile * 0x41;
-        var pixels = new byte[Width * Tile * ImageSize.PixelBytes];
+        var pixels = new byte[Width * Tile * PixelSizes.RgbaBytes];
         for (var index = 0; index < Width * Tile; index++)
         {
-            pixels.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes - 1).Fill((byte)(index % Tile < Tile / 0x02 ? 0x30 : 0xC0));
-            pixels[(index * ImageSize.PixelBytes) + ImageSize.PixelBytes - 1] = byte.MaxValue;
+            pixels.AsSpan(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes - 1).Fill((byte)(index % Tile < Tile / 0x02 ? 0x30 : 0xC0));
+            pixels[(index * PixelSizes.RgbaBytes) + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
         }
 
         var writer = new ArrayBufferWriter<byte>();
@@ -280,11 +280,11 @@ public sealed class AvifGridContainerTests
     /// <returns>Opaque pixels in two grays.</returns>
     private static byte[] TilePixels()
     {
-        var pixels = new byte[Tile * Tile * ImageSize.PixelBytes];
+        var pixels = new byte[Tile * Tile * PixelSizes.RgbaBytes];
         for (var index = 0; index < Tile * Tile; index++)
         {
-            pixels.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes - 1).Fill((byte)(index % Tile < Tile / 0x02 ? 0x30 : 0xC0));
-            pixels[(index * ImageSize.PixelBytes) + ImageSize.PixelBytes - 1] = byte.MaxValue;
+            pixels.AsSpan(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes - 1).Fill((byte)(index % Tile < Tile / 0x02 ? 0x30 : 0xC0));
+            pixels[(index * PixelSizes.RgbaBytes) + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
         }
 
         return pixels;
@@ -296,7 +296,7 @@ public sealed class AvifGridContainerTests
     private static byte[] ExpectedGrid(int columns)
     {
         var tile = TilePixels();
-        const int RowBytes = Tile * ImageSize.PixelBytes;
+        const int RowBytes = Tile * PixelSizes.RgbaBytes;
         var grid = new byte[RowBytes * columns * Tile];
         for (var row = 0; row < Tile; row++)
         {

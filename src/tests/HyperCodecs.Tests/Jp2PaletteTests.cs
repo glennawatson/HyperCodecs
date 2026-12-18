@@ -19,7 +19,7 @@ public sealed class Jp2PaletteTests
     private const int Blue = 2;
 
     /// <summary>The opacity byte offset in an RGBA pixel.</summary>
-    private const int Alpha = ImageSize.PixelBytes - 1;
+    private const int Alpha = PixelSizes.RgbaBytes - 1;
 
     /// <summary>The number of entries in the mixed-precision sample.</summary>
     private const int MixedEntries = 3;
@@ -238,10 +238,10 @@ public sealed class Jp2PaletteTests
     /// <returns>Whether all channels match their expected byte.</returns>
     private static bool MatchesBytePalette(ReadOnlySpan<byte> indices, ReadOnlySpan<byte> redGreenBlueAlpha, bool mixed)
     {
-        for (var offset = 0; offset < indices.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < indices.Length; offset += PixelSizes.RgbaBytes)
         {
             var index = indices[offset];
-            if (!redGreenBlueAlpha.Slice(offset, ImageSize.PixelBytes).SequenceEqual([index, mixed ? index : (byte)0, (byte)(byte.MaxValue - index), byte.MaxValue]))
+            if (!redGreenBlueAlpha.Slice(offset, PixelSizes.RgbaBytes).SequenceEqual([index, mixed ? index : (byte)0, (byte)(byte.MaxValue - index), byte.MaxValue]))
             {
                 return false;
             }
@@ -256,9 +256,9 @@ public sealed class Jp2PaletteTests
     /// <returns>Whether colour and opacity agree for all pixels.</returns>
     private static bool MatchesTransformedOpacity(ReadOnlySpan<byte> color, ReadOnlySpan<byte> redGreenBlueAlpha)
     {
-        for (var offset = 0; offset < color.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < color.Length; offset += PixelSizes.RgbaBytes)
         {
-            if (!redGreenBlueAlpha.Slice(offset, ImageSize.PixelBytes).SequenceEqual([color[offset], color[offset + 1], color[offset + Blue], (byte)~color[offset]]))
+            if (!redGreenBlueAlpha.Slice(offset, PixelSizes.RgbaBytes).SequenceEqual([color[offset], color[offset + 1], color[offset + Blue], (byte)~color[offset]]))
             {
                 return false;
             }
@@ -275,9 +275,9 @@ public sealed class Jp2PaletteTests
     {
         const int Bits = Jpeg2000SamplePrecision.ByteBits;
         ReadOnlySpan<byte> expected = [(byte)packed, (byte)(packed >> Bits), (byte)(packed >> (Blue * Bits)), (byte)(packed >> (Alpha * Bits))];
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            if (!pixels.Slice(offset, ImageSize.PixelBytes).SequenceEqual(expected))
+            if (!pixels.Slice(offset, PixelSizes.RgbaBytes).SequenceEqual(expected))
             {
                 return false;
             }

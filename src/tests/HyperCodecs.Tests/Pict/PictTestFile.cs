@@ -219,7 +219,7 @@ internal static class PictTestFile
     /// <param name="x">The column.</param>
     /// <param name="y">The row.</param>
     /// <returns>The pixel with red in the lowest byte.</returns>
-    internal static uint At(byte[] pixels, int width, int x, int y) => BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(((y * width) + x) * ImageSize.PixelBytes));
+    internal static uint At(byte[] pixels, int width, int x, int y) => BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(((y * width) + x) * PixelSizes.RgbaBytes));
 
     /// <summary>Counts the pixels that differ from white.</summary>
     /// <param name="pixels">The RGBA bytes.</param>
@@ -227,7 +227,7 @@ internal static class PictTestFile
     internal static int Changed(byte[] pixels)
     {
         var count = 0;
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(offset)) != WhitePixel)
             {

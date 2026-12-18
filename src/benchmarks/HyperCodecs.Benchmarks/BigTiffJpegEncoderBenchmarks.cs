@@ -41,7 +41,7 @@ public class BigTiffJpegEncoderBenchmarks
     public async Task Setup()
     {
         const int Seed = 901;
-        var count = Width * Height * (Gray ? 1 : ImageSize.PixelBytes);
+        var count = Width * Height * (Gray ? 1 : PixelSizes.RgbaBytes);
         var pixels = new byte[count];
         new SeededRandom(Seed).NextBytes(pixels);
         _input.Dispose();

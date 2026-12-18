@@ -45,7 +45,7 @@ public sealed class BmpRowsTests
     public async Task DecodeDib_UncompressedThirtyTwoBit_SwapsRedAndBlue(CancellationToken cancellationToken)
     {
         var dib = CreateDoubleWord();
-        var rgba = new byte[ImageSize.PixelBytes];
+        var rgba = new byte[PixelSizes.RgbaBytes];
         _ = BmpImages.DecodeDib(dib, rgba, cancellationToken);
         var raster = BmpImages.OpenRasterDib(dib, cancellationToken);
         var rgb = new byte[raster.ByteCount];
@@ -107,9 +107,9 @@ public sealed class BmpRowsTests
 
         var output = new ArrayBufferWriter<byte>();
         BmpImages.EncodeRunLength8(indices, new(FullPalette, 1), palette, output, cancellationToken);
-        var decoded = new byte[FullPalette * ImageSize.PixelBytes];
+        var decoded = new byte[FullPalette * PixelSizes.RgbaBytes];
         await Assert.That(BmpImages.Decode(output.WrittenMemory, decoded, cancellationToken)).IsEqualTo(new(FullPalette, 1));
-        await Assert.That(decoded[(FullPalette - 1) * ImageSize.PixelBytes]).IsEqualTo(byte.MaxValue);
+        await Assert.That(decoded[(FullPalette - 1) * PixelSizes.RgbaBytes]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Opens a run-length bitmap as a raster and reads how large it would be.</summary>

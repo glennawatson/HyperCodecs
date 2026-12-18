@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.Jpeg2000;
 
 namespace HyperCodecs.Tests;
@@ -61,10 +60,10 @@ public sealed class Jp2PalettePixelsTests
         var routes = new Jp2PaletteRoute[precisions.Length];
         var entries = new uint[precisions.Length * Entries];
         var palette = Jp2Palette.Compile(boxes, channels, precisions, routes, entries, token);
-        var destination = new byte[Pixels * ImageSize.PixelBytes];
+        var destination = new byte[Pixels * PixelSizes.RgbaBytes];
 
         Jp2PalettePixels.Pack(planes, new(Pixels, 1), false, palette, destination, Pixels, token);
 
-        return destination[ImageSize.PixelBytes - 1];
+        return destination[PixelSizes.RgbaBytes - 1];
     }
 }

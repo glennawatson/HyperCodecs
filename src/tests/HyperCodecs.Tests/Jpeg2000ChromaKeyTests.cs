@@ -49,7 +49,7 @@ public sealed class Jpeg2000ChromaKeyTests
     {
         const int Width = 2;
         const long Negative = -2;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var size = new ImageSize(Width, 1);
         Jpeg2000ComponentPlane[] planes = [
             new(size, 0, 0, 0, 1, 1, new(Jpeg2000SamplePrecision.WordBits, false)),
@@ -68,7 +68,7 @@ public sealed class Jpeg2000ChromaKeyTests
         await Assert.That(recovered.AsSpan().SequenceEqual(key)).IsTrue();
         await Assert.That(encoded.WrittenSpan[offset]).IsEqualTo(byte.MaxValue);
         await Assert.That(image.Pixels.Span[Alpha]).IsEqualTo((byte)0);
-        await Assert.That(image.Pixels.Span[ImageSize.PixelBytes + Alpha]).IsEqualTo(byte.MaxValue);
+        await Assert.That(image.Pixels.Span[PixelSizes.RgbaBytes + Alpha]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Compares a key against each logical palette output rather than the index samples.</summary>
@@ -186,7 +186,7 @@ public sealed class Jpeg2000ChromaKeyTests
         {
             var gray = (byte)(((samples[index] * byte.MaxValue) + (maximum >> 1)) / maximum);
             var alpha = samples[index] == key ? (byte)0 : byte.MaxValue;
-            if (!pixels.Slice(index * ImageSize.PixelBytes, ImageSize.PixelBytes).SequenceEqual([gray, gray, gray, alpha]))
+            if (!pixels.Slice(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes).SequenceEqual([gray, gray, gray, alpha]))
             {
                 return false;
             }

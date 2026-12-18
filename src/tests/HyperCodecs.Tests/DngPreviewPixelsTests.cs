@@ -43,7 +43,7 @@ public sealed class DngPreviewPixelsTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             var source = pixel * channels;
-            var destination = pixel * ImageSize.PixelBytes;
+            var destination = pixel * PixelSizes.RgbaBytes;
             expected[destination] = input[source];
             expected[destination + 1] = input[channels == 1 ? source : source + 1];
             expected[destination + Blue] = input[channels == 1 ? source : source + Blue];

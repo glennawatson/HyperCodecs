@@ -106,7 +106,7 @@ public sealed class WmfEncoderTests
     public async Task Encode_PreCancelled_DoesNotWrite()
     {
         var output = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var cancellationToken = new CancellationToken(canceled: true);
 
         await Assert.That(() => WmfEncoder.Encode(pixels, new(1, 1), output, cancellationToken)).Throws<OperationCanceledException>();
@@ -136,11 +136,11 @@ public sealed class WmfEncoderTests
     {
         const int PictVersionOffset = 522;
         const int PixelOffset = PictVersionOffset - (WmfEncoder.FileOverhead - WmfRecords.RecordHeaderBytes);
-        const int Blue = ImageSize.PixelBytes - sizeof(ushort);
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Blue = PixelSizes.RgbaBytes - sizeof(ushort);
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var size = new ImageSize(0x1F, 0x12);
         var source = new byte[size.RedGreenBlueAlphaByteCount];
-        for (var offset = Alpha; offset < source.Length; offset += ImageSize.PixelBytes)
+        for (var offset = Alpha; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
             source[offset] = byte.MaxValue;
         }
@@ -168,7 +168,7 @@ public sealed class WmfEncoderTests
         var actual = new byte[raster.Pixels.Length];
         var size = ImageDecoders.Decode(output.WrittenMemory, actual, cancellationToken);
         byte[] expected = [.. raster.Pixels];
-        for (var end = ImageSize.PixelBytes - 1; end < expected.Length; end += ImageSize.PixelBytes)
+        for (var end = PixelSizes.RgbaBytes - 1; end < expected.Length; end += PixelSizes.RgbaBytes)
         {
             expected[end] = byte.MaxValue;
         }

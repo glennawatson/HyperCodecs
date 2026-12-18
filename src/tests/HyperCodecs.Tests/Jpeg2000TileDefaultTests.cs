@@ -138,8 +138,8 @@ public sealed class Jpeg2000TileDefaultTests
     /// <returns>Whether every pixel is in the correct tile.</returns>
     private static bool MatchesTileRows(RedGreenBlueAlphaImage actual, RedGreenBlueAlphaImage left, RedGreenBlueAlphaImage right)
     {
-        var leftBytes = left.Size.Width * ImageSize.PixelBytes;
-        var rightBytes = right.Size.Width * ImageSize.PixelBytes;
+        var leftBytes = left.Size.Width * PixelSizes.RgbaBytes;
+        var rightBytes = right.Size.Width * PixelSizes.RgbaBytes;
         for (var row = 0; row < actual.Size.Height; row++)
         {
             var pixels = actual.Pixels.Span.Slice(row * (leftBytes + rightBytes), leftBytes + rightBytes);

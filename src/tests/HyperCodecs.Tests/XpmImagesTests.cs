@@ -101,7 +101,7 @@ public sealed class XpmImagesTests
     public async Task Decode_InvalidXpm_ThrowsInvalidData(string data, CancellationToken cancellationToken)
     {
         var input = Encoding.ASCII.GetBytes($"! XPM2\n{data}");
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(input, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 

@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.Icc;
 
 namespace HyperCodecs.Tests;
@@ -50,7 +49,7 @@ public sealed class IccDeviceSpaceTests
     /// <returns>The pending assertion.</returns>
     [Test]
     public async Task Transform_Default_Throws(CancellationToken token) =>
-        await Assert.That(() => default(IccMatrixTransform).Transform(new byte[ImageSize.PixelBytes], new IccXyz[1], token)).Throws<InvalidOperationException>();
+        await Assert.That(() => default(IccMatrixTransform).Transform(new byte[PixelSizes.RgbaBytes], new IccXyz[1], token)).Throws<InvalidOperationException>();
 
     /// <summary>Rejects packed rows with a bit depth that ICC does not define.</summary>
     /// <param name="token">Cancels the check.</param>
@@ -114,7 +113,7 @@ public sealed class IccDeviceSpaceTests
     /// <param name="bits">The bits per component.</param>
     private static void OpenSamples(int bits)
     {
-        var samples = new IccPackedSamples(new(new byte[UnsupportedDepth], 1, bits), 1, new byte[ImageSize.PixelBytes]);
+        var samples = new IccPackedSamples(new(new byte[UnsupportedDepth], 1, bits), 1, new byte[PixelSizes.RgbaBytes]);
         _ = samples.CodeCount;
     }
 
@@ -124,7 +123,7 @@ public sealed class IccDeviceSpaceTests
     private static void RenderDepth(byte[] profileBytes, CancellationToken token)
     {
         var transform = IccMatrixTransform.Read(IccProfile.Read(profileBytes, token), token);
-        transform.TransformToBlueGreenRedAlpha(new(new byte[UnsupportedDepth], 1, UnsupportedDepth), new byte[ImageSize.PixelBytes], token);
+        transform.TransformToBlueGreenRedAlpha(new(new byte[UnsupportedDepth], 1, UnsupportedDepth), new byte[PixelSizes.RgbaBytes], token);
     }
 
     /// <summary>Estimates the source black of a profile.</summary>

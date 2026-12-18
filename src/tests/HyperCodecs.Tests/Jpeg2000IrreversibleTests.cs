@@ -170,12 +170,12 @@ public sealed class Jpeg2000IrreversibleTests
         var planes = new float[Pixels * Channels];
         planes.AsSpan(Pixels, Pixels).Fill(ChromaBlue);
         planes.AsSpan(Pixels + Pixels).Fill(ChromaRed);
-        var output = new byte[Pixels * ImageSize.PixelBytes];
+        var output = new byte[Pixels * PixelSizes.RgbaBytes];
         Jpeg2000Pixels.PackTile(planes, new(Pixels, 1), useIrreversibleColorTransform, output, Pixels, CancellationToken.None);
         var expected = Convert.FromHexString(pixelHex);
-        for (var offset = 0; offset < output.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < output.Length; offset += PixelSizes.RgbaBytes)
         {
-            await Assert.That(output.AsSpan(offset, ImageSize.PixelBytes).SequenceEqual(expected)).IsTrue();
+            await Assert.That(output.AsSpan(offset, PixelSizes.RgbaBytes).SequenceEqual(expected)).IsTrue();
         }
     }
 
@@ -204,11 +204,11 @@ public sealed class Jpeg2000IrreversibleTests
     {
         const int Midpoint = 128;
         const float Half = 0.5F;
-        for (var offset = 0; offset < integer.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < integer.Length; offset += PixelSizes.RgbaBytes)
         {
             var source = integer[offset];
             var expected = (byte)Math.Clamp(MathF.Round(source + (Math.Sign(source - Midpoint) * Half)), 0, byte.MaxValue);
-            var pixel = output.Slice(offset, ImageSize.PixelBytes);
+            var pixel = output.Slice(offset, PixelSizes.RgbaBytes);
             if (pixel[..^1].ContainsAnyExcept(expected) || pixel[^1] != byte.MaxValue)
             {
                 return false;
