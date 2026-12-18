@@ -8,25 +8,25 @@ namespace HyperCodecs.H265;
 
 /// <summary>The explicit weighted prediction parameters of a slice (7.3.6.3). The weights are read into again for each segment, so they keep their arrays.</summary>
 [DebuggerDisplay("H265PredictionWeights: luma denominator {LumaLog2Denominator}")]
-internal sealed class H265PredictionWeights
+public sealed class H265PredictionWeights
 {
     /// <summary>The weights of the pictures in list 1.</summary>
     private readonly H265WeightList _list1 = new();
 
     /// <summary>Gets or sets the base 2 logarithm of the denominator of the luma weights.</summary>
-    internal int LumaLog2Denominator { get; set; }
+    public int LumaLog2Denominator { get; set; }
 
     /// <summary>Gets or sets the base 2 logarithm of the denominator of the chroma weights.</summary>
-    internal int ChromaLog2Denominator { get; set; }
+    public int ChromaLog2Denominator { get; set; }
+
+    /// <summary>Gets the weights of the pictures in list 0.</summary>
+    public H265WeightList List0 { get; } = new();
+
+    /// <summary>Gets the weights of the pictures in list 1, or <see langword="null"/> in a P slice.</summary>
+    public H265WeightList? List1 => HasList1 ? _list1 : null;
 
     /// <summary>Gets or sets a value indicating whether the slice has weights for list 1, which a P slice does not.</summary>
     internal bool HasList1 { get; set; }
-
-    /// <summary>Gets the weights of the pictures in list 0.</summary>
-    internal H265WeightList List0 { get; } = new();
-
-    /// <summary>Gets the weights of the pictures in list 1, or <see langword="null"/> in a P slice.</summary>
-    internal H265WeightList? List1 => HasList1 ? _list1 : null;
 
     /// <summary>Gets the list that holds the weights of list 1, which the reader fills after setting <see cref="HasList1"/>.</summary>
     internal H265WeightList List1Storage => _list1;

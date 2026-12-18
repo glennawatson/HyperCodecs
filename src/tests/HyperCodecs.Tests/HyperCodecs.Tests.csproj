@@ -1,10 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- On Windows the tests run against the Windows build of HyperCodecs.Platform, so the Media Foundation and WASAPI code is tested;
-       elsewhere they run against the plain build, which holds the Linux code. Apple and Android builds are not test hosts. -->
-  <PropertyGroup Condition="$([MSBuild]::IsOsPlatform('Windows'))">
-    <TargetFrameworks>$(HyperCodecsWindowsTargets)</TargetFrameworks>
-  </PropertyGroup>
-
+  <!-- The tests every system runs. Each system's own tests are in HyperCodecs.Platform.Linux.Tests, HyperCodecs.Platform.Windows.Tests
+       and HyperCodecs.Mac.Tests. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
@@ -13,8 +9,8 @@
     <Compile Include="../../Shared/XorShift32.cs" Link="Shared/XorShift32.cs" />
     <PackageReference Include="CsCheck" PrivateAssets="all" />
     <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
-    <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" />
-    <ProjectReference Include="..\..\HyperCodecs.Platform.Linux\HyperCodecs.Platform.Linux.csproj" />
+    <!-- The byte stream reader of the platform packages, which runs on every system. -->
+    <Compile Include="..\..\HyperCodecs.Platform\Platforms\common\Video\AnnexB.cs" Link="Shared\AnnexB.cs" />
     <ProjectReference Include="..\..\HyperCodecs.Imaging\HyperCodecs.Imaging.csproj" />
   </ItemGroup>
 

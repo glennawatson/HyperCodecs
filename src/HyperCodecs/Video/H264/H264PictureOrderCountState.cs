@@ -8,7 +8,7 @@ namespace HyperCodecs.H264;
 
 /// <summary>Works out the picture order count of frames (clause 8.2.1 of ITU-T H.264), keeping what it needs from the picture before. Frames only.</summary>
 [DebuggerDisplay("H264PictureOrderCountState: most significant bits {_previousMostSignificantBits}, frame offset {_previousFrameNumberOffset}")]
-internal sealed class H264PictureOrderCountState
+public sealed class H264PictureOrderCountState
 {
     /// <summary>The picture order count type that sends the least significant bits.</summary>
     private const int TypeLeastSignificantBits = 0;
@@ -35,7 +35,7 @@ internal sealed class H264PictureOrderCountState
     private int _topAfterReset;
 
     /// <summary>Forgets what the pictures before gave.</summary>
-    internal void Reset()
+    public void Reset()
     {
         _previousMostSignificantBits = 0;
         _previousLeastSignificantBits = 0;
@@ -44,20 +44,11 @@ internal sealed class H264PictureOrderCountState
         _topAfterReset = 0;
     }
 
-    /// <summary>Makes the next picture count from the frame just given a count, as after a memory reset: the frame is the first of a new sequence with the count 0 (clause 8.2.1).</summary>
-    internal void ResetAfterMemoryClear()
-    {
-        _previousMostSignificantBits = 0;
-        _previousLeastSignificantBits = _topAfterReset;
-        _previousFrameNumberOffset = 0;
-        _previousFrameNumber = 0;
-    }
-
     /// <summary>Works out the picture order count of a frame and remembers what the next picture needs.</summary>
     /// <param name="header">The header of the frame's first slice.</param>
     /// <param name="sequenceParameterSet">The sequence parameter set.</param>
     /// <returns>The frame's picture order count: the smaller of its top and bottom field counts.</returns>
-    internal int Next(H264SliceHeader header, H264SequenceParameterSet sequenceParameterSet)
+    public int Next(H264SliceHeader header, H264SequenceParameterSet sequenceParameterSet)
     {
         var settings = sequenceParameterSet.PictureOrderCount;
         var picture = header.Picture;
@@ -86,6 +77,15 @@ internal sealed class H264PictureOrderCountState
         _previousFrameNumber = picture.FrameNumber;
         _topAfterReset = top - Math.Min(top, bottom);
         return Math.Min(top, bottom);
+    }
+
+    /// <summary>Makes the next picture count from the frame just given a count, as after a memory reset: the frame is the first of a new sequence with the count 0 (clause 8.2.1).</summary>
+    internal void ResetAfterMemoryClear()
+    {
+        _previousMostSignificantBits = 0;
+        _previousLeastSignificantBits = _topAfterReset;
+        _previousFrameNumberOffset = 0;
+        _previousFrameNumber = 0;
     }
 
     /// <summary>Works out the field counts for type 1 (8.2.1.2).</summary>

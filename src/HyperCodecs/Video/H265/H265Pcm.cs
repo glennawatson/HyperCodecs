@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using HyperCodecs.Bits;
 
 namespace HyperCodecs.H265;
@@ -13,7 +14,8 @@ namespace HyperCodecs.H265;
 /// <param name="MinimumCodingBlockLog2">The base 2 logarithm of the smallest coding block that may be coded this way.</param>
 /// <param name="MaximumCodingBlockLog2">The base 2 logarithm of the largest coding block that may be coded this way.</param>
 /// <param name="LoopFilterDisabled">Whether the loop filters leave these samples alone.</param>
-internal readonly record struct H265Pcm(bool Enabled, int BitDepthLuma, int BitDepthChroma, int MinimumCodingBlockLog2, int MaximumCodingBlockLog2, bool LoopFilterDisabled)
+[DebuggerDisplay("H265Pcm: {Enabled}, {BitDepthLuma}")]
+public readonly record struct H265Pcm(bool Enabled, int BitDepthLuma, int BitDepthChroma, int MinimumCodingBlockLog2, int MaximumCodingBlockLog2, bool LoopFilterDisabled)
 {
     /// <summary>The bits to add to a bit position, and clear after, to reach the next byte boundary.</summary>
     private const long ByteRound = 7;

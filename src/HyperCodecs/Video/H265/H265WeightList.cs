@@ -8,7 +8,7 @@ namespace HyperCodecs.H265;
 
 /// <summary>The prediction weights for the pictures of one reference list. The arrays hold the most pictures a list may have, and <see cref="Count"/> says how many are in use.</summary>
 [DebuggerDisplay("H265WeightList: {Count} pictures")]
-internal sealed class H265WeightList
+public sealed class H265WeightList
 {
     /// <summary>The most pictures in a reference list.</summary>
     internal const int MaximumPictures = 16;
@@ -17,19 +17,19 @@ internal sealed class H265WeightList
     internal const int ChromaComponents = 2;
 
     /// <summary>Gets the luma weight of each reference picture.</summary>
-    internal int[] LumaWeight { get; } = new int[MaximumPictures];
+    public int[] LumaWeight { get; } = new int[MaximumPictures];
 
     /// <summary>Gets the luma offset of each reference picture.</summary>
-    internal int[] LumaOffset { get; } = new int[MaximumPictures];
+    public int[] LumaOffset { get; } = new int[MaximumPictures];
 
     /// <summary>Gets the Cb then Cr weight of each reference picture.</summary>
-    internal int[] ChromaWeight { get; } = new int[MaximumPictures * ChromaComponents];
+    public int[] ChromaWeight { get; } = new int[MaximumPictures * ChromaComponents];
 
     /// <summary>Gets the Cb then Cr offset of each reference picture.</summary>
-    internal int[] ChromaOffset { get; } = new int[MaximumPictures * ChromaComponents];
+    public int[] ChromaOffset { get; } = new int[MaximumPictures * ChromaComponents];
 
     /// <summary>Gets the pictures in the list.</summary>
-    internal int Count { get; private set; }
+    public int Count { get; private set; }
 
     /// <summary>Starts a list of a number of pictures, with every offset zero.</summary>
     /// <param name="count">The pictures in the list.</param>

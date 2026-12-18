@@ -28,7 +28,7 @@ namespace HyperCodecs.H264;
 /// <param name="Crop">The cropping.</param>
 /// <param name="MaxNumberReorderFrames">The most pictures that precede any picture in decoding order and follow it in output order, or -1 when the sequence does not say.</param>
 [DebuggerDisplay("H264SequenceParameterSet: identifier {Identifier}, {WidthInMacroblocks}x{HeightInMapUnits} map units, profile {ProfileIndicator}")]
-internal sealed record H264SequenceParameterSet(
+public sealed record H264SequenceParameterSet(
     int ProfileIndicator,
     int LevelIndicator,
     int Identifier,
@@ -71,11 +71,8 @@ internal sealed record H264SequenceParameterSet(
     /// <summary>The steps the quantiser range grows by for each bit of depth beyond 8.</summary>
     private const int QuantiserStepsPerBit = 6;
 
-    /// <summary>Gets the scaling lists of the sequence: the ones it carries, or lists that scale nothing.</summary>
-    internal H264ScalingLists Scaling => SequenceScaling ?? H264ScalingLists.FlatLists;
-
     /// <summary>Gets the most frames the decoded picture buffer may hold for the level and picture size, at most 16 (Table A-1).</summary>
-    internal int DecodedPictureBufferFrames
+    public int DecodedPictureBufferFrames
     {
         get
         {
@@ -92,7 +89,10 @@ internal sealed record H264SequenceParameterSet(
     }
 
     /// <summary>Gets the height of the pictures in macroblocks.</summary>
-    internal int HeightInMacroblocks => FrameMacroblocksOnly ? HeightInMapUnits : HeightInMapUnits << 1;
+    public int HeightInMacroblocks => FrameMacroblocksOnly ? HeightInMapUnits : HeightInMapUnits << 1;
+
+    /// <summary>Gets the scaling lists of the sequence: the ones it carries, or lists that scale nothing.</summary>
+    internal H264ScalingLists Scaling => SequenceScaling ?? H264ScalingLists.FlatLists;
 
     /// <summary>Gets the type of colour array the slices use: the chroma format, or 0 when the planes are coded separately.</summary>
     internal int ChromaArrayType => SeparateColourPlanes ? 0 : ChromaFormat;

@@ -17,7 +17,7 @@ jobs:
       contents: read
       actions: write
       pull-requests: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@88ca583211f2f90e8b1bd879c99bc439e32b213f # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -32,12 +32,37 @@ jobs:
       sonarExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
       sonarCpdExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
       sonarTestExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
-      # The .NET 11 Apple workloads need Xcode 27.2, which only the xcode-27 image has.
+      # The .NET 11 Apple workloads need Xcode 27.3, which only the xcode-27 image has.
       macosRunner: xcode-27
-      xcodeVersion: '27.2'
+      xcodeVersion: '27.3'
       dotnetVersions: |
         11.x
         10.x
+  # The shared build picks a macOS runner only for changes it can tell are Apple's from the target frameworks, and HyperCodecs.Mac
+  # targets plain .NET, so its tests also run here on every change.
+  mac-tests:
+    name: macOS tests
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup .NET Environment
+        uses: glennawatson/actions-common/.github/actions/dotnet-environment@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
+        with:
+          dotnet-versions: 10.x
+          solution-file: HyperCodecs.slnx
+          install-workloads: true
+          xcode-version: '27.3'
+          minver-tag-prefix: ''
+      - name: Run the HyperCodecs.Mac tests
+        working-directory: src
+        run: dotnet test --project tests/HyperCodecs.Mac.Tests/HyperCodecs.Mac.Tests.csproj
+
   # The shared build only compiles the Android tests; this runs them on an emulator.
   android-tests:
     name: Android device tests
@@ -51,14 +76,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup .NET Environment
-        uses: glennawatson/actions-common/.github/actions/dotnet-environment@88ca583211f2f90e8b1bd879c99bc439e32b213f # main
+        uses: glennawatson/actions-common/.github/actions/dotnet-environment@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
         with:
           dotnet-versions: 10.x
           solution-file: HyperCodecs.slnx
           install-workloads: true
           minver-tag-prefix: ''
       - name: Run Android tests on an emulator
-        uses: glennawatson/actions-common/.github/actions/android-emulator-test@88ca583211f2f90e8b1bd879c99bc439e32b213f # main
+        uses: glennawatson/actions-common/.github/actions/android-emulator-test@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
         with:
           project: src/tests/HyperCodecs.Platform.Android.Tests/HyperCodecs.Platform.Android.Tests.csproj
           framework: net11.0-android37
@@ -80,15 +105,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup .NET Environment
-        uses: glennawatson/actions-common/.github/actions/dotnet-environment@88ca583211f2f90e8b1bd879c99bc439e32b213f # main
+        uses: glennawatson/actions-common/.github/actions/dotnet-environment@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
         with:
           dotnet-versions: 10.x
           solution-file: HyperCodecs.slnx
           install-workloads: true
-          xcode-version: '27.2'
+          xcode-version: '27.3'
           minver-tag-prefix: ''
       - name: Run the tests on a simulator
-        uses: glennawatson/actions-common/.github/actions/apple-simulator-test@88ca583211f2f90e8b1bd879c99bc439e32b213f # main
+        uses: glennawatson/actions-common/.github/actions/apple-simulator-test@fde0f446529c65f7335e60cd3108ff8a829a41e5 # main
         with:
           project: src/tests/HyperCodecs.Platform.Apple.Tests/HyperCodecs.Platform.Apple.Tests.csproj
           framework: ${{ matrix.framework }}
@@ -108,7 +133,7 @@ jobs:
   ci-result:
     name: ci-result
     if: always()
-    needs: [build, android-tests, apple-simulator-tests]
+    needs: [build, mac-tests, android-tests, apple-simulator-tests]
     runs-on: ubuntu-latest
     permissions: {}
     steps:

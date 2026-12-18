@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on Linux only; elsewhere it is compile-only (see Directory.Build.targets). -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" PrivateAssets="all" />
+    <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
+    <ProjectReference Include="..\..\HyperCodecs.Platform.Linux\HyperCodecs.Platform.Linux.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\PlatformShared\*.cs" LinkBase="Shared" />
+    <!-- The test streams split packets with the reader of the other platform packages. -->
+    <Compile Include="..\..\HyperCodecs.Platform\Platforms\common\Video\AnnexB.cs" Link="Shared\AnnexB.cs" />
+    <Compile Include="..\HyperCodecs.Tests\Required.cs;..\HyperCodecs.Tests\TestArguments.cs;..\HyperCodecs.Tests\VaTestStreams.cs" LinkBase="Shared" />
+    <None Include="..\HyperCodecs.Tests\Fixtures\*.mp4" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

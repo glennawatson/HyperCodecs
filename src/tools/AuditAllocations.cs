@@ -13,7 +13,7 @@ using HyperCodecs.Scripts;
 if (args.Contains("--help"))
 {
     Console.WriteLine(
-        "dotnet run --file src/tools/AuditAllocations.cs -- [benchmark filters]");
+        "dotnet run --file src/tools/AuditAllocations.cs -- [--system Linux|Mac|Windows] [benchmark filters]");
     return 0;
 }
 
@@ -29,7 +29,16 @@ var token = cancellation.Token;
 
 var filters = new List<string>();
 
-foreach (var argument in args)
+// Each system's benchmarks are their own project, named by the system.
+var system = string.Empty;
+var remaining = args.AsSpan();
+if (remaining is ["--system", "Linux" or "Mac" or "Windows", ..])
+{
+    system = $"{remaining[1]}.";
+    remaining = remaining[2..];
+}
+
+foreach (var argument in remaining)
 {
     if (argument == "--filter")
     {
@@ -45,18 +54,19 @@ foreach (var argument in args)
     filters.Add(argument);
 }
 
-const string framework = "net11.0";
+var framework = system == "Windows." ? "net11.0-windows10.0.19041.0" : "net11.0";
+var benchmarks = $"HyperCodecs.{system}Benchmarks";
 
 // Build and run only the checkout that supplies this script, not a path selected by an argument.
 var root = ScriptProcess.Root();
 
-var project = Path.Combine(root, "src", "benchmarks", "HyperCodecs.Benchmarks");
+var project = Path.Combine(root, "src", "benchmarks", benchmarks);
 
-var projectFile = Path.Combine(project, "HyperCodecs.Benchmarks.csproj");
+var projectFile = Path.Combine(project, $"{benchmarks}.csproj");
 
 if (!File.Exists(projectFile))
 {
-    throw new FileNotFoundException("The checkout has no HyperCodecs.Benchmarks project.", projectFile);
+    throw new FileNotFoundException("The checkout has no such benchmarks project.", projectFile);
 }
 
 var output = Path.Combine(
@@ -109,7 +119,7 @@ var environment = new Dictionary<string, string?>
 var harness = await ScriptProcess.RunAsync(
     ScriptProcess.Dotnet,
     [
-        Path.Combine(project, "bin", "Release", framework, "HyperCodecs.Benchmarks.dll"),
+        Path.Combine(project, "bin", "Release", framework, $"{benchmarks}.dll"),
         "--alloc",
         "--filter",
         ..filters],

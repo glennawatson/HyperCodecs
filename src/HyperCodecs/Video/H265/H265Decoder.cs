@@ -160,6 +160,42 @@ public sealed class H265Decoder : VideoDecoder
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static H265Decoder Create(MediaTrack track) => Make(track, null);
 
+    /// <summary>Makes a decoder for an H.265 track that leaves the reconstruction of pictures to hardware.</summary>
+    /// <param name="track">The track, whose configuration is the HEVC decoder configuration record.</param>
+    /// <param name="hardware">The hardware.</param>
+    /// <returns>The decoder.</returns>
+    /// <exception cref="NotSupportedException">The stream uses a feature this decoder does not read.</exception>
+    public static H265Decoder CreateForHardware(MediaTrack track, IH265Hardware hardware)
+    {
+        ArgumentNullException.ThrowIfNull(hardware);
+        return Make(track, hardware);
+    }
+
+    /// <summary>Reads the first sequence parameter set of a track's configuration record.</summary>
+    /// <param name="track">The track, whose configuration is the HEVC decoder configuration record.</param>
+    /// <returns>The set, or <see langword="null"/> when the configuration cannot be read.</returns>
+    public static H265SequenceParameterSet? ReadFirstSequenceParameterSet(MediaTrack track)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        var data = track.Configuration.Span;
+        if (data.Length < ArraysAt)
+        {
+            return null;
+        }
+
+        var sets = new H265ParameterSets();
+        try
+        {
+            AddConfiguredSets(data, sets);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+
+        return sets.FirstSequenceParameterSet();
+    }
+
     /// <inheritdoc/>
     public override void Decode(MediaPacket packet, List<VideoFrame> output)
     {
@@ -205,42 +241,6 @@ public sealed class H265Decoder : VideoDecoder
         _pictureOrderCount.Reset();
         _expectNewSequence = true;
         _skipRandomAccessSkippedLeading = false;
-    }
-
-    /// <summary>Makes a decoder for an H.265 track that leaves the reconstruction of pictures to hardware.</summary>
-    /// <param name="track">The track, whose configuration is the HEVC decoder configuration record.</param>
-    /// <param name="hardware">The hardware.</param>
-    /// <returns>The decoder.</returns>
-    /// <exception cref="NotSupportedException">The stream uses a feature this decoder does not read.</exception>
-    internal static H265Decoder CreateForHardware(MediaTrack track, IH265Hardware hardware)
-    {
-        ArgumentNullException.ThrowIfNull(hardware);
-        return Make(track, hardware);
-    }
-
-    /// <summary>Reads the first sequence parameter set of a track's configuration record.</summary>
-    /// <param name="track">The track, whose configuration is the HEVC decoder configuration record.</param>
-    /// <returns>The set, or <see langword="null"/> when the configuration cannot be read.</returns>
-    internal static H265SequenceParameterSet? ReadFirstSequenceParameterSet(MediaTrack track)
-    {
-        ArgumentNullException.ThrowIfNull(track);
-        var data = track.Configuration.Span;
-        if (data.Length < ArraysAt)
-        {
-            return null;
-        }
-
-        var sets = new H265ParameterSets();
-        try
-        {
-            AddConfiguredSets(data, sets);
-        }
-        catch (InvalidDataException)
-        {
-            return null;
-        }
-
-        return sets.FirstSequenceParameterSet();
     }
 
     /// <summary>Finds how many pictures a track's sequence lets come before another in decoding order and after it in output order.</summary>

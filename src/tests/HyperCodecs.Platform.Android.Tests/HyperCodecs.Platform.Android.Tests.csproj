@@ -41,11 +41,12 @@
     <PackageReference Update="Microsoft.Testing.Extensions.CodeCoverage" ExcludeAssets="all" />
     <PackageReference Update="Microsoft.Testing.Extensions.CrashDump" ExcludeAssets="all" />
     <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
-    <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" />
+    <!-- The package has no plain .NET build, and every test source here is compiled for Android only. -->
+    <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != ''" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\HyperCodecs.Tests\VaTestStreams.cs" Link="VaTestStreams.cs" />
+    <Compile Include="..\HyperCodecs.Tests\VaTestStreams.cs" Link="VaTestStreams.cs" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != ''" />
     <!-- Copied to AppContext.BaseDirectory/Fixtures by AndroidTestInstrumentation. -->
     <AndroidAsset Include="..\HyperCodecs.Tests\Fixtures\h264-intra-baseline.mp4;..\HyperCodecs.Tests\Fixtures\h265-intra.mp4" Link="Assets\Fixtures\%(Filename)%(Extension)" />
     <!-- Needs the testing platform's generated registration, which exists only for a device run. -->

@@ -1,13 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>$(HyperCodecsPlatformTargetFrameworks)</TargetFrameworks>
-    <Description>Operating system sound output and hardware video decoding for HyperCodecs: WASAPI and Media Foundation on Windows, Audio Toolbox and VideoToolbox on Apple systems, AudioTrack and MediaCodec on Android, and a plain build with none. Linux has its own package, HyperCodecs.Platform.Linux. Each build holds only the code for its own system, and the managed decoders in HyperCodecs remain the fallback.</Description>
+    <Description>Operating system sound output and hardware video decoding for HyperCodecs: WASAPI and Media Foundation on Windows, Audio Toolbox and VideoToolbox on iOS, tvOS and Mac Catalyst, and AudioTrack and MediaCodec on Android. Linux and macOS have their own packages, HyperCodecs.Platform.Linux and HyperCodecs.Mac, with the same type names, so the package a project references decides the platform. The managed decoders in HyperCodecs remain the fallback.</Description>
     <RootNamespace>HyperCodecs.Platform</RootNamespace>
     <SystemPlatform>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</SystemPlatform>
     <SupportedOSPlatformVersion Condition="'$(SystemPlatform)' == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(SystemPlatform)' == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(SystemPlatform)' == 'tvos'">15.0</SupportedOSPlatformVersion>
-    <SupportedOSPlatformVersion Condition="'$(SystemPlatform)' == 'macos'">12.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(SystemPlatform)' == 'android'">29.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
@@ -43,14 +42,12 @@
     <None Include="Platforms\**\*.cs" />
     <Compile Include="Platforms\common\**\*.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(SystemPlatform)' == ''">
-    <Compile Include="Platforms\none\**\*.cs" />
-  </ItemGroup>
   <ItemGroup Condition="'$(SystemPlatform)' == 'windows'">
     <Compile Include="Platforms\windows\**\*.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(SystemPlatform)' == 'ios' or '$(SystemPlatform)' == 'tvos' or '$(SystemPlatform)' == 'macos' or '$(SystemPlatform)' == 'maccatalyst'">
-    <Compile Include="Platforms\apple\**\*.cs" />
+  <ItemGroup Condition="'$(SystemPlatform)' == 'ios' or '$(SystemPlatform)' == 'tvos' or '$(SystemPlatform)' == 'maccatalyst'">
+    <!-- The Apple framework code, which HyperCodecs.Mac also compiles. -->
+    <Compile Include="..\Shared\Apple\**\*.cs" LinkBase="Shared\Apple" />
   </ItemGroup>
   <ItemGroup Condition="'$(SystemPlatform)' == 'android'">
     <Compile Include="Platforms\android\**\*.cs" />
@@ -61,10 +58,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="HyperCodecs.Platform.Linux" />
-    <InternalsVisibleTo Include="HyperCodecs.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Platform.Windows.Tests" />
     <InternalsVisibleTo Include="HyperCodecs.Platform.Apple.Tests" />
     <InternalsVisibleTo Include="HyperCodecs.Platform.Android.Tests" />
-    <InternalsVisibleTo Include="HyperCodecs.Benchmarks" />
   </ItemGroup>
 </Project>

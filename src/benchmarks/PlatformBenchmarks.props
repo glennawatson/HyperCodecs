@@ -1,0 +1,7 @@
+<Project>
+  <!-- The sound and video benchmarks of every platform project, which declare the same types, and the files they decode. -->
+  <ItemGroup>
+    <Compile Include="..\PlatformBenchmarks\*.cs" LinkBase="Shared" />
+    <None Include="..\..\tests\HyperCodecs.Tests\Fixtures\h264-b-cabac-deblock.mp4;..\..\tests\HyperCodecs.Tests\Fixtures\h265-b.mp4" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using HyperCodecs.Bits;
 
 namespace HyperCodecs.H265;
@@ -9,7 +10,8 @@ namespace HyperCodecs.H265;
 /// <summary>The profile and level a stream says it needs.</summary>
 /// <param name="Profile">The general_profile_idc: 1 is Main, 2 is Main 10, 3 is Main Still Picture, 4 and up are the extensions.</param>
 /// <param name="Level">The general_level_idc: 30 times the level number.</param>
-internal readonly record struct H265ProfileTier(int Profile, int Level)
+[DebuggerDisplay("H265ProfileTier: {Profile}, {Level}")]
+public readonly record struct H265ProfileTier(int Profile, int Level)
 {
     /// <summary>The bits of the profile space and tier flag, before the profile number.</summary>
     private const int SpaceTierBits = 3;

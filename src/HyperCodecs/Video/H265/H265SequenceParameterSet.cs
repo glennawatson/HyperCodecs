@@ -26,7 +26,7 @@ namespace HyperCodecs.H265;
 /// <param name="LongTerm">The long-term reference pictures a slice may pick.</param>
 /// <param name="Range">The range extension tools.</param>
 [DebuggerDisplay("H265Sps: {Width}x{Height} format {ChromaFormat}")]
-internal sealed record H265SequenceParameterSet(
+public sealed record H265SequenceParameterSet(
     int Identifier,
     H265ProfileTier Profile,
     int ChromaFormat,

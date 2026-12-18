@@ -18,7 +18,7 @@ public static class PlatformVideoDecoders
     public static VideoDecoder? Create(MediaTrack track)
     {
         ArgumentNullException.ThrowIfNull(track);
-        return IsLargeEnough(track) ? TryCreateNative(track, out _) ?? VideoDecoders.Create(track) : VideoDecoders.Create(track) ?? TryCreateNative(track, out _);
+        return IsLargeEnough(track) ? TryCreate(track, out _) ?? VideoDecoders.Create(track) : VideoDecoders.Create(track) ?? TryCreate(track, out _);
     }
 
     /// <summary>Makes the operating system's decoder for a track.</summary>
@@ -26,7 +26,11 @@ public static class PlatformVideoDecoders
     /// <param name="reason">Receives why there is no decoder, when there is none.</param>
     /// <returns>The decoder, or <see langword="null"/> when this system has none for the coding.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static VideoDecoder? TryCreateNative(MediaTrack track, out string? reason) => SystemVideoDecoders.TryCreate(track, out reason);
+    public static VideoDecoder? TryCreate(MediaTrack track, out string? reason)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        return SystemVideoDecoders.TryCreate(track, out reason);
+    }
 
     /// <summary>Finds whether a track's pictures are big enough for the system's decoder to be the first choice.</summary>
     /// <param name="track">The picture track.</param>

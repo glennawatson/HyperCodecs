@@ -34,9 +34,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="HyperCodecs.Platform" />
-    <InternalsVisibleTo Include="HyperCodecs.Platform.Linux" />
     <InternalsVisibleTo Include="HyperCodecs.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Mac.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Platform.Linux.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Platform.Windows.Tests" />
     <InternalsVisibleTo Include="HyperCodecs.Platform.Apple.Tests" />
     <InternalsVisibleTo Include="HyperCodecs.Platform.Android.Tests" />
     <InternalsVisibleTo Include="HyperCodecs.Benchmarks" />

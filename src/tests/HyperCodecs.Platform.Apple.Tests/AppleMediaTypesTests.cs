@@ -2,7 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-#if MACOS || IOS || TVOS || MACCATALYST
+#if IOS || TVOS || MACCATALYST
 using HyperCodecs.Platform.Audio.Apple;
 using HyperCodecs.Platform.Video.VideoToolbox;
 
@@ -35,17 +35,14 @@ public sealed class AppleMediaTypesTests
     /// <summary>The seconds of the test time.</summary>
     private const double Seconds = 2.5;
 
-    /// <summary>Interleaved float stereo and mono descriptions hold the numbers Core Audio needs for linear PCM.</summary>
+    /// <summary>An interleaved float stereo description holds the numbers Core Audio needs for linear PCM.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task StreamDescription_FloatAndMonoFloat_DescribePackedFloatPcm()
+    public async Task StreamDescription_Float_DescribesPackedFloatPcm()
     {
         var stereo = StreamDescription.Float(SampleRate, Stereo);
-        var mono = StreamDescription.MonoFloat(SampleRate);
 
         await Assert.That(stereo).IsEqualTo(new(SampleRate, LinearPcm, PackedFloat, FloatBytes * Stereo, 1, FloatBytes * Stereo, Stereo, FloatBits, 0));
-        await Assert.That(mono).IsEqualTo(new(SampleRate, LinearPcm, PackedFloat, FloatBytes, 1, FloatBytes, 1, FloatBits, 0));
-        await Assert.That(StreamDescription.Float(SampleRate, 1)).IsEqualTo(mono);
     }
 
     /// <summary>A time made from seconds is valid and reads back as the same seconds, and a default time holds no value.</summary>

@@ -9,8 +9,11 @@ namespace HyperCodecs.H265;
 
 /// <summary>A decoded picture: its samples, and what the decoder keeps about every 4x4 block for the neighbours and later pictures that need it.</summary>
 [DebuggerDisplay("H265Picture: picture order count {PictureOrderCount} {Width}x{Height}")]
-internal sealed class H265Picture
+public sealed class H265Picture
 {
+    /// <summary>The reference state of a picture that is not used for reference.</summary>
+    public static readonly int Unused;
+
     /// <summary>The side of the grid the block information is kept on.</summary>
     internal const int GridLog2 = 2;
 
@@ -46,9 +49,6 @@ internal sealed class H265Picture
 
     /// <summary>The bit of a block's flags that says a prediction block edge lies on its top side.</summary>
     internal const byte PredictionEdgeTop = 64;
-
-    /// <summary>The reference state of a picture that is not used for reference.</summary>
-    internal const int Unused = 0;
 
     /// <summary>The reference state of a picture used for short-term reference.</summary>
     internal const int ShortTerm = 1;
@@ -140,6 +140,18 @@ internal sealed class H265Picture
         SampleAdaptiveOffsetCopied = new int[Components];
     }
 
+    /// <summary>Gets or sets the surface a hardware decoder holds this picture in.</summary>
+    public uint Surface { get; set; }
+
+    /// <summary>Gets or sets the picture order count.</summary>
+    public int PictureOrderCount { get; set; }
+
+    /// <summary>Gets or sets how the picture is kept for reference: 0 not at all, 1 as a short-term picture, 2 as a long-term picture.</summary>
+    public int ReferenceState { get; set; }
+
+    /// <summary>Gets a value indicating whether the picture is used for long-term reference.</summary>
+    public bool IsLongTerm => ReferenceState == LongTerm;
+
     /// <summary>Gets the luma width in samples.</summary>
     internal int Width { get; }
 
@@ -224,20 +236,8 @@ internal sealed class H265Picture
     /// <summary>Gets or sets when the picture is shown, in seconds.</summary>
     internal double Time { get; set; }
 
-    /// <summary>Gets or sets the surface a hardware decoder holds this picture in.</summary>
-    internal uint Surface { get; set; }
-
     /// <summary>Gets or sets the frame the picture is copied into, or that a hardware decoder produced for it, until the picture is output.</summary>
     internal VideoFrame? OutputFrame { get; set; }
-
-    /// <summary>Gets or sets the picture order count.</summary>
-    internal int PictureOrderCount { get; set; }
-
-    /// <summary>Gets or sets how the picture is kept for reference: 0 not at all, 1 as a short-term picture, 2 as a long-term picture.</summary>
-    internal int ReferenceState { get; set; }
-
-    /// <summary>Gets a value indicating whether the picture is used for long-term reference.</summary>
-    internal bool IsLongTerm => ReferenceState == LongTerm;
 
     /// <summary>Gets or sets a value indicating whether the picture still has to be output.</summary>
     internal bool NeededForOutput { get; set; }

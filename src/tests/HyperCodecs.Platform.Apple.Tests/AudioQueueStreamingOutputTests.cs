@@ -2,7 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-#if MACOS || IOS || TVOS || MACCATALYST
+#if IOS || TVOS || MACCATALYST
 using HyperCodecs.Platform.Audio.Apple;
 
 namespace HyperCodecs.Tests;

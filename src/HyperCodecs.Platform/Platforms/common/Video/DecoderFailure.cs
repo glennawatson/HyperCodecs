@@ -15,4 +15,9 @@ internal readonly record struct DecoderFailure(string Step, int Result)
     /// <summary>Gets the failure as a sentence.</summary>
     /// <returns>The sentence.</returns>
     public override string ToString() => $"{Step} (0x{Result:X8})";
+
+    /// <summary>Gets the reason to report for an attempt to make a decoder.</summary>
+    /// <param name="decoder">What the attempt made.</param>
+    /// <returns>This failure as a sentence when there is no decoder, otherwise <see langword="null"/>.</returns>
+    internal string? ReasonWhenMissing(VideoDecoder? decoder) => decoder is null ? ToString() : null;
 }

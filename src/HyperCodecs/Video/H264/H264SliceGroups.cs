@@ -16,7 +16,7 @@ namespace HyperCodecs.H264;
 /// <param name="ChangeRate">For map types 3 to 5, how many map units the slice group changes by for each step of the slice group change cycle.</param>
 /// <param name="Identifiers">For map type 6, the slice group of each map unit.</param>
 [DebuggerDisplay("H264SliceGroups: {Count} groups, map type {MapType}")]
-internal sealed record H264SliceGroups(
+public sealed record H264SliceGroups(
     int Count,
     int MapType,
     int[] RunLengths,

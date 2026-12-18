@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using HyperCodecs.Bits;
 
 namespace HyperCodecs.H264;
@@ -13,7 +14,8 @@ namespace HyperCodecs.H264;
 /// </summary>
 /// <param name="Lists4x4">The six lists of 16 weights.</param>
 /// <param name="Lists8x8">The six lists of 64 weights.</param>
-internal sealed record H264ScalingLists(byte[][] Lists4x4, byte[][] Lists8x8)
+[DebuggerDisplay("H264ScalingLists: {Lists4x4}, {Lists8x8}")]
+public sealed record H264ScalingLists(byte[][] Lists4x4, byte[][] Lists8x8)
 {
     /// <summary>The number of 4x4 lists.</summary>
     internal const int Count4x4 = 6;

@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.H265;
 
 /// <summary>How a picture parameter set divides the picture into tiles.</summary>
@@ -12,4 +14,5 @@ namespace HyperCodecs.H265;
 /// <param name="ColumnWidths">The widths of all but the last column in coding tree blocks, when the spacing is not uniform.</param>
 /// <param name="RowHeights">The heights of all but the last row in coding tree blocks, when the spacing is not uniform.</param>
 /// <param name="LoopFilterAcrossTiles">Whether the loop filters may cross tile edges.</param>
-internal sealed record H265TileSpec(bool Enabled, int Columns, int Rows, bool Uniform, int[] ColumnWidths, int[] RowHeights, bool LoopFilterAcrossTiles);
+[DebuggerDisplay("H265TileSpec: {Enabled}, {Columns}")]
+public sealed record H265TileSpec(bool Enabled, int Columns, int Rows, bool Uniform, int[] ColumnWidths, int[] RowHeights, bool LoopFilterAcrossTiles);

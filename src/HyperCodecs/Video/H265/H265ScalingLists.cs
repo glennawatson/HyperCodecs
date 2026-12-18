@@ -2,13 +2,15 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using HyperCodecs.Bits;
 
 namespace HyperCodecs.H265;
 
 /// <summary>The quantisation matrices of a sequence or picture parameter set (7.3.4 and 7.4.5), expanded to a factor for every coefficient.</summary>
-internal sealed class H265ScalingLists
+[DebuggerDisplay("H265ScalingLists: {Default}")]
+public sealed class H265ScalingLists
 {
     /// <summary>The block sizes with a matrix: 4x4, 8x8, 16x16 and 32x32.</summary>
     private const int Sizes = 4;

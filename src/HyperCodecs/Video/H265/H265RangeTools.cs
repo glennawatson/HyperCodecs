@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs.H265;
 
 /// <summary>The range extension tools of a sequence parameter set (7.3.2.2.2).</summary>
@@ -14,7 +16,8 @@ namespace HyperCodecs.H265;
 /// <param name="HighPrecisionOffsets">Whether weighted prediction offsets have the bit depth of the samples.</param>
 /// <param name="PersistentRice">Whether the Rice parameter carries over between blocks.</param>
 /// <param name="CabacBypassAlignment">Whether bypass bins are aligned before coefficient values.</param>
-internal readonly record struct H265RangeTools(
+[DebuggerDisplay("H265RangeTools: {TransformSkipRotation}, {TransformSkipContext}")]
+public readonly record struct H265RangeTools(
     bool TransformSkipRotation,
     bool TransformSkipContext,
     bool ImplicitResidualDifferentialPulseCodeModulation,

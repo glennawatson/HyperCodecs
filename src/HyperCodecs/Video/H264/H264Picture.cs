@@ -9,7 +9,7 @@ namespace HyperCodecs.H264;
 
 /// <summary>A decoded picture: its planes, and what the decoder keeps about each macroblock for the neighbours that follow it.</summary>
 [DebuggerDisplay("H264Picture: {MacroblockWidth}x{MacroblockHeight} macroblocks")]
-internal sealed class H264Picture
+public sealed class H264Picture
 {
     /// <summary>The luma samples in a macroblock row.</summary>
     internal const int LumaSize = 16;
@@ -65,7 +65,7 @@ internal sealed class H264Picture
     /// <summary>Initializes a new instance of the <see cref="H264Picture"/> class.</summary>
     /// <param name="columns">The width in macroblocks.</param>
     /// <param name="rows">The height in macroblocks.</param>
-    internal H264Picture(int columns, int rows)
+    public H264Picture(int columns, int rows)
     {
         MacroblockWidth = columns;
         MacroblockHeight = rows;
@@ -90,6 +90,15 @@ internal sealed class H264Picture
         DirectOnly = new bool[count];
         DirectGroups = new byte[count];
     }
+
+    /// <summary>Gets or sets the surface a hardware decoder holds this picture in, for a picture whose samples are not kept here.</summary>
+    public uint Surface { get; set; }
+
+    /// <summary>Gets or sets the identity of this frame among the frames of the stream.</summary>
+    public int UniqueIdentifier { get; set; }
+
+    /// <summary>Gets or sets the picture order count of the frame.</summary>
+    public int PictureOrderCount { get; set; }
 
     /// <summary>Gets the width in macroblocks.</summary>
     internal int MacroblockWidth { get; }
@@ -169,15 +178,6 @@ internal sealed class H264Picture
     /// <summary>Gets the size of the vertical list 0 motion vector difference of each 4x4 block of each macroblock, limited to 255.</summary>
     internal byte[] MotionVectorDifferenceY => Field0.MotionVectorDifferenceY;
 
-    /// <summary>Gets or sets the surface a hardware decoder holds this picture in, for a picture whose samples are not kept here.</summary>
-    internal uint Surface { get; set; }
-
-    /// <summary>Gets or sets the identity of this frame among the frames of the stream.</summary>
-    internal int UniqueIdentifier { get; set; }
-
-    /// <summary>Gets or sets the picture order count of the frame.</summary>
-    internal int PictureOrderCount { get; set; }
-
     /// <summary>Gets or sets the offset of the Cb quantiser from the luma quantiser, which the deblocking filter needs.</summary>
     internal int ChromaQuantiserOffsetBlue { get; set; }
 
@@ -198,6 +198,29 @@ internal sealed class H264Picture
 
     /// <summary>Gets which 8x8 groups of each macroblock got their motion by direct prediction: bit 0 is the first group.</summary>
     internal byte[] DirectGroups { get; }
+
+    /// <summary>Gets the entry that lists the picture among the reference frames, as it stands when the picture has just been decoded.</summary>
+    /// <param name="frameNumber">The frame_num of the picture.</param>
+    /// <returns>The entry, which is the same object each time and so holds nothing from the last time.</returns>
+    public H264ReferencePicture ReferenceEntry(int frameNumber)
+    {
+        var entry = _entry ??= new(this, frameNumber);
+        entry.Reset(frameNumber, PictureOrderCount);
+        return entry;
+    }
+
+    /// <summary>Returns the picture's state to the state a new one has, so a picture nothing refers to any more can be decoded into again. <see cref="ClearData"/> does the rest.</summary>
+    public void Recycle()
+    {
+        Array.Clear(RowsDecoded);
+        FilteredRows = 0;
+        Volatile.Write(ref _finalLines, 0);
+        Volatile.Write(ref _decoding, Running);
+        UniqueIdentifier = 0;
+        PictureOrderCount = 0;
+        ChromaQuantiserOffsetBlue = 0;
+        ChromaQuantiserOffsetRed = 0;
+    }
 
     /// <summary>Records that a macroblock has been decoded. Only the thread decoding the picture calls this.</summary>
     /// <param name="address">The macroblock's address.</param>
@@ -280,16 +303,6 @@ internal sealed class H264Picture
         _gate.Wait(new RowDecoded(this, row), tokens);
     }
 
-    /// <summary>Gets the entry that lists the picture among the reference frames, as it stands when the picture has just been decoded.</summary>
-    /// <param name="frameNumber">The frame_num of the picture.</param>
-    /// <returns>The entry, which is the same object each time and so holds nothing from the last time.</returns>
-    internal H264ReferencePicture ReferenceEntry(int frameNumber)
-    {
-        var entry = _entry ??= new(this, frameNumber);
-        entry.Reset(frameNumber, PictureOrderCount);
-        return entry;
-    }
-
     /// <summary>Tells whether no decoding job uses the picture.</summary>
     /// <returns><see langword="true"/> when it can be decoded into again.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -334,19 +347,6 @@ internal sealed class H264Picture
         Field0.Recycle();
         Field1.Recycle();
         ResetMacroblocks();
-    }
-
-    /// <summary>Returns the picture's state to the state a new one has, so a picture nothing refers to any more can be decoded into again. <see cref="ClearData"/> does the rest.</summary>
-    internal void Recycle()
-    {
-        Array.Clear(RowsDecoded);
-        FilteredRows = 0;
-        Volatile.Write(ref _finalLines, 0);
-        Volatile.Write(ref _decoding, Running);
-        UniqueIdentifier = 0;
-        PictureOrderCount = 0;
-        ChromaQuantiserOffsetBlue = 0;
-        ChromaQuantiserOffsetRed = 0;
     }
 
     /// <summary>Marks every macroblock as not decoded.</summary>

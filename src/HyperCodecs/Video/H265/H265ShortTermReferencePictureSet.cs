@@ -11,7 +11,7 @@ namespace HyperCodecs.H265;
 /// picture refers to each. A set read into a slice segment header is filled again for each segment, so it keeps its arrays.
 /// </summary>
 [DebuggerDisplay("H265ShortTermRps: {EarlierCount} earlier, {LaterCount} later")]
-internal sealed class H265ShortTermReferencePictureSet
+public sealed class H265ShortTermReferencePictureSet
 {
     /// <summary>The most pictures a set may hold on each side: the largest decoded picture buffer.</summary>
     internal const int MaximumPictures = 16;
@@ -28,14 +28,14 @@ internal sealed class H265ShortTermReferencePictureSet
     /// <summary>The used flags of the later pictures.</summary>
     private readonly bool[] _usedS1 = new bool[MaximumPictures];
 
+    /// <summary>Gets or sets the bits the set took in a slice segment header when it was written there rather than picked from the sequence parameter set, or 0.</summary>
+    public int HeaderBits { get; set; }
+
     /// <summary>Gets the number of earlier pictures.</summary>
     internal int EarlierCount { get; private set; }
 
     /// <summary>Gets the number of later pictures.</summary>
     internal int LaterCount { get; private set; }
-
-    /// <summary>Gets or sets the bits the set took in a slice segment header when it was written there rather than picked from the sequence parameter set, or 0.</summary>
-    internal int HeaderBits { get; set; }
 
     /// <summary>Gets the distances of the earlier pictures, nearest first.</summary>
     internal ReadOnlySpan<int> DeltaPictureOrderCountS0 => _deltaS0.AsSpan(0, EarlierCount);

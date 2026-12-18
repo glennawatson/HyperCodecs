@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(HyperCodecsWindowsTargets)</TargetFrameworks>
+    <Description>Benchmarks of the WASAPI, Media Foundation and Windows Imaging Component code of HyperCodecs. Run on Windows.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\SystemBenchmarks.props" />
+  <Import Project="..\PlatformBenchmarks.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" />
+  </ItemGroup>
+</Project>

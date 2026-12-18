@@ -357,20 +357,23 @@ Every operation also takes a span and an `ImageBufferLayout`, so you can work on
 
 ## Sound output and hardware video
 
-Install [HyperCodecs.Platform](https://www.nuget.org/packages/HyperCodecs.Platform) for Windows, Apple devices or Android, or [HyperCodecs.Platform.Linux](https://www.nuget.org/packages/HyperCodecs.Platform.Linux) for Linux. The core package stays fully managed.
+Install [HyperCodecs.Platform](https://www.nuget.org/packages/HyperCodecs.Platform) for Windows, iOS, tvOS, Mac Catalyst or Android, [HyperCodecs.Mac](https://www.nuget.org/packages/HyperCodecs.Mac) for macOS, or [HyperCodecs.Platform.Linux](https://www.nuget.org/packages/HyperCodecs.Platform.Linux) for Linux. The core package stays fully managed.
+
+The package a project references decides the platform. They declare the same types with the same names, so reference one of them for each target: an app for several systems has a project, or a target framework, for each. `HyperCodecs.Platform` has no plain `net10.0` or `net11.0` build. `IStreamingAudioOutput` is in the core package.
 
 | Package and target framework | Sound output (`IStreamingAudioOutput`) | Hardware video |
 |---|---|---|
 | `HyperCodecs.Platform` `net10.0-windows10.0.19041.0`, `net11.0-windows10.0.19041.0` | WASAPI | Media Foundation |
-| `HyperCodecs.Platform` `-ios`, `-tvos`, `-macos`, `-maccatalyst` | Audio Toolbox | VideoToolbox |
+| `HyperCodecs.Platform` `-ios`, `-tvos`, `-maccatalyst` | Audio Toolbox | VideoToolbox |
+| `HyperCodecs.Mac` `net10.0`, `net11.0` | Audio Toolbox | VideoToolbox |
 | `HyperCodecs.Platform` `net10.0-android36.0`, `net11.0-android37.0` | AudioTrack | MediaCodec |
-| `HyperCodecs.Platform.Linux` `net10.0`, `net11.0` | PulseAudio or PipeWire (`LinuxAudioOutputs.Create`) | VA-API (`LinuxVideoDecoders.Create`) |
+| `HyperCodecs.Platform.Linux` `net10.0`, `net11.0` | PulseAudio or PipeWire | VA-API |
 
-Hardware decoders cover H.264 and H.265. `PlatformVideoDecoders.Create` and `LinuxVideoDecoders.Create` use the hardware first for large pictures and the managed decoder first for small ones. The plain `net10.0` and `net11.0` builds of `HyperCodecs.Platform` have no system code.
+Hardware decoders cover H.264 and H.265. `PlatformVideoDecoders.Create` uses the hardware first for large pictures and the managed decoder first for small ones.
 
-`PlatformAudioOutputs.Create` or `LinuxAudioOutputs.Create` selects a sound output. It accepts interleaved float PCM and reports latency so the player can sync audio and video. A missing sound device can make `Start` return `false`.
+`PlatformAudioOutputs.Create` makes a sound output. It accepts interleaved float PCM and reports latency so the player can sync audio and video. A missing sound device can make `Start` return `false`.
 
-On Windows, Apple platforms and Android 11 or later, `PlatformImageCodecs` can use the system's image readers and writers. Support varies by system and format; fall back to `ImageDecoders` or `ImageEncoders` when an operation returns `false`.
+On Windows, macOS, iOS, tvOS, Mac Catalyst and Android 11 or later, `PlatformImageCodecs` can use the system's image readers and writers. The Linux package has none. Support varies by system and format; fall back to `ImageDecoders` or `ImageEncoders` when an operation returns `false`.
 
 ## Get help or contribute
 

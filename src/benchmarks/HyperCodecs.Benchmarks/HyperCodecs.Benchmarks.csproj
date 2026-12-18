@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- On Windows the benchmarks run against the Windows build of HyperCodecs.Platform, as the tests do. -->
+    <!-- The benchmarks every system runs; those of one system are in HyperCodecs.Linux.Benchmarks, HyperCodecs.Mac.Benchmarks and
+         HyperCodecs.Windows.Benchmarks. -->
     <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
-    <TargetFrameworks Condition="$([MSBuild]::IsOsPlatform('Windows'))">$(HyperCodecsWindowsTargets)</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <Description>Allocation and throughput benchmarks for HyperCodecs.</Description>
@@ -10,8 +10,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
-    <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" />
-    <ProjectReference Include="..\..\HyperCodecs.Platform.Linux\HyperCodecs.Platform.Linux.csproj" />
     <ProjectReference Include="..\..\HyperCodecs.Imaging\HyperCodecs.Imaging.csproj" />
   </ItemGroup>
 
@@ -27,6 +25,8 @@
 
   <ItemGroup>
     <Compile Include="../../Shared/XorShift32.cs" Link="Shared/XorShift32.cs" />
+    <!-- The byte stream reader of the platform packages, which runs on every system. -->
+    <Compile Include="..\..\HyperCodecs.Platform\Platforms\common\Video\AnnexB.cs" Link="Shared\AnnexB.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\DngFixture.cs" Link="DngFixture.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\VorbisFloorZeroInput.cs" Link="VorbisFloorZeroInput.cs" />
     <Compile Include="..\..\tests\HyperCodecs.Tests\FlacEncoderInput.cs" Link="FlacEncoderInput.cs" />

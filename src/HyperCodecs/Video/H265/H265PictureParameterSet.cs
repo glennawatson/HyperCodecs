@@ -20,7 +20,7 @@ namespace HyperCodecs.H265;
 /// <param name="Log2ParallelMergeLevel">The base 2 logarithm of the size of the area that shares merge candidates.</param>
 /// <param name="Range">The range extension settings.</param>
 [DebuggerDisplay("H265PictureParameterSet: {Identifier} for sequence set {SequenceParameterSetIdentifier}")]
-internal sealed record H265PictureParameterSet(
+public sealed record H265PictureParameterSet(
     int Identifier,
     int SequenceParameterSetIdentifier,
     H265PictureParameterSetFlags Flags,

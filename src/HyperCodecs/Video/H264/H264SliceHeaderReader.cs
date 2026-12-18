@@ -8,7 +8,7 @@ using HyperCodecs.Bits;
 namespace HyperCodecs.H264;
 
 /// <summary>Reads slice headers.</summary>
-internal static class H264SliceHeaderReader
+public static class H264SliceHeaderReader
 {
     /// <summary>The first slice group map type whose slice groups grow and shrink with the slice group change cycle.</summary>
     private const int FirstEvolvingMapType = 3;
@@ -80,7 +80,7 @@ internal static class H264SliceHeaderReader
     /// <param name="dataBit">Receives the bit index where the slice data starts.</param>
     /// <exception cref="InvalidDataException">The header is damaged or names a parameter set that was not sent.</exception>
     /// <exception cref="NotSupportedException">The slice is a switching slice.</exception>
-    internal static void Read(
+    public static void Read(
         ReadOnlySpan<byte> rawByteSequencePayload,
         byte networkAbstractionLayerHeader,
         H264ParameterSets sets,

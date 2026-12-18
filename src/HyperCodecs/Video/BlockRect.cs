@@ -2,6 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics;
+
 namespace HyperCodecs;
 
 /// <summary>A rectangle of samples in a plane.</summary>
@@ -9,4 +11,5 @@ namespace HyperCodecs;
 /// <param name="Y">The first row.</param>
 /// <param name="Width">The width in samples.</param>
 /// <param name="Height">The height in samples.</param>
-internal readonly record struct BlockRect(int X, int Y, int Width, int Height);
+[DebuggerDisplay("BlockRect: {X}, {Y}")]
+public readonly record struct BlockRect(int X, int Y, int Width, int Height);
