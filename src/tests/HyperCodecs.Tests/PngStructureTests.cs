@@ -135,7 +135,7 @@ public sealed class PngStructureTests
         PngEncodedChunk.Write(writer, PngChunk.Header, Header(1, 1, depth, color, new byte[3]), token);
         WriteOptional(writer, firstType, firstLength, token);
         WriteOptional(writer, secondType, secondLength, token);
-        PngEncodedChunk.Write(writer, PngChunk.ImageData, Compress(new byte[ImageSize.PixelBytes], token), token);
+        PngEncodedChunk.Write(writer, PngChunk.ImageData, Compress(new byte[PixelSizes.RgbaBytes], token), token);
         PngEncodedChunk.Write(writer, PngChunk.End, [], token);
         await AssertInvalidAsync(writer.WrittenMemory, token);
     }
@@ -154,7 +154,7 @@ public sealed class PngStructureTests
     public async Task Decode_InvalidChunksAfterImage_Throws(uint type, int length, int trailing, CancellationToken token)
     {
         var writer = OpenImage(1, TrueColour, token);
-        PngEncodedChunk.Write(writer, PngChunk.ImageData, Compress(new byte[ImageSize.PixelBytes], token), token);
+        PngEncodedChunk.Write(writer, PngChunk.ImageData, Compress(new byte[PixelSizes.RgbaBytes], token), token);
         PngEncodedChunk.Write(writer, type, new byte[length], token);
         if (type != PngChunk.End)
         {
@@ -252,7 +252,7 @@ public sealed class PngStructureTests
     private static byte[] BuildAnimation(string script, CancellationToken token)
     {
         var writer = OpenImage(CanvasWidth, TrueColourAlpha, token);
-        var row = Compress(new byte[CanvasWidth * ImageSize.PixelBytes], token);
+        var row = Compress(new byte[CanvasWidth * PixelSizes.RgbaBytes], token);
         var sequence = 0U;
         foreach (var step in script.Split(' '))
         {
@@ -407,7 +407,7 @@ public sealed class PngStructureTests
     /// <returns>The pending assertion.</returns>
     private static async Task AssertInvalidAsync(ReadOnlyMemory<byte> image, CancellationToken token)
     {
-        var pixels = new byte[CanvasWidth * ImageSize.PixelBytes];
+        var pixels = new byte[CanvasWidth * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(image, pixels, token)).Throws<InvalidDataException>();
     }
 }

@@ -164,7 +164,7 @@ public sealed class TiffDeflateEncoderTests
     /// <returns>True if every member matches the independent predictor.</returns>
     private static bool CheckStrips(TiffPageLayout layout, ReadOnlySpan<byte> pixels, ReadOnlyMemory<byte> encoded, bool bigTiff, CancellationToken cancellationToken)
     {
-        var rowBytes = layout.Geometry.Size.Width * ImageSize.PixelBytes;
+        var rowBytes = layout.Geometry.Size.Width * PixelSizes.RgbaBytes;
         var stripBytes = rowBytes * layout.Geometry.Height;
         for (var strip = 0; strip < layout.Segments; strip++)
         {
@@ -207,7 +207,7 @@ public sealed class TiffDeflateEncoderTests
         uint high = 0;
         for (var index = 0; index < predicted.Length; index++)
         {
-            var previous = index % rowBytes < ImageSize.PixelBytes ? 0 : pixels[index - ImageSize.PixelBytes];
+            var previous = index % rowBytes < PixelSizes.RgbaBytes ? 0 : pixels[index - PixelSizes.RgbaBytes];
             if (predicted[index] != (byte)(pixels[index] - previous))
             {
                 return false;

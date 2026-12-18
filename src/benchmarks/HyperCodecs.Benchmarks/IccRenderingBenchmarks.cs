@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using BenchmarkDotNet.Attributes;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Icc;
 using HyperCodecs.Tests;
 
@@ -34,7 +33,7 @@ public class IccRenderingBenchmarks
     private readonly byte[] _flatInks = new byte[Pixels * IccLookupTestInput.Channels];
 
     /// <summary>The reused blue-green-red-alpha destination for the prepared lookup.</summary>
-    private readonly byte[] _blueGreenRedAlpha = new byte[Pixels * ImageSize.PixelBytes];
+    private readonly byte[] _blueGreenRedAlpha = new byte[Pixels * PixelSizes.RgbaBytes];
 
     /// <summary>The original printer profile.</summary>
     private byte[] _lookup = [];

@@ -315,7 +315,7 @@ public sealed class Jbig2HalftoneTests
             for (var x = 0; x < size.Width; x++)
             {
                 var shade = BilevelBitmap.Get(packed, stride, x, y) == 0 ? byte.MaxValue : (byte)0;
-                var pixel = redGreenBlueAlpha.Slice(((y * size.Width) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes);
+                var pixel = redGreenBlueAlpha.Slice(((y * size.Width) + x) * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
                 if (!pixel.SequenceEqual([shade, shade, shade, byte.MaxValue]))
                 {
                     return false;

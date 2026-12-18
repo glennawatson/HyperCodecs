@@ -111,8 +111,8 @@ public sealed class JpegPdfImagesTests
         var output = new ArrayBufferWriter<byte>();
         JpegEncoder.EncodeCyanMagentaYellowBlack32([0xFF, 0xFF, 0xFF, 0xFF], new(1, 1), Quality, output, cancellationToken);
         var unmarked = WithoutAdobeMarker(output.WrittenSpan);
-        var planes = new byte[ImageSize.PixelBytes];
-        var redGreenBlueAlpha = new byte[ImageSize.PixelBytes];
+        var planes = new byte[PixelSizes.RgbaBytes];
+        var redGreenBlueAlpha = new byte[PixelSizes.RgbaBytes];
         _ = JpegPdfImages.Decode(unmarked, planes, JpegPdfColorTransform.Automatic, cancellationToken);
         _ = ImageDecoders.Decode(unmarked, redGreenBlueAlpha, cancellationToken);
         await Assert.That(Convert.ToHexString(planes)).IsEqualTo("00000000");
@@ -166,7 +166,7 @@ public sealed class JpegPdfImagesTests
         var error = 0;
         for (var pixel = 0; pixel < planes.Length; pixel++)
         {
-            error = Math.Max(error, Math.Abs(planes[pixel] - packed[pixel * ImageSize.PixelBytes]));
+            error = Math.Max(error, Math.Abs(planes[pixel] - packed[pixel * PixelSizes.RgbaBytes]));
         }
 
         await Assert.That(error).IsLessThanOrEqualTo(AverageRoundingTolerance);
@@ -375,12 +375,12 @@ public sealed class JpegPdfImagesTests
     /// <returns>Whether every colour sample matches.</returns>
     private static bool MatchesRedGreenBlue(ReadOnlySpan<byte> source, ReadOnlySpan<byte> packed)
     {
-        var count = packed.Length / ImageSize.PixelBytes;
+        var count = packed.Length / PixelSizes.RgbaBytes;
         for (var component = 0; component < ColorChannels; component++)
         {
             for (var index = 0; index < count; index++)
             {
-                if (source[(component * count) + index] != packed[(index * ImageSize.PixelBytes) + component])
+                if (source[(component * count) + index] != packed[(index * PixelSizes.RgbaBytes) + component])
                 {
                     return false;
                 }

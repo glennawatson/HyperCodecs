@@ -84,7 +84,7 @@ public sealed class TgaEncoderTests
         var size = new ImageSize(Width, Height);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         var sample = Convert.FromHexString("01020380");
-        for (var index = 0; index < pixels.Length; index += ImageSize.PixelBytes)
+        for (var index = 0; index < pixels.Length; index += PixelSizes.RgbaBytes)
         {
             sample.AsSpan().CopyTo(pixels.AsSpan(index));
         }
@@ -104,12 +104,12 @@ public sealed class TgaEncoderTests
     {
         const int RawLimit = 128;
         const byte FirstHeader = 0x7F;
-        const int NextPacketOffset = HeaderLength + 1 + (RawLimit * ImageSize.PixelBytes);
+        const int NextPacketOffset = HeaderLength + 1 + (RawLimit * PixelSizes.RgbaBytes);
         var size = new ImageSize(RawLimit + 1, 1);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var column = 0; column < size.Width; column++)
         {
-            pixels[column * ImageSize.PixelBytes] = (byte)column;
+            pixels[column * PixelSizes.RgbaBytes] = (byte)column;
         }
 
         var output = new ArrayBufferWriter<byte>();
@@ -117,7 +117,7 @@ public sealed class TgaEncoderTests
 
         await Assert.That(output.WrittenSpan[HeaderLength]).IsEqualTo(FirstHeader);
         await Assert.That(output.WrittenSpan[NextPacketOffset]).IsEqualTo((byte)0);
-        await Assert.That(output.WrittenCount).IsEqualTo(NextPacketOffset + 1 + ImageSize.PixelBytes + ExtensionLength + FooterLength);
+        await Assert.That(output.WrittenCount).IsEqualTo(NextPacketOffset + 1 + PixelSizes.RgbaBytes + ExtensionLength + FooterLength);
     }
 
     /// <summary>Checks generated dimensions and all four channels, even RGB under zero alpha.</summary>
@@ -165,7 +165,7 @@ public sealed class TgaEncoderTests
     {
         var token = new CancellationToken(canceled: true);
         var output = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => TgaEncoder.Encode(pixels, new(1, 1), output, token)).Throws<OperationCanceledException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
     }
@@ -183,11 +183,11 @@ public sealed class TgaEncoderTests
         }
 
         var sequence = pixels.ToArray();
-        for (var index = ImageSize.PixelBytes; index < sequence.Length; index += ImageSize.PixelBytes)
+        for (var index = PixelSizes.RgbaBytes; index < sequence.Length; index += PixelSizes.RgbaBytes)
         {
             if ((pixels[index] & 1) == 0)
             {
-                sequence.AsSpan(index - ImageSize.PixelBytes, ImageSize.PixelBytes).CopyTo(sequence.AsSpan(index));
+                sequence.AsSpan(index - PixelSizes.RgbaBytes, PixelSizes.RgbaBytes).CopyTo(sequence.AsSpan(index));
             }
         }
 

@@ -69,7 +69,7 @@ public sealed class Jbig2PageErrorTests
     public async Task Decode_InvalidPage_ThrowsInvalidData(Jbig2PageErrorScenario scenario, CancellationToken cancellationToken)
     {
         var source = Build(scenario);
-        var destination = new byte[Pixels * ImageSize.PixelBytes];
+        var destination = new byte[Pixels * PixelSizes.RgbaBytes];
         await Assert.That(() => Jbig2Images.DecodeEmbedded(source, Jbig2TestStream.FirstPage, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -83,7 +83,7 @@ public sealed class Jbig2PageErrorTests
     public async Task Decode_UnsupportedSegment_ThrowsNotSupported(Jbig2PageErrorScenario scenario, CancellationToken cancellationToken)
     {
         var source = Build(scenario);
-        var destination = new byte[Pixels * ImageSize.PixelBytes];
+        var destination = new byte[Pixels * PixelSizes.RgbaBytes];
         await Assert.That(() => Jbig2Images.DecodeEmbedded(source, Jbig2TestStream.FirstPage, destination, cancellationToken)).Throws<NotSupportedException>();
     }
 
@@ -118,7 +118,7 @@ public sealed class Jbig2PageErrorTests
     {
         var reserved = Jbig2TestStream.Segment(Jbig2TestStream.SecondSegment, ReservedDictionaryType, 0, []);
         var source = Jbig2TestStream.Join(PageInformation(), reserved);
-        var destination = new byte[Pixels * ImageSize.PixelBytes];
+        var destination = new byte[Pixels * PixelSizes.RgbaBytes];
         await Assert.That(Jbig2Images.DecodeEmbedded(source, Jbig2TestStream.FirstPage, destination, cancellationToken)).IsEqualTo(Page);
     }
 

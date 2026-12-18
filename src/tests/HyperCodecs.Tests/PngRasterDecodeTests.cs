@@ -104,7 +104,7 @@ public sealed class PngRasterDecodeTests
         const int Height = 5;
         const int Blue = PackedRedGreenBlueSamples.PixelBytes - 1;
         var size = new ImageSize(Width, Height);
-        var channels = alpha ? ImageSize.PixelBytes : PackedRedGreenBlueSamples.PixelBytes;
+        var channels = alpha ? PixelSizes.RgbaBytes : PackedRedGreenBlueSamples.PixelBytes;
         var input = new byte[Width * Height * channels];
         for (var index = 0; index < input.Length; index++)
         {
@@ -140,7 +140,7 @@ public sealed class PngRasterDecodeTests
         const int Height = 9;
         const int Channels = 2;
         const int Blue = 2;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var size = new ImageSize(Width, Height);
         var input = new byte[Width * Height * Channels];
         var expected = new byte[size.RedGreenBlueAlphaByteCount];
@@ -150,7 +150,7 @@ public sealed class PngRasterDecodeTests
             var alpha = (byte)~index;
             input[index * Channels] = gray;
             input[(index * Channels) + 1] = alpha;
-            var pixel = expected.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = expected.AsSpan(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             pixel[0] = gray;
             pixel[1] = gray;
             pixel[Blue] = gray;
@@ -169,7 +169,7 @@ public sealed class PngRasterDecodeTests
     public async Task DecodeRaster_OverlappingDestination_RejectsBeforeWriting(CancellationToken token)
     {
         var writer = new ArrayBufferWriter<byte>();
-        PngEncoder.Encode([0x12, 0x34, 0x56, 0x78], new(1, 1), ImageSize.PixelBytes, PngInputLayout.RedGreenBlueAlpha8, false, writer, token);
+        PngEncoder.Encode([0x12, 0x34, 0x56, 0x78], new(1, 1), PixelSizes.RgbaBytes, PngInputLayout.RedGreenBlueAlpha8, false, writer, token);
         var encoded = writer.WrittenSpan.ToArray();
         await Assert.That(() => PngDecoder.OpenPacked(encoded, token).DecodeRaster(encoded, token)).Throws<ArgumentException>();
         await Assert.That(encoded.AsSpan().SequenceEqual(writer.WrittenSpan)).IsTrue();
@@ -229,7 +229,7 @@ public sealed class PngRasterDecodeTests
         var stride = size.Width * channels;
         var writer = new ArrayBufferWriter<byte>();
         PngEncoder.Encode16(samples, size, stride, layout, shape.Interlaced, writer, token);
-        var outputChannels = format == PngRasterFormat.BlueGreenRedAlpha32 ? ImageSize.PixelBytes : channels;
+        var outputChannels = format == PngRasterFormat.BlueGreenRedAlpha32 ? PixelSizes.RgbaBytes : channels;
         var expected = new byte[pixels * outputChannels];
         for (var pixel = 0; pixel < pixels; pixel++)
         {
@@ -249,7 +249,7 @@ public sealed class PngRasterDecodeTests
     /// <returns>The sample index for that byte.</returns>
     private static int OriginalChannel(Png16BitLayout layout, int channel) => layout switch
     {
-        Png16BitLayout.GrayAlpha => channel == ImageSize.PixelBytes - 1 ? 1 : 0,
+        Png16BitLayout.GrayAlpha => channel == PixelSizes.RgbaBytes - 1 ? 1 : 0,
         Png16BitLayout.RedGreenBlueAlpha when channel is 0 or PackedRedGreenBlueSamples.PixelBytes - 1 => PackedRedGreenBlueSamples.PixelBytes - 1 - channel,
         _ => channel,
     };

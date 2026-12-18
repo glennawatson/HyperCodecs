@@ -28,7 +28,7 @@ public sealed class ImageFormatDispatchTests
             source[index] = (byte)(0x80 | index);
         }
 
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.GetSize(source, cancellationToken)).Throws<NotSupportedException>();
         await Assert.That(() => ImageDecoders.Decode(source, output, cancellationToken)).Throws<NotSupportedException>();
     }
@@ -46,7 +46,7 @@ public sealed class ImageFormatDispatchTests
     {
         var size = new ImageSize(Width, Height);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-        for (var index = ImageSize.PixelBytes - 1; index < pixels.Length; index += ImageSize.PixelBytes)
+        for (var index = PixelSizes.RgbaBytes - 1; index < pixels.Length; index += PixelSizes.RgbaBytes)
         {
             pixels[index] = byte.MaxValue;
         }

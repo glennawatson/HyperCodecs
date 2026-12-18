@@ -100,7 +100,7 @@ public sealed class BilinearImageResizeTests
         const int HeightLimit = 13;
         const int Cases = 120;
         var sizes = Gen.Select(Gen.Int[1, WidthLimit], Gen.Int[1, HeightLimit], static (width, height) => new ImageSize(width, height));
-        var channels = layout == ImageResampleLayout.Gray8 ? 1 : ImageSize.PixelBytes;
+        var channels = layout == ImageResampleLayout.Gray8 ? 1 : PixelSizes.RgbaBytes;
         var samples = Gen.Select(sizes, sizes, Gen.Int, static (source, target, seed) => new ResizeCase(source, target, seed));
         samples.Sample(sample => CheckReference(sample, layout, channels, cancellationToken), seed: "0N0XIzNsQ0O2", iter: Cases, threads: 1);
     }
@@ -144,7 +144,7 @@ public sealed class BilinearImageResizeTests
     /// <returns>Whether the output is within one sample of the mathematical reference.</returns>
     private static bool CheckRow(ReadOnlySpan<byte> input, ReadOnlySpan<byte> row, int y, ResizeCase sample, bool alphaWeighted, int channels)
     {
-        Span<double> workspace = stackalloc double[ImageSize.PixelBytes];
+        Span<double> workspace = stackalloc double[PixelSizes.RgbaBytes];
         var expected = workspace[..channels];
         var vertical = Position(y, sample.Source.Height, sample.Target.Height);
         for (var x = 0; x < sample.Target.Width; x++)

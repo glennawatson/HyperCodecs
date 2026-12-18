@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Numerics;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Svg;
 
 namespace HyperCodecs.Tests.Svg;
@@ -39,7 +38,7 @@ public sealed class SvgOpaqueRectangleTests
     /// <returns>Whether the rows were written.</returns>
     private static bool Fill(SvgRasterSvgBounds bounds, float rectangleSize, CancellationToken cancellationToken)
     {
-        var pixels = new byte[Side * Side * ImageSize.PixelBytes];
+        var pixels = new byte[Side * Side * PixelSizes.RgbaBytes];
         var surface = new SvgSurface(new(Side, Side), pixels, cancellationToken);
         return SvgOpaqueRectangle.TryFill(surface, bounds, new(0, 0, rectangleSize, rectangleSize), new(1, 0x02, 0x03, byte.MaxValue), Matrix3x2.Identity);
     }

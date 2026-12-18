@@ -24,7 +24,7 @@ public class FitsTiledImageBenchmarks
     private readonly short[] _decoded = new short[Width * Height];
 
     /// <summary>The decoded preview bytes.</summary>
-    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The reusable destination writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();

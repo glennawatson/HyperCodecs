@@ -251,7 +251,7 @@ public sealed class JpegArithmeticTests
     {
         for (var index = 0; index < expected.Length; index++)
         {
-            var next = actual.Slice(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var next = actual.Slice(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             if (next[^1] != byte.MaxValue || next[..^1].ContainsAnyExcept(expected[index]))
             {
                 return false;

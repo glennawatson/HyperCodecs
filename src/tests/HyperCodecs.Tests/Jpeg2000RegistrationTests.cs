@@ -72,7 +72,7 @@ public sealed class Jpeg2000RegistrationTests
     public async Task Load_ReferencedLayerRegistration_UsesRenderedDimensions(bool scattered, CancellationToken token)
     {
         const int Width = 2;
-        const int NativeLength = Width * ImageSize.PixelBytes;
+        const int NativeLength = Width * PixelSizes.RgbaBytes;
         const byte Left = 17;
         const byte Right = 65;
         var raw = new ArrayBufferWriter<byte>();
@@ -226,12 +226,12 @@ public sealed class Jpeg2000RegistrationTests
         _ = Jpeg2000Decoder.DecodePlanar(metadata.Codestream, samples, token);
         Span<Jpeg2000ComponentRegistration> offsets = stackalloc Jpeg2000ComponentRegistration[1];
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, samples, [], token).WithRegistration(0, offsets, token);
-        Span<byte> pixels = stackalloc byte[Width * ImageSize.PixelBytes];
-        Jpeg2000RowWriter.WriteSingle(rows.GetChannel(0, 0), pixels, ImageSize.PixelBytes, token);
+        Span<byte> pixels = stackalloc byte[Width * PixelSizes.RgbaBytes];
+        Jpeg2000RowWriter.WriteSingle(rows.GetChannel(0, 0), pixels, PixelSizes.RgbaBytes, token);
         var matches = true;
         for (var x = 0; x < Width; x++)
         {
-            matches &= pixels[x * ImageSize.PixelBytes] == Math.Max(1, x);
+            matches &= pixels[x * PixelSizes.RgbaBytes] == Math.Max(1, x);
         }
 
         await Assert.That(matches).IsTrue();
@@ -428,7 +428,7 @@ public sealed class Jpeg2000RegistrationTests
 
         await Assert.That(actual).IsEqualTo(size);
         await Assert.That(output[1]).IsEqualTo(Green);
-        await Assert.That(output[ImageSize.PixelBytes + 1]).IsEqualTo(Green);
+        await Assert.That(output[PixelSizes.RgbaBytes + 1]).IsEqualTo(Green);
     }
 
     /// <summary>Writes the exact native image with optional CRG and CREG markers.</summary>
@@ -520,8 +520,8 @@ public sealed class Jpeg2000RegistrationTests
             for (var x = 0; x < size.Width; x++)
             {
                 var expected = (byte)(rowOffset + grid.Horizontal.FindNearest(x, native.Width));
-                var offset = ((y * size.Width) + x) * ImageSize.PixelBytes;
-                if (!pixels.Slice(offset, ImageSize.PixelBytes).SequenceEqual([expected, expected, expected, byte.MaxValue]))
+                var offset = ((y * size.Width) + x) * PixelSizes.RgbaBytes;
+                if (!pixels.Slice(offset, PixelSizes.RgbaBytes).SequenceEqual([expected, expected, expected, byte.MaxValue]))
                 {
                     return false;
                 }

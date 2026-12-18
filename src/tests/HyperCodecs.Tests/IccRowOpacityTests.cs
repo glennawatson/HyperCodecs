@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.Icc;
 
 namespace HyperCodecs.Tests;
@@ -26,7 +25,7 @@ public sealed class IccRowOpacityTests
     private const double SourceBlack = 0.05;
 
     /// <summary>The alpha offset in a blue-green-red-alpha pixel.</summary>
-    private const int Alpha = ImageSize.PixelBytes - 1;
+    private const int Alpha = PixelSizes.RgbaBytes - 1;
 
     /// <summary>The number of device channels of the lookup profile.</summary>
     private const int LookupChannels = IccLookupTestInput.Channels;
@@ -45,7 +44,7 @@ public sealed class IccRowOpacityTests
     {
         var device = new byte[Pixels * LookupChannels];
         new SeededRandom(Seed).NextBytes(device);
-        var output = new byte[Pixels * ImageSize.PixelBytes];
+        var output = new byte[Pixels * PixelSizes.RgbaBytes];
         var profile = IccRenderingTestProfile.CreateLookup(modern, lab: true, relative: true);
         IccLookupTransform.Read(IccProfile.Read(profile, token), token).TransformToBlueGreenRedAlpha(new(device, Pixels, ByteBits), output, token);
         await Assert.That(AllOpaque(output)).IsTrue();
@@ -71,12 +70,12 @@ public sealed class IccRowOpacityTests
         var profile = IccProfile.Read(IccRenderingTestProfile.CreateMatrix(token), token);
         var adjustment = compensate ? IccProfileConnectionSpaceAdjustment.BlackPointCompensation(SourceBlack, 0) : default;
         var transform = IccMatrixTransform.Read(profile, IccLookupIntent.RelativeColorimetric, adjustment, token);
-        var output = new byte[Pixels * ImageSize.PixelBytes];
+        var output = new byte[Pixels * PixelSizes.RgbaBytes];
         transform.TransformToBlueGreenRedAlpha(new(device, Pixels, NibbleBits, [], withOpacity ? opacity : []), output, token);
         for (var index = 0; index < Pixels; index++)
         {
             var expected = withOpacity ? opacity[index] : byte.MaxValue;
-            await Assert.That(output[(index * ImageSize.PixelBytes) + Alpha]).IsEqualTo(expected);
+            await Assert.That(output[(index * PixelSizes.RgbaBytes) + Alpha]).IsEqualTo(expected);
         }
     }
 
@@ -85,7 +84,7 @@ public sealed class IccRowOpacityTests
     /// <returns>Whether all alpha bytes are 255.</returns>
     private static bool AllOpaque(ReadOnlySpan<byte> output)
     {
-        for (var offset = Alpha; offset < output.Length; offset += ImageSize.PixelBytes)
+        for (var offset = Alpha; offset < output.Length; offset += PixelSizes.RgbaBytes)
         {
             if (output[offset] != byte.MaxValue)
             {

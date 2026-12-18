@@ -61,7 +61,7 @@ public sealed class JpegCoefficientErrorTests
             JpegTestStream.Huffman(JpegTestStream.FirstTable, JpegTestStream.ShortestCode, LargeCategory),
             JpegTestStream.Huffman(JpegTestStream.DetailTable, JpegTestStream.ShortestCode, 0),
             JpegTestStream.Entropy($"0{LargeMagnitude}00{LargeMagnitude}"));
-        var destination = new byte[(Block + Block) * Block * ImageSize.PixelBytes];
+        var destination = new byte[(Block + Block) * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -83,7 +83,7 @@ public sealed class JpegCoefficientErrorTests
             JpegTestStream.Scan(1, (Block * Block) - 1, 1, selector),
             JpegTestStream.Entropy($"0{LargeMagnitude}"),
             JpegTestStream.End());
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>().WithMessageContaining("exceeds its range");
     }
 
@@ -108,7 +108,7 @@ public sealed class JpegCoefficientErrorTests
             JpegTestStream.Scan(1, 1, RefinementApproximation, selector),
             JpegTestStream.Entropy("01"),
             JpegTestStream.End());
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>().WithMessageContaining("refinement run");
     }
 
@@ -123,7 +123,7 @@ public sealed class JpegCoefficientErrorTests
             JpegTestStream.Huffman(JpegTestStream.FirstTable, JpegTestStream.ShortestCode, 0),
             JpegTestStream.Huffman(JpegTestStream.DetailTable, JpegTestStream.ShortestCode, EndRun),
             JpegTestStream.Entropy("00"));
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 

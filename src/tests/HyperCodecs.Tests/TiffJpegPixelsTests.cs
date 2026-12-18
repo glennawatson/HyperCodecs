@@ -139,7 +139,7 @@ public sealed class TiffJpegPixelsTests
                 return false;
             }
 
-            pixels = pixels[ImageSize.PixelBytes..];
+            pixels = pixels[PixelSizes.RgbaBytes..];
         }
 
         return true;

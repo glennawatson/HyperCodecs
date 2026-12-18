@@ -20,7 +20,7 @@ public sealed class DdsImagesTests
     private const int Edge = 4;
 
     /// <summary>The number of bytes in the four pixels of a decoded block's first row.</summary>
-    private const int BlockRowBytes = Edge * ImageSize.PixelBytes;
+    private const int BlockRowBytes = Edge * PixelSizes.RgbaBytes;
 
     /// <summary>Checks DXGI UNORM layouts with omitted, packed and sixteen-bit components.</summary>
     /// <param name="identifier">The DXGI format value.</param>
@@ -43,7 +43,7 @@ public sealed class DdsImagesTests
     public async Task Decode_DxgiUnorm_ExpandsPackedTexels(uint identifier, string payload, string expected, CancellationToken cancellationToken)
     {
         var file = DdsTestFiles.FourCharacterCode(new(1, 1), "DX10"u8, payload, identifier, 1);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(DdsImages.Decode(file, output, cancellationToken)).IsEqualTo(new(1, 1));
         await Assert.That(Convert.ToHexString(output)).IsEqualTo(expected);
     }
@@ -64,11 +64,11 @@ public sealed class DdsImagesTests
         await Assert.That(DdsImages.GetSize(file, 1, cancellationToken)).IsEqualTo(new(1, 1));
 
         _ = DdsImages.Decode(file, 1, pixels, cancellationToken);
-        await Assert.That(Convert.ToHexString(pixels.AsSpan(0, ImageSize.PixelBytes))).IsEqualTo("445566FF");
-        await Assert.That(Convert.ToHexString(pixels.AsSpan(ImageSize.PixelBytes))).IsEqualTo("00FF00FF0000FFFF332211FF");
+        await Assert.That(Convert.ToHexString(pixels.AsSpan(0, PixelSizes.RgbaBytes))).IsEqualTo("445566FF");
+        await Assert.That(Convert.ToHexString(pixels.AsSpan(PixelSizes.RgbaBytes))).IsEqualTo("00FF00FF0000FFFF332211FF");
         var masked = DdsTestFiles.Packed(new(1, 1), sizeof(ushort), 1, RedGreenBlue565, "E007");
         _ = DdsImages.Decode(masked, pixels, cancellationToken);
-        await Assert.That(Convert.ToHexString(pixels.AsSpan(0, ImageSize.PixelBytes))).IsEqualTo("00FF00FF");
+        await Assert.That(Convert.ToHexString(pixels.AsSpan(0, PixelSizes.RgbaBytes))).IsEqualTo("00FF00FF");
     }
 
     /// <summary>Uses documented endpoint interpolation, bit order and alpha conventions.</summary>
@@ -107,7 +107,7 @@ public sealed class DdsImagesTests
     public async Task Decode_Dx10Alpha_ProducesStraightRedGreenBlueAlpha(uint alphaMode, string expected, CancellationToken cancellationToken)
     {
         var file = DdsTestFiles.FourCharacterCode(new(1, 1), "DX10"u8, "40302080", 0x1C, alphaMode);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         _ = DdsImages.Decode(file, pixels, cancellationToken);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo(expected);
     }

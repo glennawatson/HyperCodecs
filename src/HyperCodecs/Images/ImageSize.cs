@@ -55,5 +55,5 @@ public readonly record struct ImageSize(int Width, int Height)
     /// <summary>Gets the packed byte count of a row with a positive bilevel width.</summary>
     /// <param name="width">The number of pixels.</param>
     /// <returns>The number of bytes including the final partial byte.</returns>
-    internal static int BilevelRowBytes(int width) => ((width - 1) / BitsPerByte) + 1;
+    public static int BilevelRowBytes(int width) => ((width - 1) / BitsPerByte) + 1;
 }

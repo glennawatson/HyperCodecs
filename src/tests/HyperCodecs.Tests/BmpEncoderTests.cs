@@ -77,7 +77,7 @@ public sealed class BmpEncoderTests
     public async Task Encode_Cancelled_WritesNothing()
     {
         var writer = new ArrayBufferWriter<byte>();
-        var redGreenBlueAlpha = new byte[ImageSize.PixelBytes];
+        var redGreenBlueAlpha = new byte[PixelSizes.RgbaBytes];
         var cancellationToken = new CancellationToken(canceled: true);
 
         await Assert.That(() => BmpEncoder.Encode(redGreenBlueAlpha, new(1, 1), writer, cancellationToken)).Throws<OperationCanceledException>();

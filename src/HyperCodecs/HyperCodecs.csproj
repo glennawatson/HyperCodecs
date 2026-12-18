@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Managed C# codecs for audio and video decoding, image reading and writing, and selected video encoders. No native library is loaded. Safe to trim and compile ahead of time.</Description>
+    <Description>The types every HyperCodecs package shares: media tracks and packets, the video decoder and sound output contracts, image sizes and formats, and the helpers the managed and system codecs have in common.</Description>
     <RootNamespace>HyperCodecs</RootNamespace>
   </PropertyGroup>
 
@@ -9,7 +9,7 @@
     <IsPackable>true</IsPackable>
     <PackageId>HyperCodecs</PackageId>
     <Title>HyperCodecs</Title>
-    <PackageTags>audio;video;image;codec;aac;flac;mp2;mp3;opus;vorbis;h264;h265;hevc;mp4;matroska;ogg;png;jpeg;svg;tiff;aot</PackageTags>
+    <PackageTags>audio;video;image;codec;h264;h265;hevc;aot</PackageTags>
     <!-- The PDB is embedded in the assembly (DebugType embedded), so there is no separate symbol package. -->
     <IncludeSymbols>false</IncludeSymbols>
     <EnablePackageValidation>true</EnablePackageValidation>
@@ -26,7 +26,6 @@
   <!-- Recompile when the runtime-async setting changes between a development build and a pack in the same folder. -->
   <ItemGroup>
     <CoreCompileCache Include="$(Features)" />
-    <Compile Include="../Shared/ByteScale.cs" Link="Shared/ByteScale.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,11 +34,5 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="HyperCodecs.Tests" />
-    <InternalsVisibleTo Include="HyperCodecs.Mac.Tests" />
-    <InternalsVisibleTo Include="HyperCodecs.Platform.Linux.Tests" />
-    <InternalsVisibleTo Include="HyperCodecs.Platform.Windows.Tests" />
-    <InternalsVisibleTo Include="HyperCodecs.Platform.Apple.Tests" />
-    <InternalsVisibleTo Include="HyperCodecs.Platform.Android.Tests" />
-    <InternalsVisibleTo Include="HyperCodecs.Benchmarks" />
   </ItemGroup>
 </Project>

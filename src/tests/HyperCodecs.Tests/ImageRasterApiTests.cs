@@ -114,8 +114,8 @@ public sealed class ImageRasterApiTests
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task that completes after the argument contract assertions.</returns>
     [Test]
-    [Arguments(ImageSize.PixelBytes - 1)]
-    [Arguments(ImageSize.PixelBytes + 1)]
+    [Arguments(PixelSizes.RgbaBytes - 1)]
+    [Arguments(PixelSizes.RgbaBytes + 1)]
     public async Task WrongPixelCount_ThrowsBeforeEncoding(int length, CancellationToken cancellationToken)
     {
         var output = new ArrayBufferWriter<byte>();

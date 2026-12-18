@@ -48,11 +48,11 @@ public class Jbig2EncoderBenchmarks
         _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         _pixels.AsSpan().Fill(byte.MaxValue);
         var width = Edge / RunWidthDivisor;
-        var runBytes = width * ImageSize.PixelBytes;
+        var runBytes = width * PixelSizes.RgbaBytes;
         for (var row = 0; row < Edge; row++)
         {
             var inset = (row / BandHeight) % RunWidthDivisor * width;
-            var offset = ((row * Edge) + inset) * ImageSize.PixelBytes;
+            var offset = ((row * Edge) + inset) * PixelSizes.RgbaBytes;
             PaintBlack(_pixels.AsSpan(offset, runBytes));
         }
 
@@ -73,8 +73,8 @@ public class Jbig2EncoderBenchmarks
     /// <param name="pixels">The run's RGBA8 bytes.</param>
     private static void PaintBlack(Span<byte> pixels)
     {
-        const int colorBytes = ImageSize.PixelBytes - 1;
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        const int colorBytes = PixelSizes.RgbaBytes - 1;
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             pixels.Slice(offset, colorBytes).Clear();
         }

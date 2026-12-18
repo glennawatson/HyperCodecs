@@ -9,15 +9,20 @@
   <Folder Name="/src/">
     <Project Path="HyperCodecs/HyperCodecs.csproj" />
     <Project Path="HyperCodecs.Imaging/HyperCodecs.Imaging.csproj" />
-    <Project Path="HyperCodecs.Mac/HyperCodecs.Mac.csproj" />
-    <Project Path="HyperCodecs.Platform/HyperCodecs.Platform.csproj" />
+    <Project Path="HyperCodecs.Managed/HyperCodecs.Managed.csproj" />
+    <Project Path="HyperCodecs.Platform.Android/HyperCodecs.Platform.Android.csproj" />
+    <Project Path="HyperCodecs.Platform.Apple/HyperCodecs.Platform.Apple.csproj" />
+    <Project Path="HyperCodecs.Platform.iOS/HyperCodecs.Platform.iOS.csproj" />
     <Project Path="HyperCodecs.Platform.Linux/HyperCodecs.Platform.Linux.csproj" />
+    <Project Path="HyperCodecs.Platform.Mac/HyperCodecs.Platform.Mac.csproj" />
+    <Project Path="HyperCodecs.Platform.MacCatalyst/HyperCodecs.Platform.MacCatalyst.csproj" />
+    <Project Path="HyperCodecs.Platform.tvOS/HyperCodecs.Platform.tvOS.csproj" />
+    <Project Path="HyperCodecs.Platform.Windows/HyperCodecs.Platform.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/HyperCodecs.Mac.Tests/HyperCodecs.Mac.Tests.csproj" />
-    <Project Path="tests/HyperCodecs.Platform.Android.Tests/HyperCodecs.Platform.Android.Tests.csproj" />
     <Project Path="tests/HyperCodecs.Platform.Apple.Tests/HyperCodecs.Platform.Apple.Tests.csproj" />
     <Project Path="tests/HyperCodecs.Platform.Linux.Tests/HyperCodecs.Platform.Linux.Tests.csproj" />
+    <Project Path="tests/HyperCodecs.Platform.Mac.Tests/HyperCodecs.Platform.Mac.Tests.csproj" />
     <Project Path="tests/HyperCodecs.Platform.Windows.Tests/HyperCodecs.Platform.Windows.Tests.csproj" />
     <Project Path="tests/HyperCodecs.Tests/HyperCodecs.Tests.csproj" />
   </Folder>

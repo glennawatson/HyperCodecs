@@ -40,14 +40,14 @@ public sealed class Jpeg2000ReducedSamplesTests
             for (var x = 0; x < Side; x++)
             {
                 var value = (byte)(Base + ((x & 1) * HorizontalHigh) + ((y & 1) * VerticalHigh));
-                pixels.AsSpan(((y * Side) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes).Fill(value);
+                pixels.AsSpan(((y * Side) + x) * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes).Fill(value);
             }
         }
 
         var output = new ArrayBufferWriter<byte>();
         var options = Jpeg2000EncodingOptions.Default with { DecompositionLevels = 1, QualityLayers = layers };
         Jpeg2000Encoder.EncodeJp2(pixels, size, options, output, token);
-        var samples = new int[HalfSide * HalfSide * ImageSize.PixelBytes];
+        var samples = new int[HalfSide * HalfSide * PixelSizes.RgbaBytes];
         var layout = Jpeg2000Decoder.DecodeComponents(output.WrittenSpan, samples, 1, token);
         await Assert.That(layout.Size).IsEqualTo(new(HalfSide, HalfSide));
         await Assert.That(samples.AsSpan().ContainsAnyExcept(Expected)).IsFalse();
@@ -124,7 +124,7 @@ public sealed class Jpeg2000ReducedSamplesTests
         {
             for (var x = 0; x < size.Width; x++)
             {
-                pixels.AsSpan(((y * size.Width) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes).Fill(TileValue(x, y, tile));
+                pixels.AsSpan(((y * size.Width) + x) * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes).Fill(TileValue(x, y, tile));
             }
         }
 
@@ -186,7 +186,7 @@ public sealed class Jpeg2000ReducedSamplesTests
             {
                 var value = y >= expected.Size.Height || x >= expected.Size.Width
                     ? Midpoint
-                    : pixels[((y * expected.Size.Width) + x) * ImageSize.PixelBytes];
+                    : pixels[((y * expected.Size.Width) + x) * PixelSizes.RgbaBytes];
                 if (samples[(y * size.Width) + x] != value)
                 {
                     return false;

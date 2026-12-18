@@ -131,7 +131,7 @@ public sealed class DjvuLayersTests
 
         _ = DjvuImages.Decode(source, 0, output, cancellationToken);
 
-        await Assert.That(output.AsSpan(output.Length - ImageSize.PixelBytes).SequenceEqual(White)).IsTrue();
+        await Assert.That(output.AsSpan(output.Length - PixelSizes.RgbaBytes).SequenceEqual(White)).IsTrue();
     }
 
     /// <summary>Rejects a background that is not a JPEG stream.</summary>

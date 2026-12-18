@@ -13,7 +13,7 @@ namespace HyperCodecs.Benchmarks;
 public class AvifGridBenchmarks
 {
     /// <summary>The alpha offset of each packed RGBA pixel.</summary>
-    private const int Alpha = ImageSize.PixelBytes - 1;
+    private const int Alpha = PixelSizes.RgbaBytes - 1;
 
     /// <summary>The reused container writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();
@@ -49,7 +49,7 @@ public class AvifGridBenchmarks
         {
             for (var x = 0; x < Width; x++)
             {
-                var offset = ((y * Width) + x) * ImageSize.PixelBytes;
+                var offset = ((y * Width) + x) * PixelSizes.RgbaBytes;
                 var baseLuma = ((y / TileSide) + (x / TileSide)) * Colors;
                 var luma = (byte)(baseLuma + (_pixels[offset] & (Colors - 1)));
                 _pixels.AsSpan(offset, Alpha).Fill(luma);

@@ -22,10 +22,10 @@ public class Jpeg2000LumaChromaBenchmarks
     private const int ChromaRed = Jpeg2000Header.ColorComponents - 1;
 
     /// <summary>The logical alpha channel in extended inputs.</summary>
-    private const int Alpha = ImageSize.PixelBytes - 1;
+    private const int Alpha = PixelSizes.RgbaBytes - 1;
 
     /// <summary>The caller-owned output row or RGBA raster.</summary>
-    private readonly byte[] _destination = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _destination = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The caller-owned opacity row.</summary>
     private readonly byte[] _alpha = new byte[Width];
@@ -91,7 +91,7 @@ public class Jpeg2000LumaChromaBenchmarks
     private static Input Prepare(int depth, int spacing, bool extended)
     {
         var size = new ImageSize(Width, Height);
-        var count = extended ? ImageSize.PixelBytes : Jpeg2000Header.ColorComponents;
+        var count = extended ? PixelSizes.RgbaBytes : Jpeg2000Header.ColorComponents;
         var planes = new Jpeg2000ComponentPlane[count];
         var length = 0;
         for (var index = 0; index < count; index++)

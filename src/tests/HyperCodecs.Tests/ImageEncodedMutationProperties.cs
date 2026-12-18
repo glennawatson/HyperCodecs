@@ -70,12 +70,12 @@ public sealed class ImageEncodedMutationProperties
     /// <returns>The encoded file.</returns>
     private static byte[] Encode(ImageFileFormat format, CancellationToken cancellationToken)
     {
-        var pixels = new byte[Width * Height * ImageSize.PixelBytes];
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        var pixels = new byte[Width * Height * PixelSizes.RgbaBytes];
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             var gray = (byte)((offset * Stride) ^ (offset >> 2));
-            pixels.AsSpan(offset, ImageSize.PixelBytes).Fill(gray);
-            pixels[offset + ImageSize.PixelBytes - 1] = byte.MaxValue;
+            pixels.AsSpan(offset, PixelSizes.RgbaBytes).Fill(gray);
+            pixels[offset + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
         }
 
         var writer = new ArrayBufferWriter<byte>();

@@ -127,7 +127,7 @@ public sealed class PictEncoderTests
     public async Task Encode_PreCancelled_LeavesWriterUnchanged()
     {
         var cancellationToken = new CancellationToken(canceled: true);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var output = new ArrayBufferWriter<byte>();
         await Assert.That(() => PictEncoder.Encode(pixels, new(1, 1), output, cancellationToken)).Throws<OperationCanceledException>();
         await Assert.That(output.WrittenCount).IsEqualTo(0);
@@ -153,7 +153,7 @@ public sealed class PictEncoderTests
     /// <returns>Whether the decoded image preserves colour and has no transparency.</returns>
     private static bool IsOpaqueRedGreenBlue(ReadOnlySpan<byte> source, ReadOnlySpan<byte> decoded)
     {
-        for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
             if ((BinaryPrimitives.ReadUInt32LittleEndian(source[offset..]) | OpaqueAlpha) != BinaryPrimitives.ReadUInt32LittleEndian(decoded[offset..]))
             {

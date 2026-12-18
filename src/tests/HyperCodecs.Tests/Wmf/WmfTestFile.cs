@@ -376,7 +376,7 @@ internal static class WmfTestFile
     /// <param name="y">The row.</param>
     /// <param name="width">The page width.</param>
     /// <returns>The pixel with its red channel in the lowest byte.</returns>
-    internal static uint At(byte[] pixels, int x, int y, int width) => BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(((y * width) + x) * ImageSize.PixelBytes));
+    internal static uint At(byte[] pixels, int x, int y, int width) => BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(((y * width) + x) * PixelSizes.RgbaBytes));
 
     /// <summary>Reads one pixel of a default page.</summary>
     /// <param name="pixels">The RGBA bytes.</param>
@@ -391,7 +391,7 @@ internal static class WmfTestFile
     internal static int Painted(byte[] pixels)
     {
         var count = 0;
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(offset)) != 0)
             {

@@ -62,10 +62,10 @@ public class PngNativeDecodeBenchmarks
         _bilevel = writer.WrittenSpan.ToArray();
         writer.Clear();
 
-        var palette = new byte[PaletteEntries * ImageSize.PixelBytes];
+        var palette = new byte[PaletteEntries * PixelSizes.RgbaBytes];
         for (var index = 0; index < PaletteEntries; index++)
         {
-            var color = palette.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var color = palette.AsSpan(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             color[..RedGreenBlue].Fill((byte)index);
             color[^1] = byte.MaxValue;
         }

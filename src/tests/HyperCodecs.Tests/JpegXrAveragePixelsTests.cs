@@ -144,9 +144,9 @@ public sealed class JpegXrAveragePixelsTests
         {
             for (var x = 0; x < size.Width; x++)
             {
-                var source = ((y * size.Width) + x) * ImageSize.PixelBytes;
-                var target = Target(orientation, x, y, size) * ImageSize.PixelBytes;
-                if (!identity.AsSpan(source, ImageSize.PixelBytes).SequenceEqual(decoded.AsSpan(target, ImageSize.PixelBytes)))
+                var source = ((y * size.Width) + x) * PixelSizes.RgbaBytes;
+                var target = Target(orientation, x, y, size) * PixelSizes.RgbaBytes;
+                if (!identity.AsSpan(source, PixelSizes.RgbaBytes).SequenceEqual(decoded.AsSpan(target, PixelSizes.RgbaBytes)))
                 {
                     return false;
                 }
@@ -188,8 +188,8 @@ public sealed class JpegXrAveragePixelsTests
     {
         for (var y = 0; y < Edge; y++)
         {
-            var expected = full.AsSpan((first + (y * stride)) * ImageSize.PixelBytes, Edge * ImageSize.PixelBytes);
-            var actual = cropped.AsSpan(y * Edge * ImageSize.PixelBytes, Edge * ImageSize.PixelBytes);
+            var expected = full.AsSpan((first + (y * stride)) * PixelSizes.RgbaBytes, Edge * PixelSizes.RgbaBytes);
+            var actual = cropped.AsSpan(y * Edge * PixelSizes.RgbaBytes, Edge * PixelSizes.RgbaBytes);
             if (!expected.SequenceEqual(actual))
             {
                 return false;

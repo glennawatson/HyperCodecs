@@ -55,11 +55,11 @@ public class HyperCodecsJpegLosslessEncoderBenchmarks
             for (var x = 0; x < width; x++)
             {
                 var index = (y * width) + x;
-                var pixel = index * ImageSize.PixelBytes;
+                var pixel = index * PixelSizes.RgbaBytes;
                 _pixels[pixel] = unchecked((byte)(x * ColorStep));
                 _pixels[pixel + 1] = unchecked((byte)(y * ColorStep));
                 _pixels[pixel + Blue] = unchecked((byte)(x ^ y));
-                _pixels[pixel + ImageSize.PixelBytes - 1] = byte.MaxValue;
+                _pixels[pixel + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
                 _samples[index] = unchecked((ushort)((x * SampleStep) + (y ^ x)));
             }
         }

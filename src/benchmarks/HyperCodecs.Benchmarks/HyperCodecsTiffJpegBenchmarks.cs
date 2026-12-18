@@ -68,7 +68,7 @@ public class HyperCodecsTiffJpegBenchmarks
         {
             for (var x = 0; x < size.Width; x++)
             {
-                var pixel = pixels.Slice(((y * size.Width) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes);
+                var pixel = pixels.Slice(((y * size.Width) + x) * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
                 pixel[0] = (byte)x;
                 pixel[1] = (byte)y;
                 pixel[Blue] = (byte)(x ^ y);

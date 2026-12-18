@@ -50,7 +50,7 @@ public class XpmEncoderBenchmarks
     {
         for (var index = 0; index < Width * Height; index++)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(_pixels.AsSpan(index * ImageSize.PixelBytes), Opaque | (uint)(index % Colors));
+            BinaryPrimitives.WriteUInt32LittleEndian(_pixels.AsSpan(index * PixelSizes.RgbaBytes), Opaque | (uint)(index % Colors));
         }
 
         XpmEncoder.Encode(_pixels, Size, _writer, CancellationToken.None);

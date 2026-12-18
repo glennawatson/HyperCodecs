@@ -24,7 +24,7 @@ public class FitsHCompressImageBenchmarks
     private readonly short[] _decoded = new short[Width * Height];
 
     /// <summary>The reusable preview output.</summary>
-    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The reusable destination FITS writer.</summary>
     private readonly ArrayBufferWriter<byte> _writer = new();

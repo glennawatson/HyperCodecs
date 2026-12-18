@@ -132,7 +132,7 @@ public sealed class IlbmEncoderTests
     private static byte[] QuantizedPixels(ReadOnlySpan<byte> pixels)
     {
         var expected = pixels.ToArray();
-        for (var alpha = ImageSize.PixelBytes - 1; alpha < expected.Length; alpha += ImageSize.PixelBytes)
+        for (var alpha = PixelSizes.RgbaBytes - 1; alpha < expected.Length; alpha += PixelSizes.RgbaBytes)
         {
             expected[alpha] = expected[alpha] >= AlphaThreshold ? byte.MaxValue : (byte)0;
         }
@@ -151,7 +151,7 @@ public sealed class IlbmEncoderTests
         var length = header.PlaneBytes * header.StoredPlanes;
         var scalar = new byte[length];
         var vector = new byte[length];
-        var row = pixels[..(width * ImageSize.PixelBytes)];
+        var row = pixels[..(width * PixelSizes.RgbaBytes)];
         IlbmEncodeRows.Write(row, scalar, header, vectorize: false, cancellationToken);
         IlbmEncodeRows.Write(row, vector, header, IlbmEncodeRows.CanVectorize, cancellationToken);
         return scalar.AsSpan().SequenceEqual(vector);

@@ -15,7 +15,7 @@ public sealed class Jpeg2000LumaChromaInputTests
     private const int Red = Jpeg2000Header.ColorComponents - 1;
 
     /// <summary>The opacity channel after the three YCC components.</summary>
-    private const int Alpha = ImageSize.PixelBytes - 1;
+    private const int Alpha = PixelSizes.RgbaBytes - 1;
 
     /// <summary>Performs a native palette lookup before interpreting the three values as sYCC.</summary>
     /// <param name="token">Cancels decoding.</param>
@@ -32,11 +32,11 @@ public sealed class Jpeg2000LumaChromaInputTests
         Jpeg2000Encoder.EncodePlanarCodestream(native, size, [new(size, 0, 0, 0, 1, 1, depth)], Jpeg2000EncodingOptions.Default, raw, token);
         var entries = Jp2PaletteInput.BuildBytePalette(byte.MaxValue + 1);
         var file = Jp2PaletteInput.WrapColor(raw.WrittenSpan, [1, 0, 0, 0, 0, 0, (byte)Jpeg2000ColorSpace.Sycc], entries, Jp2PaletteInput.IndexedRedGreenBlue, []);
-        Span<byte> output = stackalloc byte[Width * ImageSize.PixelBytes];
+        Span<byte> output = stackalloc byte[Width * PixelSizes.RgbaBytes];
         var correct = ImageDecoders.Decode(file, output, token) == size;
         for (var x = 0; x < Width; x++)
         {
-            var pixel = output.Slice(x * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = output.Slice(x * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             correct &= pixel.SequenceEqual<byte>([0x7F, 0xAD, 0, byte.MaxValue]);
         }
 
@@ -97,7 +97,7 @@ public sealed class Jpeg2000LumaChromaInputTests
     /// <returns>The original raw codestream.</returns>
     private static byte[] Codestream(int signed, CancellationToken token)
     {
-        Span<Jpeg2000SamplePrecision> depths = stackalloc Jpeg2000SamplePrecision[ImageSize.PixelBytes];
+        Span<Jpeg2000SamplePrecision> depths = stackalloc Jpeg2000SamplePrecision[PixelSizes.RgbaBytes];
         for (var index = 0; index < depths.Length; index++)
         {
             depths[index] = new(Jpeg2000SamplePrecision.ByteBits, index == signed);
@@ -114,9 +114,9 @@ public sealed class Jpeg2000LumaChromaInputTests
     private static void Copy(byte[] source, Jpeg2000ColorSpace space, bool overlap, CancellationToken token)
     {
         var metadata = Jpeg2000Decoder.GetFileMetadata(source, token);
-        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[ImageSize.PixelBytes];
+        Span<Jpeg2000ComponentPlane> planes = stackalloc Jpeg2000ComponentPlane[PixelSizes.RgbaBytes];
         var layout = Jpeg2000Decoder.GetPlanarInformation(source, planes, token);
-        Span<int> native = stackalloc int[ImageSize.PixelBytes];
+        Span<int> native = stackalloc int[PixelSizes.RgbaBytes];
         _ = Jpeg2000Decoder.DecodePlanar(source, native, token);
         var rows = Jpeg2000SampleRows.Create(metadata, layout, planes, native, [], token);
         Span<byte> output = stackalloc byte[PackedRedGreenBlueSamples.PixelBytes];

@@ -67,8 +67,8 @@ public sealed class TiffJpegEncoderTests
         await Assert.That(layout.Valid).IsTrue();
         await Assert.That(layout.Count).IsGreaterThan(1);
         await Assert.That(TiffImages.Decode(encoded.WrittenMemory, 0, decoded, cancellationToken)).IsEqualTo(size);
-        await Assert.That(Convert.ToHexString(decoded.AsSpan(0, ImageSize.PixelBytes))).IsEqualTo("434343FF");
-        await Assert.That(Convert.ToHexString(decoded.AsSpan(decoded.Length - ImageSize.PixelBytes))).IsEqualTo("434343FF");
+        await Assert.That(Convert.ToHexString(decoded.AsSpan(0, PixelSizes.RgbaBytes))).IsEqualTo("434343FF");
+        await Assert.That(Convert.ToHexString(decoded.AsSpan(decoded.Length - PixelSizes.RgbaBytes))).IsEqualTo("434343FF");
     }
 
     /// <summary>Rejects invalid frame dimensions or quality before appending any TIFF data.</summary>
@@ -206,7 +206,7 @@ public sealed class TiffJpegEncoderTests
     {
         var jpeg = new ArrayBufferWriter<byte>();
         var output = new byte[new ImageSize(size.Width, rowsPerStrip).RedGreenBlueAlphaByteCount];
-        var rowBytes = size.Width * ImageSize.PixelBytes;
+        var rowBytes = size.Width * PixelSizes.RgbaBytes;
         while (!pixels.IsEmpty)
         {
             var bytes = Math.Min(output.Length, pixels.Length);

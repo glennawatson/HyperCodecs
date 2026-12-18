@@ -35,8 +35,8 @@ internal static class TiffLumaChromaReference
         {
             for (var left = 0; left < size.Width; left += sampling.Width)
             {
-                var pixel = ((top * size.Width) + left) * ImageSize.PixelBytes;
-                if (!UnitMatches(pixels[pixel..], size.Width * ImageSize.PixelBytes, sampling, samples[..unitBytes]))
+                var pixel = ((top * size.Width) + left) * PixelSizes.RgbaBytes;
+                if (!UnitMatches(pixels[pixel..], size.Width * PixelSizes.RgbaBytes, sampling, samples[..unitBytes]))
                 {
                     return false;
                 }
@@ -65,7 +65,7 @@ internal static class TiffLumaChromaReference
         {
             for (var x = 0; x < sampling.Width; x++)
             {
-                var source = pixels[((y * stride) + (x * ImageSize.PixelBytes))..];
+                var source = pixels[((y * stride) + (x * PixelSizes.RgbaBytes))..];
                 var luma = (source[0] * RedWeight) + (source[1] * GreenWeight) + (source[Blue] * BlueWeight);
                 if (!Near(luma, samples[position]))
                 {

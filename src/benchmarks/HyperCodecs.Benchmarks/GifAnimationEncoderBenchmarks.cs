@@ -77,7 +77,7 @@ public class GifAnimationEncoderBenchmarks
             var cell = (uint)((pixelIndex / side / Tile) + (pixelIndex % side / Tile) + frame);
             var index = noise ? unchecked((uint)(pixelIndex + frame) * Hash) % Colours : cell;
             var colour = (0xFF000000 | (index << GreenShift) | index);
-            BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(pixelIndex * ImageSize.PixelBytes), colour);
+            BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(pixelIndex * PixelSizes.RgbaBytes), colour);
         }
 
         return pixels;

@@ -27,11 +27,11 @@ internal static class Jpeg2000RegionInput
         var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
         for (var x = 0; x < values.Length; x++)
         {
-            redGreenBlueAlpha[x * ImageSize.PixelBytes] = values[x];
+            redGreenBlueAlpha[x * PixelSizes.RgbaBytes] = values[x];
         }
 
         var encoded = new byte[redGreenBlueAlpha.Length + Jpeg2000EncodePacket.MaximumHeaderBytes];
-        var length = Jpeg2000EncodeBlock.Write(redGreenBlueAlpha, 0, new(size.Width, size.Height, size.Width * ImageSize.PixelBytes), encoded, cancellationToken);
+        var length = Jpeg2000EncodeBlock.Write(redGreenBlueAlpha, 0, new(size.Width, size.Height, size.Width * PixelSizes.RgbaBytes), encoded, cancellationToken);
         var band = new Jpeg2000TileBand(0, 0, size.Width, size.Height, Jpeg2000Tile.BandKind.Low, new(NominalPlanes, 0), default);
         Span<Jpeg2000Packet> codeword = stackalloc Jpeg2000Packet[1];
         _ = Jpeg2000Packet.Read(encoded.AsSpan(0, length), [band], codeword, requiresEndOfPacketHeader: false);

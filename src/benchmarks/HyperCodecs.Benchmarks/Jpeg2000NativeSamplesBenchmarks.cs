@@ -74,11 +74,11 @@ public class Jpeg2000NativeSamplesBenchmarks
             for (var x = 0; x < Width; x++)
             {
                 const int Blue = 2;
-                var pixel = ((y * Width) + x) * ImageSize.PixelBytes;
+                var pixel = ((y * Width) + x) * PixelSizes.RgbaBytes;
                 pixels[pixel] = (byte)x;
                 pixels[pixel + 1] = (byte)y;
                 pixels[pixel + Blue] = (byte)((x + y) >> 1);
-                pixels[pixel + ImageSize.PixelBytes - 1] = (byte)(x ^ y);
+                pixels[pixel + PixelSizes.RgbaBytes - 1] = (byte)(x ^ y);
             }
         }
 

@@ -211,11 +211,11 @@ public sealed class EpsImagesTests
         var token = CancellationToken.None;
         var size = EpsImages.GetSize(source, token);
         var output = new byte[size.RedGreenBlueAlphaByteCount];
-        var middleRow = Centre * size.Width * ImageSize.PixelBytes;
+        var middleRow = Centre * size.Width * PixelSizes.RgbaBytes;
         _ = EpsImages.Decode(source, output, token);
 
         await Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(middleRow))).IsEqualTo(Black);
-        await Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(middleRow + (Centre * ImageSize.PixelBytes)))).IsEqualTo(0U);
+        await Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(middleRow + (Centre * PixelSizes.RgbaBytes)))).IsEqualTo(0U);
     }
 
     /// <summary>Checks DOS TIFF preview decoding against the independent TIFF fixture checksum.</summary>
@@ -241,7 +241,7 @@ public sealed class EpsImagesTests
     public async Task Decode_DosMetafilePreview_RendersThePreview()
     {
         const int Side = 4;
-        const int InteriorPixel = (Side + 1) * ImageSize.PixelBytes;
+        const int InteriorPixel = (Side + 1) * PixelSizes.RgbaBytes;
         var source = WrapPreview(MetafileFixture, MetafileOffset);
         var size = new ImageSize(Side, Side);
         var output = new byte[size.RedGreenBlueAlphaByteCount];
@@ -327,8 +327,8 @@ public sealed class EpsImagesTests
         var output = new byte[size.RedGreenBlueAlphaByteCount];
         EpsImages.Render(source, size, output, cancellationToken);
 
-        var topRight = BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan((Side - 1) * ImageSize.PixelBytes));
-        var bottomLeft = BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(Side * (Side - 1) * ImageSize.PixelBytes));
+        var topRight = BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan((Side - 1) * PixelSizes.RgbaBytes));
+        var bottomLeft = BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(Side * (Side - 1) * PixelSizes.RgbaBytes));
         await Assert.That(topRight).IsEqualTo(0U);
         await Assert.That(bottomLeft).IsEqualTo(White);
     }
@@ -436,10 +436,10 @@ public sealed class EpsImagesTests
     /// <returns>The expected raster bytes.</returns>
     private static byte[] WritePixels(ReadOnlySpan<uint> pixels)
     {
-        var output = new byte[pixels.Length * ImageSize.PixelBytes];
+        var output = new byte[pixels.Length * PixelSizes.RgbaBytes];
         for (var index = 0; index < pixels.Length; index++)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(index * ImageSize.PixelBytes), pixels[index]);
+            BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(index * PixelSizes.RgbaBytes), pixels[index]);
         }
 
         return output;

@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using CsCheck;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Icc;
 
 namespace HyperCodecs.Tests;
@@ -18,7 +17,7 @@ public sealed class IccPackedRowTests
     private const int ByteBits = 8;
 
     /// <summary>The four bytes in one blue-green-red-alpha pixel.</summary>
-    private const int BlueGreenRedAlpha = ImageSize.PixelBytes;
+    private const int BlueGreenRedAlpha = PixelSizes.RgbaBytes;
 
     /// <summary>The number of bytes in one red-green-blue pixel.</summary>
     private const int RedGreenBlue = IccLookupTestInput.Outputs;

@@ -92,7 +92,7 @@ public sealed class PngEncoderWideTests
             Png16BitLayout.Gray => 1,
             Png16BitLayout.GrayAlpha => sizeof(ushort),
             Png16BitLayout.RedGreenBlue => RedGreenBlueChannels,
-            _ => ImageSize.PixelBytes,
+            _ => PixelSizes.RgbaBytes,
         };
         var stride = (size.Width * channels) + pad;
         var words = new ushort[((size.Height - 1) * stride) + (size.Width * channels)];

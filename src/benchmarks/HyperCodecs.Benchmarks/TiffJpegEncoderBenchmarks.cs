@@ -38,7 +38,7 @@ public class TiffJpegEncoderBenchmarks
     {
         const int Blue = 2;
         const int Period = 16;
-        var channels = Gray ? 1 : ImageSize.PixelBytes;
+        var channels = Gray ? 1 : PixelSizes.RgbaBytes;
         _pixels = new byte[Size.Width * Size.Height * channels];
         for (var y = 0; y < Size.Height; y++)
         {
@@ -53,7 +53,7 @@ public class TiffJpegEncoderBenchmarks
 
                 pixel[1] = (byte)(y + x);
                 pixel[Blue] = (byte)(x * (y / Period));
-                pixel[ImageSize.PixelBytes - 1] = byte.MaxValue;
+                pixel[PixelSizes.RgbaBytes - 1] = byte.MaxValue;
             }
         }
 

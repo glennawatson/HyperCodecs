@@ -51,7 +51,7 @@ public sealed class BmpMasksTests
         BinaryPrimitives.WriteUInt32LittleEndian(dib.AsSpan(InformationLength + 0x04), green);
         BinaryPrimitives.WriteUInt32LittleEndian(dib.AsSpan(InformationLength + 0x08), blue);
         BinaryPrimitives.WriteUInt32LittleEndian(dib.AsSpan(InformationLength + 0x0C), alpha);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => BmpImages.DecodeDib(dib, output, cancellationToken)).Throws<InvalidDataException>();
     }
 }

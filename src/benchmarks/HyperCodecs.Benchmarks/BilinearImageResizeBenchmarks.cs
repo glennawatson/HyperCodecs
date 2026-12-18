@@ -37,7 +37,7 @@ public class BilinearImageResizeBenchmarks
         const int Seed = 14_709;
         const int WidthDivisor = 3;
         const int HeightDivisor = 4;
-        var bytes = Layout == ImageResampleLayout.Gray8 ? 1 : ImageSize.PixelBytes;
+        var bytes = Layout == ImageResampleLayout.Gray8 ? 1 : PixelSizes.RgbaBytes;
         _source = new(Side, Side);
         _size = new(Side - (Side / WidthDivisor), Side - (Side / HeightDivisor));
         _pixels = new byte[_source.Width * _source.Height * bytes];

@@ -156,9 +156,9 @@ public sealed class PngEncoderPackedTests
             for (var x = 0; x < size.Width; x++)
             {
                 var gray = (byte)(raster[(y * stride) + x] * byte.MaxValue / maximum);
-                const int Blue = ImageSize.PixelBytes - sizeof(ushort);
-                const int Alpha = ImageSize.PixelBytes - 1;
-                var pixel = decoded.AsSpan(((y * size.Width) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes);
+                const int Blue = PixelSizes.RgbaBytes - sizeof(ushort);
+                const int Alpha = PixelSizes.RgbaBytes - 1;
+                var pixel = decoded.AsSpan(((y * size.Width) + x) * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
                 if (pixel[0] != gray || pixel[1] != gray || pixel[Blue] != gray || pixel[Alpha] != byte.MaxValue)
                 {
                     return false;
@@ -196,9 +196,9 @@ public sealed class PngEncoderPackedTests
         {
             for (var x = 0; x < size.Width; x++)
             {
-                var color = indices[(y * stride) + x] * ImageSize.PixelBytes;
-                var pixel = ((y * size.Width) + x) * ImageSize.PixelBytes;
-                if (!decoded.AsSpan(pixel, ImageSize.PixelBytes).SequenceEqual(palette.AsSpan(color, ImageSize.PixelBytes)))
+                var color = indices[(y * stride) + x] * PixelSizes.RgbaBytes;
+                var pixel = ((y * size.Width) + x) * PixelSizes.RgbaBytes;
+                if (!decoded.AsSpan(pixel, PixelSizes.RgbaBytes).SequenceEqual(palette.AsSpan(color, PixelSizes.RgbaBytes)))
                 {
                     return false;
                 }
@@ -216,18 +216,18 @@ public sealed class PngEncoderPackedTests
     /// <returns>Whether the palette chunks match the input.</returns>
     private static bool PaletteMatches(ReadOnlySpan<byte> png, int position, ReadOnlySpan<byte> palette, CancellationToken cancellationToken)
     {
-        const int RedGreenBlue = ImageSize.PixelBytes - 1;
+        const int RedGreenBlue = PixelSizes.RgbaBytes - 1;
         var chunk = PngChunk.Read(png, ref position, cancellationToken);
         var redGreenBlue = chunk.Data(png);
-        if (chunk.Type != PngChunk.Palette || redGreenBlue.Length != (palette.Length / ImageSize.PixelBytes) * RedGreenBlue)
+        if (chunk.Type != PngChunk.Palette || redGreenBlue.Length != (palette.Length / PixelSizes.RgbaBytes) * RedGreenBlue)
         {
             return false;
         }
 
         var lastAlpha = 0;
-        for (var index = 0; index < palette.Length / ImageSize.PixelBytes; index++)
+        for (var index = 0; index < palette.Length / PixelSizes.RgbaBytes; index++)
         {
-            var pixel = palette.Slice(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = palette.Slice(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             if (!redGreenBlue.Slice(index * RedGreenBlue, RedGreenBlue).SequenceEqual(pixel[..RedGreenBlue]))
             {
                 return false;
@@ -272,12 +272,12 @@ public sealed class PngEncoderPackedTests
     /// <returns>The RGBA bytes in palette order.</returns>
     private static byte[] MakePalette(int count, bool transparent)
     {
-        const int Blue = ImageSize.PixelBytes - sizeof(ushort);
-        const int Alpha = ImageSize.PixelBytes - 1;
-        var palette = new byte[count * ImageSize.PixelBytes];
+        const int Blue = PixelSizes.RgbaBytes - sizeof(ushort);
+        const int Alpha = PixelSizes.RgbaBytes - 1;
+        var palette = new byte[count * PixelSizes.RgbaBytes];
         for (var index = 0; index < count; index++)
         {
-            var start = index * ImageSize.PixelBytes;
+            var start = index * PixelSizes.RgbaBytes;
             palette[start] = (byte)index;
             palette[start + 1] = (byte)(byte.MaxValue - index);
             palette[start + Blue] = (byte)(index ^ 0x5A);

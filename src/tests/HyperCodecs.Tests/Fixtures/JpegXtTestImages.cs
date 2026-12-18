@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
-using HyperCodecs.Images;
 
 namespace HyperCodecs.TestImages;
 
@@ -26,7 +25,7 @@ internal static class JpegXtTestImages
     internal const int DarkAverage = -512;
 
     /// <summary>The number of four-channel samples in a test fixture.</summary>
-    internal const int SampleCount = Side * Side * ImageSize.PixelBytes;
+    internal const int SampleCount = Side * Side * PixelSizes.RgbaBytes;
 
     /// <summary>The Huffman code of the category-ten average symbol.</summary>
     private const int AverageCode = 1;

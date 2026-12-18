@@ -300,7 +300,7 @@ public sealed class PngAnimationTests
         var target = Convert.FromHexString(Red + Red + Red + Red + Red + Red + Red + Red + Red);
         var source = Convert.FromHexString($"{Green}{Green}{Green}{Green}{Transparent}{Transparent}{Transparent}{Transparent}00FF0080");
         cancellationToken.ThrowIfCancellationRequested();
-        PngFrameComposite.DrawOver(source, target, ImageSize.PixelBytes);
+        PngFrameComposite.DrawOver(source, target, PixelSizes.RgbaBytes);
         await Assert.That(Convert.ToHexString(target)).IsEqualTo($"{Green}{Green}{Green}{Green}{Red}{Red}{Red}{Red}7F8000FF");
     }
 
@@ -310,9 +310,9 @@ public sealed class PngAnimationTests
     [Test]
     public async Task DrawOver_AllAlphaPairs_MatchesIntegerRounding(CancellationToken cancellationToken)
     {
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         const int Opacities = byte.MaxValue + 1;
-        var source = new byte[Opacities * Opacities * ImageSize.PixelBytes];
+        var source = new byte[Opacities * Opacities * PixelSizes.RgbaBytes];
         var target = new byte[source.Length];
         var expected = new byte[source.Length];
         var random = new SeededRandom(0x3ABC);
@@ -323,16 +323,16 @@ public sealed class PngAnimationTests
             cancellationToken.ThrowIfCancellationRequested();
             for (var to = 0; to < Opacities; to++)
             {
-                var offset = ((from * Opacities) + to) * ImageSize.PixelBytes;
-                var foreground = source.AsSpan(offset, ImageSize.PixelBytes);
-                var background = target.AsSpan(offset, ImageSize.PixelBytes);
+                var offset = ((from * Opacities) + to) * PixelSizes.RgbaBytes;
+                var foreground = source.AsSpan(offset, PixelSizes.RgbaBytes);
+                var background = target.AsSpan(offset, PixelSizes.RgbaBytes);
                 foreground[Alpha] = (byte)from;
                 background[Alpha] = (byte)to;
-                ReferenceOver(foreground, background, expected.AsSpan(offset, ImageSize.PixelBytes));
+                ReferenceOver(foreground, background, expected.AsSpan(offset, PixelSizes.RgbaBytes));
             }
         }
 
-        PngFrameComposite.DrawOver(source, target, ImageSize.PixelBytes);
+        PngFrameComposite.DrawOver(source, target, PixelSizes.RgbaBytes);
         await Assert.That(target.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 
@@ -345,13 +345,13 @@ public sealed class PngAnimationTests
     {
         const string Seed = "0N0XIzNsQ0O2";
         var verified = 0;
-        Gen.Select(Gen.Int[0, CanvasWidth - 1], Gen.Byte.Array[ImageSize.PixelBytes], static (x, pixel) => new Sample(x, pixel))
+        Gen.Select(Gen.Int[0, CanvasWidth - 1], Gen.Byte.Array[PixelSizes.RgbaBytes], static (x, pixel) => new Sample(x, pixel))
             .Sample(
                 sample =>
                 {
                     var image = WriteExcludedAnimation(sample.X, sample.Pixel, cancellationToken);
                     var expected = new byte[Size.RedGreenBlueAlphaByteCount];
-                    sample.Pixel.CopyTo(expected.AsSpan(sample.X * ImageSize.PixelBytes));
+                    sample.Pixel.CopyTo(expected.AsSpan(sample.X * PixelSizes.RgbaBytes));
                     var actual = new byte[expected.Length];
                     verified++;
                     return PngAnimation.DecodeFrame(image, 0, actual, cancellationToken) == Size && actual.AsSpan().SequenceEqual(expected);
@@ -417,14 +417,14 @@ public sealed class PngAnimationTests
         const int ExtraWidth = 5;
         const int ExtraHeight = 3;
         const int OffsetX = 2;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var canvas = new ImageSize(sample.Size.Width + ExtraWidth, sample.Size.Height + ExtraHeight);
         var background = new byte[canvas.RedGreenBlueAlphaByteCount];
         var foreground = new byte[sample.Size.RedGreenBlueAlphaByteCount];
         var random = new SeededRandom(sample.Seed);
         random.NextBytes(background);
         random.NextBytes(foreground);
-        for (var offset = Alpha; offset < background.Length; offset += ImageSize.PixelBytes)
+        for (var offset = Alpha; offset < background.Length; offset += PixelSizes.RgbaBytes)
         {
             background[offset] = byte.MaxValue;
         }
@@ -513,9 +513,9 @@ public sealed class PngAnimationTests
         {
             for (var x = 0; x < control.Size.Width; x++)
             {
-                var foreground = source.AsSpan(((y * control.Size.Width) + x) * ImageSize.PixelBytes, ImageSize.PixelBytes);
-                var offset = ((((control.Y + y) * canvasWidth) + control.X) + x) * ImageSize.PixelBytes;
-                var background = canvas.AsSpan(offset, ImageSize.PixelBytes);
+                var foreground = source.AsSpan(((y * control.Size.Width) + x) * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
+                var offset = ((((control.Y + y) * canvasWidth) + control.X) + x) * PixelSizes.RgbaBytes;
+                var background = canvas.AsSpan(offset, PixelSizes.RgbaBytes);
                 ReferenceOver(foreground, background, background);
             }
         }
@@ -527,7 +527,7 @@ public sealed class PngAnimationTests
     /// <param name="result">The expected result, which may alias the background.</param>
     private static void ReferenceOver(ReadOnlySpan<byte> foreground, ReadOnlySpan<byte> background, Span<byte> result)
     {
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var front = foreground[Alpha];
         if (front == 0)
         {

@@ -179,9 +179,9 @@ public sealed class Jpeg2000ExtendedRedGreenBlueTests
         Jpeg2000AlphaAssociation opacity,
         CancellationToken token)
     {
-        var channels = opacity == Jpeg2000AlphaAssociation.None ? Jpeg2000Header.ColorComponents : ImageSize.PixelBytes;
+        var channels = opacity == Jpeg2000AlphaAssociation.None ? Jpeg2000Header.ColorComponents : PixelSizes.RgbaBytes;
         var size = new ImageSize(samples.Length / channels, 1);
-        Span<Jpeg2000ComponentPlane> storage = stackalloc Jpeg2000ComponentPlane[ImageSize.PixelBytes];
+        Span<Jpeg2000ComponentPlane> storage = stackalloc Jpeg2000ComponentPlane[PixelSizes.RgbaBytes];
         var planes = storage[..channels];
         for (var index = 0; index < planes.Length; index++)
         {

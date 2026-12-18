@@ -182,7 +182,7 @@ public sealed class GifAnimationTests
                 'B' => [0, 0, 0xFF, 0xFF],
                 _ => [0x10, 0x18, 0x20, 0xFF],
             };
-            if (!output.Slice(index * ImageSize.PixelBytes, ImageSize.PixelBytes).SequenceEqual(pixel))
+            if (!output.Slice(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes).SequenceEqual(pixel))
             {
                 return false;
             }

@@ -75,12 +75,12 @@ public class TiffLumaChromaTests
                 const double ChromaBlueToGreen = 0.344136;
                 const double ChromaBlueToBlue = 1.772;
                 var chromaBlue = offsets[x] + Math.Min((int)offsets[y], VerticalDelta);
-                var pixel = expected.AsSpan(((y * size.Width) + x) * ImageSize.PixelBytes);
+                var pixel = expected.AsSpan(((y * size.Width) + x) * PixelSizes.RgbaBytes);
                 pixel[0] = Luma;
                 pixel[1] = (byte)Math.Round(Luma - (chromaBlue * ChromaBlueToGreen));
                 const int Blue = 2;
                 pixel[Blue] = (byte)Math.Round(Luma + (chromaBlue * ChromaBlueToBlue));
-                pixel[ImageSize.PixelBytes - 1] = byte.MaxValue;
+                pixel[PixelSizes.RgbaBytes - 1] = byte.MaxValue;
             }
         }
 
@@ -125,9 +125,9 @@ public class TiffLumaChromaTests
             false);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(ImageDecoders.Decode(file, pixels, cancellationToken)).IsEqualTo(size);
-        await Assert.That(pixels[Side * ImageSize.PixelBytes]).IsEqualTo(TopRight);
-        await Assert.That(pixels[Side * size.Width * ImageSize.PixelBytes]).IsEqualTo(BottomLeft);
-        await Assert.That(pixels[^ImageSize.PixelBytes]).IsEqualTo(BottomRight);
+        await Assert.That(pixels[Side * PixelSizes.RgbaBytes]).IsEqualTo(TopRight);
+        await Assert.That(pixels[Side * size.Width * PixelSizes.RgbaBytes]).IsEqualTo(BottomLeft);
+        await Assert.That(pixels[^PixelSizes.RgbaBytes]).IsEqualTo(BottomRight);
     }
 
     /// <summary>Rejects invalid positioning and a segment shorter than its sampling unit.</summary>
@@ -203,12 +203,12 @@ public class TiffLumaChromaTests
         ReadOnlySpan<byte> expected = [luma, luma, luma, byte.MaxValue];
         while (!pixels.IsEmpty)
         {
-            if (!pixels[..ImageSize.PixelBytes].SequenceEqual(expected))
+            if (!pixels[..PixelSizes.RgbaBytes].SequenceEqual(expected))
             {
                 return false;
             }
 
-            pixels = pixels[ImageSize.PixelBytes..];
+            pixels = pixels[PixelSizes.RgbaBytes..];
         }
 
         return true;

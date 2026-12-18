@@ -47,7 +47,7 @@ public sealed class ImageDrawingTests
     public async Task Draw_Source_ReplacesTheDestination(CancellationToken cancellationToken)
     {
         var destination = Convert.FromHexString(OpaqueBlue);
-        Draw(new byte[ImageSize.PixelBytes], destination, ImageBlendMode.Source, byte.MaxValue, cancellationToken);
+        Draw(new byte[PixelSizes.RgbaBytes], destination, ImageBlendMode.Source, byte.MaxValue, cancellationToken);
         await Assert.That(Convert.ToHexString(destination)).IsEqualTo("00000000");
     }
 
@@ -58,7 +58,7 @@ public sealed class ImageDrawingTests
     public async Task Draw_HalfOpacity_ScalesTheDrawnPixel(CancellationToken cancellationToken)
     {
         const byte Half = 128;
-        var destination = new byte[ImageSize.PixelBytes];
+        var destination = new byte[PixelSizes.RgbaBytes];
         Draw(Convert.FromHexString("FF4000FF"), destination, ImageBlendMode.SourceOver, Half, cancellationToken);
         await Assert.That(Convert.ToHexString(destination)).IsEqualTo("80200080");
     }
@@ -70,10 +70,10 @@ public sealed class ImageDrawingTests
     public async Task Draw_ClippedAndPartlyOutside_WritesOnlyTheVisiblePixels(CancellationToken cancellationToken)
     {
         const int Side = 4;
-        const int PaddedStride = (Side + 1) * ImageSize.PixelBytes;
+        const int PaddedStride = (Side + 1) * PixelSizes.RgbaBytes;
         var frame = new ImageBufferLayout(new(Side, Side), PaddedStride);
         var destination = Enumerable.Repeat(Untouched, PaddedStride * Side).ToArray();
-        var source = Enumerable.Repeat(byte.MaxValue, Side * Side * ImageSize.PixelBytes).ToArray();
+        var source = Enumerable.Repeat(byte.MaxValue, Side * Side * PixelSizes.RgbaBytes).ToArray();
         var options = new ImageDrawOptions(new(0, 0, Side, Side), new(-1, 1, Side, Side), ImageSampling.Nearest, ImageBlendMode.Source) { Clip = new(0, 0, Side, Side - 1) };
         ImageDrawing.DrawPremultiplied(source, ImageBufferLayout.Packed(new(Side, Side)), destination, frame, options, cancellationToken);
         for (var y = 0; y < Side; y++)
@@ -82,7 +82,7 @@ public sealed class ImageDrawingTests
             {
                 var drawn = x < Side - 1 && y is >= 1 and < Side - 1;
                 var expected = drawn ? byte.MaxValue : Untouched;
-                await Assert.That(destination[(y * PaddedStride) + (x * ImageSize.PixelBytes)]).IsEqualTo(expected).Because($"pixel ({x}, {y})");
+                await Assert.That(destination[(y * PaddedStride) + (x * PixelSizes.RgbaBytes)]).IsEqualTo(expected).Because($"pixel ({x}, {y})");
             }
         }
     }

@@ -122,7 +122,7 @@ public sealed class XbmImagesTests
     public async Task Decode_InvalidInitializer_ThrowsInvalidData(string initializer, CancellationToken cancellationToken)
     {
         var source = Encoding.UTF8.GetBytes($"#define c_width 1\n#define c_height 1\nstatic char c_bits[] = {{ {initializer}");
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => XbmImages.Decode(source, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -132,7 +132,7 @@ public sealed class XbmImagesTests
     [Test]
     public async Task Decode_OversizedOutput_PreservesTrailingBytes(CancellationToken cancellationToken)
     {
-        var output = new byte[ImageSize.PixelBytes + 1];
+        var output = new byte[PixelSizes.RgbaBytes + 1];
         var information = XbmImages.Decode(SinglePixel, output, cancellationToken);
         await Assert.That(information.Size).IsEqualTo(new(1, 1));
         await Assert.That(output[^1]).IsEqualTo((byte)0);
@@ -145,7 +145,7 @@ public sealed class XbmImagesTests
     [Test]
     public async Task Decode_ShortOutput_ThrowsArgumentOutOfRangeException(CancellationToken cancellationToken)
     {
-        var output = new byte[ImageSize.PixelBytes - 1];
+        var output = new byte[PixelSizes.RgbaBytes - 1];
         await Assert.That(() => XbmImages.Decode(SinglePixel, output, cancellationToken)).Throws<ArgumentOutOfRangeException>();
     }
 

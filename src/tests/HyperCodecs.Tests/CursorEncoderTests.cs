@@ -161,11 +161,11 @@ public sealed class CursorEncoderTests
     /// <returns>Whether all samples match after clearing hidden RGB.</returns>
     private static bool MatchesNormalizedPixels(ReadOnlySpan<byte> decoded, ReadOnlySpan<byte> source)
     {
-        const int AlphaOffset = ImageSize.PixelBytes - 1;
-        for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
+        const int AlphaOffset = PixelSizes.RgbaBytes - 1;
+        for (var offset = 0; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
-            var input = source.Slice(offset, ImageSize.PixelBytes);
-            var output = decoded.Slice(offset, ImageSize.PixelBytes);
+            var input = source.Slice(offset, PixelSizes.RgbaBytes);
+            var output = decoded.Slice(offset, PixelSizes.RgbaBytes);
             if (input[AlphaOffset] == 0 ? BinaryPrimitives.ReadUInt32LittleEndian(output) != 0 : !input.SequenceEqual(output))
             {
                 return false;

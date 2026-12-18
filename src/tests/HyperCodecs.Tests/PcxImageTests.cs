@@ -97,7 +97,7 @@ public sealed class PcxImageTests
         const byte Planes = 4;
         const ushort Width = 4;
         var source = CreateImage(FixedEgaVersion, 1, Planes, Width, true, [0x80, 0, 0x40, 0, 0x20, 0, 0x10, 0]);
-        var pixels = new byte[Width * ImageSize.PixelBytes];
+        var pixels = new byte[Width * PixelSizes.RgbaBytes];
         byte[] expected =
         [
             0x00, 0x00, 0xAA, 0xFF,
@@ -121,7 +121,7 @@ public sealed class PcxImageTests
         var source = CreateImage(VgaVersion, ByteDepth, Planes, 1, false, [0xE2, 0, 0x32, 0, 0x45, 0, 0x42, 0]);
         BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(LeftOffset), Left);
         BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(RightOffset), Left);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         byte[] expected = [0xE2, 0x32, 0x45, 0x42];
 
         await Assert.That(ImageDecoders.Decode(source, pixels, cancellationToken)).IsEqualTo(new(1, 1));
@@ -135,7 +135,7 @@ public sealed class PcxImageTests
     public async Task Decode_RunCrossingPlaneBoundary_ExpandsEveryChannel(CancellationToken cancellationToken)
     {
         var source = CreateImage(VgaVersion, ByteDepth, PcxHeader.RedGreenBluePlanes, 1, true, [0xC4, 0xCA, 0x47, 0]);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         byte[] expected = [0xCA, 0xCA, 0x47, 0xFF];
 
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
@@ -168,7 +168,7 @@ public sealed class PcxImageTests
         const ushort GrayPalette = 2;
         var source = CreateImage(VgaVersion, ByteDepth, 1, 1, true, [0xC2, 0xD7]);
         BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(PaletteInformationOffset), GrayPalette);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         byte[] expected = [0xD7, 0xD7, 0xD7, 0xFF];
 
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
@@ -190,7 +190,7 @@ public sealed class PcxImageTests
         var source = CreateImage(CustomCgaVersion, Depth, 1, Width, false, [0x1B, 0]);
         source[PaletteOffset] = BlueBackground;
         source[ForegroundOffset] = BrightCyanMagentaWhite;
-        var pixels = new byte[Width * ImageSize.PixelBytes];
+        var pixels = new byte[Width * PixelSizes.RgbaBytes];
         byte[] expected =
         [
             0x00, 0x00, 0xAA, 0xFF,
@@ -216,7 +216,7 @@ public sealed class PcxImageTests
     public async Task Decode_InvalidRun_RejectsScanline(byte marker, bool hasValue, CancellationToken cancellationToken)
     {
         var source = CreateImage(VgaVersion, 1, 1, 1, true, hasValue ? [marker, 0] : [marker]);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -227,7 +227,7 @@ public sealed class PcxImageTests
     public async Task Decode_IndexedWithoutPalette_RejectsPayload(CancellationToken cancellationToken)
     {
         var source = CreateImage(VgaVersion, ByteDepth, 1, 1, false, [1, 0]);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -251,7 +251,7 @@ public sealed class PcxImageTests
     public async Task Decode_ShortRawRow_RejectsPayload(CancellationToken cancellationToken)
     {
         var source = CreateImage(VgaVersion, 1, 1, 1, false, [0]);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, pixels, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -322,7 +322,7 @@ public sealed class PcxImageTests
     /// <param name="pixels">The expected packed RGBA pixels.</param>
     private static void SetOpaqueAlpha(Span<byte> pixels)
     {
-        for (var offset = PcxHeader.RedGreenBluePlanes; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = PcxHeader.RedGreenBluePlanes; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             pixels[offset] = byte.MaxValue;
         }
@@ -350,7 +350,7 @@ public sealed class PcxImageTests
                 var plane = (row * rowBytes) + (channel * stride);
                 for (var x = 0; x < size.Width; x++)
                 {
-                    payload[plane + x] = pixels[((firstPixel + x) * ImageSize.PixelBytes) + channel];
+                    payload[plane + x] = pixels[((firstPixel + x) * PixelSizes.RgbaBytes) + channel];
                 }
             }
         }

@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using BenchmarkDotNet.Attributes;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Png;
 
 namespace HyperCodecs.Benchmarks;
@@ -15,13 +14,13 @@ public class HyperCodecsPngEncodeFilterBenchmarks
     private const int Width = 1921;
 
     /// <summary>The row being filtered.</summary>
-    private readonly byte[] _row = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _row = new byte[Width * PixelSizes.RgbaBytes];
 
     /// <summary>The original row above the one being filtered.</summary>
-    private readonly byte[] _above = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _above = new byte[Width * PixelSizes.RgbaBytes];
 
     /// <summary>The filtered bytes.</summary>
-    private readonly byte[] _filtered = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _filtered = new byte[Width * PixelSizes.RgbaBytes];
 
     /// <summary>Fills the two input rows with reproducible sample differences.</summary>
     [GlobalSetup]
@@ -38,7 +37,7 @@ public class HyperCodecsPngEncodeFilterBenchmarks
     [Benchmark(Baseline = true)]
     public byte FilterScalar()
     {
-        PngWriteFilters.Filter(_row, _above, 0, _filtered, ImageSize.PixelBytes, vectorize: false);
+        PngWriteFilters.Filter(_row, _above, 0, _filtered, PixelSizes.RgbaBytes, vectorize: false);
         return _filtered[^1];
     }
 
@@ -47,7 +46,7 @@ public class HyperCodecsPngEncodeFilterBenchmarks
     [Benchmark]
     public byte FilterSimd()
     {
-        PngWriteFilters.Filter(_row, _above, 0, _filtered, ImageSize.PixelBytes, vectorize: true);
+        PngWriteFilters.Filter(_row, _above, 0, _filtered, PixelSizes.RgbaBytes, vectorize: true);
         return _filtered[^1];
     }
 }

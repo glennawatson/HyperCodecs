@@ -17,7 +17,7 @@ public class HyperCodecsJbig2Benchmarks
     private const int Height = 44;
 
     /// <summary>The reusable page output.</summary>
-    private readonly byte[] _pixels = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _pixels = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The input file with an arithmetic-coded region.</summary>
     private byte[] _arithmetic = [];

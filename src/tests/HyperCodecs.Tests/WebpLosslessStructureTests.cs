@@ -49,7 +49,7 @@ public sealed class WebpLosslessStructureTests
         BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(sizeof(uint)), file.Length - HeaderBytes);
         "WEBP"u8.CopyTo(file.AsSpan(HeaderBytes));
         chunk.CopyTo(file, HeaderBytes + sizeof(uint));
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(file, output, token)).Throws<InvalidDataException>();
     }
 
@@ -64,7 +64,7 @@ public sealed class WebpLosslessStructureTests
     {
         byte[] payload = [Signature, 0, 0, 0, 0, bitsByte, 0, 0, 0, 0, 0, 0];
         var file = Wrap(payload);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(file, output, token)).Throws<InvalidDataException>();
     }
 

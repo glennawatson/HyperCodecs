@@ -134,7 +134,7 @@ public sealed class JpegProgressiveEncoderTests
         var result = ImageDecoders.Decode(output.WrittenMemory, restored, cancellationToken);
         await Assert.That(result).IsEqualTo(size);
         await Assert.That(restored[0]).IsEqualTo(Sample);
-        await Assert.That(restored[^ImageSize.PixelBytes]).IsEqualTo(LastSample);
+        await Assert.That(restored[^PixelSizes.RgbaBytes]).IsEqualTo(LastSample);
     }
 
     /// <summary>Checks that a nonzero coefficient at the band end does not add an end-of-band symbol.</summary>

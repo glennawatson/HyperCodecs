@@ -160,7 +160,7 @@ internal static class VaH265Writer
         var allIntra = true;
         foreach (var slice in picture.Slices)
         {
-            allIntra &= slice.Header.SliceType == H265SliceType.I;
+            allIntra &= slice.Header.SliceType == VaNalUnits.H265IntraSlice;
         }
 
         return Bit(pictureParameterSet.Flags.ListsModificationPresent)
@@ -174,8 +174,8 @@ internal static class VaH265Writer
             | (Bit(pictureParameterSet.Deblocking.OverrideEnabled) << 8)
             | (Bit(pictureParameterSet.Deblocking.Disabled) << 9)
             | (Bit(pictureParameterSet.Flags.SliceHeaderExtensionPresent) << 10)
-            | (Bit(H265NetworkAbstractionLayer.IsIntraRandomAccessPoint(type)) << 11)
-            | (Bit(H265NetworkAbstractionLayer.IsInstantaneousDecodingRefresh(type)) << 12)
+            | (Bit(VaNalUnits.IsH265IntraRandomAccessPoint(type)) << 11)
+            | (Bit(VaNalUnits.IsH265InstantaneousDecodingRefresh(type)) << 12)
             | (Bit(allIntra) << 13);
     }
 
@@ -301,7 +301,7 @@ internal static class VaH265Writer
         ArgumentNullException.ThrowIfNull(header);
         ArgumentNullException.ThrowIfNull(pictureParameterSet);
         var references = header.References;
-        var temporal = header.TemporalMotionVectorPredictor && header.SliceType != H265SliceType.I;
+        var temporal = header.TemporalMotionVectorPredictor && header.SliceType != VaNalUnits.H265IntraSlice;
         block.Set(VaH265Layout.CollocatedReferenceIndex, temporal ? (byte)references.CollocatedReferenceIndex : NoReference);
         block.Set(VaH265Layout.NumberReferenceIndexList0ActiveMinus1, (byte)Math.Max(references.NumberReferenceIndexL0 - 1, 0));
         block.Set(VaH265Layout.NumberReferenceIndexList1ActiveMinus1, (byte)Math.Max(references.NumberReferenceIndexL1 - 1, 0));

@@ -65,7 +65,7 @@ public class PictBenchmarks
     public byte RenderShapes()
     {
         _ = PictImage.Decode(_vector, _redGreenBlueAlpha, CancellationToken.None);
-        return _redGreenBlueAlpha[((Height / sizeof(ushort)) * Width * ImageSize.PixelBytes) + 1];
+        return _redGreenBlueAlpha[((Height / sizeof(ushort)) * Width * PixelSizes.RgbaBytes) + 1];
     }
 
     /// <summary>Expands component PackBits runs into a caller-owned buffer.</summary>

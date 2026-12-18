@@ -47,7 +47,7 @@ public class IlbmEncoderBenchmarks
         new SeededRandom(Seed).NextBytes(_pixels);
         if (!Masked)
         {
-            for (var alpha = ImageSize.PixelBytes - 1; alpha < _pixels.Length; alpha += ImageSize.PixelBytes)
+            for (var alpha = PixelSizes.RgbaBytes - 1; alpha < _pixels.Length; alpha += PixelSizes.RgbaBytes)
             {
                 _pixels[alpha] = byte.MaxValue;
             }

@@ -38,7 +38,7 @@ public sealed class KtxDecoderTests
             + "0000140300000002000019070000805400001907"
             + "00000001000000020000000000000000000000010000000100000000"
             + "00000010102030405000A5A5FFFF80000000A5A5");
-        var decoded = new byte[Height * ImageSize.PixelBytes];
+        var decoded = new byte[Height * PixelSizes.RgbaBytes];
         var size = KtxImages.Decode(bytes, decoded, cancellationToken);
         await Assert.That(size).IsEqualTo(new(1, Height));
         await Assert.That(Convert.ToHexString(decoded)).IsEqualTo("FF8000FF103050FF");
@@ -77,7 +77,7 @@ public sealed class KtxDecoderTests
             + "0114000001000000081900005880000008190000"
             + "01000000010000000000000000000000060000000100000000000000"
             + "04000000110000FF220000FF330000FF440000FF550000FF660000FF");
-        var decoded = new byte[ImageSize.PixelBytes];
+        var decoded = new byte[PixelSizes.RgbaBytes];
         _ = KtxImages.Decode(bytes, decoded, new(0, 0, Face, 0), cancellationToken);
         await Assert.That(KtxImages.GetInformation(bytes, cancellationToken).FaceCount).IsEqualTo(CubeFaces);
         await Assert.That(Convert.ToHexString(decoded)).IsEqualTo("550000FF");
@@ -101,14 +101,14 @@ public sealed class KtxDecoderTests
             + "080007010000000000000000FF000000"
             + "100007020000000000000000FF000000"
             + "AABBCC000000000000000000112233445566");
-        var pixels = new byte[BaseWidth * ImageSize.PixelBytes];
+        var pixels = new byte[BaseWidth * PixelSizes.RgbaBytes];
         var level = new KtxSubimage(1, 0, 0, 0);
         await Assert.That(KtxImages.GetSize(bytes, level, cancellationToken)).IsEqualTo(new(1, 1));
         var size = KtxImages.Decode(bytes, pixels, cancellationToken);
         await Assert.That(size).IsEqualTo(new(BaseWidth, 1));
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo("112233FF445566FF");
         _ = KtxImages.Decode(bytes, pixels, level, cancellationToken);
-        await Assert.That(Convert.ToHexString(pixels.AsSpan(0, ImageSize.PixelBytes))).IsEqualTo("AABBCCFF");
+        await Assert.That(Convert.ToHexString(pixels.AsSpan(0, PixelSizes.RgbaBytes))).IsEqualTo("AABBCCFF");
         bytes[0xCF] = 1;
         await Assert.That(() => KtxImages.GetSize(bytes, cancellationToken)).Throws<InvalidDataException>();
     }
@@ -126,7 +126,7 @@ public sealed class KtxDecoderTests
         const int rowPixels = Width * Height;
         for (var pixel = 0; pixel < rowPixels; pixel++)
         {
-            pixels[pixel * ImageSize.PixelBytes] = (byte)pixel;
+            pixels[pixel * PixelSizes.RgbaBytes] = (byte)pixel;
         }
 
         var writer = new ArrayBufferWriter<byte>();
@@ -162,7 +162,7 @@ public sealed class KtxDecoderTests
         file[DescriptorFlags] = 1;
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(MetadataLengthOffset), CombinedMetadataLength);
         BinaryPrimitives.WriteUInt64LittleEndian(file.AsSpan(LevelOffset), (ulong)pixelsOffset);
-        var decoded = new byte[ImageSize.PixelBytes];
+        var decoded = new byte[PixelSizes.RgbaBytes];
         _ = KtxImages.Decode(file, decoded, cancellationToken);
         await Assert.That(Convert.ToHexString(decoded)).IsEqualTo("0000AFFF");
     }
@@ -176,7 +176,7 @@ public sealed class KtxDecoderTests
         const uint Scheme = 3;
         byte[] payload = [0x78, 0x01, 0x01, 0x04, 0x00, 0xFB, 0xFF, 0x12, 0x23, 0x34, 0x45, 0x01, 0x62, 0x00, 0xAF];
         var bytes = Supercompressed(payload, Scheme, 1, cancellationToken);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         _ = KtxImages.Decode(bytes, pixels, cancellationToken);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo("12233445");
         bytes[^1] ^= 1;
@@ -199,7 +199,7 @@ public sealed class KtxDecoderTests
             0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x04, 0x21, 0x00, 0x00, 0x40, 0x50, 0x60, 0xFF,
         ];
         var bytes = Supercompressed(payload, Scheme, Layers, cancellationToken);
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         _ = KtxImages.Decode(bytes, pixels, cancellationToken);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo("A5A5A5A5");
         _ = KtxImages.Decode(bytes, pixels, new(0, 1, 0, 0), cancellationToken);
@@ -221,9 +221,9 @@ public sealed class KtxDecoderTests
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         await Assert.That(KtxImages.Decode(bytes, pixels, cancellationToken)).IsEqualTo(size);
         byte[] expectedPixel = [0x25, 0x99, 0x43, 0xFF];
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            await Assert.That(pixels.AsSpan(offset, ImageSize.PixelBytes).SequenceEqual(expectedPixel)).IsTrue();
+            await Assert.That(pixels.AsSpan(offset, PixelSizes.RgbaBytes).SequenceEqual(expectedPixel)).IsTrue();
         }
     }
 

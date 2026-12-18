@@ -245,7 +245,7 @@ public sealed class JpegXtImagesTests
     {
         const int Blue = 2;
         const int Alpha = 3;
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             if (!pixels[offset].Equals(red) || !pixels[offset + 1].Equals(green) || !pixels[offset + Blue].Equals(blue) || !pixels[offset + Alpha].Equals(alpha))
             {

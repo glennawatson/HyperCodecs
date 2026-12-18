@@ -326,7 +326,7 @@ public sealed class JpegXtAlphaTests
     private static bool HasAlpha(byte[] pixels, byte alpha)
     {
         const int AlphaOffset = 3;
-        for (var offset = AlphaOffset; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = AlphaOffset; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             if (pixels[offset] != alpha)
             {

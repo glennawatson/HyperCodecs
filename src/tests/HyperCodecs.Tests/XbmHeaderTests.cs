@@ -10,7 +10,7 @@ namespace HyperCodecs.Tests;
 public sealed class XbmHeaderTests
 {
     /// <summary>The bytes of the one-pixel output.</summary>
-    private const int PixelBytes = ImageSize.PixelBytes;
+    private const int PixelBytes = PixelSizes.RgbaBytes;
 
     /// <summary>Accepts an identifier stem that starts with an underscore.</summary>
     /// <param name="cancellationToken">Cancels reading.</param>

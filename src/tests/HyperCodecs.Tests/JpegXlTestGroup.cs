@@ -44,7 +44,7 @@ internal sealed record JpegXlTestGroup(ImageSize Size, JpegXlTestNode[] Tree, ui
     internal Action<JpegXlTestBits> WeightParameters { get; init; } = static bits => bits.Write(1, 1);
 
     /// <summary>Gets or initializes the number of channels written, which defaults to every channel of the image.</summary>
-    internal int ChannelCount { get; init; } = ImageSize.PixelBytes;
+    internal int ChannelCount { get; init; } = PixelSizes.RgbaBytes;
 
     /// <summary>Gets or initializes the width of every prediction tree prefix code.</summary>
     internal int TreeLog { get; init; } = DefaultTreeLog;

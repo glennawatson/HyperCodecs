@@ -227,7 +227,7 @@ public sealed class TiffRasterTests
     public async Task DecodeRedGreenBlue24_CyanMagentaYellowBlack_AppliesSelectedRounding(TiffRasterConversion conversion, string expected, CancellationToken cancellationToken)
     {
         var file = Convert.FromHexString(CyanMagentaYellowBlack);
-        Convert.FromHexString("0181FE80").CopyTo(file.AsSpan(file.Length - ImageSize.PixelBytes));
+        Convert.FromHexString("0181FE80").CopyTo(file.AsSpan(file.Length - PixelSizes.RgbaBytes));
         var raster = TiffImages.OpenRaster(file, 0, conversion, cancellationToken);
         var output = new byte[raster.ByteCount];
         raster.Decode(output, cancellationToken);
@@ -253,7 +253,7 @@ public sealed class TiffRasterTests
     {
         const int MaximumWidth = 89;
         const int Iterations = 128;
-        Gen.SelectMany(Gen.Int[1, MaximumWidth], static width => Gen.Byte.Array[width * ImageSize.PixelBytes]).Sample(
+        Gen.SelectMany(Gen.Int[1, MaximumWidth], static width => Gen.Byte.Array[width * PixelSizes.RgbaBytes]).Sample(
             samples => MatchesGeneratedCyanMagentaYellowBlack(samples, cancellationToken),
             iter: Iterations,
             threads: 1);
@@ -419,9 +419,9 @@ public sealed class TiffRasterTests
         await Assert.That(streamed.AsSpan().SequenceEqual(memory)).IsTrue();
         byte[] samples = [0x25, 0x99, 0x43, 0xFF];
         var expected = new byte[memory.Length];
-        for (var offset = 0; offset < memory.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < memory.Length; offset += PixelSizes.RgbaBytes)
         {
-            var gray = samples[(offset / ImageSize.PixelBytes) % samples.Length] * GrayChannels;
+            var gray = samples[(offset / PixelSizes.RgbaBytes) % samples.Length] * GrayChannels;
             BinaryPrimitives.WriteUInt32LittleEndian(expected.AsSpan(offset), gray | OpaqueAlpha);
         }
 
@@ -529,9 +529,9 @@ public sealed class TiffRasterTests
     {
         const int DirectoryOffset = sizeof(ulong);
         const int StripLengthEntry = 8;
-        var width = samples.Length / ImageSize.PixelBytes;
+        var width = samples.Length / PixelSizes.RgbaBytes;
         var template = Convert.FromHexString(CyanMagentaYellowBlack);
-        var headerLength = template.Length - ImageSize.PixelBytes;
+        var headerLength = template.Length - PixelSizes.RgbaBytes;
         var file = new byte[headerLength + samples.Length];
         template.AsSpan(0, headerLength).CopyTo(file);
         var entries = file.AsSpan(DirectoryOffset + sizeof(ushort));
@@ -572,7 +572,7 @@ public sealed class TiffRasterTests
                 }
             }
 
-            cyanMagentaYellowBlack = cyanMagentaYellowBlack[ImageSize.PixelBytes..];
+            cyanMagentaYellowBlack = cyanMagentaYellowBlack[PixelSizes.RgbaBytes..];
         }
 
         return true;
@@ -591,7 +591,7 @@ public sealed class TiffRasterTests
                 return false;
             }
 
-            reference = reference[ImageSize.PixelBytes..];
+            reference = reference[PixelSizes.RgbaBytes..];
             redGreenBlue = redGreenBlue[RedGreenBlueBytes..];
         }
 

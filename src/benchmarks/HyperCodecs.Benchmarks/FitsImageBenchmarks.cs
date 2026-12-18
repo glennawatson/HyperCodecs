@@ -81,7 +81,7 @@ public class FitsImageBenchmarks
         for (var pixel = 0; pixel < samples; pixel++)
         {
             var gray = (byte)(pixel & byte.MaxValue);
-            var offset = pixel * ImageSize.PixelBytes;
+            var offset = pixel * PixelSizes.RgbaBytes;
             _redGreenBlueAlpha[offset] = gray;
             _redGreenBlueAlpha[offset + 1] = gray;
             _redGreenBlueAlpha[offset + Blue] = gray;

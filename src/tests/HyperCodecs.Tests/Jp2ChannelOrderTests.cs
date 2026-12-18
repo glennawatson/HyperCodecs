@@ -33,10 +33,10 @@ public sealed class Jp2ChannelOrderTests
             token);
         byte[] definition = [0, 3, 0, 0, 0, 0, 0, 3, 0, 1, 0, 0, 0, 2, 0, 2, 0, 0, 0, 1];
         var file = Jp2PaletteInput.WrapColor(raw.WrittenSpan, [1, 0, 0, 0, 0, 0, SrgbEnumeration], [], [], definition);
-        var pixels = new byte[Width * ImageSize.PixelBytes];
+        var pixels = new byte[Width * PixelSizes.RgbaBytes];
 
         _ = ImageDecoders.Decode(file, pixels, token);
 
-        await Assert.That(pixels.AsSpan(0, ImageSize.PixelBytes).SequenceEqual([Blue, Green, Red, byte.MaxValue])).IsTrue();
+        await Assert.That(pixels.AsSpan(0, PixelSizes.RgbaBytes).SequenceEqual([Blue, Green, Red, byte.MaxValue])).IsTrue();
     }
 }

@@ -140,7 +140,7 @@ public sealed class MotionJpeg2000Tests
         var samples = new int[Width * height];
         samples.AsSpan().Fill(value);
         var output = new ArrayBufferWriter<byte>();
-        Jpeg2000Encoder.EncodePlanarCodestream(samples, size, [new(size, 0, 0, 0, 1, 1, new(VideoFrame.ByteSampleBits, false))], Jpeg2000EncodingOptions.Default, output, token);
+        Jpeg2000Encoder.EncodePlanarCodestream(samples, size, [new(size, 0, 0, 0, 1, 1, new(PixelSizes.ByteSampleBits, false))], Jpeg2000EncodingOptions.Default, output, token);
         return output;
     }
 

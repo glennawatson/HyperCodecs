@@ -136,7 +136,7 @@ public sealed class JpegLsImageTests
     public async Task Decode_InterleaveModes_PreserveChannelOrder(bool sampleInterleaved, CancellationToken cancellationToken)
     {
         var source = (sampleInterleaved ? SampleInterleaved : Planar).ToArray();
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         byte[] expected = [0x01, 0x02, 0x03, 0xFF];
         await Assert.That(ImageDecoders.Decode(source, output, cancellationToken)).IsEqualTo(new(1, 1));
         await Assert.That(output.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -177,7 +177,7 @@ public sealed class JpegLsImageTests
     [Test]
     public async Task Decode_CustomMaximum_ScalesTheOutput(CancellationToken cancellationToken)
     {
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         byte[] expected = [0xFF, 0xFF, 0xFF, 0xFF];
         await Assert.That(ImageDecoders.Decode(BinaryPreset.ToArray(), output, cancellationToken)).IsEqualTo(new(1, 1));
         await Assert.That(output.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -192,7 +192,7 @@ public sealed class JpegLsImageTests
         var random = new SeededRandom(FuzzSeed);
         var seed = SampleInterleaved.ToArray();
         var trial = new byte[seed.Length];
-        var output = new byte[ImageSize.PixelBytes + 1];
+        var output = new byte[PixelSizes.RgbaBytes + 1];
         output[^1] = Guard;
         for (var iteration = 0; iteration < FuzzTrials; iteration++)
         {
@@ -205,7 +205,7 @@ public sealed class JpegLsImageTests
                 trial[position] ^= (byte)(1 << random.Next(sizeof(ulong)));
             }
 
-            TryDecode(trial.AsSpan(0, length), output.AsSpan(0, ImageSize.PixelBytes), cancellationToken);
+            TryDecode(trial.AsSpan(0, length), output.AsSpan(0, PixelSizes.RgbaBytes), cancellationToken);
         }
 
         await Assert.That(output[^1]).IsEqualTo(Guard);

@@ -117,7 +117,7 @@ public sealed class ImageEditsTests
         for (var x = 0; x < widths.Destination; x++)
         {
             var nearest = (((Twice * x) + 1) * widths.Source) / (Twice * widths.Destination);
-            if (resized.Pixels.Span[x * ImageSize.PixelBytes] != labels[nearest])
+            if (resized.Pixels.Span[x * PixelSizes.RgbaBytes] != labels[nearest])
             {
                 return false;
             }
@@ -134,10 +134,10 @@ public sealed class ImageEditsTests
         const int Green = 1;
         const int Blue = 2;
         const int Alpha = 3;
-        var output = new byte[identifiers.Length * ImageSize.PixelBytes];
+        var output = new byte[identifiers.Length * PixelSizes.RgbaBytes];
         for (var index = 0; index < identifiers.Length; index++)
         {
-            var offset = index * ImageSize.PixelBytes;
+            var offset = index * PixelSizes.RgbaBytes;
             output[offset] = identifiers[index];
             output[offset + Green] = (byte)(identifiers[index] ^ 0x23);
             output[offset + Blue] = (byte)(identifiers[index] ^ 0xA1);

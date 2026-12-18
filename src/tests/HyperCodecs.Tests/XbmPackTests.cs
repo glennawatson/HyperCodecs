@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-using HyperCodecs.Images;
 using HyperCodecs.Images.Xbm;
 
 namespace HyperCodecs.Tests;
@@ -26,30 +25,30 @@ public sealed class XbmPackTests
     {
         const int Dark = 0x7F;
         const int Bright = 0x80;
-        var pixels = new byte[PixelCount * ImageSize.PixelBytes];
+        var pixels = new byte[PixelCount * PixelSizes.RgbaBytes];
         for (var index = 0; index < PixelCount; index++)
         {
             // Alternate pairs of black and white pixels, with every third pixel just either side of the threshold.
             var value = (index & 0x02) == 0 ? (byte)0 : byte.MaxValue;
-            pixels[index * ImageSize.PixelBytes] = value;
-            pixels[(index * ImageSize.PixelBytes) + 1] = value;
-            pixels[(index * ImageSize.PixelBytes) + 0x02] = value;
-            pixels[(index * ImageSize.PixelBytes) + 0x03] = byte.MaxValue;
+            pixels[index * PixelSizes.RgbaBytes] = value;
+            pixels[(index * PixelSizes.RgbaBytes) + 1] = value;
+            pixels[(index * PixelSizes.RgbaBytes) + 0x02] = value;
+            pixels[(index * PixelSizes.RgbaBytes) + 0x03] = byte.MaxValue;
         }
 
         pixels[0] = Dark;
         pixels[1] = Dark;
         pixels[2] = Dark;
-        pixels[ImageSize.PixelBytes] = Bright;
-        pixels[ImageSize.PixelBytes + 0x01] = Bright;
-        pixels[ImageSize.PixelBytes + 0x02] = Bright;
+        pixels[PixelSizes.RgbaBytes] = Bright;
+        pixels[PixelSizes.RgbaBytes + 0x01] = Bright;
+        pixels[PixelSizes.RgbaBytes + 0x02] = Bright;
         var packed = new byte[PackedBytes];
         XbmPack.FromRedGreenBlueAlpha(pixels, packed, wide);
 
         var expected = new byte[PackedBytes];
         for (var index = 0; index < PixelCount; index++)
         {
-            var sum = pixels[index * ImageSize.PixelBytes] + pixels[(index * ImageSize.PixelBytes) + 1] + pixels[(index * ImageSize.PixelBytes) + 0x02];
+            var sum = pixels[index * PixelSizes.RgbaBytes] + pixels[(index * PixelSizes.RgbaBytes) + 1] + pixels[(index * PixelSizes.RgbaBytes) + 0x02];
             if (sum < 0x180)
             {
                 expected[index / XbmPack.ByteBits] |= (byte)(1 << (index % XbmPack.ByteBits));

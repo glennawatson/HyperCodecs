@@ -28,7 +28,7 @@ public sealed class VideoFrame
     /// <param name="time">When the picture is shown, in seconds.</param>
     /// <param name="horizontalShift">The log base 2 of the horizontal subsampling.</param>
     /// <param name="verticalShift">The log base 2 of the vertical subsampling.</param>
-    internal VideoFrame(int width, int height, double time, int horizontalShift, int verticalShift)
+    public VideoFrame(int width, int height, double time, int horizontalShift, int verticalShift)
         : this(width, height, time, horizontalShift, verticalShift, ByteSampleBits)
     {
     }
@@ -40,7 +40,7 @@ public sealed class VideoFrame
     /// <param name="horizontalShift">The log base 2 of the horizontal subsampling.</param>
     /// <param name="verticalShift">The log base 2 of the vertical subsampling.</param>
     /// <param name="bitsPerSample">The precision of each sample.</param>
-    internal VideoFrame(int width, int height, double time, int horizontalShift, int verticalShift, int bitsPerSample)
+    public VideoFrame(int width, int height, double time, int horizontalShift, int verticalShift, int bitsPerSample)
     {
         Width = width;
         Height = height;
@@ -79,8 +79,8 @@ public sealed class VideoFrame
     /// <summary>Gets or sets when the picture is shown, in seconds.</summary>
     public double Time { get; set; }
 
-    /// <summary>Gets the width of a sample relative to its height, or the default when unspecified.</summary>
-    public VideoSampleAspectRatio SampleAspectRatio { get; internal set; }
+    /// <summary>Gets or sets the width of a sample relative to its height, or the default when unspecified.</summary>
+    public VideoSampleAspectRatio SampleAspectRatio { get; set; }
 
     /// <summary>Gets the precision of each stored sample.</summary>
     public int BitsPerSample { get; }
@@ -107,17 +107,17 @@ public sealed class VideoFrame
     public byte[] Alpha { get; private set; } = [];
 
     /// <summary>Gets the log base 2 of the horizontal chroma subsampling.</summary>
-    internal int HorizontalChromaShift { get; }
+    public int HorizontalChromaShift { get; }
 
     /// <summary>Gets the log base 2 of the vertical chroma subsampling.</summary>
-    internal int VerticalChromaShift { get; }
+    public int VerticalChromaShift { get; }
 
     /// <summary>Gets or sets what a decoder is still doing to fill the frame, or <see langword="null"/> when the frame is complete.</summary>
-    internal object? Pending { get; set; }
+    public object? Pending { get; set; }
 
     /// <summary>Gives the picture a byte alpha plane the size of its luma plane, or removes it.</summary>
     /// <param name="hasAlpha">Whether the picture has an alpha plane.</param>
-    internal void SetAlpha(bool hasAlpha)
+    public void SetAlpha(bool hasAlpha)
     {
         var length = hasAlpha ? Width * Height : 0;
         if (Alpha.Length != length)

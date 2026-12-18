@@ -188,7 +188,7 @@ public sealed class Jpeg2000EncodedPacketOrderTests
             defaults with { PacketMarkers = (Jpeg2000PacketMarkers)1 },
         ];
         var writer = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         foreach (var options in invalid)
         {
             await Assert.That(() => Jpeg2000Encoder.EncodeCodestream(pixels, new(1, 1), options, writer, token)).Throws<ArgumentOutOfRangeException>();

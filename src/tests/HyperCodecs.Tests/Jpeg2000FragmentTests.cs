@@ -68,13 +68,13 @@ public sealed class Jpeg2000FragmentTests
         Jp2OpacityInput.WriteBox(defaults, "colr"u8, [1, 0, 1, 0, 0, 0, (byte)Jpeg2000ColorSpace.Grayscale]);
         var file = JpxFragmentInput.Wrap(raw, split, true, defaults.WrittenSpan);
 
-        var destination = new byte[ImageSize.PixelBytes + 1];
+        var destination = new byte[PixelSizes.RgbaBytes + 1];
         destination[^1] = 1;
         var size = ImageDecoders.Decode(file, destination, token);
         var image = ImageDecoders.Load(file, token);
         await Assert.That(size).IsEqualTo(new(1, 1));
-        await Assert.That(destination.AsSpan(0, ImageSize.PixelBytes).SequenceEqual([Midpoint, Midpoint, Midpoint, byte.MaxValue])).IsTrue();
-        await Assert.That(image.Pixels.Span.SequenceEqual(destination.AsSpan(0, ImageSize.PixelBytes))).IsTrue();
+        await Assert.That(destination.AsSpan(0, PixelSizes.RgbaBytes).SequenceEqual([Midpoint, Midpoint, Midpoint, byte.MaxValue])).IsTrue();
+        await Assert.That(image.Pixels.Span.SequenceEqual(destination.AsSpan(0, PixelSizes.RgbaBytes))).IsTrue();
         await Assert.That(destination[^1]).IsEqualTo((byte)1);
     }
 

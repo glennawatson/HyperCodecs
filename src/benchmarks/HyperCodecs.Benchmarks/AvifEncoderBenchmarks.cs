@@ -13,7 +13,7 @@ namespace HyperCodecs.Benchmarks;
 public class AvifEncoderBenchmarks
 {
     /// <summary>The offset of alpha in the packed input.</summary>
-    private const int Alpha = ImageSize.PixelBytes - 1;
+    private const int Alpha = PixelSizes.RgbaBytes - 1;
 
     /// <summary>The reserved output capacity for the largest supported file.</summary>
     private const int OutputCapacity = AvifStillContainer.HeaderCapacity + Av1StillHeaderWriter.TileStart + Av1PaletteWriter.MaximumTileBytes;
@@ -61,7 +61,7 @@ public class AvifEncoderBenchmarks
         {
             for (var column = 0; column < Width; column++)
             {
-                var offset = ((row * Width) + column) * ImageSize.PixelBytes;
+                var offset = ((row * Width) + column) * PixelSizes.RgbaBytes;
                 _pattern.AsSpan(offset, Alpha).Fill(((row + column) & 1) == 0 ? (byte)0 : byte.MaxValue);
                 _pattern[offset + Alpha] = byte.MaxValue;
                 var luma = (byte)((_palette[offset] & (Av1Palette.MaximumColors - 1)) * ColorStep);

@@ -25,7 +25,7 @@ public class Jpeg2000ComponentCodingBenchmarks
     private readonly int[] _planes = new int[Side * Side * Jpeg2000Header.ColorComponents];
 
     /// <summary>The destination for the mixed-wavelet RGBA raster.</summary>
-    private readonly byte[] _pixels = new byte[Side * Side * ImageSize.PixelBytes];
+    private readonly byte[] _pixels = new byte[Side * Side * PixelSizes.RgbaBytes];
 
     /// <summary>The codestream containing only reversible components.</summary>
     private byte[] _reversible = [];

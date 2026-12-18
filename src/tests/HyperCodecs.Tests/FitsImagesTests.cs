@@ -269,7 +269,7 @@ public sealed class FitsImagesTests
     {
         double[] samples = [-double.MaxValue, 0, double.MaxValue, double.NaN, double.PositiveInfinity];
         var writer = new ArrayBufferWriter<byte>();
-        var output = new byte[samples.Length * ImageSize.PixelBytes];
+        var output = new byte[samples.Length * PixelSizes.RgbaBytes];
         FitsImages.EncodeSamples(samples, [samples.Length], FitsScaling.Identity, writer, cancellationToken);
         _ = FitsImages.Decode(writer.WrittenSpan, output, cancellationToken);
         byte[] expected =

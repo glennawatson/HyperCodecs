@@ -145,7 +145,7 @@ public sealed class AvifContainerTests
     [Test]
     public async Task Decode_ComposedContainer_MatchesTheSource(CancellationToken cancellationToken)
     {
-        var decoded = new byte[Side * Side * ImageSize.PixelBytes];
+        var decoded = new byte[Side * Side * PixelSizes.RgbaBytes];
         var size = AvifImages.Decode(Valid().Build(), decoded, cancellationToken);
         await Assert.That(size).IsEqualTo(new(Side, Side));
         await Assert.That(decoded.AsSpan().SequenceEqual(Pixels())).IsTrue();
@@ -162,7 +162,7 @@ public sealed class AvifContainerTests
         var composer = Valid();
         InvalidEdits[name](composer);
         var file = composer.Build();
-        var decoded = new byte[Side * Side * ImageSize.PixelBytes];
+        var decoded = new byte[Side * Side * PixelSizes.RgbaBytes];
         await Assert.That(() => AvifImages.Decode(file, decoded, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -177,7 +177,7 @@ public sealed class AvifContainerTests
         var composer = Valid();
         UnsupportedEdits[name](composer);
         var file = composer.Build();
-        var decoded = new byte[Side * Side * ImageSize.PixelBytes];
+        var decoded = new byte[Side * Side * PixelSizes.RgbaBytes];
         await Assert.That(() => AvifImages.Decode(file, decoded, cancellationToken)).Throws<NotSupportedException>();
     }
 
@@ -191,7 +191,7 @@ public sealed class AvifContainerTests
     {
         var composer = Valid();
         AcceptedEdits[name](composer);
-        var decoded = new byte[Side * Side * ImageSize.PixelBytes];
+        var decoded = new byte[Side * Side * PixelSizes.RgbaBytes];
         _ = AvifImages.Decode(composer.Build(), decoded, cancellationToken);
         await Assert.That(decoded.AsSpan().SequenceEqual(Pixels())).IsTrue();
     }
@@ -206,7 +206,7 @@ public sealed class AvifContainerTests
         var extents = Enumerable.Repeat((0UL, (ulong)Av1().Length), 0x10).ToArray();
         composer.SetLocation(Iloc(0, Plain, Item(1, 0, 0, 0, extents)));
         var file = composer.Build();
-        var decoded = new byte[Side * Side * ImageSize.PixelBytes];
+        var decoded = new byte[Side * Side * PixelSizes.RgbaBytes];
         await Assert.That(() => AvifImages.Decode(file, decoded, cancellationToken)).Throws<NotSupportedException>();
     }
 
@@ -349,13 +349,13 @@ public sealed class AvifContainerTests
     /// <returns>Opaque pixels using two grays.</returns>
     private static byte[] Pixels()
     {
-        const int Alpha = ImageSize.PixelBytes - 1;
-        var pixels = new byte[Side * Side * ImageSize.PixelBytes];
+        const int Alpha = PixelSizes.RgbaBytes - 1;
+        var pixels = new byte[Side * Side * PixelSizes.RgbaBytes];
         for (var index = 0; index < Side * Side; index++)
         {
             var luma = (byte)((index & 1) == 0 ? 0x20 : 0xE0);
-            pixels.AsSpan(index * ImageSize.PixelBytes, Alpha).Fill(luma);
-            pixels[(index * ImageSize.PixelBytes) + Alpha] = byte.MaxValue;
+            pixels.AsSpan(index * PixelSizes.RgbaBytes, Alpha).Fill(luma);
+            pixels[(index * PixelSizes.RgbaBytes) + Alpha] = byte.MaxValue;
         }
 
         return pixels;

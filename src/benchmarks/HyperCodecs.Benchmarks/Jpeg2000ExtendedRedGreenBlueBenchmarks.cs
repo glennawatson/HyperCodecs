@@ -19,7 +19,7 @@ public class Jpeg2000ExtendedRedGreenBlueBenchmarks
     private const int Colors = Jpeg2000Header.ColorComponents;
 
     /// <summary>The reused display destination.</summary>
-    private readonly byte[] _destination = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _destination = new byte[Width * PixelSizes.RgbaBytes];
 
     /// <summary>The device planes for the colour-only workload.</summary>
     private readonly int[] _samples = new int[Width * Colors];

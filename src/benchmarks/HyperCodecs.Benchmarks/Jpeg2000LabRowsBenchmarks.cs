@@ -20,7 +20,7 @@ public class Jpeg2000LabRowsBenchmarks
     private const int BlueOffset = PackedRedGreenBlueSamples.PixelBytes - 1;
 
     /// <summary>The opacity channel index.</summary>
-    private const int Alpha = ImageSize.PixelBytes - 1;
+    private const int Alpha = PixelSizes.RgbaBytes - 1;
 
     /// <summary>A shared output buffer for the RGB pixels.</summary>
     private readonly byte[] _redGreenBlue = new byte[Width * PackedRedGreenBlueSamples.PixelBytes];
@@ -29,13 +29,13 @@ public class Jpeg2000LabRowsBenchmarks
     private readonly byte[] _alpha = new byte[Width];
 
     /// <summary>Receives a complete decoded Lab raster.</summary>
-    private readonly byte[] _redGreenBlueAlpha = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * PixelSizes.RgbaBytes];
 
     /// <summary>The predecoded component buffers, indexed by component.</summary>
-    private readonly int[] _samples = new int[Width * ImageSize.PixelBytes];
+    private readonly int[] _samples = new int[Width * PixelSizes.RgbaBytes];
 
     /// <summary>The planar layout of each component.</summary>
-    private readonly Jpeg2000ComponentPlane[] _planes = new Jpeg2000ComponentPlane[ImageSize.PixelBytes];
+    private readonly Jpeg2000ComponentPlane[] _planes = new Jpeg2000ComponentPlane[PixelSizes.RgbaBytes];
 
     /// <summary>The encoded file carrying the layout and CIELab declaration.</summary>
     private byte[] _file = [];
@@ -54,7 +54,7 @@ public class Jpeg2000LabRowsBenchmarks
         random.NextBytes(packed);
         for (var x = 0; x < Width; x++)
         {
-            var pixel = packed.AsSpan(x * ImageSize.PixelBytes * sizeof(ushort));
+            var pixel = packed.AsSpan(x * PixelSizes.RgbaBytes * sizeof(ushort));
             var alpha = BinaryPrimitives.ReadUInt16BigEndian(pixel[(Alpha * sizeof(ushort))..]);
             Premultiply(pixel, alpha);
         }
@@ -62,7 +62,7 @@ public class Jpeg2000LabRowsBenchmarks
         var writer = new ArrayBufferWriter<byte>();
         var options = new Jpeg2000FileOptions(Jpeg2000ColorSpace.CieLab, Jpeg2000AlphaAssociation.Premultiplied, default);
         var token = CancellationToken.None;
-        Jpeg2000Encoder.EncodePackedJpx(packed, new(new(Width, 1), ImageSize.PixelBytes, Depth), Jpeg2000EncodingOptions.Default, options, writer, token);
+        Jpeg2000Encoder.EncodePackedJpx(packed, new(new(Width, 1), PixelSizes.RgbaBytes, Depth), Jpeg2000EncodingOptions.Default, options, writer, token);
         _file = writer.WrittenSpan.ToArray();
         var metadata = Jpeg2000Decoder.GetFileMetadata(_file, token);
         _information = Jpeg2000Decoder.GetPlanarInformation(metadata.Codestream, _planes, token);

@@ -20,7 +20,7 @@ public class Jpeg2000ChromaKeyBenchmarks
     private const ushort KeySample = 0x541A;
 
     /// <summary>The reused straight RGBA destination.</summary>
-    private readonly byte[] _redGreenBlueAlpha = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * PixelSizes.RgbaBytes];
 
     /// <summary>The output for repeated encoding.</summary>
     private readonly ArrayBufferWriter<byte> _output = new();
@@ -100,11 +100,11 @@ public class Jpeg2000ChromaKeyBenchmarks
     [Benchmark]
     public void ApplyChromaKey()
     {
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         var token = CancellationToken.None;
         var metadata = Jpeg2000Decoder.GetFileMetadata(_image.Span, token);
         var rows = Jpeg2000SampleRows.Create(metadata, _planar, _planes, _samples, [], token);
-        Jpeg2000RowWriter.WriteKey(rows, 0, _file.ChromaKey.Span, _redGreenBlueAlpha.AsSpan(Alpha), ImageSize.PixelBytes, token);
+        Jpeg2000RowWriter.WriteKey(rows, 0, _file.ChromaKey.Span, _redGreenBlueAlpha.AsSpan(Alpha), PixelSizes.RgbaBytes, token);
     }
 
     /// <summary>Encodes without reusing the benchmark's writable output.</summary>

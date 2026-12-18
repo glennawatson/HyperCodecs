@@ -17,7 +17,7 @@ public class HyperCodecsJbig2HuffmanBenchmarks
     private const int Height = 2;
 
     /// <summary>The reusable opaque RGBA output.</summary>
-    private readonly byte[] _output = new byte[Width * Height * ImageSize.PixelBytes];
+    private readonly byte[] _output = new byte[Width * Height * PixelSizes.RgbaBytes];
 
     /// <summary>The embedded page, dictionary and text segments.</summary>
     private byte[] _source = [];

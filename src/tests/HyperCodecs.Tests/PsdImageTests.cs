@@ -75,7 +75,7 @@ public sealed class PsdImageTests
             planar[index] = (byte)index;
             planar[area + index] = 0x33;
             planar[area + area + index] = blue;
-            WriteRedGreenBlueAlpha(expected.AsSpan(index * ImageSize.PixelBytes), (byte)index, 0x33, blue, byte.MaxValue);
+            WriteRedGreenBlueAlpha(expected.AsSpan(index * PixelSizes.RgbaBytes), (byte)index, 0x33, blue, byte.MaxValue);
         }
 
         var input = PsdFixtureBytes.Make(new((ushort)version, width, height, PlaneRedGreenBlue, SampleDepth, PsdColor.RedGreenBlue), PsdCompression.Raw, planar, cancellationToken);
@@ -215,7 +215,7 @@ public sealed class PsdImageTests
     {
         var compressed = await PsdFixtureBytes.ZipAsync(OneGraySample, cancellationToken);
         var input = PsdFixtureBytes.Make(new(1, 1, 1, 1, SampleDepth, PsdColor.Gray), PsdCompression.Zip, compressed.AsSpan(0, compressed.Length - 1), cancellationToken);
-        var destination = new byte[ImageSize.PixelBytes];
+        var destination = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(input, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 

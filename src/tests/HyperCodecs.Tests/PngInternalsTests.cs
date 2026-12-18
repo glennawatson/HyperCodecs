@@ -137,7 +137,7 @@ public sealed class PngInternalsTests
         var writer = new ArrayBufferWriter<byte>();
         writer.Write(Signature);
         PngEncodedChunk.Write(writer, PngChunk.End, [], token);
-        await Assert.That(() => ImageDecoders.Decode(writer.WrittenMemory, new byte[ImageSize.PixelBytes], token)).Throws<InvalidDataException>();
+        await Assert.That(() => ImageDecoders.Decode(writer.WrittenMemory, new byte[PixelSizes.RgbaBytes], token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects a packed raster that cannot fit in one buffer.</summary>

@@ -50,7 +50,7 @@ public sealed class PcxPaletteTests
         var source = Create(CustomVersion, 1, BilevelWidth, [0x80, 0x00]);
         byte[] palette = [10, 20, 30, 40, 50, 60];
         palette.CopyTo(source, PaletteOffset);
-        var pixels = new byte[BilevelWidth * ImageSize.PixelBytes];
+        var pixels = new byte[BilevelWidth * PixelSizes.RgbaBytes];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         byte[] expected = [40, 50, 60, 0xFF, 10, 20, 30, 0xFF];
         await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -73,7 +73,7 @@ public sealed class PcxPaletteTests
             palette.CopyTo(source, PaletteOffset);
         }
 
-        var pixels = new byte[BilevelWidth * ImageSize.PixelBytes];
+        var pixels = new byte[BilevelWidth * PixelSizes.RgbaBytes];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         byte[] expected = [0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0xFF];
         await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
@@ -94,13 +94,13 @@ public sealed class PcxPaletteTests
     {
         var source = Create(CustomVersion, FourColorDepth, Width, [0x1B, 0x00]);
         source[PaletteOffset + offset] = 0x01;
-        var pixels = new byte[Width * ImageSize.PixelBytes];
+        var pixels = new byte[Width * PixelSizes.RgbaBytes];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         for (var index = 0; index < Width; index++)
         {
             var entry = source.AsSpan(PaletteOffset + (index * ColorBytes), ColorBytes);
-            await Assert.That(pixels.AsSpan(index * ImageSize.PixelBytes, ColorBytes).SequenceEqual(entry)).IsTrue();
-            await Assert.That(pixels[(index * ImageSize.PixelBytes) + ColorBytes]).IsEqualTo(byte.MaxValue);
+            await Assert.That(pixels.AsSpan(index * PixelSizes.RgbaBytes, ColorBytes).SequenceEqual(entry)).IsTrue();
+            await Assert.That(pixels[(index * PixelSizes.RgbaBytes) + ColorBytes]).IsEqualTo(byte.MaxValue);
         }
     }
 
@@ -120,7 +120,7 @@ public sealed class PcxPaletteTests
         var source = Create(CustomVersion, FourColorDepth, Width, [0x1B, 0x00]);
         source[BackgroundOffset] = BlueBackground;
         source[ForegroundOffset] = flags;
-        var pixels = new byte[Width * ImageSize.PixelBytes];
+        var pixels = new byte[Width * PixelSizes.RgbaBytes];
         _ = ImageDecoders.Decode(source, pixels, cancellationToken);
         await Assert.That(Convert.ToHexString(pixels)).IsEqualTo(expected);
     }

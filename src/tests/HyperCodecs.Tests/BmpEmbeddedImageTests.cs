@@ -36,7 +36,7 @@ public sealed class BmpEmbeddedImageTests
     public async Task DecodeDib_WrongSignature_Throws(uint compression, CancellationToken cancellationToken)
     {
         var dib = CreateDib(1, 1, compression, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => BmpImages.DecodeDib(dib, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -52,7 +52,7 @@ public sealed class BmpEmbeddedImageTests
         var stream = await CreateStreamAsync(compression, cancellationToken);
         var size = ImageDecoders.GetSize(stream, cancellationToken);
         var dib = CreateDib(size.Width + 1, size.Height, compression, stream);
-        var output = new byte[(size.Width + 1) * size.Height * ImageSize.PixelBytes];
+        var output = new byte[(size.Width + 1) * size.Height * PixelSizes.RgbaBytes];
         await Assert.That(() => BmpImages.DecodeDib(dib, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -84,7 +84,7 @@ public sealed class BmpEmbeddedImageTests
         }
 
         var writer = new ArrayBufferWriter<byte>();
-        ImageEncoders.Encode(ImageFileFormat.Png, new byte[ImageSize.PixelBytes * PngWidth], new(PngWidth, 1), writer, cancellationToken);
+        ImageEncoders.Encode(ImageFileFormat.Png, new byte[PixelSizes.RgbaBytes * PngWidth], new(PngWidth, 1), writer, cancellationToken);
         return writer.WrittenSpan.ToArray();
     }
 

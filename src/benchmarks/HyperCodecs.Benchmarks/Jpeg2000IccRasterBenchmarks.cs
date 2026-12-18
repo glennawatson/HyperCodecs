@@ -18,7 +18,7 @@ public class Jpeg2000IccRasterBenchmarks
     private const int Width = 4096;
 
     /// <summary>The destination reused by every operation.</summary>
-    private readonly byte[] _redGreenBlueAlpha = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * PixelSizes.RgbaBytes];
 
     /// <summary>The reconstructed device planes for the colour-only measurement.</summary>
     private readonly int[] _samples = new int[Width * IccDeviceSpace.InkChannels];

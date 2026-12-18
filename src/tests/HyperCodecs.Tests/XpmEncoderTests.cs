@@ -61,7 +61,7 @@ public sealed class XpmEncoderTests
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var index = 0; index < colors; index++)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(index * ImageSize.PixelBytes), Opaque | (uint)index);
+            BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(index * PixelSizes.RgbaBytes), Opaque | (uint)index);
         }
 
         var writer = new ArrayBufferWriter<byte>();
@@ -111,7 +111,7 @@ public sealed class XpmEncoderTests
         using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         await cancelled.CancelAsync();
         var writer = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => XpmEncoder.Encode(pixels, new(1, 1), writer, cancelled.Token)).Throws<OperationCanceledException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }
@@ -134,16 +134,16 @@ public sealed class XpmEncoderTests
         var (size, input) = sample;
         var pixels = input.ToArray();
         var expected = new byte[pixels.Length];
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            var alpha = offset + ImageSize.PixelBytes - 1;
+            var alpha = offset + PixelSizes.RgbaBytes - 1;
             pixels[alpha] = (pixels[alpha] & 1) == 0 ? (byte)0 : byte.MaxValue;
             if (pixels[alpha] == 0)
             {
                 continue;
             }
 
-            pixels.AsSpan(offset, ImageSize.PixelBytes).CopyTo(expected.AsSpan(offset));
+            pixels.AsSpan(offset, PixelSizes.RgbaBytes).CopyTo(expected.AsSpan(offset));
         }
 
         var writer = new ArrayBufferWriter<byte>();

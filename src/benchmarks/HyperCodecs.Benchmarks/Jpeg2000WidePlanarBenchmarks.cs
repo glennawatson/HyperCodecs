@@ -35,7 +35,7 @@ public class Jpeg2000WidePlanarBenchmarks
     private readonly long[] _decoded = new long[Area];
 
     /// <summary>The reusable packed display output.</summary>
-    private readonly byte[] _redGreenBlueAlpha = new byte[Area * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Area * PixelSizes.RgbaBytes];
 
     /// <summary>The writer reused across encode iterations.</summary>
     private readonly ArrayBufferWriter<byte> _output = new();

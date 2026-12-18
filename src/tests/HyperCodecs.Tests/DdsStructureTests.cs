@@ -34,7 +34,7 @@ public sealed class DdsStructureTests
     private const int WidthField = 16;
 
     /// <summary>The bytes of a four-by-four block image of 8-bit pixels.</summary>
-    private const int Pixels4 = 16 * ImageSize.PixelBytes;
+    private const int Pixels4 = 16 * PixelSizes.RgbaBytes;
 
     /// <summary>The DXGI format value of BC1.</summary>
     private const uint Bc1 = 71;
@@ -128,7 +128,7 @@ public sealed class DdsStructureTests
     public async Task Decode_PackedDxgiTexel_ReturnsOnePixel(uint dxgi, int bytes, CancellationToken token)
     {
         var file = DdsTestFiles.FourCharacterCode(new(1, 1), "DX10"u8, new(Zero, bytes * 0x02), dxgi, 1);
-        await Assert.That(DdsImages.Decode(file, new byte[ImageSize.PixelBytes], token)).IsEqualTo(new(1, 1));
+        await Assert.That(DdsImages.Decode(file, new byte[PixelSizes.RgbaBytes], token)).IsEqualTo(new(1, 1));
     }
 
     /// <summary>Restores straight colour from premultiplied blocks for zero, full and partial alpha.</summary>
@@ -141,8 +141,8 @@ public sealed class DdsStructureTests
         var file = DdsTestFiles.FourCharacterCode(new(0x04, 0x04), "DXT2"u8, Block, 0, 0);
         var output = new byte[Pixels4];
         _ = DdsImages.Decode(file, output, token);
-        await Assert.That(output.AsSpan(0, ImageSize.PixelBytes).SequenceEqual(new byte[ImageSize.PixelBytes])).IsTrue();
-        await Assert.That(output[ImageSize.PixelBytes + ImageSize.PixelBytes - 1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(output.AsSpan(0, PixelSizes.RgbaBytes).SequenceEqual(new byte[PixelSizes.RgbaBytes])).IsTrue();
+        await Assert.That(output[PixelSizes.RgbaBytes + PixelSizes.RgbaBytes - 1]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Decodes premultiplied BC3 so that a fully opaque pixel keeps its colour.</summary>
@@ -260,10 +260,10 @@ public sealed class DdsStructureTests
     [Test]
     public async Task Apply_OpaqueWideRows_SetsEveryAlpha(CancellationToken token)
     {
-        var pixels = new byte[ImageSize.PixelBytes * 0x0A * 0x02];
+        var pixels = new byte[PixelSizes.RgbaBytes * 0x0A * 0x02];
         DdsAlpha.Apply(pixels, new(0x0A, 0x02), DdsAlphaMode.Opaque, token);
         var allOpaque = true;
-        for (var offset = ImageSize.PixelBytes - 1; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = PixelSizes.RgbaBytes - 1; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             allOpaque &= pixels[offset] == byte.MaxValue;
         }
@@ -360,7 +360,7 @@ public sealed class DdsStructureTests
         var pixels = new byte[Pixels4];
         for (var index = 0; index < 0x10; index++)
         {
-            var offset = index * ImageSize.PixelBytes;
+            var offset = index * PixelSizes.RgbaBytes;
             pixels[offset] = 0xC0;
             pixels[offset + 1] = 0x40;
             pixels[offset + 0x02] = 0x20;
@@ -371,7 +371,7 @@ public sealed class DdsStructureTests
         DdsImages.Encode(pixels, new(0x04, 0x04), DdsEncoding.Bc1, writer, token);
         var decoded = new byte[Pixels4];
         _ = DdsImages.Decode(writer.WrittenSpan, decoded, token);
-        await Assert.That(decoded[ImageSize.PixelBytes - 1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(decoded[PixelSizes.RgbaBytes - 1]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Encodes a block in which every pixel is transparent.</summary>
@@ -384,7 +384,7 @@ public sealed class DdsStructureTests
         DdsImages.Encode(new byte[Pixels4], new(0x04, 0x04), DdsEncoding.Bc1, writer, token);
         var decoded = new byte[Pixels4];
         _ = DdsImages.Decode(writer.WrittenSpan, decoded, token);
-        await Assert.That(decoded[ImageSize.PixelBytes - 1]).IsEqualTo((byte)0);
+        await Assert.That(decoded[PixelSizes.RgbaBytes - 1]).IsEqualTo((byte)0);
     }
 
     /// <summary>Decodes a 24-bit layout whose channels are not in the common blue-green-red order.</summary>
@@ -394,7 +394,7 @@ public sealed class DdsStructureTests
     public async Task Decode_RedGreenBlue24_UsesTheDeclaredMasks(CancellationToken token)
     {
         var file = DdsTestFiles.Packed(new(1, 1), sizeof(uint), 1, RedGreenBlue24, "01020300");
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         _ = DdsImages.Decode(file, output, token);
         await Assert.That(output.AsSpan().SequenceEqual(OpaqueRedGreenBlue)).IsTrue();
     }
@@ -407,7 +407,7 @@ public sealed class DdsStructureTests
     {
         const string Top = "000000000000000000000000000000000000000000000000";
         var file = DdsTestFiles.Packed(new(0x03, 0x02), 0x0C, 0x02, BlueGreenRed24Format, $"{Top}0A0B0C00");
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         _ = DdsImages.Decode(file, 1, output, token);
         await Assert.That(output.AsSpan().SequenceEqual(OpaqueBlueGreenRed)).IsTrue();
     }
@@ -420,7 +420,7 @@ public sealed class DdsStructureTests
     {
         const string Top = "000000000000000000000000000000000000";
         var file = DdsTestFiles.Packed(new(0x03, 0x02), 0x09, 0x02, BlueGreenRed24Format, $"{Top}0A0B0C");
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         _ = DdsImages.Decode(file, 1, output, token);
         await Assert.That(output.AsSpan().SequenceEqual(OpaqueBlueGreenRed)).IsTrue();
     }
@@ -438,7 +438,7 @@ public sealed class DdsStructureTests
     public async Task Decode_AmbiguousPayloadLength_ReadsTheTopLevel(uint pitch, int bytes, CancellationToken token)
     {
         var file = DdsTestFiles.Packed(new(0x03, 0x02), pitch, 0x02, BlueGreenRed24Format, new('0', bytes * 0x02));
-        var output = new byte[ImageSize.PixelBytes * 0x06];
+        var output = new byte[PixelSizes.RgbaBytes * 0x06];
         await Assert.That(DdsImages.Decode(file, output, token)).IsEqualTo(new(0x03, 0x02));
     }
 

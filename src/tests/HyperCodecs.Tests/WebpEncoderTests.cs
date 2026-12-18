@@ -155,7 +155,7 @@ public sealed class WebpEncoderTests
         {
             for (var x = 0; x < size.Width; x++)
             {
-                var offset = ((y * size.Width) + x) * ImageSize.PixelBytes;
+                var offset = ((y * size.Width) + x) * PixelSizes.RgbaBytes;
                 pixels[offset] = (byte)x;
                 pixels[offset + 1] = (byte)y;
                 pixels[offset + Blue] = (byte)(x + y);

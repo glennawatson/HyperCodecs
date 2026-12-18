@@ -161,7 +161,7 @@ public sealed class Jbig2OversizedDeclarationTests
     /// <returns>A task that completes after the stream is rejected.</returns>
     private static async Task AssertRejected(byte[] source, CancellationToken cancellationToken)
     {
-        var destination = new byte[Side * Side * ImageSize.PixelBytes];
+        var destination = new byte[Side * Side * PixelSizes.RgbaBytes];
         await Assert.That(() => Jbig2Images.DecodeEmbedded(source, Jbig2TestStream.FirstPage, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 }

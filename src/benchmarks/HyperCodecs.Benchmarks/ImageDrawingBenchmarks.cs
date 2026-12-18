@@ -58,7 +58,7 @@ public class ImageDrawingBenchmarks
         const int ScaledSide = 600;
         const int ClipInset = 40;
         _sourceLayout = ImageBufferLayout.Packed(new(SourceSide, SourceSide));
-        _frameLayout = new(new(FrameWidth, FrameHeight), (FrameWidth + FramePadding) * ImageSize.PixelBytes);
+        _frameLayout = new(new(FrameWidth, FrameHeight), (FrameWidth + FramePadding) * PixelSizes.RgbaBytes);
         _source = new byte[_sourceLayout.Stride * SourceSide];
         _frame = new byte[_frameLayout.Stride * FrameHeight];
         var random = new SeededRandom(Seed);
@@ -88,10 +88,10 @@ public class ImageDrawingBenchmarks
     /// <param name="pixels">The pixels, alpha last.</param>
     private static void Premultiply(Span<byte> pixels)
     {
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            var alpha = pixels[offset + ImageSize.PixelBytes - 1];
-            for (var channel = 0; channel < ImageSize.PixelBytes - 1; channel++)
+            var alpha = pixels[offset + PixelSizes.RgbaBytes - 1];
+            for (var channel = 0; channel < PixelSizes.RgbaBytes - 1; channel++)
             {
                 pixels[offset + channel] = Math.Min(pixels[offset + channel], alpha);
             }

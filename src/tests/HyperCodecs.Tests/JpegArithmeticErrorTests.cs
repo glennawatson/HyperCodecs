@@ -51,7 +51,7 @@ public sealed class JpegArithmeticErrorTests
             JpegTestStream.SequentialScan(JpegTestStream.Selector(JpegTestStream.FirstComponent, 0)),
             Convert.FromHexString(entropy),
             Convert.FromHexString(tail));
-        var destination = new byte[Block * Block * ImageSize.PixelBytes];
+        var destination = new byte[Block * Block * PixelSizes.RgbaBytes];
         await Assert.That(() => ImageDecoders.Decode(source, destination, cancellationToken)).Throws<InvalidDataException>();
     }
 

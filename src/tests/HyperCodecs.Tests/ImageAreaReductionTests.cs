@@ -67,7 +67,7 @@ public sealed class ImageAreaReductionTests
         const int Width = 2;
         byte[] source = [0, 0, 255, 255, 200, 100, 50, 0];
         byte[] expected = [0, 0, 128, 128];
-        var destination = new byte[ImageSize.PixelBytes];
+        var destination = new byte[PixelSizes.RgbaBytes];
         ImageEdits.ReduceArea(source, new(Width, 1), 1, ImageAreaLayout.PremultipliedBlueGreenRedAlpha8, destination, cancellationToken);
         await Assert.That(destination.AsSpan().SequenceEqual(expected)).IsTrue();
     }
@@ -123,7 +123,7 @@ public sealed class ImageAreaReductionTests
         byte[] pixels = [255, 33, 127, 1, 0, 0, 0, 0, 255, 255, 255, 0];
         byte[] destination = [1, 1, 1, 1];
         ImageEdits.ReduceArea(pixels, new(Width, 1), Levels, ImageAreaLayout.RedGreenBlueAlpha8, destination, cancellationToken);
-        await Assert.That(destination.AsSpan().SequenceEqual(new byte[ImageSize.PixelBytes])).IsTrue();
+        await Assert.That(destination.AsSpan().SequenceEqual(new byte[PixelSizes.RgbaBytes])).IsTrue();
     }
 
     /// <summary>Checks that wide rows keep their sums and stride across cancellation batches.</summary>

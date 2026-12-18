@@ -132,9 +132,9 @@ public sealed class Jbig2EncoderTests
     private static byte[] CompositeToBilevel(ReadOnlySpan<byte> pixels)
     {
         const int blue = sizeof(ushort);
-        const int alpha = ImageSize.PixelBytes - 1;
+        const int alpha = PixelSizes.RgbaBytes - 1;
         var expected = new byte[pixels.Length];
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             var luminance = (pixels[offset] * RedWeight) + (pixels[offset + 1] * GreenWeight) + (pixels[offset + blue] * BlueWeight);
             var opacity = pixels[offset + alpha];

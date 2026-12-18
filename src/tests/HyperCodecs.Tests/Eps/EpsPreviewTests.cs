@@ -57,7 +57,7 @@ public sealed class EpsPreviewTests
     public async Task Decode_UnsupportedDepth_ThrowsNotSupported(int depth, CancellationToken cancellationToken)
     {
         var source = Preview(1, 1, depth, "%00");
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
 
         await Assert.That(() => EpsImages.Decode(source, output, cancellationToken)).Throws<NotSupportedException>();
     }
@@ -73,7 +73,7 @@ public sealed class EpsPreviewTests
     public async Task Decode_WrongSampleCount_ThrowsInvalidData(string dataLine, CancellationToken cancellationToken)
     {
         var source = Preview(0x02, 1, 0x08, dataLine);
-        var output = new byte[0x02 * ImageSize.PixelBytes];
+        var output = new byte[0x02 * PixelSizes.RgbaBytes];
 
         await Assert.That(() => EpsImages.Decode(source, output, cancellationToken)).Throws<InvalidDataException>();
     }
@@ -93,13 +93,13 @@ public sealed class EpsPreviewTests
     public async Task Decode_PackedDepth_InvertsTheSamples(int depth, string dataLine, int first, int second, CancellationToken cancellationToken)
     {
         var source = Preview(0x02, 1, depth, dataLine);
-        var output = new byte[0x02 * ImageSize.PixelBytes];
+        var output = new byte[0x02 * PixelSizes.RgbaBytes];
 
         _ = EpsImages.Decode(source, output, cancellationToken);
 
         await Assert.That(output[0]).IsEqualTo((byte)first);
-        await Assert.That(output[ImageSize.PixelBytes]).IsEqualTo((byte)second);
-        await Assert.That(output[ImageSize.PixelBytes - 1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(output[PixelSizes.RgbaBytes]).IsEqualTo((byte)second);
+        await Assert.That(output[PixelSizes.RgbaBytes - 1]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Decodes eight-bit rows whose digits are broken across comment lines.</summary>
@@ -111,8 +111,8 @@ public sealed class EpsPreviewTests
         const string Digits = "00112233445566778899AABBCCDDEEFF";
         var single = Preview(WideWidth, 1, 0x08, $"%{Digits}");
         var split = Preview(WideWidth, 1, 0x08, $"%{Digits[..0x06]}", $"%{Digits[0x06..0x0E]}", $"%{Digits[0x0E..]}");
-        var expected = new byte[WideWidth * ImageSize.PixelBytes];
-        var actual = new byte[WideWidth * ImageSize.PixelBytes];
+        var expected = new byte[WideWidth * PixelSizes.RgbaBytes];
+        var actual = new byte[WideWidth * PixelSizes.RgbaBytes];
 
         _ = EpsImages.Decode(single, expected, cancellationToken);
         _ = EpsImages.Decode(split, actual, cancellationToken);

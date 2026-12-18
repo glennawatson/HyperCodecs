@@ -226,7 +226,7 @@ public sealed class RadianceEncoderTests
                 source[index + component] = MathF.ScaleB(bytes[component], exponent);
             }
 
-            bytes = bytes[ImageSize.PixelBytes..];
+            bytes = bytes[PixelSizes.RgbaBytes..];
         }
     }
 

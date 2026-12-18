@@ -52,8 +52,8 @@ public sealed class Ffv1WideTests
         var output = new ArrayBufferWriter<byte>();
         Ffv1Encoder.WriteConfiguration(format, output, cancellationToken);
         var configuration = Ffv1ConfigurationReader.Read(output.WrittenSpan, format.Width, format.Height);
-        await Assert.That(configuration.BitsPerSample).IsEqualTo(VideoFrame.ByteSampleBits);
-        await Assert.That(format).IsEqualTo(new(1, 1, Ffv1PixelFormat.Gray8) { BitsPerSample = VideoFrame.ByteSampleBits });
+        await Assert.That(configuration.BitsPerSample).IsEqualTo(PixelSizes.ByteSampleBits);
+        await Assert.That(format).IsEqualTo(new(1, 1, Ffv1PixelFormat.Gray8) { BitsPerSample = PixelSizes.ByteSampleBits });
     }
 
     /// <summary>Rejects input outside the declared precision without writing to the destination.</summary>
@@ -109,7 +109,7 @@ public sealed class Ffv1WideTests
         const int Smaller = 3;
         const byte Gray = 224;
         const byte Centre = 128;
-        const int DownShift = Ffv1WideSamples.MaximumBits - VideoFrame.ByteSampleBits;
+        const int DownShift = Ffv1WideSamples.MaximumBits - PixelSizes.ByteSampleBits;
         var wide = new VideoFrame(Width, Height, 0, chromaShift, 1, Ffv1WideSamples.MaximumBits);
         var bytes = new VideoFrame(Width, Height, 0, chromaShift, 1);
         wide.Y16.AsSpan().Fill((Gray << DownShift) + 1);
@@ -142,7 +142,7 @@ public sealed class Ffv1WideTests
     {
         const int Width = 74;
         const int Height = 6;
-        const int Downshift = Ffv1WideSamples.MaximumBits - VideoFrame.ByteSampleBits;
+        const int Downshift = Ffv1WideSamples.MaximumBits - PixelSizes.ByteSampleBits;
         const int Half = 2;
         const int Area = Half * Half;
         const int TargetWidth = Width / Half;

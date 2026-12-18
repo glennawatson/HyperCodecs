@@ -145,7 +145,7 @@ public class DjvuImagesTests
     public async Task Decode_WaveletPage_RejectsUnsupportedRaster(CancellationToken cancellationToken)
     {
         var source = Wrap(CreateForm("DJVU"u8, CreateInformation(1, 1), CreateChunk("BG44"u8, [0])));
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
 
         await Assert.That(DjvuImages.GetSize(source, 0, cancellationToken)).IsEqualTo(new(1, 1));
         await Assert.That(() => DjvuImages.Decode(source, 0, output, cancellationToken)).Throws<NotSupportedException>();
@@ -229,8 +229,8 @@ public class DjvuImagesTests
     private static void FillRow(Span<byte> destination, int row, bool black)
     {
         var pixel = black ? Black : White;
-        const int stride = MaskWidth * ImageSize.PixelBytes;
-        for (var offset = row * stride; offset < (row + 1) * stride; offset += ImageSize.PixelBytes)
+        const int stride = MaskWidth * PixelSizes.RgbaBytes;
+        for (var offset = row * stride; offset < (row + 1) * stride; offset += PixelSizes.RgbaBytes)
         {
             pixel.CopyTo(destination[offset..]);
         }

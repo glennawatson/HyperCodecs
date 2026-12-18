@@ -160,7 +160,7 @@ public sealed class JpegEncoderTests
     private static byte[] MakeSolid(uint redGreenBlue)
     {
         var redGreenBlueAlpha = new byte[ReferenceSize.RedGreenBlueAlphaByteCount];
-        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += PixelSizes.RgbaBytes)
         {
             BinaryPrimitives.WriteUInt32BigEndian(redGreenBlueAlpha.AsSpan(offset), redGreenBlue << BytePrecision);
         }
@@ -174,12 +174,12 @@ public sealed class JpegEncoderTests
     /// <returns>The largest absolute channel difference, excluding alpha.</returns>
     private static int MaximumColourError(ReadOnlySpan<byte> pixels, uint reference)
     {
-        Span<byte> redGreenBlueAlpha = stackalloc byte[ImageSize.PixelBytes];
+        Span<byte> redGreenBlueAlpha = stackalloc byte[PixelSizes.RgbaBytes];
         BinaryPrimitives.WriteUInt32BigEndian(redGreenBlueAlpha, reference << BytePrecision);
         var maximum = 0;
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
-            for (var channel = 0; channel < ImageSize.PixelBytes - 1; channel++)
+            for (var channel = 0; channel < PixelSizes.RgbaBytes - 1; channel++)
             {
                 maximum = Math.Max(maximum, Math.Abs(pixels[offset + channel] - redGreenBlueAlpha[channel]));
             }
@@ -193,7 +193,7 @@ public sealed class JpegEncoderTests
     /// <returns>Whether every pixel is opaque.</returns>
     private static bool IsOpaque(ReadOnlySpan<byte> pixels)
     {
-        for (var offset = ImageSize.PixelBytes - 1; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = PixelSizes.RgbaBytes - 1; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             if (pixels[offset] != byte.MaxValue)
             {
@@ -216,7 +216,7 @@ public sealed class JpegEncoderTests
         new SeededRandom(seed).NextBytes(source);
         var encoded = new ArrayBufferWriter<byte>();
         JpegEncoder.Encode(source, size, encoded, cancellationToken);
-        for (var offset = ImageSize.PixelBytes - 1; offset < source.Length; offset += ImageSize.PixelBytes)
+        for (var offset = PixelSizes.RgbaBytes - 1; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
             source[offset] ^= byte.MaxValue;
         }
@@ -235,9 +235,9 @@ public sealed class JpegEncoderTests
     /// <returns>Whether the mean absolute RGB error is within the test bound.</returns>
     private static bool ColourErrorWithinLimit(ReadOnlySpan<byte> source, ReadOnlySpan<byte> decoded)
     {
-        const int ColourChannels = ImageSize.PixelBytes - 1;
+        const int ColourChannels = PixelSizes.RgbaBytes - 1;
         var error = 0;
-        for (var offset = 0; offset < source.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < source.Length; offset += PixelSizes.RgbaBytes)
         {
             for (var channel = 0; channel < ColourChannels; channel++)
             {
@@ -245,7 +245,7 @@ public sealed class JpegEncoderTests
             }
         }
 
-        return error <= (source.Length / ImageSize.PixelBytes) * ColourChannels * MeanErrorLimit;
+        return error <= (source.Length / PixelSizes.RgbaBytes) * ColourChannels * MeanErrorLimit;
     }
 
     /// <summary>The dimensions and seed of one generated raster.</summary>

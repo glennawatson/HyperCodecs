@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The tests every system runs. Each system's own tests are in HyperCodecs.Platform.Linux.Tests, HyperCodecs.Platform.Windows.Tests
-       and HyperCodecs.Mac.Tests. -->
+       and HyperCodecs.Platform.Mac.Tests. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
@@ -9,8 +9,7 @@
     <Compile Include="../../Shared/XorShift32.cs" Link="Shared/XorShift32.cs" />
     <PackageReference Include="CsCheck" PrivateAssets="all" />
     <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
-    <!-- The byte stream reader of the platform packages, which runs on every system. -->
-    <Compile Include="..\..\HyperCodecs.Platform\Platforms\common\Video\AnnexB.cs" Link="Shared\AnnexB.cs" />
+    <ProjectReference Include="..\..\HyperCodecs.Managed\HyperCodecs.Managed.csproj" />
     <ProjectReference Include="..\..\HyperCodecs.Imaging\HyperCodecs.Imaging.csproj" />
   </ItemGroup>
 

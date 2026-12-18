@@ -157,7 +157,7 @@ public sealed class Jpeg2000PackedHeaderTests
     private static bool MatchesGray(ReadOnlySpan<int> expected, ReadOnlySpan<byte> pixels)
     {
         const int Blue = 2;
-        const int Alpha = ImageSize.PixelBytes - 1;
+        const int Alpha = PixelSizes.RgbaBytes - 1;
         foreach (var sample in expected)
         {
             if (pixels[0] != sample || pixels[1] != sample || pixels[Blue] != sample || pixels[Alpha] != byte.MaxValue)
@@ -165,7 +165,7 @@ public sealed class Jpeg2000PackedHeaderTests
                 return false;
             }
 
-            pixels = pixels[ImageSize.PixelBytes..];
+            pixels = pixels[PixelSizes.RgbaBytes..];
         }
 
         return true;

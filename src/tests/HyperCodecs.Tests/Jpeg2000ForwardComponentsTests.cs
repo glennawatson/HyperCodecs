@@ -49,8 +49,8 @@ public sealed class Jpeg2000ForwardComponentsTests
         var decoded = ImageDecoders.Load(writer.WrittenMemory, token);
         if (!jp2)
         {
-            const int Alpha = ImageSize.PixelBytes - 1;
-            for (var index = Alpha; index < pixels.Length; index += ImageSize.PixelBytes)
+            const int Alpha = PixelSizes.RgbaBytes - 1;
+            for (var index = Alpha; index < pixels.Length; index += PixelSizes.RgbaBytes)
             {
                 pixels[index] = byte.MaxValue;
             }
@@ -230,7 +230,7 @@ public sealed class Jpeg2000ForwardComponentsTests
         var (size, seed) = generated;
         var color = new ImageSize(((size.Width - 1) / Sampling) + 1, ((size.Height - 1) / Sampling) + 1);
         var area = color.Width * color.Height;
-        var planes = new Jpeg2000ComponentPlane[ImageSize.PixelBytes];
+        var planes = new Jpeg2000ComponentPlane[PixelSizes.RgbaBytes];
         planes[0] = new(color, 0, 0, 0, Sampling, Sampling, new(Depth, false));
         planes[1] = new(color, area, 0, 0, Sampling, Sampling, new(Depth, true));
         const int Blue = Jpeg2000Header.ColorComponents - 1;

@@ -104,10 +104,10 @@ public sealed class GifAnimationEncoderTests
         var size = new ImageSize(Colours, 1);
         var first = new byte[size.RedGreenBlueAlphaByteCount];
         var second = new byte[size.RedGreenBlueAlphaByteCount];
-        const int AlphaAt = ImageSize.PixelBytes - 1;
+        const int AlphaAt = PixelSizes.RgbaBytes - 1;
         for (var index = 0; index < Colours; index++)
         {
-            var offset = index * ImageSize.PixelBytes;
+            var offset = index * PixelSizes.RgbaBytes;
             first[offset] = (byte)index;
             first[offset + AlphaAt] = byte.MaxValue;
             second[offset] = (byte)index;
@@ -277,7 +277,7 @@ public sealed class GifAnimationEncoderTests
         {
             for (var col = 0; col < frame.Size.Width; col++)
             {
-                var at = ((row * frame.Size.Width) + col) * ImageSize.PixelBytes;
+                var at = ((row * frame.Size.Width) + col) * PixelSizes.RgbaBytes;
                 var colour = BinaryPrimitives.ReadUInt32LittleEndian(frame.Pixels.Span[at..]);
                 if (colour != 0)
                 {
@@ -317,10 +317,10 @@ public sealed class GifAnimationEncoderTests
     /// <returns>The packed samples.</returns>
     private static byte[] Pack(ReadOnlySpan<uint> colours)
     {
-        var output = new byte[colours.Length * ImageSize.PixelBytes];
+        var output = new byte[colours.Length * PixelSizes.RgbaBytes];
         for (var index = 0; index < colours.Length; index++)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(index * ImageSize.PixelBytes), colours[index]);
+            BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(index * PixelSizes.RgbaBytes), colours[index]);
         }
 
         return output;

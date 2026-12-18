@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
-using HyperCodecs.Images;
 using HyperCodecs.Images.WindowsIcons;
 
 namespace HyperCodecs.Tests;
@@ -305,7 +304,7 @@ public sealed class WindowsIconBitmapTests
     /// <returns>The RGBA pixels.</returns>
     private static byte[] Decode(byte[] dib)
     {
-        var output = new byte[Side * Side * ImageSize.PixelBytes];
+        var output = new byte[Side * Side * PixelSizes.RgbaBytes];
         _ = WindowsIconBitmap.Decode(dib, new(Side, Side), output, CancellationToken.None);
         return output;
     }

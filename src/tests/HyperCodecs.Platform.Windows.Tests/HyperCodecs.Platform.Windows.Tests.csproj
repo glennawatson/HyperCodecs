@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Tests the Windows build of HyperCodecs.Platform. Runs on Windows only; elsewhere it is compile-only (see Directory.Build.targets). -->
+  <!-- Tests HyperCodecs.Platform.Windows. Its tests run on Windows only (see RunOnWindows.cs). -->
   <PropertyGroup>
     <TargetFrameworks>$(HyperCodecsWindowsTargets)</TargetFrameworks>
     <IsPackable>false</IsPackable>
@@ -8,7 +8,8 @@
   <ItemGroup>
     <PackageReference Include="CsCheck" PrivateAssets="all" />
     <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
-    <ProjectReference Include="..\..\HyperCodecs.Platform\HyperCodecs.Platform.csproj" />
+    <ProjectReference Include="..\..\HyperCodecs.Managed\HyperCodecs.Managed.csproj" />
+    <ProjectReference Include="..\..\HyperCodecs.Platform.Windows\HyperCodecs.Platform.Windows.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -42,7 +42,7 @@ public sealed class ImageFramesUnsupportedTests
     public async Task Decode_UnknownFormat_Throws(CancellationToken cancellationToken)
     {
         var source = Unknown;
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => ImageFrames.Decode(source, 0, output, cancellationToken)).Throws<NotSupportedException>();
     }
 

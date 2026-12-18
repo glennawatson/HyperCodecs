@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers.Binary;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Psd;
 
 namespace HyperCodecs.Tests;
@@ -134,7 +133,7 @@ public sealed class PsdDocumentStructureTests
     public async Task Decode_InvalidLayout_Throws(string name, CancellationToken token)
     {
         var input = PsdFixtureBytes.Make(InvalidLayouts[name], PsdCompression.Raw, new byte[ThreePlanes], token);
-        await Assert.That(() => PsdImage.Decode(input, new byte[ImageSize.PixelBytes], token)).Throws<InvalidDataException>();
+        await Assert.That(() => PsdImage.Decode(input, new byte[PixelSizes.RgbaBytes], token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects a document whose header is damaged.</summary>
@@ -158,7 +157,7 @@ public sealed class PsdDocumentStructureTests
         }
 
         var source = mutation == 0 ? input[..(HeaderLength - 1)] : input;
-        await Assert.That(() => PsdImage.Decode(source, new byte[ImageSize.PixelBytes], token)).Throws<InvalidDataException>();
+        await Assert.That(() => PsdImage.Decode(source, new byte[PixelSizes.RgbaBytes], token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects an unknown document version.</summary>
@@ -169,7 +168,7 @@ public sealed class PsdDocumentStructureTests
     {
         var input = PsdFixtureBytes.Make(new(Psd, 1, 1, 1, Byte, PsdColor.Gray), PsdCompression.Raw, [0], token);
         input[VersionOffset + 1] = 0x03;
-        await Assert.That(() => PsdImage.Decode(input, new byte[ImageSize.PixelBytes], token)).Throws<NotSupportedException>();
+        await Assert.That(() => PsdImage.Decode(input, new byte[PixelSizes.RgbaBytes], token)).Throws<NotSupportedException>();
     }
 
     /// <summary>Rejects multichannel documents.</summary>
@@ -179,7 +178,7 @@ public sealed class PsdDocumentStructureTests
     public async Task Decode_Multichannel_Throws(CancellationToken token)
     {
         var input = PsdFixtureBytes.Make(new(Psd, 1, 1, 1, Byte, PsdColor.Multichannel), PsdCompression.Raw, [0], token);
-        await Assert.That(() => PsdImage.Decode(input, new byte[ImageSize.PixelBytes], token)).Throws<NotSupportedException>();
+        await Assert.That(() => PsdImage.Decode(input, new byte[PixelSizes.RgbaBytes], token)).Throws<NotSupportedException>();
     }
 
     /// <summary>Rejects an indexed document with a short palette.</summary>
@@ -189,7 +188,7 @@ public sealed class PsdDocumentStructureTests
     public async Task Decode_ShortPalette_Throws(CancellationToken token)
     {
         var input = PsdFixtureBytes.Make(new(Psd, 1, 1, 1, Byte, PsdColor.Indexed), PsdCompression.Raw, [0], new(new byte[0x0A], default, default), token);
-        await Assert.That(() => PsdImage.Decode(input, new byte[ImageSize.PixelBytes], token)).Throws<InvalidDataException>();
+        await Assert.That(() => PsdImage.Decode(input, new byte[PixelSizes.RgbaBytes], token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects invalid composite compression values.</summary>
@@ -204,7 +203,7 @@ public sealed class PsdDocumentStructureTests
     {
         var color = depth == 1 ? PsdColor.Bitmap : PsdColor.Gray;
         var input = PsdFixtureBytes.Make(new(Psd, 1, 1, 1, (ushort)depth, color), (PsdCompression)compression, [0], token);
-        await Assert.That(() => PsdImage.Decode(input, new byte[ImageSize.PixelBytes], token)).Throws<InvalidDataException>();
+        await Assert.That(() => PsdImage.Decode(input, new byte[PixelSizes.RgbaBytes], token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Rejects documents that did not save a merged image, or that end before it.</summary>
@@ -219,7 +218,7 @@ public sealed class PsdDocumentStructureTests
         var resources = truncate ? Array.Empty<byte>() : Resource(VersionResource, [0, 0, 0, 1, 0]);
         var input = PsdFixtureBytes.Make(new(Psd, 1, 1, 1, Byte, PsdColor.Gray), PsdCompression.Raw, [0], new(default, resources, default), token);
         var source = truncate ? input[..^(sizeof(ushort) + 1)] : input;
-        await Assert.That(() => PsdImage.Decode(source, new byte[ImageSize.PixelBytes], token)).Throws<NotSupportedException>();
+        await Assert.That(() => PsdImage.Decode(source, new byte[PixelSizes.RgbaBytes], token)).Throws<NotSupportedException>();
     }
 
     /// <summary>Decodes a document whose version resource says a merged image exists.</summary>
@@ -256,7 +255,7 @@ public sealed class PsdDocumentStructureTests
         var palette = new byte[PsdPixels.PaletteLength];
         var resources = Resource(TransparencyIndex, [0, 0, 0]);
         var output = Decode(new(Psd, 1, 1, 1, Byte, PsdColor.Indexed), [0], new(palette, resources, default), token);
-        await Assert.That(output[ImageSize.PixelBytes - 1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(output[PixelSizes.RgbaBytes - 1]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Reads the extra plane according to the layer and mask section.</summary>
@@ -281,7 +280,7 @@ public sealed class PsdDocumentStructureTests
     {
         var layers = Join(LayerInfo(Psd, 0), GlobalMask(), Tag(Psd, "XXXX", Merged, [0, 0]));
         var input = PsdFixtureBytes.Make(new(Psd, 1, 1, FourPlanes, Byte, PsdColor.RedGreenBlue), PsdCompression.Raw, MatteSample, new(default, default, layers), token);
-        await Assert.That(() => PsdImage.Decode(input, new byte[ImageSize.PixelBytes], token)).Throws<InvalidDataException>();
+        await Assert.That(() => PsdImage.Decode(input, new byte[PixelSizes.RgbaBytes], token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Discards an ignored plane of a PackBits composite.</summary>
@@ -306,7 +305,7 @@ public sealed class PsdDocumentStructureTests
     {
         byte[] packed = excess ? [0, 0x02, 0, 0x40, 0x99] : [0, 1, 0x80];
         var input = PsdFixtureBytes.Make(new(Psd, 1, 1, 1, Byte, PsdColor.Gray), PsdCompression.PackBits, packed, token);
-        await Assert.That(() => PsdImage.Decode(input, new byte[ImageSize.PixelBytes], token)).Throws<InvalidDataException>();
+        await Assert.That(() => PsdImage.Decode(input, new byte[PixelSizes.RgbaBytes], token)).Throws<InvalidDataException>();
     }
 
     /// <summary>Skips prediction for an ignored plane of a predicted zlib composite.</summary>
@@ -329,7 +328,7 @@ public sealed class PsdDocumentStructureTests
         var palette = new byte[PsdPixels.PaletteLength];
         var resources = Resource(TransparencyIndex, [0, 0]);
         var output = Decode(new(Psd, 1, 1, 1, Byte, PsdColor.Indexed), [0], new(palette, resources, default), token);
-        await Assert.That(output[ImageSize.PixelBytes - 1]).IsEqualTo((byte)0);
+        await Assert.That(output[PixelSizes.RgbaBytes - 1]).IsEqualTo((byte)0);
     }
 
     /// <summary>Decodes the one-bit and floating-point layouts the header allows.</summary>
@@ -349,7 +348,7 @@ public sealed class PsdDocumentStructureTests
     {
         var multiple = channels == 1 ? PsdColor.Gray : PsdColor.RedGreenBlue;
         var output = Decode(new(Psd, 1, 1, (ushort)channels, (ushort)depth, depth == 1 ? PsdColor.Bitmap : multiple), Convert.FromHexString(sample), default, token);
-        await Assert.That(output[ImageSize.PixelBytes - 1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(output[PixelSizes.RgbaBytes - 1]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Ignores a version resource that is too short to carry the merged-image flag.</summary>
@@ -371,7 +370,7 @@ public sealed class PsdDocumentStructureTests
     {
         var layers = Join(LayerInfo(Psd, 0), GlobalMask(), Tag(Psd, Signature, "Lr16", []));
         var output = Decode(new(Psd, 1, 1, FourPlanes, Byte, PsdColor.RedGreenBlue), MatteSample, new(default, default, layers), token);
-        await Assert.That(output.Length).IsEqualTo(ImageSize.PixelBytes);
+        await Assert.That(output.Length).IsEqualTo(PixelSizes.RgbaBytes);
     }
 
     /// <summary>Treats the extra plane of an indexed image as ignored.</summary>
@@ -382,7 +381,7 @@ public sealed class PsdDocumentStructureTests
     {
         var palette = new byte[PsdPixels.PaletteLength];
         var output = Decode(new(Psd, 1, 1, 0x02, Byte, PsdColor.Indexed), [0, 0], new(palette, default, default), token);
-        await Assert.That(output[ImageSize.PixelBytes - 1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(output[PixelSizes.RgbaBytes - 1]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Converts Lab at the lightness extremes and at both sample depths.</summary>
@@ -398,9 +397,9 @@ public sealed class PsdDocumentStructureTests
     public async Task WriteLab_Extremes_AreBlackAndWhite(float lightness, int depth, bool bright)
     {
         var neutral = PsdColorMath.LabNeutral(depth);
-        var pixel = new byte[ImageSize.PixelBytes];
+        var pixel = new byte[PixelSizes.RgbaBytes];
         PsdColorMath.WriteLab(lightness, neutral, neutral, depth, 1F, pixel);
-        await Assert.That(pixel[ImageSize.PixelBytes - 1]).IsEqualTo(byte.MaxValue);
+        await Assert.That(pixel[PixelSizes.RgbaBytes - 1]).IsEqualTo(byte.MaxValue);
         await Assert.That(pixel[0] > 0xF0).IsEqualTo(bright);
         await Assert.That(pixel[0] < 0x10).IsEqualTo(!bright);
     }
@@ -486,7 +485,7 @@ public sealed class PsdDocumentStructureTests
     private static byte[] Decode(PsdFixtureLayout layout, byte[] pixels, in PsdFixtureSections sections, CancellationToken token, PsdCompression compression = PsdCompression.Raw)
     {
         var input = PsdFixtureBytes.Make(layout, compression, pixels, sections, token);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         _ = PsdImage.Decode(input, output, token);
         return output;
     }

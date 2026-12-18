@@ -23,13 +23,13 @@ public sealed class GifEncoderPaletteTests
     [Test]
     public async Task Encode_RunsOfEqualPixels_RoundTrips(CancellationToken cancellationToken)
     {
-        var pixels = new byte[Width * ImageSize.PixelBytes];
+        var pixels = new byte[Width * PixelSizes.RgbaBytes];
         for (var index = 0; index < Width; index++)
         {
-            pixels[index * ImageSize.PixelBytes] = index < RunPixels ? (byte)0x20 : (byte)(0x40 + index);
-            pixels[(index * ImageSize.PixelBytes) + 1] = 0x30;
-            pixels[(index * ImageSize.PixelBytes) + 0x02] = 0x50;
-            pixels[(index * ImageSize.PixelBytes) + 0x03] = byte.MaxValue;
+            pixels[index * PixelSizes.RgbaBytes] = index < RunPixels ? (byte)0x20 : (byte)(0x40 + index);
+            pixels[(index * PixelSizes.RgbaBytes) + 1] = 0x30;
+            pixels[(index * PixelSizes.RgbaBytes) + 0x02] = 0x50;
+            pixels[(index * PixelSizes.RgbaBytes) + 0x03] = byte.MaxValue;
         }
 
         var size = new ImageSize(Width, 1);

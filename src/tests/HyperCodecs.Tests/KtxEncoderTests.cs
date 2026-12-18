@@ -102,7 +102,7 @@ public sealed class KtxEncoderTests
         var writer = new ArrayBufferWriter<byte>();
         await Assert.That(() => KtxImages.EncodeVersion1([], new(1, 1), writer, cancellationToken)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => KtxImages.EncodeVersion2([], default, writer, cancellationToken)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => KtxImages.EncodeVersion2(new byte[ImageSize.PixelBytes], new(1, 1), writer, canceled.Token)).Throws<OperationCanceledException>();
+        await Assert.That(() => KtxImages.EncodeVersion2(new byte[PixelSizes.RgbaBytes], new(1, 1), writer, canceled.Token)).Throws<OperationCanceledException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }
 

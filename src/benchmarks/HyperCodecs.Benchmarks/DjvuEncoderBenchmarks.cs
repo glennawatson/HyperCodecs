@@ -48,7 +48,7 @@ public class DjvuEncoderBenchmarks
         _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         for (var row = 0; row < _size.Height; row++)
         {
-            FillRow(_pixels.AsSpan(row * Width * ImageSize.PixelBytes, Width * ImageSize.PixelBytes), row);
+            FillRow(_pixels.AsSpan(row * Width * PixelSizes.RgbaBytes, Width * PixelSizes.RgbaBytes), row);
         }
 
         DjvuEncoder.Encode(_pixels, _size, _destination, CancellationToken.None);
@@ -69,9 +69,9 @@ public class DjvuEncoderBenchmarks
     /// <param name="row">The row index in the tile pattern.</param>
     private static void FillRow(Span<byte> pixels, int row)
     {
-        for (var column = 0; column < pixels.Length / ImageSize.PixelBytes; column++)
+        for (var column = 0; column < pixels.Length / PixelSizes.RgbaBytes; column++)
         {
-            var pixel = pixels.Slice(column * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = pixels.Slice(column * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             pixel.Fill((((column / TileSize) + (row / TileSize)) & 1) != 0 ? byte.MaxValue : (byte)0);
             pixel[^1] = byte.MaxValue;
         }

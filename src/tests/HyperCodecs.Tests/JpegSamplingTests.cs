@@ -40,7 +40,7 @@ public sealed class JpegSamplingTests
     {
         ReadOnlySpan<byte> colour = [0xCA, 0x4B, 0x29, 0];
         var pixels = new byte[OddSize.RedGreenBlueAlphaByteCount];
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             colour.CopyTo(pixels.AsSpan(offset));
         }
@@ -249,7 +249,7 @@ public sealed class JpegSamplingTests
     /// <returns>Whether every pixel agrees within one eight-bit step.</returns>
     private static bool MatchesColour(ReadOnlySpan<byte> redGreenBlueAlpha, ReadOnlySpan<byte> colour)
     {
-        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += PixelSizes.RgbaBytes)
         {
             for (var channel = 0; channel < JpegEncoderSampling.ColourComponents; channel++)
             {

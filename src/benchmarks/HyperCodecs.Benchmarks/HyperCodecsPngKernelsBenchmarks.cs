@@ -4,7 +4,6 @@
 
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
-using HyperCodecs.Images;
 using HyperCodecs.Images.Png;
 
 namespace HyperCodecs.Benchmarks;
@@ -23,7 +22,7 @@ public class HyperCodecsPngKernelsBenchmarks
     private readonly byte[] _redGreenBlue = new byte[Width * RedGreenBlueChannels];
 
     /// <summary>The RGBA output or the preceding reconstructed RGBA row.</summary>
-    private readonly byte[] _redGreenBlueAlpha = new byte[Width * ImageSize.PixelBytes];
+    private readonly byte[] _redGreenBlueAlpha = new byte[Width * PixelSizes.RgbaBytes];
 
     /// <summary>Fills the input data with a repeatable pattern.</summary>
     [GlobalSetup]

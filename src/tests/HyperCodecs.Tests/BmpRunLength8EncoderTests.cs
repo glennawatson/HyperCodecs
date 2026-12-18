@@ -200,7 +200,7 @@ public sealed class BmpRunLength8EncoderTests
                 return false;
             }
 
-            pixels = pixels[ImageSize.PixelBytes..];
+            pixels = pixels[PixelSizes.RgbaBytes..];
         }
 
         return true;

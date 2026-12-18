@@ -62,9 +62,9 @@ public sealed class TiffJpegTileEncoderTests
         await Assert.That(HasTileLayout(encoded.WrittenSpan, size, tile, TiffPhotometric.BlackIsZero, cancellationToken)).IsTrue();
         await Assert.That(await TiffStreams.DecodeAsync(stream, output, cancellationToken)).IsEqualTo(size);
         await Assert.That(output[0]).IsEqualTo(MiddleGray);
-        await Assert.That(output[(TileWidth * ImageSize.PixelBytes) - ImageSize.PixelBytes]).IsEqualTo(MiddleGray);
-        await Assert.That(output[TileWidth * ImageSize.PixelBytes]).IsEqualTo(byte.MaxValue);
-        await Assert.That(output[^ImageSize.PixelBytes]).IsEqualTo(byte.MaxValue);
+        await Assert.That(output[(TileWidth * PixelSizes.RgbaBytes) - PixelSizes.RgbaBytes]).IsEqualTo(MiddleGray);
+        await Assert.That(output[TileWidth * PixelSizes.RgbaBytes]).IsEqualTo(byte.MaxValue);
+        await Assert.That(output[^PixelSizes.RgbaBytes]).IsEqualTo(byte.MaxValue);
     }
 
     /// <summary>Rejects invalid tile dimensions without appending to the destination.</summary>
@@ -218,8 +218,8 @@ public sealed class TiffJpegTileEncoderTests
             for (var x = 0; x < tile.Width; x++)
             {
                 var column = Math.Min(origin.X + x, size.Width - 1);
-                var start = ((row * size.Width) + column) * ImageSize.PixelBytes;
-                pixels.Slice(start, ImageSize.PixelBytes).CopyTo(padded[(((y * tile.Width) + x) * ImageSize.PixelBytes)..]);
+                var start = ((row * size.Width) + column) * PixelSizes.RgbaBytes;
+                pixels.Slice(start, PixelSizes.RgbaBytes).CopyTo(padded[(((y * tile.Width) + x) * PixelSizes.RgbaBytes)..]);
             }
         }
     }
@@ -233,12 +233,12 @@ public sealed class TiffJpegTileEncoderTests
     /// <returns>Whether the visible overlap matches.</returns>
     private static bool MatchesVisible(ReadOnlySpan<byte> decoded, ImageSize size, TileOrigin origin, ImageSize tile, ReadOnlySpan<byte> reference)
     {
-        var visibleBytes = Math.Min(tile.Width, size.Width - origin.X) * ImageSize.PixelBytes;
+        var visibleBytes = Math.Min(tile.Width, size.Width - origin.X) * PixelSizes.RgbaBytes;
         var visibleRows = Math.Min(tile.Height, size.Height - origin.Y);
         for (var y = 0; y < visibleRows; y++)
         {
-            var start = (((origin.Y + y) * size.Width) + origin.X) * ImageSize.PixelBytes;
-            if (!decoded.Slice(start, visibleBytes).SequenceEqual(reference.Slice(y * tile.Width * ImageSize.PixelBytes, visibleBytes)))
+            var start = (((origin.Y + y) * size.Width) + origin.X) * PixelSizes.RgbaBytes;
+            if (!decoded.Slice(start, visibleBytes).SequenceEqual(reference.Slice(y * tile.Width * PixelSizes.RgbaBytes, visibleBytes)))
             {
                 return false;
             }

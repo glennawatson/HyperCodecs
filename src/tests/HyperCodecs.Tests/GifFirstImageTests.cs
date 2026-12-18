@@ -126,7 +126,7 @@ public sealed class GifFirstImageTests
     {
         var source = Convert.FromHexString(Opaque);
         source[^1] = byte.MaxValue;
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         GifImages.OpenFirstImage(source, cancellationToken).DecodeBlueGreenRedAlpha32(output, cancellationToken);
 
         await Assert.That(Convert.ToHexString(output)).IsEqualTo("3C2B1AFF");

@@ -4,7 +4,6 @@
 
 using System.Buffers.Binary;
 using System.Text;
-using HyperCodecs.Images;
 using HyperCodecs.Images.OpenExr;
 
 namespace HyperCodecs.Tests;
@@ -264,7 +263,7 @@ public sealed class OpenExrStructureTests
     public async Task Decode_UnknownCompression_Throws(CancellationToken cancellationToken)
     {
         var source = Image(Version, 0x09, 1, 1, "Y");
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => OpenExrImage.DecodeRedGreenBlueAlpha8(source, output, cancellationToken)).Throws<NotSupportedException>();
     }
 
@@ -281,7 +280,7 @@ public sealed class OpenExrStructureTests
         var source = new byte[header.Length + sizeof(ulong)];
         header.CopyTo(source, 0);
         BinaryPrimitives.WriteUInt64LittleEndian(source.AsSpan(header.Length), offset == 0 ? 0UL : (ulong)source.Length);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => OpenExrImage.DecodeRedGreenBlueAlpha8(source, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -292,7 +291,7 @@ public sealed class OpenExrStructureTests
     public async Task Decode_ShortUncompressedChunk_Throws(CancellationToken cancellationToken)
     {
         var source = WithChunk(Image(Version, NoCompression, 1, 1, "Y"), [0x00, 0x00]);
-        var output = new byte[ImageSize.PixelBytes];
+        var output = new byte[PixelSizes.RgbaBytes];
         await Assert.That(() => OpenExrImage.DecodeRedGreenBlueAlpha8(source, output, cancellationToken)).Throws<InvalidDataException>();
     }
 
@@ -303,7 +302,7 @@ public sealed class OpenExrStructureTests
     public async Task Decode_ChunkExpandingBeyondLimit_Throws(CancellationToken cancellationToken)
     {
         var source = WithChunk(Image(Version, ZipsCompression, HugeWidth, 1, "A", "Y"), [0x00, 0x00, 0x00, 0x00]);
-        var output = new byte[HugeWidth * ImageSize.PixelBytes];
+        var output = new byte[HugeWidth * PixelSizes.RgbaBytes];
         await Assert.That(() => OpenExrImage.DecodeRedGreenBlueAlpha8(source, output, cancellationToken)).Throws<NotSupportedException>();
     }
 

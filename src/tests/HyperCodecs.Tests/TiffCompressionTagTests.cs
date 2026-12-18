@@ -84,7 +84,7 @@ public sealed class TiffCompressionTagTests
     [Arguments((TiffEncodingCompression)99, false)]
     public async Task EncodeLumaChroma_Compression_FollowsSupport(TiffEncodingCompression compression, bool valid, CancellationToken cancellationToken)
     {
-        var pixels = new byte[Side * Side * ImageSize.PixelBytes];
+        var pixels = new byte[Side * Side * PixelSizes.RgbaBytes];
         var writer = new ArrayBufferWriter<byte>();
         if (valid)
         {

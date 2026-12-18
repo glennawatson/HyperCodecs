@@ -72,7 +72,7 @@ public class HyperCodecsJpeg2000ResolutionBenchmarks
         {
             for (var x = 0; x < Width; x++)
             {
-                var index = ((y * Width) + x) * ImageSize.PixelBytes;
+                var index = ((y * Width) + x) * PixelSizes.RgbaBytes;
                 pixels[index] = (byte)x;
                 pixels[index + 1] = (byte)y;
                 pixels[index + Blue] = (byte)(x + y);

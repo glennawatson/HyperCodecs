@@ -136,12 +136,12 @@ public sealed class PsdPackBitsEncoderTests
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
         for (var sample = 0; sample < WidePsbWidth; sample++)
         {
-            var offset = sample * ImageSize.PixelBytes;
+            var offset = sample * PixelSizes.RgbaBytes;
             var value = unchecked((byte)sample);
             pixels[offset] = value;
             pixels[offset + 1] = value;
             pixels[offset + sizeof(ushort)] = value;
-            pixels[offset + ImageSize.PixelBytes - 1] = byte.MaxValue;
+            pixels[offset + PixelSizes.RgbaBytes - 1] = byte.MaxValue;
         }
 
         var writer = new ArrayBufferWriter<byte>();
@@ -179,7 +179,7 @@ public sealed class PsdPackBitsEncoderTests
         var (size, pixels, opaque) = sample;
         if (opaque)
         {
-            for (var offset = ImageSize.PixelBytes - 1; offset < pixels.Length; offset += ImageSize.PixelBytes)
+            for (var offset = PixelSizes.RgbaBytes - 1; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
             {
                 pixels[offset] = byte.MaxValue;
             }

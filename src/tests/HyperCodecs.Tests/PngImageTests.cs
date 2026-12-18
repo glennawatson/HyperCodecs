@@ -287,7 +287,7 @@ public sealed class PngImageTests
     public async Task ExpandGray_PartialVector_MatchesRedGreenBlueAlpha(bool vectorize)
     {
         ReadOnlySpan<byte> gray = [0x00, 0xFF, 0x81, 0x1A, 0x05];
-        var pixels = new byte[gray.Length * ImageSize.PixelBytes];
+        var pixels = new byte[gray.Length * PixelSizes.RgbaBytes];
         PngPixelFormat.ExpandGray(gray, pixels, vectorize);
         await Assert.That(pixels.AsSpan().SequenceEqual(GrayPixels(gray))).IsTrue();
     }
@@ -442,11 +442,11 @@ public sealed class PngImageTests
     /// <returns>The expected pixels.</returns>
     private static byte[] GrayPixels(ReadOnlySpan<byte> samples)
     {
-        const int Alpha = ImageSize.PixelBytes - 1;
-        var pixels = new byte[samples.Length * ImageSize.PixelBytes];
+        const int Alpha = PixelSizes.RgbaBytes - 1;
+        var pixels = new byte[samples.Length * PixelSizes.RgbaBytes];
         for (var index = 0; index < samples.Length; index++)
         {
-            var pixel = pixels.AsSpan(index * ImageSize.PixelBytes, ImageSize.PixelBytes);
+            var pixel = pixels.AsSpan(index * PixelSizes.RgbaBytes, PixelSizes.RgbaBytes);
             pixel[..Alpha].Fill(samples[index]);
             pixel[Alpha] = byte.MaxValue;
         }

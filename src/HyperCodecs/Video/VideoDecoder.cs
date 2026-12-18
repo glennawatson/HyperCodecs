@@ -90,20 +90,6 @@ public abstract class VideoDecoder : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected VideoFrame RentFrame(int width, int height, double time) => RentFrame(width, height, time, 1, 1, VideoFrame.ByteSampleBits);
 
-    /// <summary>Lets go of what the decoder holds.</summary>
-    /// <param name="disposing"><see langword="true"/> when called from <see cref="Dispose()"/>.</param>
-    protected abstract void Dispose(bool disposing);
-
-    /// <summary>Retains a reusable frame after the decoder has checked its geometry.</summary>
-    /// <param name="frame">The picture to reuse.</param>
-    private protected void RecycleFrame(VideoFrame frame)
-    {
-        if (_spare.Count < MaximumSpare)
-        {
-            _spare.Add(frame);
-        }
-    }
-
     /// <summary>Gets a reusable picture with the specified chroma layout.</summary>
     /// <param name="width">The luma width.</param>
     /// <param name="height">The luma height.</param>
@@ -112,7 +98,7 @@ public abstract class VideoDecoder : IDisposable
     /// <param name="verticalShift">The log base 2 of the vertical subsampling.</param>
     /// <param name="bitsPerSample">The precision of each sample.</param>
     /// <returns>The picture to fill.</returns>
-    private protected VideoFrame RentFrame(int width, int height, double time, int horizontalShift, int verticalShift, int bitsPerSample)
+    protected VideoFrame RentFrame(int width, int height, double time, int horizontalShift, int verticalShift, int bitsPerSample)
     {
         for (var index = _spare.Count - 1; index >= 0; index--)
         {
@@ -136,4 +122,18 @@ public abstract class VideoDecoder : IDisposable
 
         return new(width, height, time, horizontalShift, verticalShift, bitsPerSample);
     }
+
+    /// <summary>Retains a reusable frame after the decoder has checked its geometry.</summary>
+    /// <param name="frame">The picture to reuse.</param>
+    protected void RecycleFrame(VideoFrame frame)
+    {
+        if (_spare.Count < MaximumSpare)
+        {
+            _spare.Add(frame);
+        }
+    }
+
+    /// <summary>Lets go of what the decoder holds.</summary>
+    /// <param name="disposing"><see langword="true"/> when called from <see cref="Dispose()"/>.</param>
+    protected abstract void Dispose(bool disposing);
 }

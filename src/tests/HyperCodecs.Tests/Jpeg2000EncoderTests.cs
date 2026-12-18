@@ -86,10 +86,10 @@ public sealed class Jpeg2000EncoderTests
     {
         var size = new ImageSize(Jpeg2000Encoder.TileSide + 1, Jpeg2000Encoder.TileSide + 1);
         var pixels = new byte[size.RedGreenBlueAlphaByteCount];
-        for (var index = 0; index < pixels.Length; index += ImageSize.PixelBytes)
+        for (var index = 0; index < pixels.Length; index += PixelSizes.RgbaBytes)
         {
             pixels[index] = (byte)index;
-            pixels[index + 1] = (byte)(index / ImageSize.PixelBytes);
+            pixels[index + 1] = (byte)(index / PixelSizes.RgbaBytes);
         }
 
         await AssertRoundtripAsync(new(size, pixels), true, token);
@@ -124,7 +124,7 @@ public sealed class Jpeg2000EncoderTests
     public async Task EncodeJp2_PreCancelled_LeavesOutputUntouched()
     {
         var writer = new ArrayBufferWriter<byte>();
-        var pixels = new byte[ImageSize.PixelBytes];
+        var pixels = new byte[PixelSizes.RgbaBytes];
         var token = new CancellationToken(canceled: true);
         await Assert.That(() => Jpeg2000Encoder.EncodeJp2(pixels, new(1, 1), writer, token)).Throws<OperationCanceledException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
@@ -162,7 +162,7 @@ public sealed class Jpeg2000EncoderTests
     {
         for (var index = 0; index < source.Length; index++)
         {
-            var expected = jp2 || ((uint)index % ImageSize.PixelBytes) != ImageSize.PixelBytes - 1 ? source[index] : byte.MaxValue;
+            var expected = jp2 || ((uint)index % PixelSizes.RgbaBytes) != PixelSizes.RgbaBytes - 1 ? source[index] : byte.MaxValue;
             if (output[index] != expected)
             {
                 return false;

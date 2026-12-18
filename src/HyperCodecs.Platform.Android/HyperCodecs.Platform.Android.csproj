@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(HyperCodecsAndroidTargets)</TargetFrameworks>
+    <Description>AudioTrack sound output, MediaCodec hardware video decoding and Android image codecs for HyperCodecs on Android.</Description>
+    <RootNamespace>HyperCodecs.Platform</RootNamespace>
+    <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <!-- The Android SDK is not available on every host (see Directory.Build.props). There the project is plain .NET with no code. -->
+  <PropertyGroup Condition="'$(HyperCodecsAndroidHost)' != 'true'">
+    <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HyperCodecsAndroidHost)' != 'true'">
+    <Compile Remove="**\*.cs" />
+  </ItemGroup>
+
+  <!-- NuGet package. Authors, licence and repository come from Directory.Build.props; MinVer sets the version. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>HyperCodecs.Platform.Android</PackageId>
+    <Title>HyperCodecs.Platform.Android</Title>
+    <PackageTags>audio;video;hardware;audiotrack;mediacodec;h264;h265;android</PackageTags>
+    <!-- The PDB is embedded in the assembly (DebugType embedded), so there is no separate symbol package. -->
+    <IncludeSymbols>false</IncludeSymbols>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- Android would otherwise add an empty Resource class to the shipped assembly. -->
+    <AndroidGenerateResourceDesigner>false</AndroidGenerateResourceDesigner>
+  </PropertyGroup>
+
+  <!-- Packing keeps compiler state machines so Mono hosts can load the package; see HyperCodecs.csproj. -->
+  <PropertyGroup Condition="'$(_IsPacking)' == 'true' or '$(HyperCodecsPackageBuild)' == 'true' or $(GITHUB_WORKFLOW_REF.Contains('/release.yml'))">
+    <Features>$(Features.Replace('runtime-async=on', 'runtime-async=off'))</Features>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <CoreCompileCache Include="$(Features)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="README.md" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HyperCodecs\HyperCodecs.csproj" />
+    <ProjectReference Include="..\HyperCodecs.Managed\HyperCodecs.Managed.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HyperCodecs.Platform.Android.Tests" />
+    <InternalsVisibleTo Include="HyperCodecs.Benchmarks" />
+  </ItemGroup>
+</Project>

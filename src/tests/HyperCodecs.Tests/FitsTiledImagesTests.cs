@@ -43,7 +43,7 @@ public sealed class FitsTiledImagesTests
         var file = CreateCube(largeDescriptors, shuffled);
         var all = new short[PlaneValues];
         var physical = new double[PlaneValues];
-        var redGreenBlueAlpha = new byte[PlaneValues * ImageSize.PixelBytes];
+        var redGreenBlueAlpha = new byte[PlaneValues * PixelSizes.RgbaBytes];
         var information = FitsImages.GetInformation(file, token);
         await Assert.That(information.HeaderDataUnitIndex).IsEqualTo(1);
         await Assert.That(information.PlaneCount).IsEqualTo(Planes);
@@ -56,7 +56,7 @@ public sealed class FitsTiledImagesTests
             await Assert.That(all.AsSpan().SequenceEqual(Enumerable.Range(plane * PlaneValues, PlaneValues).Select(static value => (short)value).ToArray())).IsTrue();
             await Assert.That(physical[0]).IsEqualTo((double)(plane * PlaneValues));
             await Assert.That(redGreenBlueAlpha[0]).IsEqualTo((byte)0);
-            await Assert.That(redGreenBlueAlpha[^ImageSize.PixelBytes]).IsEqualTo(byte.MaxValue);
+            await Assert.That(redGreenBlueAlpha[^PixelSizes.RgbaBytes]).IsEqualTo(byte.MaxValue);
         }
     }
 

@@ -88,7 +88,7 @@ internal static class SvgTestFile
     /// <param name="row">The row.</param>
     /// <returns>The little-endian pixel.</returns>
     internal static uint At(byte[] pixels, int width, int column, int row) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(((row * width) + column) * ImageSize.PixelBytes));
+        BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(((row * width) + column) * PixelSizes.RgbaBytes));
 
     /// <summary>Counts the pixels that are not fully transparent.</summary>
     /// <param name="pixels">The packed RGBA bytes.</param>
@@ -96,7 +96,7 @@ internal static class SvgTestFile
     internal static int Painted(byte[] pixels)
     {
         var count = 0;
-        for (var offset = 0; offset < pixels.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(offset)) != 0)
             {

@@ -115,7 +115,7 @@ Write and check each reader and writer against its published specification. Keep
   - Use overloads, not optional parameters.
   - Braced switch sections.
   - Run `dotnet format analyzers --diagnostics <ids>` for mechanical fixes.
-- `HyperCodecs` is managed C# only. Optional system image codecs belong in their own `HyperCodecs.Platform` target: Windows Imaging Component, Apple ImageIO, and Android's system imaging APIs. A missing library or device returns a reason. Ask the owner before adding another native library. Managed codecs remain the default.
+- `HyperCodecs` and `HyperCodecs.Managed` are managed C# only. Optional system image codecs belong in the platform project for that system: Windows Imaging Component, Apple ImageIO, and Android's system imaging APIs. A missing library or device returns a reason. Ask the owner before adding another native library. Managed codecs remain the default.
 - Give every `LibraryImport` a `DefaultDllImportSearchPaths` attribute.
 - Tests, committed scripts and docs never contain paths or assumptions specific to one machine (home folders, installed tools or profiles, local clones). Optional inputs come from an environment variable or PATH and skip with a reason when absent.
 - Follow the analyzers and existing C# style. Document members, name constants and use explicit enum values. Fix warnings. For a security finding caused by deliberate, necessary image-format behavior, use a `SuppressMessage` on the narrowest affected member and document the same finding and justification in `.snyk`. Only add an active `.snyk` ignore if that scan supports an issue-specific entry. Do not exclude source files or suppress other warnings.
@@ -123,11 +123,12 @@ Write and check each reader and writer against its published specification. Keep
 
 ## Layout
 
-- `src/HyperCodecs` is the package. Codec source is grouped into `Audio/`, `Images/` and `Video/`, with a subfolder for each format. Container formats and common parsing helpers remain separate. `MediaContainers`, `AudioDecoders`, `VideoDecoders` and `HyperCodecs.Images.ImageDecoders` are the entry points. Existing audio and video API namespaces are unchanged.
-- `src/HyperCodecs.Imaging` is the image manipulation package. It works on `ImageFrame`, a pooled, disposable frame of premultiplied RGBA pixels, through focused static operation classes, and uses only the public API of `HyperCodecs`.
-- The platform project an app references decides its platform. `HyperCodecs.Platform`, `HyperCodecs.Platform.Linux` and `HyperCodecs.Mac` declare the same type names (`PlatformAudioOutputs`, `PlatformVideoDecoders`, and `PlatformImageCodecs` where the system has image codecs). Do not add a registry, attribute, injected factory, empty stand-in or runtime operating system check to choose a backend.
-- `src/HyperCodecs.Platform` holds `Platforms/windows` (WASAPI, Media Foundation), `Platforms/apple` (iOS, tvOS, Mac Catalyst), `Platforms/android` (AudioTrack, MediaCodec) and `Platforms/common`. It has no plain `net10.0` or `net11.0` build. `HyperCodecs.Mac` and the Apple build share `src/Shared/Apple` by `Compile Include`. Linux and macOS have no platform target framework, so each has its own project.
-- Each desktop system has its own test and benchmark projects. CI runs the Mac, Linux and Windows ones on their own systems. Shared platform tests live in `src/tests/PlatformShared` and shared benchmarks in `src/benchmarks/PlatformBenchmarks`.
+- `src/HyperCodecs` is the small public core: the media and decoder contracts (`MediaTrack`, `MediaPacket`, `VideoDecoder`, `VideoFrame`, `IStreamingAudioOutput`, image sizes and formats) and the helpers the managed and platform projects share. It has no codecs.
+- `src/HyperCodecs.Managed` holds the managed codecs. Codec source is grouped into `Audio/`, `Images/` and `Video/`, with a subfolder for each format. Container formats and common parsing helpers remain separate. `MediaContainers`, `AudioDecoders`, `VideoDecoders` and `HyperCodecs.Images.ImageDecoders` are the entry points. Existing audio and video API namespaces are unchanged.
+- `src/HyperCodecs.Imaging` is the image manipulation package. It works on `ImageFrame`, a pooled, disposable frame of premultiplied RGBA pixels, through focused static operation classes, and uses only the public API of `HyperCodecs` and `HyperCodecs.Managed`.
+- The platform project an app references decides its platform. `HyperCodecs.Platform.Windows`, `.Android`, `.Linux`, `.Mac`, `.iOS`, `.tvOS` and `.MacCatalyst` each declare the same type names (`PlatformAudioOutputs`, `PlatformVideoDecoders`, and `PlatformImageCodecs` where the system has image codecs). Do not add a registry, attribute, injected factory, empty stand-in or runtime operating system check to choose a backend.
+- One project per assembly, no `Compile Include` sharing between production projects. `HyperCodecs.Platform.Apple` holds the Apple frameworks code (Audio Toolbox, VideoToolbox, ImageIO) once, and the Mac, iOS, tvOS and Mac Catalyst projects reference it.
+- Each system has its own test and benchmark projects, and each test project uses TUnit's `RunOn` or `ExcludeOn` to say which systems it runs on. Shared platform tests live in `src/tests/PlatformShared` and shared benchmarks in `src/benchmarks/PlatformBenchmarks`. CI builds and tests `HyperCodecs.slnx` through the shared actions-common workflow only.
 - `src/tests/HyperCodecs.Tests` holds the portable tests. `Fixtures/` holds short files from independent encoders, each with the checksum of the expected output.
 - Image fixtures stay out of Git. Test and benchmark builds restore the pinned [TestAssets-v1 release](https://github.com/glennawatson/HyperCodecs/releases/tag/TestAssets-v1) into their intermediate directories and verify every file against `src/tests/ImageTestAssets.tsv`. For an offline build, pass `-p:ImageTestAssetArchive=/path/to/image-test-assets-v1.zip`. Keep the manifest and release version in `src/tests/ImageTestAssets.targets` in sync when updating the fixture bundle.
 - `src/benchmarks/HyperCodecs.Benchmarks` holds the portable BenchmarkDotNet benchmarks and the allocation harness. `AuditAllocations.cs` takes `--system Linux|Mac|Windows` for the platform ones. `HyperCodecs.Benchmarks.Generator` lists the benchmarks for the harness so no reflection is needed.
@@ -146,7 +147,7 @@ dotnet test --solution src/HyperCodecs.slnx -v q --nologo
 dotnet test --project "$PWD/src/tests/HyperCodecs.Tests/HyperCodecs.Tests.csproj" -f net11.0 -v q --nologo --no-restore -- --treenode-filter '/*/*/ClassName/*'
 dotnet run -c Release -f net11.0 --project src/benchmarks/HyperCodecs.Benchmarks -- --filter '*RelevantBenchmark*'
 dotnet run --file src/tools/AuditAllocations.cs -- '*RelevantBenchmark*'
-dotnet pack src/HyperCodecs/HyperCodecs.csproj -c Release -o artifacts/nuget
+dotnet pack src/HyperCodecs.slnx -c Release -o artifacts/nuget
 ```
 
 Warnings are failures. Verify both target frameworks. TUnit uses Microsoft.Testing.Platform; runner arguments follow `--`. With SDK 11, use absolute paths for `--project`.

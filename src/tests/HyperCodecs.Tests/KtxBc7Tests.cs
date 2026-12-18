@@ -43,7 +43,7 @@ public sealed class KtxBc7Tests
         ImageSize expectedSize = new(0x5, 0x3);
         ReadOnlySpan<byte> color = [0x21, 0x43, 0x65, 0x87];
         var redGreenBlueAlpha = new byte[expectedSize.RedGreenBlueAlphaByteCount];
-        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += ImageSize.PixelBytes)
+        for (var offset = 0; offset < redGreenBlueAlpha.Length; offset += PixelSizes.RgbaBytes)
         {
             color.CopyTo(redGreenBlueAlpha.AsSpan(offset));
         }
@@ -75,7 +75,7 @@ public sealed class KtxBc7Tests
     {
         const int Width = 3;
         const int Height = 5;
-        const int RowBytes = Width * ImageSize.PixelBytes;
+        const int RowBytes = Width * PixelSizes.RgbaBytes;
         var size = new ImageSize(Width, Height);
         var redGreenBlueAlpha = new byte[size.RedGreenBlueAlphaByteCount];
         redGreenBlueAlpha.AsSpan().Fill(byte.MaxValue);
