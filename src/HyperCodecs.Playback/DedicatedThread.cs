@@ -8,14 +8,14 @@ using ReactiveUI.Primitives.Signals;
 namespace HyperCodecs.Playback;
 
 /// <summary>Runs work that blocks, such as decoding or waiting for a sound to be heard, on a thread of its own so no pool thread is held.</summary>
-public static class DedicatedThread
+internal static class DedicatedThread
 {
     /// <summary>Makes a signal that runs the work on a new thread for each subscriber.</summary>
     /// <typeparam name="T">The type of result.</typeparam>
     /// <param name="name">The thread's name.</param>
     /// <param name="work">The work, which must stop soon after the token it is given is cancelled.</param>
     /// <returns>A cold signal giving the work's result once; unsubscribing cancels the token, and a result that comes after that is dropped.</returns>
-    public static IObservable<T> Run<T>(string name, Func<CancellationToken, T> work)
+    internal static IObservable<T> Run<T>(string name, Func<CancellationToken, T> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         return Signal.Create<T>(observer =>
