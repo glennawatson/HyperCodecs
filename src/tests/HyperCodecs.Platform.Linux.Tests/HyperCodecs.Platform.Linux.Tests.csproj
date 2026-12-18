@@ -16,4 +16,8 @@
     <Compile Include="..\HyperCodecs.Tests\Required.cs;..\HyperCodecs.Tests\TestArguments.cs;..\HyperCodecs.Tests\VaTestStreams.cs" LinkBase="Shared" />
     <None Include="..\HyperCodecs.Tests\Fixtures\*.mp4" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute" />
+  </ItemGroup>
 </Project>

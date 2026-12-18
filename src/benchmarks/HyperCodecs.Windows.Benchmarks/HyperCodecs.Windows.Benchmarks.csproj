@@ -10,4 +10,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\HyperCodecs.Platform.Windows\HyperCodecs.Platform.Windows.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute" />
+  </ItemGroup>
 </Project>

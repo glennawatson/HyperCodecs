@@ -144,4 +144,8 @@
   </ItemGroup>
 
   <Import Project="../../tests/ImageTestAssets.targets" />
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute" />
+  </ItemGroup>
 </Project>
