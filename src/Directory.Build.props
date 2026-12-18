@@ -50,7 +50,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors>nullable;CS4014</WarningsAsErrors>
     <Deterministic>true</Deterministic>
-    <!-- Only HyperCodecs, HyperCodecs.Managed, HyperCodecs.Imaging and the HyperCodecs.Platform.* projects ship as NuGet packages; they opt back in. -->
+    <!-- Only HyperCodecs, HyperCodecs.Managed, HyperCodecs.Imaging, HyperCodecs.Playback and the HyperCodecs.Platform.* projects ship as NuGet packages; they opt back in. -->
     <IsPackable>false</IsPackable>
 
     <IsTestProject Condition="'$(IsTestProject)' == ''">$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '(^|\.)Tests$'))</IsTestProject>

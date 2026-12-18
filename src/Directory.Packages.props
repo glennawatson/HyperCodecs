@@ -20,6 +20,10 @@
     <PackageVersion Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
   </ItemGroup>
 
+  <ItemGroup Label="Libraries">
+    <PackageVersion Include="ReactiveUI.Primitives" Version="11.1.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Packaging tools">
     <PackageVersion Include="MinVer" Version="8.0.0" />
   </ItemGroup>

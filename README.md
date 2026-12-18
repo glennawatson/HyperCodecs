@@ -17,6 +17,7 @@ The packages are:
 | `HyperCodecs` | The common types every package shares: media tracks and packets, `VideoDecoder`, `VideoFrame`, `IStreamingAudioOutput`, image sizes and formats, and the helpers the managed and system codecs have in common. `HyperCodecs.Managed` and every platform package use it. |
 | `HyperCodecs.Managed` | The codecs written in C#. |
 | `HyperCodecs.Imaging` | Image editing. |
+| `HyperCodecs.Playback` | Plays the sound and pictures of an audio or video file in step with each other, and reads SubRip captions. |
 | `HyperCodecs.Platform.Windows`, `.Android`, `.Linux`, `.Mac`, `.iOS`, `.tvOS`, `.MacCatalyst` | Sound output, hardware video decoding and system image codecs for one system. |
 | `HyperCodecs.Platform.Apple` | The Apple frameworks code the Mac, iOS, tvOS and Mac Catalyst packages share. Reference one of those instead. |
 
@@ -364,6 +365,24 @@ await ImageFrameFiles.WriteAsync(photo, "photo.gif", cancellationToken);
 | Inspect | `ImageHistogram`, `ImageAlpha` | Count channel values and find percentiles; premultiply and unpremultiply buffers. |
 
 Every operation also takes a span and an `ImageBufferLayout`, so you can work on your own buffers, including padded rows. Working memory is a few rows from the shared pool whatever the image size, and no operation allocates except the frames, palettes and images it returns. Colour filters and blend modes follow the W3C Filter Effects and Compositing definitions.
+
+## Play audio and video with HyperCodecs.Playback
+
+Install [HyperCodecs.Playback](https://www.nuget.org/packages/HyperCodecs.Playback) to play a file. `MediaPlaybackFactory` makes a player from a sound output and, if you want one, a way to pick a video decoder. The player keeps the picture in step with what you hear, and reports its state through `Changes`.
+
+```csharp
+using HyperCodecs.Platform.Audio;
+using HyperCodecs.Playback;
+
+var factory = new MediaPlaybackFactory(() => PlatformAudioOutputs.Create() ?? new NullStreamingAudioOutput());
+using var player = factory.Create(reduceMotion: false)!;
+if (await player.Open("clip.mp4").ToTask())
+{
+    player.Play();
+}
+```
+
+`SrtCaptions.Parse` reads a SubRip file into cues, and `SrtCaptions.TextAt` gives the caption for a position.
 
 ## Sound output and hardware video
 

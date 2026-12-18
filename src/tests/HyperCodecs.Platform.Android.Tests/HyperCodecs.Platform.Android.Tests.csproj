@@ -53,4 +53,8 @@
     <!-- Needs the testing platform's generated registration, which exists only for a device run. -->
     <Compile Remove="AndroidTestInstrumentation.cs;AndroidTestStatusReporter.cs" Condition="'$(IsTestProject)' != 'true'" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute" />
+  </ItemGroup>
 </Project>

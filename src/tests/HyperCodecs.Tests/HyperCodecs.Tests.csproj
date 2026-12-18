@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
     <ProjectReference Include="..\..\HyperCodecs.Managed\HyperCodecs.Managed.csproj" />
     <ProjectReference Include="..\..\HyperCodecs.Imaging\HyperCodecs.Imaging.csproj" />
+    <ProjectReference Include="..\..\HyperCodecs.Playback\HyperCodecs.Playback.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -41,4 +42,8 @@
   </ItemGroup>
 
   <Import Project="../ImageTestAssets.targets" />
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute" />
+  </ItemGroup>
 </Project>
