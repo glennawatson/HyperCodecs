@@ -2,32 +2,55 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:best-practices",
-    "helpers:pinGitHubActionDigests",
     ":separateMajorReleases",
     ":combinePatchMinorReleases",
     "group:dotnetMonorepo",
     "group:nugetMonorepo",
     "security:openssf-scorecard"
   ],
-  "mode": "full",
   "timezone": "Australia/Melbourne",
   "prConcurrentLimit": 10,
   "prHourlyLimit": 10,
   "labels": ["dependencies"],
-  "recreateWhen": "auto",
   "semanticCommits": "enabled",
   "semanticCommitType": "build",
   "semanticCommitScope": "deps",
   "commitMessageAction": "bump",
   "automerge": true,
-  "automergeType": "pr",
   "platformAutomerge": false,
+  "internalChecksFilter": "strict",
   "osvVulnerabilityAlerts": true,
+  "dependencyDashboard": {
+    "reportAbandonment": true
+  },
   "vulnerabilityAlerts": {
     "schedule": ["at any time"],
     "labels": ["dependencies", "security"]
   },
   "packageRules": [
+    {
+      "description": "Wait 3 days before taking a new NuGet release, so a yanked or compromised release is caught first. internalChecksFilter strict keeps the PR from being created until the age passes. Security alert PRs set minimumReleaseAge to null in vulnerabilityAlerts, so they skip this wait.",
+      "matchDatasources": ["nuget"],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "No release-age wait for packages and actions glennawatson publishes (owner checked on nuget.org: HyperCodecs, HyperPresentation, HyperPdfLibrary and the StyleSharp, PerformanceSharp and SecuritySharp analyzers from glennawatson/RoslynCommonAnalyzers), so they update straight away. 0 days is the same as no wait. This rule comes after the general wait rule and keeps each package in its existing group.",
+      "matchPackageNames": [
+        "glennawatson/**",
+        "/^HyperCodecs(\\.|$)/i",
+        "/^HyperPresentation(\\.|$)/i",
+        "/^HyperPdfLibrary(\\.|$)/i",
+        "StyleSharp.Analyzers",
+        "PerformanceSharp.Analyzers",
+        "SecuritySharp.Analyzers"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Central package versions are bare versions such as Version=\"1.2.3\". Since Renovate 43.208.2 a bare version is no longer the current version by itself, so bump keeps those entries updating.",
+      "matchManagers": ["nuget"],
+      "rangeStrategy": "bump"
+    },
     {
       "matchManagers": ["nuget"],
       "matchPackageNames": ["StyleSharp.Analyzers", "PerformanceSharp.Analyzers", "SecuritySharp.Analyzers"],
@@ -46,6 +69,7 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "SDK and MSBuild SDK updates change the build for everyone, so wait for approval on the dashboard. Preview SDKs are allowed because the repo targets the newest .NET.",
       "matchManagers": ["nuget"],
       "matchDepTypes": ["dotnet-sdk", "msbuild-sdk"],
       "dependencyDashboardApproval": true,
@@ -98,6 +122,14 @@
       "ignoreUnstable": false,
       "groupName": ".NET 11 packages",
       "groupSlug": "dotnet-11"
+    },
+    {
+      "description": "Roslyn stays on 5.0.0. The benchmark generator and any analyzer must load in the oldest supported compiler, so a newer Microsoft.CodeAnalysis would stop it loading in older SDKs. Raise the pin by hand in the generator project file.",
+      "matchDatasources": ["nuget"],
+      "matchPackageNames": [
+        "/^Microsoft\\.CodeAnalysis\\.(Common|CSharp|CSharp\\.Workspaces|CSharp\\.Features|Workspaces\\.Common|Workspaces\\.MSBuild|Features|VisualBasic)$/"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [
