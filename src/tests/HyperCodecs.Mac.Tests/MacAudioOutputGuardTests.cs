@@ -20,6 +20,9 @@ public sealed class MacAudioOutputGuardTests
     /// <summary>The samples in one buffer of the ring: 25 milliseconds.</summary>
     private const int BufferSamples = SampleRate / 40 * Channels;
 
+    /// <summary>The buffers in the ring. A write of this many does not wait, because every buffer is free.</summary>
+    private const int RingBuffers = 8;
+
     /// <summary>More buffers than the ring holds.</summary>
     private const int MoreThanTheRing = 9;
 
@@ -59,7 +62,9 @@ public sealed class MacAudioOutputGuardTests
 
         await Assert.That(output.Start(SampleRate, Channels)).IsTrue();
         await Assert.That(output.Write(new float[BufferSamples], new(true))).IsFalse();
-        await Assert.That(output.Write(new float[BufferSamples], CancellationToken.None)).IsTrue();
+
+        // A whole ring, so a pause shorter than the ring's playing time cannot let CoreAudio hand every buffer back before the read.
+        await Assert.That(output.Write(new float[BufferSamples * RingBuffers], CancellationToken.None)).IsTrue();
         await Assert.That(output.Latency).IsGreaterThan(TimeSpan.Zero);
     }
 
