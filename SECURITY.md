@@ -7,6 +7,7 @@ Only the latest released version of each package on NuGet is supported:
 - [HyperCodecs](https://www.nuget.org/packages/HyperCodecs/)
 - [HyperCodecs.Managed](https://www.nuget.org/packages/HyperCodecs.Managed/)
 - [HyperCodecs.Imaging](https://www.nuget.org/packages/HyperCodecs.Imaging/)
+- [HyperCodecs.Playback](https://www.nuget.org/packages/HyperCodecs.Playback/)
 - [HyperCodecs.Platform.Apple](https://www.nuget.org/packages/HyperCodecs.Platform.Apple/)
 - [HyperCodecs.Platform.Windows](https://www.nuget.org/packages/HyperCodecs.Platform.Windows/)
 - [HyperCodecs.Platform.Android](https://www.nuget.org/packages/HyperCodecs.Platform.Android/)

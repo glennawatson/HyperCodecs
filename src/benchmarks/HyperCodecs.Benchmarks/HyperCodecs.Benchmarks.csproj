@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
     <ProjectReference Include="..\..\HyperCodecs.Managed\HyperCodecs.Managed.csproj" />
     <ProjectReference Include="..\..\HyperCodecs.Imaging\HyperCodecs.Imaging.csproj" />
+    <ProjectReference Include="..\..\HyperCodecs.Playback\HyperCodecs.Playback.csproj" />
   </ItemGroup>
 
   <!-- Lists the benchmarks for the allocation harness, so no reflection finds or calls them. -->

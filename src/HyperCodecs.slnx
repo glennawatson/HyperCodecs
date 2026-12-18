@@ -18,6 +18,7 @@
     <Project Path="HyperCodecs.Platform.MacCatalyst/HyperCodecs.Platform.MacCatalyst.csproj" />
     <Project Path="HyperCodecs.Platform.tvOS/HyperCodecs.Platform.tvOS.csproj" />
     <Project Path="HyperCodecs.Platform.Windows/HyperCodecs.Platform.Windows.csproj" />
+    <Project Path="HyperCodecs.Playback/HyperCodecs.Playback.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HyperCodecs.Platform.Apple.Tests/HyperCodecs.Platform.Apple.Tests.csproj" />
