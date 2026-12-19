@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Jbig2;
@@ -27,5 +28,9 @@ internal ref struct HuffmanTableReferences
 
         /// <summary>The first table reference.</summary>
         private HuffmanTable _first;
+
+        /// <summary>Gets the first table reference, which the inline array layout is built on.</summary>
+        [UnscopedRef]
+        internal ref HuffmanTable First => ref _first;
     }
 }

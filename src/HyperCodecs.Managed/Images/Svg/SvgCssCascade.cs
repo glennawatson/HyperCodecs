@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace HyperCodecs.Images.Svg;
@@ -65,5 +66,9 @@ internal ref struct SvgCssCascade
     {
         /// <summary>The first result in property order.</summary>
         private Choice _first;
+
+        /// <summary>Gets the first result, which the inline array layout is built on.</summary>
+        [UnscopedRef]
+        internal ref Choice First => ref _first;
     }
 }
