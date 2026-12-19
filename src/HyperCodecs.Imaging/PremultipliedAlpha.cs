@@ -14,12 +14,6 @@ internal static class PremultipliedAlpha
     /// <summary>The largest channel value.</summary>
     private const int ChannelMax = byte.MaxValue;
 
-    /// <summary>Half of 256, added before the divide by 255 so it rounds to nearest.</summary>
-    private const int RoundingBias = 128;
-
-    /// <summary>The bits in a byte.</summary>
-    private const int ByteShift = 8;
-
     /// <summary>The index of the alpha byte in a pixel.</summary>
     private const int AlphaIndex = FramePixel.AlphaIndex;
 

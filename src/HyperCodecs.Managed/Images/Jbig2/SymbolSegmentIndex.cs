@@ -197,5 +197,9 @@ internal ref struct SymbolSegmentIndex<T>
     {
         /// <summary>The first element of the inline storage.</summary>
         private SymbolSegmentIndexEntry<T> _first;
+
+        /// <summary>Gets the first element, which the inline array layout is built on.</summary>
+        [UnscopedRef]
+        internal ref SymbolSegmentIndexEntry<T> First => ref _first;
     }
 }
