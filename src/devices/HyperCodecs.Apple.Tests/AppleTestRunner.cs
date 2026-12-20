@@ -4,6 +4,7 @@
 
 #if IOS || TVOS || MACCATALYST
 using System.Runtime.InteropServices;
+using Foundation;
 using HyperCodecs.Platform.Apple.Tests;
 using Microsoft.Testing.Platform.Builder;
 using Microsoft.Win32.SafeHandles;
@@ -41,9 +42,17 @@ internal static class AppleTestRunner
     /// <summary>Gets the testing platform arguments: those the app was started with, plus the TRX report the first launch adds.</summary>
     /// <param name="trxPath">The TRX report's path when this launch adds it; otherwise <see langword="null"/>.</param>
     /// <returns>The arguments.</returns>
+    /// <exception cref="InvalidDataException">The app bundle lacks its shared test configuration.</exception>
     private static string[] ArgumentsFor(out string? trxPath)
     {
         var launch = Environment.GetCommandLineArgs() is [_, .. var rest] ? rest : [];
+        const string ConfigOption = "--config-file";
+        if (Array.IndexOf(launch, ConfigOption) < 0)
+        {
+            var config = NSBundle.MainBundle.PathForResource("testconfig", "json")
+                ?? throw new InvalidDataException("The simulator app is missing testconfig.json.");
+            launch = [.. launch, ConfigOption, config];
+        }
 
         // The testing platform relaunches the app with these options already present.
         if (Array.IndexOf(launch, "--results-directory") >= 0)

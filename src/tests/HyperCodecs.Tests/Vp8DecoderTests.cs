@@ -100,6 +100,31 @@ public sealed class Vp8DecoderTests
         await Assert.That(frames.Count).IsEqualTo(1);
     }
 
+    /// <summary>Checks that a hidden keyframe supplies a reference without displaying a picture.</summary>
+    /// <param name="cancellationToken">Cancels encoding and decoding.</param>
+    /// <returns>A task that completes after verification.</returns>
+    [Test]
+    public async Task Decode_HiddenKeyframe_OnlyDisplaysFollowingPrediction(CancellationToken cancellationToken)
+    {
+        const int PacketLength = 2170;
+        const byte HiddenKeyframeTag = 0xC6;
+        var source = Vp8DecoderFixtures.Key(Width, Height, cancellationToken);
+        var packet = new MediaPacket();
+        var bytes = packet.Begin(0, PacketLength, 0, 0, true);
+        source.Data[..PacketLength].CopyTo(bytes);
+        bytes[0] = HiddenKeyframeTag;
+        var track = Vp8DecoderFixtures.Track(Width, Height);
+        using var decoder = Vp8Decoder.Create(track);
+        ArgumentNullException.ThrowIfNull(decoder);
+        List<VideoFrame> frames = [];
+        decoder.Decode(packet, frames, cancellationToken);
+        await Assert.That(frames.Count).IsEqualTo(0);
+
+        decoder.Decode(Vp8DecoderFixtures.Repeat(track, 1, show: true), frames, cancellationToken);
+        await Assert.That(frames.Count).IsEqualTo(1);
+        await Assert.That(frames[0].Time).IsEqualTo(1D);
+    }
+
     /// <summary>Predicts shown and hidden frames from a previously decoded keyframe.</summary>
     /// <param name="cancellationToken">Cancels encoding and decoding.</param>
     /// <returns>A task that completes after verification.</returns>
