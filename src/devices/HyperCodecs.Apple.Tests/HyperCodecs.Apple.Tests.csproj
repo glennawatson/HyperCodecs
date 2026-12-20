@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The simulator job supplies the SDK target. The shared tests keep their normal friend assembly identity. -->
+  <PropertyGroup>
+    <TargetFrameworks Condition="'$(AppleDeviceTarget)' != ''">$(AppleDeviceTarget)</TargetFrameworks>
+    <ApplePlatform Condition="'$(AppleDeviceTarget)' != ''">$([MSBuild]::GetTargetPlatformIdentifier('$(AppleDeviceTarget)'))</ApplePlatform>
+    <AssemblyName>HyperCodecs.Platform.Apple.Tests</AssemblyName>
+    <RootNamespace>HyperCodecs.Platform.Apple.Tests</RootNamespace>
+    <ApplicationId>com.glennawatson.hypercodecs.platform.apple.tests</ApplicationId>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AppleDeviceTarget)' != ''">
+    <!-- UIApplication starts the tests after UIKit connects the scene. -->
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+    <RunWithOpen>false</RunWithOpen>
+    <MtouchLink>None</MtouchLink>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+    <!-- A simulator app cannot relaunch itself for coverage or crash dumps. -->
+    <PackageReference Update="Microsoft.Testing.Extensions.CodeCoverage" ExcludeAssets="all" />
+    <PackageReference Update="Microsoft.Testing.Extensions.CrashDump" ExcludeAssets="all" />
+    <ProjectReference Include="..\..\HyperCodecs.Platform.iOS\HyperCodecs.Platform.iOS.csproj" Condition="'$(ApplePlatform)' == 'ios'" />
+    <ProjectReference Include="..\..\HyperCodecs.Platform.tvOS\HyperCodecs.Platform.tvOS.csproj" Condition="'$(ApplePlatform)' == 'tvos'" />
+    <ProjectReference Include="..\..\HyperCodecs.Platform.Apple\HyperCodecs.Platform.Apple.csproj" Condition="'$(ApplePlatform)' == ''" />
+    <Compile Include="..\..\tests\HyperCodecs.Platform.Apple.Tests\*Tests.cs" LinkBase="Tests" />
+    <PartialAppManifest Include="UIKit.Info.plist" Condition="'$(ApplePlatform)' == 'ios'" />
+    <PartialAppManifest Include="UIKitScene.Info.plist" />
+    <RuntimeEnvironmentVariable Include="NO_COLOR" Value="1" />
+    <RuntimeEnvironmentVariable Include="TESTINGPLATFORM_TELEMETRY_OPTOUT" Value="1" />
+  </ItemGroup>
+</Project>

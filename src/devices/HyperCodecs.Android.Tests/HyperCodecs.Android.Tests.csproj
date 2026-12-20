@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Only the emulator job supplies a device target. Keep the test assembly identity for internal access. -->
+  <PropertyGroup>
+    <TargetFrameworks Condition="'$(AndroidDeviceTarget)' != ''">$(AndroidDeviceTarget)</TargetFrameworks>
+    <AssemblyName>HyperCodecs.Platform.Android.Tests</AssemblyName>
+    <RootNamespace>HyperCodecs.Platform.Android.Tests</RootNamespace>
+    <ApplicationId>com.glennawatson.hypercodecs.platform.android.tests</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AndroidUseInstrumentation>true</AndroidUseInstrumentation>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+    <!-- These extensions cannot run inside Android instrumentation. -->
+    <PackageReference Update="Microsoft.Testing.Extensions.CodeCoverage" ExcludeAssets="all" />
+    <PackageReference Update="Microsoft.Testing.Extensions.CrashDump" ExcludeAssets="all" />
+    <ProjectReference Include="..\..\HyperCodecs.Platform.Android\HyperCodecs.Platform.Android.csproj" />
+    <Compile Include="..\..\tests\HyperCodecs.Platform.Android.Tests\*.cs" LinkBase="Tests" />
+    <Compile Include="..\..\tests\HyperCodecs.Tests\VaTestStreams.cs" Link="VaTestStreams.cs" />
+    <AndroidAsset Include="..\..\tests\HyperCodecs.Tests\Fixtures\h264-intra-baseline.mp4;..\..\tests\HyperCodecs.Tests\Fixtures\h265-intra.mp4" Link="Assets\Fixtures\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

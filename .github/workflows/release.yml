@@ -39,7 +39,7 @@ jobs:
       contents: write
       id-token: write
       packages: read
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-release.yml@4e2f3970cee13686f3d19e1026be780805802b7c # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-release.yml@f0ba21a646c75e3676f6f81486f165398c04be78 # main
     with:
       solutionFile: HyperCodecs.slnx
       minverTagPrefix: ''
@@ -97,7 +97,7 @@ jobs:
     needs: [release, publish-nuget]
     permissions:
       contents: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-create-release.yml@4e2f3970cee13686f3d19e1026be780805802b7c # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-create-release.yml@f0ba21a646c75e3676f6f81486f165398c04be78 # main
     with:
       version: ${{ needs.release.outputs.semver2 }}
       tag: ${{ needs.release.outputs.tag }}

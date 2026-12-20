@@ -1,25 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Only the optional instrumentation host needs an Android SDK target. -->
-  <PropertyGroup Condition="'$(AndroidDeviceTarget)' != ''">
-    <TargetFrameworks>$(AndroidDeviceTarget)</TargetFrameworks>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
-    <ApplicationId>com.glennawatson.hypercodecs.platform.android.tests</ApplicationId>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-    <AndroidUseInstrumentation>true</AndroidUseInstrumentation>
-    <!-- Fast deployment breaks when both target frameworks install the same app. -->
-    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
-  </PropertyGroup>
-
-  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
-    <!-- Coverage's native library lacks 16 KB page support, and crash dumps do not work on a device. -->
-    <PackageReference Update="Microsoft.Testing.Extensions.CodeCoverage" ExcludeAssets="all" />
-    <PackageReference Update="Microsoft.Testing.Extensions.CrashDump" ExcludeAssets="all" />
-    <AndroidAsset Include="..\HyperCodecs.Tests\Fixtures\h264-intra-baseline.mp4;..\HyperCodecs.Tests\Fixtures\h265-intra.mp4" Link="Assets\Fixtures\%(Filename)%(Extension)" />
-  </ItemGroup>
-
   <ItemGroup>
     <PackageReference Include="CsCheck" />
     <ProjectReference Include="..\..\HyperCodecs\HyperCodecs.csproj" />
