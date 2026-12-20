@@ -31,11 +31,14 @@ var filters = new List<string>();
 
 // Each system's benchmarks are their own project, named by the system.
 var system = string.Empty;
+
 var remaining = args.AsSpan();
+
 if (remaining is ["--system", "Linux" or "Mac" or "Windows", ..])
 {
+    const int SystemOptionLength = 2;
     system = $"{remaining[1]}.";
-    remaining = remaining[2..];
+    remaining = remaining[SystemOptionLength..];
 }
 
 foreach (var argument in remaining)
@@ -54,7 +57,8 @@ foreach (var argument in remaining)
     filters.Add(argument);
 }
 
-var framework = system == "Windows." ? "net11.0-windows10.0.19041.0" : "net11.0";
+const string Framework = "net11.0";
+
 var benchmarks = $"HyperCodecs.{system}Benchmarks";
 
 // Build and run only the checkout that supplies this script, not a path selected by an argument.
@@ -88,7 +92,7 @@ var build = await ScriptProcess.RunAsync(
         "-c",
         "Release",
         "-f",
-        framework,
+        Framework,
         "-m:1",
         "/nr:false",
         "/p:UseSharedCompilation=false",
@@ -119,7 +123,7 @@ var environment = new Dictionary<string, string?>
 var harness = await ScriptProcess.RunAsync(
     ScriptProcess.Dotnet,
     [
-        Path.Combine(project, "bin", "Release", framework, $"{benchmarks}.dll"),
+        Path.Combine(project, "bin", "Release", Framework, $"{benchmarks}.dll"),
         "--alloc",
         "--filter",
         ..filters],

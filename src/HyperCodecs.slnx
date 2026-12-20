@@ -21,6 +21,7 @@
     <Project Path="HyperCodecs.Playback/HyperCodecs.Playback.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/HyperCodecs.Platform.Android.Tests/HyperCodecs.Platform.Android.Tests.csproj" />
     <Project Path="tests/HyperCodecs.Platform.Apple.Tests/HyperCodecs.Platform.Apple.Tests.csproj" />
     <Project Path="tests/HyperCodecs.Platform.Linux.Tests/HyperCodecs.Platform.Linux.Tests.csproj" />
     <Project Path="tests/HyperCodecs.Platform.Mac.Tests/HyperCodecs.Platform.Mac.Tests.csproj" />

@@ -4,70 +4,48 @@
 
 using System.Buffers;
 using System.Diagnostics;
-using Android.Graphics;
-using Android.Media;
-using Java.Nio;
-using AndroidCodec = Android.Media.MediaCodec;
 
 namespace HyperCodecs.Platform.Video.AndroidMedia;
 
-/// <summary>
-/// Decodes H.264 and H.265 pictures with the hardware decoder Android provides, through MediaCodec. The coded pictures go in as Annex B
-/// units and the pictures come out in the order they are shown, so nothing is held back for reordering here.
-/// </summary>
+/// <summary>Queues Annex B packets and drains Android MediaCodec output in presentation order.</summary>
 [DebuggerDisplay("MediaCodecDecoder: {Width}x{Height}")]
-internal sealed unsafe class MediaCodecDecoder : VideoDecoder
+internal sealed class MediaCodecDecoder : VideoDecoder
 {
-    /// <summary>The MIME type of H.264.</summary>
-    private const string AvcMime = "video/avc";
+    /// <summary>Microseconds per second.</summary>
+    private const double Microseconds = 1_000_000;
 
-    /// <summary>The MIME type of H.265.</summary>
-    private const string HevcMime = "video/hevc";
+    /// <summary>Maximum duration of one dequeue call.</summary>
+    private const long WaitMicroseconds = 10_000;
 
-    /// <summary>The name of the format entry that holds the parameter sets.</summary>
-    private const string ParameterSetsKey = "csd-0";
+    /// <summary>Bounds a stalled decoder to five seconds.</summary>
+    private const int Attempts = 500;
 
-    /// <summary>The microseconds in a second.</summary>
-    private const double Microseconds = 1_000_000.0;
+    /// <summary>NDK end of stream flag.</summary>
+    private const uint EndOfStream = 4;
 
-    /// <summary>The microseconds to wait for a buffer while the decoder is busy.</summary>
-    private const long BufferWaitMicroseconds = 10_000;
-
-    /// <summary>The times to wait for an input buffer before giving up.</summary>
-    private const int InputAttempts = 500;
-
-    /// <summary>The samples of luma for each sample of colour, across and down.</summary>
-    private const int ChromaSubsampling = 2;
-
-    /// <summary>The plane of an image that holds luma.</summary>
-    private const int LumaPlane = 0;
-
-    /// <summary>The plane of an image that holds Cb.</summary>
-    private const int ChromaBluePlane = 1;
-
-    /// <summary>The plane of an image that holds Cr.</summary>
-    private const int ChromaRedPlane = 2;
-
-    /// <summary>The decoder.</summary>
-    private readonly AndroidCodec _codec;
-
-    /// <summary>The bytes that tell how long each NAL unit of a packet is.</summary>
-    private readonly int _lengthSize;
-
-    /// <summary>The packet converted to Annex B, reused for every packet.</summary>
+    /// <summary>Packet conversion buffer reused between calls.</summary>
     private readonly ArrayBufferWriter<byte> _stream = new();
 
-    /// <summary>Receives facts about each output buffer.</summary>
-    private readonly AndroidCodec.BufferInfo _info = new();
+    /// <summary>Length prefix size of each NAL unit.</summary>
+    private readonly int _lengthSize;
+
+    /// <summary>Started decoder owned by this instance.</summary>
+    private readonly MediaCodecHandle _codec;
+
+    /// <summary>Only one dequeued buffer is accessed at a time.</summary>
+    private readonly MediaCodecBuffer _buffer = new();
+
+    /// <summary>Most recent format change.</summary>
+    private PictureLayout _layout;
 
     /// <summary>Initializes a new instance of the <see cref="MediaCodecDecoder"/> class.</summary>
-    /// <param name="track">The track.</param>
-    /// <param name="codec">The started decoder.</param>
-    /// <param name="lengthSize">The bytes that tell how long each NAL unit is.</param>
-    private MediaCodecDecoder(MediaTrack track, AndroidCodec codec, int lengthSize)
+    /// <param name="track">Video track.</param>
+    /// <param name="codec">Started decoder.</param>
+    /// <param name="lengthSize">NAL length prefix size.</param>
+    private MediaCodecDecoder(MediaTrack track, nint codec, int lengthSize)
         : base(track.Width, track.Height)
     {
-        _codec = codec;
+        _codec = new(codec);
         _lengthSize = lengthSize;
     }
 
@@ -82,7 +60,7 @@ internal sealed unsafe class MediaCodecDecoder : VideoDecoder
             throw new InvalidDataException("A packet of pictures is not valid.");
         }
 
-        Submit(_stream.WrittenSpan, (long)(packet.Time * Microseconds), 0, output);
+        Submit(_stream.WrittenSpan, (ulong)(packet.Time * Microseconds), 0, output);
         _ = Drain(output, 0);
     }
 
@@ -90,39 +68,61 @@ internal sealed unsafe class MediaCodecDecoder : VideoDecoder
     public override void Flush(List<VideoFrame> output)
     {
         ArgumentNullException.ThrowIfNull(output);
-        Submit([], 0, MediaCodecBufferFlags.EndOfStream, output);
-        var ended = false;
-        for (var attempt = 0; attempt < InputAttempts && !ended; attempt++)
+        Submit([], 0, EndOfStream, output);
+        for (var attempt = 0; attempt < Attempts; attempt++)
         {
-            ended = Drain(output, BufferWaitMicroseconds);
+            if (!Drain(output, WaitMicroseconds))
+            {
+                continue;
+            }
+
+            Reset();
+            return;
         }
 
-        _codec.Flush();
+        throw new InvalidDataException("MediaCodec did not finish draining.");
     }
 
     /// <inheritdoc/>
-    public override void Reset() => _codec.Flush();
+    public override void Reset()
+    {
+        ObjectDisposedException.ThrowIf(_codec.IsClosed, this);
+        if (NativeMethods.Flush(_codec) != 0)
+        {
+            throw new InvalidDataException("MediaCodec could not reset.");
+        }
+    }
 
-    /// <summary>Makes a decoder for a track.</summary>
-    /// <param name="track">The track.</param>
-    /// <param name="failure">Receives why no decoder was made, when none was.</param>
-    /// <returns>The decoder, or <see langword="null"/> when the coding is not H.264 or H.265, or Android has no hardware decoder for it.</returns>
+    /// <summary>Opens a hardware decoder for a supported track.</summary>
+    /// <param name="track">Video track.</param>
+    /// <param name="failure">Reason no decoder could be opened.</param>
+    /// <returns>Started decoder or null.</returns>
     internal static MediaCodecDecoder? TryCreate(MediaTrack track, out DecoderFailure failure)
     {
         ArgumentNullException.ThrowIfNull(track);
+        const int MinimumApi = 29;
         failure = new("The track is not one MediaCodec can be given", 0);
-        var mime = track.Codec switch
+        if (!OperatingSystem.IsAndroidVersionAtLeast(MinimumApi) || track.Kind != MediaTrackKind.Video
+            || track.Width <= 0 || track.Height <= 0 || track.Codec is not (MediaCodec.H264 or MediaCodec.H265))
         {
-            MediaCodec.H264 => AvcMime,
-            MediaCodec.H265 => HevcMime,
-            _ => null,
-        };
-        var lengthSize = AnnexB.LengthSize(track.Codec, track.Configuration.Span);
+            return null;
+        }
+
+        var config = track.Configuration.Span;
+        var lengthSize = AnnexB.LengthSize(track.Codec, config);
+        if (lengthSize == 0)
+        {
+            return null;
+        }
+
         var sets = new ArrayBufferWriter<byte>();
-        var usable = OperatingSystem.IsAndroid() && track.Kind == MediaTrackKind.Video && track.Width > 0 && track.Height > 0;
-        return usable && mime is { } mimeType && lengthSize != 0 && AnnexB.WriteParameterSets(track.Codec, track.Configuration.Span, sets)
-            ? Start(track, mimeType, lengthSize, sets.WrittenMemory.ToArray(), out failure)
-            : null;
+        if (!AnnexB.WriteParameterSets(track.Codec, config, sets))
+        {
+            return null;
+        }
+
+        var codec = ConfigureMediaCodec.Open(track, sets.WrittenSpan, out failure);
+        return codec == 0 ? null : new(track, codec, lengthSize);
     }
 
     /// <inheritdoc/>
@@ -133,180 +133,98 @@ internal sealed unsafe class MediaCodecDecoder : VideoDecoder
             return;
         }
 
-        _codec.Stop();
-        _codec.Release();
+        _buffer.Dispose();
         _codec.Dispose();
-        _info.Dispose();
     }
 
-    /// <summary>Makes and starts the decoder, when Android has a hardware one for the coding.</summary>
-    /// <param name="track">The track.</param>
-    /// <param name="mime">The MIME type of the coding.</param>
-    /// <param name="lengthSize">The bytes that tell how long each NAL unit is.</param>
-    /// <param name="parameterSets">The parameter sets in Annex B form.</param>
-    /// <param name="failure">Receives why no decoder was made, when none was.</param>
-    /// <returns>The decoder, or <see langword="null"/>.</returns>
-    private static MediaCodecDecoder? Start(MediaTrack track, string mime, int lengthSize, byte[] parameterSets, out DecoderFailure failure)
+    /// <summary>Copies the packet into a codec-owned buffer, draining pictures when the queue fills.</summary>
+    /// <param name="data">Annex B bytes.</param>
+    /// <param name="time">Presentation timestamp in microseconds.</param>
+    /// <param name="flags">Packet flags.</param>
+    /// <param name="output">Completed pictures.</param>
+    /// <exception cref="InvalidDataException">The codec rejected a packet.</exception>
+    private void Submit(ReadOnlySpan<byte> data, ulong time, uint flags, List<VideoFrame> output)
     {
-        failure = default;
-        var codec = CreateCodec(mime, out failure);
-        if (codec is null)
+        ObjectDisposedException.ThrowIf(_codec.IsClosed, this);
+        for (var attempt = 0; attempt < Attempts; attempt++)
         {
-            return null;
-        }
-
-        try
-        {
-            using var format = MediaFormat.CreateVideoFormat(mime, track.Width, track.Height);
-            using var sets = ByteBuffer.Wrap(parameterSets);
-            format.SetByteBuffer(ParameterSetsKey, sets);
-            codec.Configure(format, null, null, MediaCodecConfigFlags.None);
-            codec.Start();
-            return new(track, codec, lengthSize);
-        }
-        catch (Java.Lang.Exception exception)
-        {
-            failure = new($"MediaCodec could not start: {exception.Message}", 0);
-            codec.Dispose();
-            return null;
-        }
-    }
-
-    /// <summary>Makes the decoder for a coding, when it is done by hardware.</summary>
-    /// <param name="mime">The MIME type of the coding.</param>
-    /// <param name="failure">Receives why there is no decoder, when there is none.</param>
-    /// <returns>The decoder, or <see langword="null"/>.</returns>
-    private static AndroidCodec? CreateCodec(string mime, out DecoderFailure failure)
-    {
-        failure = default;
-        try
-        {
-            var codec = AndroidCodec.CreateDecoderByType(mime);
-            if (codec.CodecInfo is { IsHardwareAccelerated: true })
-            {
-                return codec;
-            }
-
-            failure = new("Android has no hardware decoder for the coding", 0);
-            codec.Dispose();
-            return null;
-        }
-        catch (Java.Lang.Exception exception)
-        {
-            failure = new($"MediaCodec could not be opened: {exception.Message}", 0);
-            return null;
-        }
-    }
-
-    /// <summary>Finds where the first sample of the cropped picture is in a plane.</summary>
-    /// <param name="plane">The plane.</param>
-    /// <param name="left">The samples to skip in a row.</param>
-    /// <param name="top">The rows to skip.</param>
-    /// <returns>The byte offset.</returns>
-    private static int OffsetOf(Image.Plane plane, int left, int top) => (top * plane.RowStride) + (left * plane.PixelStride);
-
-    /// <summary>Copies the samples of an image plane into a run of a frame, skipping the padding between rows and between samples.</summary>
-    /// <param name="plane">The plane.</param>
-    /// <param name="width">The samples in a row to copy.</param>
-    /// <param name="height">The rows to copy.</param>
-    /// <param name="offset">The bytes to skip at the start of the plane.</param>
-    /// <param name="destination">Receives the samples, tightly packed.</param>
-    /// <exception cref="InvalidDataException">The plane is smaller than the picture.</exception>
-    private static void CopyPlane(Image.Plane plane, int width, int height, int offset, byte[] destination)
-    {
-        var buffer = plane.Buffer ?? throw new InvalidDataException("MediaCodec gave a picture with a missing plane.");
-        var rowStride = plane.RowStride;
-        var pixelStride = plane.PixelStride;
-        var length = buffer.Capacity();
-        if (offset + (rowStride * (height - 1)) + (pixelStride * (width - 1)) >= length)
-        {
-            throw new InvalidDataException("MediaCodec gave a picture smaller than the track says.");
-        }
-
-        var source = new ReadOnlySpan<byte>((void*)buffer.GetDirectBufferAddress(), length);
-        for (var row = 0; row < height; row++)
-        {
-            CopyRow(source[(offset + (row * rowStride))..], pixelStride, destination.AsSpan(row * width, width));
-        }
-    }
-
-    /// <summary>Copies one row of samples that are a fixed distance apart.</summary>
-    /// <param name="source">The row, starting at its first sample.</param>
-    /// <param name="pixelStride">The bytes between two samples.</param>
-    /// <param name="destination">Receives the samples.</param>
-    private static void CopyRow(ReadOnlySpan<byte> source, int pixelStride, Span<byte> destination)
-    {
-        if (pixelStride == 1)
-        {
-            source[..destination.Length].CopyTo(destination);
-            return;
-        }
-
-        for (var x = 0; x < destination.Length; x++)
-        {
-            destination[x] = source[x * pixelStride];
-        }
-    }
-
-    /// <summary>Gives the decoder one coded picture, draining pictures while it has no room.</summary>
-    /// <param name="data">The picture in Annex B form, or nothing for the end of the stream.</param>
-    /// <param name="time">When the picture is shown, in microseconds.</param>
-    /// <param name="flags">The buffer flags.</param>
-    /// <param name="output">Receives the pictures drained while waiting.</param>
-    /// <exception cref="InvalidDataException">The decoder did not take the picture.</exception>
-    private void Submit(ReadOnlySpan<byte> data, long time, MediaCodecBufferFlags flags, List<VideoFrame> output)
-    {
-        for (var attempt = 0; attempt < InputAttempts; attempt++)
-        {
-            var index = _codec.DequeueInputBuffer(BufferWaitMicroseconds);
-            if (index < 0)
+            var index = NativeMethods.DequeueInput(_codec, WaitMicroseconds);
+            if (index == -1)
             {
                 _ = Drain(output, 0);
                 continue;
             }
 
-            using var buffer = _codec.GetInputBuffer(index) ?? throw new InvalidDataException("MediaCodec gave no input buffer.");
-            if (data.Length > buffer.Capacity())
-            {
-                throw new InvalidDataException("A packet of pictures is larger than the decoder takes.");
-            }
-
-            data.CopyTo(new((void*)buffer.GetDirectBufferAddress(), data.Length));
-            _codec.QueueInputBuffer(index, 0, data.Length, time, flags);
-            return;
-        }
-
-        throw new InvalidDataException("MediaCodec did not take a packet of pictures.");
-    }
-
-    /// <summary>Takes the finished pictures out of the decoder.</summary>
-    /// <param name="output">Receives the pictures.</param>
-    /// <param name="wait">The microseconds to wait for the first picture.</param>
-    /// <returns><see langword="true"/> when the end of the stream came out.</returns>
-    private bool Drain(List<VideoFrame> output, long wait)
-    {
-        while (true)
-        {
-            var index = _codec.DequeueOutputBuffer(_info, wait);
             if (index < 0)
             {
-                // A format change is not a picture, so look again; anything else means nothing is ready.
-                if (index == (int)MediaCodecInfoState.OutputFormatChanged)
-                {
-                    continue;
-                }
+                break;
+            }
 
+            var buffer = NativeMethods.Input(_codec, (nuint)index, out var capacity);
+            if (buffer == 0 || (nuint)data.Length > capacity)
+            {
+                throw new InvalidDataException("The MediaCodec input buffer cannot hold the packet.");
+            }
+
+            _buffer.Bind(buffer, data.Length);
+            _buffer.WriteSpan(0, data);
+            if (NativeMethods.Queue(_codec, (nuint)index, 0, (nuint)data.Length, time, flags) == 0)
+            {
+                return;
+            }
+
+            break;
+        }
+
+        throw new InvalidDataException("MediaCodec did not accept the packet.");
+    }
+
+    /// <summary>Consumes available decoder output and releases each buffer even on copy failure.</summary>
+    /// <param name="output">Destination pictures.</param>
+    /// <param name="wait">Initial timeout in microseconds.</param>
+    /// <returns>Whether the end of stream was received.</returns>
+    /// <exception cref="InvalidDataException">The decoder failed.</exception>
+    private bool Drain(List<VideoFrame> output, long wait)
+    {
+        const int FormatChanged = -2;
+        const int BuffersChanged = -3;
+        while (true)
+        {
+            var index = NativeMethods.DequeueOutput(_codec, out var info, wait);
+            if (index == FormatChanged)
+            {
+                _layout = CopyMediaPicture.Layout(_codec);
+                continue;
+            }
+
+            if (index == BuffersChanged)
+            {
+                continue;
+            }
+
+            if (index == -1)
+            {
                 return false;
             }
 
-            var ended = (_info.Flags & MediaCodecBufferFlags.EndOfStream) != 0;
-            if (_info.Size > 0)
+            if (index < 0)
             {
-                output.Add(ReadPicture(index, _info.PresentationTimeUs / Microseconds));
+                throw new InvalidDataException("MediaCodec could not dequeue a picture.");
             }
 
-            _codec.ReleaseOutputBuffer(index, false);
-            if (ended)
+            try
+            {
+                if (info.Size > 0)
+                {
+                    output.Add(ReadPicture((nuint)index, info));
+                }
+            }
+            finally
+            {
+                _ = NativeMethods.Release(_codec, (nuint)index, 0);
+            }
+
+            if ((info.Flags & EndOfStream) != 0)
             {
                 return true;
             }
@@ -315,20 +233,30 @@ internal sealed unsafe class MediaCodecDecoder : VideoDecoder
         }
     }
 
-    /// <summary>Copies a finished picture out of the decoder.</summary>
-    /// <param name="index">The output buffer.</param>
-    /// <param name="time">When the picture is shown, in seconds.</param>
-    /// <returns>The picture.</returns>
-    /// <exception cref="InvalidDataException">The decoder gave no picture.</exception>
-    private VideoFrame ReadPicture(int index, double time)
+    /// <summary>Copies the mapped output before its index returns to the codec.</summary>
+    /// <param name="index">Output buffer index.</param>
+    /// <param name="info">Decoded picture metadata.</param>
+    /// <returns>Owned picture.</returns>
+    /// <exception cref="InvalidDataException">The decoder returned an inaccessible picture.</exception>
+    private VideoFrame ReadPicture(nuint index, in CodecBufferInfo info)
     {
-        using var image = _codec.GetOutputImage(index) ?? throw new InvalidDataException("MediaCodec gave no picture.");
-        var planes = image.GetPlanes() ?? throw new InvalidDataException("MediaCodec gave a picture with no planes.");
-        using var crop = image.CropRect ?? new Rect(0, 0, Width, Height);
-        var frame = RentFrame(Width, Height, time);
-        CopyPlane(planes[LumaPlane], frame.Width, frame.Height, OffsetOf(planes[LumaPlane], crop.Left, crop.Top), frame.Y);
-        CopyPlane(planes[ChromaBluePlane], frame.ChromaWidth, frame.ChromaHeight, OffsetOf(planes[ChromaBluePlane], crop.Left / ChromaSubsampling, crop.Top / ChromaSubsampling), frame.U);
-        CopyPlane(planes[ChromaRedPlane], frame.ChromaWidth, frame.ChromaHeight, OffsetOf(planes[ChromaRedPlane], crop.Left / ChromaSubsampling, crop.Top / ChromaSubsampling), frame.V);
+        // Through API 35 the size returned by getOutputBuffer is unreliable. The queue reports the actual payload.
+        const int ReliableCapacityApi = 36;
+        var buffer = NativeMethods.Output(_codec, index, out var capacity);
+        if (buffer == 0 || info.Offset < 0 || info.Size > int.MaxValue - info.Offset
+            || (OperatingSystem.IsAndroidVersionAtLeast(ReliableCapacityApi) && (nuint)(info.Offset + info.Size) > capacity))
+        {
+            throw new InvalidDataException("MediaCodec returned no readable picture.");
+        }
+
+        if (_layout.Stride == 0)
+        {
+            _layout = CopyMediaPicture.Layout(_codec);
+        }
+
+        var frame = RentFrame(Width, Height, info.Time / Microseconds);
+        _buffer.Bind(buffer, info.Offset + info.Size);
+        CopyMediaPicture.Copy(_buffer, info.Offset, _layout, frame);
         return frame;
     }
 }

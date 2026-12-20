@@ -2,7 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-#if ANDROID
 using System.Buffers;
 using System.Runtime.InteropServices;
 using CsCheck;
@@ -209,4 +208,3 @@ public sealed class AndroidSystemImageCodecsTests
         }
     }
 }
-#endif

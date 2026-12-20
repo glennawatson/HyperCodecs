@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Tests HyperCodecs.Platform.Windows. Its tests run on Windows only (see RunOnWindows.cs). -->
   <PropertyGroup>
-    <TargetFrameworks>$(HyperCodecsWindowsTargets)</TargetFrameworks>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

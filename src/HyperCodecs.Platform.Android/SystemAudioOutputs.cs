@@ -7,11 +7,11 @@ using HyperCodecs.Platform.Audio.AndroidMedia;
 
 namespace HyperCodecs.Platform.Audio;
 
-/// <summary>Makes the AudioTrack sound output.</summary>
+/// <summary>Makes the AAudio sound output.</summary>
 internal static class SystemAudioOutputs
 {
     /// <summary>Makes the output.</summary>
     /// <returns>The output.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static IStreamingAudioOutput? Create() => new AudioTrackStreamingOutput();
+    internal static IStreamingAudioOutput? Create() => new AAudioStreamingOutput();
 }

@@ -4,15 +4,6 @@
     <LibraryTargetFrameworks>net10.0;net11.0</LibraryTargetFrameworks>
     <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
 
-    <!-- Apple packages use the shared library targets on every host. The Android SDK installer
-         is unavailable on Linux and Windows arm64. -->
-    <HyperCodecsWindowsTargets>net10.0-windows10.0.19041.0;net11.0-windows10.0.19041.0</HyperCodecsWindowsTargets>
-    <HyperCodecsAndroidTargets>net10.0-android36.0;net11.0-android37</HyperCodecsAndroidTargets>
-    <HyperCodecsAndroidHost>true</HyperCodecsAndroidHost>
-    <HyperCodecsAndroidHost Condition="'$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64' and !$([MSBuild]::IsOsPlatform('OSX'))">false</HyperCodecsAndroidHost>
-
-    <!-- Lets Linux and macOS build the net*-windows targets. -->
-    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <MinVerTagPrefix></MinVerTagPrefix>
     <MinVerMinimumMajorMinor>0.1</MinVerMinimumMajorMinor>
     <MinVerAutoIncrement>patch</MinVerAutoIncrement>

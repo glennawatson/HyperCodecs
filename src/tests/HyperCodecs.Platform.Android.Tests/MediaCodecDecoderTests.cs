@@ -2,9 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-#if ANDROID
 using HyperCodecs.Platform.Video;
 using HyperCodecs.Platform.Video.AndroidMedia;
+using TUnit.Core.Enums;
 
 namespace HyperCodecs.Tests;
 
@@ -52,6 +52,7 @@ public sealed class MediaCodecDecoderTests
     [Test]
     [Arguments(VaTestStreams.H264File)]
     [Arguments(VaTestStreams.H265File)]
+    [RunOn(OS.Android)]
     public async Task Decode_Fixture_GivesFramesOfTheTrackSize(string file)
     {
         var track = VaTestStreams.VideoTrack(file);
@@ -71,6 +72,7 @@ public sealed class MediaCodecDecoderTests
     /// <summary>A packet whose length runs past its end is refused as invalid data.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
+    [RunOn(OS.Android)]
     public async Task Decode_PacketWithACutLength_IsRefused()
     {
         var track = VaTestStreams.VideoTrack(VaTestStreams.H264File);
@@ -86,4 +88,3 @@ public sealed class MediaCodecDecoderTests
         await Assert.That(() => decoder.Decode(packet, [])).Throws<InvalidDataException>();
     }
 }
-#endif

@@ -42,7 +42,6 @@ jobs:
     uses: glennawatson/actions-common/.github/workflows/workflow-common-release.yml@d84a85b414aba713042e7d624814f1ec06eed6c6 # main
     with:
       solutionFile: HyperCodecs.slnx
-      installWorkloads: true
       minverTagPrefix: ''
       minverMinimumMajorMinor: '0.1'
       minverAutoIncrement: patch

@@ -397,9 +397,9 @@ The package a project references decides the platform. They declare the same typ
 
 | Package | Target framework | Sound output (`IStreamingAudioOutput`) | Hardware video |
 |---|---|---|---|
-| `HyperCodecs.Platform.Windows` | `net10.0-windows10.0.19041.0`, `net11.0-windows10.0.19041.0` | WASAPI | Media Foundation |
+| `HyperCodecs.Platform.Windows` | `net10.0`, `net11.0` | WASAPI | Media Foundation |
 | `HyperCodecs.Platform.Mac`, `.iOS`, `.tvOS`, `.MacCatalyst` | `net10.0`, `net11.0` | Audio Toolbox | VideoToolbox |
-| `HyperCodecs.Platform.Android` | `net10.0-android36.0`, `net11.0-android37.0` | AudioTrack | MediaCodec |
+| `HyperCodecs.Platform.Android` | `net10.0`, `net11.0` | AAudio | MediaCodec |
 | `HyperCodecs.Platform.Linux` | `net10.0`, `net11.0` | PulseAudio or PipeWire | VA-API |
 
 The Apple packages share native bindings in `HyperCodecs.Platform.Apple`. Building these libraries requires only the .NET SDK. Audio Toolbox, VideoToolbox and Image I/O run on the Apple device.

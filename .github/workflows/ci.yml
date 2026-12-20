@@ -29,8 +29,6 @@ jobs:
       minverTagPrefix: ''
       testTimeout: '45m'
       uploadCodecov: false
-      installWorkloads: true
-      # Android still targets devices. Run the test projects directly.
       testProjects: 'tests/**/*.csproj'
       # The audio output tests talk to a PulseAudio server, which the setup app starts with a null output.
       linuxPackages: pulseaudio pulseaudio-utils
