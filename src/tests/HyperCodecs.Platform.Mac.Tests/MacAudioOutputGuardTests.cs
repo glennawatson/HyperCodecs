@@ -20,8 +20,8 @@ public sealed class MacAudioOutputGuardTests
     /// <summary>The samples in one buffer of the ring: 25 milliseconds.</summary>
     private const int BufferSamples = SampleRate / 40 * Channels;
 
-    /// <summary>The buffers in the ring. A write of this many does not wait, because every buffer is free.</summary>
-    private const int RingBuffers = 8;
+    /// <summary>The buffers of a write that is cancelled long before it ends: 20 seconds of sound.</summary>
+    private const int LongWriteBuffers = 800;
 
     /// <summary>More buffers than the ring holds.</summary>
     private const int MoreThanTheRing = 9;
@@ -63,9 +63,19 @@ public sealed class MacAudioOutputGuardTests
         await Assert.That(output.Start(SampleRate, Channels)).IsTrue();
         await Assert.That(output.Write(new float[BufferSamples], new(true))).IsFalse();
 
-        // A whole ring, so a pause shorter than the ring's playing time cannot let CoreAudio hand every buffer back before the read.
-        await Assert.That(output.Write(new float[BufferSamples * RingBuffers], CancellationToken.None)).IsTrue();
-        await Assert.That(output.Latency).IsGreaterThan(TimeSpan.Zero);
+        // The write refills the ring for as long as it runs. Sound that was all written before the read could finish playing first.
+        using var cancel = new CancellationTokenSource();
+        var write = Task.Run(() => output.Write(new float[BufferSamples * LongWriteBuffers], cancel.Token));
+        var latency = output.Latency;
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1));
+        while (latency == TimeSpan.Zero && !write.IsCompleted && await timer.WaitForNextTickAsync())
+        {
+            latency = output.Latency;
+        }
+
+        await cancel.CancelAsync();
+        await Assert.That(latency).IsGreaterThan(TimeSpan.Zero);
+        await Assert.That(await write).IsFalse();
     }
 
     /// <summary>With an output device, a buffer that belongs to another queue is refused and the write says so.</summary>
