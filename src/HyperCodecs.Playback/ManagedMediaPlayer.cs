@@ -8,6 +8,7 @@ using HyperCodecs;
 using HyperCodecs.Platform.Audio;
 using HyperCodecs.Video;
 using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Signals;
 
@@ -88,7 +89,12 @@ public sealed class ManagedMediaPlayer : MediaPlayerBase
         Volatile.Write(ref _clock, clock);
 
         // Decoding and the sound output block, so the playing gets a thread of its own, which unsubscribing stops.
-        return DedicatedThread.Run("HyperPdf media", token => PlayOnThread(new(this, path, start, pump, clock, token)));
+        return new FromAsyncSignal<string?>(token => Task.Factory.StartNew(
+            static state => ((RunRequest)state!).Play(),
+            new RunRequest(this, path, start, pump, clock, token),
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default));
     }
 
     /// <summary>Tells whether a sound track can be decoded.</summary>
@@ -239,7 +245,13 @@ public sealed class ManagedMediaPlayer : MediaPlayerBase
     /// <param name="Pump">Receives the pictures, or <see langword="null"/>.</param>
     /// <param name="Clock">The clock to play by.</param>
     /// <param name="Token">Stops the run.</param>
-    private sealed record RunRequest(ManagedMediaPlayer Player, string Path, TimeSpan Start, FramePump? Pump, PlaybackClock Clock, CancellationToken Token);
+    private sealed record RunRequest(ManagedMediaPlayer Player, string Path, TimeSpan Start, FramePump? Pump, PlaybackClock Clock, CancellationToken Token)
+    {
+        /// <summary>Plays the file on the calling thread.</summary>
+        /// <returns><see langword="null"/> when the file played to its end, or what went wrong.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal string? Play() => Player.PlayOnThread(this);
+    }
 
     /// <summary>What a file holds, found when it is opened.</summary>
     /// <param name="Info">The streams, length and size.</param>
