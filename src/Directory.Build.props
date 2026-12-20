@@ -4,19 +4,6 @@
     <LibraryTargetFrameworks>net10.0;net11.0</LibraryTargetFrameworks>
     <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
 
-    <!-- Each system has its own project, and each builds only that system's code. Windows has one target framework for each .NET
-         version. The Android SDK is not available on the Linux and Windows arm64 hosts (Linux arm64 cannot run its installer), so
-         the Android project builds its Android targets on every other host. The iOS, tvOS and Mac Catalyst projects build their
-         own targets on macOS and Windows only, and on other hosts they are plain .NET projects with no code of their own. -->
-    <HyperCodecsWindowsTargets>net10.0-windows10.0.19041.0;net11.0-windows10.0.19041.0</HyperCodecsWindowsTargets>
-    <HyperCodecsAndroidTargets>net10.0-android36.0;net11.0-android37</HyperCodecsAndroidTargets>
-    <HyperCodecsAndroidHost>true</HyperCodecsAndroidHost>
-    <HyperCodecsAndroidHost Condition="'$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64' and !$([MSBuild]::IsOsPlatform('OSX'))">false</HyperCodecsAndroidHost>
-    <HyperCodecsAppleHost>false</HyperCodecsAppleHost>
-    <HyperCodecsAppleHost Condition="$([MSBuild]::IsOsPlatform('Windows')) or $([MSBuild]::IsOsPlatform('OSX'))">true</HyperCodecsAppleHost>
-
-    <!-- Lets Linux and macOS build the net*-windows targets. -->
-    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <MinVerTagPrefix></MinVerTagPrefix>
     <MinVerMinimumMajorMinor>0.1</MinVerMinimumMajorMinor>
     <MinVerAutoIncrement>patch</MinVerAutoIncrement>

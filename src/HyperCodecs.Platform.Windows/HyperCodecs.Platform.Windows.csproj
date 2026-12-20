@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>$(HyperCodecsWindowsTargets)</TargetFrameworks>
     <Description>WASAPI sound output, Media Foundation hardware video decoding and Windows Imaging Component image codecs for HyperCodecs on Windows.</Description>
     <RootNamespace>HyperCodecs.Platform</RootNamespace>
   </PropertyGroup>

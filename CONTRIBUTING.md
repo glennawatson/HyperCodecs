@@ -36,7 +36,9 @@ dotnet build HyperCodecs.slnx -v q --nologo
 dotnet test --project "$PWD/tests/HyperCodecs.Tests/HyperCodecs.Tests.csproj" -v q --nologo
 ```
 
-The Linux, Windows and macOS test projects run on their own system only; on the others they are only compiled. Run the one for your system the same way. The Windows tests target the `net*-windows` frameworks.
+The solution builds for plain .NET 10 and 11. Linux, Windows and macOS tests run on their own systems. Android buffer and validation tests also run on desktop hosts.
+
+For Android, iOS or tvOS changes, CI runs the same test sources on the matching emulator or simulator. Shared Apple changes run on both iPhone and Apple TV. Only the launchers under `src/devices` need mobile workloads. The shared workflow supplies `AndroidDeviceTarget` or `AppleDeviceTarget` when it packages a launcher.
 
 For a focused run, add `-f net11.0` and pass `-- --treenode-filter '/*/*/ClassName/*'` after the test command. The solution uses Microsoft.Testing.Platform. Keep analyzers enabled and fix their findings in code. Optional hardware tests skip when the device or system library is unavailable. Changes that affect a platform-specific build also need verification on that target.
 

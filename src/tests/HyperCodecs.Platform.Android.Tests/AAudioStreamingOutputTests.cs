@@ -2,13 +2,14 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-#if ANDROID
+using HyperCodecs.Platform.Audio;
 using HyperCodecs.Platform.Audio.AndroidMedia;
+using TUnit.Core.Enums;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Checks the AudioTrack output plays silence on the device, as the other platforms' outputs do.</summary>
-public sealed class AudioTrackStreamingOutputTests
+/// <summary>Checks the AAudio output lifecycle and playback on Android devices.</summary>
+public sealed class AAudioStreamingOutputTests
 {
     /// <summary>The sample rate of the test stream.</summary>
     private const int SampleRate = 48_000;
@@ -30,7 +31,7 @@ public sealed class AudioTrackStreamingOutputTests
     [Test]
     public async Task NeverStarted_HasNoLatencyAndWritesNothing()
     {
-        using var output = new AudioTrackStreamingOutput();
+        using var output = PlatformAudioOutputs.Create()!;
 
         await Assert.That(output.Latency).IsEqualTo(TimeSpan.Zero);
         await Assert.That(output.Write(Silence(Stereo), CancellationToken.None)).IsFalse();
@@ -44,9 +45,35 @@ public sealed class AudioTrackStreamingOutputTests
     [Test]
     public async Task Start_ChannelCountNotPlayed_IsRefused()
     {
-        using var output = new AudioTrackStreamingOutput();
+        using var output = new AAudioStreamingOutput<NativeMethods>();
 
         await Assert.That(output.Start(SampleRate, Unplayed)).IsFalse();
+    }
+
+    /// <summary>Partial writes advance by whole frames and flushing clears buffered latency.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task PartialWrites_AdvanceAndFlush()
+    {
+        using var output = new AAudioStreamingOutput<SimulatedAAudio>();
+        await Assert.That(output.Start(0, Stereo)).IsFalse();
+        await Assert.That(output.Start(SampleRate, Unplayed)).IsFalse();
+        await Assert.That(output.Start(1, Stereo)).IsFalse();
+        await Assert.That(output.Start(SampleRate, Stereo)).IsTrue();
+        const int UnsupportedRate = 4_000;
+        await Assert.That(output.Start(UnsupportedRate, Stereo)).IsFalse();
+        await Assert.That(output.Write([0, 0], CancellationToken.None)).IsFalse();
+        await Assert.That(output.Start(SampleRate, Stereo)).IsTrue();
+        await Assert.That(output.Write([0], CancellationToken.None)).IsFalse();
+        await Assert.That(output.Write([0, 0], new(true))).IsFalse();
+        await Assert.That(output.Write([0, 0, float.NaN, 0], CancellationToken.None)).IsFalse();
+        await Assert.That(output.Latency).IsEqualTo(TimeSpan.FromSeconds(1.0 / SampleRate));
+        output.Flush();
+        await Assert.That(output.Latency).IsEqualTo(TimeSpan.Zero);
+        await Assert.That(output.Write(Silence(Stereo), CancellationToken.None)).IsTrue();
+        await Assert.That(output.Latency).IsEqualTo(TimeSpan.FromSeconds(Seconds));
+        output.Close();
+        await Assert.That(output.Latency).IsEqualTo(TimeSpan.Zero);
     }
 
     /// <summary>Silence plays, the output flushes and restarts, and closing stops it.</summary>
@@ -56,9 +83,10 @@ public sealed class AudioTrackStreamingOutputTests
     [Arguments(1)]
     [Arguments(Stereo)]
     [Arguments(FivePointOne)]
+    [RunOn(OS.Android)]
     public async Task Start_Write_FlushAndClose_PlaySilence(int channels)
     {
-        using var output = new AudioTrackStreamingOutput();
+        using var output = new AAudioStreamingOutput<NativeMethods>();
         await Assert.That(output.IsAvailable).IsTrue();
         if (!output.Start(SampleRate, channels))
         {
@@ -77,9 +105,10 @@ public sealed class AudioTrackStreamingOutputTests
     /// <summary>A write with a token that is already cancelled gives up at once.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
+    [RunOn(OS.Android)]
     public async Task Write_AlreadyCancelled_ReturnsFalse()
     {
-        using var output = new AudioTrackStreamingOutput();
+        using var output = new AAudioStreamingOutput<NativeMethods>();
         if (!output.Start(SampleRate, Stereo))
         {
             Skip.Test("This device could not open an audio track for the format.");
@@ -96,4 +125,3 @@ public sealed class AudioTrackStreamingOutputTests
     /// <returns>The samples.</returns>
     private static float[] Silence(int channels) => new float[(int)(SampleRate * Seconds) * channels];
 }
-#endif

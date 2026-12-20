@@ -12,6 +12,9 @@ namespace HyperCodecs.Platform;
 /// <summary>Uses only the Windows codecs built into Windows Imaging Component.</summary>
 internal static class SystemImageCodecs
 {
+    /// <summary>Reason returned when COM is unavailable on this host.</summary>
+    private const string Unavailable = "Windows Imaging Component requires Windows.";
+
     /// <summary>Reads the dimensions of the first physical frame without copying its pixels.</summary>
     /// <param name="source">The encoded image.</param>
     /// <param name="size">The first frame size on success.</param>
@@ -43,6 +46,13 @@ internal static class SystemImageCodecs
     /// <returns>Whether the complete encoded file was written.</returns>
     internal static bool TryEncode(ImageFileFormat format, ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, out string? reason, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!OperatingSystem.IsWindows())
+        {
+            reason = Unavailable;
+            return false;
+        }
+
         if (!WicFormats.TryGetEncoder(format, out var encoding))
         {
             reason = "The Windows image backend does not write this format.";
@@ -72,6 +82,12 @@ internal static class SystemImageCodecs
     {
         cancellationToken.ThrowIfCancellationRequested();
         size = default;
+        if (!OperatingSystem.IsWindows())
+        {
+            reason = Unavailable;
+            return false;
+        }
+
         if (!WicFormats.TryGetDecoder(source, out var decoder))
         {
             reason = "The image has no recognized signature for a built-in Windows decoder.";

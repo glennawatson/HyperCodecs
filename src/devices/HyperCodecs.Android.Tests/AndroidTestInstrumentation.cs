@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 #if ANDROID
+using System.Diagnostics;
 using Android.App;
 using Android.OS;
 using Android.Runtime;
@@ -16,6 +17,7 @@ namespace HyperCodecs.Tests;
 /// <see cref="AndroidTestStatusReporter"/>, and finishes with the totals and the TRX report the Android SDK's test runner reads.
 /// </summary>
 [Instrumentation(Name = "com.glennawatson.hypercodecs.platform.android.tests.AndroidTestInstrumentation")]
+[DebuggerDisplay("Android instrumentation, list tests = {_listTests}")]
 public sealed class AndroidTestInstrumentation : Instrumentation
 {
     /// <summary>The argument <c>dotnet test --list-tests</c> passes to the instrumentation.</summary>
@@ -69,9 +71,16 @@ public sealed class AndroidTestInstrumentation : Instrumentation
     /// <summary>Finds the TRX report a run wrote.</summary>
     /// <param name="resultsDirectory">The folder for the TRX report.</param>
     /// <returns>The report's path, or <see langword="null"/> when there is none.</returns>
-    private static string? FindReport(string resultsDirectory) => Directory.Exists(resultsDirectory)
-        ? Directory.EnumerateFiles(resultsDirectory, TrxPattern).FirstOrDefault()
-        : null;
+    private static string? FindReport(string resultsDirectory)
+    {
+        if (!Directory.Exists(resultsDirectory))
+        {
+            return null;
+        }
+
+        using var reports = Directory.EnumerateFiles(resultsDirectory, TrxPattern).GetEnumerator();
+        return reports.MoveNext() ? reports.Current : null;
+    }
 
     /// <summary>Copies the fixtures the app carries as assets to the folder the tests open them from.</summary>
     /// <returns>A task that completes when every fixture is copied.</returns>

@@ -138,6 +138,11 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
     /// <inheritdoc/>
     public bool Start(int sampleRate, int channels)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
         lock (_gate)
         {
             CloseLocked();
@@ -232,6 +237,11 @@ internal sealed unsafe class WasapiStreamingAudioOutput : IStreamingAudioOutput
     /// <returns><see langword="true"/> when there is a default output device.</returns>
     internal static bool IsAvailableOn(Guid enumeratorClass)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
         var initialized = NativeMethods.ComInitializeExtended(0, MultiThreaded);
         try
         {
