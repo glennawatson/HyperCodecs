@@ -57,6 +57,24 @@ public sealed class PackBitsTests
         await Assert.That(() => PackBits.Decode(source, new byte[RowBytes], rows, cancellationToken)).Throws<InvalidDataException>();
     }
 
+    /// <summary>Checks that asking for capacity for a huge row does not wrap to a smaller length.</summary>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    public async Task GetMaximumEncodedLength_HugeRow_Throws() =>
+        await Assert.That(static () => PackBits.GetMaximumEncodedLength(int.MaxValue, int.MaxValue)).Throws<ArgumentOutOfRangeException>();
+
+    /// <summary>Checks the encoder refuses an overlapping buffer or a nonempty destination that is too short.</summary>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task Encode_InvalidDestination_ThrowsWithoutChangingTheSource(CancellationToken cancellationToken)
+    {
+        byte[] source = [0xA6];
+        await Assert.That(() => PackBits.Encode(source, 1, source, cancellationToken)).Throws<ArgumentException>();
+        await Assert.That(() => PackBits.Encode(source, 1, new byte[1], cancellationToken)).Throws<ArgumentException>();
+        await Assert.That(Convert.ToHexString(source)).IsEqualTo("A6");
+    }
+
     /// <summary>Checks that rows with runs and literals survive encoding, fit the stated bound, and match the counting pass.</summary>
     [Test]
     public void Encode_GeneratedRows_RoundTripWithinTheBound() =>

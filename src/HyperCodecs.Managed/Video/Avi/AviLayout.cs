@@ -61,7 +61,7 @@ internal readonly record struct AviLayout(
     /// <param name="size">The source dimensions.</param>
     /// <returns>The number of bytes in one frame.</returns>
     /// <exception cref="ArgumentOutOfRangeException">A dimension or the total frame size exceeds its supported range.</exception>
-    private static uint CalculateFrameBytes(ImageSize size)
+    internal static uint CalculateFrameBytes(ImageSize size)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Width, nameof(size));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height, nameof(size));
@@ -76,7 +76,7 @@ internal readonly record struct AviLayout(
     /// <param name="rate">The exact frame rate.</param>
     /// <returns>The frame duration rounded to the nearest microsecond.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The rate is zero or its duration cannot be represented.</exception>
-    private static uint CalculateInterval(AviFrameRate rate)
+    internal static uint CalculateInterval(AviFrameRate rate)
     {
         ArgumentOutOfRangeException.ThrowIfZero(rate.Numerator, nameof(rate));
         ArgumentOutOfRangeException.ThrowIfZero(rate.Denominator, nameof(rate));
@@ -91,7 +91,7 @@ internal readonly record struct AviLayout(
     /// <param name="frameChunkBytes">The frame payload and chunk header length.</param>
     /// <returns>The AVI main header's approximate maximum data rate.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The byte rate cannot fit the AVI main header.</exception>
-    private static uint CalculateByteRate(AviFrameRate rate, uint frameChunkBytes)
+    internal static uint CalculateByteRate(AviFrameRate rate, uint frameChunkBytes)
     {
         var byteRate = (((ulong)frameChunkBytes * rate.Numerator) + rate.Denominator - 1) / rate.Denominator;
         ArgumentOutOfRangeException.ThrowIfGreaterThan(byteRate, uint.MaxValue, nameof(rate));

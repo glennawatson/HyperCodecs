@@ -102,31 +102,11 @@ internal static class NetpbmEncoder
         }
     }
 
-    /// <summary>Writes a bitmap row in bounded chunks without padding between chunks.</summary>
-    /// <param name="pixels">One row of packed RGBA pixels.</param>
-    /// <param name="destination">The writer receiving the row.</param>
-    /// <param name="cancellationToken">Cancels raster writing.</param>
-    private static void WriteBitmapRow(ReadOnlySpan<byte> pixels, IBufferWriter<byte> destination, CancellationToken cancellationToken)
-    {
-        const int BitsPerByte = NetpbmGrayRaster.BitsPerByte;
-        while (!pixels.IsEmpty)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            // The chunk size is a multiple of eight RGBA pixels, so only the row tail needs padding.
-            var length = Math.Min(pixels.Length, RasterChunkBytes);
-            var packedLength = ((length / PixelSizes.RgbaBytes) + BitsPerByte - 1) / BitsPerByte;
-            NetpbmGrayRaster.WriteBitmap(pixels[..length], destination.GetSpan(packedLength)[..packedLength], vectorize: true);
-            destination.Advance(packedLength);
-            pixels = pixels[length..];
-        }
-    }
-
     /// <summary>Writes a single invariant ASCII header before the raster bytes.</summary>
     /// <param name="size">The image dimensions.</param>
     /// <param name="destination">The writer receiving the image.</param>
-    /// <param name="magicDigit">The ASCII digit identifying the raw Netpbm format.</param>
-    private static void WriteHeader(ImageSize size, IBufferWriter<byte> destination, char magicDigit)
+    /// <param name="magicDigit">The ASCII digit identifying the Netpbm format.</param>
+    internal static void WriteHeader(ImageSize size, IBufferWriter<byte> destination, char magicDigit)
     {
         // PBM: The Layout. PGM and PPM: The Format, Minimal Subset.
         // https://netpbm.sourceforge.net/doc/pbm.html#layout
@@ -155,10 +135,30 @@ internal static class NetpbmEncoder
             AppendNumber(header, ref length, size.Width);
             Append(header, ref length, " "u8);
             AppendNumber(header, ref length, size.Height);
-            Append(header, ref length, magicDigit == '4' ? "\n"u8 : "\n255\n"u8);
+            Append(header, ref length, magicDigit is '1' or '4' ? "\n"u8 : "\n255\n"u8);
         }
 
         destination.Advance(length);
+    }
+
+    /// <summary>Writes a bitmap row in bounded chunks without padding between chunks.</summary>
+    /// <param name="pixels">One row of packed RGBA pixels.</param>
+    /// <param name="destination">The writer receiving the row.</param>
+    /// <param name="cancellationToken">Cancels raster writing.</param>
+    private static void WriteBitmapRow(ReadOnlySpan<byte> pixels, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    {
+        const int BitsPerByte = NetpbmGrayRaster.BitsPerByte;
+        while (!pixels.IsEmpty)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // The chunk size is a multiple of eight RGBA pixels, so only the row tail needs padding.
+            var length = Math.Min(pixels.Length, RasterChunkBytes);
+            var packedLength = ((length / PixelSizes.RgbaBytes) + BitsPerByte - 1) / BitsPerByte;
+            NetpbmGrayRaster.WriteBitmap(pixels[..length], destination.GetSpan(packedLength)[..packedLength], vectorize: true);
+            destination.Advance(packedLength);
+            pixels = pixels[length..];
+        }
     }
 
     /// <summary>Copies literal header text after the bytes already written.</summary>

@@ -36,6 +36,22 @@ public sealed class DcxEncoderTests
     /// <summary>The maximum generated page height.</summary>
     private const int HeightVariations = 7;
 
+    /// <summary>Checks the ordinary image writer can produce a complete single-page DCX.</summary>
+    /// <param name="cancellationToken">Cancels encoding and decoding.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task EncodeSinglePage_FromPixels_RoundTripsColour(CancellationToken cancellationToken)
+    {
+        var size = new ImageSize(1, 1);
+        var writer = new ArrayBufferWriter<byte>();
+        ImageEncoders.Encode(".dcx", Convert.FromHexString("C0123400"), size, writer, cancellationToken);
+        var decoded = ImageDecoders.Load(writer.WrittenMemory, cancellationToken);
+
+        await Assert.That(DcxImages.GetPageCount(writer.WrittenSpan, cancellationToken)).IsEqualTo(1);
+        await Assert.That(decoded.Size).IsEqualTo(size);
+        await Assert.That(Convert.ToHexString(decoded.Pixels.Span)).IsEqualTo("C01234FF");
+    }
+
     /// <summary>Verifies the little-endian offsets, zero terminator and untouched page bytes with a prefixed writer.</summary>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>

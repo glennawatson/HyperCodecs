@@ -4,7 +4,7 @@
 
 using System.Buffers;
 using BenchmarkDotNet.Attributes;
-using HyperCodecs.Images.Bmp;
+using HyperCodecs.Images;
 
 namespace HyperCodecs.Benchmarks;
 
@@ -60,7 +60,7 @@ public class BmpRunLength8EncoderBenchmarks
     public int EncodeRunLength8()
     {
         _writer.ResetWrittenCount();
-        BmpRunLength8Encoder.Encode(_indices, new(Width, Height), _palette, _writer, CancellationToken.None);
+        BmpImages.EncodeRunLength8(_indices, new(Width, Height), _palette, _writer, CancellationToken.None);
         return _writer.WrittenCount;
     }
 }

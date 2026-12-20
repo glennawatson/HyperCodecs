@@ -3,7 +3,6 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers;
-using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -13,46 +12,10 @@ namespace HyperCodecs.Images.Bmp;
 internal static class BmpEncoder
 {
     /// <summary>The number of bytes preceding the first pixel.</summary>
-    internal const int HeaderLength = BmpFileHeader.Length + DibLength;
-
-    /// <summary>The length of BITMAPV4HEADER.</summary>
-    private const int DibLength = 108;
+    internal const int HeaderLength = BmpFileHeader.Length + BmpHeader.V4Length;
 
     /// <summary>The largest pixel span requested from the caller's writer.</summary>
     private const int MaximumChunkBytes = 16_384;
-
-    /// <summary>The offset of bfOffBits within BITMAPFILEHEADER.</summary>
-    private const int FileOffsetField = 10;
-
-    /// <summary>The offset of bV4Height within BITMAPV4HEADER.</summary>
-    private const int HeightField = 8;
-
-    /// <summary>The offset of bV4Planes within BITMAPV4HEADER.</summary>
-    private const int PlanesField = 12;
-
-    /// <summary>The offset of bV4BitCount within BITMAPV4HEADER.</summary>
-    private const int DepthField = 14;
-
-    /// <summary>The offset of bV4V4Compression within BITMAPV4HEADER.</summary>
-    private const int CompressionField = 16;
-
-    /// <summary>The offset of bV4SizeImage within BITMAPV4HEADER.</summary>
-    private const int ImageLengthField = 20;
-
-    /// <summary>The offset of bV4RedMask within BITMAPV4HEADER.</summary>
-    private const int RedMaskField = 40;
-
-    /// <summary>The offset of bV4GreenMask within BITMAPV4HEADER.</summary>
-    private const int GreenMaskField = 44;
-
-    /// <summary>The offset of bV4BlueMask within BITMAPV4HEADER.</summary>
-    private const int BlueMaskField = 48;
-
-    /// <summary>The offset of bV4AlphaMask within BITMAPV4HEADER.</summary>
-    private const int AlphaMaskField = 52;
-
-    /// <summary>The offset of bV4CSType within BITMAPV4HEADER.</summary>
-    private const int ColourSpaceField = 56;
 
     /// <summary>The red bits of a little-endian BGRA pixel.</summary>
     private const uint RedMask = 0x00FF0000;
@@ -66,9 +29,6 @@ internal static class BmpEncoder
     /// <summary>The alpha bits of a little-endian BGRA pixel.</summary>
     private const uint AlphaMask = 0xFF000000;
 
-    /// <summary>The Windows LCS_sRGB colour space identifier.</summary>
-    private const uint Srgb = 0x73524742;
-
     /// <summary>The shift between red and blue in a packed pixel.</summary>
     private const int SwapShift = 16;
 
@@ -78,16 +38,36 @@ internal static class BmpEncoder
     /// <summary>The byte offset of alpha in either pixel order.</summary>
     private const int AlphaByte = 3;
 
+    /// <summary>Writes a 24-bit bitmap for opaque pixels or a V4 bitmap with alpha.</summary>
+    /// <param name="pixels">The validated packed top-down RGBA8 pixels.</param>
+    /// <param name="size">The validated image dimensions.</param>
+    /// <param name="destination">The writer that receives the BMP file.</param>
+    /// <param name="cancellationToken">Cancels scanning and output.</param>
+    internal static void EncodeSmallest(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    {
+        if (IsOpaque(pixels, cancellationToken))
+        {
+            var header = new BmpHeader(size, BmpHeader.InformationLength, BmpHeader.BlueGreenRedDepth, BmpCompression.RedGreenBlue, TopDown: false);
+            BmpOpaqueEncoder.Encode(pixels, header, PixelSizes.RgbaBytes, destination, cancellationToken);
+            return;
+        }
+
+        Encode(pixels, size, destination, cancellationToken);
+    }
+
     /// <summary>Appends a BMP file without changing the input pixels or premultiplying alpha.</summary>
-    /// <param name="pixels">The packed top-down RGBA8 pixels validated by the dispatcher.</param>
+    /// <param name="pixels">The packed top-down RGBA8 pixels.</param>
     /// <param name="size">The validated image dimensions.</param>
     /// <param name="destination">The writer that receives the BMP file.</param>
     /// <param name="cancellationToken">Cancels header and pixel output.</param>
     internal static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(destination);
         var imageLength = size.RedGreenBlueAlphaByteCount;
-        WriteHeader(destination, size, imageLength);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, imageLength);
+        var header = new BmpHeader(size, BmpHeader.V4Length, BmpHeader.DoubleWordDepth, BmpCompression.BitFields, TopDown: true);
+        BmpOutputHeader.Write(destination, header, (uint)imageLength, [], [RedMask, GreenMask, BlueMask, AlphaMask]);
         var rowBytes = size.Width * PixelSizes.RgbaBytes;
         for (var offset = 0; offset < imageLength; offset += rowBytes)
         {
@@ -95,42 +75,56 @@ internal static class BmpEncoder
         }
     }
 
-    /// <summary>Writes BITMAPFILEHEADER and the following BITMAPV4HEADER.</summary>
-    /// <param name="destination">The writer positioned at the start of the file.</param>
-    /// <param name="size">The image dimensions.</param>
-    /// <param name="imageLength">The total length of the stored rows.</param>
-    private static void WriteHeader(IBufferWriter<byte> destination, ImageSize size, int imageLength)
+    /// <summary>Checks whether the fourth channel can be omitted without changing any pixels.</summary>
+    /// <param name="pixels">The packed RGBA8 raster.</param>
+    /// <param name="cancellationToken">Cancels the scan between blocks.</param>
+    /// <returns>Whether every alpha byte is fully opaque.</returns>
+    private static bool IsOpaque(ReadOnlySpan<byte> pixels, CancellationToken cancellationToken)
     {
-        var header = destination.GetSpan(HeaderLength)[..HeaderLength];
-        header.Clear();
+        while (!pixels.IsEmpty)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var length = Math.Min(pixels.Length, MaximumChunkBytes);
+            if (!BlockIsOpaque(pixels[..length]))
+            {
+                return false;
+            }
 
-        // BITMAPFILEHEADER, Members: bfOffBits is relative to the start of the file.
-        "BM"u8.CopyTo(header);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[sizeof(ushort)..], (uint)imageLength + HeaderLength);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[FileOffsetField..], HeaderLength);
-        WriteDib(header[BmpFileHeader.Length..], size, imageLength);
-        destination.Advance(HeaderLength);
+            pixels = pixels[length..];
+        }
+
+        return true;
     }
 
-    /// <summary>Describes double word-aligned, byte-wide colour channels with explicit alpha.</summary>
-    /// <param name="header">The cleared V4 information header.</param>
-    /// <param name="size">The image dimensions.</param>
-    /// <param name="imageLength">The total length of the stored rows.</param>
-    private static void WriteDib(Span<byte> header, ImageSize size, int imageLength)
+    /// <summary>Checks every alpha byte in a bounded block.</summary>
+    /// <param name="pixels">A block of packed RGBA8 pixels.</param>
+    /// <returns>Whether every alpha byte is fully opaque.</returns>
+    private static bool BlockIsOpaque(ReadOnlySpan<byte> pixels)
     {
-        // BITMAPV4HEADER, Members: negative bV4Height stores rows top-down with BI_BITFIELDS.
-        BinaryPrimitives.WriteUInt32LittleEndian(header, DibLength);
-        BinaryPrimitives.WriteInt32LittleEndian(header[sizeof(uint)..], size.Width);
-        BinaryPrimitives.WriteInt32LittleEndian(header[HeightField..], -size.Height);
-        BinaryPrimitives.WriteUInt16LittleEndian(header[PlanesField..], 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(header[DepthField..], BmpHeader.DoubleWordDepth);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[CompressionField..], (uint)BmpCompression.BitFields);
-        BinaryPrimitives.WriteInt32LittleEndian(header[ImageLengthField..], imageLength);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[RedMaskField..], RedMask);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[GreenMaskField..], GreenMask);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[BlueMaskField..], BlueMask);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[AlphaMaskField..], AlphaMask);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[ColourSpaceField..], Srgb);
+        if (Vector128.IsHardwareAccelerated)
+        {
+            var mask = Vector128.Create((byte)0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF);
+            while (pixels.Length >= Vector128<byte>.Count)
+            {
+                var pixel = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(pixels));
+                if (!Vector128.EqualsAll(pixel & mask, mask))
+                {
+                    return false;
+                }
+
+                pixels = pixels[Vector128<byte>.Count..];
+            }
+        }
+
+        for (var offset = AlphaByte; offset < pixels.Length; offset += PixelSizes.RgbaBytes)
+        {
+            if (pixels[offset] != byte.MaxValue)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Writes one scanline in bounded blocks without requesting a contiguous whole image.</summary>

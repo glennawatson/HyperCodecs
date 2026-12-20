@@ -42,13 +42,31 @@ internal static class PcxEncoder
     internal static void Encode(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
+        ValidateInput(pixels, size, cancellationToken);
+        Write(pixels, size, destination, cancellationToken);
+    }
+
+    /// <summary>Checks the PCX dimensions and input length before any output is written.</summary>
+    /// <param name="pixels">The RGBA8 input.</param>
+    /// <param name="size">The raster dimensions.</param>
+    /// <param name="cancellationToken">Cancels validation.</param>
+    internal static void ValidateInput(ReadOnlySpan<byte> pixels, ImageSize size, CancellationToken cancellationToken)
+    {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Width);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Width, MaximumWidth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size.Height, MaximumHeight);
         ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, size.RedGreenBlueAlphaByteCount, nameof(pixels));
         cancellationToken.ThrowIfCancellationRequested();
+    }
 
+    /// <summary>Writes one complete PCX file from a validated raster.</summary>
+    /// <param name="pixels">The RGBA8 pixels.</param>
+    /// <param name="size">The validated image dimensions.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    internal static void Write(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    {
         var stride = (ushort)(size.Width + (size.Width & 1));
         PcxHeader.WriteRedGreenBlue(destination.GetSpan(PcxHeader.Length)[..PcxHeader.Length], size, stride);
         destination.Advance(PcxHeader.Length);

@@ -4,6 +4,7 @@
 
 using System.Buffers;
 using System.Buffers.Binary;
+using HyperCodecs.H265;
 using HyperCodecs.Platform.Video;
 
 namespace HyperCodecs.Tests;
@@ -19,6 +20,16 @@ internal static class VaTestStreams
 
     /// <summary>The bytes of a NAL unit length in the packets the tests build.</summary>
     private const int LengthBytes = 4;
+
+    /// <summary>Makes a picture parameter set with otherwise neutral settings for a buffer layout test.</summary>
+    /// <param name="tiles">The number and spacing of tiles.</param>
+    /// <returns>The picture parameter set.</returns>
+    internal static H265PictureParameterSet PictureParameters(H265TileSpec tiles)
+    {
+        const int TransformSkipLog2 = 2;
+        H265PictureParameterSetRange range = new(TransformSkipLog2, false, false, 0, [], [], 0, 0);
+        return new(0, 0, default, 0, 1, 1, default, tiles, default, null, 1, range);
+    }
 
     /// <summary>Opens a fixture and gives its first video track.</summary>
     /// <param name="file">The fixture's file name.</param>

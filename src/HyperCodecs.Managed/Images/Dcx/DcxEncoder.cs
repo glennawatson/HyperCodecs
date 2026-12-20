@@ -33,6 +33,21 @@ internal static class DcxEncoder
         }
     }
 
+    /// <summary>Writes a single-page DCX from straight RGBA8 pixels, discarding alpha.</summary>
+    /// <param name="pixels">The top-down RGBA8 raster.</param>
+    /// <param name="size">The raster dimensions.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels validation and output.</param>
+    internal static void EncodeSinglePage(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    {
+        PcxEncoder.ValidateInput(pixels, size, cancellationToken);
+        var entries = StartDirectory(destination);
+        BinaryPrimitives.WriteUInt32LittleEndian(entries, DcxPageTable.MaximumHeaderBytes);
+        entries[sizeof(uint)..].Clear();
+        destination.Advance(DcxPageTable.MaximumHeaderBytes);
+        PcxEncoder.Write(pixels, size, destination, cancellationToken);
+    }
+
     /// <summary>Checks each page header and offset before requesting output space.</summary>
     /// <param name="pages">The complete PCX files to wrap.</param>
     /// <param name="cancellationToken">Cancels validation.</param>
@@ -61,9 +76,7 @@ internal static class DcxEncoder
     private static void WriteHeader(ReadOnlySpan<ReadOnlyMemory<byte>> pages, IBufferWriter<byte> destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var header = destination.GetSpan(DcxPageTable.MaximumHeaderBytes)[..DcxPageTable.MaximumHeaderBytes];
-        BinaryPrimitives.WriteUInt32LittleEndian(header, DcxPageTable.Signature);
-        var entries = header[sizeof(uint)..];
+        var entries = StartDirectory(destination);
         var offset = (ulong)DcxPageTable.MaximumHeaderBytes;
         foreach (var page in pages)
         {
@@ -74,6 +87,16 @@ internal static class DcxEncoder
 
         entries.Clear();
         destination.Advance(DcxPageTable.MaximumHeaderBytes);
+    }
+
+    /// <summary>Writes the file signature and reserves the fixed-length page table.</summary>
+    /// <param name="destination">The output writer.</param>
+    /// <returns>The entries following the signature.</returns>
+    private static Span<byte> StartDirectory(IBufferWriter<byte> destination)
+    {
+        var header = destination.GetSpan(DcxPageTable.MaximumHeaderBytes)[..DcxPageTable.MaximumHeaderBytes];
+        BinaryPrimitives.WriteUInt32LittleEndian(header, DcxPageTable.Signature);
+        return header[sizeof(uint)..];
     }
 
     /// <summary>Copies a PCX file in bounded chunks without requesting a page-sized output buffer.</summary>

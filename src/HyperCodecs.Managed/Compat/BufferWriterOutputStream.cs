@@ -2,15 +2,13 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See LICENSE.md in the project root for full license information.
 
-#if !NET11_0_OR_GREATER
 using System.Buffers;
-using System.IO.Compression;
 
 namespace HyperCodecs.Compat;
 
 /// <summary>Adapts the compressed output to the stream API without owning the writer.</summary>
 /// <param name="destination">The compressed output.</param>
-internal sealed class ZlibMemberOutputStream(IBufferWriter<byte> destination) : Stream
+internal sealed class BufferWriterOutputStream(IBufferWriter<byte> destination) : Stream
 {
     /// <inheritdoc/>
     public override bool CanRead => false;
@@ -32,7 +30,7 @@ internal sealed class ZlibMemberOutputStream(IBufferWriter<byte> destination) : 
     }
 
     /// <summary>Gets or sets the compressor for the current member.</summary>
-    internal ZLibStream? Encoder { get; set; }
+    internal Stream? Encoder { get; set; }
 
     /// <inheritdoc/>
     public override void Flush()
@@ -84,4 +82,3 @@ internal sealed class ZlibMemberOutputStream(IBufferWriter<byte> destination) : 
         base.Dispose(disposing);
     }
 }
-#endif

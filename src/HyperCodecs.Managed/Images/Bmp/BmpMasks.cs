@@ -52,6 +52,23 @@ internal readonly record struct BmpMasks(BmpChannel Red, BmpChannel Green, BmpCh
         return ReadMasks(masks, explicitAlpha, header.BitsPerPixel);
     }
 
+    /// <summary>Validates masks for the specified storage depth.</summary>
+    /// <param name="masks">The requested channel masks.</param>
+    /// <param name="explicitAlpha">Whether an alpha mask is required.</param>
+    /// <param name="depth">The stored pixel bit depth.</param>
+    /// <returns>The validated channels.</returns>
+    /// <exception cref="InvalidDataException">The masks do not define a valid bitmap sample.</exception>
+    internal static BmpMasks Validate(BmpChannelMasks masks, bool explicitAlpha, int depth)
+    {
+        if (masks.Red == 0 || masks.Green == 0 || masks.Blue == 0 || (explicitAlpha && masks.Alpha == 0))
+        {
+            throw new InvalidDataException("A required BMP channel mask is empty.");
+        }
+
+        ValidateNonOverlapping(masks.Red, masks.Green, masks.Blue, masks.Alpha, depth);
+        return new(BmpChannel.Create(masks.Red), BmpChannel.Create(masks.Green), BmpChannel.Create(masks.Blue), BmpChannel.Create(masks.Alpha));
+    }
+
     /// <summary>Returns the RGBA8 bytes as a little-endian word.</summary>
     /// <param name="sample">The packed pixel sample.</param>
     /// <returns>The red, green, blue and alpha bytes.</returns>
@@ -93,13 +110,7 @@ internal readonly record struct BmpMasks(BmpChannel Red, BmpChannel Green, BmpCh
         var green = BinaryPrimitives.ReadUInt32LittleEndian(source[GreenField..]);
         var blue = BinaryPrimitives.ReadUInt32LittleEndian(source[BlueField..]);
         var alpha = source.Length == RedGreenBlueAlphaMaskLength ? BinaryPrimitives.ReadUInt32LittleEndian(source[AlphaField..]) : 0U;
-        if (red == 0 || green == 0 || blue == 0 || (explicitAlpha && alpha == 0))
-        {
-            throw new InvalidDataException("A required BMP channel mask is empty.");
-        }
-
-        ValidateNonOverlapping(red, green, blue, alpha, depth);
-        return new(BmpChannel.Create(red), BmpChannel.Create(green), BmpChannel.Create(blue), BmpChannel.Create(alpha));
+        return Validate(new(red, green, blue, alpha), explicitAlpha, depth);
     }
 
     /// <summary>Rejects bits used by multiple channels or outside the sample.</summary>

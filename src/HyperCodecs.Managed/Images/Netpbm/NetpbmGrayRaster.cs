@@ -16,7 +16,7 @@ internal static class NetpbmGrayRaster
     internal const int BitsPerByte = 8;
 
     /// <summary>The first grayscale sample that produces a white PBM pixel.</summary>
-    private const byte WhiteThreshold = 128;
+    internal const byte WhiteThreshold = 128;
 
     /// <summary>The number of fractional bits in the BT.709 luma weights.</summary>
     private const int WeightBits = 16;
@@ -102,6 +102,13 @@ internal static class NetpbmGrayRaster
         PackBitmapTail(source, destination);
     }
 
+    /// <summary>Computes the rounded BT.709 luma of one encoded RGB pixel.</summary>
+    /// <param name="pixel">The span beginning with the pixel.</param>
+    /// <returns>The grayscale sample.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static byte GrayPixel(ReadOnlySpan<byte> pixel) =>
+        (byte)(((pixel[0] * RedWeight) + (pixel[1] * GreenWeight) + (pixel[Blue] * BlueWeight) + Rounding) >> WeightBits);
+
     /// <summary>Packs remaining bitmap pixels one output byte at a time.</summary>
     /// <param name="source">The remaining RGBA pixels.</param>
     /// <param name="destination">The remaining bitmap bytes.</param>
@@ -121,13 +128,6 @@ internal static class NetpbmGrayRaster
             destination[index] = (byte)bits;
         }
     }
-
-    /// <summary>Computes the rounded BT.709 luma of one encoded RGB pixel.</summary>
-    /// <param name="pixel">The span beginning with the pixel.</param>
-    /// <returns>The grayscale sample.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static byte GrayPixel(ReadOnlySpan<byte> pixel) =>
-        (byte)(((pixel[0] * RedWeight) + (pixel[1] * GreenWeight) + (pixel[Blue] * BlueWeight) + Rounding) >> WeightBits);
 
     /// <summary>Computes sixteen grayscale bytes in raster order.</summary>
     /// <param name="source">The packed RGBA pixels.</param>

@@ -166,18 +166,17 @@ internal static class WaveFileHeader
             formatAt += Size64Chunk;
         }
 
-        WriteFormat(target[formatAt..], layout);
+        Tag(target[formatAt..], "fmt "u8, (uint)layout.FormatLength);
+        WriteFormat(target[(formatAt + ChunkSize)..], layout);
         Finish(target[..headerBytes], layout.FrameBytes, dataBytes, hasFact, large);
         return headerBytes;
     }
 
     /// <summary>Writes the standard 16-byte PCM structure or its WAVEFORMATEX extension.</summary>
-    /// <param name="target">The format chunk start.</param>
+    /// <param name="body">Format payload after the WAVE fmt or AVI strf chunk header.</param>
     /// <param name="layout">The prepared format.</param>
-    private static void WriteFormat(Span<byte> target, in WaveFileHeaderLayout layout)
+    internal static void WriteFormat(Span<byte> body, in WaveFileHeaderLayout layout)
     {
-        Tag(target, "fmt "u8, (uint)layout.FormatLength);
-        var body = target[ChunkSize..];
         var format = layout.Format;
         var coding = layout.Coding;
         var extended = layout.FormatLength == ExtendedSize;

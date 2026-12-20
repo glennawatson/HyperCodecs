@@ -127,6 +127,7 @@ public sealed class PackedSamplesTests
         await Assert.That(static () => PackedSamples.Unpack(new byte[1], ByteBits, new byte[2])).Throws<ArgumentException>();
         await Assert.That(static () => PackedSamples.Unpack(new byte[2], ByteBits, new byte[TableSize + 1], new byte[2])).Throws<ArgumentException>();
         await Assert.That(static () => PackedSamples.Unpack([1], ByteBits, new byte[TableSize], [0], new byte[1], new byte[1])).Throws<ArgumentException>();
+        await Assert.That(static () => PackedSamples.Unpack(new byte[1], ByteBits, new byte[TableSize * Components], new byte[1])).Throws<ArgumentException>();
     }
 
     /// <summary>Builds distinct component lookup tables for the generated checks.</summary>

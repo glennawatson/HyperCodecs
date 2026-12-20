@@ -4,6 +4,7 @@
 
 using System.Buffers;
 using System.Runtime.Intrinsics;
+using System.Text;
 using CsCheck;
 using HyperCodecs.Images;
 using HyperCodecs.Images.Netpbm;
@@ -102,6 +103,49 @@ public sealed class NetpbmEncoderTests
         NetpbmEncoder.EncodePpm(ExampleSamples, new(ExampleWidth, 1), writer, cancellationToken);
         byte[] expected = [.."P6\n2 1\n255\n"u8, 0x23, 0x0A, 0x20, 0xD1, 0x32, 0x83];
         await Assert.That(writer.WrittenSpan.SequenceEqual(expected)).IsTrue();
+    }
+
+    /// <summary>Checks the plain headers and decimal samples through the public encoder.</summary>
+    /// <param name="format">The ASCII Netpbm profile.</param>
+    /// <param name="expected">The expected complete file.</param>
+    /// <param name="cancellationToken">Cancels writing.</param>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    [Arguments(ImageFileFormat.PbmPlain, "P1\n2 1\n1 0\n")]
+    [Arguments(ImageFileFormat.PgmPlain, "P2\n2 1\n255\n0 255\n")]
+    [Arguments(ImageFileFormat.PpmPlain, "P3\n2 1\n255\n0 0 0 255 255 255\n")]
+    public async Task EncodePlain_BlackAndWhite_ProducesExpectedAscii(ImageFileFormat format, string expected, CancellationToken cancellationToken)
+    {
+        var writer = new ArrayBufferWriter<byte>();
+        ImageEncoders.Encode(format, Convert.FromHexString("00000000FFFFFFFF"), new(ExampleWidth, 1), writer, cancellationToken);
+        await Assert.That(Encoding.ASCII.GetString(writer.WrittenSpan)).IsEqualTo(expected);
+    }
+
+    /// <summary>Checks long plain rows wrap within the format limit without losing samples.</summary>
+    /// <param name="plain">The plain profile.</param>
+    /// <param name="binary">The equivalent binary profile.</param>
+    /// <param name="cancellationToken">Cancels encoding and decoding.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    [Arguments(ImageFileFormat.PbmPlain, ImageFileFormat.Pbm)]
+    [Arguments(ImageFileFormat.PgmPlain, ImageFileFormat.Pgm)]
+    [Arguments(ImageFileFormat.PpmPlain, ImageFileFormat.Ppm)]
+    public async Task EncodePlain_WideColourRow_MatchesBinary(ImageFileFormat plain, ImageFileFormat binary, CancellationToken cancellationToken)
+    {
+        const int LineLimit = 70;
+        var size = new ImageSize(MaximumWidth, ExampleWidth);
+        var rgba = RandomData.Bytes(MaximumWidth, size.RedGreenBlueAlphaByteCount);
+        var plainOutput = new ArrayBufferWriter<byte>();
+        var binaryOutput = new ArrayBufferWriter<byte>();
+        ImageEncoders.Encode(plain, rgba, size, plainOutput, cancellationToken);
+        ImageEncoders.Encode(binary, rgba, size, binaryOutput, cancellationToken);
+
+        var plainImage = ImageDecoders.Load(plainOutput.WrittenMemory, cancellationToken);
+        var binaryImage = ImageDecoders.Load(binaryOutput.WrittenMemory, cancellationToken);
+        var lines = Encoding.ASCII.GetString(plainOutput.WrittenSpan).Split('\n');
+        await Assert.That(Array.TrueForAll(lines, static line => line.Length <= LineLimit)).IsTrue();
+        await Assert.That(plainImage.Size).IsEqualTo(size);
+        await Assert.That(plainImage.Pixels.Span.SequenceEqual(binaryImage.Pixels.Span)).IsTrue();
     }
 
     /// <summary>Verifies cancellation before any Netpbm encoder changes the output writer.</summary>
