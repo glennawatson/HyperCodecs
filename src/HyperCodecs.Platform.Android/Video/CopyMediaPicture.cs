@@ -20,12 +20,14 @@ internal static class CopyMediaPicture
     private const int PairBytes = 2;
 
     /// <summary>Reads the decoder's row padding, crop origin and chroma packing.</summary>
+    /// <typeparam name="TApi">Android system calls.</typeparam>
     /// <param name="codec">Started decoder.</param>
     /// <returns>Current output layout.</returns>
     /// <exception cref="InvalidDataException">No format was available.</exception>
-    internal static PictureLayout Layout(MediaCodecHandle codec)
+    internal static PictureLayout Layout<TApi>(MediaCodecHandle<TApi> codec)
+        where TApi : IMediaCodec
     {
-        var format = NativeMethods.OutputFormat(codec);
+        var format = TApi.OutputFormat(codec);
         if (format == 0)
         {
             throw new InvalidDataException("MediaCodec returned no output format.");
@@ -33,18 +35,18 @@ internal static class CopyMediaPicture
 
         try
         {
-            var stride = Read(format, "stride"u8);
-            var rows = Read(format, "slice-height"u8);
+            var stride = Read<TApi>(format, "stride"u8);
+            var rows = Read<TApi>(format, "slice-height"u8);
             return new(
-                Read(format, "color-format"u8),
-                stride > 0 ? stride : Read(format, "width"u8),
-                rows > 0 ? rows : Read(format, "height"u8),
-                Read(format, "crop-left"u8),
-                Read(format, "crop-top"u8));
+                Read<TApi>(format, "color-format"u8),
+                stride > 0 ? stride : Read<TApi>(format, "width"u8),
+                rows > 0 ? rows : Read<TApi>(format, "height"u8),
+                Read<TApi>(format, "crop-left"u8),
+                Read<TApi>(format, "crop-top"u8));
         }
         finally
         {
-            _ = NativeMethods.DeleteFormat(format);
+            _ = TApi.DeleteFormat(format);
         }
     }
 
@@ -88,11 +90,13 @@ internal static class CopyMediaPicture
     }
 
     /// <summary>Reads an optional integer from a media format.</summary>
+    /// <typeparam name="TApi">Android system calls.</typeparam>
     /// <param name="format">Media format.</param>
     /// <param name="key">Null-terminated UTF-8 key.</param>
     /// <returns>The value or zero.</returns>
-    private static int Read(nint format, ReadOnlySpan<byte> key) =>
-        NativeMethods.GetInt(format, key, out var value) != 0 ? value : 0;
+    private static int Read<TApi>(nint format, ReadOnlySpan<byte> key)
+        where TApi : IMediaCodec =>
+        TApi.GetInt(format, key, out var value) != 0 ? value : 0;
 
     /// <summary>Copies a plane, skipping row padding and adjacent chroma samples.</summary>
     /// <param name="source">Decoder buffer.</param>

@@ -8,10 +8,12 @@ using Microsoft.Win32.SafeHandles;
 namespace HyperCodecs.Platform.Video.AndroidMedia;
 
 /// <summary>Lets the interop marshaller keep the started decoder alive during native calls.</summary>
+/// <typeparam name="TApi">Android system calls.</typeparam>
 [DebuggerDisplay("MediaCodecHandle: {handle}")]
-internal sealed class MediaCodecHandle : SafeHandleZeroOrMinusOneIsInvalid
+internal sealed class MediaCodecHandle<TApi> : SafeHandleZeroOrMinusOneIsInvalid
+    where TApi : IMediaCodec
 {
-    /// <summary>Initializes a new instance of the <see cref="MediaCodecHandle"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="MediaCodecHandle{TApi}"/> class.</summary>
     /// <param name="codec">The started decoder.</param>
     internal MediaCodecHandle(nint codec)
         : base(true) => SetHandle(codec);
@@ -19,7 +21,7 @@ internal sealed class MediaCodecHandle : SafeHandleZeroOrMinusOneIsInvalid
     /// <inheritdoc/>
     protected override bool ReleaseHandle()
     {
-        _ = NativeMethods.Stop(handle);
-        return NativeMethods.Delete(handle) == 0;
+        _ = TApi.Stop(handle);
+        return TApi.Delete(handle) == 0;
     }
 }

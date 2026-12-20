@@ -13,5 +13,5 @@ internal static class SystemAudioOutputs
     /// <summary>Makes the output.</summary>
     /// <returns>The output.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static IStreamingAudioOutput? Create() => new AAudioStreamingOutput();
+    internal static IStreamingAudioOutput? Create() => new AAudioStreamingOutput<NativeMethods>();
 }

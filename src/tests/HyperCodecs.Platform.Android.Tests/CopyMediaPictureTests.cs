@@ -45,6 +45,32 @@ public sealed class CopyMediaPictureTests
         await Assert.That(frame.Y[0]).IsEqualTo((byte)0);
     }
 
+    /// <summary>Unsupported formats, invalid crops and short luma buffers fail before any copy.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Copy_RejectsInvalidRectangles()
+    {
+        var frame = new VideoFrame(Side, Side, 0);
+        var layout = new PictureLayout(CopyMediaPicture.Planar, Side, Side, 0, 0);
+        PictureLayout[] invalid =
+        [
+            layout with { Format = 0 },
+            layout with { Left = -1 },
+            layout with { Top = -1 },
+            layout with { Left = 1 },
+            layout with { Top = 1 },
+            layout with { Stride = int.MaxValue, Rows = int.MaxValue },
+        ];
+
+        var bytes = "XabcdUV"u8.ToArray();
+        foreach (var candidate in invalid)
+        {
+            await Assert.That(() => Copy(bytes, candidate, frame)).Throws<InvalidDataException>();
+        }
+
+        await Assert.That(frame.Y[0]).IsEqualTo((byte)0);
+    }
+
     /// <summary>Models a decoder buffer with a one-byte prefix before the frame.</summary>
     /// <param name="bytes">Borrowed storage.</param>
     /// <param name="layout">The output format.</param>

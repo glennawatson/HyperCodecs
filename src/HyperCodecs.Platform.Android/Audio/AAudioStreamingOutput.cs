@@ -8,8 +8,10 @@ using System.Runtime.CompilerServices;
 namespace HyperCodecs.Platform.Audio.AndroidMedia;
 
 /// <summary>Writes interleaved float samples directly to the Android output stream.</summary>
+/// <typeparam name="TApi">Android system calls.</typeparam>
 [DebuggerDisplay("AAudioStreamingOutput: {_rate} Hz, {_channels} channels")]
-internal sealed class AAudioStreamingOutput : IStreamingAudioOutput
+internal sealed class AAudioStreamingOutput<TApi> : IStreamingAudioOutput
+    where TApi : IAAudio
 {
     /// <summary>First Android API with AAudio.</summary>
     private const int MinimumApi = 26;
@@ -18,7 +20,7 @@ internal sealed class AAudioStreamingOutput : IStreamingAudioOutput
     private readonly Lock _gate = new();
 
     /// <summary>Owned stream while playing.</summary>
-    private AAudioStreamHandle? _stream;
+    private AAudioStreamHandle<TApi>? _stream;
 
     /// <summary>Frames per second.</summary>
     private int _rate;
@@ -27,7 +29,7 @@ internal sealed class AAudioStreamingOutput : IStreamingAudioOutput
     private int _channels;
 
     /// <inheritdoc/>
-    public bool IsAvailable => OperatingSystem.IsAndroidVersionAtLeast(MinimumApi);
+    public bool IsAvailable => TApi.Supports(MinimumApi);
 
     /// <inheritdoc/>
     public TimeSpan Latency
@@ -41,7 +43,7 @@ internal sealed class AAudioStreamingOutput : IStreamingAudioOutput
                     return TimeSpan.Zero;
                 }
 
-                var pending = NativeMethods.WrittenFrames(_stream) - NativeMethods.ReadFrames(_stream);
+                var pending = TApi.WrittenFrames(_stream) - TApi.ReadFrames(_stream);
                 return TimeSpan.FromSeconds((double)Math.Max(0, pending) / _rate);
             }
         }
@@ -92,7 +94,7 @@ internal sealed class AAudioStreamingOutput : IStreamingAudioOutput
                 }
 
                 var frames = Math.Min(chunk, samples.Length / _channels);
-                var written = NativeMethods.Write(_stream, samples, frames, TimeoutNanoseconds);
+                var written = TApi.Write(_stream, samples, frames, TimeoutNanoseconds);
                 if (written <= 0 || written > frames)
                 {
                     return false;
@@ -140,25 +142,25 @@ internal sealed class AAudioStreamingOutput : IStreamingAudioOutput
     {
         const int FloatPcm = 2;
         const int BuffersPerSecond = 5;
-        if (NativeMethods.Create(out var builder) != 0)
+        if (TApi.Create(out var builder) != 0)
         {
             return false;
         }
 
         try
         {
-            NativeMethods.SetFormat(builder, FloatPcm);
-            NativeMethods.SetRate(builder, rate);
-            NativeMethods.SetChannels(builder, channels);
-            NativeMethods.SetCapacity(builder, rate / BuffersPerSecond);
-            if (NativeMethods.Open(builder, out var stream) != 0)
+            TApi.SetFormat(builder, FloatPcm);
+            TApi.SetRate(builder, rate);
+            TApi.SetChannels(builder, channels);
+            TApi.SetCapacity(builder, rate / BuffersPerSecond);
+            if (TApi.Open(builder, out var stream) != 0)
             {
                 return false;
             }
 
-            if (NativeMethods.Start(stream) != 0)
+            if (TApi.Start(stream) != 0)
             {
-                _ = NativeMethods.Close(stream);
+                _ = TApi.Close(stream);
                 return false;
             }
 
@@ -169,7 +171,7 @@ internal sealed class AAudioStreamingOutput : IStreamingAudioOutput
         }
         finally
         {
-            _ = NativeMethods.Delete(builder);
+            _ = TApi.Delete(builder);
         }
     }
 

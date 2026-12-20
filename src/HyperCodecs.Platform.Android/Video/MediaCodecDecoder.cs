@@ -8,8 +8,10 @@ using System.Diagnostics;
 namespace HyperCodecs.Platform.Video.AndroidMedia;
 
 /// <summary>Queues Annex B packets and drains Android MediaCodec output in presentation order.</summary>
+/// <typeparam name="TApi">Android system calls.</typeparam>
 [DebuggerDisplay("MediaCodecDecoder: {Width}x{Height}")]
-internal sealed class MediaCodecDecoder : VideoDecoder
+internal sealed class MediaCodecDecoder<TApi> : VideoDecoder
+    where TApi : IMediaCodec
 {
     /// <summary>Microseconds per second.</summary>
     private const double Microseconds = 1_000_000;
@@ -30,7 +32,7 @@ internal sealed class MediaCodecDecoder : VideoDecoder
     private readonly int _lengthSize;
 
     /// <summary>Started decoder owned by this instance.</summary>
-    private readonly MediaCodecHandle _codec;
+    private readonly MediaCodecHandle<TApi> _codec;
 
     /// <summary>Only one dequeued buffer is accessed at a time.</summary>
     private readonly MediaCodecBuffer _buffer = new();
@@ -38,7 +40,7 @@ internal sealed class MediaCodecDecoder : VideoDecoder
     /// <summary>Most recent format change.</summary>
     private PictureLayout _layout;
 
-    /// <summary>Initializes a new instance of the <see cref="MediaCodecDecoder"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="MediaCodecDecoder{TApi}"/> class.</summary>
     /// <param name="track">Video track.</param>
     /// <param name="codec">Started decoder.</param>
     /// <param name="lengthSize">NAL length prefix size.</param>
@@ -87,7 +89,7 @@ internal sealed class MediaCodecDecoder : VideoDecoder
     public override void Reset()
     {
         ObjectDisposedException.ThrowIf(_codec.IsClosed, this);
-        if (NativeMethods.Flush(_codec) != 0)
+        if (TApi.Flush(_codec) != 0)
         {
             throw new InvalidDataException("MediaCodec could not reset.");
         }
@@ -97,12 +99,12 @@ internal sealed class MediaCodecDecoder : VideoDecoder
     /// <param name="track">Video track.</param>
     /// <param name="failure">Reason no decoder could be opened.</param>
     /// <returns>Started decoder or null.</returns>
-    internal static MediaCodecDecoder? TryCreate(MediaTrack track, out DecoderFailure failure)
+    internal static MediaCodecDecoder<TApi>? TryCreate(MediaTrack track, out DecoderFailure failure)
     {
         ArgumentNullException.ThrowIfNull(track);
         const int MinimumApi = 29;
         failure = new("The track is not one MediaCodec can be given", 0);
-        if (!OperatingSystem.IsAndroidVersionAtLeast(MinimumApi) || track.Kind != MediaTrackKind.Video
+        if (!TApi.Supports(MinimumApi) || track.Kind != MediaTrackKind.Video
             || track.Width <= 0 || track.Height <= 0 || track.Codec is not (MediaCodec.H264 or MediaCodec.H265))
         {
             return null;
@@ -121,7 +123,7 @@ internal sealed class MediaCodecDecoder : VideoDecoder
             return null;
         }
 
-        var codec = ConfigureMediaCodec.Open(track, sets.WrittenSpan, out failure);
+        var codec = ConfigureMediaCodec.Open<TApi>(track, sets.WrittenSpan, out failure);
         return codec == 0 ? null : new(track, codec, lengthSize);
     }
 
@@ -148,7 +150,7 @@ internal sealed class MediaCodecDecoder : VideoDecoder
         ObjectDisposedException.ThrowIf(_codec.IsClosed, this);
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
-            var index = NativeMethods.DequeueInput(_codec, WaitMicroseconds);
+            var index = TApi.DequeueInput(_codec, WaitMicroseconds);
             if (index == -1)
             {
                 _ = Drain(output, 0);
@@ -160,7 +162,7 @@ internal sealed class MediaCodecDecoder : VideoDecoder
                 break;
             }
 
-            var buffer = NativeMethods.Input(_codec, (nuint)index, out var capacity);
+            var buffer = TApi.Input(_codec, (nuint)index, out var capacity);
             if (buffer == 0 || (nuint)data.Length > capacity)
             {
                 throw new InvalidDataException("The MediaCodec input buffer cannot hold the packet.");
@@ -168,7 +170,7 @@ internal sealed class MediaCodecDecoder : VideoDecoder
 
             _buffer.Bind(buffer, data.Length);
             _buffer.WriteSpan(0, data);
-            if (NativeMethods.Queue(_codec, (nuint)index, 0, (nuint)data.Length, time, flags) == 0)
+            if (TApi.Queue(_codec, (nuint)index, 0, (nuint)data.Length, time, flags) == 0)
             {
                 return;
             }
@@ -190,7 +192,7 @@ internal sealed class MediaCodecDecoder : VideoDecoder
         const int BuffersChanged = -3;
         while (true)
         {
-            var index = NativeMethods.DequeueOutput(_codec, out var info, wait);
+            var index = TApi.DequeueOutput(_codec, out var info, wait);
             if (index == FormatChanged)
             {
                 _layout = CopyMediaPicture.Layout(_codec);
@@ -221,7 +223,7 @@ internal sealed class MediaCodecDecoder : VideoDecoder
             }
             finally
             {
-                _ = NativeMethods.Release(_codec, (nuint)index, 0);
+                _ = TApi.Release(_codec, (nuint)index, 0);
             }
 
             if ((info.Flags & EndOfStream) != 0)
@@ -242,9 +244,9 @@ internal sealed class MediaCodecDecoder : VideoDecoder
     {
         // Through API 35 the size returned by getOutputBuffer is unreliable. The queue reports the actual payload.
         const int ReliableCapacityApi = 36;
-        var buffer = NativeMethods.Output(_codec, index, out var capacity);
+        var buffer = TApi.Output(_codec, index, out var capacity);
         if (buffer == 0 || info.Offset < 0 || info.Size > int.MaxValue - info.Offset
-            || (OperatingSystem.IsAndroidVersionAtLeast(ReliableCapacityApi) && (nuint)(info.Offset + info.Size) > capacity))
+            || (TApi.Supports(ReliableCapacityApi) && (nuint)(info.Offset + info.Size) > capacity))
         {
             throw new InvalidDataException("MediaCodec returned no readable picture.");
         }

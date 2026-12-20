@@ -15,7 +15,7 @@ internal static class SystemVideoDecoders
     /// <returns>The decoder, or <see langword="null"/>.</returns>
     internal static VideoDecoder? TryCreate(MediaTrack track, out string? reason)
     {
-        var decoder = MediaCodecDecoder.TryCreate(track, out var failure);
+        var decoder = MediaCodecDecoder<NativeMethods>.TryCreate(track, out var failure);
         reason = decoder is null ? failure.ToString() : null;
         return decoder;
     }
