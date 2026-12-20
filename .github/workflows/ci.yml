@@ -30,7 +30,7 @@ jobs:
       testTimeout: '45m'
       uploadCodecov: false
       installWorkloads: true
-      # The iOS, tvOS, Mac Catalyst and Android packages build for device target frameworks, so dotnet test over the whole solution asks for a device.
+      # Android still targets devices. Run the test projects directly.
       testProjects: 'tests/**/*.csproj'
       # The audio output tests talk to a PulseAudio server, which the setup app starts with a null output.
       linuxPackages: pulseaudio pulseaudio-utils
@@ -39,9 +39,6 @@ jobs:
       sonarCpdExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
       sonarTestExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
       sonarCoverageExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
-      # The .NET 11 Apple workloads need Xcode 27.3, which only the xcode-27 image has.
-      macosRunner: xcode-27
-      xcodeVersion: '27.3'
       dotnetVersions: |
         11.x
         10.x
