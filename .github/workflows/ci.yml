@@ -18,7 +18,7 @@ jobs:
       contents: read
       actions: write
       pull-requests: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@d84a85b414aba713042e7d624814f1ec06eed6c6 # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@4e2f3970cee13686f3d19e1026be780805802b7c # main
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -30,6 +30,9 @@ jobs:
       testTimeout: '45m'
       uploadCodecov: false
       testProjects: 'tests/**/*.csproj'
+      # Only the instrumentation app needs the Android workload.
+      androidTestProject: src/tests/HyperCodecs.Platform.Android.Tests/HyperCodecs.Platform.Android.Tests.csproj
+      androidTestFramework: net11.0-android37.0
       # The audio output tests talk to a PulseAudio server, which the setup app starts with a null output.
       linuxPackages: pulseaudio pulseaudio-utils
       setupApp: .github/scripts/StartPulseAudio.cs

@@ -36,7 +36,13 @@ dotnet build HyperCodecs.slnx -v q --nologo
 dotnet test --project "$PWD/tests/HyperCodecs.Tests/HyperCodecs.Tests.csproj" -v q --nologo
 ```
 
-All platform projects build for plain .NET 10 and 11. Linux, Windows and macOS tests run on their own systems. The Android project runs its buffer and validation tests on desktop hosts. For device tests, set `AndroidDeviceTarget` on the Android test project to the Android framework supported by your installed workload. Only the instrumentation app needs that workload.
+All platform projects build for plain .NET 10 and 11. Linux, Windows and macOS tests run on their own systems. The Android project runs its buffer and validation tests on desktop hosts. For Android changes, CI also boots an emulator and runs the instrumentation app. Only this app needs the Android workload.
+
+To run the same tests locally, start an emulator or connect a device, set `ANDROID_SERIAL` to its serial number and run this from `src` with the Android workload installed.
+
+```console
+dotnet test --project "$PWD/tests/HyperCodecs.Platform.Android.Tests/HyperCodecs.Platform.Android.Tests.csproj" -p:AndroidDeviceTarget=net11.0-android37.0 -f net11.0-android37.0 -v q --nologo
+```
 
 For a focused run, add `-f net11.0` and pass `-- --treenode-filter '/*/*/ClassName/*'` after the test command. The solution uses Microsoft.Testing.Platform. Keep analyzers enabled and fix their findings in code. Optional hardware tests skip when the device or system library is unavailable. Changes that affect a platform-specific build also need verification on that target.
 
