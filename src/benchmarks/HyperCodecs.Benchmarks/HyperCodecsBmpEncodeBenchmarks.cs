@@ -9,7 +9,7 @@ using HyperCodecs.Images.Bmp;
 
 namespace HyperCodecs.Benchmarks;
 
-/// <summary>Writes V4 BMP headers and RGBA pixels into reusable output storage.</summary>
+/// <summary>Writes 24-bit RGB and 32-bit alpha BMP files into reusable output storage.</summary>
 public class HyperCodecsBmpEncodeBenchmarks
 {
     /// <summary>An odd width for SIMD blocks followed by a scalar tail.</summary>
@@ -20,6 +20,9 @@ public class HyperCodecsBmpEncodeBenchmarks
 
     /// <summary>The caller-owned pixels used in every operation.</summary>
     private byte[] _pixels = [];
+
+    /// <summary>The same RGB samples with every pixel fully opaque.</summary>
+    private byte[] _opaquePixels = [];
 
     /// <summary>The packed dimensions for the selected source.</summary>
     private ImageSize _size;
@@ -38,6 +41,12 @@ public class HyperCodecsBmpEncodeBenchmarks
         _size = new(Side, Side);
         _pixels = new byte[_size.RedGreenBlueAlphaByteCount];
         new SeededRandom(0).NextBytes(_pixels);
+        _opaquePixels = (byte[])_pixels.Clone();
+        for (var alpha = PixelSizes.RgbaBytes - 1; alpha < _opaquePixels.Length; alpha += PixelSizes.RgbaBytes)
+        {
+            _opaquePixels[alpha] = byte.MaxValue;
+        }
+
         _output = new(_pixels.Length + BmpEncoder.HeaderLength);
     }
 
@@ -48,6 +57,16 @@ public class HyperCodecsBmpEncodeBenchmarks
     {
         _output.ResetWrittenCount();
         BmpEncoder.Encode(_pixels, _size, _output, CancellationToken.None);
+        return _output.WrittenCount;
+    }
+
+    /// <summary>Measures automatic selection and writing of an opaque 24-bit BMP.</summary>
+    /// <returns>The length of the encoded file.</returns>
+    [Benchmark]
+    public int EncodeOpaqueBmp()
+    {
+        _output.ResetWrittenCount();
+        ImageEncoders.Encode(ImageFileFormat.Bmp, _opaquePixels, _size, _output, CancellationToken.None);
         return _output.WrittenCount;
     }
 }

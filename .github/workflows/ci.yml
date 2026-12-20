@@ -13,11 +13,12 @@ concurrency:
 jobs:
   build:
     name: Build and test
+    needs: software-coverage
     permissions:
       contents: read
       actions: write
       pull-requests: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@3a04520511385d0788bf26ae71b4dc27c71ca95d # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@7ccf8aa015646c267f5b1236a15cbcedd2f27ed5 # main
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -44,12 +45,50 @@ jobs:
       dotnetVersions: |
         11.x
         10.x
+  software-coverage:
+    name: Software fallback coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: |
+            11.0.x
+            10.0.x
+      - name: Update package lists
+        run: sudo apt-get update
+      - name: Install the audio server
+        run: sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+      - name: Start an audio sink without a physical device
+        run: |
+          pulseaudio -n --daemonize=yes --exit-idle-time=-1 --use-pid-file=no --load="module-native-protocol-unix socket=$RUNNER_TEMP/hypercodecs-pulse.sock" --load="module-null-sink sink_name=hypercodecs"
+          pactl --server="unix:$RUNNER_TEMP/hypercodecs-pulse.sock" get-default-sink
+      - name: Test without hardware intrinsics
+        env:
+          DOTNET_EnableHWIntrinsic: "0"
+          PULSE_SERVER: unix:${{ runner.temp }}/hypercodecs-pulse.sock
+        working-directory: src
+        run: dotnet test --project "$GITHUB_WORKSPACE/src/tests/HyperCodecs.Tests/HyperCodecs.Tests.csproj" -c Release -v q --nologo -- --coverage --coverage-output-format cobertura --results-directory "$RUNNER_TEMP/software-coverage"
+      # The shared build collects tmp-coverage-* artifacts for the same commit.
+      - name: Upload fallback coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tmp-coverage-Software
+          path: ${{ runner.temp }}/software-coverage/**/*.cobertura.xml
+          if-no-files-found: error
+
   # The branch ruleset requires only this check. It waits for every other job and fails when any of them
   # failed or was cancelled, so skipped jobs and matrix legs count correctly and a new job needs no ruleset change.
   ci-result:
     name: ci-result
     if: always()
-    needs: [build]
+    needs: [build, software-coverage]
     runs-on: ubuntu-latest
     permissions: {}
     steps:

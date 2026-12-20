@@ -78,9 +78,7 @@ public sealed class VaApiH265HardwareTests
     public async Task WriteTiles_TilesEnabled_WritesColumnsAndRows()
     {
         var sps = Sequence(TiledFile);
-        const int TransformSkipLog2 = 2;
-        H265PictureParameterSetRange range = new(TransformSkipLog2, false, false, 0, [], [], 0, 0);
-        var tiled = new H265PictureParameterSet(0, 0, default, 0, 1, 1, default, new(true, Tiles, Tiles, true, [], [], true), default, null, 1, range);
+        var tiled = VaTestStreams.PictureParameters(new(true, Tiles, Tiles, true, [], [], true));
         var copy = tiled with { Identifier = CopyIdentifier };
         VaBlock first = new(VaH265Layout.PictureSize);
         VaBlock again = new(VaH265Layout.PictureSize);

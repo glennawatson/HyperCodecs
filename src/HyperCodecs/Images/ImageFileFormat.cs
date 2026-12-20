@@ -10,7 +10,7 @@ public enum ImageFileFormat
     /// <summary>No recognized output format.</summary>
     Unknown = 0,
 
-    /// <summary>A Windows bitmap with straight alpha.</summary>
+    /// <summary>A 24-bit Windows bitmap for opaque pixels, or a 32-bit bitmap with straight alpha.</summary>
     Bmp = 1,
 
     /// <summary>A Netpbm portable arbitrary map with straight alpha.</summary>
@@ -153,4 +153,19 @@ public enum ImageFileFormat
 
     /// <summary>A single-level KTX 2 RGBA8 texture.</summary>
     Ktx2 = 48,
+
+    /// <summary>A plain ASCII PBM bitmap (P1).</summary>
+    PbmPlain = 49,
+
+    /// <summary>A plain ASCII PGM grayscale image (P2).</summary>
+    PgmPlain = 50,
+
+    /// <summary>A plain ASCII PPM colour image (P3).</summary>
+    PpmPlain = 51,
+
+    /// <summary>A gzip-compressed SVG document with one embedded PNG.</summary>
+    Svgz = 52,
+
+    /// <summary>A single-page DCX file containing a 24-bit PCX image.</summary>
+    Dcx = 53,
 }

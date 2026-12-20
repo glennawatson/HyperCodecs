@@ -58,6 +58,72 @@ public sealed class VaH265WriterTests
     /// <summary>The bytes the slice data starts after in the test NAL unit with two emulation prevention bytes.</summary>
     private const int DataStartAfterTwoPreventions = 7;
 
+    /// <summary>Checks prediction and filter fields and the co-located index sent for P and I slices.</summary>
+    /// <param name="sliceType">The HEVC slice type.</param>
+    /// <param name="expectedFlags">The packed VA-API slice flags.</param>
+    /// <param name="expectedReference">The expected co-located index or no-reference marker.</param>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    [Arguments(H265SliceType.P, 0x3445U, (byte)1)]
+    [Arguments(H265SliceType.I, 0x3449U, VaH265Writer.NoReference)]
+    public async Task WriteSliceSettings_SliceType_WritesTemporalAndSignedFields(int sliceType, uint expectedFlags, byte expectedReference)
+    {
+        const int InitialQuantiser = 27;
+        const int ActiveReferences = 2;
+        const int MergeCandidates = 4;
+        var picture = VaTestStreams.PictureParameters(new(false, 1, 1, true, [], [], false)) with
+        {
+            Quantization = new(InitialQuantiser, false, 0, 0, 0),
+        };
+        var header = new H265SliceHeader
+        {
+            SliceType = sliceType,
+            TemporalMotionVectorPredictor = true,
+            SampleAdaptiveOffsetLuma = true,
+            Quantization = new(InitialQuantiser - 1, -1, 1, false),
+            Deblocking = new(false, -1, 1, true),
+        };
+        header.References.CollocatedReferenceIndex = 1;
+        header.References.NumberReferenceIndexL0 = ActiveReferences;
+        header.References.MaximumMergeCandidate = MergeCandidates;
+        var block = new VaBlock(VaH265Layout.SliceSize);
+
+        VaH265Writer.WriteSliceSettings(block, header, picture);
+
+        await Assert.That(VaH265Writer.SliceFlags(header, last: true)).IsEqualTo(expectedFlags);
+        await Assert.That(block.Bytes[VaH265Layout.CollocatedReferenceIndex]).IsEqualTo(expectedReference);
+        await Assert.That(block.Bytes[VaH265Layout.NumberReferenceIndexList0ActiveMinus1]).IsEqualTo((byte)1);
+        await Assert.That(block.Bytes[VaH265Layout.NumberReferenceIndexList1ActiveMinus1]).IsEqualTo((byte)0);
+        await Assert.That(block.Bytes[VaH265Layout.SliceQuantiserDelta]).IsEqualTo(byte.MaxValue);
+        await Assert.That(block.Bytes[VaH265Layout.SliceChromaBlueQuantiserOffset]).IsEqualTo(byte.MaxValue);
+        await Assert.That(block.Bytes[VaH265Layout.SliceChromaRedQuantiserOffset]).IsEqualTo((byte)1);
+        await Assert.That(block.Bytes[VaH265Layout.SliceBetaOffsetDividedBy2]).IsEqualTo(byte.MaxValue);
+        await Assert.That(block.Bytes[VaH265Layout.SliceClipThresholdOffsetDividedBy2]).IsEqualTo((byte)1);
+        await Assert.That(block.Bytes[VaH265Layout.FiveMinusMaximumNumberMergeCandidate]).IsEqualTo((byte)1);
+    }
+
+    /// <summary>Checks independent flags for a random-access picture and a picture made entirely of intra slices.</summary>
+    /// <returns>A task representing the assertions.</returns>
+    [Test]
+    public async Task ParsingFields_IdrNalAndSliceType_AreReportedIndependently()
+    {
+        const uint RandomAccess = 0x0800;
+        const uint Refresh = 0x1000;
+        const uint Intra = 0x2000;
+        var sequence = Sequence();
+        var picture = VaTestStreams.PictureParameters(new(false, 1, 1, true, [], [], false));
+        var slice = new H265HardwareSlice();
+        slice.Header.SliceType = H265SliceType.I;
+        byte[] idr = [0x26, 1];
+        var current = new H265HardwarePicture(new(sequence), sequence, picture, new(), [], [slice], idr);
+        const uint Mask = RandomAccess | Refresh | Intra;
+        var intra = VaH265Writer.ParsingFields(current) & Mask;
+        slice.Header.SliceType = H265SliceType.P;
+        var inter = VaH265Writer.ParsingFields(current) & Mask;
+        await Assert.That(intra).IsEqualTo(Mask);
+        await Assert.That(inter).IsEqualTo(RandomAccess | Refresh);
+    }
+
     /// <summary>Checks signed differences and offsets in the VA-API prediction weights without opening a video device.</summary>
     /// <param name="bidirectional">Whether the slice has weights for the second list.</param>
     /// <returns>A task representing the assertions.</returns>

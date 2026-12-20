@@ -3,6 +3,8 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers;
+using System.IO.Compression;
+using HyperCodecs.Compat;
 using HyperCodecs.Images.Png;
 
 namespace HyperCodecs.Images.Svg;
@@ -24,5 +26,19 @@ internal static class SvgEncoder
         PngEncoder.Encode(pixels, size, ref base64, cancellationToken);
         base64.Finish();
         destination.Write(SvgRasterEnvelope.Close);
+    }
+
+    /// <summary>Writes a gzip-compressed SVG containing the lossless RGBA raster.</summary>
+    /// <param name="pixels">The validated straight RGBA8 pixels.</param>
+    /// <param name="size">The raster dimensions.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    internal static void EncodeCompressed(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var output = new BufferWriterOutputStream(destination);
+        using var compressed = new GZipStream(output, CompressionLevel.Fastest, leaveOpen: true);
+        using var markup = new SvgzBufferWriter(compressed, cancellationToken);
+        Encode(pixels, size, markup, cancellationToken);
     }
 }

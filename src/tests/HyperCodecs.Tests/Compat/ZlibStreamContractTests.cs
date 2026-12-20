@@ -50,7 +50,7 @@ public sealed class ZlibStreamContractTests
     public async Task Output_ForwardsArrayWritesAndRejectsReading()
     {
         var destination = new ArrayBufferWriter<byte>();
-        await using (var output = new ZlibMemberOutputStream(destination))
+        await using (var output = new BufferWriterOutputStream(destination))
         {
             await Assert.That(output.CanWrite && !output.CanSeek && !output.CanRead).IsTrue();
             await RejectsPositioningAsync(output);

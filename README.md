@@ -129,6 +129,8 @@ await ImageFiles.SaveAsync("rotated.tiff", rotated, cancellationToken);
 
 Image files are detected by their contents on load, except for raw JBIG1 (`.jbg`, `.jbig`, or `.bie`). The destination extension selects the writer on save. Use `ImageEncoders.TryGetFormat` to check an extension, or `ImageEncoders.Encode` to write to your own buffer writer by extension or `ImageFileFormat`. Both methods accept character spans or UTF-8 extensions such as `".png"u8`.
 
+Use `ImageFileFormat.PbmPlain`, `PgmPlain`, or `PpmPlain` to write ASCII Netpbm images (P1, P2, or P3). Use `.svgz` to write gzip-compressed SVG.
+
 Use `ImageEdits.ReduceArea` to make previews by halving each side one or more times. It averages colour in linear light, weights it by alpha, and keeps partial blocks at the edges. The buffer overload also accepts premultiplied BGRA, grayscale, and coverage masks.
 
 Use `ImageEdits.ResizeBilinear` when you need exact dimensions. It interpolates the stored samples and weights straight RGBA colours by alpha to avoid fringes. The caller-buffer overload also accepts grayscale, RGBX and premultiplied BGRA.
@@ -270,6 +272,8 @@ For a PNG import that needs display bytes, use the same packed view's `DecodeRas
 
 Use `BmpImages.OpenIndexed` for an indexed BMP file, or `OpenIndexedDib` for a DIB without the file header. Allocate `ByteCount` bytes and call `Decode` for packed 1-, 4- or 8-bit indices in top-down row order, without BMP row alignment. This includes RLE4 and RLE8. Call `CopyPaletteRedGreenBlue` with three bytes per palette entry. If `IsBlackAndWhite` is true, `DecodeBilevel` instead normalizes the indices so that one means white.
 
+The generic BMP writer uses 24-bit BGR for opaque images and 32-bit BGRA when any pixel uses alpha. Use `BmpImages.EncodeIndexed` for 1-, 4-, or 8-bit palette output, or `EncodeRunLength4` and `EncodeRunLength8` for compressed indices. `BmpImages` also writes RGB555, RGB565, 24-bit RGB, 32-bit RGB or RGBA, and caller-supplied bitfields. Use `EncodeEmbeddedJpeg` or `EncodeEmbeddedPng` to wrap a compressed image without transcoding it.
+
 `BmpImages.OpenRaster` is strict by default. Use `BmpRasterReadMode.Compatible` to import files with a missing or inaccurate file size or an index beyond a short palette. This mode bounds all reads to the actual input and maps missing entries to the last declared colour.
 
 Use `BmpImages.OpenRaster` or `OpenRasterDib` to write display pixels directly into a caller-owned buffer. Allocate `ByteCount` bytes and call `Decode`. `Format` reports one-is-white bilevel, RGB24, or straight BGRA32. The decoder ignores reserved bytes in BGRX pixels and uses only an explicit mask for alpha. Embedded JPEG or PNG payloads still use `BmpImages.Decode` or `DecodeDib`.
@@ -358,6 +362,7 @@ await ImageFrameFiles.WriteAsync(photo, "photo.gif", cancellationToken);
 | Size | `ImageResample`, `ImageFitting`, `ImageCanvas`, `ImageAnchors` | Resize with `Box`, `Triangle`, `CatmullRom`, `Mitchell` or `Lanczos3` weights; fit by `Stretch`, `Contain` or `Cover`; grow, shrink or pad the canvas at an anchor; flatten onto a background colour. |
 | Transform | `ImageTransforms` | Rotate by any angle or apply any affine matrix, with nearest, bilinear or bicubic sampling. |
 | Colour | `ImageColorAdjust`, `ImageColorFilters`, `ImageTone`, `ImageTones` | Brightness, contrast, saturation, grayscale, sepia, invert, hue and opacity (`Then` joins filters into one pass); levels, auto levels, gamma, curves, threshold and posterize. |
+| One colour | `Argb`, `HsvColors`, `HslColors`, `ColorMath`, `PremultipliedColor` | Make an `0xAARRGGBB` colour from RGB, HSV or HSL numbers and read it back; mix colours; measure contrast and find a colour that reads on another; premultiply for a graphics card. |
 | Filters | `ImageBlur`, `ImageSharpen`, `ImageConvolution`, `ImageKernels` | Gaussian and box blur, unsharp mask, and any convolution kernel, with ready-made sharpen, mean, emboss, outline and Sobel kernels. |
 | Drawing | `ImageFill`, `ImageShapes`, `ImagePath`, `ImageStrokes`, `ImageGradients` | Fill rectangles; fill anti-aliased paths by non-zero or even-odd rules; stroke lines with caps and joins; paint linear, radial and conic gradients. |
 | Layers | `ImageComposite`, `ImageLayers`, `ImageEffects` | Draw one frame over another with the 16 W3C blend modes, the 12 Porter-Duff operators and opacity; flatten a stack of layers; add drop shadows, vignettes and masks. |

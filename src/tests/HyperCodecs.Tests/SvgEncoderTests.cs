@@ -3,6 +3,7 @@
 // See LICENSE.md in the project root for full license information.
 
 using System.Buffers;
+using System.IO.Compression;
 using System.Xml;
 using CsCheck;
 using HyperCodecs.Compat;
@@ -31,6 +32,26 @@ public sealed class SvgEncoderTests
 
     /// <summary>The SVG 1.1 link namespace for the image source.</summary>
     private const string XLink = "http://www.w3.org/1999/xlink";
+
+    /// <summary>Checks SVGZ decompresses to exactly the ordinary SVG document.</summary>
+    /// <param name="cancellationToken">Cancels encoding and decompression.</param>
+    /// <returns>A task representing the assertion.</returns>
+    [Test]
+    public async Task EncodeSvgz_WrapsSvgInGzip(CancellationToken cancellationToken)
+    {
+        var size = new ImageSize(1, 1);
+        var pixels = Convert.FromHexString("2A451E80");
+        var svg = new ArrayBufferWriter<byte>();
+        var svgz = new ArrayBufferWriter<byte>();
+        ImageEncoders.Encode(ImageFileFormat.Svg, pixels, size, svg, cancellationToken);
+        ImageEncoders.Encode(".svgz", pixels, size, svgz, cancellationToken);
+
+        await using var input = MemoryInput.Open(svgz.WrittenMemory);
+        await using var gzip = new GZipStream(input, CompressionMode.Decompress);
+        await using var output = new MemoryStream();
+        await gzip.CopyToAsync(output, cancellationToken);
+        await Assert.That(svg.WrittenSpan.SequenceEqual(output.ToArray())).IsTrue();
+    }
 
     /// <summary>Checks that the writer appends a root SVG and places a lossless image in its viewport.</summary>
     /// <param name="cancellationToken">Cancels the encoding and payload decode.</param>

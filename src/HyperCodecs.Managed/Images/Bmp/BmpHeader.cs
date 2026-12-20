@@ -26,6 +26,9 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
     /// <summary>The size of a BITMAPV3INFOHEADER.</summary>
     internal const int V3Length = 56;
 
+    /// <summary>The size of a BITMAPV4HEADER.</summary>
+    internal const int V4Length = 108;
+
     /// <summary>The size of a BITMAPV5HEADER.</summary>
     internal const int V5Length = 124;
 
@@ -46,9 +49,6 @@ internal readonly record struct BmpHeader(ImageSize Size, int HeaderLength, int 
 
     /// <summary>The pixel depth of a 32-bit direct-colour bitmap.</summary>
     internal const int DoubleWordDepth = 32;
-
-    /// <summary>The size of a BITMAPV4HEADER.</summary>
-    private const int V4Length = 108;
 
     /// <summary>The offset of the height in the core header.</summary>
     private const int CoreHeightField = 6;

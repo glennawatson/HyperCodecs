@@ -22,7 +22,7 @@ internal readonly record struct ZlibMemberWriterSession : IDisposable
     private readonly ZLibEncoder _encoder;
 #else
     /// <summary>The stream adapter reused by each member's compressor.</summary>
-    private readonly ZlibMemberOutputStream _output;
+    private readonly BufferWriterOutputStream _output;
 #endif
 
 #if NET11_0_OR_GREATER
@@ -37,7 +37,7 @@ internal readonly record struct ZlibMemberWriterSession : IDisposable
 #else
     /// <summary>Initializes a new instance of the <see cref="ZlibMemberWriterSession"/> struct.</summary>
     /// <param name="output">The operation-owned stream adapter.</param>
-    private ZlibMemberWriterSession(ZlibMemberOutputStream output) => _output = output;
+    private ZlibMemberWriterSession(BufferWriterOutputStream output) => _output = output;
 #endif
 
     /// <inheritdoc/>
@@ -59,7 +59,7 @@ internal readonly record struct ZlibMemberWriterSession : IDisposable
 #if NET11_0_OR_GREATER
         new(destination, new ZLibEncoder((int)CompressionLevel.Fastest));
 #else
-        new(new ZlibMemberOutputStream(destination));
+        new(new BufferWriterOutputStream(destination));
 #endif
 
     /// <summary>Starts a member after finishing the previous member.</summary>
@@ -68,7 +68,7 @@ internal readonly record struct ZlibMemberWriterSession : IDisposable
 #if NET11_0_OR_GREATER
         _encoder.Reset();
 #else
-        _output.Encoder = new(_output, CompressionLevel.Fastest, leaveOpen: true);
+        _output.Encoder = new ZLibStream(_output, CompressionLevel.Fastest, leaveOpen: true);
 #endif
     }
 

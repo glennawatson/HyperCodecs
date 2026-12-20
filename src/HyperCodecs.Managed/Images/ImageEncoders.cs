@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using HyperCodecs.Images.Avif;
 using HyperCodecs.Images.Bmp;
+using HyperCodecs.Images.Dcx;
 using HyperCodecs.Images.Djvu;
 using HyperCodecs.Images.Emf;
 using HyperCodecs.Images.EmfPlus;
@@ -49,7 +50,7 @@ public static class ImageEncoders
     /// <summary>The managed writers and their file extensions without a leading dot.</summary>
     private static readonly ImageEncoding[] Encodings =
     [
-        new(ImageFileFormat.Bmp, BmpEncoder.Encode, ["bmp"]),
+        new(ImageFileFormat.Bmp, BmpEncoder.EncodeSmallest, ["bmp"]),
         new(ImageFileFormat.Pam, NetpbmEncoder.EncodePam, ["pam"]),
         new(ImageFileFormat.Ppm, NetpbmEncoder.EncodePpm, ["ppm"]),
         new(ImageFileFormat.Tiff, TiffEncoder.Encode, ["tif", "tiff"]),
@@ -97,6 +98,11 @@ public static class ImageEncoders
         new(ImageFileFormat.Dds, DdsImages.Encode, ["dds"]),
         new(ImageFileFormat.Ktx, KtxImages.EncodeVersion1, ["ktx"]),
         new(ImageFileFormat.Ktx2, KtxImages.EncodeVersion2, ["ktx2"]),
+        new(ImageFileFormat.PbmPlain, NetpbmPlainEncoder.EncodePbm, []),
+        new(ImageFileFormat.PgmPlain, NetpbmPlainEncoder.EncodePgm, []),
+        new(ImageFileFormat.PpmPlain, NetpbmPlainEncoder.EncodePpm, []),
+        new(ImageFileFormat.Svgz, SvgEncoder.EncodeCompressed, ["svgz"]),
+        new(ImageFileFormat.Dcx, DcxEncoder.EncodeSinglePage, ["dcx"]),
     ];
 
     /// <summary>The writers indexed by format.</summary>

@@ -10,7 +10,7 @@ using HyperCodecs.Images.Png;
 
 namespace HyperCodecs.Images;
 
-/// <summary>Reads Windows bitmaps and writes indexed BMP files.</summary>
+/// <summary>Reads and writes Windows bitmap files.</summary>
 public static class BmpImages
 {
     /// <summary>Reads the dimensions from a BMP file header without decoding the pixels.</summary>
@@ -97,6 +97,117 @@ public static class BmpImages
     public static ImageSize DecodeDib(ReadOnlyMemory<byte> source, Span<byte> destination, CancellationToken cancellationToken) =>
         DecodePixels(source, 0, destination, cancellationToken);
 
+    /// <summary>Writes an uncompressed 24-bit BMP.</summary>
+    /// <param name="pixels">Packed RGB8 triplets in top-down row order.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void EncodeRedGreenBlue24(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        BmpOpaqueEncoder.EncodeRgb(pixels, new(size, BmpHeader.InformationLength, BmpHeader.BlueGreenRedDepth, BmpCompression.RedGreenBlue, TopDown: false), destination, cancellationToken);
+
+    /// <summary>Writes a 16-bit BMP with five bits per colour channel.</summary>
+    /// <param name="pixels">Packed RGB8 triplets in top-down row order.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void EncodeRedGreenBlue555(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        BmpOpaqueEncoder.EncodeRgb(pixels, new(size, BmpHeader.InformationLength, BmpHeader.WordDepth, BmpCompression.RedGreenBlue, TopDown: false), destination, cancellationToken);
+
+    /// <summary>Writes a 16-bit BMP with five red and blue bits and six green bits per pixel.</summary>
+    /// <param name="pixels">Packed RGB8 triplets in top-down row order.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void EncodeRedGreenBlue565(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        BmpOpaqueEncoder.EncodeRgb(pixels, new(size, BmpHeader.InformationLength, BmpHeader.WordDepth, BmpCompression.BitFields, TopDown: false), destination, cancellationToken);
+
+    /// <summary>Writes an uncompressed 32-bit BMP with a zero reserved byte per pixel.</summary>
+    /// <param name="pixels">Packed RGB8 triplets in top-down row order.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void EncodeRedGreenBlue32(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        BmpOpaqueEncoder.EncodeRgb(pixels, new(size, BmpHeader.InformationLength, BmpHeader.DoubleWordDepth, BmpCompression.RedGreenBlue, TopDown: false), destination, cancellationToken);
+
+    /// <summary>Writes a 32-bit BMP with an explicit straight alpha channel.</summary>
+    /// <param name="pixels">Packed straight RGBA8 pixels in top-down row order.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels encoding.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void EncodeRedGreenBlueAlpha32(ReadOnlySpan<byte> pixels, ImageSize size, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        BmpEncoder.Encode(pixels, size, destination, cancellationToken);
+
+    /// <summary>Writes packed pixels with explicit colour and optional alpha masks.</summary>
+    /// <param name="pixels">Packed little-endian 16- or 32-bit words in top-down row order, without padding.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="bitsPerPixel">The number of bits per word, 16 or 32.</param>
+    /// <param name="masks">Non-overlapping contiguous masks selecting each channel.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels validation and writing.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The requested word depth or pixel length is invalid.</exception>
+    /// <exception cref="InvalidDataException">The channel masks or dimensions are invalid.</exception>
+    public static void EncodeBitFields(
+        ReadOnlySpan<byte> pixels,
+        ImageSize size,
+        int bitsPerPixel,
+        BmpChannelMasks masks,
+        IBufferWriter<byte> destination,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(destination);
+        if (bitsPerPixel is not (BmpHeader.WordDepth or BmpHeader.DoubleWordDepth))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bitsPerPixel), bitsPerPixel, "BMP bitfields require 16- or 32-bit pixel words.");
+        }
+
+        _ = BmpMasks.Validate(masks, explicitAlpha: false, bitsPerPixel);
+        var pixelBytes = bitsPerPixel / BmpHeader.IndexDepth;
+        var count = size.RedGreenBlueAlphaByteCount / PixelSizes.RgbaBytes;
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, count * pixelBytes);
+        var rowBytes = size.Width * pixelBytes;
+        var stride = BmpOutputRows.Align(rowBytes);
+        var header = new BmpHeader(size, BmpHeader.V4Length, bitsPerPixel, BmpCompression.BitFields, TopDown: true);
+        BmpOutputHeader.Write(destination, header, (uint)stride * (uint)size.Height, [], [masks.Red, masks.Green, masks.Blue, masks.Alpha]);
+        for (var offset = 0; offset < pixels.Length; offset += rowBytes)
+        {
+            BmpOutputRows.WriteStored(pixels.Slice(offset, rowBytes), destination, cancellationToken);
+            BmpOutputRows.WritePadding(destination, stride - rowBytes);
+        }
+    }
+
+    /// <summary>Writes an uncompressed 1-, 4-, or 8-bit indexed BMP.</summary>
+    /// <param name="indices">One zero-based palette index per pixel in top-down row order.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="paletteRedGreenBlue">An RGB8 palette in index order.</param>
+    /// <param name="bitsPerPixel">The index depth: 1, 4, or 8.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels validation and output.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void EncodeIndexed(
+        ReadOnlySpan<byte> indices,
+        ImageSize size,
+        ReadOnlySpan<byte> paletteRedGreenBlue,
+        int bitsPerPixel,
+        IBufferWriter<byte> destination,
+        CancellationToken cancellationToken) =>
+        BmpIndexedEncoder.Encode(indices, size, paletteRedGreenBlue, bitsPerPixel, destination, cancellationToken);
+
+    /// <summary>Writes a 4-bit indexed BMP using RLE4 compression.</summary>
+    /// <param name="indices">One zero-based palette index per pixel in top-down row order.</param>
+    /// <param name="size">The image dimensions.</param>
+    /// <param name="paletteRedGreenBlue">One to 16 packed RGB8 entries in index order.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels validation and output.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void EncodeRunLength4(ReadOnlySpan<byte> indices, ImageSize size, ReadOnlySpan<byte> paletteRedGreenBlue, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        BmpRunLengthEncoder.Encode(indices, size, paletteRedGreenBlue, destination, BmpCompression.RunLength4, cancellationToken);
+
     /// <summary>Appends a lossless, opaque BMP file using the supplied palette and RLE8 compression.</summary>
     /// <param name="indices">One zero-based palette index per pixel, in top-down row order.</param>
     /// <param name="size">The image dimensions in pixels.</param>
@@ -109,7 +220,37 @@ public static class BmpImages
     /// <exception cref="InvalidDataException">The image dimensions do not fit in a packed RGBA buffer.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void EncodeRunLength8(ReadOnlySpan<byte> indices, ImageSize size, ReadOnlySpan<byte> paletteRedGreenBlue, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
-        BmpRunLength8Encoder.Encode(indices, size, paletteRedGreenBlue, destination, cancellationToken);
+        BmpRunLengthEncoder.Encode(indices, size, paletteRedGreenBlue, destination, BmpCompression.RunLength8, cancellationToken);
+
+    /// <summary>Wraps an encoded JPEG image in a BI_JPEG bitmap.</summary>
+    /// <param name="source">The complete JPEG image.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels header parsing or writing.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void EncodeEmbeddedJpeg(ReadOnlySpan<byte> source, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        EncodeEmbedded(source, BmpCompression.Jpeg, destination, cancellationToken);
+
+    /// <summary>Wraps an encoded PNG image in a BI_PNG bitmap.</summary>
+    /// <param name="source">The complete PNG image.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels header parsing or writing.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void EncodeEmbeddedPng(ReadOnlySpan<byte> source, IBufferWriter<byte> destination, CancellationToken cancellationToken) =>
+        EncodeEmbedded(source, BmpCompression.Png, destination, cancellationToken);
+
+    /// <summary>Writes the compressed image without transcoding its payload.</summary>
+    /// <param name="source">The encoded JPEG or PNG image.</param>
+    /// <param name="compression">The bitmap compression identifier.</param>
+    /// <param name="destination">The output writer.</param>
+    /// <param name="cancellationToken">Cancels header parsing and writing.</param>
+    private static void EncodeEmbedded(ReadOnlySpan<byte> source, BmpCompression compression, IBufferWriter<byte> destination, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        var size = ReadEmbeddedSize(source, compression == BmpCompression.Png, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        BmpOutputHeader.Write(destination, new(size, BmpHeader.InformationLength, 0, compression, TopDown: false), (uint)source.Length, [], []);
+        BmpOutputRows.WriteStored(source, destination, cancellationToken);
+    }
 
     /// <summary>Validates the indexed bitmap header and borrows its palette and payload.</summary>
     /// <param name="source">The DIB bytes including colour table and pixels.</param>
@@ -194,18 +335,28 @@ public static class BmpImages
     private static ImageSize DecodeEmbedded(ReadOnlyMemory<byte> source, Span<byte> destination, BmpHeader header, CancellationToken cancellationToken)
     {
         var png = header.Compression == BmpCompression.Png;
-        var matches = png ? PngImage.Matches(source.Span) : JpegHeader.Matches(source.Span);
-        if (!matches)
-        {
-            throw new InvalidDataException("The embedded BMP image has the wrong signature.");
-        }
-
-        var size = png ? PngImage.GetSize(source.Span, cancellationToken) : JpegHeader.Read(source.Span, sizeOnly: true, cancellationToken).Size;
-        if (size != header.Size)
+        if (ReadEmbeddedSize(source.Span, png, cancellationToken) != header.Size)
         {
             throw new InvalidDataException("The embedded BMP image dimensions do not match its header.");
         }
 
         return png ? PngImage.Decode(source, destination, cancellationToken) : JpegImage.Decode(source, destination, cancellationToken);
+    }
+
+    /// <summary>Checks the expected image signature and reads its dimensions.</summary>
+    /// <param name="source">The embedded image.</param>
+    /// <param name="png">Whether the payload uses PNG instead of JPEG.</param>
+    /// <param name="cancellationToken">Cancels parsing.</param>
+    /// <returns>The embedded dimensions.</returns>
+    /// <exception cref="InvalidDataException">The signature does not match the compression code.</exception>
+    private static ImageSize ReadEmbeddedSize(ReadOnlySpan<byte> source, bool png, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!(png ? PngImage.Matches(source) : JpegHeader.Matches(source)))
+        {
+            throw new InvalidDataException("The embedded BMP image has the wrong signature.");
+        }
+
+        return png ? PngImage.GetSize(source, cancellationToken) : JpegHeader.Read(source, sizeOnly: true, cancellationToken).Size;
     }
 }

@@ -68,7 +68,7 @@ public sealed class BmpRunLength8EncoderTests
         var expected = Convert.FromHexString("FF00FF00010000000001");
         var writer = new ArrayBufferWriter<byte>();
 
-        BmpRunLength8Encoder.Encode(indices, new(LongRun, 1), palette, writer, cancellationToken);
+        BmpImages.EncodeRunLength8(indices, new(LongRun, 1), palette, writer, cancellationToken);
 
         await Assert.That(writer.WrittenSpan[^expected.Length..].SequenceEqual(expected)).IsTrue();
     }
@@ -94,7 +94,7 @@ public sealed class BmpRunLength8EncoderTests
         trailer.CopyTo(expected.AsSpan(AbsoluteLength));
         var writer = new ArrayBufferWriter<byte>();
 
-        BmpRunLength8Encoder.Encode(indices, new(Width, 1), Convert.FromHexString("000000FFFFFF"), writer, cancellationToken);
+        BmpImages.EncodeRunLength8(indices, new(Width, 1), Convert.FromHexString("000000FFFFFF"), writer, cancellationToken);
 
         await Assert.That(writer.WrittenSpan[^expected.Length..].SequenceEqual(expected)).IsTrue();
     }
@@ -137,7 +137,7 @@ public sealed class BmpRunLength8EncoderTests
     private static bool RoundTrips(IndexedImage input, CancellationToken cancellationToken)
     {
         var writer = new ArrayBufferWriter<byte>();
-        BmpRunLength8Encoder.Encode(input.Indices, input.Size, input.Palette, writer, cancellationToken);
+        BmpImages.EncodeRunLength8(input.Indices, input.Size, input.Palette, writer, cancellationToken);
         var pixels = new byte[input.Size.RedGreenBlueAlphaByteCount];
         if (BmpImages.Decode(writer.WrittenMemory, pixels, cancellationToken) != input.Size)
         {
@@ -218,7 +218,7 @@ public sealed class BmpRunLength8EncoderTests
         var writer = new ArrayBufferWriter<byte>();
         try
         {
-            BmpRunLength8Encoder.Encode(indices, layout.Size, palette, writer, cancellationToken);
+            BmpImages.EncodeRunLength8(indices, layout.Size, palette, writer, cancellationToken);
             return false;
         }
         catch (ArgumentException exception) when (exception.ParamName == nameof(indices))

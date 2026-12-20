@@ -27,7 +27,8 @@ public static class PackBits
 
         // The costliest pattern is a one-byte literal before a two-byte repeat, four bytes for three, and a row can end
         // with a one-byte literal costing two.
-        var length = sourceLength + ((sourceLength + RepeatBytes) / RepeatBytes) + ((long)sourceLength / rowBytes);
+        var bytes = (long)sourceLength;
+        var length = bytes + ((bytes + RepeatBytes) / RepeatBytes) + (bytes / rowBytes);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(length, (long)Array.MaxLength, nameof(sourceLength));
         return (int)length;
     }
