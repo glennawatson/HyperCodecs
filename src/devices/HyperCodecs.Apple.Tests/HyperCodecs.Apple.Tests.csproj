@@ -15,6 +15,12 @@
     <MtouchLink>None</MtouchLink>
   </PropertyGroup>
 
+  <!-- The shared desktop output item has no destination inside a UIKit app bundle. -->
+  <ItemGroup Condition="'$(AppleDeviceTarget)' != ''">
+    <None Remove="$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', '..', 'testconfig.json'))" />
+    <BundleResource Include="..\..\testconfig.json" LogicalName="testconfig.json" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="CsCheck" />
     <!-- A simulator app cannot relaunch itself for coverage or crash dumps. -->

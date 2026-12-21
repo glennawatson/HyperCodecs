@@ -7,7 +7,7 @@ using HyperCodecs.Video.Vp8;
 
 namespace HyperCodecs.Tests;
 
-/// <summary>Changes bytes of a VP8 keyframe and cuts it short, then checks that the decoder gives a picture or an <see cref="InvalidDataException"/>.</summary>
+/// <summary>Checks VP8 display and error handling after changing and truncating a keyframe.</summary>
 public sealed class Vp8DecoderFuzzTests
 {
     /// <summary>The deterministic CsCheck seed.</summary>
@@ -22,10 +22,10 @@ public sealed class Vp8DecoderFuzzTests
     /// <summary>The height of the keyframe.</summary>
     private const int Height = 19;
 
-    /// <summary>Checks that every changed or cut keyframe either decodes to a whole picture or fails with a format error and no output.</summary>
+    /// <summary>Checks that decoded frames honour the display flag and format errors produce no output.</summary>
     /// <param name="cancellationToken">Cancels generated cases and decoding.</param>
     [Test]
-    public void Decode_MutatedKeyframe_ProducesAPictureOrInvalidData(CancellationToken cancellationToken)
+    public void Decode_MutatedKeyframe_HonoursShowFrameOrThrowsInvalidData(CancellationToken cancellationToken)
     {
         var source = Vp8DecoderFixtures.Key(Width, Height, cancellationToken).Data.ToArray();
         Gen.Select(Gen.Int[0, source.Length - 1], Gen.Byte, Gen.Int[1, source.Length], static (position, value, length) => new Mutation(position, value, length))
@@ -36,9 +36,10 @@ public sealed class Vp8DecoderFuzzTests
     /// <param name="source">The original packet bytes.</param>
     /// <param name="mutation">The byte to change and the length to keep.</param>
     /// <param name="cancellationToken">Cancels decoding.</param>
-    /// <returns>Whether decoding gave one full picture or a format error without output.</returns>
+    /// <returns>Whether the output matches the frame tag or a format error left the output empty.</returns>
     private static bool CheckMutation(byte[] source, Mutation mutation, CancellationToken cancellationToken)
     {
+        const byte ShowFrame = 0x10;
         var bytes = source.AsSpan(0, mutation.Length).ToArray();
         if (mutation.Position < bytes.Length)
         {
@@ -52,7 +53,9 @@ public sealed class Vp8DecoderFuzzTests
         try
         {
             Required.Value(decoder).Decode(packet, frames, cancellationToken);
-            return frames.Count == 1 && frames[0].Width == Width && frames[0].Height == Height;
+            return (bytes[0] & ShowFrame) == 0
+                ? frames.Count == 0
+                : frames.Count == 1 && frames[0].Width == Width && frames[0].Height == Height;
         }
         catch (InvalidDataException)
         {
